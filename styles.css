@@ -1,0 +1,191 @@
+:root {
+  --bg: #06080c; --panel: #0e121a; --card: #151b26; --line: #232b3a;
+  --text: #e6eaf2; --muted: #8590a6;
+  --bull: #22c58b; --bear: #ff5367; --warn: #f5b942; --info: #5b9dff; --na: #5c6475;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); }
+body { color: var(--text); font: 13px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+
+.window { position: fixed; z-index: 2147483000; display: flex; flex-direction: column; overflow: hidden; background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 24px 60px rgba(0,0,0,.55); container: win / inline-size; }
+.window[data-mode="max"], .window[data-mode="pip"] { inset: 0; border-radius: 0; border: 0; }
+.window[data-mode="min"] .body, .window[data-mode="min"] .grip, .window[data-mode="max"] .grip, .window[data-mode="pip"] .grip { display: none; }
+.window[data-mode="min"] { width: min(360px, 100vw); }
+.window[data-mode="pip"] [data-win="min"], .window[data-mode="pip"] [data-win="max"] { display: none; }
+
+.titlebar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 8px; padding-top: max(6px, env(safe-area-inset-top));
+  border-bottom: 1px solid var(--line); cursor: grab; touch-action: none; user-select: none; }
+.title { display: flex; align-items: center; gap: 7px; }
+.mini { display: flex; gap: 8px; align-items: baseline; flex: 1; justify-content: flex-end; }
+.mini b { font-size: 17px; } .mini span { color: var(--info); font-weight: 700; }
+.actions { display: flex; gap: 4px; margin-left: auto; }
+button { min-width: 34px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+button:hover, button:focus-visible { border-color: var(--info); }
+
+.body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; scroll-padding-top: 48px; }
+.body > * { flex-shrink: 0; }
+.is-stale .overview, .is-stale .section:not(#sec-history) { opacity: .6; }
+.grip { position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 55%, var(--muted) 55% 62%, transparent 62% 72%, var(--muted) 72% 79%, transparent 79%); }
+
+.warning { padding: 8px 10px; border-radius: 8px; background: rgba(245,185,66,.13); color: var(--warn); font-weight: 600; }
+.muted, .label { color: var(--muted); }
+.label { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+.pill { padding: 2px 8px; border-radius: 99px; background: var(--card); font-size: 11px; font-weight: 700; }
+.pill.big { font-size: 15px; padding: 6px 14px; }
+b[data-tone="bull"], span[data-tone="bull"] { color: var(--bull); }
+b[data-tone="bear"], span[data-tone="bear"] { color: var(--bear); }
+b[data-tone="warn"], span[data-tone="warn"] { color: var(--warn); }
+b[data-tone="na"], span[data-tone="na"] { color: var(--na); }
+
+.overview { background: var(--card); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.headline { display: flex; justify-content: space-between; align-items: center; }
+.headline b { font-size: 19px; }
+.ohl { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; }
+.progress, .prob-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; display: flex; }
+.progress i { background: var(--info); transition: width .4s linear; }
+
+[data-ref="sections"] { display: flex; flex-direction: column; gap: 14px; }
+.chips { position: sticky; top: -8px; z-index: 2; display: flex; gap: 4px; overflow-x: auto; padding: 6px 0; background: var(--panel); scrollbar-width: none; }
+.chips button { white-space: nowrap; flex-shrink: 0; }
+
+.section { display: flex; flex-direction: column; gap: 6px; }
+h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--info); }
+h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-top: 4px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; min-width: 0; }
+.row.full { grid-template-columns: minmax(0, 1fr); }
+/* two pairs per line only when every card still has room for the full design */
+@container win (min-width: 1240px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
+  .row.full, .row.wide { grid-column: 1 / -1; }
+}
+
+/* ---------- metric card ---------- */
+.card { --c: #8b93a5; container: card / inline-size; display: flex; min-width: 0; background: #000; border: 1.5px solid var(--c); border-radius: 14px; }
+.card[data-tone="bull"] { --c: #12dd45; }
+.card[data-tone="bear"] { --c: #ff2d2d; }
+.card[data-tone="info"] { --c: #2f8bff; }
+.card[data-tone="warn"], .card[data-tone="flat"] { --c: #f5b400; }
+.card[data-tone="na"] { --c: #5c6475; }
+
+/* base = wide card: icon | divider | name + subtitle ... value, bar underneath */
+.face { flex: 1; min-width: 0; display: grid; align-content: center; column-gap: 10px; row-gap: 3px; padding: 11px 12px;
+  grid-template-columns: 52px 1.5px minmax(0, 1fr) auto;
+  grid-template-areas: "icon line name value" "icon line sub value" "icon line meter meter"; }
+.icon { grid-area: icon; align-self: center; width: 52px; height: 52px; display: grid; place-items: center; border-radius: 13px; background: var(--c); color: #fff; }
+.icon svg { width: 62%; height: 62%; }
+.divider { grid-area: line; background: var(--c); opacity: .8; }
+.name { grid-area: name; color: #fff; font-weight: 700; font-size: 16px; line-height: 1.2; }
+.value { grid-area: value; align-self: start; justify-self: end; color: var(--c); font-weight: 800; line-height: 34px; height: 34px; white-space: nowrap;
+  font-size: min(28px, calc(70cqi / var(--chars, 5))); letter-spacing: -.01em; }
+.sub { grid-area: sub; display: flex; gap: 5px; align-items: flex-start; color: #fff; font-size: 11.5px; line-height: 15px; min-height: 15px; min-width: 0; }
+.sub > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.sub-icon { flex: none; width: 13px; height: 13px; margin-top: 1px; }
+.sub-icon svg { display: block; width: 100%; height: 100%; }
+.meter { grid-area: meter; align-self: end; display: block; height: 10px; margin-top: 5px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--c) 18%, #000); }
+.meter i { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--c); transition: width .35s ease; }
+
+.is-badge .value { padding: 0 10px; border-radius: 99px; border: 1.5px solid var(--c); font-size: 16px; align-self: center; }
+.is-text .face { grid-template-areas: "icon line name name" "icon line value value" "icon line sub sub"; }
+.is-text .value { justify-self: start; height: auto; min-height: 26px; line-height: 26px; white-space: normal; font-size: 20px; }
+
+/* tighter full design (280–359px), so names stay on one line */
+@container card (min-width: 280px) and (max-width: 359px) {
+  .face { grid-template-columns: 42px 1.5px minmax(0, 1fr) auto; column-gap: 8px; padding: 10px 9px; }
+  .icon { width: 42px; height: 42px; border-radius: 11px; }
+  .name { font-size: 14.5px; }
+  .value { font-size: min(24px, calc(70cqi / var(--chars, 5))); }
+}
+
+/* medium card (220–279px): the value moves under the name */
+@container card (max-width: 279px) {
+  .face { grid-template-columns: 38px 1.5px minmax(0, 1fr); column-gap: 8px; padding: 9px;
+    grid-template-areas: "icon line name" "icon line value" "icon line sub" "icon line meter"; align-content: start; grid-template-rows: minmax(38px, auto); }
+  .icon { width: 38px; height: 38px; border-radius: 10px; align-self: start; }
+  .name { font-size: 14px; align-self: center; }
+  .value { justify-self: start; line-height: 28px; height: 28px; font-size: min(23px, calc(100cqi / var(--chars, 5))); }
+  .sub { min-height: 30px; font-size: 11px; }
+}
+
+/* compact card (< 220px, every phone): [icon] name ... value, subtitle under the name, then the bar */
+@container card (max-width: 219px) {
+  .face { grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 4px; row-gap: 1px; padding: 4px 5px; align-content: start;
+    grid-template-rows: auto auto 1fr; grid-template-areas: "icon name value" "icon sub sub" "meter meter meter"; }
+  .icon { width: 18px; height: 18px; border-radius: 5px; align-self: center; }
+  .divider { display: none; }
+  .name { align-self: start; min-height: 0; font-size: 10px; line-height: 11px; overflow-wrap: anywhere; }
+  .value { justify-self: end; align-self: start; font-size: 9.5px; line-height: 11px; height: 11px; letter-spacing: -.02em; }
+  .sub { align-self: start; min-height: 10px; font-size: 8.5px; line-height: 10px; gap: 2px; opacity: .85; }
+  .sub-icon { width: 8px; height: 8px; }
+  .meter { height: 4px; margin-top: 2px; }
+  .is-badge .value { justify-self: end; align-self: start; font-size: 9px; line-height: 10px; height: 12px; padding: 0 4px; border-width: 1px; }
+  .is-text .face { grid-template-areas: "icon name name" "icon sub sub" "value value value"; }
+  .is-text .value { justify-self: start; height: auto; min-height: 11px; font-size: 9.5px; line-height: 11px; }
+}
+
+/* phone-width panel: pack the cards tightly, including the full-width ones */
+@container win (max-width: 639px) {
+  .body { padding: 5px; }
+  .grid, .row { gap: 3px; }
+  .section { gap: 3px; }
+  [data-ref="sections"] { gap: 7px; }
+  .card { border-width: 1px; border-radius: 9px; }
+}
+@container win (max-width: 639px) {
+  @container card (min-width: 220px) {
+    .face { grid-template-columns: 18px minmax(0, 1fr) auto; column-gap: 5px; row-gap: 1px; padding: 4px 6px; grid-template-rows: auto;
+      grid-template-areas: "icon name value" "icon sub sub" "meter meter meter"; }
+    .icon { width: 18px; height: 18px; border-radius: 5px; align-self: center; }
+    .divider { display: none; }
+    .name { font-size: 10px; line-height: 11px; align-self: start; }
+    .sub { font-size: 8.5px; line-height: 10px; min-height: 10px; align-self: start; opacity: .85; }
+    .sub-icon { width: 8px; height: 8px; }
+    .value { justify-self: end; align-self: start; font-size: 9.5px; line-height: 11px; height: 11px; }
+    .meter { height: 4px; margin-top: 2px; }
+    .is-badge .value { align-self: start; font-size: 9px; line-height: 10px; height: 12px; padding: 0 5px; border-width: 1px; }
+    .is-text .face { grid-template-areas: "icon name name" "icon sub sub" "value value value"; }
+    .is-text .value { justify-self: start; font-size: 9.5px; line-height: 11px; height: auto; min-height: 11px; }
+  }
+}
+
+/* a full-width badge or text card keeps its height when the wording changes */
+.row.full .is-text .value { min-height: 11px; }
+@container win (min-width: 640px) { .row.full .is-text .value { min-height: 26px; } }
+
+.strength-top { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; text-align: center; }
+.strength-top > div { background: var(--card); border-radius: 8px; padding: 6px 4px; }
+.strength-top b { font-size: 16px; }
+.gauge { position: relative; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--bear), var(--line) 50%, var(--bull)); margin: 2px 4px; }
+.gauge i { position: absolute; top: -3px; left: 50%; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: #fff; transition: left .4s; }
+.prob-row { display: flex; justify-content: space-between; font-weight: 600; }
+.prob-bar i { transition: width .4s; } .prob-bar .g { background: var(--bull); } .prob-bar .y { background: var(--warn); } .prob-bar .r { background: var(--bear); }
+.note { color: var(--muted); font-size: 11px; } .note.warn { color: var(--warn); } .note:empty { display: none; }
+.explain summary, .record summary { cursor: pointer; padding: 6px 0; }
+.explain p { color: var(--muted); font-size: 11px; margin-bottom: 6px; }
+
+.factor, .level { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 62px; gap: 8px; align-items: center; font-size: 11px; padding: 2px 0; }
+.level { grid-template-columns: 72px minmax(0, 1fr) 72px; }
+.factor b, .level b { text-align: right; }
+.track { position: relative; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.track i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--info); }
+.track i[data-tone="bull"] { background: var(--bull); } .track i[data-tone="bear"] { background: var(--bear); }
+.segments { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; height: 54px; background: var(--card); border-radius: 8px; padding: 5px; }
+.seg { display: flex; align-items: flex-end; height: 100%; }
+.seg i { display: flex; align-items: flex-end; width: 100%; background: var(--bear); border-radius: 2px; overflow: hidden; }
+.seg em { width: 100%; background: var(--bull); }
+
+.timeline { list-style: none; max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+.timeline li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; column-gap: 8px; background: var(--card); border-left: 2px solid var(--info); border-radius: 6px; padding: 4px 8px; font-size: 12px; }
+.timeline li[data-tone="bull"] { border-color: var(--bull); } .timeline li[data-tone="bear"] { border-color: var(--bear); }
+.timeline time { color: var(--muted); font-size: 11px; }
+.timeline small { grid-column: 2 / -1; color: var(--muted); font-size: 10px; }
+.timeline small:empty { display: none; }
+.record { background: var(--card); border-radius: 8px; padding: 0 8px; margin-bottom: 4px; }
+.record summary { display: flex; justify-content: space-between; gap: 8px; }
+.record p { font-size: 11px; color: var(--muted); padding-bottom: 4px; }
+.history-actions { display: flex; gap: 6px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

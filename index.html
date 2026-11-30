@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0d13" />
+  <title>BTC H1 Candle Intelligence</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <div id="app-window" class="window" data-mode="normal" role="dialog" aria-label="BTC H1 Candle Intelligence">
+    <header class="titlebar">
+      <div class="title"><strong>BTCUSDT · H1</strong><span class="pill" data-ref="state" data-tone="warn">Connecting</span><span class="muted" data-ref="latency">— ms</span></div>
+      <div class="mini"><b data-ref="price">N/A</b><span data-ref="timer">--:--</span></div>
+      <div class="actions">
+        <button data-win="pip" title="Always-on-top window (desktop browsers)">Pop out</button>
+        <button data-win="min" aria-label="Minimize" title="Minimize">–</button>
+        <button data-win="max" aria-label="Maximize" title="Maximize">□</button>
+      </div>
+    </header>
+
+    <div class="body">
+      <div class="warning" data-ref="warning" role="alert" hidden></div>
+
+      <section class="overview">
+        <div class="headline">
+          <div><span class="label">Current vs Open</span><b data-ref="change">N/A</b></div>
+          <span class="pill big" data-ref="direction" data-tone="na">—</span>
+        </div>
+        <div class="ohl">
+          <div><span class="label">Open</span><b data-ref="open">N/A</b></div>
+          <div><span class="label">High</span><b data-ref="high">N/A</b></div>
+          <div><span class="label">Low</span><b data-ref="low">N/A</b></div>
+          <div><span class="label">Candle (local)</span><b data-ref="window">N/A</b></div>
+          <div><span class="label">Progress</span><b data-ref="progress">N/A</b></div>
+        </div>
+        <div class="progress"><i data-ref="bar"></i></div>
+      </section>
+
+      <nav class="chips" aria-label="Sections">
+        <button data-jump="strength">Strength</button><button data-jump="price">Price</button><button data-jump="levels">High/Low</button><button data-jump="wick">Wick</button><button data-jump="volume">Volume</button><button data-jump="momentum">Momentum</button><button data-jump="pressure">Pressure</button><button data-jump="timeline">Timeline</button><button data-jump="history">History</button>
+      </nav>
+
+      <section class="section" id="sec-strength">
+        <h2>Candle Strength</h2>
+        <div class="strength-top">
+          <div><span class="label">Bullish score</span><b data-ref="bullScore" data-tone="bull">N/A</b></div>
+          <div><span class="label">Dominant side</span><b data-ref="side">N/A</b></div>
+          <div><span class="label">Net</span><b data-ref="net">N/A</b></div>
+          <div><span class="label">Bearish score</span><b data-ref="bearScore" data-tone="bear">N/A</b></div>
+        </div>
+        <div class="gauge"><i data-ref="gauge"></i></div>
+        <p class="note warn" data-ref="reliability"></p>
+        <h3>Close estimate (historical frequency)</h3>
+        <div class="prob-row">
+          <span data-tone="bull">Green <b data-ref="pBull">N/A</b></span>
+          <span data-tone="warn">Neutral <b data-ref="pNeutral">N/A</b></span>
+          <span data-tone="bear">Red <b data-ref="pBear">N/A</b></span>
+        </div>
+        <div class="prob-bar"><i class="g" data-ref="pbBull"></i><i class="y" data-ref="pbNeutral"></i><i class="r" data-ref="pbBear"></i></div>
+        <p class="note" data-ref="pNote"></p>
+        <p class="note" data-ref="backtest"></p>
+        <details class="explain">
+          <summary>How the score is built</summary>
+          <p>Each factor is scaled to −1…+1 and multiplied by its weight (shown in brackets). The score describes what has happened so far. It is not a probability. The estimate above is separate: it counts how past H1 candles closed when they stood at a similar volatility-adjusted distance from the open at a similar time. "Neutral" means the close is within 0.15 of a typical hourly move.</p>
+          <div data-ref="factors"></div>
+        </details>
+      </section>
+
+      <div data-ref="sections"></div>
+
+      <section class="section" id="sec-timeline">
+        <h2>Event Timeline</h2>
+        <ol class="timeline" data-ref="timeline"></ol>
+      </section>
+
+      <section class="section" id="sec-history">
+        <h2>Candle History</h2>
+        <p class="note" data-ref="stats"></p>
+        <div data-ref="history"></div>
+        <div class="history-actions"><button data-action="export">Export JSON</button><button data-action="clear">Clear</button></div>
+      </section>
+
+      <footer class="note">Source: Binance Spot BTCUSDT. Other exchanges can differ. Descriptive analytics only, not financial advice.</footer>
+    </div>
+    <div class="grip" aria-hidden="true"></div>
+  </div>
+  <noscript>This dashboard needs JavaScript.</noscript>
+</body>
+</html>
