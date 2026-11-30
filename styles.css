@@ -21,8 +21,10 @@ body { color: var(--text); font: 13px/1.35 system-ui, -apple-system, "Segoe UI",
 
 .title-row { display: flex; align-items: center; gap: 7px; }
 .title { display: flex; align-items: center; gap: 7px; }
-.mini { display: flex; gap: 8px; align-items: baseline; }
-.mini b { font-size: 17px; } .mini span { color: var(--info); font-weight: 700; }
+
+.mini { display: flex; gap: 8px; align-items: baseline; margin-top: -1px; line-height: 1.15; }
+.mini b { font-size: 17px; line-height: 19px; } .mini span { color: var(--info); font-weight: 700; }
+
 .actions { display: flex; gap: 4px; margin-left: auto; }
 
 button { min-width: 34px; min-height: 32px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
