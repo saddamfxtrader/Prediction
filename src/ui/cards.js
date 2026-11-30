@@ -37,7 +37,7 @@ const sg = (x) => signed(x, 2, 'σ');
 
 export const SECTIONS = [
   { id: 'price', title: 'Price Behavior', rows: [
-    [card('Vs Open', 'swap', (s) => t(signed(s.price.diff, 2), tone(s.price.diff), `${signed(s.percent.change, 3, '%')} from open`))],
+
     [
       card('Time Above', 'clock', (s) => t(pct(s.price.pctAbove), 'bull', s.price.pctAbove == null ? '' : `${duration(s.price.secAbove)} above open`), { subIcon: 'percent', ...pctBar((s) => s.price.pctAbove) }),
       card('Time Below', 'clock', (s) => t(pct(s.price.pctBelow), 'bear', s.price.pctBelow == null ? '' : `${duration(s.price.secBelow)} below open`), { subIcon: 'percent', ...pctBar((s) => s.price.pctBelow) }),
