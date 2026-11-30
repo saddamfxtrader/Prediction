@@ -5,7 +5,7 @@ import { ICON_NAMES } from '../src/ui/icons.js';
 import { CandleSession } from '../src/session/candleSession.js';
 
 const ORDER = {
-  price: 'Vs Open/Time Above,Time Below/Max Up Move,Max Down Move/Up Speed,Down Speed/Up Travel,Down Travel/Up Acceleration,Down Acceleration/From Low,From High/Avg Up Swing,Avg Down Swing/Open Crosses,Range/Time At Open',
+  price: 'Time Above,Time Below/Max Up Move,Max Down Move/Up Speed,Down Speed/Up Travel,Down Travel/Up Acceleration,Down Acceleration/From Low,From High/Avg Up Swing,Avg Down Swing/Open Crosses,Range/Time At Open',
   levels: 'New Highs,New Lows/Low Rejections,High Rejections/High Touches,Low Touches/High Retests,Low Retests/Bounces Off Low,Pullbacks Off High',
   wick: 'Dominance/Lower Wick,Upper Wick/Lower Reject Strength,Upper Reject Strength/Lower / Range,Upper / Range/Lower Growth,Upper Growth/Lower Growth Accel,Upper Growth Accel/Body,Body / Range/Body Growth,Wick / Body/Forming Now',
   volume: 'Volume Delta/Taker Buy,Taker Sell/CVD (UTC day)/Buy/Sell Ratio,Spikes/Total Volume,Pace vs Normal/Volume Accel,Avg / Minute/Busiest Minute,Quietest Minute/Top Price Level,Concentration',
@@ -22,8 +22,8 @@ const find = (label) => {
 const ratio = (label, snapshot) => barRatio(...find(label), snapshot);
 
 test('86 cards in the required order and pairing', () => {
-  assert.deepEqual(SECTIONS.map((s) => s.rows.flat().length), [18, 10, 16, 14, 16, 12]);
-  assert.equal(all.length, 86);
+ assert.deepEqual(SECTIONS.map((s) => s.rows.flat().length), [17, 10, 16, 14, 16, 12]);
+ assert.equal(all.length, 85);
   for (const s of SECTIONS) assert.equal(s.rows.map((r) => r.map((c) => c.label).join()).join('/'), ORDER[s.id], s.id);
   for (const c of all) {
     assert.ok(ICON_NAMES.includes(c.icon), c.icon);
