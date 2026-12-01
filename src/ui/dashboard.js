@@ -135,7 +135,12 @@ export class Dashboard {
   /** Shrinks the brief font just enough for its widest row, so nothing gets clipped. */
   #fitBrief(item) {
     const room = item.rows.parentNode.clientWidth;
-    const widest = Math.max(0, ...[...item.rows.children].map((row) => row.getBoundingClientRect().width));
+      const boxes = [...item.rows.children].map((row) => row.getBoundingClientRect());
+    // one-line mode (mobile) must fit both rows side by side; otherwise only the widest row matters
+    const oneLine = getComputedStyle(item.rows).flexWrap === 'nowrap';
+    const widest = !boxes.length ? 0 : oneLine
+      ? boxes[boxes.length - 1].right - boxes[0].left
+      : Math.max(...boxes.map((box) => box.width));
     if (!room || !widest) return;
     const fit = Math.min(1, ((room - 1) * item.fit) / widest);
     // ignore tiny gains so the text doesn't pulse on every update
