@@ -297,15 +297,16 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 }
 
 
-/* mobile only: titles stay on one line; long briefs are always two small lines, short ones always one */
+/* mobile only: centred title, with the tiny one-line brief centred right under it */
 @media (max-width: 639px) {
+  .window:not([data-mode="pip"]) .summary h2 { flex-direction: column; gap: 0; }
+  .window:not([data-mode="pip"]) .summary h2 .section-toggle { justify-content: center; min-height: 0; padding: 0; line-height: 1.15; }
   .window:not([data-mode="pip"]) .title-text { white-space: nowrap; }
   .window:not([data-mode="pip"]) .title-text.stack > span { display: inline; }
-  .window:not([data-mode="pip"]) .brief-lines { flex-wrap: nowrap; column-gap: .6em; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  .window:not([data-mode="pip"]) :is(#sec-wick, #sec-volume, #sec-momentum) .brief-lines {
-    flex-direction: column; flex-wrap: wrap; align-items: flex-end; line-height: 1.05; font-size: calc(8px * var(--fit, 1)); }
+  .window:not([data-mode="pip"]) .brief { flex: none; align-self: stretch; text-align: center; }
+  .window:not([data-mode="pip"]) .brief-lines { flex-wrap: nowrap; justify-content: center; column-gap: .6em; line-height: 1.15;
+    font-size: calc(7px * var(--fit, 1)); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
-
 
 
 
