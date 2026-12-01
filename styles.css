@@ -277,3 +277,29 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 }
 
 
+
+/* ---------- brief beside each section title (cards that are not in the total) ---------- */
+.summary h2 { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.summary h2 .section-toggle { flex: none; width: auto; }
+.brief { flex: 1; min-width: 0; text-align: right; color: #c9d1e0; font-weight: 700; text-transform: none; letter-spacing: 0;
+  font-family: "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", system-ui, sans-serif; }
+/* one line when there is room, otherwise two; --fit (set by dashboard.js) shrinks rows that are too wide */
+.brief-lines { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 1em; line-height: 1.2;
+  font-size: calc(11.5px * var(--fit, 1)); }
+.brief-row { display: flex; gap: .6em; white-space: nowrap; }
+.brief small { font-size: 1em; font-weight: 400; color: #8590a6; margin-right: .15em; }
+.brief-bull { color: #00f51d; } .brief-bear { color: #ff4040; } .brief-flat { color: #c9d1e0; }
+/* narrow panel: smaller brief lines; long briefs also stack the title words (same font size) */
+@container (max-width: 519px) {
+  .section-toggle { gap: 5px; letter-spacing: 0; }
+  .title-text.stack > span { display: block; line-height: 1.05; }
+  .brief-lines { font-size: calc(10px * var(--fit, 1)); line-height: 1.1; }
+}
+
+
+
+
+
+
+
+
