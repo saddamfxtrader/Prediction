@@ -297,7 +297,10 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 }
 
 
-
+/* mobile only: the brief is always ONE line; the font shrinks instead of wrapping */
+@media (max-width: 639px) {
+  .window:not([data-mode="pip"]) .brief-lines { flex-wrap: nowrap; column-gap: .6em; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+}
 
 
 
