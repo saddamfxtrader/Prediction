@@ -3,6 +3,7 @@ import { icon } from './icons.js';
 import { num, signed, usd, pct, btc, duration, clock, tone, NA } from './format.js';
 import { EVENT_LABELS } from '../store/events.js';
 import { sectionBias } from '../engine/sectionBias.js';
+import { sectionBrief } from './briefs.js';
 
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -25,6 +26,11 @@ export class Dashboard {
     root.querySelectorAll('[data-ref]').forEach((n) => { this.refs[n.dataset.ref] = n; });
     this.#buildSections();
     this.#bind();
+    // re-fit the briefs as soon as the panel is resized
+    if (globalThis.ResizeObserver) {
+      const observer = new ResizeObserver(() => this.summaries.forEach((item) => this.#fitBrief(item)));
+      this.summaries.forEach((item) => observer.observe(item.rows.parentNode));
+    }
   }
 
   #buildSections() {
@@ -68,8 +74,17 @@ export class Dashboard {
     toggle.dataset.toggle = bodyId;
     toggle.setAttribute('aria-expanded', 'true');
     toggle.setAttribute('aria-controls', bodyId);
-    toggle.append(el('span', null, section.title), el('i'));
-    title.append(toggle);
+    // two halves, so a narrow screen can stack the title and leave room for the brief
+    const words = section.title.split(' ');
+    // only the two sections with long briefs need it
+    const name = el('span', section.id === 'volume' || section.id === 'momentum' ? 'title-text stack' : 'title-text');
+    name.append(el('span', null, words.slice(0, -1).join(' ')), ' ', el('span', null, words.at(-1)));
+    toggle.append(name, el('i'));
+    const brief = el('div', 'brief');
+    const rows = el('div', 'brief-lines');
+    rows.textContent = NA;
+    brief.append(rows);
+    title.append(toggle, brief);
 
     const line = el('div', 'summary-line');
     line.append(el('span', 'summary-total', 'Total:'));
@@ -84,7 +99,7 @@ export class Dashboard {
       line.append(part);
       return { fill, value };
     };
-    this.summaries.push({ id: section.id, bull: side('bull', 'Bull'), bear: side('bear', 'Bear') });
+    this.summaries.push({ id: section.id, bull: side('bull', 'Bull'), bear: side('bear', 'Bear'), rows, briefKey: '', fit: 1 });
     head.append(title, line);
     return head;
   }
@@ -97,6 +112,37 @@ export class Dashboard {
       const p = String(bias ? bias[key] / 100 : 0);
       if (fill.style.getPropertyValue('--p') !== p) fill.style.setProperty('--p', p);
     }
+  }
+
+  /** Text beside the title: the cards that are not part of the Bull/Bear total. */
+  #renderBrief(item, s) {
+    const rows = sectionBrief(item.id, s);
+    const key = JSON.stringify(rows);
+    if (key === item.briefKey) { this.#fitBrief(item); return; }
+    item.briefKey = key;
+    item.rows.replaceChildren(...rows.map((row) => {
+      const line = el('span', 'brief-row');
+      line.append(...row.map(([label, value, kind]) => {
+        const part = el('span', `brief-${kind}`);
+        part.append(el('small', null, label), value);
+        return part;
+      }));
+      return line;
+    }));
+    this.#fitBrief(item);
+  }
+
+  /** Shrinks the brief font just enough for its widest row, so nothing gets clipped. */
+  #fitBrief(item) {
+    const room = item.rows.parentNode.clientWidth;
+    const widest = Math.max(0, ...[...item.rows.children].map((row) => row.getBoundingClientRect().width));
+    if (!room || !widest) return;
+    const fit = Math.min(1, ((room - 1) * item.fit) / widest);
+    // ignore tiny gains so the text doesn't pulse on every update
+    if (fit > item.fit && fit - item.fit < 0.03 && fit < 1) return;
+    if (Math.abs(fit - item.fit) < 0.005) return;
+    item.fit = fit;
+    item.rows.style.setProperty('--fit', fit.toFixed(3));
   }
 
   #buildCard(def, partner) {
@@ -150,7 +196,8 @@ export class Dashboard {
     this.root.addEventListener('click', (e) => {
       const jump = e.target.closest('[data-jump]');
       if (jump) this.root.querySelector(`#sec-${jump.dataset.jump}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      const toggle = e.target.closest('[data-toggle]');
+      // the whole title line (brief included) opens and closes the section
+      const toggle = e.target.closest('h2')?.querySelector('[data-toggle]');
       if (toggle) {
         const open = toggle.getAttribute('aria-expanded') !== 'true';
         toggle.setAttribute('aria-expanded', String(open));
@@ -225,7 +272,10 @@ export class Dashboard {
     set(refs.window, `${clock(s.openTime).slice(0, 5)} – ${clock(s.closeTime + 1).slice(0, 5)}`);
 
     for (const c of this.cards) this.#renderCard(c, s);
-    for (const item of this.summaries) this.#renderSummary(item, s);
+    for (const item of this.summaries) {
+      this.#renderSummary(item, s);
+      this.#renderBrief(item, s);
+    }
     this.#renderStrength(s);
     this.#renderVolume(s);
     this.#renderTimeline(session);
