@@ -272,6 +272,8 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
   /* 1px between minimized cards; an open section keeps its old 7px below */
   .window:not([data-mode="pip"]) [data-ref="sections"] { gap: 1px; }
   .window:not([data-mode="pip"]) [data-ref="sections"] > .section:has(> .section-body:not([hidden])) { margin-bottom: 6px; }
+
+  .window:not([data-mode="pip"]) .card { border-width: .5px; }
 }
 
 
