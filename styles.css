@@ -297,11 +297,14 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 }
 
 
-/* mobile only: the brief is always ONE line; the font shrinks instead of wrapping */
+/* mobile only: titles stay on one line; long briefs are always two small lines, short ones always one */
 @media (max-width: 639px) {
+  .window:not([data-mode="pip"]) .title-text { white-space: nowrap; }
+  .window:not([data-mode="pip"]) .title-text.stack > span { display: inline; }
   .window:not([data-mode="pip"]) .brief-lines { flex-wrap: nowrap; column-gap: .6em; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  .window:not([data-mode="pip"]) :is(#sec-wick, #sec-volume, #sec-momentum) .brief-lines {
+    flex-direction: column; flex-wrap: wrap; align-items: flex-end; line-height: 1.05; font-size: calc(8px * var(--fit, 1)); }
 }
-
 
 
 
