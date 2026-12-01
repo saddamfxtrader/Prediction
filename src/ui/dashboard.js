@@ -2,6 +2,7 @@ import { SECTIONS, barRatio } from './cards.js';
 import { icon } from './icons.js';
 import { num, signed, usd, pct, btc, duration, clock, tone, NA } from './format.js';
 import { EVENT_LABELS } from '../store/events.js';
+import { sectionBias } from '../engine/sectionBias.js';
 
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -18,6 +19,7 @@ export class Dashboard {
     this.history = history;
     this.refs = {};
     this.cards = [];
+    this.summaries = [];
     this.timelineKey = '';
     this.historyKey = '';
     root.querySelectorAll('[data-ref]').forEach((n) => { this.refs[n.dataset.ref] = n; });
@@ -29,7 +31,10 @@ export class Dashboard {
     for (const section of SECTIONS) {
       const box = el('section', 'section');
       box.id = `sec-${section.id}`;
-      box.append(el('h2', null, section.title));
+      // everything below the header goes in `body`, which the title toggle hides
+      const body = el('div', 'section-body');
+      body.id = `body-${section.id}`;
+      box.append(this.#buildHeader(section, body.id), body);
       const grid = el('div', 'grid');
       // A pair left alone before a full-width row also takes the full width, so wide layouts have no holes.
       let run = [];
@@ -41,16 +46,56 @@ export class Dashboard {
         grid.append(row);
       }
       closeRun();
-      box.append(grid);
+      body.append(grid);
       if (section.id === 'volume') {
-        box.append(el('h3', null, 'Volume across the candle (5-minute blocks · green = taker buy)'));
+        body.append(el('h3', null, 'Volume across the candle (5-minute blocks · green = taker buy)'));
         this.refs.segments = el('div', 'segments');
-        box.append(this.refs.segments);
-        box.append(el('h3', null, 'Heaviest price levels'));
+        body.append(this.refs.segments);
+        body.append(el('h3', null, 'Heaviest price levels'));
         this.refs.levels = el('div', 'levels');
-        box.append(this.refs.levels);
+        body.append(this.refs.levels);
       }
       this.refs.sections.append(box);
+    }
+  }
+
+  /** Title with open/close triangle, divider, and the Bull/Bear summary line. */
+  #buildHeader(section, bodyId) {
+    const head = el('div', 'summary');
+    const title = el('h2');
+    const toggle = el('button', 'section-toggle');
+    toggle.type = 'button';
+    toggle.dataset.toggle = bodyId;
+    toggle.setAttribute('aria-expanded', 'true');
+    toggle.setAttribute('aria-controls', bodyId);
+    toggle.append(el('span', null, section.title), el('i'));
+    title.append(toggle);
+
+    const line = el('div', 'summary-line');
+    line.append(el('span', 'summary-total', 'Total:'));
+    const side = (key, label) => {
+      const part = el('div', `summary-side ${key}`);
+      const meter = el('div', 'summary-meter');
+      const fill = el('i');
+      const value = el('b', null, NA);
+      fill.style.setProperty('--p', '0');
+      meter.append(fill, value);
+      part.append(el('span', null, `${label}:`), meter);
+      line.append(part);
+      return { fill, value };
+    };
+    this.summaries.push({ id: section.id, bull: side('bull', 'Bull'), bear: side('bear', 'Bear') });
+    head.append(title, line);
+    return head;
+  }
+
+  #renderSummary(item, s) {
+    const bias = sectionBias(item.id, s);
+    for (const key of ['bull', 'bear']) {
+      const { fill, value } = item[key];
+      set(value, bias ? `${bias[key]}%` : NA);
+      const p = String(bias ? bias[key] / 100 : 0);
+      if (fill.style.getPropertyValue('--p') !== p) fill.style.setProperty('--p', p);
     }
   }
 
@@ -105,6 +150,12 @@ export class Dashboard {
     this.root.addEventListener('click', (e) => {
       const jump = e.target.closest('[data-jump]');
       if (jump) this.root.querySelector(`#sec-${jump.dataset.jump}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const toggle = e.target.closest('[data-toggle]');
+      if (toggle) {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', String(open));
+        this.root.querySelector(`#${toggle.dataset.toggle}`).hidden = !open;
+      }
       const action = e.target.closest('[data-action]')?.dataset.action;
       if (action === 'export') this.#export();
       if (action === 'clear' && this.root.ownerDocument.defaultView.confirm('Delete all saved candle records?')) {
@@ -174,6 +225,7 @@ export class Dashboard {
     set(refs.window, `${clock(s.openTime).slice(0, 5)} – ${clock(s.closeTime + 1).slice(0, 5)}`);
 
     for (const c of this.cards) this.#renderCard(c, s);
+    for (const item of this.summaries) this.#renderSummary(item, s);
     this.#renderStrength(s);
     this.#renderVolume(s);
     this.#renderTimeline(session);
