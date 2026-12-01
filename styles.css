@@ -257,5 +257,21 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 
 
 
+/* ---------- mobile only: compact section cards (desktop and Pop out unchanged) ---------- */
+@media (max-width: 639px) {
+  /* hairline border and divider */
+  .window:not([data-mode="pip"]) .summary { border-width: .5px; border-radius: 4px; box-shadow: none; }
+  .window:not([data-mode="pip"]) .summary h2 { border-bottom-width: .5px; }
+
+  /* minimized: no padding, margin or extra height */
+  .window:not([data-mode="pip"]) .summary:has([aria-expanded="false"]) { padding: 0 1px; }
+  .window:not([data-mode="pip"]) .summary:has([aria-expanded="false"]) h2 { margin: 0; line-height: 1; }
+  .window:not([data-mode="pip"]) .summary [aria-expanded="false"] { min-height: 0; padding: 0; line-height: 1.15; }
+  .window:not([data-mode="pip"]) .summary:has([aria-expanded="false"]) .summary-line { line-height: 1.1; }
+
+  /* 1px between minimized cards; an open section keeps its old 7px below */
+  .window:not([data-mode="pip"]) [data-ref="sections"] { gap: 1px; }
+  .window:not([data-mode="pip"]) [data-ref="sections"] > .section:has(> .section-body:not([hidden])) { margin-bottom: 6px; }
+}
 
 
