@@ -1,7 +1,7 @@
 import { icon } from './icons.js';
-import { masterBias, LEAN_BAND } from '../engine/masterBias.js';
+import { masterBias } from '../engine/masterBias.js';
 import { SIDE_THRESHOLD } from '../engine/strength.js';
-import { num, usd, pct, btc, signed, NA } from './format.js';
+import { num, pct, btc, signed, NA } from './format.js';
 
 /*
  * Market Master Meter: full panel above the section chips, plus a compact line under
@@ -23,11 +23,6 @@ const sgn = (x, d = 0, suffix = '') => {
   if (!finite(x)) return NA;
   const r = Number(x.toFixed(d));
   return signed(r === 0 ? 0 : r, d, suffix);
-};
-const sUsd = (x) => {
-  if (!finite(x)) return NA;
-  const r = Number(x.toFixed(2));
-  return `${r < 0 ? '-' : r > 0 ? '+' : ''}${usd(Math.abs(r))}`;
 };
 const toneOf = (x, d = 0) => {
   if (!finite(x)) return 'na';
@@ -62,23 +57,11 @@ function gaugeSvg(withTicks) {
   return `<svg viewBox="0 0 200 112" aria-hidden="true">${zones}${ticks}<path class="mm-needle" d="M100 24L95.5 100h9z"/><circle class="mm-hub" cx="100" cy="100" r="6"/></svg>`;
 }
 
+// three-item strip under the verdict
 const CELLS = [
-  ['change', 'Current vs Open', 'swap'],
-  ['range', 'Price Range', 'range'],
   ['trend', 'Trend', 'scale'],
   ['momentum', 'Momentum', 'bolt'],
   ['volume', 'Volume', 'volume'],
-];
-
-const HOW = [
-  `Bias and Score are the Candle Strength score (net, -100 to +100). Balanced means the score is within ±${SIDE_THRESHOLD}.`,
-  'The needle is that same score. Nothing is added to it, so no evidence is counted twice.',
-  'Bearish % and Bullish % in the headers are each side\'s share of the directional evidence in Strength (bear ÷ (bull + bear)).',
-  'Strength cards show the 0–100 Bull and Bear scores.',
-  `Sections counts how many of the six sections lean that way (Bull share of ${50 + LEAN_BAND}% or more, or ${50 - LEAN_BAND}% or less). Sections without data are skipped.`,
-  'Close Estimate is how often similar past H1 candles closed Green or Red. Neutral close is shown above the gauge. It is separate from the score.',
-  'Signal grade from the size of the score: Mild 15–35, Moderate 35–60, Strong 60+. A descriptive label only.',
-  'Dollars, percentages, σ and counts are never added together. N/A means there is no data yet.',
 ];
 
 export class MasterMeter {
@@ -156,17 +139,16 @@ export class MasterMeter {
     const main = el('div', 'mm-main');
     main.append(r.bear.box, center, r.bull.box);
 
+    // verdict line: text only, no icon
     r.verdict = el('div', 'mm-verdict');
     r.verdict.dataset.tone = 'na';
-    const vIcon = el('span', 'mm-ico');
-    vIcon.innerHTML = icon('target');
     const vText = el('b', 'mm-v-text');
     r.vLead = el('span');
     r.vWord = el('em');
     r.vTail = el('span');
     vText.append(r.vLead, r.vWord, r.vTail);
     r.vDetail = el('small', 'mm-v-sub');
-    r.verdict.append(vIcon, vText, r.vDetail);
+    r.verdict.append(vText, r.vDetail);
 
     r.lead = el('p', 'note');
     r.caution = el('p', 'note warn');
@@ -195,15 +177,7 @@ export class MasterMeter {
       r.cells[key] = { cell, value, sub, marker };
     }
 
-    const how = el('details', 'mm-how');
-    how.append(el('summary', null, 'How it is calculated'));
-    for (const line of HOW) how.append(el('p', null, line));
-
-    root.append(
-      title, main, r.verdict, r.lead, r.caution, strip,
-      el('p', 'note mm-disclaimer', 'Describes the candle so far. It is not a probability of Bull or Bear.'),
-      how,
-    );
+    root.append(title, main, r.verdict, r.lead, r.caution, strip);
     return r;
   }
 
@@ -279,10 +253,8 @@ export class MasterMeter {
     set(r.lead, m.lead ? `Lead factor: ${m.lead.label} (${sgn(m.lead.points)})` : '');
     set(r.caution, m.caution);
 
-    const { change, range, trend, momentum, volume } = m.strip;
+    const { trend, momentum, volume } = m.strip;
     const c = r.cells;
-    this.#cell(c.change, sgn(change.pct, 3, '%'), sUsd(change.diff), toneOf(change.diff, 2));
-    this.#cell(c.range, usd(range.value), pct(range.pct, 3), 'info');
     this.#cell(c.trend, trend.side ?? NA, finite(trend.net) ? `score ${sgn(trend.net)}` : '', SIDE_TONE[trend.side] ?? 'na');
     const left = finite(trend.net) ? `${50 + Math.max(-100, Math.min(100, trend.net)) / 2}%` : '50%';
     if (c.trend.marker.style.left !== left) c.trend.marker.style.left = left;
