@@ -57,9 +57,8 @@ function gaugeSvg(withTicks) {
   return `<svg viewBox="0 0 200 112" aria-hidden="true">${zones}${ticks}<path class="mm-needle" d="M100 24L95.5 100h9z"/><circle class="mm-hub" cx="100" cy="100" r="6"/></svg>`;
 }
 
-// three-item strip under the verdict
+// strip under the verdict (the score itself is already shown by the gauge)
 const CELLS = [
-  ['trend', 'Trend', 'scale'],
   ['momentum', 'Momentum', 'bolt'],
   ['volume', 'Volume', 'volume'],
 ];
@@ -162,19 +161,11 @@ export class MasterMeter {
       mark.innerHTML = icon(iconName);
       const text = el('div', 'mm-cell-text');
       const value = el('b', null, NA);
-      text.append(el('span', 'label', label), value);
-      let marker = null;
-      if (key === 'trend') {
-        const slider = el('span', 'mm-slider');
-        marker = el('i');
-        slider.append(marker);
-        text.append(slider);
-      }
       const sub = el('small');
-      text.append(sub);
+      text.append(el('span', 'label', label), value, sub);
       cell.append(mark, text);
       strip.append(cell);
-      r.cells[key] = { cell, value, sub, marker };
+      r.cells[key] = { cell, value, sub };
     }
 
     root.append(title, main, r.verdict, r.lead, r.caution, strip);
@@ -253,11 +244,8 @@ export class MasterMeter {
     set(r.lead, m.lead ? `Lead factor: ${m.lead.label} (${sgn(m.lead.points)})` : '');
     set(r.caution, m.caution);
 
-    const { trend, momentum, volume } = m.strip;
+    const { momentum, volume } = m.strip;
     const c = r.cells;
-    this.#cell(c.trend, trend.side ?? NA, finite(trend.net) ? `score ${sgn(trend.net)}` : '', SIDE_TONE[trend.side] ?? 'na');
-    const left = finite(trend.net) ? `${50 + Math.max(-100, Math.min(100, trend.net)) / 2}%` : '50%';
-    if (c.trend.marker.style.left !== left) c.trend.marker.style.left = left;
     this.#cell(c.momentum, sgn(momentum.m60, 1, 'σ'), finite(momentum.blend) ? `blend ${sgn(momentum.blend, 1, 'σ')}` : '', toneOf(momentum.m60, 1));
     const flow = toneOf(volume.deltaPct, 0);
     const parts = [
