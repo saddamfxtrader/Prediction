@@ -467,7 +467,9 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 
 
 
-
+/* Master Meter: keep it simple. The strip and the lead factor repeat values that already
+   have their own cards (Overview, Price, Momentum, Volume, Candle Strength). */
+.mm-strip, .mm .note:not(.warn):not(.mm-disclaimer) { display: none; }
 
 
 
