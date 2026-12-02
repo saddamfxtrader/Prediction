@@ -1,5 +1,5 @@
 // App shell only. Market data is never cached. Network first, cache as offline fallback.
-const CACHE = 'btc-h1-v4';
+const CACHE = 'btc-h1-v5';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
   './src/analyzers/highLow.js',
@@ -16,6 +16,7 @@ const SHELL = [
   './src/data/rest.js',
   './src/data/socket.js',
   './src/engine/probability.js',
+  './src/engine/masterBias.js', 
     './src/engine/sectionBias.js',
   './src/engine/strength.js',
   './src/main.js',
@@ -29,6 +30,7 @@ const SHELL = [
   './src/ui/floatingWindow.js',
   './src/ui/format.js',
   './src/ui/icons.js',
+   './src/ui/masterMeter.js',  
 ];
 
 self.addEventListener('install', (e) => {
