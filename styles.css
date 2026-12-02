@@ -385,21 +385,20 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-bar { grid-area: bar; height: 6px; margin-top: 4px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--c) 18%, #000); }
 .mm-bar i { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--c); transition: width .35s ease; }
 
-/* verdict bar */
-.mm-verdict { --c: var(--na); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 10px; padding: 7px 12px;
+/* verdict bar (text only, tight line spacing) */
+.mm-verdict { --c: var(--na); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1px 10px; padding: 5px 12px; line-height: 1;
   border: 1.5px solid var(--c); border-radius: 12px; background: color-mix(in srgb, var(--c) 16%, #000);
   box-shadow: 0 0 10px color-mix(in srgb, var(--c) 30%, transparent); }
 .mm-verdict[data-tone="bull"] { --c: var(--bull); }
 .mm-verdict[data-tone="bear"] { --c: var(--bear); }
 .mm-verdict[data-tone="warn"] { --c: var(--warn); }
-.mm-verdict .mm-ico { width: 24px; height: 24px; }
-.mm-v-text { color: #fff; font-size: clamp(13px, 2.2cqi, 20px); font-weight: 900; }
+.mm-v-text { color: #fff; font-size: clamp(13px, 2.2cqi, 20px); font-weight: 900; line-height: 1.05; }
 .mm-v-text em { color: var(--c); font-style: normal; text-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
-.mm-v-sub { color: var(--muted); font-size: 11px; }
-.mm .note { text-align: center; }
+.mm-v-sub { color: var(--muted); font-size: 11px; line-height: 1.05; }
+.mm .note { margin: 0; text-align: center; line-height: 1.05; }
 
-/* five-item strip */
-.mm-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 8px;
+/* two-item strip: Momentum, Volume */
+.mm-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px;
   border: 1.5px solid rgba(47,139,255,.45); border-radius: 10px; background: #050b17; }
 .mm-cell { --c: var(--info); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 6px; min-width: 0; }
 .mm-cell[data-tone="bull"] { --c: var(--bull); }
@@ -412,16 +411,10 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-cell b { display: block; color: var(--c); font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mm-cell small { display: block; color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mm-cell small:empty { display: none; }
-.mm-slider { position: relative; height: 6px; margin: 4px 2px; border-radius: 3px; background: linear-gradient(90deg, var(--bear), var(--warn) 50%, var(--bull)); }
-.mm-slider i { position: absolute; top: -3px; left: 50%; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: #fff; transition: left .4s; }
-.mm-cell[data-tone="na"] .mm-slider i { opacity: 0; }
 
-.mm-how summary { padding: 6px 0; color: var(--muted); font-size: 11px; cursor: pointer; }
-.mm-how p { margin: 3px 0; color: var(--muted); font-size: 11px; }
-
-/* phone-width panel and Pop out (the panel is narrower than 640px) */
+/* phone-width panel and Pop out (the panel is narrower than 640px): one line per strip item */
 @container win (max-width: 639px) {
-  .mm { gap: 5px; padding: 5px; border-width: 1px; border-radius: 8px; }
+  .mm { gap: 4px; padding: 5px; border-width: 1px; border-radius: 8px; }
   .mm-title { font-size: 12px; padding-bottom: 3px; }
   .mm-main { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "center center" "bear bull"; gap: 5px; }
   .mm-center { grid-area: center; }
@@ -435,12 +428,15 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
   .mm-card > b { font-size: 13px; }
   .mm-card > small { font-size: 8.5px; }
   .mm-bar { height: 4px; margin-top: 2px; }
-  .mm-verdict { padding: 5px 8px; }
-  .mm-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px 4px; padding: 5px; }
-  .mm-cell:nth-child(-n+3) { grid-column: span 2; }
-  .mm-cell:nth-child(n+4) { grid-column: span 3; }
+  .mm-verdict { padding: 4px 8px; }
+  .mm-strip { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 2px 6px; }
+  .mm-cell { align-items: center; padding: 3px 0; }
+  .mm-cell + .mm-cell { border-top: 1px solid rgba(47,139,255,.22); }
   .mm-cell .mm-ico { width: 16px; height: 16px; }
-  .mm-cell b { font-size: 12px; }
+  .mm-cell-text { display: flex; align-items: center; gap: 6px; line-height: 1.1; }
+  .mm-cell .label { flex: none; width: 62px; font-size: 9.5px; }
+  .mm-cell b { flex: none; font-size: 12px; overflow: visible; }
+  .mm-cell small { flex: 1; text-align: right; font-size: 10px; }
 }
 
 /* compact version: only while the window is minimised, directly under the live price */
@@ -463,33 +459,5 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-dual .r { background: var(--bear); }
 .mm-dual .g { background: var(--bull); }
 .is-stale .mm-compact { opacity: .6; }
-
-
-
-/* ---------- Master Meter: three-item strip, tighter verdict and note lines ---------- */
-.mm-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-
-/* verdict: no icon, tight line spacing (font size unchanged) */
-.mm-verdict { gap: 1px 10px; padding: 5px 12px; line-height: 1; }
-.mm-v-text { line-height: 1.05; }
-.mm-v-sub { line-height: 1.05; }
-.mm .note { line-height: 1.05; margin: 0; }
-
-/* phone-width panel and Pop out: one compact line per item */
-@container win (max-width: 639px) {
-  .mm { gap: 4px; }
-  .mm-verdict { padding: 4px 8px; }
-  .mm-strip { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 2px 6px; }
-  .mm-strip > .mm-cell:nth-child(n) { grid-column: auto; align-items: center; padding: 3px 0; }
-  .mm-strip > .mm-cell + .mm-cell { border-top: 1px solid rgba(47,139,255,.22); }
-  .mm-cell .mm-ico { width: 16px; height: 16px; }
-  .mm-cell-text { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 1.1; }
-  .mm-cell .label { flex: none; width: 62px; font-size: 9.5px; }
-  .mm-cell b { flex: none; font-size: 12px; overflow: visible; }
-  .mm-cell small { flex: 1; min-width: 0; text-align: right; font-size: 10px; }
-  .mm-slider { flex: 0 0 34px; margin: 0; }
-}
-
-
 
 
