@@ -1,5 +1,6 @@
 import { clamp, safeDiv } from '../core/utils.js';
-
+/** |net| at or above this is a directional call; the Master Meter gauge uses the same limit. */
+export const SIDE_THRESHOLD = 15;
 /**
  * Explainable directional score. Each family uses one distinct kind of evidence,
  * so nothing is counted twice. Volatility is NOT directional and is excluded;
@@ -49,6 +50,6 @@ export function candleStrength(snapshot) {
   const bull = available.reduce((s, p) => s + Math.max(0, p.points), 0) * scale;
   const bear = available.reduce((s, p) => s + Math.max(0, -p.points), 0) * scale;
   const net = bull - bear;
-  const side = net >= 15 ? 'Bullish' : net <= -15 ? 'Bearish' : 'Balanced';
+    const side = net >= SIDE_THRESHOLD ? 'Bullish' : net <= -SIDE_THRESHOLD ? 'Bearish' : 'Balanced';
   return { parts, bull, bear, net, side, coverage: weight };
 }
