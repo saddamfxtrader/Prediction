@@ -4,6 +4,7 @@ import { num, signed, usd, pct, btc, duration, clock, tone, NA } from './format.
 import { EVENT_LABELS } from '../store/events.js';
 import { sectionBias } from '../engine/sectionBias.js';
 import { sectionBrief } from './briefs.js';
+import { MasterMeter } from './masterMeter.js'; // MASTER METER
 
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -25,6 +26,7 @@ export class Dashboard {
     this.historyKey = '';
     root.querySelectorAll('[data-ref]').forEach((n) => { this.refs[n.dataset.ref] = n; });
     this.#buildSections();
+    this.master = new MasterMeter(this.refs.masterFull, this.refs.masterCompact); // MASTER METER
     this.#bind();
     // re-fit the briefs as soon as the panel is resized
     if (globalThis.ResizeObserver) {
@@ -135,7 +137,7 @@ export class Dashboard {
   /** Shrinks the brief font just enough for its widest row, so nothing gets clipped. */
   #fitBrief(item) {
     const room = item.rows.parentNode.clientWidth;
-      const boxes = [...item.rows.children].map((row) => row.getBoundingClientRect());
+    const boxes = [...item.rows.children].map((row) => row.getBoundingClientRect());
     // one-line mode (mobile) must fit both rows side by side; otherwise only the widest row matters
     const oneLine = getComputedStyle(item.rows).flexWrap === 'nowrap';
     const widest = !boxes.length ? 0 : oneLine
@@ -281,6 +283,7 @@ export class Dashboard {
       this.#renderSummary(item, s);
       this.#renderBrief(item, s);
     }
+    this.master.render(s); // MASTER METER
     this.#renderStrength(s);
     this.#renderVolume(s);
     this.#renderTimeline(session);
