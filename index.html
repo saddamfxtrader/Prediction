@@ -51,32 +51,7 @@
   
    
 
-      
-      <section class="section" id="sec-strength">
-        <h2>Candle Strength</h2>
-        <div class="strength-top">
-          <div><span class="label">Bull</span><b data-ref="bullScore" data-tone="bull">N/A</b></div>
-          <div><span class="label">Side</span><b data-ref="side">N/A</b></div>
-          <div><span class="label">Net</span><b data-ref="net">N/A</b></div>
-          <div><span class="label">Bear</span><b data-ref="bearScore" data-tone="bear">N/A</b></div>
-        </div>
-        <div class="gauge"><i data-ref="gauge"></i></div>
-        <p class="note warn" data-ref="reliability"></p>
-        <h3>Close estimate (historical frequency)</h3>
-        <div class="prob-row">
-          <span data-tone="bull">Green <b data-ref="pBull">N/A</b></span>
-          <span data-tone="warn">Neutral <b data-ref="pNeutral">N/A</b></span>
-          <span data-tone="bear">Red <b data-ref="pBear">N/A</b></span>
-        </div>
-        <div class="prob-bar"><i class="g" data-ref="pbBull"></i><i class="y" data-ref="pbNeutral"></i><i class="r" data-ref="pbBear"></i></div>
-        <p class="note" data-ref="pNote"></p>
-        <p class="note" data-ref="backtest"></p>
-        <details class="explain">
-          <summary>How the score is built</summary>
-          <p>Each factor is scaled to −1…+1 and multiplied by its weight (shown in brackets). The score describes what has happened so far. It is not a probability. The estimate above is separate: it counts how past H1 candles closed when they stood at a similar volatility-adjusted distance from the open at a similar time. "Neutral" means the close is within 0.15 of a typical hourly move.</p>
-          <div data-ref="factors"></div>
-        </details>
-      </section>
+    
 
       <div data-ref="sections"></div>
 
