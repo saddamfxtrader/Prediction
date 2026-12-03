@@ -385,7 +385,8 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-bar { grid-area: bar; height: 6px; margin-top: 4px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--c) 18%, #000); }
 .mm-bar i { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--c); transition: width .35s ease; }
 
-.mm .note { margin: 3px 0 0; text-align: center; line-height: 1.05; }
+/* one fixed-height line: it never wraps, so the meter does not move when the text changes */
+.mm .note { display: block; height: 1.05em; margin: 3px 0 0; overflow: hidden; text-align: center; line-height: 1.05; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(8px, 2.9cqi, 11px); }
 
 /* two-item strip: Momentum, Volume */
 .mm-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 5px; padding: 8px;
