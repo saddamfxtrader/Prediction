@@ -289,54 +289,7 @@ export class Dashboard {
     this.#renderTimeline(session);
   }
 
-  #renderStrength(s) {
-    const { refs } = this;
-    const st = s.strength;
-    set(refs.side, st.side);
-    refs.side.dataset.tone = st.side === 'Bullish' ? 'bull' : st.side === 'Bearish' ? 'bear' : 'warn';
-    set(refs.bullScore, num(st.bull, 0));
-    set(refs.bearScore, num(st.bear, 0));
-    set(refs.net, signed(st.net, 0));
-    refs.net.dataset.tone = tone(st.net);
-    refs.gauge.style.left = `${50 + (st.net ?? 0) / 2}%`;
-    set(refs.reliability, s.volatility.regime === 'Expanding'
-      ? 'Volatility is expanding: scores can flip quickly.'
-      : s.elapsedSec < 600 ? 'Early in the candle: low reliability.' : '');
 
-    const p = s.probability;
-    const show = (node, v) => set(node, p.ok ? pct(v * 100, 0) : NA);
-    show(refs.pBull, p.bull);
-    show(refs.pNeutral, p.neutral);
-    show(refs.pBear, p.bear);
-    refs.pbBull.style.width = p.ok ? `${p.bull * 100}%` : '0';
-    refs.pbNeutral.style.width = p.ok ? `${p.neutral * 100}%` : '0';
-    refs.pbBear.style.width = p.ok ? `${p.bear * 100}%` : '0';
-    const cal = this.market.calibration;
-    let note;
-    if (cal === 'loading') note = 'Loading historical candles for calibration…';
-    else if (cal === 'failed') note = 'Historical data unavailable. Retrying.';
-    else if (!p.ok) note = `Insufficient similar history (n≈${p.n}).`;
-    else note = `Historical frequency from ${num(this.market.samples.length, 0)} H1 candles · similar cases n≈${p.n} · green ±${pct(p.margin * 100, 0)}`;
-    set(refs.pNote, note);
-
-    const bt = this.market.backtest;
-    set(refs.backtest, bt ? `Unseen-data test (Brier, lower is better): ${bt.map((r) =>
-      r.brier == null ? `${r.minute}m N/A` : `${r.minute}m ${r.brier.toFixed(3)} vs ${r.baseline.toFixed(3)} no-skill`).join(' · ')}` : '');
-
-    refs.factors.replaceChildren(...st.parts.map((part) => {
-      const row = el('div', 'factor');
-      const track = el('div', 'track');
-      const fill = el('i');
-      const v = part.value ?? 0;
-      fill.style.width = `${Math.abs(v) * 50}%`;
-      fill.style.left = v >= 0 ? '50%' : `${50 - Math.abs(v) * 50}%`;
-      fill.dataset.tone = tone(v);
-      track.append(fill);
-      row.append(el('span', null, `${part.label} (${part.weight})`), track,
-        el('b', null, part.value == null ? NA : signed(part.points, 1)));
-      return row;
-    }));
-  }
 
   #renderVolume(s) {
     const v = s.volume;
