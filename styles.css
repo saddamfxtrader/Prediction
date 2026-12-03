@@ -326,9 +326,8 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 
 
 
-
 /* ---------- Market Master Meter (full panel + compact line when minimised) ---------- */
-.mm { gap: 8px; padding: 8px; background: radial-gradient(120% 90% at 50% 0%, #0b1424 0%, #02060f 70%);
+.mm { gap: 0; padding: 8px; background: radial-gradient(120% 90% at 50% 0%, #0b1424 0%, #02060f 70%);
   border: 1.5px solid #00a8ff; border-radius: 12px; box-shadow: 0 0 8px rgba(0,120,255,.35); }
 .mm-title { display: flex; align-items: center; justify-content: center; gap: 8px; padding-bottom: 5px; border-bottom: 1px solid rgba(0,168,255,.4);
   color: #e6eaf2; font-size: 15px; letter-spacing: .06em; }
@@ -336,11 +335,10 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-title .mm-ico { background: none; color: var(--info); }
 .mm-ico svg { width: 70%; height: 70%; }
 
+/* the gauge starts 1px under the title line */
 .mm-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; align-items: center;
-  width: 100%; max-width: 920px; margin-inline: auto; }
-.mm-center { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
-.mm-neutral { padding: 2px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--muted); font-size: 11px; white-space: nowrap; }
-.mm-neutral b { margin-left: 4px; color: var(--warn); }
+  width: 100%; max-width: 920px; margin: 1px auto 0; }
+.mm-center { display: flex; flex-direction: column; align-items: center; min-width: 0; }
 
 /* gauge */
 .mm-gauge { --c: var(--na); position: relative; width: 100%; max-width: 380px; container-type: inline-size; }
@@ -359,22 +357,24 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-hub { fill: #0e121a; stroke: #e6eaf2; stroke-width: 2; }
 .mm-gauge[data-ready="false"] .mm-needle, .mm-compact[data-tone="na"] .mm-needle { opacity: 0; }
 .mm-gauge[data-ready="false"] .mm-zone { opacity: .45; }
-.mm-readout { display: flex; flex-direction: column; align-items: center; gap: 3px; margin-top: 2px; }
-.mm-readout small { color: var(--muted); font-size: clamp(9px, 3.2cqi, 12px); }
-.mm-bias { color: var(--c); font-size: clamp(18px, 9cqi, 38px); font-weight: 900; line-height: 1.05; letter-spacing: .02em;
+
+/* texts drawn inside the gauge (they scale with it): neutral % in black on the yellow zone, score in the hub, Bear/Bull % under the arc ends */
+.mm-gauge text { font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+.mm-neutral { fill: #000; font-size: 7.5px; }
+.mm-score { fill: #fff; font-size: 9px; }
+.mm-pct { font-size: 9px; }
+.mm-pct.bear { fill: var(--bear); }
+.mm-pct.bull { fill: var(--bull); }
+
+/* Bias sits right under the hub */
+.mm-readout { display: flex; justify-content: center; margin-top: -2cqi; }
+.mm-bias { color: var(--c); font-size: clamp(18px, 9cqi, 38px); font-weight: 900; line-height: 1; letter-spacing: .02em;
   text-shadow: 0 0 14px color-mix(in srgb, var(--c) 60%, transparent); white-space: nowrap; }
-.mm-score { padding: 2px 14px; border: 1.5px solid var(--c); border-radius: 99px; background: #000; color: #fff;
-  font-size: clamp(11px, 4.4cqi, 17px); font-weight: 800; white-space: nowrap; }
 
 /* Bear / Bull columns */
 .mm-side { --c: var(--na); display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .mm-side.bear { --c: var(--bear); }
 .mm-side.bull { --c: var(--bull); }
-.mm-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 4px 8px; border: 1.5px solid var(--c); border-radius: 10px;
-  background: color-mix(in srgb, var(--c) 14%, #000); color: var(--c); font-weight: 800; white-space: nowrap;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--c) 35%, transparent); }
-.mm-head span { font-size: 12px; }
-.mm-head b { color: var(--c); font-size: 17px; }
 .mm-card { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: "ico label value" "ico sub value" "bar bar bar";
   column-gap: 6px; row-gap: 1px; min-width: 0; padding: 6px 8px; background: #000; border: 1.5px solid var(--c); border-radius: 10px; }
 .mm-card[data-tone="na"] { --c: var(--na); }
@@ -385,20 +385,10 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-bar { grid-area: bar; height: 6px; margin-top: 4px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--c) 18%, #000); }
 .mm-bar i { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--c); transition: width .35s ease; }
 
-/* verdict bar (text only, tight line spacing) */
-.mm-verdict { --c: var(--na); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1px 10px; padding: 5px 12px; line-height: 1;
-  border: 1.5px solid var(--c); border-radius: 12px; background: color-mix(in srgb, var(--c) 16%, #000);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--c) 30%, transparent); }
-.mm-verdict[data-tone="bull"] { --c: var(--bull); }
-.mm-verdict[data-tone="bear"] { --c: var(--bear); }
-.mm-verdict[data-tone="warn"] { --c: var(--warn); }
-.mm-v-text { color: #fff; font-size: clamp(13px, 2.2cqi, 20px); font-weight: 900; line-height: 1.05; }
-.mm-v-text em { color: var(--c); font-style: normal; text-shadow: 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
-.mm-v-sub { color: var(--muted); font-size: 11px; line-height: 1.05; }
-.mm .note { margin: 0; text-align: center; line-height: 1.05; }
+.mm .note { margin: 3px 0 0; text-align: center; line-height: 1.05; }
 
 /* two-item strip: Momentum, Volume */
-.mm-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 8px;
+.mm-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 5px; padding: 8px;
   border: 1.5px solid rgba(47,139,255,.45); border-radius: 10px; background: #050b17; }
 .mm-cell { --c: var(--info); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 6px; min-width: 0; }
 .mm-cell[data-tone="bull"] { --c: var(--bull); }
@@ -414,22 +404,19 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 
 /* phone-width panel and Pop out (the panel is narrower than 640px): one line per strip item */
 @container win (max-width: 639px) {
-  .mm { gap: 4px; padding: 5px; border-width: 1px; border-radius: 8px; }
+  .mm { padding: 5px; border-width: 1px; border-radius: 8px; }
   .mm-title { font-size: 12px; padding-bottom: 3px; }
   .mm-main { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "center center" "bear bull"; gap: 5px; }
   .mm-center { grid-area: center; }
   .mm-side.bear { grid-area: bear; }
   .mm-side.bull { grid-area: bull; }
-  .mm-head { padding: 3px 6px; }
-  .mm-head b { font-size: 15px; }
   .mm-card { grid-template-columns: 18px minmax(0, 1fr) auto; padding: 4px 5px; column-gap: 4px; border-radius: 8px; }
   .mm-card > .mm-ico { width: 18px; height: 18px; border-radius: 5px; }
   .mm-label { font-size: 10px; }
   .mm-card > b { font-size: 13px; }
   .mm-card > small { font-size: 8.5px; }
   .mm-bar { height: 4px; margin-top: 2px; }
-  .mm-verdict { padding: 4px 8px; }
-  .mm-strip { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 2px 6px; }
+  .mm-strip { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 4px; padding: 2px 6px; }
   .mm-cell { align-items: center; padding: 3px 0; }
   .mm-cell + .mm-cell { border-top: 1px solid rgba(47,139,255,.22); }
   .mm-cell .mm-ico { width: 16px; height: 16px; }
@@ -459,5 +446,4 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-dual .r { background: var(--bear); }
 .mm-dual .g { background: var(--bull); }
 .is-stale .mm-compact { opacity: .6; }
-
 
