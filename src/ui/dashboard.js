@@ -284,7 +284,7 @@ export class Dashboard {
       this.#renderBrief(item, s);
     }
     this.master.render(s); // MASTER METER
-    this.#renderStrength(s);
+   
     this.#renderVolume(s);
     this.#renderTimeline(session);
   }
