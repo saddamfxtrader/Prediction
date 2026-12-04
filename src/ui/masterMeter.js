@@ -191,7 +191,7 @@ export class MasterMeter {
     split.append(labels, dual);
     root.dataset.tone = 'na';
     root.append(gauge, text, split);
-    return { root, needle: gauge.querySelector('.mm-needle'), bias, score, bearLabel, bullLabel, red, green };
+    return { root, needle: gauge.querySelector('.mm-needle'), bias, score, bearLabel, bullLabel, red, yellow, green };
   }
 
   // ---------- paint ----------
