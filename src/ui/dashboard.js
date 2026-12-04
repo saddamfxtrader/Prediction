@@ -256,7 +256,13 @@ export class Dashboard {
     set(refs.warning, warning);
     refs.warning.hidden = !warning;
     this.root.classList.toggle('is-stale', stale || !status.synced);
+    // small ⚠ beside the price in the minimised window (the yellow warning box is hidden there)
+    refs.miniWarn.hidden = !(stale || !status.synced);
 
+
+
+
+    
     this.#renderHistory();
     if (!session) return;
 
@@ -265,6 +271,12 @@ export class Dashboard {
     const elapsed = Math.min(3600, Math.max(0, (market.now() - s.openTime) / 1000));
 
     set(refs.price, usd(s.current));
+    // minimised window: price coloured by side of the open, plus the change from the open
+    const sideTone = tone(s.current - s.open);
+    refs.price.dataset.tone = sideTone;
+    set(refs.miniChange, `${signed(s.current - s.open, 0)} (${signed(s.percent.change, 2, '%')})`);
+    refs.miniChange.dataset.tone = sideTone;
+    
     set(refs.change, `${signed(s.current - s.open)} (${signed(s.percent.change, 3, '%')})`);
     refs.change.dataset.tone = tone(s.current - s.open);
     const flat = Math.abs(s.current - s.open) <= (s.expectedMove || 0) * 0.15;
