@@ -176,13 +176,18 @@ export class MasterMeter {
     text.append(bias, score);
     const split = el('div', 'mm-c-split');
     const labels = el('div', 'mm-c-labels');
-    const bearLabel = el('span', 'bear', 'Bear N/A');
-    const bullLabel = el('span', 'bull', 'Bull N/A');
+    
+    const bearLabel = el('span', 'bear', 'Red N/A');
+    const bullLabel = el('span', 'bull', 'Green N/A');
     labels.append(bearLabel, bullLabel);
+    // Close Estimate: red | neutral | green, widths = historical close rates
     const dual = el('span', 'mm-dual');
+    dual.title = 'Close estimate: how similar past candles closed';
     const red = el('i', 'r');
+    const yellow = el('i', 'y');
     const green = el('i', 'g');
-    dual.append(red, green);
+    dual.append(red, yellow, green);
+    
     split.append(labels, dual);
     root.dataset.tone = 'na';
     root.append(gauge, text, split);
