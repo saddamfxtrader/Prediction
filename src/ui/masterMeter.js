@@ -258,14 +258,22 @@ export class MasterMeter {
     c.needle.style.setProperty('--angle', `${angleOf(m).toFixed(1)}deg`);
     set(c.bias, m.side ? m.side.toUpperCase() : NA);
     set(c.score, `Score ${sgn(m.net)}`);
-    set(c.bearLabel, `Bear ${m.share ? `${m.share.bear}%` : NA}`);
-    set(c.bullLabel, `Bull ${m.share ? `${m.share.bull}%` : NA}`);
+
+    
+        // Close Estimate instead of the Bear/Bull share (the share only repeats the score)
+    const red = m.bear.close, green = m.bull.close, flat = m.neutral;
+    const ok = finite(red) && finite(green) && finite(flat);
+    set(c.bearLabel, `Red ${ok ? pct(red * 100, 0) : NA}`);
+    set(c.bullLabel, `Green ${ok ? pct(green * 100, 0) : NA}`);
     const width = (node, v) => {
-      const w = `${v}%`;
+      const w = `${(v * 100).toFixed(1)}%`;
       if (node.style.width !== w) node.style.width = w;
     };
-    width(c.red, m.share ? m.share.bear : 0);
-    width(c.green, m.share ? m.share.bull : 0);
+    width(c.red, ok ? red : 0);
+    width(c.yellow, ok ? flat : 0);
+    width(c.green, ok ? green : 0);
+ 
+    
   }
 }
 
