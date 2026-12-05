@@ -125,6 +125,9 @@ test('one timeframe: what its Master Meter says, from a replayed candle', () => 
   assert.equal(f.green, 'G 58%');
   assert.deepEqual(f.close, { red: 0.27, neutral: 0.15, green: 0.58 });
   assert.equal(f.dots.length, 10);
+  // under the arc ends, the same numbers as the big meter
+  const m = infoOf(up).model;
+  assert.deepEqual(f.ends, { bear: `${m.share.bear}%`, bull: `${m.share.bull}%`, bearW: `W ${m.bear.weight}%`, bullW: `W ${m.bull.weight}%` });
   assert.equal(f.change, `+$${Math.round(up.current - up.open)}`);
   assert.equal(f.timer, timeLeft(3600 - up.elapsedSec));
   assert.ok(f.flag === null || ['TURN?', 'VOL↑', 'EARLY'].includes(f.flag.text));
@@ -142,6 +145,7 @@ test('no data: every text is N/A, never undefined or NaN', () => {
     assert.equal(f.score, 'N/A');
     assert.equal(f.net, null);
     assert.equal(f.flag.text, 'WAIT');
+    assert.equal(f.ends, null);
     assert.equal(f.threshold, TIMEFRAMES[id].meter.sideEnter);
     for (const t of strings(f)) assert.doesNotMatch(t, BAD, t);
   }

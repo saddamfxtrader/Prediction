@@ -11,6 +11,8 @@
  *   the content rectangle's own corner on the arc, so nothing is cut.
  * - Every text is measured and shrunk to its own box, so nothing overlaps or runs off.
  *
+ * Under the arc ends: the Bear/Bull % of the score points and, smaller, the leaning weight (W).
+ *
  * One 2 × 2 cell (unit u = cell height, about 2.1 u wide; a wider cell, i.e. one of four
  * full-width rows, spreads the same texts over its width and draws them larger):
  *   ┌ progress of the candle ─────────────────────────────────┐
@@ -248,9 +250,19 @@ function cell(c, f, r, u) {
   // gauge column: timeframe, meter, score, then the caution flag or the ten section squares
   text(c, f.label, gx, top, (wide ? 0.2 : 0.19) * u, { weight: 900, color: COLORS.info, maxW: gW });
   const cx = gx + gW / 2;
-  gauge(c, f, cx, y0 + 0.59 * v, 0.27 * u, 0.075 * u, u);
+  const gy = y0 + 0.59 * v;
+  gauge(c, f, cx, gy, 0.27 * u, 0.075 * u, u);
+  // under each arc end, as in the big meter: share of the score points, then the leaning weight (W).
+  // Pinned to the column's edges; the score in the middle keeps the width between them.
+  const ew = f.ends ? 0.19 * u : 0;
+  if (f.ends) {
+    for (const [key, x0, align] of [['bear', gx, 'left'], ['bull', gx + gW, 'right']]) {
+      text(c, f.ends[key], x0, gy + 0.075 * u, (wide ? 0.11 : 0.1) * u, { weight: 800, color: COLORS[key], align, maxW: ew });
+      text(c, f.ends[`${key}W`], x0, gy + 0.18 * u, (wide ? 0.085 : 0.075) * u, { weight: 700, color: COLORS[key], align, maxW: ew });
+    }
+  }
   text(c, f.score, cx, y0 + (wide ? 0.745 : 0.74) * v, (wide ? 0.2 : 0.17) * u,
-    { weight: 900, color: f.ready ? toneColor(f.tone) : COLORS.na, align: 'center', maxW: gW });
+    { weight: 900, color: f.ready ? toneColor(f.tone) : COLORS.na, align: 'center', maxW: gW - 2 * ew - (ew ? 0.02 * u : 0) });
   const fy = y0 + (wide ? 0.915 : 0.9) * v;
   if (f.flag && !wide) pill(c, f.flag, cx, fy, 0.105 * u, gW);
   else if (f.dots.length) dots(c, f, cx, fy, gW * 0.92, u);

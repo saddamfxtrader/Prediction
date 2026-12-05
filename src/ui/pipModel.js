@@ -75,6 +75,12 @@ export function frameOf(info) {
     net: ready && finite(m.net) ? m.net : null,
     score: ready && finite(m.net) ? signed(Math.round(m.net), 0) : NA,
     fast: ready && m.fast && finite(m.fast.net) ? { net: m.fast.net, tone: TONE[m.fast.side] ?? 'na' } : null,
+    // under the arc ends, as in the big meter: share of the score points, and the leaning weight (W)
+    ends: ready && m.share ? {
+      bear: `${m.share.bear}%`, bull: `${m.share.bull}%`,
+      bearW: `W ${finite(m.bear?.weight) ? `${m.bear.weight}%` : NA}`,
+      bullW: `W ${finite(m.bull?.weight) ? `${m.bull.weight}%` : NA}`,
+    } : null,
     agree: agreeOf(m),
     flag: flagOf(m, s?.regime),
     close: p,
