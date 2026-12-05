@@ -27,7 +27,7 @@ export class FloatingWindow {
       this.videoPip = new VideoPip(win, (on) => {
         this.pipButton.textContent = on ? 'Close mini' : 'Pop out';
       });
-      this.pipButton.title = 'Floating mini window over other apps (live price, timer, bias of the active timeframe)';
+      this.pipButton.title = 'Floating mini window over other apps: H8, H4, H1 and M15 together';
     }
     addEventListener('resize', () => this.apply());
     this.apply();
