@@ -43,9 +43,19 @@ export class MarketSocket {
     ws.onerror = () => ws.close();
   }
 
-  /** Force a reconnect when the socket is open but silent. */
-  checkAlive() {
-    if (this.ws && Date.now() - this.lastMessageAt > 15_000) this.#dropped(this.ws);
+  /**
+   * Force a reconnect when the socket is open but silent for maxSilentMs. Back from the
+   * background (phone screen on again) the caller passes a shorter limit: Android often
+   * freezes a hidden tab's socket without closing it, and waiting 15 s would show stale data.
+   */
+  checkAlive(maxSilentMs = CONFIG.silentReconnectMs) {
+    if (this.ws && Date.now() - this.lastMessageAt > maxSilentMs) this.#dropped(this.ws);
+    else if (!this.ws && this.retryTimer && maxSilentMs < CONFIG.silentReconnectMs) {
+      // waiting out a long back-off while hidden: try now
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+      this.connect();
+    }
   }
 
   #dropped(ws) {

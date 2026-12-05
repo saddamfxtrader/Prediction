@@ -7,10 +7,10 @@ const MIN_W = 300, MIN_H = 360;
 /**
  * Draggable, resizable, minimisable in-page window + OS-level pop-out where supported.
  * Minimised, it shows one mini card per timeframe (H8, H4, H1, M15, top to bottom).
- * pipSource(): the four timeframes' Dashboard.pipInfo(), for the phone's floating window.
+ * pipSource(): { read: M5Predictor.read(), feed } for the phone's floating window.
  */
 export class FloatingWindow {
-  constructor(win, { pipSource = () => [] } = {}) {
+  constructor(win, { pipSource = () => null } = {}) {
     this.win = win;
     this.pip = null;
     this.state = this.#load();
@@ -28,7 +28,7 @@ export class FloatingWindow {
       this.videoPip = new VideoPip(win, (on) => {
         this.pipButton.textContent = on ? 'Close mini' : 'Pop out';
       }, { source: pipSource });
-      this.pipButton.title = 'Floating mini window over other apps: H8, H4, H1 and M15 together, with a sound when all four agree';
+      this.pipButton.title = 'Floating window over other apps: the 5-minute UP / DOWN / NO TRADE decision, with a sound on strong signals';
     }
     addEventListener('resize', () => this.apply());
     this.apply();

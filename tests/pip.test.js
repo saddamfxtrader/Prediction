@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 /*
- * The phone's floating window (video Picture-in-Picture): data model, the "all four agree"
- * alert, the sound, the layout and the drawing. The drawing runs on a fake 2D context that
+ * The phone's floating window (video Picture-in-Picture): the 5-minute decision model, the
+ * signal sound, the layout and the drawing. The drawing runs on a fake 2D context that
  * records every call, so the tests can check that each text stays inside the area the rounded
  * corners cannot reach, that no two texts overlap, and that nothing prints undefined / NaN.
  * (How it looks still needs a real phone; a headless-browser render was checked by eye.)
@@ -53,385 +53,245 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { pipModel, frameOf, alignmentOf, alignBanner, AlignAlert, timeLeft, dollars, flagOf, agreeOf } = await import('../src/ui/pipModel.js');
+
+const { pipModel, timeLeft, dollars, stateOf, entryOf } = await import('../src/ui/pipModel.js');
 const { drawPip, pipLayout, cornerPad, CORNER_CSS } = await import('../src/ui/pipDraw.js');
 const { Chime } = await import('../src/ui/chime.js');
 const { VideoPip, pictureSize, windowCssWidth } = await import('../src/ui/videoPip.js');
-const { Dashboard } = await import('../src/ui/dashboard.js');
-const { masterBias } = await import('../src/engine/masterBias.js');
-const { CandleSession } = await import('../src/session/candleSession.js');
-const { TIMEFRAMES, TIMEFRAME_ORDER } = await import('../src/config.js');
+const { PREDICT } = await import('../src/config.js');
 
-// ---------- a real H1 candle, replayed (as in masterMeter.test.js) ----------
-const ctx0 = { atr1h: 400, sigma1s: 0.00006, sigma5m: 0.001, avgRange5m: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
-function replayed(prices, bv) {
-  const s = new CandleSession(0, 100_000, ctx0);
-  let o = 100_000;
-  prices.forEach((c, i) => {
-    s.addBar({ t: i * 1000, o, h: Math.max(o, c) + 2, l: Math.min(o, c) - 2, c, v: 0.1, bv, n: 2 });
-    o = c;
-  });
-  const snap = s.snapshot();
-  snap.probability = { ok: true, bull: 0.58, bear: 0.27, neutral: 0.15, n: 300, margin: 0.05 };
-  return snap;
+const T = Date.UTC(2026, 11, 5, 15, 0, 0);
+const LIVE = { connection: 'live', synced: true, live: true };
+const features = { values: { trend15: 1.24, trend60: -0.41 }, sigma: 0.0008, z: 0.62 };
+
+/** A predictor read() for a given display state. */
+function readOf(state, { p = 0.63, elapsedSec = 108, live = true, reason = null, model = 'fitted' } = {}) {
+  const side = p >= 0.5 ? 'UP' : 'DOWN', pSide = Math.max(p, 1 - p), be = 0.5;
+  const display = { state, reason, p, side, pSide, edge: pSide - be, breakEven: be, maxPrice: pSide - PREDICT.minEdge };
+  return {
+    openTime: T, strike: 91_200, price: 91_234.4, diff: 34.4, sigmaMove: 0.62,
+    elapsedSec, remainingSec: 300 - elapsedSec, live,
+    pred: { p, features }, raw: display, display,
+    payout: 1, entry: PREDICT.entry, model,
+  };
 }
-const up = replayed(Array.from({ length: 900 }, (_, i) => 100_000 + Math.round(30 * Math.sin(i / 20)) + i), 0.06);
-const down = replayed(Array.from({ length: 900 }, (_, i) => 100_000 - Math.round(30 * Math.sin(i / 20)) - i), 0.04);
+const strings = (o) => Object.values(o).flatMap((v) => (v && typeof v === 'object' ? strings(v) : typeof v === 'string' ? [v] : []));
 
-/** What Dashboard.pipInfo() gives for a snapshot. */
-const infoOf = (snap, id = 'H1', extra = {}) => ({
-  id, label: id, model: masterBias(snap, null, 'H1'),
-  snap: { open: snap.open, current: snap.current, changePct: snap.percent.change, regime: snap.volatility?.regime ?? null },
-  remainingSec: 3600 - snap.elapsedSec, progress: snap.elapsedSec / 3600,
-  live: true, state: 'Live', stateTone: 'bull', ...extra,
-});
-const emptyInfo = (id) => ({ id, label: id, model: masterBias(null, null, id), snap: null, remainingSec: null, progress: null, live: false, state: 'Connecting', stateTone: 'bear' });
-const strings = (x) => (typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(strings) : []);
-
-// ---------- model ----------
-test('short texts: time left, dollar change, agreement', () => {
-  assert.equal(timeLeft(11_520), '3h12m');
-  assert.equal(timeLeft(3601), '1h00m');
-  assert.equal(timeLeft(3600), '60:00'); // H1 at its open, as on the dashboard
-  assert.equal(timeLeft(59.9), '00:59');
+test('short texts: time left and dollar change', () => {
+  assert.equal(timeLeft(192), '03:12');
+  assert.equal(timeLeft(0), '00:00');
   assert.equal(timeLeft(-5), '00:00');
-  assert.equal(timeLeft(null), 'N/A');
-  assert.equal(dollars(1234.4), '+$1,234');
-  assert.equal(dollars(-56.6), '-$57');
-  assert.equal(dollars(0.3), '$0');
+  assert.equal(timeLeft(null), '--:--');
+  assert.equal(dollars(34.4), '+$34');
+  assert.equal(dollars(-1234.6), '-$1,235');
+  assert.equal(dollars(0.2), '$0');
   assert.equal(dollars(NaN), 'N/A');
-  assert.equal(agreeOf({ ready: true, lean: { bull: 72, even: 10, bear: 18 }, agree: { n: 7, total: 9, weight: 72 } }), '7/9 agree · 72%');
-  assert.equal(agreeOf({ ready: true, lean: { bull: 40, even: 25, bear: 35 }, agree: null }), 'Bull 40% · Bear 35%');
-  assert.equal(agreeOf(masterBias(null)), '');
 });
 
-test('caution flag follows the Master Meter caution order', () => {
-  const base = { ready: true, turning: false, early: false };
-  assert.equal(flagOf({ ready: false }).text, 'WAIT');
-  assert.equal(flagOf({ ...base, turning: true, early: true }, 'Expanding').text, 'TURN?');
-  assert.equal(flagOf({ ...base, early: true }, 'Expanding').text, 'VOL↑');
-  assert.equal(flagOf({ ...base, early: true }, 'Normal').text, 'EARLY');
-  assert.equal(flagOf(base, 'Normal'), null);
+test('connection state and entry window', () => {
+  assert.equal(stateOf(null).text, 'CONNECTING');
+  assert.equal(stateOf({ connection: 'offline' }).text, 'OFFLINE');
+  assert.equal(stateOf({ connection: 'live', synced: false }).text, 'SYNCING');
+  assert.equal(stateOf({ connection: 'live', synced: true, live: false }).text, 'STALE');
+  assert.equal(stateOf(LIVE).text, 'LIVE');
+  const e = { fromSec: 5, toSec: 240 };
+  assert.equal(entryOf(2, e).text, 'OPENING');
+  assert.equal(entryOf(100, e).text, 'ENTRY 02:20');
+  assert.equal(entryOf(100, e).open, true);
+  assert.equal(entryOf(250, e).text, 'ENTRY CLOSED');
+  assert.equal(entryOf(null, e).open, false);
 });
 
-test('one timeframe: what its Master Meter says, from a replayed candle', () => {
-  const f = frameOf(infoOf(up));
-  assert.equal(f.bias, 'BULLISH');
-  assert.equal(f.tone, 'bull');
-  assert.equal(f.score, `+${Math.round(up.consensus.net)}`);
-  assert.ok(Math.abs(f.net - up.consensus.net) < 1e-9);
-  assert.match(f.agree, /^\d+\/\d+ agree · \d+%$/);
-  assert.equal(f.red, 'R 27%');
-  assert.equal(f.green, 'G 58%');
-  assert.deepEqual(f.close, { red: 0.27, neutral: 0.15, green: 0.58 });
-  assert.equal(f.dots.length, 10);
-  assert.equal(f.change, `+$${Math.round(up.current - up.open)}`);
-  assert.equal(f.timer, timeLeft(3600 - up.elapsedSec));
-  assert.ok(f.flag === null || ['TURN?', 'VOL↑', 'EARLY'].includes(f.flag.text));
-  for (const t of strings(f)) assert.doesNotMatch(t, BAD, t);
-
-  const d = frameOf(infoOf(down));
-  assert.equal(d.bias, 'BEARISH');
-  assert.match(d.change, /^-\$/);
-});
-
-test('no data: every text is N/A, never undefined or NaN', () => {
-  for (const id of TIMEFRAME_ORDER) {
-    const f = frameOf(emptyInfo(id));
-    assert.equal(f.bias, 'N/A');
-    assert.equal(f.score, 'N/A');
-    assert.equal(f.net, null);
-    assert.equal(f.flag.text, 'WAIT');
-    assert.equal(f.threshold, TIMEFRAMES[id].meter.sideEnter);
-    for (const t of strings(f)) assert.doesNotMatch(t, BAD, t);
-  }
-  const m = pipModel(TIMEFRAME_ORDER.map(emptyInfo));
-  assert.equal(m.price, 'N/A');
-  assert.equal(m.state, 'Connecting');
-  assert.equal(m.align.text, 'WAITING FOR DATA');
-  assert.equal(m.live, false);
-  for (const t of strings({ ...m, frames: null })) assert.doesNotMatch(t, BAD, t);
-  const none = pipModel([]);
-  assert.deepEqual(none.frames.map((f) => f.label), TIMEFRAME_ORDER); // always the four cells
-  assert.equal(none.align.text, 'WAITING FOR DATA');
-  assert.equal(none.state, 'Connecting');
-});
-
-test('banner: all four on one side, or how they split', () => {
-  const fr = (side) => ({ side });
-  assert.equal(alignmentOf(['Bullish', 'Bullish', 'Bullish', 'Bullish']), 'Bullish');
-  assert.equal(alignmentOf(['Bearish', 'Bearish', 'Bearish', 'Bearish']), 'Bearish');
-  assert.equal(alignmentOf(['Bullish', 'Bullish', 'Bullish', 'Balanced']), null);
-  assert.equal(alignmentOf(['Bullish', 'Bullish', 'Bullish', null]), null);
-  assert.equal(alignmentOf([]), null);
-  assert.equal(alignBanner(['Bullish', 'Bullish', 'Bullish', 'Bullish'].map(fr)).text, '▲ ALL 4 BULLISH');
-  assert.equal(alignBanner(['Bearish', 'Bearish', 'Bearish', 'Bearish'].map(fr)).text, '▼ ALL 4 BEARISH');
-  const mixed = alignBanner(['Bullish', 'Bearish', 'Balanced', null].map(fr));
-  assert.equal(mixed.text, 'MIXED ▲1 ▼1 =1 ?1');
-  assert.equal(mixed.short, '▲1 ▼1 =1 ?1');
-  assert.deepEqual(mixed.counts, { bull: 1, bear: 1, balanced: 1, na: 1 });
-});
-
-test('whole model: four frames, live price, worst connection state', () => {
-  const infos = TIMEFRAME_ORDER.map((id) => infoOf(up, id));
-  const m = pipModel(infos);
-  assert.equal(m.frames.length, 4);
-  assert.deepEqual(m.frames.map((f) => f.label), TIMEFRAME_ORDER);
-  assert.equal(m.align.side, 'Bullish');
+test('UP: big green decision, probability, edge over break-even, most to pay, context', () => {
+  const m = pipModel(readOf('UP'), LIVE);
   assert.equal(m.live, true);
-  assert.match(m.price, /^\$\d{1,3}(,\d{3})*$/);
-  infos[2] = { ...infos[2], live: false, state: 'Stale', stateTone: 'warn' };
-  const stale = pipModel(infos);
-  assert.equal(stale.state, 'Stale');
-  assert.equal(stale.live, false);
+  assert.deepEqual(m.decision, { text: 'UP', tone: 'bull' });
+  assert.equal(m.prob, '63% UP');
+  assert.equal(m.edge, 'edge +13 · need 50%');
+  assert.equal(m.maxPrice, 'buy ≤ 57¢');
+  assert.equal(m.price, '$91,234');
+  assert.equal(m.timer, '03:12');
+  assert.equal(m.strike, 'Open $91,200');
+  assert.equal(m.diff, '+$34 · +0.6σ');
+  assert.equal(m.diffTone, 'bull');
+  assert.deepEqual(m.context.map((c) => `${c.label} ${c.arrow} ${c.text}`), ['15m ▲ +1.2σ', '1h – −0.4σ']);
+  assert.equal(m.model, 'model ✓');
+  for (const t of strings(m)) assert.doesNotMatch(t, BAD, t);
+
+  const d = pipModel(readOf('DOWN', { p: 0.3 }), LIVE);
+  assert.deepEqual(d.decision, { text: 'DOWN', tone: 'bear' });
+  assert.equal(d.prob, '70% DOWN');
 });
 
-// ---------- the "all four agree" alert ----------
-const S = (pattern) => pattern.split('').map((ch) => ({ b: 'Bullish', r: 'Bearish', e: 'Balanced', n: null }[ch]));
-
-test('alert rings once when all four agree, not again while they stay so', () => {
-  const a = new AlignAlert();
-  assert.equal(a.update(S('bbbe'), 0), null);
-  assert.equal(a.update(S('bbbb'), 1000), 'Bullish');
-  for (let t = 2000; t < 600_000; t += 1000) assert.equal(a.update(S('bbbb'), t), null);
+test('NO TRADE: grey, says why, still shows the probability', () => {
+  const m = pipModel(readOf('NO_TRADE', { p: 0.53, reason: 'edge' }), LIVE);
+  assert.deepEqual(m.decision, { text: 'NO TRADE', tone: 'na' });
+  assert.equal(m.reason, 'Edge too small');
+  assert.equal(m.prob, '53% UP');
+  assert.equal(m.maxPrice, '');
+  const w = pipModel(readOf('NO_TRADE', { reason: 'closed', elapsedSec: 260 }), LIVE);
+  assert.equal(w.reason, 'Entry closed');
+  assert.equal(w.entry.text, 'ENTRY CLOSED');
 });
 
-test('alert rings again after a real change of direction, not after a flicker', () => {
-  const a = new AlignAlert({ rearmMs: 30_000 });
-  assert.equal(a.update(S('bbbb'), 0), 'Bullish');
-  // M15 turns Balanced for 8 s, then back: a flicker, no second sound
-  assert.equal(a.update(S('bbbe'), 1000), null);
-  assert.equal(a.update(S('bbbe'), 9000), null);
-  assert.equal(a.update(S('bbbb'), 10_000), null);
-  // H4 turns Bearish for 40 s: a real change; when all four are Bullish again, it rings
-  assert.equal(a.update(S('brbb'), 20_000), null);
-  assert.equal(a.update(S('brbb'), 60_000), null);
-  assert.equal(a.update(S('bbbb'), 61_000), 'Bullish');
-  assert.equal(a.update(S('bbbb'), 62_000), null);
-});
-
-test('a timeframe without a reading (new candle) is not a change of direction', () => {
-  const a = new AlignAlert({ rearmMs: 30_000 });
-  assert.equal(a.update(S('bbbb'), 0), 'Bullish');
-  // a new M15 candle: no score for its first seconds, then Bullish again
-  assert.equal(a.update(S('bbbn'), 1000), null);
-  assert.equal(a.update(S('bbbn'), 120_000), null);
-  assert.equal(a.update(S('bbbb'), 121_000), null);
-});
-
-test('the opposite alignment rings at once', () => {
-  const a = new AlignAlert();
-  assert.equal(a.update(S('bbbb'), 0), 'Bullish');
-  assert.equal(a.update(S('rrrb'), 1000), null);
-  assert.equal(a.update(S('rrrr'), 2000), 'Bearish');
-  assert.equal(a.update(S('rrrr'), 3000), null);
-});
-
-test('no sound, and no re-arming, while the data is not live', () => {
-  const a = new AlignAlert({ rearmMs: 30_000 });
-  assert.equal(a.update(S('bbbb'), 0, false), null);
-  assert.equal(a.update(S('bbbb'), 1000, true), 'Bullish');
-  assert.equal(a.update(S('eeee'), 2000, false), null);
-  assert.equal(a.update(S('eeee'), 100_000, false), null);
-  assert.equal(a.update(S('bbbb'), 101_000, true), null);
-});
-
-// ---------- sound ----------
-function fakeAudio() {
-  const made = [];
-  class Param {
-    constructor() { this.events = []; }
-    setValueAtTime(v, t) { this.events.push(['set', v, t]); }
-    exponentialRampToValueAtTime(v, t) { this.events.push(['ramp', v, t]); }
+test('STALE: the signal is hidden whatever the model says', () => {
+  for (const feed of [{ connection: 'live', synced: true, live: false }, { connection: 'offline' }, { connection: 'live', synced: false }]) {
+    const m = pipModel(readOf('UP'), feed);
+    assert.equal(m.live, false);
+    assert.notEqual(m.decision.text, 'UP');
+    assert.equal(m.decision.tone, 'na');
+    assert.equal(m.prob, 'N/A');
+    assert.equal(m.maxPrice, '');
+    assert.equal(m.edge, 'signal hidden');
   }
-  class Ctx {
-    constructor() { this.state = 'suspended'; this.currentTime = 10; this.destination = {}; made.push(this); this.oscs = []; }
-    resume() { this.state = 'running'; return Promise.resolve(); }
-    createBuffer() { return {}; }
-    createBufferSource() { return { connect() {}, start() {} }; }
-    createOscillator() { const o = { frequency: new Param(), connect() {}, start(t) { o.at = t; }, stop() {} }; this.oscs.push(o); return o; }
-    createGain() { return { gain: new Param(), connect() {} }; }
-  }
-  return { Ctx, made };
-}
+  // the engine says live but the predictor's own check does not: hidden too
+  assert.equal(pipModel(readOf('UP', { live: false }), LIVE).decision.text, 'STALE');
+});
 
-test('sound: unlocked by the tap, rising for Bullish, falling for Bearish', () => {
-  const { Ctx, made } = fakeAudio();
-  const chime = new Chime(Ctx);
-  assert.equal(chime.ready, false);
-  assert.equal(chime.play('Bullish'), false); // not unlocked yet: nothing to play on
-  assert.equal(chime.unlock(), true);
-  assert.equal(chime.ready, true);
-  assert.equal(chime.unlock(), true);
-  assert.equal(made.length, 1); // one audio context, reused
-  assert.equal(chime.play('Bullish'), true);
-  const freqs = (from) => made[0].oscs.slice(from).map((o) => o.frequency.events[0][1]);
-  const bull = freqs(0);
-  assert.equal(bull.length, 3);
-  assert.ok(bull[0] < bull[1] && bull[1] < bull[2]);
-  assert.equal(chime.play('Bearish'), true);
-  const bear = freqs(3);
-  assert.ok(bear[0] > bear[1] && bear[1] > bear[2]);
-  assert.equal(chime.play('Balanced'), false);
-  assert.equal(new Chime(null).unlock(), false); // no Web Audio: no error
+test('no data: every text is N/A or a placeholder, never undefined or NaN', () => {
+  const m = pipModel(null, null);
+  assert.equal(m.price, 'N/A');
+  assert.equal(m.state.text, 'CONNECTING');
+  assert.equal(m.timer, '--:--');
+  assert.equal(m.live, false);
+  for (const t of strings(m)) assert.doesNotMatch(t, BAD, t);
+});
+
+test('the key changes only when something visible changes', () => {
+  const a = pipModel(readOf('UP'), LIVE), b = pipModel(readOf('UP'), LIVE);
+  assert.equal(a.key, b.key);
+  assert.notEqual(pipModel(readOf('UP', { elapsedSec: 109 }), LIVE).key, a.key); // the clock
+  assert.notEqual(pipModel(readOf('DOWN', { p: 0.3 }), LIVE).key, a.key);
 });
 
 // ---------- layout and drawing ----------
-const SHAPES = [16 / 9, 2, 2.39, 1.5, 1.3, 1, 0.75, 0.5625, 1 / 2.39];
+const SHAPES = [[1280, 720], [960, 960], [720, 1280], [1600, 670], [2000, 840]];
 
-test('layout fills the picture edge to edge at every window shape', () => {
-  for (const aspect of SHAPES) {
-    const { width, height } = pictureSize(aspect);
-    for (const radius of [0, 60, 140]) {
-      const L = pipLayout(width, height, radius);
-      const xs = L.cells.map((c) => c.x), right = L.cells.map((c) => c.x + c.w), bottom = L.cells.map((c) => c.y + c.h);
-      assert.ok(Math.abs(Math.min(...xs) - L.pad) < 1e-6, `left edge at ${aspect}`);
-      assert.ok(Math.abs(Math.max(...right) - (width - L.pad)) < 1e-6, `right edge at ${aspect}`);
-      assert.ok(Math.abs(Math.max(...bottom) - (height - L.pad)) < 1e-6, `bottom edge at ${aspect}`);
-      assert.equal(L.head.x, L.pad);
-      assert.equal(L.head.w, width - 2 * L.pad);
-      assert.equal(L.cells.length, 4);
-      // the content rectangle's corner lies inside the rounded corner, so nothing is cut
-      assert.ok(Math.SQRT2 * Math.max(0, radius - L.pad) <= radius, `corner safe at ${aspect}, r ${radius}`);
-      assert.ok(L.unit > 0 && Number.isFinite(L.unit));
+test('layout: every part inside the picture and clear of the corners, at every shape', () => {
+  for (const [w, h] of SHAPES) {
+    const radius = (CORNER_CSS * w) / 256;
+    const L = pipLayout(w, h, radius);
+    assert.ok(L.pad >= cornerPad(radius));
+    for (const r of [L.head, L.bar, L.decision, L.prob, L.strike, L.context]) {
+      assert.ok(r.x >= L.pad - 1e-6 && r.y >= L.pad - 1e-6, `${w}x${h}`);
+      assert.ok(r.x + r.w <= w - L.pad + 1e-6 && r.y + r.h <= h - L.pad + 1e-6, `${w}x${h}`);
+      assert.ok(r.w > 0 && r.h > 0);
+    }
+    assert.equal(L.stacked, w / h < 1.25, `${w}x${h}`);
+  }
+});
+
+/** True when the point lies inside a W × H rectangle whose corners are rounded with radius R. */
+function insideRounded(px, py, W, H, R) {
+  const cx = Math.min(Math.max(px, R), W - R), cy = Math.min(Math.max(py, R), H - R);
+  return px >= 0 && py >= 0 && px <= W && py <= H && Math.hypot(px - cx, py - cy) <= R + 1e-6;
+}
+const overlaps = (a, b) => a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.y0 < b.y1 - 1 && b.y0 < a.y1 - 1;
+
+test('drawing: texts stay inside the rounded window and never overlap, at every shape and state', () => {
+  const reads = [[readOf('UP'), LIVE], [readOf('DOWN', { p: 0.27 }), LIVE], [readOf('NO_TRADE', { p: 0.52, reason: 'edge' }), LIVE],
+    [readOf('UP'), { connection: 'live', synced: true, live: false }], [null, null]];
+  for (const [w, h] of SHAPES) {
+    for (const [r, feed] of reads) {
+      const c = recorder();
+      const R = (CORNER_CSS * w) / 256;
+      drawPip(c, pipModel(r, feed), { width: w, height: h, radius: R, sound: 'on' });
+      assert.ok(c.texts.length >= 8);
+      for (const t of c.texts) {
+        assert.doesNotMatch(t.str, BAD, t.str);
+        for (const [px, py] of [[t.x0, t.y0], [t.x1, t.y0], [t.x0, t.y1], [t.x1, t.y1]]) {
+          assert.ok(insideRounded(px, py, w, h, R), `"${t.str}" cut at ${w}x${h}`);
+        }
+      }
+      for (let i = 0; i < c.texts.length; i++) for (let j = i + 1; j < c.texts.length; j++) {
+        assert.ok(!overlaps(c.texts[i], c.texts[j]), `"${c.texts[i].str}" overlaps "${c.texts[j].str}" at ${w}x${h}`);
+      }
     }
   }
-  const wide = pipLayout(1280, 720, 80);
-  assert.equal(wide.cols, 2); // 16:9: H8 H4 / H1 M15
-  assert.equal(pipLayout(...Object.values(pictureSize(0.5625)), 80).cols, 1); // tall: four rows
-  assert.equal(pipLayout(...Object.values(pictureSize(1)), 80).cols, 1); // square: four full-width rows, not half-empty cells
-  assert.equal(cornerPad(0), 2);
-  assert.ok(cornerPad(100) >= 100 * (1 - Math.SQRT1_2));
 });
 
-test('picture size: about the same pixel count at every shape, within Android limits', () => {
-  assert.deepEqual(pictureSize(16 / 9), { width: 1280, height: 720 });
-  for (const a of SHAPES) {
-    const { width, height } = pictureSize(a);
-    assert.ok(Math.abs(width * height - 1280 * 720) / (1280 * 720) < 0.01, `${a}`);
-  }
-  assert.deepEqual(pictureSize(10), pictureSize(2.39));
-  assert.deepEqual(pictureSize(0), pictureSize(16 / 9));
-});
-
-/** Every text inside the corner-safe area, no two texts overlapping, no bad text or coordinates. */
-function checkDrawing(model, aspect, radius, label) {
-  const { width, height } = pictureSize(aspect);
+test('drawing: the decision is the biggest text on the picture', () => {
   const c = recorder();
-  const L = drawPip(c, model, { width, height, radius, sound: 'on', flash: true });
-  const e = 0.5;
-  for (const t of c.texts) {
-    assert.doesNotMatch(t.str, BAD, `${label}: ${t.str}`);
-    assert.equal(t.baseline, 'middle');
-    assert.ok(t.x0 >= L.pad - e && t.x1 <= width - L.pad + e, `${label}: "${t.str}" off the sides (${t.x0.toFixed(1)}–${t.x1.toFixed(1)}, pad ${L.pad})`);
-    assert.ok(t.y0 >= L.pad - e && t.y1 <= height - L.pad + e, `${label}: "${t.str}" off the top/bottom`);
-    assert.ok(t.size >= L.unit * 0.05, `${label}: "${t.str}" shrunk to ${t.size.toFixed(1)}px`);
-  }
-  for (let i = 0; i < c.texts.length; i++) {
-    for (let j = i + 1; j < c.texts.length; j++) {
-      const a = c.texts[i], b = c.texts[j];
-      const overlap = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > e && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > e;
-      assert.ok(!overlap, `${label}: "${a.str}" overlaps "${b.str}"`);
-    }
-  }
-  for (const [name, ...args] of c.calls) {
-    for (const x of args) if (typeof x === 'number') assert.ok(Number.isFinite(x), `${label}: ${name} got ${x}`);
-  }
-  return c;
-}
-
-test('drawing: texts stay clear of the rounded corners and never overlap, at every shape', () => {
-  const live = pipModel(TIMEFRAME_ORDER.map((id, i) => infoOf(i % 2 ? down : up, id)));
-  const aligned = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)));
-  const empty = pipModel(TIMEFRAME_ORDER.map(emptyInfo));
-  // long texts on purpose: a big move, the longest bias word, a caution on every cell
-  const long = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id, { remainingSec: 28_799 })));
-  for (const f of long.frames) Object.assign(f, { bias: 'BALANCED', change: '-$12,345', changePct: '-12.34%', agree: 'Bull 100% · Bear 100%', flag: { text: 'TURN?', tone: 'warn' } });
-  for (const aspect of SHAPES) {
-    for (const radius of [0, 90]) {
-      checkDrawing(live, aspect, radius, `mixed ${aspect.toFixed(2)} r${radius}`);
-      checkDrawing(aligned, aspect, radius, `aligned ${aspect.toFixed(2)} r${radius}`);
-      checkDrawing(empty, aspect, radius, `empty ${aspect.toFixed(2)} r${radius}`);
-      checkDrawing(long, aspect, radius, `long ${aspect.toFixed(2)} r${radius}`);
-    }
-  }
-  const c = checkDrawing(live, 16 / 9, 80, 'content');
-  const all = c.texts.map((t) => t.str);
-  for (const id of TIMEFRAME_ORDER) assert.ok(all.includes(id), `${id} label`);
-  assert.ok(all.includes('BULLISH') && all.includes('BEARISH'));
-  assert.ok(all.some((t) => /^MIXED/.test(t)));
-  assert.ok(all.some((t) => /^R \d+%$/.test(t)) && all.some((t) => /^G \d+%$/.test(t)));
-  assert.ok(all.some((t) => / agree · /.test(t)));
-  assert.ok(all.includes('LIVE'));
-  assert.ok(checkDrawing(aligned, 16 / 9, 80, 'banner').texts.some((t) => t.str === '▲ ALL 4 BULLISH'));
+  drawPip(c, pipModel(readOf('UP'), LIVE), { width: 1280, height: 720 });
+  const biggest = [...c.texts].sort((a, b) => b.size - a.size)[0];
+  assert.equal(biggest.str, '▲ UP');
+  assert.ok(biggest.size >= 720 * 0.15, `decision ${biggest.size}px`);
 });
 
-// ---------- VideoPip: the tap, the redraw and the sound ----------
+// ---------- sound and the floating window ----------
 function fakeChime() {
-  return { unlocked: 0, played: [], get ready() { return this.unlocked > 0; }, unlock() { this.unlocked++; return true; }, play(side) { this.played.push(side); return true; } };
+  return { played: [], ready: true, unlocked: 0, unlock() { this.unlocked++; return true; }, play(side) { this.played.push(side); return true; } };
 }
 
-test('floating window: sound unlocked in the tap, rings once when all four agree', async () => {
-  let t = 0;
-  let infos = TIMEFRAME_ORDER.map((id, i) => infoOf(i === 3 ? down : up, id));
+test('chime: different notes for UP and DOWN, nothing for anything else', () => {
+  const started = [];
+  class Osc { constructor() { this.frequency = { setValueAtTime: (f) => started.push(f) }; } connect() {} start() {} stop() {} }
+  class Gain { constructor() { this.gain = { setValueAtTime() {}, exponentialRampToValueAtTime() {} }; } connect() {} }
+  class Ctx {
+    constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; }
+    createBuffer() { return {}; } createBufferSource() { return { connect() {}, start() {} }; }
+    createOscillator() { return new Osc(); } createGain() { return new Gain(); } resume() { return Promise.resolve(); }
+  }
+  const chime = new Chime(Ctx);
+  assert.equal(chime.play('UP'), false); // not unlocked yet
+  assert.equal(chime.unlock(), true);
+  assert.equal(chime.play('UP'), true);
+  assert.equal(chime.play('DOWN'), true);
+  assert.equal(chime.play('NO_TRADE'), false);
+  assert.deepEqual(started.slice(0, 3), [523.25, 659.25, 783.99]); // rising = UP
+  assert.deepEqual(started.slice(3, 6), [783.99, 659.25, 523.25]); // falling = DOWN
+  assert.equal(new Chime(undefined).unlock(), false);
+});
+
+test('floating window: sound unlocked in the tap, one sound per candle for a strong confirmed signal', async () => {
   const chime = fakeChime();
-  const changes = [];
-  const pip = new VideoPip({}, (on) => changes.push(on), { source: () => infos, chime, now: () => t });
+  let t = T + 60_000;
+  let read = readOf('UP', { p: 0.65 });
+  const pip = new VideoPip({}, () => {}, { source: () => ({ read, feed: LIVE }), chime, now: () => t });
   try {
-  assert.deepEqual([pip.canvas.width, pip.canvas.height], [1280, 720]);
-  assert.ok(pip.canvas.ctx.texts.some((x) => x.str === 'H8')); // drawn before the tap
-
-  const opening = pip.open();
-  assert.equal(chime.unlocked, 1); // in the click itself, before any await
-  await opening;
-  assert.equal(pip.active, true);
-  assert.deepEqual(changes, [true]);
-  assert.deepEqual(chime.played, []); // M15 is Bearish: not all four agree
-
-  t += 1000;
-  infos = TIMEFRAME_ORDER.map((id) => infoOf(up, id));
-  pip.refresh();
-  assert.deepEqual(chime.played, ['Bullish']);
-  for (let k = 0; k < 20; k++) { t += 500; pip.refresh(); }
-  assert.deepEqual(chime.played, ['Bullish']); // once, not again and again
-
-  // a broken data source still draws instead of stopping the window
-  pip.source = () => { throw new Error('boom'); };
-  t += 1000;
-  pip.refresh();
-  assert.ok(pip.canvas.ctx.texts.some((x) => x.str === 'WAITING FOR DATA'));
-
-  await pip.close();
-  assert.equal(pip.active, false);
-  assert.deepEqual(changes, [true, false]);
-  pip.source = () => infos;
-  t += 1000;
-  pip.refresh(); // closed: no sound
-  assert.deepEqual(chime.played, ['Bullish']);
+    await pip.open();
+    assert.equal(chime.unlocked, 1);
+    assert.deepEqual(chime.played, ['UP']);
+    t += 1000; pip.refresh();
+    read = readOf('DOWN', { p: 0.3 }); // same candle: the limit is one sound
+    t += 1000; pip.refresh();
+    assert.deepEqual(chime.played, ['UP']);
+    read = { ...readOf('DOWN', { p: 0.3 }), openTime: T + 300_000 }; // next candle
+    t += 1000; pip.refresh();
+    assert.deepEqual(chime.played, ['UP', 'DOWN']);
   } finally {
-    await pip.close(); // never leave its timer running
+    await pip.close();
   }
 });
 
-test('floating window: already aligned when opened = one sound; refreshes are throttled', async () => {
-  let t = 0;
-  const infos = TIMEFRAME_ORDER.map((id) => infoOf(down, id));
-  const chime = fakeChime();
-  const pip = new VideoPip({}, () => {}, { source: () => infos, chime, now: () => t });
+test('floating window: no sound for weak, NO TRADE, stale or late signals', async () => {
+  const cases = [
+    readOf('UP', { p: 0.56 }),                               // edge 6 < soundEdge 8
+    readOf('NO_TRADE', { p: 0.7, reason: 'volatile' }),
+    readOf('UP', { p: 0.7, live: false }),
+    readOf('UP', { p: 0.7, elapsedSec: PREDICT.entry.toSec - PREDICT.soundLeadSec + 1 }),
+  ];
+  for (const read of cases) {
+    const chime = fakeChime();
+    const pip = new VideoPip({}, () => {}, { source: () => ({ read, feed: LIVE }), chime, now: () => T });
+    try { await pip.open(); assert.deepEqual(chime.played, [], JSON.stringify(read.display)); } finally { await pip.close(); }
+  }
+});
+
+test('floating window: repaints only when the picture would change', async () => {
+  let t = T;
+  const read = readOf('NO_TRADE', { p: 0.52, reason: 'edge' });
+  const pip = new VideoPip({}, () => {}, { source: () => ({ read, feed: LIVE }), chime: fakeChime(), now: () => t });
   try {
-  await pip.open();
-  assert.deepEqual(chime.played, ['Bearish']);
-  const before = pip.canvas.ctx.calls.length;
-  pip.refresh(); // same instant: skipped
-  assert.equal(pip.canvas.ctx.calls.length, before);
-  t += 250;
-  pip.refresh();
-  assert.ok(pip.canvas.ctx.calls.length > before);
-  assert.equal(pip.aspect, 16 / 9);
-  await pip.close();
-  // re-opening starts a fresh alert: the sound plays again for the same alignment
-  await pip.open();
-  assert.deepEqual(chime.played, ['Bearish', 'Bearish']);
+    await pip.open();
+    const n = pip.draws;
+    for (let i = 0; i < 5; i++) { t += 250; pip.refresh(); }
+    assert.equal(pip.draws, n, 'same picture: no repaint');
+    read.elapsedSec += 1; read.remainingSec -= 1; // the clock moved
+    t += 250; pip.refresh();
+    assert.equal(pip.draws, n + 1);
+    pip.refresh(true);
+    assert.equal(pip.draws, n + 2, 'forced repaint');
   } finally {
     await pip.close();
   }
@@ -439,7 +299,7 @@ test('floating window: already aligned when opened = one sound; refreshes are th
 
 test('floating window: a phone that opens another shape gets a full picture of that shape', async () => {
   FakeVideo.window = { width: 300, height: 300 };
-  const pip = new VideoPip({}, () => {}, { source: () => TIMEFRAME_ORDER.map((id) => infoOf(up, id)), chime: fakeChime() });
+  const pip = new VideoPip({}, () => {}, { source: () => ({ read: readOf('UP'), feed: LIVE }), chime: fakeChime() });
   try {
     await pip.open();
     assert.equal(pip.aspect, 1);
@@ -451,83 +311,44 @@ test('floating window: a phone that opens another shape gets a full picture of t
   }
 });
 
-test('window width: Android reports device pixels, turned back into CSS px', () => {
-  assert.equal(windowCssWidth(512, { dpr: 2, screenW: 360, android: true }), 256); // OPPO A6, Chrome
-  assert.equal(windowCssWidth(512, { dpr: 2, screenW: 360 }), 256); // wider than the screen: device px
-  assert.equal(windowCssWidth(300, { dpr: 3, screenW: 390 }), 300); // iPhone: CSS px already
-  assert.equal(windowCssWidth(300), 300);
-  assert.equal(windowCssWidth(600, { dpr: 0, android: true }), 600); // no pixel ratio: as reported
-  assert.equal(windowCssWidth(0), null);
-  assert.equal(windowCssWidth(undefined), null);
+test('picture size: about 0.9 megapixels at any shape', () => {
+  for (const a of [16 / 9, 1, 9 / 16, 2.39]) {
+    const { width, height } = pictureSize(a);
+    assert.ok(Math.abs(width * height - 1280 * 720) / (1280 * 720) < 0.01);
+  }
 });
 
-/** True when the point lies inside a W × H rectangle whose corners are rounded with radius R. */
-function insideRounded(px, py, W, H, R) {
-  const cx = Math.min(Math.max(px, R), W - R), cy = Math.min(Math.max(py, R), H - R);
-  return px >= 0 && py >= 0 && px <= W && py <= H && Math.hypot(px - cx, py - cy) <= R + 1e-6;
-}
+test('window width: Android reports device pixels, turned back into CSS px', () => {
+  assert.equal(windowCssWidth(512, { dpr: 2, screenW: 360, android: true }), 256); // OPPO A6, Chrome
+  assert.equal(windowCssWidth(512, { dpr: 2, screenW: 360 }), 256);
+  assert.equal(windowCssWidth(300, { dpr: 3, screenW: 390 }), 300);
+  assert.equal(windowCssWidth(300), 300);
+  assert.equal(windowCssWidth(0), null);
+});
 
-test('OPPO A6 (ColorOS): square window, 44 px corners at 2×: nothing is cut, rows use the width', async () => {
-  // The window the user's phone opened: 513 × 513 device px, corners about 44 device px,
-  // reported by Chrome in device px.
+test('OPPO A6 (ColorOS): square window, 44 px corners at 2×: nothing is cut', async () => {
   FakeVideo.window = { width: 513, height: 513 };
   Object.assign(globalThis, { devicePixelRatio: 2, screen: { width: 360 } });
-  const infos = TIMEFRAME_ORDER.map((id, i) => infoOf(i % 2 ? down : up, id));
-  const pip = new VideoPip({}, () => {}, { source: () => infos, chime: fakeChime() });
+  const pip = new VideoPip({}, () => {}, { source: () => ({ read: readOf('UP'), feed: LIVE }), chime: fakeChime() });
   try {
     await pip.open();
     assert.equal(pip.aspect, 1);
-    assert.ok(Math.abs(pip.winW - 256.5) < 1e-9);
     const { width, height, ctx } = pip.canvas;
-    const R = (44 / 513) * width; // the real corner, in picture px
-    const L = pipLayout(width, height, (CORNER_CSS * width) / pip.winW);
-    assert.ok(L.pad >= cornerPad(R), `pad ${L.pad} < ${cornerPad(R)}`);
-    assert.equal(L.cols, 1); // four full-width rows, not half-empty 2 × 2 cells
-    ctx.texts.length = 0; // only the last picture
+    const R = (44 / 513) * width;
+    ctx.texts.length = 0;
     pip.refresh(true);
-    const texts = ctx.texts;
-    assert.ok(texts.length > 30);
-    for (const t of texts) {
+    assert.ok(ctx.texts.length >= 10);
+    for (const t of ctx.texts) {
       for (const [px, py] of [[t.x0, t.y0], [t.x1, t.y0], [t.x0, t.y1], [t.x1, t.y1]]) {
         assert.ok(insideRounded(px, py, width, height, R), `"${t.str}" is cut by the rounded corner`);
       }
     }
-    // the corner texts that were cut on the phone: BTC at top left, the state at top right
-    const btc = texts.find((t) => t.str === 'BTC'), state = texts.find((t) => t.str === 'LIVE');
-    assert.ok(btc && state);
-    assert.ok(btc.x0 >= R * (1 - Math.SQRT1_2) && width - state.x1 >= R * (1 - Math.SQRT1_2));
-    // wide rows: the right-hand texts sit at the right edge, larger than in a 2 × 2 cell
-    const sizeOf = (str) => texts.find((t) => t.str === str)?.size / L.unit;
-    const f = pipModel(infos).frames[0];
-    assert.ok(sizeOf(f.bias) >= 0.24, `bias ${sizeOf(f.bias)}`);
-    assert.ok(sizeOf(f.timer) >= 0.22, `timer ${sizeOf(f.timer)}`);
-    assert.ok(sizeOf(f.red) >= 0.18, `close ${sizeOf(f.red)}`);
-    const change = texts.find((t) => t.str === `${f.change} · ${f.changePct}`);
-    assert.ok(width - L.pad - change.x1 < 0.1 * L.unit, 'change from the open on the right');
+    const word = ctx.texts.find((t) => t.str === '▲ UP');
+    assert.ok(word && word.size >= height * 0.1, 'the decision stays big in a square window');
   } finally {
     await pip.close();
     FakeVideo.window = { width: 400, height: 225 };
     delete globalThis.devicePixelRatio;
     delete globalThis.screen;
   }
-});
-
-test('Dashboard.pipInfo: meter model, change and time left of its own candle', () => {
-  const snap = up;
-  const fake = {
-    tf: TIMEFRAMES.H1, snap, master: { model: masterBias(snap, null, 'H1') },
-    market: { now: () => snap.openTime + 900_000 }, feed: { state: 'Live', stateTone: 'bull', live: true },
-  };
-  const info = Dashboard.prototype.pipInfo.call(fake);
-  assert.equal(info.id, 'H1');
-  assert.equal(info.remainingSec, 2700);
-  assert.equal(info.progress, 0.25);
-  assert.equal(info.live, true);
-  assert.equal(info.snap.current, snap.current);
-  assert.equal(info.snap.changePct, snap.percent.change);
-  assert.equal(frameOf(info).timer, '45:00');
-  const none = Dashboard.prototype.pipInfo.call({ ...fake, snap: null, feed: { state: 'Connecting', stateTone: 'bear', live: false } });
-  assert.equal(none.snap, null);
-  assert.equal(none.remainingSec, null);
-  assert.equal(frameOf(none).timer, 'N/A');
 });

@@ -77,10 +77,18 @@ export function backtest(samples, tfIn) {
   });
 }
 
-/** z for the live candle, consistent with buildSamples. sigma = sigmaBlock of the context. */
+/**
+ * z for the live candle, consistent with buildSamples. sigma = sigmaBlock of the context.
+ * AUDIT FIX: the remaining time is never less than ONE calibration block. estimate() never
+ * uses a checkpoint later than "one block left" (k ≤ blocks − 1), so those samples were all
+ * scaled by √1. The old floor of 60 s let the live z grow up to √(blockSec/60) times larger
+ * than the samples it was compared with (H1: ×2.2 in the last 5 minutes), which made the
+ * Close Estimate over-confident at the end of every candle.
+ */
 export function liveZ(price, open, sigma, elapsedSec, tfIn) {
   if (!sigma) return null;
   const tf = timeframe(tfIn);
-  const remaining = Math.max(60, tf.sec - elapsedSec) / tf.calibration.blockSec;
+  const block = tf.calibration.blockSec;
+  const remaining = Math.max(block, tf.sec - elapsedSec) / block;
   return Math.log(price / open) / (sigma * Math.sqrt(remaining));
 }
