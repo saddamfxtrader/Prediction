@@ -8,13 +8,15 @@ const FPS_MS = 500, OUT_W = 600;
 // Two layouts as [y, font size, …]. WIDE is asked for first: phones cap PiP at about 2.39:1,
 // so 600×252 (2.38:1) is the widest allowed. Some phones still open a squarer window: then
 // SQUARE is used, at the window's own shape, instead of squeezing WIDE into it.
+// Edge padding is PAD (1px): no empty frame; the freed room goes to larger text instead.
+const PAD = 1;
 const WIDE = {
-  w: 600, h: 252, title: [34, 20], state: [0, 18], timer: [36, 26], price: [98, 52], change: [130, 22],
-  dir: [96, 28], agree: [130, 17, 'right'], sep: 146, bias: [182, 26], score: [0, 20], bar: [198, 10], labels: [234, 16],
+  w: 600, h: 252, title: [26, 30], state: [0, 26], timer: [31, 38], price: [99, 82], change: [134, 33],
+  dir: [96, 44], agree: [134, 27, 'right'], sep: 145, bias: [182, 41], score: [0, 33], bar: [193, 19], labels: [244, 27],
 };
 const SQUARE = {
-  w: 400, h: 320, title: [34, 18], state: [0, 16], timer: [36, 24], price: [104, 56], change: [142, 22],
-  dir: [142, 26], agree: [172, 17, 'left'], sep: 190, bias: [234, 30], score: [0, 22], bar: [254, 14], labels: [296, 18],
+  w: 400, h: 320, title: [26, 28], state: [0, 24], timer: [31, 34], price: [104, 76], change: [146, 32],
+  dir: [146, 36], agree: [180, 26, 'left'], sep: 194, bias: [242, 44], score: [0, 32], bar: [256, 24], labels: [310, 32],
 };
 const COLORS = { bull: '#22c58b', bear: '#ff5367', warn: '#f5b942', info: '#5b9dff', na: '#8a93a6' };
 const color = (node) => COLORS[node?.dataset?.tone] ?? '#e8ecf3';
@@ -120,49 +122,65 @@ export class VideoPip {
     c.setTransform(k, 0, 0, k, (cw - L.w * k) / 2, (ch - L.h * k) / 2);
     c.textBaseline = 'alphabetic';
     const font = (size, weight = 600) => { c.font = `${weight} ${size}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`; };
-    const R = L.w - 20;
+    // Draw text at `size`, shrinking it only if it would be wider than maxW (so nothing overlaps).
+    const put = (str, x, y, size, weight, maxW) => {
+      font(size, weight);
+      const w = c.measureText(str).width;
+      if (maxW > 0 && w > maxW) font(Math.max(8, Math.floor(size * maxW / w)), weight);
+      c.fillText(str, x, y);
+      return Math.min(w, maxW > 0 ? maxW : w);
+    };
+    const width = (str, size, weight) => { font(size, weight); return c.measureText(str).width; };
+    const Lx = PAD, R = L.w - PAD, span = R - Lx, GAP = 8;
 
     // top row: symbol · connection state · countdown
-    font(L.title[1], 700); c.fillStyle = '#e8ecf3'; c.textAlign = 'left';
-    c.fillText('BTCUSDT · H1', 20, L.title[0]);
-    const stateX = 20 + c.measureText('BTCUSDT · H1').width + 12;
-    font(L.state[1]); c.fillStyle = color(state);
-    c.fillText(text(state), stateX, L.title[0]);
-    font(L.timer[1], 700); c.fillStyle = '#e8ecf3'; c.textAlign = 'right';
-    c.fillText(`⏱ ${text(timer)}`, R, L.timer[0]);
+    const timerText = `⏱ ${text(timer)}`;
+    const timerW = width(timerText, L.timer[1], 700);
+    c.fillStyle = '#e8ecf3'; c.textAlign = 'right';
+    put(timerText, R, L.timer[0], L.timer[1], 700);
+    c.textAlign = 'left';
+    const titleW = put('BTCUSDT · H1', Lx, L.title[0], L.title[1], 700, span - timerW - GAP);
+    c.fillStyle = color(state);
+    const stateX = Lx + titleW + GAP;
+    put(text(state), stateX, L.title[0], L.state[1], 600, R - timerW - GAP - stateX);
 
     // price + change + direction
-    c.textAlign = 'left';
-    font(L.price[1], 800); c.fillStyle = color(price);
-    c.fillText(text(price), 20, L.price[0]);
-    font(L.change[1]); c.fillStyle = color(change);
-    c.fillText(text(change), 20, L.change[0]);
-    font(L.dir[1], 800); c.fillStyle = color(dir); c.textAlign = 'right';
-    c.fillText(text(dir), R, L.dir[0]);
-    font(L.agree[1], 500); c.fillStyle = '#8a93a6'; c.textAlign = L.agree[2];
-    c.fillText(text(pick('.mm-c-agree')), L.agree[2] === 'right' ? R : 20, L.agree[0]);
+    const dirText = text(dir), dirW = width(dirText, L.dir[1], 800);
+    c.fillStyle = color(dir); c.textAlign = 'right';
+    put(dirText, R, L.dir[0], L.dir[1], 800);
+    c.textAlign = 'left'; c.fillStyle = color(price);
+    put(text(price), Lx, L.price[0], L.price[1], 800, span - (L === WIDE ? dirW + GAP : 0));
+    const agreeText = text(pick('.mm-c-agree'));
+    const sameRow = L.agree[2] === 'right';
+    const agreeW = sameRow ? width(agreeText, L.agree[1], 500) : 0;
+    const rowDirW = L === SQUARE ? dirW : 0;
+    c.fillStyle = color(change);
+    put(text(change), Lx, L.change[0], L.change[1], 600, span - (sameRow ? agreeW : rowDirW) - GAP);
+    c.fillStyle = '#8a93a6'; c.textAlign = L.agree[2];
+    put(agreeText, sameRow ? R : Lx, L.agree[0], L.agree[1], 500, span);
 
     // master bias line
-    c.fillStyle = '#1b2130'; c.fillRect(20, L.sep, L.w - 40, 2);
-    c.textAlign = 'left';
-    font(L.bias[1], 800); c.fillStyle = COLORS[mc?.dataset?.tone] ?? '#e8ecf3';
-    c.fillText(text(pick('.mm-c-bias')) || 'N/A', 20, L.bias[0]);
-    font(L.score[1]); c.fillStyle = '#c9d1de'; c.textAlign = 'right';
-    c.fillText(text(pick('.mm-c-score')), R, L.bias[0]);
+    c.fillStyle = '#1b2130'; c.fillRect(Lx, L.sep, span, 2);
+    const scoreText = text(pick('.mm-c-score')), scoreW = width(scoreText, L.score[1], 600);
+    c.fillStyle = '#c9d1de'; c.textAlign = 'right';
+    put(scoreText, R, L.bias[0], L.score[1], 600);
+    c.textAlign = 'left'; c.fillStyle = COLORS[mc?.dataset?.tone] ?? '#e8ecf3';
+    put(text(pick('.mm-c-bias')) || 'N/A', Lx, L.bias[0], L.bias[1], 800, span - scoreW - GAP);
 
-    // close estimate bar: red | neutral | green
+    // close estimate bar: red | neutral | green (square ends, no rounding)
     const share = (sel) => parseFloat(pick(sel)?.style.width) / 100 || 0;
     const parts = [['.mm-dual .r', COLORS.bear], ['.mm-dual .y', COLORS.warn], ['.mm-dual .g', COLORS.bull]];
     const [by, bh] = L.bar;
-    let x = 20;
-    c.fillStyle = '#1b2130'; c.fillRect(20, by, L.w - 40, bh);
+    let x = Lx;
+    c.fillStyle = '#1b2130'; c.fillRect(Lx, by, span, bh);
     for (const [sel, fill] of parts) {
-      const w = share(sel) * (L.w - 40);
+      const w = share(sel) * span;
       c.fillStyle = fill; c.fillRect(x, by, w, bh); x += w;
     }
-    font(L.labels[1]); c.textAlign = 'left'; c.fillStyle = COLORS.bear;
-    c.fillText(text(pick('.mm-c-labels .bear')), 20, L.labels[0]);
+    const bullText = text(pick('.mm-c-labels .bull')), bullW = width(bullText, L.labels[1], 600);
     c.textAlign = 'right'; c.fillStyle = COLORS.bull;
-    c.fillText(text(pick('.mm-c-labels .bull')), R, L.labels[0]);
+    put(bullText, R, L.labels[0], L.labels[1], 600);
+    c.textAlign = 'left'; c.fillStyle = COLORS.bear;
+    put(text(pick('.mm-c-labels .bear')), Lx, L.labels[0], L.labels[1], 600, span - bullW - GAP);
   }
 }
