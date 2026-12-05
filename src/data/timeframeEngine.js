@@ -28,12 +28,7 @@ export class TimeframeEngine {
     this.tf = tf;
     this.history = history;
     this.session = null;
-    // observer: optional { onSync({ openTime, open, seconds }), onBar(bar) } (the M5 predictor)
-    this.observer = null;
-    this.builder = new SecondBarBuilder((bar) => {
-      this.session?.addBar(bar);
-      this.observer?.onBar(bar);
-    });
+    this.builder = new SecondBarBuilder((bar) => this.session?.addBar(bar));
     this.synced = false;
     this.error = null;
     this.buffer = [];
@@ -142,7 +137,6 @@ export class TimeframeEngine {
       replay(session, seconds, await this.feed.books.between(openTime, openTime + tf.ms));
       this.session = session;
       this.officialClose = null;
-      this.observer?.onSync({ openTime, open, seconds });
 
       this.builder.reset(covered, last ? last.c : open);
       this.buffer = [];

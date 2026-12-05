@@ -1,14 +1,12 @@
-import { TIMEFRAMES, TIMEFRAME_ORDER, START_TIMEFRAME, PREDICT } from './config.js';
-import { PredictPanel } from './ui/predictPanel.js';
+import { TIMEFRAMES, TIMEFRAME_ORDER, DEFAULT_TIMEFRAME } from './config.js';
 import { MarketDataManager } from './data/marketData.js';
 import { HistoryStore } from './store/history.js';
 import { Dashboard } from './ui/dashboard.js';
 import { FloatingWindow } from './ui/floatingWindow.js';
 
 /*
- * One window, three dashboards (M5 traded; M15 and H1 for context) on one shared market feed.
- * The M5 dashboard starts with the 5-Minute Prediction panel; the phone's floating window
- * (Pop out) shows that decision alone.
+ * One window, four dashboards (H8, H4, H1, M15) on one shared market feed.
+ * The tabs choose the dashboard shown; the minimised window shows the four mini cards.
  */
 const TAB_KEY = 'btc-candle-tab-v1';
 const win = document.getElementById('app-window');
@@ -20,26 +18,16 @@ const clone = (id) => document.getElementById(id).content.firstElementChild.clon
 
 const histories = Object.fromEntries(TIMEFRAME_ORDER.map((id) => [id, new HistoryStore(globalThis.localStorage, id)]));
 
-// Coalesce updates: the shown dashboard at most twice a second, the hidden ones (only their
-// mini cards are visible) every 2 seconds; the phone's floating window follows.
+// Coalesce updates: render at most twice a second (the phone's floating window follows).
 let pending = false;
 let floating = null;
-let panel = null;
 const dashboards = {};
-const lastRender = {};
-const HIDDEN_RENDER_MS = 2000;
 const schedule = () => {
   if (pending || !Object.keys(dashboards).length) return;
   pending = true;
   setTimeout(() => {
     pending = false;
-    const t = Date.now();
-    for (const [id, d] of Object.entries(dashboards)) {
-      if (id !== active && t - (lastRender[id] ?? 0) < HIDDEN_RENDER_MS) continue;
-      lastRender[id] = t;
-      d.render();
-    }
-    if (active === PREDICT.timeframe && !document.hidden) panel?.render();
+    for (const d of Object.values(dashboards)) d.render();
     floating?.refreshPip();
   }, 400);
 };
@@ -47,7 +35,7 @@ const schedule = () => {
 const market = new MarketDataManager({ histories, onChange: schedule });
 
 let active = localStorage.getItem(TAB_KEY);
-if (!TIMEFRAME_ORDER.includes(active)) active = START_TIMEFRAME;
+if (!TIMEFRAMES[active]) active = DEFAULT_TIMEFRAME;
 
 for (const id of TIMEFRAME_ORDER) {
   const tf = TIMEFRAMES[id];
@@ -73,17 +61,6 @@ for (const id of TIMEFRAME_ORDER) {
   dashboards[id] = new Dashboard(body, {
     market: market.engines[id], history: histories[id], tf, mini, chrome, active: false,
   });
-  if (id === PREDICT.timeframe && market.predictor) {
-    const box = document.createElement('section');
-    body.insertBefore(box, body.querySelector('.overview'));
-    panel = new PredictPanel(box, market.predictor, () => feedOf());
-  }
-}
-
-/** Connection state of the traded (M5) engine, for the floating window. */
-function feedOf() {
-  const e = market.engines[PREDICT.timeframe];
-  return { connection: market.status.connection, synced: Boolean(e?.synced && !e.syncing), live: !market.isStale() };
 }
 
 function show(id) {
@@ -100,11 +77,8 @@ tabs.addEventListener('click', (e) => {
 });
 
 show(active);
-// The phone's floating window shows the 5-minute decision only.
-floating = new FloatingWindow(win, { pipSource: () => (market.predictor ? { read: market.predictor.read(), feed: feedOf() } : null) });
+// The phone's floating window reads all four dashboards, H8 → M15.
+floating = new FloatingWindow(win, { pipSource: () => TIMEFRAME_ORDER.map((id) => dashboards[id].pipInfo()) });
 market.start();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-
-// Handle for debugging from the browser console (and the end-to-end check): read-only use.
-globalThis.btcApp = { market, dashboards, floating, feedOf };

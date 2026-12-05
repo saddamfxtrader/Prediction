@@ -1,5 +1,4 @@
-import { CONFIG, TIMEFRAMES, TIMEFRAME_ORDER, START_TIMEFRAME, PREDICT } from '../config.js';
-import { M5Predictor } from '../predict/predictor.js';
+import { CONFIG, TIMEFRAMES, TIMEFRAME_ORDER, DEFAULT_TIMEFRAME } from '../config.js';
 import * as rest from './rest.js';
 import { MarketSocket } from './socket.js';
 import { openCache } from '../store/db.js';
@@ -35,15 +34,6 @@ export class MarketDataManager {
     const ids = TIMEFRAME_ORDER.filter((id) => histories[id]);
     this.engines = Object.fromEntries(ids.map((id) => [id, new TimeframeEngine(this, TIMEFRAMES[id], histories[id])]));
     this.byInterval = Object.fromEntries(ids.map((id) => [`kline_${TIMEFRAMES[id].interval}`, this.engines[id]]));
-    // the 5-minute prediction rides on the M5 engine's data
-    const m5 = this.engines[PREDICT.timeframe];
-    this.predictor = m5 ? new M5Predictor({
-      engine: m5, rest, db: this.db, serial: (job) => this.serial(job), now: () => this.now(),
-      makeWorker: () => {
-        try { return new Worker(new URL('../predict/fitWorker.js', import.meta.url), { type: 'module' }); } catch { return null; }
-      },
-    }) : null;
-    if (m5) m5.observer = this.predictor;
     this.socket = new MarketSocket({
       intervals: ids.map((id) => TIMEFRAMES[id].interval),
       onOpen: () => {
@@ -75,14 +65,9 @@ export class MarketDataManager {
     // cached bars: Close Estimate without waiting
     await Promise.all(this.list().map((e) => e.warmCalibration().catch(() => {})));
     this.socket.connect();
-    // the traded timeframe (M5) first, so its Close Estimate is ready first
-    const first = [...this.list()].sort((x, y) => (y.tf.id === START_TIMEFRAME) - (x.tf.id === START_TIMEFRAME));
+    // the default timeframe (H1) first, so its Close Estimate is ready as soon as before
+    const first = [...this.list()].sort((x, y) => (y.tf.id === DEFAULT_TIMEFRAME) - (x.tf.id === DEFAULT_TIMEFRAME));
     for (const e of first) this.serial(() => e.loadCalibration());
-    // the 5-minute model: cached at once, refitted in a worker when older than refitHours
-    if (this.predictor) {
-      this.predictor.loadModel().finally(() => this.onChange());
-      setInterval(() => this.predictor.loadModel().finally(() => this.onChange()), PREDICT.refitHours * 3_600_000);
-    }
     this.books.prune(this.now());
     setInterval(() => this.#tick(), 1000);
     setInterval(() => this.books.flush(), 5000);
@@ -91,10 +76,7 @@ export class MarketDataManager {
     setInterval(() => { for (const e of this.list()) this.serial(() => e.loadCalibration()); }, 6 * 3_600_000);
     setInterval(() => this.#syncClock(), 600_000);
     globalThis.document?.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        this.socket.checkAlive(CONFIG.resumeReconnectMs); // fast resync after the background
-        this.#tick();
-      }
+      if (document.visibilityState === 'visible') this.#tick();
       else this.books.flush();
     });
   }
