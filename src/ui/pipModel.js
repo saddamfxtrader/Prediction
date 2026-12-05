@@ -74,7 +74,6 @@ export function frameOf(info) {
     tone: TONE[side] ?? 'na',
     net: ready && finite(m.net) ? m.net : null,
     score: ready && finite(m.net) ? signed(Math.round(m.net), 0) : NA,
-    early: Boolean(m?.early),
     fast: ready && m.fast && finite(m.fast.net) ? { net: m.fast.net, tone: TONE[m.fast.side] ?? 'na' } : null,
     agree: agreeOf(m),
     flag: flagOf(m, s?.regime),

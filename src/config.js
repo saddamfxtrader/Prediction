@@ -81,7 +81,7 @@ export const TIMEFRAMES = Object.freeze({
       levels: 7, wick: 7, pressure: 7, momentum: 7, liquidity: 4,
     }, {
       minElapsedSec: 60, // no score in the first minute
-      earlySec: 600,     // "Early in the candle" caution and a dimmed needle before this
+      earlySec: 600,     // "Early in the candle" caution before this
       sideEnter: 15,     // |score| needed to become Bullish / Bearish
       sideExit: 10,      // hysteresis: a side is kept until |score| drops below this
     }),

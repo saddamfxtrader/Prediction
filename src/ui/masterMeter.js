@@ -38,6 +38,8 @@ const at = (score, r = R) => {
   const a = ((180 - ((score + 100) / 200) * 180) * Math.PI) / 180;
   return [CX + r * Math.cos(a), CY - r * Math.sin(a)];
 };
+/** Bear/Bull % baseline: just under the arc ends (y = 100), so they sit close to the red and green zones. */
+const PCT_Y = 106;
 const arc = (from, to) => {
   const [x1, y1] = at(from), [x2, y2] = at(to);
   return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${R} ${R} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
@@ -63,8 +65,8 @@ function gaugeSvg(full, T) {
     const top = at(0)[1].toFixed(2);
     neutral = `<text class="mm-neutral" x="100" y="${top}">${NA}</text>`;
     score = `<text class="mm-score" x="100" y="100">${NA}</text>`;
-    ends = `<text class="mm-pct bear" x="${at(-100)[0].toFixed(2)}" y="112">${NA}</text>`
-      + `<text class="mm-pct bull" x="${at(100)[0].toFixed(2)}" y="112">${NA}</text>`;
+    ends = `<text class="mm-pct bear" x="${at(-100)[0].toFixed(2)}" y="${PCT_Y}">${NA}</text>`
+      + `<text class="mm-pct bull" x="${at(100)[0].toFixed(2)}" y="${PCT_Y}">${NA}</text>`;
   }
   const hub = `<circle class="mm-hub" cx="100" cy="100" r="${full ? 13 : 6}"/>`;
   const ghost = '<path class="mm-ghost" d="M100 31L94 13h12z"/>';
@@ -261,7 +263,6 @@ export class MasterMeter {
   /** Needle, ghost mark and their data attributes; shared by both meters. */
   #gauge(node, needle, ghost, m) {
     needle.style.setProperty('--angle', `${angleOf(m.ready, m.net).toFixed(1)}deg`);
-    data(node, 'early', String(m.early));
     data(node, 'fast', m.fast ? SIDE_TONE[m.fast.side] ?? 'na' : 'na');
     ghost.style.setProperty('--angle', `${angleOf(Boolean(m.fast), m.fast?.net).toFixed(1)}deg`);
   }
