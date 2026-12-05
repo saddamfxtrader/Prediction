@@ -1,13 +1,14 @@
 /**
- * The "all four timeframes agree" sound, made with Web Audio (no sound file to download).
- * Rising three notes = all Bullish, falling three notes = all Bearish, so the direction is
- * clear without looking at the screen.
+ * The trade-signal sound, made with Web Audio (no sound file to download).
+ * UP = three rising notes, DOWN = three falling notes, so the direction is clear without
+ * looking at the screen. (Bullish / Bearish are kept as aliases for older callers.)
  *
  * Browsers only let a page start audio after a tap, so unlock() must be called from the
  * Pop out click. After that the sound can play by itself, also while the floating window is
  * open over another app (it uses the phone's media volume).
  */
-const NOTES = { Bullish: [523.25, 659.25, 783.99], Bearish: [783.99, 659.25, 523.25] };
+const RISING = [523.25, 659.25, 783.99], FALLING = [783.99, 659.25, 523.25];
+const NOTES = { UP: RISING, DOWN: FALLING, Bullish: RISING, Bearish: FALLING };
 
 export class Chime {
   constructor(AudioCtx = globalThis.AudioContext ?? globalThis.webkitAudioContext) {
@@ -36,7 +37,7 @@ export class Chime {
   /** True when a sound can play now. */
   get ready() { return this.ctx?.state === 'running'; }
 
-  /** side: 'Bullish' | 'Bearish'. Returns true when the sound was scheduled. */
+  /** side: 'UP' | 'DOWN' (or 'Bullish' | 'Bearish'). Returns true when the sound was scheduled. */
   play(side) {
     const c = this.ctx, notes = NOTES[side];
     if (!c || !notes) return false;
