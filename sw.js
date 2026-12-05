@@ -1,5 +1,5 @@
 // App shell only. Market data is never cached. Network first, cache as offline fallback.
-const CACHE = 'btc-h1-v10';
+const CACHE = 'btc-h1-v11';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
   './src/analyzers/highLow.js',
@@ -38,6 +38,7 @@ const SHELL = [
   './src/ui/cards.js',
   './src/ui/dashboard.js',
   './src/ui/floatingWindow.js',
+  './src/ui/videoPip.js',
   './src/ui/format.js',
   './src/ui/icons.js',
    './src/ui/masterMeter.js',  
