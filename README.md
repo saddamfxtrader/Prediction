@@ -38,7 +38,7 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (Document
 | Order book cache | BTCUSDT-এর বুক একটাই stream, তাই এক সেকেন্ডের বুক চারটিতেই এক; একবার রাখা হয় (সময় অনুযায়ী) এবং সবাই পড়ে। IndexedDB-র নাম আগের (`btc-h1-cache`) রাখা হয়েছে যাতে পুরোনো cache না হারায়। |
 | Window | একটি window, ভেতরে চারটি tab (H8 · H4 · H1 · M15), প্রতিটির আলাদা ড্যাশবোর্ড (Master Meter, Overview, দশটি সেকশন, Event Timeline, Candle History, Export/Clear)। শেষ বেছে নেওয়া tab মনে থাকে (`btc-candle-tab-v1`); window-এর অবস্থান/আকার `btc-candle-window-v2`। |
 | Minimize | চারটি কার্ড উপর থেকে নিচে **H8, H4, H1, M15**: প্রতিটিতে লাইভ প্রাইস, নিজের Open থেকে পরিবর্তন, নিজের ক্যান্ডেলের টাইমার আর compact Master Meter। |
-| Pop out | Document PiP-এ পুরো window (tab সহ); মোবাইলের video PiP-এ সক্রিয় tab-এর সংখ্যা। |
+| Pop out | Document PiP-এ পুরো window (tab সহ)। মোবাইলে (Android-এ একটি পেজ একবারে একটিই ভাসমান video রাখতে পারে) সেই একটি ভাসমান window-এর ভেতরেই চারটি টাইমফ্রেম একসাথে আঁকা হয়: চওড়া window-এ 2×2 (H8 H4 / H1 M15), লম্বা window-এ উপর থেকে নিচে চার সারি। প্রতিটিতে নিজের টাইমার, bias, Score, Open থেকে পরিবর্তন আর Red/Green Close Estimate বার। |
 
 ### প্রতিটি টাইমফ্রেমের সেটিং ও কারণ
 | সেটিং | H8 | H4 | H1 | M15 | কেন |

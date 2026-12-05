@@ -3,21 +3,12 @@
  * iOS Safari can float a <video> above other apps. We paint the key live numbers on a
  * canvas, stream the canvas into a hidden video and put that video in Picture-in-Picture.
  * The floating window is a live picture (it cannot be tapped into); closing it returns.
+ * A page can float only ONE video, so all four timeframes (H8, H4, H1, M15) are drawn
+ * inside it: each with its timer, bias, score, change from its own open and Close Estimate.
  */
 const FPS_MS = 500, OUT_W = 600;
-// Two layouts as [y, font size, …]. WIDE is asked for first: phones cap PiP at about 2.39:1,
-// so 600×252 (2.38:1) is the widest allowed. Some phones still open a squarer window: then
-// SQUARE is used, at the window's own shape, instead of squeezing WIDE into it.
 // Edge padding is PAD (1px): no empty frame; the freed room goes to larger text instead.
 const PAD = 1;
-const WIDE = {
-  w: 600, h: 252, title: [26, 30], state: [0, 26], timer: [31, 38], price: [99, 82], change: [134, 33],
-  dir: [96, 44], agree: [134, 27, 'right'], sep: 145, bias: [182, 41], score: [0, 33], bar: [193, 19], labels: [244, 27],
-};
-const SQUARE = {
-  w: 400, h: 320, title: [26, 28], state: [0, 24], timer: [31, 34], price: [104, 76], change: [146, 32],
-  dir: [146, 36], agree: [180, 26, 'left'], sep: 194, bias: [242, 44], score: [0, 32], bar: [256, 24], labels: [310, 32],
-};
 const COLORS = { bull: '#22c58b', bear: '#ff5367', warn: '#f5b942', info: '#5b9dff', na: '#8a93a6' };
 const color = (node) => COLORS[node?.dataset?.tone] ?? '#e8ecf3';
 
@@ -36,8 +27,11 @@ export class VideoPip {
     this.win = win;
     this.onChange = onChange;
     this.active = false;
-    this.aspect = WIDE.w / WIDE.h;
-    this.canvas = Object.assign(document.createElement('canvas'), { width: OUT_W, height: Math.round(OUT_W / (WIDE.w / WIDE.h)) });
+    // The wide 2 × 2 grid is asked for first (phones allow up to about 2.39:1); a phone that
+    // opens a squarer or taller window gets the 4-row layout at the window's own shape.
+    const grid = layoutFor(Infinity);
+    this.aspect = grid.w / grid.h;
+    this.canvas = Object.assign(document.createElement('canvas'), { width: OUT_W, height: Math.round(OUT_W / this.aspect) });
     this.ctx = this.canvas.getContext('2d');
     const video = document.createElement('video');
     Object.assign(video, { muted: true, playsInline: true, autoplay: true });
@@ -92,14 +86,6 @@ export class VideoPip {
     this.onChange(false);
   }
 
-  /** A node of the active timeframe: its mini card first, then its dashboard, then the shared title bar. */
-  #ref(name) {
-    const sel = `[data-ref="${name}"]`;
-    return this.win.querySelector(`.tf-mini.active ${sel}`)
-      ?? this.win.querySelector(`.body:not([hidden]) ${sel}`)
-      ?? this.win.querySelector(`.title-row ${sel}`);
-  }
-
   /** Match the picture to the real PiP window, so phones that pick their own shape do not stretch it. */
   #fit(pw) {
     if (!pw?.width || !pw?.height) return;
@@ -109,18 +95,15 @@ export class VideoPip {
     this.#draw();
   }
 
+  /**
+   * All four timeframes in the one floating window (a page can only float one video).
+   * Wide window: 2 × 2 grid (H8 H4 / H1 M15). Tall or square window: 4 rows, H8 on top.
+   */
   #draw() {
     const c = this.ctx, text = (n) => n?.textContent?.trim() || '';
-    const state = this.#ref('state'), price = this.#ref('price'), change = this.#ref('miniChange');
-    const dir = this.#ref('direction'), timer = this.#ref('timer');
-    const mc = this.#ref('masterCompact');
-    const pick = (sel) => mc?.querySelector(sel);
-
-    // Canvas follows the window shape; the layout is scaled evenly inside it (never stretched).
-    const aspect = this.aspect;
-    const cw = OUT_W, ch = Math.round(Math.min(1000, Math.max(200, OUT_W / aspect)));
+    const L = layoutFor(this.aspect);
+    const cw = OUT_W, ch = Math.round(Math.min(1400, Math.max(200, OUT_W / this.aspect)));
     if (this.canvas.width !== cw || this.canvas.height !== ch) Object.assign(this.canvas, { width: cw, height: ch });
-    const L = aspect >= 1.7 ? WIDE : SQUARE;
     const k = Math.min(cw / L.w, ch / L.h);
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = '#06080c';
@@ -132,61 +115,85 @@ export class VideoPip {
     const put = (str, x, y, size, weight, maxW) => {
       font(size, weight);
       const w = c.measureText(str).width;
-      if (maxW > 0 && w > maxW) font(Math.max(8, Math.floor(size * maxW / w)), weight);
+      if (maxW > 0 && w > maxW) font(Math.max(8, Math.floor((size * maxW) / w)), weight);
       c.fillText(str, x, y);
       return Math.min(w, maxW > 0 ? maxW : w);
     };
     const width = (str, size, weight) => { font(size, weight); return c.measureText(str).width; };
-    const Lx = PAD, R = L.w - PAD, span = R - Lx, GAP = 8;
+    const GAP = 8;
 
-    // top row: symbol · connection state · countdown
-    const timerText = `⏱ ${text(timer)}`;
-    const timerW = width(timerText, L.timer[1], 700);
+    // header: symbol · state · live price (the same for every timeframe)
+    const state = this.win.querySelector('.title-row [data-ref="state"]');
+    const price = this.win.querySelector('.tf-mini [data-ref="price"]');
+    const priceText = text(price) || 'N/A';
+    // The price gets at most ~55 % of the row, so the symbol and state always fit beside it (one-column layout is narrow).
+    const priceW = Math.min(width(priceText, 40, 800), L.w * 0.55);
     c.fillStyle = '#e8ecf3'; c.textAlign = 'right';
-    put(timerText, R, L.timer[0], L.timer[1], 700);
+    put(priceText, L.w - PAD, 42, 40, 800, priceW);
     c.textAlign = 'left';
-    const titleW = put(`BTCUSDT · ${this.win.dataset.tf || 'H1'}`, Lx, L.title[0], L.title[1], 700, span - timerW - GAP);
+    const room = L.w - 2 * PAD - priceW - 2 * GAP;
+    const titleW = put('BTCUSDT', PAD, 40, 28, 800, room * 0.62);
     c.fillStyle = color(state);
-    const stateX = Lx + titleW + GAP;
-    put(text(state), stateX, L.title[0], L.state[1], 600, R - timerW - GAP - stateX);
+    put(text(state), PAD + titleW + GAP, 40, 22, 700, Math.max(1, room - titleW - GAP));
 
-    // price + change + direction
-    const dirText = text(dir), dirW = width(dirText, L.dir[1], 800);
-    c.fillStyle = color(dir); c.textAlign = 'right';
-    put(dirText, R, L.dir[0], L.dir[1], 800);
-    c.textAlign = 'left'; c.fillStyle = color(price);
-    put(text(price), Lx, L.price[0], L.price[1], 800, span - (L === WIDE ? dirW + GAP : 0));
-    const agreeText = text(pick('.mm-c-agree'));
-    const sameRow = L.agree[2] === 'right';
-    const agreeW = sameRow ? width(agreeText, L.agree[1], 500) : 0;
-    const rowDirW = L === SQUARE ? dirW : 0;
-    c.fillStyle = color(change);
-    put(text(change), Lx, L.change[0], L.change[1], 600, span - (sameRow ? agreeW : rowDirW) - GAP);
-    c.fillStyle = '#8a93a6'; c.textAlign = L.agree[2];
-    put(agreeText, sameRow ? R : Lx, L.agree[0], L.agree[1], 500, span);
+    const cards = [...this.win.querySelectorAll('.tf-mini')];
+    cards.forEach((card, i) => {
+      const col = i % L.cols, row = Math.floor(i / L.cols);
+      const x0 = col * CELL.w + PAD, y0 = HEAD + row * CELL.h;
+      const x1 = (col + 1) * CELL.w - PAD - (col < L.cols - 1 ? GAP / 2 : 0);
+      const left = x0 + (col ? GAP / 2 : 0), span = x1 - left;
+      const ref = (name) => card.querySelector(`[data-ref="${name}"]`);
+      const mc = ref('masterCompact');
+      const pick = (sel) => mc?.querySelector(sel);
 
-    // master bias line
-    c.fillStyle = '#1b2130'; c.fillRect(Lx, L.sep, span, 2);
-    const scoreText = text(pick('.mm-c-score')), scoreW = width(scoreText, L.score[1], 600);
-    c.fillStyle = '#c9d1de'; c.textAlign = 'right';
-    put(scoreText, R, L.bias[0], L.score[1], 600);
-    c.textAlign = 'left'; c.fillStyle = COLORS[mc?.dataset?.tone] ?? '#e8ecf3';
-    put(text(pick('.mm-c-bias')) || 'N/A', Lx, L.bias[0], L.bias[1], 800, span - scoreW - GAP);
+      // separators
+      c.fillStyle = '#1b2130';
+      c.fillRect(x0, y0, CELL.w - 2 * PAD, 2);
+      if (col) c.fillRect(col * CELL.w - 1, y0, 2, CELL.h);
 
-    // close estimate bar: red | neutral | green (square ends, no rounding)
-    const share = (sel) => parseFloat(pick(sel)?.style.width) / 100 || 0;
-    const parts = [['.mm-dual .r', COLORS.bear], ['.mm-dual .y', COLORS.warn], ['.mm-dual .g', COLORS.bull]];
-    const [by, bh] = L.bar;
-    let x = Lx;
-    c.fillStyle = '#1b2130'; c.fillRect(Lx, by, span, bh);
-    for (const [sel, fill] of parts) {
-      const w = share(sel) * span;
-      c.fillStyle = fill; c.fillRect(x, by, w, bh); x += w;
-    }
-    const bullText = text(pick('.mm-c-labels .bull')), bullW = width(bullText, L.labels[1], 600);
-    c.textAlign = 'right'; c.fillStyle = COLORS.bull;
-    put(bullText, R, L.labels[0], L.labels[1], 600);
-    c.textAlign = 'left'; c.fillStyle = COLORS.bear;
-    put(text(pick('.mm-c-labels .bear')), Lx, L.labels[0], L.labels[1], 600, span - bullW - GAP);
+      // line 1: timeframe · bias ............ timer
+      const timerText = text(ref('timer'));
+      const timerW = width(timerText, 30, 800);
+      c.fillStyle = '#e8ecf3'; c.textAlign = 'right';
+      put(timerText, x1, y0 + 36, 30, 800);
+      c.textAlign = 'left'; c.fillStyle = COLORS.info;
+      const tagW = put(card.dataset.tf || '', left, y0 + 36, 30, 900);
+      c.fillStyle = COLORS[mc?.dataset?.tone] ?? '#e8ecf3';
+      put(text(pick('.mm-c-bias')) || 'N/A', left + tagW + GAP, y0 + 36, 28, 900, span - tagW - timerW - 2 * GAP);
+
+      // line 2: change from this timeframe's open ............ score
+      const scoreText = text(pick('.mm-c-score'));
+      const scoreW = width(scoreText, 24, 700);
+      c.fillStyle = '#c9d1de'; c.textAlign = 'right';
+      put(scoreText, x1, y0 + 70, 24, 700);
+      c.textAlign = 'left'; c.fillStyle = color(ref('miniChange'));
+      put(text(ref('miniChange')), left, y0 + 70, 24, 700, span - scoreW - GAP);
+
+      // close estimate bar: red | neutral | green (square ends)
+      const share = (sel) => parseFloat(pick(sel)?.style.width) / 100 || 0;
+      const by = y0 + 80, bh = 13;
+      let x = left;
+      c.fillStyle = '#1b2130'; c.fillRect(left, by, span, bh);
+      for (const [sel, fill] of [['.mm-dual .r', COLORS.bear], ['.mm-dual .y', COLORS.warn], ['.mm-dual .g', COLORS.bull]]) {
+        const w = share(sel) * span;
+        c.fillStyle = fill; c.fillRect(x, by, w, bh); x += w;
+      }
+      const bullText = text(pick('.mm-c-labels .bull'));
+      const bullW = width(bullText, 22, 700);
+      c.textAlign = 'right'; c.fillStyle = COLORS.bull;
+      put(bullText, x1, y0 + 116, 22, 700);
+      c.textAlign = 'left'; c.fillStyle = COLORS.bear;
+      put(text(pick('.mm-c-labels .bear')), left, y0 + 116, 22, 700, span - bullW - GAP);
+    });
   }
+}
+
+/** One timeframe cell and the header, in layout units. */
+const HEAD = 52;
+const CELL = { w: 300, h: 124 };
+/** 2 × 2 when the window is wide enough (≈2.1:1), else 4 rows (≈0.56:1). */
+function layoutFor(aspect) {
+  const cols = aspect >= 1.2 ? 2 : 1;
+  const rows = 4 / cols;
+  return { cols, w: cols * CELL.w, h: HEAD + rows * CELL.h };
 }
