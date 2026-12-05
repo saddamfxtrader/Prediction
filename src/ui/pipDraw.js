@@ -1,0 +1,327 @@
+/*
+ * Paints the mobile floating window (video Picture-in-Picture) on a 2D canvas.
+ * Only canvas calls: no DOM, so tests can run it on a recording fake context.
+ *
+ * Layout rules
+ * - The picture is filled edge to edge at whatever shape the phone gives the window:
+ *   2 × 2 (H8 H4 / H1 M15) when that leaves the cells wide enough, else 4 rows.
+ *   Font sizes follow the cell size (`unit`), so a bigger window means bigger text.
+ * - Phones round the window's corners. Every text and meter stays inside a margin that
+ *   the rounding cannot reach: for a corner of radius r, a margin of r·(1 − 1/√2) keeps
+ *   the content rectangle's own corner on the arc, so nothing is cut.
+ * - Every text is measured and shrunk to its own box, so nothing overlaps or runs off.
+ *
+ * One cell (unit u = cell height, about 2.1 u wide):
+ *   ┌ progress of the candle ─────────────────────────────────┐
+ *   │ H8         BULLISH                              3h12m │
+ *   │  ╭─────╮   7/10 agree · 72%                            │
+ *   │ │  ╲   │   +$123 · +0.15%                              │
+ *   │    +42     R 21% ▕████▏▕██▏▕█████████████▏ G 64%       │
+ *   │ [TURN?] or ▪▪▪▪▪▪▪▪▪▪ (the ten sections)               │
+ *   └─────────────────────────────────────────────────────────┘
+ */
+export const COLORS = {
+  bull: '#22c58b', bear: '#ff5367', warn: '#f5b942', flat: '#f5b942', info: '#5b9dff', na: '#8a93a6',
+  text: '#eef1f7', muted: '#aab2c3', bg: '#05070b', panel: '#0f141d', line: '#263042', ink: '#05070b',
+};
+const toneColor = (tone) => COLORS[tone] ?? COLORS.text;
+
+/** Assumed corner radius of a phone's floating window, in CSS px (Android about 16–24, iPhone about 12). */
+export const CORNER_CSS = 24;
+/** Cell width needed, in cell heights, for gauge | text side by side at full size. */
+const MIN_ASPECT = 2.05;
+/** Header height, in cell heights. */
+const HEAD = 0.3;
+/** A cell taller than its text spreads the rows over at most this many units. */
+const STRETCH = 1.25;
+
+/** Margin that keeps a rectangle clear of a rounded corner of radius r (plus 2 px). */
+export function cornerPad(radius) {
+  return Math.ceil(Math.max(0, radius) * (1 - Math.SQRT1_2)) + 2;
+}
+
+/**
+ * Where everything goes in a width × height picture. radius: the window's corner radius in
+ * picture px. n: number of timeframes. Returns the header and cell rectangles, the margin and
+ * the unit (cell content height) the fonts are sized from.
+ */
+export function pipLayout(width, height, radius = 0, n = 4) {
+  const pad = Math.max(cornerPad(radius), Math.round(Math.min(width, height) * 0.015));
+  const gap = Math.max(4, Math.round(Math.min(width, height) * 0.014));
+  const W = width - 2 * pad, H = height - 2 * pad;
+  const fit = (cols) => {
+    const rows = Math.ceil(n / cols);
+    const cw = (W - (cols - 1) * gap) / cols;
+    let ch = (H - rows * gap) / (rows + HEAD);
+    let u = Math.min(ch, cw / MIN_ASPECT);
+    const head = HEAD * u;
+    ch = (H - head - rows * gap) / rows;
+    u = Math.min(ch, cw / MIN_ASPECT);
+    return { cols, rows, cw, ch, u, head };
+  };
+  // the layout with the larger text wins, unless its cells would be left half empty
+  const score = (x) => x.u * Math.sqrt(Math.min(1, (STRETCH * x.u) / x.ch));
+  const g = [fit(2), fit(1)].sort((a, b) => score(b) - score(a))[0];
+  const cells = [];
+  for (let i = 0; i < n; i++) {
+    const col = i % g.cols, row = Math.floor(i / g.cols);
+    cells.push({ x: pad + col * (g.cw + gap), y: pad + g.head + gap + row * (g.ch + gap), w: g.cw, h: g.ch });
+  }
+  return { width, height, pad, gap, cols: g.cols, rows: g.rows, unit: g.u, head: { x: pad, y: pad, w: W, h: g.head }, cells };
+}
+
+const font = (size, weight) => `${weight} ${Math.max(1, size).toFixed(1)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+
+function measure(c, str, size, weight) {
+  c.font = font(size, weight);
+  return c.measureText(str).width;
+}
+
+/**
+ * Draws one line of text (middle baseline). It is shrunk, never cut, when wider than maxW.
+ * Returns the width drawn.
+ */
+function text(c, str, x, y, size, { weight = 700, color = COLORS.text, align = 'left', maxW = Infinity } = {}) {
+  let s = size;
+  let w = measure(c, str, s, weight);
+  if (w > maxW && maxW > 0) {
+    s = Math.floor(((size * maxW) / w) * 10) / 10;
+    w = measure(c, str, s, weight);
+  }
+  c.fillStyle = color;
+  c.textAlign = align;
+  c.textBaseline = 'middle';
+  c.fillText(str, x, y);
+  return Math.min(w, maxW);
+}
+
+function roundRect(c, x, y, w, h, r) {
+  const k = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath();
+  c.moveTo(x + k, y);
+  c.arcTo(x + w, y, x + w, y + h, k);
+  c.arcTo(x + w, y + h, x, y + h, k);
+  c.arcTo(x, y + h, x, y, k);
+  c.arcTo(x, y, x + w, y, k);
+  c.closePath();
+}
+
+/** Canvas angle of a score: −100 = left, 0 = top, +100 = right (upper half circle). */
+const angleOf = (score) => Math.PI + ((Math.max(-100, Math.min(100, score)) + 100) / 200) * Math.PI;
+
+/** The Master Meter gauge: red | yellow | green zones, needle = score, triangle = fast sections. */
+function gauge(c, f, cx, cy, R, sw, u) {
+  const T = f.threshold;
+  c.lineWidth = sw;
+  c.lineCap = 'butt';
+  c.globalAlpha *= f.ready ? 1 : 0.4;
+  for (const [a, b, tone] of [[-100, -T, 'bear'], [-T, T, 'warn'], [T, 100, 'bull']]) {
+    c.strokeStyle = COLORS[tone];
+    c.beginPath();
+    c.arc(cx, cy, R, angleOf(a), angleOf(b));
+    c.stroke();
+  }
+  c.globalAlpha /= f.ready ? 1 : 0.4;
+  // fast sections alone: a small triangle on the arc, pointing in
+  if (f.fast) {
+    const a = angleOf(f.fast.net), out = R + sw / 2 + 0.02 * u, tip = R - sw / 2 - 0.005 * u, half = (0.045 * u) / out;
+    c.fillStyle = toneColor(f.fast.tone === 'warn' ? 'text' : f.fast.tone);
+    c.strokeStyle = COLORS.panel;
+    c.lineWidth = Math.max(1, 0.012 * u);
+    c.beginPath();
+    c.moveTo(cx + out * Math.cos(a - half), cy + out * Math.sin(a - half));
+    c.lineTo(cx + out * Math.cos(a + half), cy + out * Math.sin(a + half));
+    c.lineTo(cx + tip * Math.cos(a), cy + tip * Math.sin(a));
+    c.closePath();
+    c.fill();
+    c.stroke();
+  }
+  // needle (dimmed early in the candle, hidden without a score)
+  if (f.net != null) {
+    const a = angleOf(f.net), len = R - sw / 2 - 0.02 * u, base = 0.028 * u;
+    const saved = c.globalAlpha;
+    if (f.early) c.globalAlpha *= 0.55;
+    c.fillStyle = COLORS.text;
+    c.beginPath();
+    c.moveTo(cx + len * Math.cos(a), cy + len * Math.sin(a));
+    c.lineTo(cx + base * Math.cos(a + Math.PI / 2), cy + base * Math.sin(a + Math.PI / 2));
+    c.lineTo(cx + base * Math.cos(a - Math.PI / 2), cy + base * Math.sin(a - Math.PI / 2));
+    c.closePath();
+    c.fill();
+    c.globalAlpha = saved;
+  }
+  c.fillStyle = COLORS.panel;
+  c.strokeStyle = COLORS.text;
+  c.lineWidth = Math.max(1, 0.014 * u);
+  c.beginPath();
+  c.arc(cx, cy, 0.045 * u, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+}
+
+/** Close Estimate: red | neutral | green bar between "R x%" and "G y%". */
+function closeBar(c, f, x, y, w, u) {
+  const size = 0.14 * u;
+  const rw = text(c, f.red, x, y, size, { weight: 800, color: COLORS.bear, maxW: w * 0.32 });
+  const gw = text(c, f.green, x + w, y, size, { weight: 800, color: COLORS.bull, align: 'right', maxW: w * 0.32 });
+  const bx = x + rw + 0.05 * u, bw = Math.max(0, w - rw - gw - 0.1 * u), bh = 0.075 * u;
+  c.fillStyle = COLORS.line;
+  roundRect(c, bx, y - bh / 2, bw, bh, bh / 2);
+  c.fill();
+  if (!f.close || bw <= 0) return;
+  c.save();
+  roundRect(c, bx, y - bh / 2, bw, bh, bh / 2);
+  c.clip();
+  let at = bx;
+  for (const [share, tone] of [[f.close.red, 'bear'], [f.close.neutral, 'warn'], [f.close.green, 'bull']]) {
+    const sw = Math.max(0, share) * bw;
+    c.fillStyle = COLORS[tone];
+    c.fillRect(at, y - bh / 2, sw, bh);
+    at += sw;
+  }
+  c.restore();
+}
+
+/** One timeframe. */
+function cell(c, f, r, u) {
+  // sizes follow u; rows spread over v when the cell is taller than its text
+  const v = Math.min(r.h, STRETCH * u);
+  const x = r.x, w = r.w, y0 = r.y + (r.h - v) / 2;
+  const ip = 0.06 * u;
+  const alpha = c.globalAlpha;
+  roundRect(c, x, r.y, w, r.h, 0.07 * u);
+  c.fillStyle = COLORS.panel;
+  c.fill();
+  c.strokeStyle = f.ready ? toneColor(f.tone) : COLORS.line;
+  c.lineWidth = Math.max(1.5, 0.02 * u);
+  c.stroke();
+
+  // progress of the candle: a thin bar along the top
+  const px = x + ip, pw = w - 2 * ip, ph = 0.03 * u, py = y0 + 0.025 * v;
+  c.fillStyle = COLORS.line;
+  roundRect(c, px, py, pw, ph, ph / 2);
+  c.fill();
+  if (f.progress != null && f.progress > 0) {
+    c.fillStyle = COLORS.info;
+    roundRect(c, px, py, Math.max(ph, pw * f.progress), ph, ph / 2);
+    c.fill();
+  }
+
+  const gx = x + ip, gW = 0.68 * u, tx = gx + gW + 0.07 * u, tw = x + w - ip - tx;
+  const top = y0 + 0.155 * v;
+
+  // top row: timeframe · bias ........ time left
+  text(c, f.label, gx, top, 0.19 * u, { weight: 900, color: COLORS.info, maxW: gW });
+  const timerW = text(c, f.timer, x + w - ip, top, 0.16 * u, { weight: 800, color: COLORS.text, align: 'right', maxW: tw * 0.45 });
+  text(c, f.bias, tx, top, 0.19 * u, { weight: 900, color: toneColor(f.tone), maxW: tw - timerW - 0.06 * u });
+
+  // gauge column: meter, score, then the caution flag (or the ten section squares)
+  const cx = gx + gW / 2, cy = y0 + 0.59 * v;
+  gauge(c, f, cx, cy, 0.27 * u, 0.075 * u, u);
+  text(c, f.score, cx, y0 + 0.74 * v, 0.17 * u, { weight: 900, color: f.ready ? toneColor(f.tone) : COLORS.na, align: 'center', maxW: gW });
+  const fy = y0 + 0.9 * v;
+  if (f.flag) {
+    const size = 0.105 * u, ph2 = 0.115 * u;
+    const tw2 = Math.min(measure(c, f.flag.text, size, 900), gW - 0.08 * u);
+    const bw = tw2 + 0.08 * u;
+    c.fillStyle = f.flag.tone === 'warn' ? COLORS.warn : COLORS.line;
+    roundRect(c, cx - bw / 2, fy - ph2 / 2, bw, ph2, ph2 / 2);
+    c.fill();
+    text(c, f.flag.text, cx, fy, size, { weight: 900, color: f.flag.tone === 'warn' ? COLORS.ink : COLORS.text, align: 'center', maxW: tw2 });
+  } else if (f.dots.length) {
+    const n = f.dots.length, g = 0.012 * u, dw = gW * 0.92, sq = (dw - (n - 1) * g) / n, dh = 0.06 * u;
+    f.dots.forEach((tone, i) => {
+      c.globalAlpha = alpha * (tone === 'na' ? 0.4 : 1);
+      c.fillStyle = toneColor(tone);
+      c.fillRect(cx - dw / 2 + i * (sq + g), fy - dh / 2, sq, dh);
+    });
+    c.globalAlpha = alpha;
+  }
+
+  // text column: agreement, change from the open, Close Estimate
+  const agree = f.agree || (f.ready ? '' : 'no score yet');
+  text(c, agree, tx, y0 + 0.4 * v, 0.14 * u, { weight: 700, color: COLORS.muted, maxW: tw });
+  text(c, `${f.change} · ${f.changePct}`, tx, y0 + 0.615 * v, 0.15 * u, { weight: 800, color: toneColor(f.changeTone === 'flat' ? 'muted' : f.changeTone), maxW: tw });
+  closeBar(c, f, tx, y0 + 0.84 * v, tw, u);
+}
+
+/** A small speaker: waves when the alert sound can play, a cross when it cannot. */
+function speaker(c, x, y, s, on) {
+  c.fillStyle = on ? COLORS.text : COLORS.na;
+  c.beginPath();
+  c.moveTo(x, y - 0.18 * s);
+  c.lineTo(x + 0.22 * s, y - 0.18 * s);
+  c.lineTo(x + 0.48 * s, y - 0.42 * s);
+  c.lineTo(x + 0.48 * s, y + 0.42 * s);
+  c.lineTo(x + 0.22 * s, y + 0.18 * s);
+  c.lineTo(x, y + 0.18 * s);
+  c.closePath();
+  c.fill();
+  c.lineWidth = Math.max(1, 0.09 * s);
+  c.lineCap = 'round';
+  c.strokeStyle = on ? COLORS.text : COLORS.bear;
+  c.beginPath();
+  if (on) {
+    c.arc(x + 0.5 * s, y, 0.22 * s, -0.9, 0.9);
+    c.moveTo(x + 0.5 * s + 0.4 * s * Math.cos(-0.9), y + 0.4 * s * Math.sin(-0.9));
+    c.arc(x + 0.5 * s, y, 0.4 * s, -0.9, 0.9);
+  } else {
+    c.moveTo(x + 0.62 * s, y - 0.2 * s); c.lineTo(x + 0.95 * s, y + 0.2 * s);
+    c.moveTo(x + 0.95 * s, y - 0.2 * s); c.lineTo(x + 0.62 * s, y + 0.2 * s);
+  }
+  c.stroke();
+}
+
+/** Header: BTC price · the four-timeframe banner · connection state and sound. */
+function header(c, m, h, u, { sound, flash }) {
+  const y = h.y + h.h / 2;
+  const left = h.x, right = h.x + h.w;
+  const iconW = sound ? 0.2 * u : 0;
+  // right: state (+ speaker)
+  if (sound) speaker(c, right - iconW, y, iconW, sound === 'on');
+  const stateW = text(c, m.state.toUpperCase(), right - iconW - (sound ? 0.06 * u : 0), y, 0.14 * u,
+    { weight: 900, color: toneColor(m.stateTone), align: 'right', maxW: h.w * 0.2 });
+  const rightStart = right - iconW - (sound ? 0.06 * u : 0) - stateW;
+  // left: symbol and live price
+  const symW = text(c, 'BTC', left, y, 0.13 * u, { weight: 800, color: COLORS.muted, maxW: h.w * 0.1 });
+  const priceW = text(c, m.price, left + symW + 0.05 * u, y, 0.19 * u, { weight: 900, color: COLORS.text, maxW: h.w * 0.25 });
+  const leftEnd = left + symW + 0.05 * u + priceW;
+  // centre: are all four timeframes on one side?
+  const a = m.align, room = rightStart - leftEnd - 0.16 * u;
+  if (room <= 0) return;
+  const size = 0.155 * u, padX = 0.1 * u, ph = Math.min(h.h, 0.25 * u);
+  // a narrow window gets the short banner ("▲2 ▼1 =1") rather than tiny text
+  const label = measure(c, a.text, size, 900) * 0.75 > room - 2 * padX ? a.short : a.text;
+  const tw = Math.min(measure(c, label, size, 900), room - 2 * padX);
+  const bw = tw + 2 * padX;
+  const mid = Math.min(Math.max(h.x + h.w / 2, leftEnd + 0.08 * u + bw / 2), rightStart - 0.08 * u - bw / 2);
+  const filled = a.tone === 'bull' || a.tone === 'bear';
+  roundRect(c, mid - bw / 2, y - ph / 2, bw, ph, ph / 2);
+  c.fillStyle = filled ? toneColor(a.tone) : COLORS.panel;
+  c.fill();
+  c.lineWidth = Math.max(1.5, (flash ? 0.035 : 0.015) * u);
+  c.strokeStyle = flash ? COLORS.text : filled ? toneColor(a.tone) : COLORS.line;
+  c.stroke();
+  text(c, label, mid, y, size, { weight: 900, color: filled ? COLORS.ink : a.tone === 'na' ? COLORS.na : COLORS.text, align: 'center', maxW: tw });
+}
+
+/**
+ * Paints the whole floating window. model: pipModel(). opts: width, height (picture px),
+ * radius (window corner radius in picture px), sound ('on' | 'off' | null) and flash (the
+ * alert just sounded). Returns the layout used.
+ */
+export function drawPip(c, model, { width, height, radius = 0, sound = null, flash = false } = {}) {
+  const L = pipLayout(width, height, radius, Math.max(1, model.frames.length));
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = 1;
+  c.fillStyle = COLORS.bg;
+  c.fillRect(0, 0, width, height);
+  header(c, model, L.head, L.unit, { sound, flash });
+  // frozen data is dimmed (the header says why)
+  model.frames.forEach((f, i) => {
+    c.globalAlpha = model.live ? 1 : 0.55;
+    cell(c, f, L.cells[i], L.unit);
+  });
+  c.globalAlpha = 1;
+  return L;
+}

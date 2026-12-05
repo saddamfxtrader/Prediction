@@ -42,6 +42,8 @@ export class Dashboard {
     this.summaries = [];
     this.timelineKey = '';
     this.historyKey = '';
+    this.snap = null; // last snapshot drawn, for the phone's floating window
+    this.feed = { state: 'Connecting', stateTone: 'bear', live: false };
     for (const scope of [chrome, mini, root]) {
       scope?.querySelectorAll('[data-ref]').forEach((n) => { this.refs[n.dataset.ref] = n; });
     }
@@ -271,6 +273,7 @@ export class Dashboard {
     if (status.connection !== 'live') { state = status.connection === 'offline' ? 'Offline' : 'Connecting'; stateTone = 'bear'; }
     else if (!status.synced) { state = 'Syncing'; stateTone = 'warn'; }
     else if (stale) { state = 'Stale'; stateTone = 'warn'; }
+    this.feed = { state, stateTone, live: state === 'Live' };
     if (this.active && refs.state) {
       set(refs.state, state);
       refs.state.dataset.tone = stateTone;
@@ -293,10 +296,11 @@ export class Dashboard {
     refs.miniWarn.hidden = !(stale || !status.synced);
 
     if (this.active) this.#renderHistory();
-    if (!session) return;
+    if (!session) { this.snap = null; return; }
 
     const live = status.synced && !stale ? market.price : null;
     const s = session.snapshot(live);
+    this.snap = s;
     const len = this.tf.sec;
     const elapsed = Math.min(len, Math.max(0, (market.now() - s.openTime) / 1000));
 
@@ -333,6 +337,26 @@ export class Dashboard {
   }
 
 
+
+  /**
+   * What the phone's floating window shows for this timeframe (src/ui/pipModel.js): the
+   * Master Meter model, the change from the open, time left and whether the data is live.
+   * Time left is worked out now, so the countdown keeps moving between renders.
+   */
+  pipInfo() {
+    const s = this.snap, len = this.tf.sec;
+    const now = this.market?.now?.() ?? Date.now();
+    const elapsed = s ? Math.min(len, Math.max(0, (now - s.openTime) / 1000)) : null;
+    return {
+      id: this.tf.id,
+      label: this.tf.label,
+      model: this.master.model,
+      snap: s ? { open: s.open, current: s.current, changePct: s.percent?.change ?? null, regime: s.volatility?.regime ?? null } : null,
+      remainingSec: s ? len - elapsed : null,
+      progress: s ? elapsed / len : null,
+      ...this.feed,
+    };
+  }
 
   #renderVolume(s) {
     const v = s.volume;

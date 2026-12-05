@@ -18,13 +18,18 @@ const clone = (id) => document.getElementById(id).content.firstElementChild.clon
 
 const histories = Object.fromEntries(TIMEFRAME_ORDER.map((id) => [id, new HistoryStore(globalThis.localStorage, id)]));
 
-// Coalesce updates: render at most twice a second.
+// Coalesce updates: render at most twice a second (the phone's floating window follows).
 let pending = false;
+let floating = null;
 const dashboards = {};
 const schedule = () => {
   if (pending || !Object.keys(dashboards).length) return;
   pending = true;
-  setTimeout(() => { pending = false; for (const d of Object.values(dashboards)) d.render(); }, 400);
+  setTimeout(() => {
+    pending = false;
+    for (const d of Object.values(dashboards)) d.render();
+    floating?.refreshPip();
+  }, 400);
 };
 
 const market = new MarketDataManager({ histories, onChange: schedule });
@@ -72,7 +77,8 @@ tabs.addEventListener('click', (e) => {
 });
 
 show(active);
-new FloatingWindow(win);
+// The phone's floating window reads all four dashboards, H8 → M15.
+floating = new FloatingWindow(win, { pipSource: () => TIMEFRAME_ORDER.map((id) => dashboards[id].pipInfo()) });
 market.start();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

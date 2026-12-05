@@ -94,13 +94,15 @@ export class MasterMeter {
     this.side = null; // last side shown, for the hysteresis in masterBias()
     this.full = full ? this.#buildFull(full) : null;
     this.compact = compact ? this.#buildCompact(compact) : null;
-    this.#paint(masterBias(null, null, this.tf.id)); // N/A until the first snapshot
+    this.model = masterBias(null, null, this.tf.id); // last model shown (the phone's floating window reads it)
+    this.#paint(this.model); // N/A until the first snapshot
   }
 
   /** Redraws only when the model changed (same idea as the section briefs). */
   render(snapshot) {
     const model = masterBias(snapshot, this.side, this.tf.id);
     this.side = model.side;
+    this.model = model;
     const key = JSON.stringify(model);
     if (key === this.key) return;
     this.key = key;

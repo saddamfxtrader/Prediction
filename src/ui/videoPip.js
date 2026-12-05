@@ -1,16 +1,29 @@
+import { pipModel, AlignAlert } from './pipModel.js';
+import { drawPip, CORNER_CSS } from './pipDraw.js';
+import { Chime } from './chime.js';
+
 /**
  * Mobile pop-out. Phones have no Document Picture-in-Picture, but Android Chrome and
- * iOS Safari can float a <video> above other apps. We paint the key live numbers on a
- * canvas, stream the canvas into a hidden video and put that video in Picture-in-Picture.
+ * iOS Safari can float a <video> above other apps. We paint the window on a canvas, stream
+ * the canvas into a hidden video and put that video in Picture-in-Picture.
  * The floating window is a live picture (it cannot be tapped into); closing it returns.
- * A page can float only ONE video, so all four timeframes (H8, H4, H1, M15) are drawn
- * inside it: each with its timer, bias, score, change from its own open and Close Estimate.
+ *
+ * A page can float only ONE video, so all four timeframes (H8, H4, H1, M15) are drawn in it,
+ * each with what its Master Meter says and what qualifies it (src/ui/pipModel.js), painted
+ * edge to edge and clear of the rounded corners (src/ui/pipDraw.js). When all four turn
+ * Bullish (or all four Bearish) a short sound plays once (AlignAlert + Chime).
  */
-const FPS_MS = 500, OUT_W = 600;
-// Edge padding is PAD (1px): no empty frame; the freed room goes to larger text instead.
-const PAD = 1;
-const COLORS = { bull: '#22c58b', bear: '#ff5367', warn: '#f5b942', info: '#5b9dff', na: '#8a93a6' };
-const color = (node) => COLORS[node?.dataset?.tone] ?? '#e8ecf3';
+const FPS_MS = 500;
+/** Shape asked for: 16:9, the usual floating-window shape. Phones may give another; the drawing follows. */
+const ASPECT = 16 / 9;
+/** About 0.9 megapixels at any shape (1280 × 720 at 16:9): sharp text when the window is enlarged. */
+const PIXELS = 1280 * 720;
+/** Window width assumed until the phone reports it (CSS px), for the corner margin. */
+const ASSUMED_CSS_W = 320;
+/** Android's limits for a floating window's shape. */
+const MIN_ASPECT = 1 / 2.39, MAX_ASPECT = 2.39;
+/** How long the banner stays outlined after the sound. */
+const FLASH_MS = 8000;
 
 /** True when this browser can float a video over other apps. */
 export function videoPipSupported() {
@@ -22,16 +35,33 @@ export function videoPipSupported() {
     && video.webkitSupportsPresentationMode?.('picture-in-picture') !== false;
 }
 
+/** Picture size for a window shape: about PIXELS pixels in all. */
+export function pictureSize(aspect) {
+  const a = Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, aspect || ASPECT));
+  const width = Math.round(Math.sqrt(PIXELS * a));
+  return { width, height: Math.round(width / a) };
+}
+
 export class VideoPip {
-  constructor(win, onChange) {
+  /**
+   * win: the app window. onChange(open): called when the floating window opens or closes.
+   * source(): the four timeframes' Dashboard.pipInfo(), H8 → M15.
+   * chime / now: the sound and the clock (replaceable in tests).
+   */
+  constructor(win, onChange, { source = () => [], chime = new Chime(), now = () => Date.now() } = {}) {
     this.win = win;
     this.onChange = onChange;
+    this.source = source;
+    this.chime = chime;
+    this.now = now;
     this.active = false;
-    // The wide 2 × 2 grid is asked for first (phones allow up to about 2.39:1); a phone that
-    // opens a squarer or taller window gets the 4-row layout at the window's own shape.
-    const grid = layoutFor(Infinity);
-    this.aspect = grid.w / grid.h;
-    this.canvas = Object.assign(document.createElement('canvas'), { width: OUT_W, height: Math.round(OUT_W / this.aspect) });
+    this.aspect = ASPECT;
+    this.winW = null;
+    this.alert = new AlignAlert();
+    this.alertAt = -Infinity;
+    this.lastDraw = -Infinity;
+    this.canvas = document.createElement('canvas');
+    Object.assign(this.canvas, pictureSize(this.aspect));
     this.ctx = this.canvas.getContext('2d');
     const video = document.createElement('video');
     Object.assign(video, { muted: true, playsInline: true, autoplay: true });
@@ -42,7 +72,7 @@ export class VideoPip {
     document.body.append(video);
     this.video = video;
     // Prime the stream now so the click can go straight to Picture-in-Picture (iOS needs that).
-    this.#draw();
+    this.refresh(true);
     video.srcObject = this.canvas.captureStream(4);
     video.play().catch(() => {});
     video.addEventListener('leavepictureinpicture', () => this.#stopped());
@@ -51,10 +81,13 @@ export class VideoPip {
     });
   }
 
-  /** Must be called straight from a click: browsers only allow PiP after a user gesture. */
+  /** Must be called straight from a click: browsers only allow PiP (and sound) after a user gesture. */
   async open() {
-    this.#draw();
-    this.timer ??= setInterval(() => this.#draw(), FPS_MS);
+    this.chime.unlock(); // before any await, so it still counts as part of the tap
+    this.alert = new AlignAlert();
+    this.alertAt = -Infinity;
+    this.refresh(true);
+    this.timer ??= setInterval(() => this.refresh(), FPS_MS);
     try {
       if (this.video.paused) await this.video.play();
       if (this.video.readyState < 1) await new Promise((r) => this.video.addEventListener('loadedmetadata', r, { once: true }));
@@ -70,12 +103,35 @@ export class VideoPip {
     }
     this.active = true;
     this.onChange(true);
+    this.refresh(true); // all four already on one side: the sound plays now
   }
 
   async close() {
     if (document.pictureInPictureElement === this.video) await document.exitPictureInPicture();
     else if (this.video.webkitPresentationMode === 'picture-in-picture') this.video.webkitSetPresentationMode('inline');
     this.#stopped();
+  }
+
+  /**
+   * Redraws the floating window and plays the sound when all four timeframes have just
+   * lined up. Runs every half second and after every dashboard update (main.js), so it
+   * keeps going even if a phone slows down timers while another app is in front.
+   */
+  refresh(force = false) {
+    const t = this.now();
+    if (!force && t - this.lastDraw < 200) return;
+    this.lastDraw = t;
+    let infos = [];
+    try { infos = this.source() ?? []; } catch { /* draw N/A rather than stop */ }
+    const model = pipModel(infos);
+    if (this.active) {
+      const side = this.alert.update(model.frames.map((f) => f.side), t, model.live);
+      if (side) {
+        this.chime.play(side);
+        this.alertAt = t;
+      }
+    }
+    this.#draw(model, t);
   }
 
   #stopped() {
@@ -86,114 +142,26 @@ export class VideoPip {
     this.onChange(false);
   }
 
-  /** Match the picture to the real PiP window, so phones that pick their own shape do not stretch it. */
+  /**
+   * Match the picture to the real window, so a phone that picks its own shape gets a full
+   * picture instead of empty bands at the sides; its width also sets the corner margin.
+   */
   #fit(pw) {
     if (!pw?.width || !pw?.height) return;
-    const aspect = pw.width / pw.height;
-    if (Math.abs(aspect - this.aspect) / this.aspect < 0.05) return;
-    this.aspect = aspect;
-    this.#draw();
+    this.winW = pw.width;
+    const aspect = Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, pw.width / pw.height));
+    if (Math.abs(aspect - this.aspect) / this.aspect >= 0.05) this.aspect = aspect;
+    this.refresh(true);
   }
 
-  /**
-   * All four timeframes in the one floating window (a page can only float one video).
-   * Wide window: 2 × 2 grid (H8 H4 / H1 M15). Tall or square window: 4 rows, H8 on top.
-   */
-  #draw() {
-    const c = this.ctx, text = (n) => n?.textContent?.trim() || '';
-    const L = layoutFor(this.aspect);
-    const cw = OUT_W, ch = Math.round(Math.min(1400, Math.max(200, OUT_W / this.aspect)));
-    if (this.canvas.width !== cw || this.canvas.height !== ch) Object.assign(this.canvas, { width: cw, height: ch });
-    const k = Math.min(cw / L.w, ch / L.h);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.fillStyle = '#06080c';
-    c.fillRect(0, 0, cw, ch);
-    c.setTransform(k, 0, 0, k, (cw - L.w * k) / 2, (ch - L.h * k) / 2);
-    c.textBaseline = 'alphabetic';
-    const font = (size, weight = 600) => { c.font = `${weight} ${size}px system-ui, -apple-system, Segoe UI, Roboto, sans-serif`; };
-    // Draw text at `size`, shrinking it only if it would be wider than maxW (so nothing overlaps).
-    const put = (str, x, y, size, weight, maxW) => {
-      font(size, weight);
-      const w = c.measureText(str).width;
-      if (maxW > 0 && w > maxW) font(Math.max(8, Math.floor((size * maxW) / w)), weight);
-      c.fillText(str, x, y);
-      return Math.min(w, maxW > 0 ? maxW : w);
-    };
-    const width = (str, size, weight) => { font(size, weight); return c.measureText(str).width; };
-    const GAP = 8;
-
-    // header: symbol · state · live price (the same for every timeframe)
-    const state = this.win.querySelector('.title-row [data-ref="state"]');
-    const price = this.win.querySelector('.tf-mini [data-ref="price"]');
-    const priceText = text(price) || 'N/A';
-    // The price gets at most ~55 % of the row, so the symbol and state always fit beside it (one-column layout is narrow).
-    const priceW = Math.min(width(priceText, 40, 800), L.w * 0.55);
-    c.fillStyle = '#e8ecf3'; c.textAlign = 'right';
-    put(priceText, L.w - PAD, 42, 40, 800, priceW);
-    c.textAlign = 'left';
-    const room = L.w - 2 * PAD - priceW - 2 * GAP;
-    const titleW = put('BTCUSDT', PAD, 40, 28, 800, room * 0.62);
-    c.fillStyle = color(state);
-    put(text(state), PAD + titleW + GAP, 40, 22, 700, Math.max(1, room - titleW - GAP));
-
-    const cards = [...this.win.querySelectorAll('.tf-mini')];
-    cards.forEach((card, i) => {
-      const col = i % L.cols, row = Math.floor(i / L.cols);
-      const x0 = col * CELL.w + PAD, y0 = HEAD + row * CELL.h;
-      const x1 = (col + 1) * CELL.w - PAD - (col < L.cols - 1 ? GAP / 2 : 0);
-      const left = x0 + (col ? GAP / 2 : 0), span = x1 - left;
-      const ref = (name) => card.querySelector(`[data-ref="${name}"]`);
-      const mc = ref('masterCompact');
-      const pick = (sel) => mc?.querySelector(sel);
-
-      // separators
-      c.fillStyle = '#1b2130';
-      c.fillRect(x0, y0, CELL.w - 2 * PAD, 2);
-      if (col) c.fillRect(col * CELL.w - 1, y0, 2, CELL.h);
-
-      // line 1: timeframe · bias ............ timer
-      const timerText = text(ref('timer'));
-      const timerW = width(timerText, 30, 800);
-      c.fillStyle = '#e8ecf3'; c.textAlign = 'right';
-      put(timerText, x1, y0 + 36, 30, 800);
-      c.textAlign = 'left'; c.fillStyle = COLORS.info;
-      const tagW = put(card.dataset.tf || '', left, y0 + 36, 30, 900);
-      c.fillStyle = COLORS[mc?.dataset?.tone] ?? '#e8ecf3';
-      put(text(pick('.mm-c-bias')) || 'N/A', left + tagW + GAP, y0 + 36, 28, 900, span - tagW - timerW - 2 * GAP);
-
-      // line 2: change from this timeframe's open ............ score
-      const scoreText = text(pick('.mm-c-score'));
-      const scoreW = width(scoreText, 24, 700);
-      c.fillStyle = '#c9d1de'; c.textAlign = 'right';
-      put(scoreText, x1, y0 + 70, 24, 700);
-      c.textAlign = 'left'; c.fillStyle = color(ref('miniChange'));
-      put(text(ref('miniChange')), left, y0 + 70, 24, 700, span - scoreW - GAP);
-
-      // close estimate bar: red | neutral | green (square ends)
-      const share = (sel) => parseFloat(pick(sel)?.style.width) / 100 || 0;
-      const by = y0 + 80, bh = 13;
-      let x = left;
-      c.fillStyle = '#1b2130'; c.fillRect(left, by, span, bh);
-      for (const [sel, fill] of [['.mm-dual .r', COLORS.bear], ['.mm-dual .y', COLORS.warn], ['.mm-dual .g', COLORS.bull]]) {
-        const w = share(sel) * span;
-        c.fillStyle = fill; c.fillRect(x, by, w, bh); x += w;
-      }
-      const bullText = text(pick('.mm-c-labels .bull'));
-      const bullW = width(bullText, 22, 700);
-      c.textAlign = 'right'; c.fillStyle = COLORS.bull;
-      put(bullText, x1, y0 + 116, 22, 700);
-      c.textAlign = 'left'; c.fillStyle = COLORS.bear;
-      put(text(pick('.mm-c-labels .bear')), left, y0 + 116, 22, 700, span - bullW - GAP);
+  #draw(model, t) {
+    const { width, height } = pictureSize(this.aspect);
+    if (this.canvas.width !== width || this.canvas.height !== height) Object.assign(this.canvas, { width, height });
+    drawPip(this.ctx, model, {
+      width, height,
+      radius: (CORNER_CSS * width) / (this.winW || ASSUMED_CSS_W),
+      sound: this.chime.ready ? 'on' : 'off',
+      flash: t - this.alertAt < FLASH_MS,
     });
   }
-}
-
-/** One timeframe cell and the header, in layout units. */
-const HEAD = 52;
-const CELL = { w: 300, h: 124 };
-/** 2 × 2 when the window is wide enough (≈2.1:1), else 4 rows (≈0.56:1). */
-function layoutFor(aspect) {
-  const cols = aspect >= 1.2 ? 2 : 1;
-  const rows = 4 / cols;
-  return { cols, w: cols * CELL.w, h: HEAD + rows * CELL.h };
 }

@@ -21,7 +21,7 @@ GitHub Pages-এ রিপোজিটরির রুটে ফাইলগু�
 3. **দশটি সেকশন, মোট ১৭১টি কার্ড**, Master Meter-এ ওজনের ক্রমে (বেশি ওজন উপরে): VWAP & Value Area (24), Order Flow & Absorption (20), Market Structure (22), Volume (14), Price Behavior (17), High & Low (10), Wick (16), Market Pressure (12), Momentum & Volatility (16), Order Book Liquidity (20)। প্রতিটির হেডারে Bull/Bear মোট, পাশে সংক্ষিপ্ত brief, আর শিরোনামে ক্লিক করলে সেকশন ভাঁজ হয়।
 4. **Event Timeline** ও **Candle History** (Export JSON / Clear)।
 
-Window: টানা, resize, Minimize, Maximize এবং **Pop out** (Document Picture-in-Picture) সমর্থিত। Minimize করলে চারটি কার্ড থাকে, উপর থেকে নিচে **H8, H4, H1, M15**: প্রতিটিতে লাইভ প্রাইস, নিজের Open থেকে পরিবর্তন, নিজের চলমান ক্যান্ডেলের টাইমার আর compact Master Meter।
+Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডেস্কটপে Document Picture-in-Picture; মোবাইলে অন্য অ্যাপের ওপরে ভাসমান window, নিচে দেখুন) সমর্থিত। Minimize করলে চারটি কার্ড থাকে, উপর থেকে নিচে **H8, H4, H1, M15**: প্রতিটিতে লাইভ প্রাইস, নিজের Open থেকে পরিবর্তন, নিজের চলমান ক্যান্ডেলের টাইমার আর compact Master Meter।
 
 ## টাইমফ্রেম: H8, H4, H1, M15
 একই কোড চারটি টাইমফ্রেমে চলে; টাইমফ্রেম একটি প্যারামিটার। ক্যান্ডেলের দৈর্ঘ্যের ওপর নির্ভর করে এমন প্রতিটি সংখ্যা `src/config.js`-এর `TIMEFRAMES[id]`-এ আছে (কোডের ভেতরে ছড়ানো নয়): kline interval, ক্যান্ডেলের ms, rolling window, checkpoint, Close Estimate-এর calibration, context, history key ও সীমা, backfill, আর Master Meter-এর ওজন ও সীমা। `CandleSession`, `buildContext`, `probability`, `consensus`, `masterBias`, `HistoryStore`, `backfillHours`, `MasterMeter`, `Dashboard` ও `tools/measure-sections.mjs` সবাই `tf` নেয়; না দিলে H1।
@@ -38,7 +38,7 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (Document
 | Order book cache | BTCUSDT-এর বুক একটাই stream, তাই এক সেকেন্ডের বুক চারটিতেই এক; একবার রাখা হয় (সময় অনুযায়ী) এবং সবাই পড়ে। IndexedDB-র নাম আগের (`btc-h1-cache`) রাখা হয়েছে যাতে পুরোনো cache না হারায়। |
 | Window | একটি window, ভেতরে চারটি tab (H8 · H4 · H1 · M15), প্রতিটির আলাদা ড্যাশবোর্ড (Master Meter, Overview, দশটি সেকশন, Event Timeline, Candle History, Export/Clear)। শেষ বেছে নেওয়া tab মনে থাকে (`btc-candle-tab-v1`); window-এর অবস্থান/আকার `btc-candle-window-v2`। |
 | Minimize | চারটি কার্ড উপর থেকে নিচে **H8, H4, H1, M15**: প্রতিটিতে লাইভ প্রাইস, নিজের Open থেকে পরিবর্তন, নিজের ক্যান্ডেলের টাইমার আর compact Master Meter। |
-| Pop out | Document PiP-এ পুরো window (tab সহ)। মোবাইলে (Android-এ একটি পেজ একবারে একটিই ভাসমান video রাখতে পারে) সেই একটি ভাসমান window-এর ভেতরেই চারটি টাইমফ্রেম একসাথে আঁকা হয়: চওড়া window-এ 2×2 (H8 H4 / H1 M15), লম্বা window-এ উপর থেকে নিচে চার সারি। প্রতিটিতে নিজের টাইমার, bias, Score, Open থেকে পরিবর্তন আর Red/Green Close Estimate বার। |
+| Pop out | ডেস্কটপে Document PiP-এ পুরো window (tab সহ)। মোবাইলে একটি ভাসমান window-এ চারটি টাইমফ্রেম একসাথে, চারটি একই দিকে এলে একবার সাউন্ড: নিচের "মোবাইলের ভাসমান window" অংশ দেখুন। |
 
 ### প্রতিটি টাইমফ্রেমের সেটিং ও কারণ
 | সেটিং | H8 | H4 | H1 | M15 | কেন |
@@ -161,6 +161,53 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (Document
 | Correlation | প্রতিটি সেকশন বনাম অন্যগুলো, আর বনাম `z` (Spearman) |
 
 ফলাফল: টেবিল আর রিপোর্ট ফাইল, যাতে প্রস্তাবিত ওজন থাকে (কোনো সেকশন ২৫%-এর বেশি নয়, skill ≤ ০ হলে ০)। নতুন মিটার ও পুরোনো Strength-এর skill-ও তুলনার জন্য থাকে। **অ্যাপ নিজে বদলায় না**: রিপোর্ট পড়ে `src/config.js`-এ সেই টাইমফ্রেমের `meter.weights`-এ হাতে বসাতে হয়। Liquidity মাপা যায় না, কারণ অতীতের order book REST-এ নেই, তাই তার ওজন যেমন আছে তেমন থাকে। নির্ভরযোগ্য সংখ্যার জন্য কমপক্ষে ৩০ দিন (প্রায় ৭০০ ক্যান্ডেল) ব্যবহার করুন।
+
+## মোবাইলের ভাসমান window (Pop out)
+মোবাইলে Document PiP নেই, তাই **Pop out** একটি ভাসমান video খোলে যা অন্য অ্যাপের ওপরে থাকে (Android Chrome, iOS Safari)। একটি পেজ একবারে একটিই ভাসমান video রাখতে পারে, তাই চারটি টাইমফ্রেম একই ছবিতে আঁকা হয়। ছবিটি ছোঁয়া যায় না; বন্ধ করলে পেজে ফেরে। ডেস্কটপের Pop out আগের মতোই।
+
+ফাইল: `src/ui/pipModel.js` (কী দেখাবে, DOM নেই), `src/ui/pipDraw.js` (canvas-এ আঁকা), `src/ui/chime.js` (সাউন্ড), `src/ui/videoPip.js` (ভাসমান video)। ডেটা আসে প্রতিটি ড্যাশবোর্ডের `Dashboard.pipInfo()` থেকে (Master Meter-এর মডেল, Open থেকে পরিবর্তন, বাকি সময়), DOM-এর লেখা পড়ে নয়।
+
+### কী দেখায় ও কেন
+উপরের সারি: **BTC লাইভ প্রাইস · চারটির সারাংশ · সংযোগ ও সাউন্ড**।
+
+| অংশ | উদাহরণ | কেন |
+|---|---|---|
+| চারটির সারাংশ (banner) | `▲ ALL 4 BULLISH`, `▼ ALL 4 BEARISH`, `MIXED ▲2 ▼1 =1` | চারটি টাইমফ্রেম এক দিকে কি না, এক নজরে। ▲ Bullish, ▼ Bearish, = Balanced, ? এখনো রিডিং নেই। |
+| সংযোগ | `LIVE` / `SYNCING` / `STALE` / `OFFLINE` | চারটির মধ্যে সবচেয়ে খারাপটি। Live না হলে ঘরগুলো ঝাপসা হয় (ডেটা জমে আছে)। |
+| স্পিকার | ঢেউ = সাউন্ড চালু, ✕ = ব্রাউজার সাউন্ড আটকেছে | |
+
+প্রতিটি টাইমফ্রেমের ঘর (H8 H4 / H1 M15):
+
+| অংশ | উদাহরণ | কেন |
+|---|---|---|
+| উপরের নীল বার | ক্যান্ডেলের কত অংশ গেছে | একই স্কোরের অর্থ ক্যান্ডেলের শুরুতে আর শেষে আলাদা |
+| টাইমফ্রেম · **Bias** · বাকি সময় | `H8 BULLISH 3h12m`, `M15 BEARISH 06:40` | মিটারের রায় (hysteresis সহ) আর ক্যান্ডেল শেষ হতে কত বাকি। এক ঘণ্টার বেশি হলে `3h12m`, কম হলে `mm:ss`। |
+| ছোট মিটার | লাল · হলুদ · সবুজ গেজ, কাঁটা, ত্রিভুজ | কাঁটা = Score। ত্রিভুজ = শুধু দ্রুত সেকশন (Pressure, Momentum, Book): কাঁটার উল্টো দিকে থাকলে দিক ঘোরা শুরু হতে পারে। ক্যান্ডেলের শুরুতে কাঁটা ঝাপসা। হলুদ অঞ্চল = Balanced (±15, M15-এ ±18)। |
+| **Score** | `+42` | −100 … +100, দশটি সেকশনের ওজনযুক্ত সারাংশ |
+| সতর্কতা (থাকলে) | `TURN?` `VOL↑` `EARLY` `WAIT` | ড্যাশবোর্ডের সতর্কতা লাইনের একই ক্রমে সবচেয়ে জরুরিটি: দ্রুত সেকশন উল্টো দিকে / volatility বাড়ছে / ক্যান্ডেলের শুরু, কম নির্ভরযোগ্য / যথেষ্ট ডেটা নেই। এটি ছাড়া দুর্বল আর মজবুত রিডিং দেখতে এক। |
+| ১০টি রঙিন ঘর (সতর্কতা না থাকলে) | ▪▪▪▪▪▪▪▪▪▪ | কোন সেকশন কোন দিকে (ড্যাশবোর্ডের ক্রমে, বামে ভারী) |
+| একমত | `7/10 agree · 72%`; Balanced হলে `Bull 40% · Bear 35%` | কয়টি সেকশন ও ওজনের কত % রায়ের সাথে একমত। একই স্কোর ৪/১০ একমত হলে ভাগাভাগি, ৯/১০ হলে ঐকমত্য। Balanced হলে: লড়াই, নাকি শান্ত বাজার। |
+| Open থেকে পরিবর্তন | `+$456 · +0.68%` | ক্যান্ডেল এখন কোন রঙে, কতটা |
+| Close Estimate | `R 21%` ▕লাল·হলুদ·সবুজ▏ `G 64%` | অতীতের অনুরূপ ক্যান্ডেল কীভাবে বন্ধ হয়েছিল (হলুদ = Neutral)। ঐতিহাসিক ডেটায় যাচাই করা একমাত্র অংশ, আর স্কোরে মেশে না, তাই আলাদা প্রশ্নের উত্তর। |
+
+যা রাখা হয়নি: ১৭১টি কার্ড, Event Timeline, Candle History। এগুলোর তথ্য মিটারে আগেই সংক্ষেপে আছে, আর আলাদা একক ($, %, σ) ছোট জায়গায় বোঝা যায় না। **Entry বা Stop কোথায় বসাবেন** (VWAP, value area, আগের High/Low, বুকের wall), তার জন্য ড্যাশবোর্ডের কার্ড লাগে।
+
+### বিন্যাস
+- চাওয়া আকার 16:9, ছবি ~0.9 megapixel (16:9-এ 1280 × 720), তাই window বড় করলেও লেখা ঝকঝকে।
+- ফোন অন্য আকার দিলে (window-এর মাপ জানালে) ছবি সেই আকারেই আঁকা হয়, তাই **ডানে-বামে বা ওপরে-নিচে খালি পট্টি থাকে না**। যে বিন্যাসে লেখা বড় হয় সেটি বেছে নেওয়া হয়: চওড়া/16:9-এ 2×2, বর্গাকার বা লম্বা window-এ পুরো প্রস্থের চার সারি। লেখার মাপ ঘরের মাপের অনুপাতে।
+- **গোল কোনা:** ফোন window-এর কোনা গোল করে। ব্যাসার্ধ r হলে r × (1 − 1/√2) মার্জিন রাখলে লেখার আয়তক্ষেত্রের কোনাও বৃত্তের ভেতরে থাকে, তাই কিছু কাটে না। r ধরা হয় ২৪ CSS px (Android ~১৬–২৪, iPhone ~১২), window-এর প্রস্থ জানা গেলে সেই অনুপাতে।
+- প্রতিটি লেখা মেপে নিজের জায়গায় বসানো হয়; বেশি লম্বা হলে ছোট হয়, কাটে না বা অন্যটির ওপর পড়ে না (টেস্টে যাচাই)।
+- ফোনের ডিফল্ট ভাসমান window খুব ছোট। পড়ার জন্য দুই আঙুলে বড় করুন; Android-এ সাধারণত ডাবল-ট্যাপেও বড় হয়।
+
+### চারটি একমত হলে সাউন্ড
+- চারটিই **Bullish** হলে উঠতি তিনটি সুর, চারটিই **Bearish** হলে নামতি তিনটি সুর (না তাকিয়েও দিক বোঝা যায়)। Banner ৮ সেকেন্ড সাদা রেখায় ঘেরা থাকে।
+- **একবারই বাজে।** যতক্ষণ চারটি একই দিকে থাকে, আর বাজে না।
+- **দিক বদলে আবার এক হলে আবার বাজে:** কোনো টাইমফ্রেম অন্তত ৩০ সেকেন্ড Balanced বা উল্টো দিকে থাকলে সতর্কতা আবার প্রস্তুত হয়। এক-দুই সেকেন্ডের কাঁপুনিতে দ্বিতীয়বার বাজে না। চারটি সরাসরি উল্টো দিকে এক হলে (সব Bullish → সব Bearish) সাথে সাথে বাজে।
+- নতুন ক্যান্ডেলের শুরুর কয়েক সেকেন্ডে মিটারের রিডিং থাকে না (N/A); এটাকে দিক বদল ধরা হয় না, তাই প্রতিটি M15 ক্যান্ডেল বদলে অযথা বাজে না।
+- ডেটা Live না থাকলে (Offline, Stale, Syncing) বাজে না।
+- Pop out খোলার সময় চারটি আগে থেকেই এক দিকে থাকলে একবার বাজে (সাউন্ড চলছে কি না সেটাও বোঝা যায়)। প্রতিবার খুললে নতুন করে শুরু।
+- সাউন্ড Web Audio দিয়ে তৈরি (ফাইল নেই), ফোনের **মিডিয়া ভলিউমে** বাজে। ব্রাউজার শুধু ট্যাপের পর সাউন্ড চালু করতে দেয়, তাই Pop out ট্যাপেই সাউন্ড চালু হয়; এরপর ভাসমান window খোলা রেখে অন্য অ্যাপ চালালেও বাজে। ছবি প্রতি আধা সেকেন্ডে আর প্রতিটি নতুন ডেটায় আঁকা হয়, তাই ফোন timer ধীর করলেও চলতে থাকে।
+- সাউন্ড বন্ধ রাখতে: মিডিয়া ভলিউম কমান বা ভাসমান window বন্ধ করুন।
 
 ## মূল প্রম্পটে যা সংশোধন করা হয়েছে
 | প্রম্পটে ছিল | সমস্যা | এখন যা করা হয়েছে |
@@ -297,10 +344,10 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
 - Close Estimate ক্যালিব্রেশনের ডেটা লোড না হওয়া বা অল্প সংখ্যক অনুরূপ ঘটনা থাকলে `N/A` দেখায়।
 
 ## Service Worker
-শুধু অ্যাপের ফাইল ক্যাশ হয় (network-first, অফলাইনে ক্যাশ)। মার্কেট ডেটা কখনো ক্যাশ হয় না। নতুন ফাইল যোগ করলে `sw.js`-এর `SHELL` তালিকায় যোগ করুন এবং `CACHE` সংস্করণ (বর্তমানে `btc-candle-v13`) বাড়ান। পুরোনো ফাইল আসতে থাকলে DevTools → Application → Service Workers → Unregister করুন।
+শুধু অ্যাপের ফাইল ক্যাশ হয় (network-first, অফলাইনে ক্যাশ)। মার্কেট ডেটা কখনো ক্যাশ হয় না। নতুন ফাইল যোগ করলে `sw.js`-এর `SHELL` তালিকায় যোগ করুন এবং `CACHE` সংস্করণ (বর্তমানে `btc-candle-v15`) বাড়ান। পুরোনো ফাইল আসতে থাকলে DevTools → Application → Service Workers → Unregister করুন।
 
 ## টেস্ট
-`npm test` চালায় `tests/*.test.js`: `engine`, `cards`, `briefs`, `sectionBias`, `consensus`, `masterBias`, `masterMeter`, `sectionStats`, `persistence`, `regressions`, `newSections`, `timeframes`। এর মধ্যে আছে:
+`npm test` চালায় `tests/*.test.js`: `engine`, `cards`, `briefs`, `sectionBias`, `consensus`, `masterBias`, `masterMeter`, `sectionStats`, `persistence`, `regressions`, `newSections`, `timeframes`, `pip`। এর মধ্যে আছে:
 - চারটি টাইমফ্রেম (`timeframes.test.js`): config-এর সামঞ্জস্য (ওজন মোট ১০০, window ক্রম, checkpoint ক্যান্ডেলের ভেতরে, calibration bar ক্যান্ডেলকে ঠিক ভাগ করে, H1-এর মান অপরিবর্তিত), একটি WebSocket-এ সব stream, শেয়ার করা feed ট্রেড ও বুক সবাইকে আর kline শুধু নিজের টাইমফ্রেমকে দেয়, প্রতিটি টাইমফ্রেমের পুরো ক্যান্ডেল replay (checkpoint, coverage, নিজের ওজন, পরিষ্কার লেখা), প্রতিটির নিজের Close Estimate ক্যালিব্রেশন ও backtest, **চারটি history ও calibration cache আলাদা থাকে** (আলাদা key, আলাদা সীমা, একটির Clear অন্যগুলো ছোঁয় না, অন্য টাইমফ্রেমের রেকর্ড উপেক্ষা), M15 backfill শুধু নিজের history-তে লেখে, আর `measure()` M15-এ চলে।
 - ডেটা না থাকলে `N/A`, দিক সঠিক কি না, গেজের সীমা, section lean-এর dead-zone।
 - ওজনের মোট ১০০, ক্রম = ড্যাশবোর্ডের ক্রম, প্রতিটি factor একবার, shrinkage।
@@ -309,6 +356,7 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
 - পরিমাপের পরিসংখ্যান (flip rate, persistence, noise, Spearman, logistic skill, ওজনের প্রস্তাব) আর কৃত্রিম exchange দিয়ে পুরো `measure()`।
 - `sw.js`-এর SHELL-এ `src/`-এর প্রতিটি ফাইল আছে কি না।
 - ছোট কৃত্রিম DOM-এ মিটার আঁকা: কোনো error নেই, ভুল লেখা (undefined/NaN) নেই, ১০টি ঘর, কাঁটার কোণ। (চেহারা যাচাইয়ের জন্য আসল browser লাগে।)
+- মোবাইলের ভাসমান window (`pip.test.js`): replay করা ক্যান্ডেল থেকে Bias, Score, একমত, Close Estimate, বাকি সময়; সতর্কতার ক্রম; ডেটা না থাকলে N/A; banner; **সাউন্ড একবারই বাজে**, কাঁপুনিতে আবার নয়, সত্যিকারের দিক বদলের পর আবার, উল্টো দিকে সাথে সাথে, N/A দিক বদল নয়, Live না হলে নয়; সাউন্ড ট্যাপেই চালু হয়, উঠতি/নামতি সুর; ৯টি আকারে (2.39:1 থেকে 1:2.39) ছবি কিনারা পর্যন্ত ভরা, কোনা-নিরাপদ মার্জিন, প্রতিটি লেখা মার্জিনের ভেতরে এবং কোনো দুটি লেখা একটির ওপর আরেকটি নয়; ফোন অন্য আকার দিলে ছবি সেই আকারে।
 
 ## কাঠামো
     index.html, styles.css, sw.js, manifest.webmanifest, icon.svg
@@ -320,7 +368,8 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
                     orderFlow, liquidity, structure, vwap
     src/engine/     consensus, sectionBias, masterBias, probability, strength
     src/store/      events, history (টাইমফ্রেম অনুযায়ী key), db, bookStore, calibrationCache
-    src/ui/         dashboard, cards, briefs, masterMeter, icons, format, floating window
+    src/ui/         dashboard, cards, briefs, masterMeter, icons, format, floating window,
+                    মোবাইলের ভাসমান window: videoPip, pipModel, pipDraw, chime
     tools/          measure-sections.mjs (ওজন মাপা), sectionStats.js
     tests/          engine, cards, briefs, sectionBias, consensus, masterBias, sectionStats,
-                    masterMeter, persistence, regressions, newSections, timeframes
+                    masterMeter, persistence, regressions, newSections, timeframes, pip
