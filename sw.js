@@ -1,5 +1,5 @@
 // App shell only. Market data is never cached. Network first, cache as offline fallback.
-const CACHE = 'btc-candle-v14';
+const CACHE = 'btc-candle-v15';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
   './src/analyzers/highLow.js',
@@ -37,12 +37,15 @@ const SHELL = [
   './src/store/history.js',
   './src/ui/briefs.js',
   './src/ui/cards.js',
+  './src/ui/chime.js',
   './src/ui/dashboard.js',
   './src/ui/floatingWindow.js',
   './src/ui/videoPip.js',
   './src/ui/format.js',
   './src/ui/icons.js',
-   './src/ui/masterMeter.js',  
+  './src/ui/masterMeter.js',
+  './src/ui/pipDraw.js',
+  './src/ui/pipModel.js',
 ];
 
 self.addEventListener('install', (e) => {
