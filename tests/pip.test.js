@@ -54,9 +54,9 @@ globalThis.document = {
 };
 
 const { pipModel, frameOf, alignmentOf, alignBanner, AlignAlert, timeLeft, dollars, flagOf, agreeOf } = await import('../src/ui/pipModel.js');
-const { drawPip, pipLayout, cornerPad } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, cornerPad, CORNER_CSS } = await import('../src/ui/pipDraw.js');
 const { Chime } = await import('../src/ui/chime.js');
-const { VideoPip, pictureSize } = await import('../src/ui/videoPip.js');
+const { VideoPip, pictureSize, windowCssWidth } = await import('../src/ui/videoPip.js');
 const { Dashboard } = await import('../src/ui/dashboard.js');
 const { masterBias } = await import('../src/engine/masterBias.js');
 const { CandleSession } = await import('../src/session/candleSession.js');
@@ -448,6 +448,67 @@ test('floating window: a phone that opens another shape gets a full picture of t
   } finally {
     await pip.close();
     FakeVideo.window = { width: 400, height: 225 };
+  }
+});
+
+test('window width: Android reports device pixels, turned back into CSS px', () => {
+  assert.equal(windowCssWidth(512, { dpr: 2, screenW: 360, android: true }), 256); // OPPO A6, Chrome
+  assert.equal(windowCssWidth(512, { dpr: 2, screenW: 360 }), 256); // wider than the screen: device px
+  assert.equal(windowCssWidth(300, { dpr: 3, screenW: 390 }), 300); // iPhone: CSS px already
+  assert.equal(windowCssWidth(300), 300);
+  assert.equal(windowCssWidth(600, { dpr: 0, android: true }), 600); // no pixel ratio: as reported
+  assert.equal(windowCssWidth(0), null);
+  assert.equal(windowCssWidth(undefined), null);
+});
+
+/** True when the point lies inside a W × H rectangle whose corners are rounded with radius R. */
+function insideRounded(px, py, W, H, R) {
+  const cx = Math.min(Math.max(px, R), W - R), cy = Math.min(Math.max(py, R), H - R);
+  return px >= 0 && py >= 0 && px <= W && py <= H && Math.hypot(px - cx, py - cy) <= R + 1e-6;
+}
+
+test('OPPO A6 (ColorOS): square window, 44 px corners at 2×: nothing is cut, rows use the width', async () => {
+  // The window the user's phone opened: 513 × 513 device px, corners about 44 device px,
+  // reported by Chrome in device px.
+  FakeVideo.window = { width: 513, height: 513 };
+  Object.assign(globalThis, { devicePixelRatio: 2, screen: { width: 360 } });
+  const infos = TIMEFRAME_ORDER.map((id, i) => infoOf(i % 2 ? down : up, id));
+  const pip = new VideoPip({}, () => {}, { source: () => infos, chime: fakeChime() });
+  try {
+    await pip.open();
+    assert.equal(pip.aspect, 1);
+    assert.ok(Math.abs(pip.winW - 256.5) < 1e-9);
+    const { width, height, ctx } = pip.canvas;
+    const R = (44 / 513) * width; // the real corner, in picture px
+    const L = pipLayout(width, height, (CORNER_CSS * width) / pip.winW);
+    assert.ok(L.pad >= cornerPad(R), `pad ${L.pad} < ${cornerPad(R)}`);
+    assert.equal(L.cols, 1); // four full-width rows, not half-empty 2 × 2 cells
+    ctx.texts.length = 0; // only the last picture
+    pip.refresh(true);
+    const texts = ctx.texts;
+    assert.ok(texts.length > 30);
+    for (const t of texts) {
+      for (const [px, py] of [[t.x0, t.y0], [t.x1, t.y0], [t.x0, t.y1], [t.x1, t.y1]]) {
+        assert.ok(insideRounded(px, py, width, height, R), `"${t.str}" is cut by the rounded corner`);
+      }
+    }
+    // the corner texts that were cut on the phone: BTC at top left, the state at top right
+    const btc = texts.find((t) => t.str === 'BTC'), state = texts.find((t) => t.str === 'LIVE');
+    assert.ok(btc && state);
+    assert.ok(btc.x0 >= R * (1 - Math.SQRT1_2) && width - state.x1 >= R * (1 - Math.SQRT1_2));
+    // wide rows: the right-hand texts sit at the right edge, larger than in a 2 × 2 cell
+    const sizeOf = (str) => texts.find((t) => t.str === str)?.size / L.unit;
+    const f = pipModel(infos).frames[0];
+    assert.ok(sizeOf(f.bias) >= 0.24, `bias ${sizeOf(f.bias)}`);
+    assert.ok(sizeOf(f.timer) >= 0.22, `timer ${sizeOf(f.timer)}`);
+    assert.ok(sizeOf(f.red) >= 0.18, `close ${sizeOf(f.red)}`);
+    const change = texts.find((t) => t.str === `${f.change} · ${f.changePct}`);
+    assert.ok(width - L.pad - change.x1 < 0.1 * L.unit, 'change from the open on the right');
+  } finally {
+    await pip.close();
+    FakeVideo.window = { width: 400, height: 225 };
+    delete globalThis.devicePixelRatio;
+    delete globalThis.screen;
   }
 });
 
