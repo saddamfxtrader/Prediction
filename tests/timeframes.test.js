@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG, TIMEFRAMES, TIMEFRAME_ORDER, timeframe } from '../src/config.js';
+import { CONFIG, TIMEFRAMES, TIMEFRAME_ORDER, ALL_TIMEFRAMES, timeframe } from '../src/config.js';
 import { CandleSession, replay } from '../src/session/candleSession.js';
 import { buildContext, tolerances } from '../src/session/context.js';
 import { buildSamples, backtest, estimate, liveZ } from '../src/engine/probability.js';
@@ -38,11 +38,12 @@ const memStorage = () => {
   return { mem, getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
 };
 
-test('config: four timeframes, H8 → M15, with consistent settings', () => {
-  assert.deepEqual(TIMEFRAME_ORDER, ['H8', 'H4', 'H1', 'M15']);
-  assert.deepEqual(KLINE_INTERVALS, ['8h', '4h', '1h', '15m']);
-  const keys = new Set(), caches = new Set();
-  for (const id of TIMEFRAME_ORDER) {
+test('config: M5 traded, M15 + H1 context run; every known timeframe has consistent settings', () => {
+  assert.deepEqual(TIMEFRAME_ORDER, ['M5', 'M15', 'H1']);
+  assert.deepEqual(KLINE_INTERVALS, ['5m', '15m', '1h']);
+  assert.deepEqual(ALL_TIMEFRAMES, ['M5', 'M15', 'H1', 'H4', 'H8']);
+  const keys = new Set(), caches = new Map();
+  for (const id of ALL_TIMEFRAMES) {
     const tf = TIMEFRAMES[id];
     assert.equal(tf.id, id);
     assert.equal(tf.sec * 1000, tf.ms);
@@ -59,10 +60,15 @@ test('config: four timeframes, H8 → M15, with consistent settings', () => {
     assert.equal(tf.calibration.blocks * tf.calibration.blockMs, tf.ms, id);
     assert.ok(tf.calibration.lookback + 1 <= 1000, id); // one REST request at sync
     keys.add(tf.historyKey);
-    caches.add(tf.calibration.cacheKey);
+    // a calibration cache may be shared only by timeframes that ask for exactly the same bars
+    const spec = (c) => `${c.interval}/${c.blockMs}/${c.days}/${c.lookback}`;
+    const seen = caches.get(tf.calibration.cacheKey);
+    if (seen) assert.equal(spec(tf.calibration), seen, id);
+    caches.set(tf.calibration.cacheKey, spec(tf.calibration));
   }
-  assert.equal(keys.size, 4, 'every timeframe has its own history key');
-  assert.equal(caches.size, 4, 'every timeframe has its own calibration key');
+  assert.equal(keys.size, 5, 'every timeframe has its own history key');
+  assert.equal(caches.size, 4, 'M5 shares the identical M15 1m cache; the rest are separate');
+  assert.equal(TIMEFRAMES.M5.calibration.cacheKey, TIMEFRAMES.M15.calibration.cacheKey);
   // H1 kept every old value and key
   const h1 = TIMEFRAMES.H1;
   assert.equal(h1.historyKey, 'btc-h1-history-v1');
@@ -77,12 +83,12 @@ test('config: four timeframes, H8 → M15, with consistent settings', () => {
   // slow sections weigh more on long candles, fast ones more on short candles
   const w = (id, k) => TIMEFRAMES[id].meter.weights[k];
   const fast = (id) => w(id, 'pressure') + w(id, 'momentum') + w(id, 'liquidity');
-  assert.ok(fast('H8') < fast('H4') && fast('H4') < fast('H1') && fast('H1') < fast('M15'));
+  assert.ok(fast('H8') < fast('H4') && fast('H4') < fast('H1') && fast('H1') < fast('M15') && fast('M15') < fast('M5'));
 });
 
-test('one WebSocket carries every timeframe: one trade stream, one book, four klines', () => {
+test('one WebSocket carries every running timeframe: one trade stream, one book, three klines', () => {
   const path = streamPath('BTCUSDT');
-  assert.equal(path, 'btcusdt@aggTrade/btcusdt@kline_8h/btcusdt@kline_4h/btcusdt@kline_1h/btcusdt@kline_15m/btcusdt@depth20@1000ms');
+  assert.equal(path, 'btcusdt@aggTrade/btcusdt@kline_5m/btcusdt@kline_15m/btcusdt@kline_1h/btcusdt@depth20@1000ms');
   assert.equal(path.match(/aggTrade/g).length, 1);
   assert.equal(path.match(/depth20/g).length, 1);
 });
@@ -92,7 +98,9 @@ test('the shared feed routes trades and books to all timeframes, klines to their
   const histories = Object.fromEntries(TIMEFRAME_ORDER.map((id) => [id, new HistoryStore(memStorage(), id)]));
   const feed = new MarketDataManager({ histories, onChange: () => {} });
   assert.deepEqual(Object.keys(feed.engines), TIMEFRAME_ORDER);
-  assert.match(feed.socket.path, /kline_8h\/.*kline_4h\/.*kline_1h\/.*kline_15m/);
+  assert.match(feed.socket.path, /kline_5m\/.*kline_15m\/.*kline_1h/);
+  assert.ok(feed.predictor, 'the M5 engine carries the 5-minute predictor');
+  assert.equal(feed.engines.M5.observer, feed.predictor);
   for (const id of TIMEFRAME_ORDER) assert.equal(feed.engines[id].history, histories[id]);
 
   // not synced yet: every engine buffers the same trade once
@@ -102,9 +110,9 @@ test('the shared feed routes trades and books to all timeframes, klines to their
 
   // a kline only reaches the timeframe of its interval
   for (const e of feed.list()) e.session = new CandleSession(e.start(T), 100_000, ctx, () => null, e.tf);
-  feed.socket.onMessage('kline_4h', { k: { t: T, x: true, o: '1', h: '2', l: '0.5', c: '1.5' } });
-  assert.deepEqual(feed.engines.H4.officialClose, { t: T, o: 1, h: 2, l: 0.5, c: 1.5 });
-  for (const id of ['H8', 'H1', 'M15']) assert.equal(feed.engines[id].officialClose, null, id);
+  feed.socket.onMessage('kline_15m', { k: { t: T, x: true, o: '1', h: '2', l: '0.5', c: '1.5' } });
+  assert.deepEqual(feed.engines.M15.officialClose, { t: T, o: 1, h: 2, l: 0.5, c: 1.5 });
+  for (const id of ['M5', 'H1']) assert.equal(feed.engines[id].officialClose, null, id);
 
   // the book is stored once, and every running candle gets it
   const level = (p, q) => [String(p), String(q)];
@@ -131,7 +139,7 @@ for (const id of TIMEFRAME_ORDER) {
     assert.equal(snap.timeframe, id);
     assert.equal(snap.candleSec, tf.sec);
     assert.equal(snap.elapsedSec, tf.sec);
-    assert.equal(snap.volume.segments.length, id === 'M15' ? 15 : 12);
+    assert.equal(snap.volume.segments.length, { M15: 15, M5: 5 }[id] ?? 12);
     // momentum windows follow the timeframe
     assert.ok(Number.isFinite(snap.momentum.m30) && Number.isFinite(snap.momentum.m300));
     // the meter uses this timeframe's weights
@@ -231,14 +239,14 @@ test('the four histories never mix: own keys, own limits, clear one keeps the ot
     const again = new HistoryStore(storage, id);
     assert.equal(again.records.length, TIMEFRAMES[id].historyLimit, id);
     assert.ok(again.records.every((r) => r.timeframe === id), id);
-    assert.equal(again.stats().length, 3);
+    assert.equal(again.stats().length, TIMEFRAMES[id].checkpoints.length);
     assert.deepEqual(again.stats().map((x) => x.minute), [...TIMEFRAMES[id].checkpoints]);
   }
   // the same open time (08:00) exists in all four without overwriting another
   for (const id of TIMEFRAME_ORDER) assert.ok(new HistoryStore(storage, id).has(T), id);
-  stores.H4.clear();
-  assert.equal(new HistoryStore(storage, 'H4').records.length, 0);
-  for (const id of ['H8', 'H1', 'M15']) assert.equal(new HistoryStore(storage, id).records.length, TIMEFRAMES[id].historyLimit, id);
+  stores.M15.clear();
+  assert.equal(new HistoryStore(storage, 'M15').records.length, 0);
+  for (const id of ['M5', 'H1']) assert.equal(new HistoryStore(storage, id).records.length, TIMEFRAMES[id].historyLimit, id);
   // a record of another timeframe in a key is ignored (old H1 records have no timeframe field)
   storage.setItem(TIMEFRAMES.M15.historyKey, JSON.stringify([record('H8', T), record('M15', T + 1)]));
   assert.deepEqual(new HistoryStore(storage, 'M15').records.map((r) => r.timeframe), ['M15']);
@@ -246,18 +254,20 @@ test('the four histories never mix: own keys, own limits, clear one keeps the ot
   assert.equal(new HistoryStore(storage, 'H1').records.length, 1);
 });
 
-test('calibration caches are separate per timeframe', async () => {
+test('calibration caches are separate per timeframe (M5 reads the identical M15 one)', async () => {
   const db = new MemoryBackend();
-  for (const id of TIMEFRAME_ORDER) {
+  const own = ALL_TIMEFRAMES.filter((id) => id !== 'M5');
+  for (const id of own) {
     const { cacheKey, blockMs } = TIMEFRAMES[id].calibration;
-    await writeCache(db, { fullAt: T, bars: [[T, 1, TIMEFRAME_ORDER.indexOf(id)]] }, cacheKey);
+    await writeCache(db, { fullAt: T, bars: [[T, 1, own.indexOf(id)]] }, cacheKey);
     assert.equal(blockMs > 0, true);
   }
-  for (const id of TIMEFRAME_ORDER) {
+  for (const id of own) {
     const c = await readCache(db, TIMEFRAMES[id].calibration.cacheKey);
-    assert.equal(c.bars[0][2], TIMEFRAME_ORDER.indexOf(id), id);
+    assert.equal(c.bars[0][2], own.indexOf(id), id);
   }
-  assert.equal((await readCache(db)).bars[0][2], TIMEFRAME_ORDER.indexOf('H1')); // default key = H1
+  assert.equal((await readCache(db, TIMEFRAMES.M5.calibration.cacheKey)).bars[0][2], own.indexOf('M15'));
+  assert.equal((await readCache(db)).bars[0][2], own.indexOf('H1')); // default key = H1
   // incremental plan uses the timeframe's bar length
   const { blockMs, lookback } = TIMEFRAMES.H4.calibration;
   const cached = { fullAt: T, bars: [[T - 10 * blockMs, 1, 1], [T - blockMs, 1, 1]] };
