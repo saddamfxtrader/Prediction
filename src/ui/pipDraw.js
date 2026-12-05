@@ -2,21 +2,24 @@
  * Paints the mobile floating window (video Picture-in-Picture) on a 2D canvas.
  * Only canvas calls: no DOM, so tests can run it on a recording fake context.
  *
- * One decision, readable in 2–3 seconds (model: src/ui/pipModel.js):
- *   ┌───────────────────────────────────────────────┐
- *   │ LIVE 🔊         $91,234                 03:12 │  header
- *   │ ▕███████████▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░░░░▏ ENTRY 01:12│  progress; bright part = entry window
- *   │                    │ 63% UP                   │
- *   │        UP          │ edge +13 · need 50%      │  decision | probability
- *   │                    │ buy ≤ 58¢                │
- *   │ Open $91,200        +$34 · +0.6σ              │  strike and distance
- *   │ 15m ▲ +1.2σ   1h ▼ −0.4σ            model ✓   │  context
- *   └───────────────────────────────────────────────┘
- * A narrow (portrait or square) window stacks the probability under the decision.
- *
- * Layout rules kept from the earlier window (tested on the OPPO A6):
- * - Phones round the window's corners: everything stays inside a margin of r·(1 − 1/√2).
+ * Layout rules
+ * - The picture is filled edge to edge at whatever shape the phone gives the window:
+ *   2 × 2 (H8 H4 / H1 M15) when that leaves the cells wide enough, else 4 rows.
+ *   Font sizes follow the cell size (`unit`), so a bigger window means bigger text.
+ * - Phones round the window's corners. Every text and meter stays inside a margin that
+ *   the rounding cannot reach: for a corner of radius r, a margin of r·(1 − 1/√2) keeps
+ *   the content rectangle's own corner on the arc, so nothing is cut.
  * - Every text is measured and shrunk to its own box, so nothing overlaps or runs off.
+ *
+ * One 2 × 2 cell (unit u = cell height, about 2.1 u wide; a wider cell, i.e. one of four
+ * full-width rows, spreads the same texts over its width and draws them larger):
+ *   ┌ progress of the candle ─────────────────────────────────┐
+ *   │ H8         BULLISH                              3h12m │
+ *   │  ╭─────╮   7/10 agree · 72%                            │
+ *   │ │  ╲   │   +$123 · +0.15%                              │
+ *   │    +42     R 21% ▕████▏▕██▏▕█████████████▏ G 64%       │
+ *   │ [TURN?] or ▪▪▪▪▪▪▪▪▪▪ (the ten sections)               │
+ *   └─────────────────────────────────────────────────────────┘
  */
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', warn: '#f5b942', flat: '#f5b942', info: '#5b9dff', na: '#8a93a6',
@@ -26,44 +29,52 @@ const toneColor = (tone) => COLORS[tone] ?? COLORS.text;
 
 /**
  * Assumed corner radius of a phone's floating window, in CSS px. Measured on an OPPO A6
- * (ColorOS 17): about 44 device px on a 513 px window at 2× = 22 CSS px; 28 leaves a margin.
+ * (ColorOS 17): about 44 device px on a 513 px window at 2× = 22 CSS px. Other Android
+ * skins use about 16–24, iPhones about 12; 28 leaves a little to spare.
  */
 export const CORNER_CSS = 28;
+/** Cell width needed, in cell heights, for gauge | text side by side at full size. */
+const MIN_ASPECT = 2.05;
+/** Header height, in cell heights. */
+const HEAD = 0.3;
+/** A cell taller than its text spreads the rows over at most this many units. */
+const STRETCH = 1.25;
+/** Text column at least this many units wide = a wide row: larger text, spread over the width. */
+const WIDE = 2.6;
 
 /** Margin that keeps a rectangle clear of a rounded corner of radius r (plus 2 px). */
 export function cornerPad(radius) {
   return Math.ceil(Math.max(0, radius) * (1 - Math.SQRT1_2)) + 2;
 }
 
-/** Below this width/height the probability goes under the decision instead of beside it. */
-const STACK_ASPECT = 1.25;
-
 /**
- * Rectangles of every part for a width × height picture with corner radius `radius`.
- * Shares of the content height: header .15, progress .08, main .47, strike .13, context .13
- * (+ gaps). Stacked: main .55 (decision .30 above probability .25), strike .11, context .11.
+ * Where everything goes in a width × height picture. radius: the window's corner radius in
+ * picture px. n: number of timeframes. Returns the header and cell rectangles, the margin and
+ * the unit (cell content height) the fonts are sized from.
  */
-export function pipLayout(width, height, radius = 0) {
-  const pad = Math.max(cornerPad(radius), Math.round(Math.min(width, height) * 0.02));
-  const gap = Math.max(3, Math.round(height * 0.012));
-  const x = pad, W = width - 2 * pad, H = height - 2 * pad;
-  const stacked = width / height < STACK_ASPECT;
-  const shares = stacked ? [0.13, 0.07, 0.55, 0.11, 0.11] : [0.15, 0.08, 0.47, 0.13, 0.13];
-  const usable = H - 4 * gap;
-  let y = pad;
-  const rows = shares.map((s) => { const r = { x, y, w: W, h: usable * s }; y += r.h + gap; return r; });
-  const [head, bar, main, strike, context] = rows;
-  let decision, prob;
-  if (stacked) {
-    const dh = main.h * 0.55;
-    decision = { x, y: main.y, w: W, h: dh };
-    prob = { x, y: main.y + dh, w: W, h: main.h - dh };
-  } else {
-    const dw = W * 0.5;
-    decision = { x, y: main.y, w: dw, h: main.h };
-    prob = { x: x + dw + gap, y: main.y, w: W - dw - gap, h: main.h };
+export function pipLayout(width, height, radius = 0, n = 4) {
+  const pad = Math.max(cornerPad(radius), Math.round(Math.min(width, height) * 0.015));
+  const gap = Math.max(4, Math.round(Math.min(width, height) * 0.014));
+  const W = width - 2 * pad, H = height - 2 * pad;
+  const fit = (cols) => {
+    const rows = Math.ceil(n / cols);
+    const cw = (W - (cols - 1) * gap) / cols;
+    let ch = (H - rows * gap) / (rows + HEAD);
+    let u = Math.min(ch, cw / MIN_ASPECT);
+    const head = HEAD * u;
+    ch = (H - head - rows * gap) / rows;
+    u = Math.min(ch, cw / MIN_ASPECT);
+    return { cols, rows, cw, ch, u, head };
+  };
+  // the layout with the larger text wins, unless its cells would be left half empty
+  const score = (x) => x.u * Math.sqrt(Math.min(1, (STRETCH * x.u) / x.ch));
+  const g = [fit(2), fit(1)].sort((a, b) => score(b) - score(a))[0];
+  const cells = [];
+  for (let i = 0; i < n; i++) {
+    const col = i % g.cols, row = Math.floor(i / g.cols);
+    cells.push({ x: pad + col * (g.cw + gap), y: pad + g.head + gap + row * (g.ch + gap), w: g.cw, h: g.ch });
   }
-  return { width, height, pad, gap, stacked, head, bar, main, decision, prob, strike, context };
+  return { width, height, pad, gap, cols: g.cols, rows: g.rows, unit: g.u, head: { x: pad, y: pad, w: W, h: g.head }, cells };
 }
 
 const font = (size, weight) => `${weight} ${Math.max(1, size).toFixed(1)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
@@ -73,9 +84,11 @@ function measure(c, str, size, weight) {
   return c.measureText(str).width;
 }
 
-/** One line of text (middle baseline), shrunk (never cut) to maxW. Returns the width drawn. */
+/**
+ * Draws one line of text (middle baseline). It is shrunk, never cut, when wider than maxW.
+ * Returns the width drawn.
+ */
 function text(c, str, x, y, size, { weight = 700, color = COLORS.text, align = 'left', maxW = Infinity } = {}) {
-  if (!str) return 0;
   let s = size;
   let w = measure(c, str, s, weight);
   if (w > maxW && maxW > 0) {
@@ -98,6 +111,182 @@ function roundRect(c, x, y, w, h, r) {
   c.arcTo(x, y + h, x, y, k);
   c.arcTo(x, y, x + w, y, k);
   c.closePath();
+}
+
+/** Canvas angle of a score: −100 = left, 0 = top, +100 = right (upper half circle). */
+const angleOf = (score) => Math.PI + ((Math.max(-100, Math.min(100, score)) + 100) / 200) * Math.PI;
+
+/** The Master Meter gauge: red | yellow | green zones, needle = score, triangle = fast sections. */
+function gauge(c, f, cx, cy, R, sw, u) {
+  const T = f.threshold;
+  c.lineWidth = sw;
+  c.lineCap = 'butt';
+  c.globalAlpha *= f.ready ? 1 : 0.4;
+  for (const [a, b, tone] of [[-100, -T, 'bear'], [-T, T, 'warn'], [T, 100, 'bull']]) {
+    c.strokeStyle = COLORS[tone];
+    c.beginPath();
+    c.arc(cx, cy, R, angleOf(a), angleOf(b));
+    c.stroke();
+  }
+  c.globalAlpha /= f.ready ? 1 : 0.4;
+  // fast sections alone: a small triangle on the arc, pointing in
+  if (f.fast) {
+    const a = angleOf(f.fast.net), out = R + sw / 2 + 0.02 * u, tip = R - sw / 2 - 0.005 * u, half = (0.045 * u) / out;
+    c.fillStyle = toneColor(f.fast.tone === 'warn' ? 'text' : f.fast.tone);
+    c.strokeStyle = COLORS.panel;
+    c.lineWidth = Math.max(1, 0.012 * u);
+    c.beginPath();
+    c.moveTo(cx + out * Math.cos(a - half), cy + out * Math.sin(a - half));
+    c.lineTo(cx + out * Math.cos(a + half), cy + out * Math.sin(a + half));
+    c.lineTo(cx + tip * Math.cos(a), cy + tip * Math.sin(a));
+    c.closePath();
+    c.fill();
+    c.stroke();
+  }
+  // needle (dimmed early in the candle, hidden without a score)
+  if (f.net != null) {
+    const a = angleOf(f.net), len = R - sw / 2 - 0.02 * u, base = 0.028 * u;
+    const saved = c.globalAlpha;
+    if (f.early) c.globalAlpha *= 0.55;
+    c.fillStyle = COLORS.text;
+    c.beginPath();
+    c.moveTo(cx + len * Math.cos(a), cy + len * Math.sin(a));
+    c.lineTo(cx + base * Math.cos(a + Math.PI / 2), cy + base * Math.sin(a + Math.PI / 2));
+    c.lineTo(cx + base * Math.cos(a - Math.PI / 2), cy + base * Math.sin(a - Math.PI / 2));
+    c.closePath();
+    c.fill();
+    c.globalAlpha = saved;
+  }
+  c.fillStyle = COLORS.panel;
+  c.strokeStyle = COLORS.text;
+  c.lineWidth = Math.max(1, 0.014 * u);
+  c.beginPath();
+  c.arc(cx, cy, 0.045 * u, 0, Math.PI * 2);
+  c.fill();
+  c.stroke();
+}
+
+/** Close Estimate: red | neutral | green bar between "R x%" and "G y%". size / bar in units. */
+function closeBar(c, f, x, y, w, u, { size = 0.14, bar = 0.075, share = 0.32 } = {}) {
+  const rw = text(c, f.red, x, y, size * u, { weight: 800, color: COLORS.bear, maxW: w * share });
+  const gw = text(c, f.green, x + w, y, size * u, { weight: 800, color: COLORS.bull, align: 'right', maxW: w * share });
+  const bx = x + rw + 0.05 * u, bw = Math.max(0, w - rw - gw - 0.1 * u), bh = bar * u;
+  c.fillStyle = COLORS.line;
+  roundRect(c, bx, y - bh / 2, bw, bh, bh / 2);
+  c.fill();
+  if (!f.close || bw <= 0) return;
+  c.save();
+  roundRect(c, bx, y - bh / 2, bw, bh, bh / 2);
+  c.clip();
+  let at = bx;
+  for (const [share, tone] of [[f.close.red, 'bear'], [f.close.neutral, 'warn'], [f.close.green, 'bull']]) {
+    const sw = Math.max(0, share) * bw;
+    c.fillStyle = COLORS[tone];
+    c.fillRect(at, y - bh / 2, sw, bh);
+    at += sw;
+  }
+  c.restore();
+}
+
+/** A caution flag: dark text on a yellow pill, centred on x or starting at x. Returns its width. */
+function pill(c, flag, x, y, size, maxW, align = 'center') {
+  const padX = 0.4 * size, h = 1.1 * size;
+  const tw = Math.max(0, Math.min(measure(c, flag.text, size, 900), maxW - 2 * padX));
+  const bw = tw + 2 * padX;
+  const left = align === 'center' ? x - bw / 2 : x;
+  const warn = flag.tone === 'warn';
+  c.fillStyle = warn ? COLORS.warn : COLORS.line;
+  roundRect(c, left, y - h / 2, bw, h, h / 2);
+  c.fill();
+  text(c, flag.text, left + bw / 2, y, size, { weight: 900, color: warn ? COLORS.ink : COLORS.text, align: 'center', maxW: tw });
+  return bw;
+}
+
+/** The ten section squares, centred on cx. */
+function dots(c, f, cx, y, width, u) {
+  const alpha = c.globalAlpha;
+  const n = f.dots.length, g = 0.012 * u, sq = (width - (n - 1) * g) / n, dh = 0.06 * u;
+  f.dots.forEach((tone, i) => {
+    c.globalAlpha = alpha * (tone === 'na' ? 0.4 : 1);
+    c.fillStyle = toneColor(tone);
+    c.fillRect(cx - width / 2 + i * (sq + g), y - dh / 2, sq, dh);
+  });
+  c.globalAlpha = alpha;
+}
+
+/**
+ * One timeframe. A 2 × 2 cell keeps its texts in one column beside the gauge. A wide row
+ * (four full-width rows, in a square or tall window) spreads them over the width and draws
+ * them larger: bias and caution on the first line, agreement left and change right on the
+ * second, the Close Estimate across the third.
+ */
+function cell(c, f, r, u) {
+  // sizes follow u; rows spread over v when the cell is taller than its text
+  const v = Math.min(r.h, STRETCH * u);
+  const x = r.x, w = r.w, y0 = r.y + (r.h - v) / 2;
+  const ip = 0.06 * u;
+  roundRect(c, x, r.y, w, r.h, 0.07 * u);
+  c.fillStyle = COLORS.panel;
+  c.fill();
+  c.strokeStyle = f.ready ? toneColor(f.tone) : COLORS.line;
+  c.lineWidth = Math.max(1.5, 0.02 * u);
+  c.stroke();
+
+  // progress of the candle: a thin bar along the top
+  const px = x + ip, pw = w - 2 * ip, ph = 0.03 * u, py = y0 + 0.025 * v;
+  c.fillStyle = COLORS.line;
+  roundRect(c, px, py, pw, ph, ph / 2);
+  c.fill();
+  if (f.progress != null && f.progress > 0) {
+    c.fillStyle = COLORS.info;
+    roundRect(c, px, py, Math.max(ph, pw * f.progress), ph, ph / 2);
+    c.fill();
+  }
+
+  const gx = x + ip, gW = 0.68 * u;
+  const wide = x + w - ip - (gx + gW + 0.07 * u) >= WIDE * u;
+  const tx = gx + gW + (wide ? 0.1 : 0.07) * u, tw = x + w - ip - tx;
+  const top = y0 + (wide ? 0.17 : 0.155) * v;
+  const changeText = `${f.change} · ${f.changePct}`, changeColor = toneColor(f.changeTone === 'flat' ? 'muted' : f.changeTone);
+  const agree = f.agree || (f.ready ? '' : 'no score yet');
+
+  // gauge column: timeframe, meter, score, then the caution flag or the ten section squares
+  text(c, f.label, gx, top, (wide ? 0.2 : 0.19) * u, { weight: 900, color: COLORS.info, maxW: gW });
+  const cx = gx + gW / 2;
+  gauge(c, f, cx, y0 + 0.59 * v, 0.27 * u, 0.075 * u, u);
+  text(c, f.score, cx, y0 + (wide ? 0.745 : 0.74) * v, (wide ? 0.2 : 0.17) * u,
+    { weight: 900, color: f.ready ? toneColor(f.tone) : COLORS.na, align: 'center', maxW: gW });
+  const fy = y0 + (wide ? 0.915 : 0.9) * v;
+  if (f.flag && !wide) pill(c, f.flag, cx, fy, 0.105 * u, gW);
+  else if (f.dots.length) dots(c, f, cx, fy, gW * 0.92, u);
+
+  if (!wide) {
+    // top row: bias ........ time left; then agreement, change, Close Estimate.
+    // A cell with width to spare (the rows of a portrait window) draws them up to 25 % larger.
+    const g = Math.min(1.25, Math.max(1, tw / (1.6 * u)));
+    const timerW = text(c, f.timer, x + w - ip, top, 0.16 * g * u, { weight: 800, color: COLORS.text, align: 'right', maxW: tw * 0.45 });
+    text(c, f.bias, tx, top, Math.min(0.19 * g, 0.22) * u, { weight: 900, color: toneColor(f.tone), maxW: tw - timerW - 0.06 * u });
+    text(c, agree, tx, y0 + 0.4 * v, 0.14 * g * u, { weight: 700, color: COLORS.muted, maxW: tw });
+    text(c, changeText, tx, y0 + 0.615 * v, 0.15 * g * u, { weight: 800, color: changeColor, maxW: tw });
+    closeBar(c, f, tx, y0 + 0.84 * v, tw, u, { size: 0.14 * g, bar: 0.075 * g });
+    return;
+  }
+
+  // wide row, line 1: bias [caution] ........ time left
+  const timerW = text(c, f.timer, x + w - ip, top, 0.23 * u, { weight: 800, color: COLORS.text, align: 'right', maxW: tw * 0.3 });
+  const flagSize = 0.15 * u;
+  const flagW = f.flag ? Math.min(measure(c, f.flag.text, flagSize, 900) + 0.8 * flagSize, tw * 0.3) : 0;
+  const biasW = text(c, f.bias, tx, top, 0.25 * u,
+    { weight: 900, color: toneColor(f.tone), maxW: tw - timerW - flagW - (f.flag ? 0.24 : 0.12) * u });
+  if (f.flag) pill(c, f.flag, tx + biasW + 0.1 * u, top, flagSize, flagW, 'left');
+  // line 2: agreement ........ change from the open (both shrink together if they would meet)
+  const line2 = y0 + 0.505 * v, gap = 0.12 * u;
+  const aw = measure(c, agree, 0.2 * u, 700), cw = measure(c, changeText, 0.21 * u, 800);
+  const k = Math.min(1, (tw - gap) / Math.max(1, aw + cw));
+  if (agree) text(c, agree, tx, line2, 0.2 * u, { weight: 700, color: COLORS.muted, maxW: aw * k });
+  text(c, changeText, tx + tw, line2, 0.21 * u, { weight: 800, color: changeColor, align: 'right', maxW: cw * k });
+  // line 3: Close Estimate across the width
+  closeBar(c, f, tx, y0 + 0.82 * v, tw, u, { size: 0.19, bar: 0.1, share: 0.25 });
 }
 
 /** A small speaker: waves when the alert sound can play, a cross when it cannot. */
@@ -127,99 +316,37 @@ function speaker(c, x, y, s, on) {
   c.stroke();
 }
 
-/** Header: state pill (+ speaker) · price · time left. */
-function header(c, m, r, sound) {
-  const y = r.y + r.h / 2, size = r.h * 0.62;
-  // left: state pill
-  const label = m.state.text;
-  const pw = Math.min(r.w * 0.3, measure(c, label, size * 0.7, 900) + r.h * 0.6);
-  roundRect(c, r.x, r.y + r.h * 0.12, pw, r.h * 0.76, r.h * 0.38);
-  c.fillStyle = toneColor(m.state.tone);
+/** Header: BTC price · the four-timeframe banner · connection state and sound. */
+function header(c, m, h, u, { sound, flash }) {
+  const y = h.y + h.h / 2;
+  const left = h.x, right = h.x + h.w;
+  const iconW = sound ? 0.2 * u : 0;
+  // right: state (+ speaker)
+  if (sound) speaker(c, right - iconW, y, iconW, sound === 'on');
+  const stateW = text(c, m.state.toUpperCase(), right - iconW - (sound ? 0.06 * u : 0), y, 0.14 * u,
+    { weight: 900, color: toneColor(m.stateTone), align: 'right', maxW: h.w * 0.2 });
+  const rightStart = right - iconW - (sound ? 0.06 * u : 0) - stateW;
+  // left: symbol and live price
+  const symW = text(c, 'BTC', left, y, 0.13 * u, { weight: 800, color: COLORS.muted, maxW: h.w * 0.1 });
+  const priceW = text(c, m.price, left + symW + 0.05 * u, y, 0.19 * u, { weight: 900, color: COLORS.text, maxW: h.w * 0.25 });
+  const leftEnd = left + symW + 0.05 * u + priceW;
+  // centre: are all four timeframes on one side?
+  const a = m.align, room = rightStart - leftEnd - 0.16 * u;
+  if (room <= 0) return;
+  const size = 0.155 * u, padX = 0.1 * u, ph = Math.min(h.h, 0.25 * u);
+  // a narrow window gets the short banner ("▲2 ▼1 =1") rather than tiny text
+  const label = measure(c, a.text, size, 900) * 0.75 > room - 2 * padX ? a.short : a.text;
+  const tw = Math.min(measure(c, label, size, 900), room - 2 * padX);
+  const bw = tw + 2 * padX;
+  const mid = Math.min(Math.max(h.x + h.w / 2, leftEnd + 0.08 * u + bw / 2), rightStart - 0.08 * u - bw / 2);
+  const filled = a.tone === 'bull' || a.tone === 'bear';
+  roundRect(c, mid - bw / 2, y - ph / 2, bw, ph, ph / 2);
+  c.fillStyle = filled ? toneColor(a.tone) : COLORS.panel;
   c.fill();
-  text(c, label, r.x + pw / 2, y, size * 0.7, { weight: 900, color: COLORS.ink, align: 'center', maxW: pw - r.h * 0.3 });
-  let left = r.x + pw + r.h * 0.2;
-  if (sound) { speaker(c, left, y, r.h * 0.6, sound === 'on'); left += r.h * 0.75; }
-  // right: countdown
-  const tw = text(c, m.timer, r.x + r.w, y, size, { weight: 900, color: COLORS.text, align: 'right', maxW: r.w * 0.28 });
-  // centre: price
-  const room = r.x + r.w - tw - left - r.h * 0.3;
-  text(c, m.price, left + room / 2, y, size * 0.9, { weight: 800, color: m.live ? COLORS.text : COLORS.na, align: 'center', maxW: Math.max(0, room) });
-}
-
-/** Candle progress with the entry window highlighted, and its label at the right. */
-function progressBar(c, m, r) {
-  const labelW = r.w * 0.3;
-  const bw = r.w - labelW - r.h * 0.4, bh = r.h * 0.42, by = r.y + (r.h - bh) / 2;
-  roundRect(c, r.x, by, bw, bh, bh / 2);
-  c.fillStyle = COLORS.panel;
-  c.fill();
-  // entry window band
-  c.fillStyle = m.entry.open ? 'rgba(34,197,139,0.28)' : 'rgba(138,147,166,0.18)';
-  c.fillRect(r.x + bw * m.entryFrom, by, bw * Math.max(0, m.entryTo - m.entryFrom), bh);
-  if (m.progress != null) {
-    roundRect(c, r.x, by, Math.max(bh, bw * m.progress), bh, bh / 2);
-    c.fillStyle = m.entry.open ? COLORS.text : COLORS.na;
-    c.globalAlpha *= 0.85;
-    c.fill();
-    c.globalAlpha /= 0.85;
-  }
-  c.lineWidth = Math.max(1, bh * 0.08);
-  c.strokeStyle = COLORS.line;
-  roundRect(c, r.x, by, bw, bh, bh / 2);
+  c.lineWidth = Math.max(1.5, (flash ? 0.035 : 0.015) * u);
+  c.strokeStyle = flash ? COLORS.text : filled ? toneColor(a.tone) : COLORS.line;
   c.stroke();
-  text(c, m.entry.text, r.x + r.w, r.y + r.h / 2, r.h * 0.6, { weight: 800, color: toneColor(m.entry.tone), align: 'right', maxW: labelW });
-}
-
-/** The decision box: a big word on a tinted panel. `flash` outlines it after a sound. */
-function decisionBox(c, m, r, flash) {
-  const tone = m.decision.tone;
-  roundRect(c, r.x, r.y, r.w, r.h, Math.min(r.w, r.h) * 0.12);
-  c.fillStyle = tone === 'bull' ? 'rgba(34,197,139,0.16)' : tone === 'bear' ? 'rgba(255,83,103,0.16)' : COLORS.panel;
-  c.fill();
-  c.lineWidth = Math.max(2, r.h * (flash ? 0.05 : 0.02));
-  c.strokeStyle = flash ? COLORS.text : tone === 'na' ? COLORS.line : toneColor(tone);
-  c.stroke();
-  const word = m.decision.text;
-  const arrow = word === 'UP' ? '▲ ' : word === 'DOWN' ? '▼ ' : '';
-  const big = word === 'UP' || word === 'DOWN';
-  text(c, arrow + word, r.x + r.w / 2, r.y + r.h * (m.reason ? 0.42 : 0.5), r.h * (big ? 0.52 : 0.3),
-    { weight: 900, color: toneColor(tone), align: 'center', maxW: r.w * 0.9 });
-  if (m.reason) text(c, m.reason, r.x + r.w / 2, r.y + r.h * 0.78, r.h * 0.14, { weight: 700, color: COLORS.muted, align: 'center', maxW: r.w * 0.9 });
-}
-
-/** Probability, edge and the most to pay. */
-function probBox(c, m, r, stacked) {
-  const align = stacked ? 'center' : 'left';
-  const x = stacked ? r.x + r.w / 2 : r.x + r.h * 0.04;
-  const lines = [
-    [m.prob, 0.34, 900, toneColor(m.probTone)],
-    [m.edge, 0.17, 700, COLORS.muted],
-    [m.maxPrice, 0.2, 900, COLORS.text],
-  ].filter(([s]) => s);
-  const step = r.h / Math.max(3, lines.length);
-  lines.forEach(([s, k, w, color], i) => {
-    text(c, s, x, r.y + step * (i + 0.5), r.h * k, { weight: w, color, align, maxW: r.w * 0.96 });
-  });
-}
-
-/** Strike and distance. */
-function strikeRow(c, m, r) {
-  const y = r.y + r.h / 2, size = r.h * 0.62;
-  const w = text(c, m.strike, r.x, y, size, { weight: 700, color: COLORS.muted, maxW: r.w * 0.48 });
-  text(c, m.diff, r.x + r.w, y, size, { weight: 900, color: toneColor(m.diffTone), align: 'right', maxW: r.w - w - r.h * 0.4 });
-}
-
-/** Bigger-timeframe context chips and the model tag. */
-function contextRow(c, m, r) {
-  const y = r.y + r.h / 2, size = r.h * 0.58;
-  const tagW = text(c, m.model, r.x + r.w, y, size * 0.85, { weight: 700, color: m.model.includes('✓') ? COLORS.bull : COLORS.na, align: 'right', maxW: r.w * 0.24 });
-  const room = r.w - tagW - r.h * 0.4;
-  const each = room / m.context.length;
-  m.context.forEach((ch, i) => {
-    const x0 = r.x + i * each;
-    const lw = text(c, ch.label, x0, y, size, { weight: 700, color: COLORS.muted, maxW: each * 0.3 });
-    text(c, `${ch.arrow} ${ch.text}`, x0 + lw + r.h * 0.2, y, size, { weight: 900, color: toneColor(ch.tone), maxW: each - lw - r.h * 0.4 });
-  });
+  text(c, label, mid, y, size, { weight: 900, color: filled ? COLORS.ink : a.tone === 'na' ? COLORS.na : COLORS.text, align: 'center', maxW: tw });
 }
 
 /**
@@ -228,18 +355,17 @@ function contextRow(c, m, r) {
  * alert just sounded). Returns the layout used.
  */
 export function drawPip(c, model, { width, height, radius = 0, sound = null, flash = false } = {}) {
-  const L = pipLayout(width, height, radius);
+  const L = pipLayout(width, height, radius, Math.max(1, model.frames.length));
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha = 1;
   c.fillStyle = COLORS.bg;
   c.fillRect(0, 0, width, height);
-  header(c, model, L.head, sound);
-  progressBar(c, model, L.bar);
-  c.globalAlpha = model.live ? 1 : 0.6; // frozen data is dimmed (the header says why)
-  decisionBox(c, model, L.decision, flash);
-  probBox(c, model, L.prob, L.stacked);
-  strikeRow(c, model, L.strike);
-  contextRow(c, model, L.context);
+  header(c, model, L.head, L.unit, { sound, flash });
+  // frozen data is dimmed (the header says why)
+  model.frames.forEach((f, i) => {
+    c.globalAlpha = model.live ? 1 : 0.55;
+    cell(c, f, L.cells[i], L.unit);
+  });
   c.globalAlpha = 1;
   return L;
 }

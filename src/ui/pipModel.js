@@ -1,132 +1,178 @@
-import { PREDICT } from '../config.js';
-import { num, usd, NA } from './format.js';
-import { REASONS } from '../predict/decision.js';
+import { TIMEFRAMES, TIMEFRAME_ORDER } from '../config.js';
+import { num, signed, usd, pct, NA } from './format.js';
 
 /*
- * What the phone's floating window shows: ONE decision for the running 5-minute candle.
- * Pure functions, no DOM: src/predict/predictor.js read() goes in, short texts come out,
- * src/ui/pipDraw.js paints them. Read in 2–3 seconds, top to bottom:
+ * Data for the mobile floating window (video Picture-in-Picture). Pure functions, no DOM:
+ * the dashboards hand in what they already computed (Dashboard.pipInfo()), this file turns
+ * it into short texts and numbers, and src/ui/pipDraw.js paints them.
  *
- *   LIVE        $91,234                     03:12   ← data state · price · time left
- *   ▕████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░▏                ← candle progress; bright = entry window
- *        UP          63% UP                         ← decision (green / red / grey)
- *                    edge +13 · need 50%            ← probability vs break-even
- *                    buy ≤ 57¢ · Win ≥ 1.76         ← most to pay per share (= least "Win" per 1 USDT)
- *   Open $91,200 · +$34 · +0.6σ                     ← distance from the strike
- *   15m ▲ +1.2σ   1h ▼ −0.4σ   model ✓             ← bigger-timeframe context
+ * Per timeframe it keeps what the Master Meter says and what qualifies it, so the window
+ * can be read without opening a dashboard: bias, score, gauge, how many sections agree,
+ * the caution flag, the Close Estimate, time left, and the change from the open.
  */
 const finite = (x) => x != null && Number.isFinite(x);
+const TONE = { Bullish: 'bull', Bearish: 'bear', Balanced: 'warn' };
+const LEAN = { bull: 'bull', bear: 'bear', even: 'warn' };
 
-/** Time left: "mm:ss". */
+/**
+ * Time left in the candle, short enough for a small window:
+ * "3h12m" above one hour (H8, H4), "mm:ss" below it (H1, M15 and the last hour of H8/H4).
+ */
 export function timeLeft(sec) {
-  if (!finite(sec)) return '--:--';
+  if (!finite(sec)) return NA;
   const s = Math.max(0, Math.floor(sec));
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const two = (x) => String(x).padStart(2, '0');
+  if (s > 3600) return `${Math.floor(s / 3600)}h${two(Math.floor((s % 3600) / 60))}m`;
+  return `${two(Math.floor(s / 60))}:${two(s % 60)}`;
 }
 
-/** "+$123" / "-$45" / "$0": whole dollars. */
+/** "+$123" / "-$45" / "$0": the dollar change from the open, whole dollars. */
 export function dollars(x) {
   if (!finite(x)) return NA;
   const r = Math.round(x);
   return `${r > 0 ? '+' : r < 0 ? '-' : ''}$${num(Math.abs(r), 0)}`;
 }
 
-const signedNum = (x, d = 1) => (finite(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}` : NA);
-const pctOf = (p) => `${Math.round(p * 100)}%`;
-const cents = (p) => `${Math.max(1, Math.min(99, Math.floor(p * 100)))}¢`;
+/**
+ * The one caution that matters most right now, in the same order as the Master Meter's
+ * caution line (masterBias): no data yet, a turn may be starting, volatility expanding,
+ * early in the candle. null when the reading has no caution.
+ */
+export function flagOf(m, regime) {
+  if (!m?.ready) return { text: 'WAIT', tone: 'na', why: m?.caution || 'Waiting for enough data.' };
+  if (m.turning) return { text: 'TURN?', tone: 'warn', why: 'Fast sections point the other way: a turn may be starting.' };
+  if (regime === 'Expanding') return { text: 'VOL↑', tone: 'warn', why: 'Volatility is expanding: scores can flip quickly.' };
+  if (m.early) return { text: 'EARLY', tone: 'warn', why: 'Early in the candle: low reliability.' };
+  return null;
+}
+
+/** "7/10 agree · 72%" when a side leads; "Bull 40% · Bear 35%" of the weight when Balanced. */
+export function agreeOf(m) {
+  if (!m?.ready || !m.lean) return '';
+  if (m.agree) return `${m.agree.n}/${m.agree.total} agree · ${m.agree.weight}%`;
+  return `Bull ${m.lean.bull}% · Bear ${m.lean.bear}%`;
+}
+
+/** One timeframe's cell. info: Dashboard.pipInfo(). */
+export function frameOf(info) {
+  const m = info?.model ?? null;
+  const s = info?.snap ?? null;
+  const id = info?.id ?? 'H1';
+  const ready = Boolean(m?.ready);
+  const side = ready ? m.side : null;
+  const diff = s ? s.current - s.open : null;
+  const p = ready && finite(m.bull?.close) && finite(m.bear?.close) && finite(m.neutral)
+    ? { red: m.bear.close, neutral: m.neutral, green: m.bull.close } : null;
+  return {
+    id,
+    label: info?.label ?? id,
+    threshold: TIMEFRAMES[id]?.meter.sideEnter ?? 15,
+    live: Boolean(info?.live),
+    ready,
+    side,
+    bias: side ? side.toUpperCase() : NA,
+    tone: TONE[side] ?? 'na',
+    net: ready && finite(m.net) ? m.net : null,
+    score: ready && finite(m.net) ? signed(Math.round(m.net), 0) : NA,
+    early: Boolean(m?.early),
+    fast: ready && m.fast && finite(m.fast.net) ? { net: m.fast.net, tone: TONE[m.fast.side] ?? 'na' } : null,
+    agree: agreeOf(m),
+    flag: flagOf(m, s?.regime),
+    close: p,
+    red: p ? `R ${pct(p.red * 100, 0)}` : 'R N/A',
+    green: p ? `G ${pct(p.green * 100, 0)}` : 'G N/A',
+    change: dollars(diff),
+    changePct: s ? signed(s.changePct, 2, '%') : NA,
+    changeTone: !finite(diff) ? 'na' : Math.round(diff) > 0 ? 'bull' : Math.round(diff) < 0 ? 'bear' : 'flat',
+    timer: timeLeft(info?.remainingSec),
+    progress: finite(info?.progress) ? Math.min(1, Math.max(0, info.progress)) : null,
+    dots: (m?.rows ?? []).map((r) => LEAN[r.lean] ?? 'na'),
+  };
+}
+
+/** 'Bullish' or 'Bearish' when every timeframe shows that side, else null. */
+export function alignmentOf(sides) {
+  if (!sides.length) return null;
+  if (sides.every((x) => x === 'Bullish')) return 'Bullish';
+  if (sides.every((x) => x === 'Bearish')) return 'Bearish';
+  return null;
+}
 
 /**
- * Binance's One-Tap shows "Win" for 1 USDT (what you get back if right). A share bought at
- * price q returns 1 / q per 1 USDT, so "buy ≤ 58¢" is the same as "Win ≥ 1.73" — the number
- * the trader sees on the button, no conversion needed. Rounded UP so it never looks cheaper.
+ * The banner at the top: "▲ ALL 4 BULLISH", "▼ ALL 4 BEARISH" or "MIXED ▲2 ▼1 =1"
+ * (▲ Bullish, ▼ Bearish, = Balanced, ? no reading yet). `short` is for a narrow window.
  */
-export function minWin(maxPrice) {
-  const q = Math.max(0.01, Math.min(0.99, Math.floor(maxPrice * 100) / 100));
-  return (Math.ceil((1 / q) * 100) / 100).toFixed(2);
+export function alignBanner(frames) {
+  const sides = frames.map((f) => f.side);
+  const count = (x) => sides.filter((s) => s === x).length;
+  const counts = { bull: count('Bullish'), bear: count('Bearish'), balanced: count('Balanced'), na: count(null) };
+  const side = alignmentOf(sides);
+  const n = frames.length;
+  if (side === 'Bullish') return { side, counts, tone: 'bull', text: `▲ ALL ${n} BULLISH`, short: `▲ ALL ${n}` };
+  if (side === 'Bearish') return { side, counts, tone: 'bear', text: `▼ ALL ${n} BEARISH`, short: `▼ ALL ${n}` };
+  if (counts.na === n) return { side, counts, tone: 'na', text: 'WAITING FOR DATA', short: 'WAIT' };
+  const short = `▲${counts.bull} ▼${counts.bear} =${counts.balanced}${counts.na ? ` ?${counts.na}` : ''}`;
+  return { side, counts, tone: 'mixed', text: `MIXED ${short}`, short };
 }
 
-/** Connection state of the 5-minute engine: LIVE / SYNCING / STALE / OFFLINE / CONNECTING. */
-export function stateOf(feed) {
-  if (!feed) return { text: 'CONNECTING', tone: 'bear' };
-  if (feed.connection === 'offline') return { text: 'OFFLINE', tone: 'bear' };
-  if (feed.connection !== 'live') return { text: 'CONNECTING', tone: 'bear' };
-  if (!feed.synced) return { text: 'SYNCING', tone: 'warn' };
-  if (!feed.live) return { text: 'STALE', tone: 'warn' };
-  return { text: 'LIVE', tone: 'bull' };
-}
+const STATE_RANK = { Offline: 4, Connecting: 3, Stale: 2, Syncing: 1, Live: 0 };
 
-/** Entry window: where the candle is relative to [fromSec, toSec]. */
-export function entryOf(elapsedSec, entry = PREDICT.entry) {
-  if (!finite(elapsedSec)) return { open: false, text: 'WAIT', tone: 'na' };
-  if (elapsedSec < entry.fromSec) return { open: false, text: 'OPENING', tone: 'warn' };
-  if (elapsedSec > entry.toSec) return { open: false, text: 'ENTRY CLOSED', tone: 'na' };
-  return { open: true, text: `ENTRY ${timeLeft(entry.toSec - elapsedSec)}`, tone: 'bull' };
-}
-
-/** One context chip from a trend feature (in sigmas): "15m ▲ +1.2σ". */
-function chip(label, x) {
-  if (!finite(x)) return { label, arrow: '·', text: NA, tone: 'na' };
-  const arrow = x >= 0.5 ? '▲' : x <= -0.5 ? '▼' : '–';
-  const tone = x >= 0.5 ? 'bull' : x <= -0.5 ? 'bear' : 'na';
-  return { label, arrow, text: `${signedNum(x)}σ`, tone };
+/**
+ * Everything the floating window shows. infos: Dashboard.pipInfo() of H8, H4, H1, M15
+ * (none = four N/A cells). The feed is shared, so the header shows the worst connection
+ * state of the four.
+ */
+export function pipModel(infos = []) {
+  const frames = (infos.length ? infos : TIMEFRAME_ORDER.map((id) => ({ id, label: id }))).map(frameOf);
+  let state = infos.length ? 'Live' : 'Connecting', stateTone = infos.length ? 'bull' : 'bear';
+  for (const i of infos) {
+    if ((STATE_RANK[i?.state] ?? 3) > (STATE_RANK[state] ?? 0)) { state = i?.state ?? 'Connecting'; stateTone = i?.stateTone ?? 'bear'; }
+  }
+  const current = infos.find((i) => finite(i?.snap?.current))?.snap.current;
+  return {
+    price: usd(current, 0),
+    state,
+    stateTone,
+    live: frames.length > 0 && frames.every((f) => f.live),
+    align: alignBanner(frames),
+    frames,
+  };
 }
 
 /**
- * r: M5Predictor.read() (or null). feed: { connection, synced, live } of the M5 engine.
- * Returns everything drawPip() needs, plus `key`: a string that changes only when something
- * visible changes (the window is repainted only then, and once a second for the clock).
+ * When to sound the "all four timeframes agree" alert.
+ * - Rings once when all four become Bullish (or all four Bearish), never again while they stay so.
+ * - The opposite alignment (all Bullish → all Bearish) rings straight away.
+ * - The same alignment rings again only after a real change in between: some timeframe was
+ *   Balanced or on the other side for at least `rearmMs` (default 30 s), so a one-second
+ *   flicker does not ring twice. A timeframe without a reading yet (N/A, e.g. the first
+ *   seconds of a new candle) is not a change.
+ * - Nothing rings, and nothing re-arms, while the data is not live (offline, stale, syncing).
  */
-export function pipModel(r, feed) {
-  const P = PREDICT;
-  const state = stateOf(feed);
-  const d = r?.display ?? null;
-  const live = state.text === 'LIVE' && Boolean(r?.live);
-  const entry = entryOf(r?.elapsedSec, r?.entry ?? P.entry);
-  const be = d?.breakEven ?? 1 / (1 + (r?.payout ?? P.payout));
-
-  let decision, prob = NA, probTone = 'na', edge = '', maxPrice = '', reason = '';
-  if (!live) {
-    decision = { text: state.text === 'LIVE' ? 'STALE' : state.text, tone: 'na' };
-    edge = 'signal hidden';
-    reason = REASONS.stale;
-  } else if (d?.state === 'UP' || d?.state === 'DOWN') {
-    const up = d.state === 'UP';
-    decision = { text: d.state, tone: up ? 'bull' : 'bear' };
-    prob = `${pctOf(d.pSide)} ${d.state}`;
-    probTone = decision.tone;
-    edge = `edge ${signedNum(d.edge * 100, 0)} · need ${pctOf(be)}`;
-    maxPrice = `buy ≤ ${cents(d.maxPrice)} · Win ≥ ${minWin(d.maxPrice)}`;
-  } else {
-    decision = { text: 'NO TRADE', tone: 'na' };
-    if (d && finite(d.pSide)) {
-      prob = `${pctOf(d.pSide)} ${d.side}`;
-      edge = `edge ${signedNum(d.edge * 100, 0)} · need ${pctOf(be)}`;
-    }
-    reason = REASONS[d?.reason] ?? REASONS.warmup;
+export class AlignAlert {
+  constructor({ rearmMs = 30_000 } = {}) {
+    this.rearmMs = rearmMs;
+    this.last = null;     // side of the last alert
+    this.armed = true;
+    this.breakAt = null;  // when the current real change began
   }
 
-  const v = r?.pred?.features?.values;
-  const strike = finite(r?.strike) ? `Open ${usd(r.strike, 0)}` : 'Open N/A';
-  const diff = finite(r?.diff) ? `${dollars(r.diff)} · ${signedNum(r.sigmaMove)}σ` : NA;
-  const diffTone = !finite(r?.diff) ? 'na' : Math.round(r.diff) > 0 ? 'bull' : Math.round(r.diff) < 0 ? 'bear' : 'warn';
-  const progress = finite(r?.elapsedSec) ? Math.min(1, Math.max(0, r.elapsedSec / P.candleSec)) : null;
-  const ent = r?.entry ?? P.entry;
-
-  const m = {
-    state,
-    live,
-    price: finite(r?.price) ? usd(r.price, 0) : NA,
-    timer: timeLeft(r?.remainingSec),
-    progress,
-    entryFrom: ent.fromSec / P.candleSec,
-    entryTo: ent.toSec / P.candleSec,
-    entry,
-    decision, prob, probTone, edge, maxPrice, reason,
-    strike, diff, diffTone,
-    context: [chip('15m', v?.trend15), chip('1h', v?.trend60)],
-    model: r?.model === 'fitted' ? 'model ✓' : 'base model',
-  };
-  m.key = [state.text, m.price, m.timer, decision.text, prob, edge, maxPrice, reason, strike, diff,
-    m.context.map((c) => c.text).join(), m.model, entry.text].join('|');
-  return m;
+  /** sides: one per timeframe. Returns 'Bullish' | 'Bearish' when the sound should play now. */
+  update(sides, now, live = true) {
+    if (!live) return null;
+    const aligned = alignmentOf(sides);
+    if (aligned) {
+      this.breakAt = null;
+      if (!this.armed && aligned === this.last) return null;
+      this.armed = false;
+      this.last = aligned;
+      return aligned;
+    }
+    if (this.armed) return null;
+    const changed = sides.some((x) => x && x !== this.last);
+    if (!changed) { this.breakAt = null; return null; }
+    this.breakAt ??= now;
+    if (now - this.breakAt >= this.rearmMs) { this.armed = true; this.breakAt = null; }
+    return null;
+  }
 }

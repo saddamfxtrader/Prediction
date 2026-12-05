@@ -1,5 +1,4 @@
-import { pipModel } from './pipModel.js';
-import { SignalAlert } from '../predict/alert.js';
+import { pipModel, AlignAlert } from './pipModel.js';
 import { drawPip, CORNER_CSS } from './pipDraw.js';
 import { Chime } from './chime.js';
 
@@ -9,14 +8,10 @@ import { Chime } from './chime.js';
  * the canvas into a hidden video and put that video in Picture-in-Picture.
  * The floating window is a live picture (it cannot be tapped into); closing it returns.
  *
- * The window shows ONE thing: the decision for the running 5-minute candle (UP / DOWN /
- * NO TRADE / STALE) with its probability, edge, countdown and context (src/ui/pipModel.js),
- * painted clear of the rounded corners (src/ui/pipDraw.js). A confirmed, strong signal plays
- * a sound once per candle (SignalAlert + Chime: rising = UP, falling = DOWN).
- *
- * Performance (phone): the picture is repainted only when something visible changed
- * (pipModel().key, which includes the clock, so at most about once a second), not on
- * every data update.
+ * A page can float only ONE video, so all four timeframes (H8, H4, H1, M15) are drawn in it,
+ * each with what its Master Meter says and what qualifies it (src/ui/pipModel.js), painted
+ * edge to edge and clear of the rounded corners (src/ui/pipDraw.js). When all four turn
+ * Bullish (or all four Bearish) a short sound plays once (AlignAlert + Chime).
  */
 const FPS_MS = 500;
 /** Shape asked for: 16:9, the usual floating-window shape. Phones may give another; the drawing follows. */
@@ -62,10 +57,10 @@ export function pictureSize(aspect) {
 export class VideoPip {
   /**
    * win: the app window. onChange(open): called when the floating window opens or closes.
-   * source(): { read: M5Predictor.read(), feed: { connection, synced, live } }.
+   * source(): the four timeframes' Dashboard.pipInfo(), H8 → M15.
    * chime / now: the sound and the clock (replaceable in tests).
    */
-  constructor(win, onChange, { source = () => null, chime = new Chime(), now = () => Date.now() } = {}) {
+  constructor(win, onChange, { source = () => [], chime = new Chime(), now = () => Date.now() } = {}) {
     this.win = win;
     this.onChange = onChange;
     this.source = source;
@@ -74,11 +69,9 @@ export class VideoPip {
     this.active = false;
     this.aspect = ASPECT;
     this.winW = null;
-    this.alert = new SignalAlert();
+    this.alert = new AlignAlert();
     this.alertAt = -Infinity;
     this.lastDraw = -Infinity;
-    this.lastKey = null;   // what is on the picture now (pipModel().key + shape + flash)
-    this.draws = 0;
     this.canvas = document.createElement('canvas');
     Object.assign(this.canvas, pictureSize(this.aspect));
     this.ctx = this.canvas.getContext('2d');
@@ -103,7 +96,7 @@ export class VideoPip {
   /** Must be called straight from a click: browsers only allow PiP (and sound) after a user gesture. */
   async open() {
     this.chime.unlock(); // before any await, so it still counts as part of the tap
-    this.alert = new SignalAlert();
+    this.alert = new AlignAlert();
     this.alertAt = -Infinity;
     this.refresh(true);
     this.timer ??= setInterval(() => this.refresh(), FPS_MS);
@@ -122,7 +115,7 @@ export class VideoPip {
     }
     this.active = true;
     this.onChange(true);
-    this.refresh(true); // a strong signal already showing: the sound plays now
+    this.refresh(true); // all four already on one side: the sound plays now
   }
 
   async close() {
@@ -132,26 +125,25 @@ export class VideoPip {
   }
 
   /**
-   * Works out the window, plays the sound when a strong signal has just been confirmed, and
-   * repaints only if the picture would change. Runs every half second and after every data
-   * update (main.js), so it keeps going even if a phone slows down timers in the background.
+   * Redraws the floating window and plays the sound when all four timeframes have just
+   * lined up. Runs every half second and after every dashboard update (main.js), so it
+   * keeps going even if a phone slows down timers while another app is in front.
    */
   refresh(force = false) {
     const t = this.now();
     if (!force && t - this.lastDraw < 200) return;
     this.lastDraw = t;
-    let src = null;
-    try { src = this.source() ?? null; } catch { /* draw N/A rather than stop */ }
-    const r = src?.read ?? null;
-    const model = pipModel(r, src?.feed ?? null);
-    if (this.active && r) {
-      const side = this.alert.update(r.display, { openTime: r.openTime, elapsedSec: r.elapsedSec, live: model.live, entry: r.entry });
+    let infos = [];
+    try { infos = this.source() ?? []; } catch { /* draw N/A rather than stop */ }
+    const model = pipModel(infos);
+    if (this.active) {
+      const side = this.alert.update(model.frames.map((f) => f.side), t, model.live);
       if (side) {
         this.chime.play(side);
         this.alertAt = t;
       }
     }
-    this.#draw(model, t, force);
+    this.#draw(model, t);
   }
 
   #stopped() {
@@ -178,19 +170,14 @@ export class VideoPip {
     this.refresh(true);
   }
 
-  #draw(model, t, force) {
+  #draw(model, t) {
     const { width, height } = pictureSize(this.aspect);
-    const flash = t - this.alertAt < FLASH_MS;
-    const sound = this.chime.ready ? 'on' : 'off';
-    const key = `${model.key}|${width}x${height}|${this.winW}|${flash}|${sound}`;
-    if (!force && key === this.lastKey) return; // nothing visible changed: keep the picture
-    this.lastKey = key;
     if (this.canvas.width !== width || this.canvas.height !== height) Object.assign(this.canvas, { width, height });
     drawPip(this.ctx, model, {
       width, height,
       radius: (CORNER_CSS * width) / (this.winW || ASSUMED_CSS_W),
-      sound, flash,
+      sound: this.chime.ready ? 'on' : 'off',
+      flash: t - this.alertAt < FLASH_MS,
     });
-    this.draws++;
   }
 }
