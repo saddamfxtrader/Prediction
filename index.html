@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0a0d13" />
-  <title>BTC Candle Intelligence · H8 · H4 · H1 · M15</title>
+  <title>BTC Candle Intelligence · 5-Minute Prediction</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
   <script type="module" src="src/main.js"></script>
 </head>
 <body>
-  <div id="app-window" class="window" data-mode="normal" data-tf="H1" role="dialog" aria-label="BTC Candle Intelligence: H8, H4, H1 and M15">
+  <div id="app-window" class="window" data-mode="normal" data-tf="M5" role="dialog" aria-label="BTC Candle Intelligence: 5-minute prediction with M15 and H1 context">
 
 <header class="titlebar">
   <div class="title-row">
@@ -24,11 +24,11 @@
   </div>
   <!-- one tab per timeframe (built from TIMEFRAME_ORDER in src/main.js) -->
   <div class="tf-tabs" role="tablist" aria-label="Timeframe" data-ref="tabs"></div>
-  <!-- one mini card per timeframe: the active one under the title; all four, H8 → M15, when minimised -->
+  <!-- one mini card per timeframe: the active one under the title; all of them (M5, M15, H1) when minimised -->
   <div class="tf-minis" data-ref="minis"></div>
 </header>
 
-    <!-- the four dashboards are cloned from #tf-dashboard; only the active one is shown -->
+    <!-- the dashboards are cloned from #tf-dashboard; only the active one is shown -->
     <div class="grip" aria-hidden="true"></div>
   </div>
 
