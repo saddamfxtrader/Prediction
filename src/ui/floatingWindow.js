@@ -1,3 +1,5 @@
+import { VideoPip, videoPipSupported } from './videoPip.js';
+
 const KEY = 'btc-h1-window-v1';
 const MIN_W = 300, MIN_H = 360;
 
@@ -16,6 +18,13 @@ export class FloatingWindow {
     win.querySelector('[data-win="max"]').addEventListener('click', () => this.toggle('max'));
     this.pipButton = win.querySelector('[data-win="pip"]');
     this.pipButton.addEventListener('click', () => this.popOut());
+    // Phones: no Document PiP, so float a live picture of the key numbers instead.
+    if (!('documentPictureInPicture' in window) && videoPipSupported()) {
+      this.videoPip = new VideoPip(win, (on) => {
+        this.pipButton.textContent = on ? 'Close mini' : 'Pop out';
+      });
+      this.pipButton.title = 'Floating mini window over other apps (live price, timer, bias)';
+    }
     addEventListener('resize', () => this.apply());
     this.apply();
   }
@@ -79,7 +88,15 @@ export class FloatingWindow {
   async popOut() {
     if (this.pip) { this.pip.close(); return; }
     if (!('documentPictureInPicture' in window)) {
-      alert('Always-on-top pop-out is not supported by this browser (it needs a desktop browser with Document Picture-in-Picture). The in-page floating window keeps working.');
+      if (this.videoPip) {
+        if (this.videoPip.active) { this.videoPip.close(); return; }
+        try { await this.videoPip.open(); } catch (e) { alert(`Pop-out was blocked: ${e.message}`); }
+        return;
+      }
+      // No floating-window API at all: use the whole screen instead of a dead end.
+      this.state.mode = 'max';
+      this.apply();
+      this.#save();
       return;
     }
     let pip;
