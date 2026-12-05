@@ -347,22 +347,20 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-gauge[data-tone="warn"] { --c: var(--warn); }
 .mm-gauge svg, .mm-mini-gauge svg { display: block; width: 100%; height: auto; overflow: visible; }
 .mm-zone { fill: none; stroke-width: 12; }
-.mm-zone.bear { stroke: var(--bear); filter: drop-shadow(0 0 4px rgba(255,83,103,.7)); }
-.mm-zone.flat { stroke: var(--warn); filter: drop-shadow(0 0 4px rgba(245,185,66,.5)); }
-.mm-zone.bull { stroke: var(--bull); filter: drop-shadow(0 0 4px rgba(34,197,139,.7)); }
-.mm-tick { stroke: var(--muted); stroke-width: 1.2; opacity: .7; }
-.mm-tick.major { stroke: #e6eaf2; stroke-width: 2; opacity: 1; }
+/* no glow, blur or transparency anywhere in the gauge: every mark is drawn solid */
+.mm-zone.bear { stroke: var(--bear); }
+.mm-zone.flat { stroke: var(--warn); }
+.mm-zone.bull { stroke: var(--bull); }
+.mm-tick { stroke: var(--muted); stroke-width: 1.2; }
+.mm-tick.major { stroke: #e6eaf2; stroke-width: 2; }
 .mm-needle { fill: #e6eaf2; transform-box: view-box; transform-origin: 100px 100px; transform: rotate(var(--angle, 0deg));
-  transition: transform .6s cubic-bezier(.2, .9, .3, 1.15), opacity .3s; filter: drop-shadow(0 0 3px rgba(255,255,255,.55)); }
+  transition: transform .6s cubic-bezier(.2, .9, .3, 1.15); }
 .mm-hub { fill: #0e121a; stroke: #e6eaf2; stroke-width: 2; }
-.mm-gauge[data-ready="false"] .mm-needle, .mm-compact[data-tone="na"] .mm-needle { opacity: 0; }
-.mm-gauge[data-ready="false"] .mm-zone { opacity: .45; }
-/* early in the candle the needle is dimmed: low reliability */
-[data-early="true"] .mm-needle { opacity: .55; }
+.mm-gauge[data-ready="false"] .mm-needle, .mm-compact[data-tone="na"] .mm-needle { visibility: hidden; }
 /* ghost mark on the arc: the fast sections alone (pressure, momentum, book) */
 .mm-ghost { fill: var(--g, var(--na)); stroke: #0e121a; stroke-width: 1.2; transform-box: view-box; transform-origin: 100px 100px;
-  transform: rotate(var(--angle, 0deg)); transition: transform .5s ease, opacity .3s; }
-[data-fast="na"] .mm-ghost { opacity: 0; }
+  transform: rotate(var(--angle, 0deg)); transition: transform .5s ease; }
+[data-fast="na"] .mm-ghost { visibility: hidden; }
 [data-fast="bull"] .mm-ghost { --g: var(--bull); }
 [data-fast="bear"] .mm-ghost { --g: var(--bear); }
 [data-fast="warn"] .mm-ghost { --g: #fff3d0; }
@@ -401,7 +399,7 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-row-share { color: var(--muted); text-align: right; white-space: nowrap; }
 .mm-row-pts { color: var(--c); text-align: right; white-space: nowrap; }
 
-/* texts drawn inside the gauge (they scale with it): neutral % in black on the yellow zone, score in the hub, Bear/Bull % under the arc ends */
+/* texts drawn inside the gauge (they scale with it): neutral % in black on the yellow zone, score in the hub, Bear/Bull % right under the arc ends */
 .mm-gauge text { font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .mm-neutral { fill: #000; font-size: 7.5px; }
 .mm-score { fill: #fff; font-size: 9px; }
@@ -412,7 +410,7 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 /* Bias sits right under the hub */
 .mm-readout { display: flex; justify-content: center; margin-top: -2cqi; }
 .mm-bias { color: var(--c); font-size: clamp(18px, 9cqi, 38px); font-weight: 900; line-height: 1; letter-spacing: .02em;
-  text-shadow: 0 0 14px color-mix(in srgb, var(--c) 60%, transparent); white-space: nowrap; }
+  white-space: nowrap; }
 
 /* Bear / Bull columns */
 .mm-side { --c: var(--na); display: flex; flex-direction: column; gap: 5px; min-width: 0; }

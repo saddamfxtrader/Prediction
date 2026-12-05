@@ -121,14 +121,12 @@ function gauge(c, f, cx, cy, R, sw, u) {
   const T = f.threshold;
   c.lineWidth = sw;
   c.lineCap = 'butt';
-  c.globalAlpha *= f.ready ? 1 : 0.4;
   for (const [a, b, tone] of [[-100, -T, 'bear'], [-T, T, 'warn'], [T, 100, 'bull']]) {
     c.strokeStyle = COLORS[tone];
     c.beginPath();
     c.arc(cx, cy, R, angleOf(a), angleOf(b));
     c.stroke();
   }
-  c.globalAlpha /= f.ready ? 1 : 0.4;
   // fast sections alone: a small triangle on the arc, pointing in
   if (f.fast) {
     const a = angleOf(f.fast.net), out = R + sw / 2 + 0.02 * u, tip = R - sw / 2 - 0.005 * u, half = (0.045 * u) / out;
@@ -143,11 +141,9 @@ function gauge(c, f, cx, cy, R, sw, u) {
     c.fill();
     c.stroke();
   }
-  // needle (dimmed early in the candle, hidden without a score)
+  // needle (always solid; hidden without a score)
   if (f.net != null) {
     const a = angleOf(f.net), len = R - sw / 2 - 0.02 * u, base = 0.028 * u;
-    const saved = c.globalAlpha;
-    if (f.early) c.globalAlpha *= 0.55;
     c.fillStyle = COLORS.text;
     c.beginPath();
     c.moveTo(cx + len * Math.cos(a), cy + len * Math.sin(a));
@@ -155,7 +151,6 @@ function gauge(c, f, cx, cy, R, sw, u) {
     c.lineTo(cx + base * Math.cos(a - Math.PI / 2), cy + base * Math.sin(a - Math.PI / 2));
     c.closePath();
     c.fill();
-    c.globalAlpha = saved;
   }
   c.fillStyle = COLORS.panel;
   c.strokeStyle = COLORS.text;
