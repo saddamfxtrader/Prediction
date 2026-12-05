@@ -54,7 +54,7 @@ globalThis.document = {
 };
 
 
-const { pipModel, timeLeft, dollars, stateOf, entryOf } = await import('../src/ui/pipModel.js');
+const { pipModel, timeLeft, dollars, stateOf, entryOf, minWin } = await import('../src/ui/pipModel.js');
 const { drawPip, pipLayout, cornerPad, CORNER_CSS } = await import('../src/ui/pipDraw.js');
 const { Chime } = await import('../src/ui/chime.js');
 const { VideoPip, pictureSize, windowCssWidth } = await import('../src/ui/videoPip.js');
@@ -88,6 +88,13 @@ test('short texts: time left and dollar change', () => {
   assert.equal(dollars(NaN), 'N/A');
 });
 
+test('Win ≥ for 1 USDT matches the most to pay (Binance One-Tap shows Win)', () => {
+  assert.equal(minWin(0.5), '2.00');
+  assert.equal(minWin(0.579), '1.76'); // floored to 57¢ first: never looks cheaper than shown
+  assert.equal(minWin(0.88), '1.14');
+  assert.equal(minWin(0.001), '100.00');
+});
+
 test('connection state and entry window', () => {
   assert.equal(stateOf(null).text, 'CONNECTING');
   assert.equal(stateOf({ connection: 'offline' }).text, 'OFFLINE');
@@ -108,7 +115,7 @@ test('UP: big green decision, probability, edge over break-even, most to pay, co
   assert.deepEqual(m.decision, { text: 'UP', tone: 'bull' });
   assert.equal(m.prob, '63% UP');
   assert.equal(m.edge, 'edge +13 · need 50%');
-  assert.equal(m.maxPrice, 'buy ≤ 57¢');
+  assert.equal(m.maxPrice, 'buy ≤ 57¢ · Win ≥ 1.76'); // 1 USDT at 57¢ returns 1.754…, rounded up
   assert.equal(m.price, '$91,234');
   assert.equal(m.timer, '03:12');
   assert.equal(m.strike, 'Open $91,200');

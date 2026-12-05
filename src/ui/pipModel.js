@@ -11,7 +11,7 @@ import { REASONS } from '../predict/decision.js';
  *   ▕████████████▒▒▒▒▒▒▒▒▒▒▒▒▒▒░░░░░▏                ← candle progress; bright = entry window
  *        UP          63% UP                         ← decision (green / red / grey)
  *                    edge +13 · need 50%            ← probability vs break-even
- *                    buy ≤ 58¢                      ← most to pay per share
+ *                    buy ≤ 57¢ · Win ≥ 1.76         ← most to pay per share (= least "Win" per 1 USDT)
  *   Open $91,200 · +$34 · +0.6σ                     ← distance from the strike
  *   15m ▲ +1.2σ   1h ▼ −0.4σ   model ✓             ← bigger-timeframe context
  */
@@ -34,6 +34,16 @@ export function dollars(x) {
 const signedNum = (x, d = 1) => (finite(x) ? `${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}` : NA);
 const pctOf = (p) => `${Math.round(p * 100)}%`;
 const cents = (p) => `${Math.max(1, Math.min(99, Math.floor(p * 100)))}¢`;
+
+/**
+ * Binance's One-Tap shows "Win" for 1 USDT (what you get back if right). A share bought at
+ * price q returns 1 / q per 1 USDT, so "buy ≤ 58¢" is the same as "Win ≥ 1.73" — the number
+ * the trader sees on the button, no conversion needed. Rounded UP so it never looks cheaper.
+ */
+export function minWin(maxPrice) {
+  const q = Math.max(0.01, Math.min(0.99, Math.floor(maxPrice * 100) / 100));
+  return (Math.ceil((1 / q) * 100) / 100).toFixed(2);
+}
 
 /** Connection state of the 5-minute engine: LIVE / SYNCING / STALE / OFFLINE / CONNECTING. */
 export function stateOf(feed) {
@@ -85,7 +95,7 @@ export function pipModel(r, feed) {
     prob = `${pctOf(d.pSide)} ${d.state}`;
     probTone = decision.tone;
     edge = `edge ${signedNum(d.edge * 100, 0)} · need ${pctOf(be)}`;
-    maxPrice = `buy ≤ ${cents(d.maxPrice)}`;
+    maxPrice = `buy ≤ ${cents(d.maxPrice)} · Win ≥ ${minWin(d.maxPrice)}`;
   } else {
     decision = { text: 'NO TRADE', tone: 'na' };
     if (d && finite(d.pSide)) {

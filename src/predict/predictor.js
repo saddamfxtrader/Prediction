@@ -3,6 +3,7 @@ import { RollingTape } from './tape.js';
 import { baseParams, predict, validParams } from './model.js';
 import { sigmoid } from './math.js';
 import { decide, SignalTracker } from './decision.js';
+import { outcome } from './features.js';
 
 /**
  * The live 5-minute prediction. Attached to the M5 TimeframeEngine (engine.observer):
@@ -49,8 +50,9 @@ export class M5Predictor {
       const close = this.tape.priceAt(this.pending.t + this.P.candleSec * 1000);
       const settled = this.tape.lastT != null && this.tape.lastT >= this.pending.t + this.P.candleSec * 1000;
       if (close != null && settled) {
-        const up = this.P.tieGoesUp ? close >= this.pending.strike : close > this.pending.strike;
-        this.journal.push({ ...this.pending, close, win: (this.pending.side === 'UP') === up });
+        const y = outcome(close, this.pending.strike, this.P);
+        const result = this.pending.side === 'UP' ? y : 1 - y; // 1 win, 0 loss, 0.5 tie (half back)
+        this.journal.push({ ...this.pending, close, win: result === 1, tie: result === 0.5 });
         this.#saveJournal();
         this.pending = null;
       } else if (openTime - this.pending.t > 3 * this.P.candleSec * 1000) this.pending = null; // never settled (offline)
@@ -67,7 +69,8 @@ export class M5Predictor {
   journalStats() {
     const j = this.journal;
     const n = j.length, wins = j.filter((x) => x.win).length;
-    const pnl = j.reduce((s, x) => s + (x.win ? x.payout : -1), 0);
+    // a 50-50 tie pays half a dollar per share: return 0.5 × (1 + payout) per 1 staked
+    const pnl = j.reduce((s, x) => s + (x.win ? x.payout : x.tie ? 0.5 * (1 + x.payout) - 1 : -1), 0);
     let run = 0, worst = 0;
     for (const x of j) { run = x.win ? 0 : run + 1; worst = Math.max(worst, run); }
     return {
