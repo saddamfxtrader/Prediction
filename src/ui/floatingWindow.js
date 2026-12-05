@@ -1,9 +1,13 @@
 import { VideoPip, videoPipSupported } from './videoPip.js';
 
-const KEY = 'btc-h1-window-v1';
+// Window position, size and mode; one window holds all four timeframes (the active tab is saved in main.js).
+const KEY = 'btc-candle-window-v2';
 const MIN_W = 300, MIN_H = 360;
 
-/** Draggable, resizable, minimisable in-page window + OS-level pop-out where supported. */
+/**
+ * Draggable, resizable, minimisable in-page window + OS-level pop-out where supported.
+ * Minimised, it shows one mini card per timeframe (H8, H4, H1, M15, top to bottom).
+ */
 export class FloatingWindow {
   constructor(win) {
     this.win = win;
@@ -23,7 +27,7 @@ export class FloatingWindow {
       this.videoPip = new VideoPip(win, (on) => {
         this.pipButton.textContent = on ? 'Close mini' : 'Pop out';
       });
-      this.pipButton.title = 'Floating mini window over other apps (live price, timer, bias)';
+      this.pipButton.title = 'Floating mini window over other apps (live price, timer, bias of the active timeframe)';
     }
     addEventListener('resize', () => this.apply());
     this.apply();

@@ -32,7 +32,7 @@ button:hover, button:focus-visible { border-color: var(--info); }
 
 .body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; scroll-padding-top: 48px; }
 .body > * { flex-shrink: 0; }
-.is-stale .overview, .is-stale .section:not(#sec-history) { opacity: .6; }
+.is-stale .overview, .is-stale .section:not(.sec-history) { opacity: .6; }
 .grip { position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; cursor: nwse-resize; touch-action: none;
   background: linear-gradient(135deg, transparent 55%, var(--muted) 55% 62%, transparent 62% 72%, var(--muted) 72% 79%, transparent 79%); }
 
@@ -506,3 +506,16 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mini i { font-style: normal; color: var(--warn); font-weight: 800; }
 .mm-dual .y { background: var(--warn); }
 
+
+/* ---------- timeframes: tabs (H8 · H4 · H1 · M15) and one mini card per timeframe ---------- */
+.tf-tabs { display: flex; gap: 4px; margin: 3px 0 2px; }
+.tf-tabs button { flex: 1; max-width: 76px; min-height: 26px; padding: 2px 8px; color: var(--muted); font-weight: 800; letter-spacing: .03em; }
+.tf-tabs button[aria-selected="true"] { color: var(--text); border-color: var(--info); background: rgba(91,157,255,.16); }
+.tf-mini:not(.active) { display: none; }
+.tf-tag { display: none; }
+/* minimised: no tabs, all four cards stacked H8, H4, H1, M15, each with its timer and compact meter */
+.window[data-mode="min"] .tf-tabs { display: none; }
+.window[data-mode="min"] .tf-mini { display: block; padding-top: 3px; }
+.window[data-mode="min"] .tf-mini + .tf-mini { margin-top: 2px; border-top: 1px solid var(--line); }
+.window[data-mode="min"] .tf-tag { display: inline-block; min-width: 34px; color: var(--info); font-size: 12px; font-weight: 900; letter-spacing: .03em; }
+.window[data-mode="min"] .tf-mini .mini b { font-size: 15px; line-height: 17px; }

@@ -1,25 +1,25 @@
-import { CONFIG } from '../config.js';
-import { rms, hourStart } from '../core/utils.js';
+import { CONFIG, timeframe } from '../config.js';
+import { rms } from '../core/utils.js';
 
 /**
- * Empirical close-outcome probability.
- * For every historical hour and 5-minute checkpoint we store
- *   z = ln(price/open) / (sigma5m × sqrt(remaining 5m blocks))
- * and how that hour actually closed (green / red / neutral). The live estimate is a
+ * Empirical close-outcome probability, per timeframe (tf, default H1).
+ * The candle is split into `blocks` calibration bars (H1: twelve 5m bars). For every
+ * historical candle and block checkpoint we store
+ *   z = ln(price/open) / (sigmaBlock × sqrt(remaining blocks))
+ * and how that candle actually closed (green / red / neutral). The live estimate is a
  * Gaussian-kernel weighted frequency of historical cases with a similar z.
- * sigma5m only uses bars BEFORE the hour (no look-ahead).
+ * sigmaBlock only uses bars BEFORE the candle (no look-ahead).
  */
-const BARS = 12;
-const LOOKBACK = 288;
-
-export function buildSamples(bars5m, band = CONFIG.neutralBandSigma) {
+export function buildSamples(bars, band = CONFIG.neutralBandSigma, tfIn) {
+  const tf = timeframe(tfIn);
+  const { blocks: BARS, lookback: LOOKBACK, blockMs } = tf.calibration;
   const samples = [];
-  const rets = bars5m.map((b) => Math.log(b.c / b.o));
-  for (let i = LOOKBACK; i + BARS <= bars5m.length; i++) {
-    const first = bars5m[i];
-    if (first.t !== hourStart(first.t)) continue;
-    const last = bars5m[i + BARS - 1];
-    if (last.t - first.t !== (BARS - 1) * 300_000) continue; // gap inside the hour
+  const rets = bars.map((b) => Math.log(b.c / b.o));
+  for (let i = LOOKBACK; i + BARS <= bars.length; i++) {
+    const first = bars[i];
+    if (first.t % tf.ms !== 0) continue;
+    const last = bars[i + BARS - 1];
+    if (last.t - first.t !== (BARS - 1) * blockMs) continue; // gap inside the candle
     const sigma = rms(rets.slice(i - LOOKBACK, i));
     if (!sigma) continue;
     const final = Math.log(last.c / first.o);
@@ -27,15 +27,16 @@ export function buildSamples(bars5m, band = CONFIG.neutralBandSigma) {
     const outcome = final > threshold ? 1 : final < -threshold ? -1 : 0;
     const z = [];
     for (let k = 1; k < BARS; k++) {
-      z.push(Math.log(bars5m[i + k - 1].c / first.o) / (sigma * Math.sqrt(BARS - k)));
+      z.push(Math.log(bars[i + k - 1].c / first.o) / (sigma * Math.sqrt(BARS - k)));
     }
     samples.push({ t: first.t, z, outcome });
   }
   return samples;
 }
 
-export function estimate(samples, elapsedSec, z, bandwidth = 0.25) {
-  const k = Math.min(BARS - 1, Math.max(1, Math.round(elapsedSec / 300)));
+export function estimate(samples, elapsedSec, z, bandwidth = 0.25, tfIn) {
+  const { blocks: BARS, blockSec } = timeframe(tfIn).calibration;
+  const k = Math.min(BARS - 1, Math.max(1, Math.round(elapsedSec / blockSec)));
   let w = 0, w2 = 0, up = 0, down = 0, flat = 0;
   for (const s of samples) {
     const d = (s.z[k - 1] - z) / bandwidth;
@@ -53,29 +54,33 @@ export function estimate(samples, elapsedSec, z, bandwidth = 0.25) {
   };
 }
 
-/** Walk-forward test: fit on the first 70% of hours, score on the unseen last 30%. */
-export function backtest(samples) {
+/** Walk-forward test: fit on the first 70% of candles, score on the unseen last 30%, at the checkpoints. */
+export function backtest(samples, tfIn) {
+  const tf = timeframe(tfIn);
   const cut = Math.floor(samples.length * 0.7);
   const train = samples.slice(0, cut), test = samples.slice(cut);
   if (train.length < 200 || test.length < 50) return null;
   const base = train.filter((s) => s.outcome > 0).length / train.length;
-  return [3, 6, 9].map((k) => {
+  return tf.checkpoints.map((minute) => {
+    const sec = minute * 60;
+    const k = Math.min(tf.calibration.blocks - 1, Math.max(1, Math.round(sec / tf.calibration.blockSec)));
     let model = 0, naive = 0, n = 0;
     for (const s of test) {
-      const e = estimate(train, k * 300, s.z[k - 1]);
+      const e = estimate(train, sec, s.z[k - 1], 0.25, tf);
       if (!e.ok) continue;
       const y = s.outcome > 0 ? 1 : 0;
       model += (e.bull - y) ** 2;
       naive += (base - y) ** 2;
       n++;
     }
-    return { minute: k * 5, n, brier: n ? model / n : null, baseline: n ? naive / n : null };
+    return { minute, n, brier: n ? model / n : null, baseline: n ? naive / n : null };
   });
 }
 
-/** z for the live candle, consistent with buildSamples. */
-export function liveZ(price, open, sigma5m, elapsedSec) {
-  if (!sigma5m) return null;
-  const remaining = Math.max(60, 3600 - elapsedSec) / 300;
-  return Math.log(price / open) / (sigma5m * Math.sqrt(remaining));
+/** z for the live candle, consistent with buildSamples. sigma = sigmaBlock of the context. */
+export function liveZ(price, open, sigma, elapsedSec, tfIn) {
+  if (!sigma) return null;
+  const tf = timeframe(tfIn);
+  const remaining = Math.max(60, tf.sec - elapsedSec) / tf.calibration.blockSec;
+  return Math.log(price / open) / (sigma * Math.sqrt(remaining));
 }

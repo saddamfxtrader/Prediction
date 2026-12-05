@@ -1,35 +1,64 @@
+import { timeframe } from '../config.js';
 import { median, mean, rms } from '../core/utils.js';
 
 /**
  * Pre-candle baselines (scales and reference levels only — no old candle data is
- * ever added into the live metrics).
+ * ever added into the live metrics). Everything is measured on the candle's own
+ * timeframe (tf):
+ *   candles  finished candles of this timeframe (`hours` for H1)
+ *   minutes  1m bars
+ *   blocks   calibration bars (tf.calibration.interval; `bars5m` for H1)
+ *   ranges   bars as long as tf.windows.long; defaults to `blocks` (same interval for H1/H4/H8)
+ *
+ * Returned:
+ *   atr         ATR(14) of this timeframe's candles
+ *   sigmaBlock  rms log return of one calibration block (5m for H1), last `lookback` blocks
+ *   avgRange    mean range of the last 48 long-window bars
+ * H1 also returns the old names (atr1h, sigma5m, avgRange5m), which mean the same.
  */
-export function buildContext({ openTime, hours, minutes, bars5m }) {
-  const h = hours.filter((b) => b.t < openTime);
-  const m = minutes.filter((b) => b.t < openTime).slice(-60);
-  const f = bars5m.filter((b) => b.t < openTime).slice(-288);
-  const prev = h.find((b) => b.t === openTime - 3_600_000) ?? null;
+export function buildContext({ openTime, hours, candles = hours, minutes, bars5m, blocks = bars5m, ranges = blocks }, tfIn) {
+  const tf = timeframe(tfIn);
+  const cal = tf.calibration;
+  const h = candles.filter((b) => b.t < openTime);
+  const m = minutes.filter((b) => b.t < openTime).slice(-tf.contextMinutes);
+  const f = blocks.filter((b) => b.t < openTime).slice(-cal.lookback);
+  const r = ranges.filter((b) => b.t < openTime).slice(-48);
+  const prev = h.find((b) => b.t === openTime - tf.ms) ?? null;
   const tr = h.slice(-15).map((b, i, a) => (i === 0 ? null
     : Math.max(b.h - b.l, Math.abs(b.h - a[i - 1].c), Math.abs(b.l - a[i - 1].c)))).filter((x) => x != null);
   const dayStart = Math.floor(openTime / 86_400_000) * 86_400_000;
   const today = h.filter((b) => b.t >= dayStart);
-  const expectedDayBars = (openTime - dayStart) / 3_600_000;
+  const expectedDayBars = (openTime - dayStart) / tf.ms;
   const rm = m.map((b) => Math.log(b.c / b.o));
-  return {
-    atr1h: mean(tr),
+  const ctx = {
+    atr: mean(tr),
     sigma1s: rm.length >= 30 ? rms(rm) / Math.sqrt(60) : null,
-    sigma5m: f.length >= 100 ? rms(f.map((b) => Math.log(b.c / b.o))) : null,
-    avgRange5m: mean(f.slice(-48).map((b) => b.h - b.l)),
+    sigmaBlock: f.length >= Math.min(100, Math.ceil(cal.lookback / 2)) ? rms(f.map((b) => Math.log(b.c / b.o))) : null,
+    avgRange: mean(r.map((b) => b.h - b.l)),
     medianMinuteVol: median(m.map((b) => b.v)),
     prevHigh: prev?.h ?? null,
     prevLow: prev?.l ?? null,
     priorDayDelta: today.length === expectedDayBars
       ? today.reduce((s, b) => s + (2 * b.bv - b.v), 0) : null,
   };
+  if (tf.id === 'H1') Object.assign(ctx, { atr1h: ctx.atr, sigma5m: ctx.sigmaBlock, avgRange5m: ctx.avgRange });
+  return ctx;
 }
 
-export function tolerances(open, atr1h) {
-  const atr = atr1h || open * 0.004;
+/** Accepts the generic names and the old H1 names (atr1h, sigma5m, avgRange5m). */
+export function normalizeContext(c = {}) {
+  return {
+    ...c,
+    atr: c.atr ?? c.atr1h ?? null,
+    sigmaBlock: c.sigmaBlock ?? c.sigma5m ?? null,
+    avgRange: c.avgRange ?? c.avgRange5m ?? null,
+  };
+}
+
+/** Price tolerances from the candle's ATR. Without an ATR: 0.4% of the open for H1, scaled by √(length). */
+export function tolerances(open, atrIn, tfIn) {
+  const tf = timeframe(tfIn);
+  const atr = atrIn || open * 0.004 * Math.sqrt(tf.sec / 3600);
   return {
     touchTol: Math.max(1, atr * 0.03),
     leaveDist: Math.max(3, atr * 0.1),

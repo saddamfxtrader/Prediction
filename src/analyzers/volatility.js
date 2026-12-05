@@ -1,10 +1,15 @@
 import { rms, safeDiv, mean } from '../core/utils.js';
 
 /** Realised volatility and range behaviour, relative to the pre-candle baseline. */
+/**
+ * short / medium = the timeframe's mid / long windows (60s / 5m on H1); range5m is the
+ * range of the long window, compared with avgRange5m (the average range of bars that long).
+ */
 export class VolatilityAnalyzer {
-  constructor(sigma1s, avgRange5m) {
+  constructor(sigma1s, avgRange5m, windows = { short: 30, mid: 60, long: 300 }) {
     this.sigma = sigma1s;
     this.avgRange5m = avgRange5m;
+    this.w = windows;
     this.highs = []; this.lows = []; this.runHigh = [];  this.runLow = [];
   }
 
@@ -27,29 +32,31 @@ export class VolatilityAnalyzer {
       const r = returns(n);
       return r && this.sigma ? rms(r) / this.sigma : null;
     };
-    const short = ratio(60), medium = ratio(300);
+    const { mid, long } = this.w;
+    const short = ratio(mid), medium = ratio(long);
     const range = (n, back = 0) => {
       const end = this.highs.length - back;
       if (end - n < 0) return null;
       return Math.max(...this.highs.slice(end - n, end)) - Math.min(...this.lows.slice(end - n, end));
     };
-    const r5 = range(300), r5prev = range(300, 300);
+    const r5 = range(long), r5prev = range(long, long);
     const change = r5 != null && r5prev ? (r5 / r5prev - 1) * 100 : null;
 
     const n = this.runHigh.length;
     const total = n ? this.runHigh[n - 1] - this.runLow[n - 1] : 0;
-    const expansionRate = n > 300 ? (total - (this.runHigh[n - 301] - this.runLow[n - 301])) / 5 : null;
+    const expansionRate = n > long ? (total - (this.runHigh[n - long - 1] - this.runLow[n - long - 1])) / (long / 60) : null;
 
     // Efficiency ratio: net move / path length (1 = straight line, 0 = pure chop)
     let consistency = null;
-    if (closes.length >= 301) {
-      const seg = closes.slice(-301).filter((_, i) => i % 5 === 0);
+    const every = Math.max(1, Math.round(long / 60));
+    if (closes.length >= long + 1) {
+      const seg = closes.slice(-(long + 1)).filter((_, i) => i % every === 0);
       let path = 0;
       for (let i = 1; i < seg.length; i++) path += Math.abs(seg[i] - seg[i - 1]);
       consistency = path ? (Math.abs(seg[seg.length - 1] - seg[0]) / path) * 100 : 0;
     }
     const moves = [];
-    for (let i = Math.max(1, closes.length - 60); i < closes.length; i++) moves.push(Math.abs(closes[i] - closes[i - 1]));
+    for (let i = Math.max(1, closes.length - mid); i < closes.length; i++) moves.push(Math.abs(closes[i] - closes[i - 1]));
 
     let regime = null;
     if (short != null) regime = short > 1.5 ? 'Expanding' : short < 0.6 ? 'Contracting' : 'Normal';

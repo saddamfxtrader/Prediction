@@ -81,3 +81,17 @@ test('agreement text: side leads, or the weight split when Balanced', () => {
   assert.equal(agreeText({ ready: true, lean: { bull: 40, even: 25, bear: 35 }, agree: null }), 'Bull 40% · Bear 35%');
   assert.equal(agreeText({ ready: true, lean: { bull: 72, even: 10, bear: 18 }, agree: { n: 7, total: 9, weight: 72 } }), '7/9 · 72% agree');
 });
+
+test('each timeframe meter shows its own weights, links and verdict', async () => {
+  const { TIMEFRAMES, TIMEFRAME_ORDER } = await import('../src/config.js');
+  for (const id of TIMEFRAME_ORDER) {
+    const full = new Node('section'), compact = new Node('div');
+    new MasterMeter(full, compact, { tf: id, idPrefix: `${id.toLowerCase()}-` });
+    const all = full.all();
+    const vwapRow = all.find((n) => n.className === 'mm-row-w');
+    assert.equal(vwapRow.textContent, `${TIMEFRAMES[id].meter.weights.vwap}%`, id);
+    assert.ok(all.filter((n) => n.className === 'mm-dot').every((n) => n.href.startsWith(`#${id.toLowerCase()}-sec-`)), id);
+    for (const t of [...texts(full), ...texts(compact)]) assert.doesNotMatch(t, BAD, t);
+    assert.equal(masterBias(null, null, id).verdict.lead, `${TIMEFRAMES[id].label} `);
+  }
+});

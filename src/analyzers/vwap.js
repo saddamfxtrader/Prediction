@@ -12,7 +12,9 @@ const VALUE_SHARE = 0.7;
  * Per bar: O(1) for VWAP, O(levels) for the value area (levels = range ÷ priceBin, small).
  */
 export class VwapAnalyzer {
-  constructor(open, { crossTol, touchTol, rejectDist, priceBin }) {
+  /** long: the timeframe's long window in seconds (300 on H1) for the VWAP slope. */
+  constructor(open, { crossTol, touchTol, rejectDist, priceBin }, long = 300) {
+    this.long = long;
     this.open = open;
     Object.assign(this, { crossTol, touchTol, rejectDist, bin: priceBin });
     this.v = 0; this.pv = 0; this.pv2 = 0;
@@ -106,13 +108,14 @@ export class VwapAnalyzer {
     const seen = (x) => (live ? x : null);
     const warm = (x) => (live && this.bars > VWAP_WARMUP ? x : null);
     const n = this.history.length;
-    const past = n > 300 ? this.history[n - 301] : null;
+    const L = this.long;
+    const past = n > L ? this.history[n - L - 1] : null;
     let valuePosition = null;
     if (this.va) valuePosition = price >= this.va.high ? 'Above value' : price < this.va.low ? 'Below value' : 'Inside value';
     return {
       vwap: w, band: sd,
       position: live && sd > 0 ? (price - w) / sd : null,
-      slope: live && past != null ? (w - past) / 5 : null, // $/min over the last 5 minutes
+      slope: live && past != null ? (w - past) / (L / 60) : null, // $/min over the long window (5 minutes on H1)
       secAbove: seen(this.secAbove), secBelow: seen(this.secBelow),
       aboveBand: warm(this.aboveBand), belowBand: warm(this.belowBand),
       maxAbove: warm(this.maxAbove), maxBelow: warm(this.maxBelow),

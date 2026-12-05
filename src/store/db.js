@@ -2,6 +2,12 @@
  * Small persistent cache for the last 24 hours (order book seconds, calibration bars).
  * Uses IndexedDB in the browser. Where IndexedDB is missing or refused (Node tests,
  * private mode), the same API is served from memory, so callers never branch.
+ *
+ * One database for all timeframes:
+ *  - books: the BTCUSDT depth stream is one stream, so a book second is the same for
+ *    H8, H4, H1 and M15; it is stored once (keyed by time) and every timeframe reads it.
+ *  - kv: calibration bars, one key per timeframe (TIMEFRAMES[id].calibration.cacheKey).
+ * The name is kept from the H1-only version so an existing cache survives the update.
  */
 const DB_NAME = 'btc-h1-cache';
 const DB_VERSION = 1;

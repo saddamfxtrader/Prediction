@@ -5,8 +5,10 @@ import { safeDiv } from '../core/utils.js';
  * Time is counted on each second's closing price.
  */
 export class PriceBehaviorAnalyzer {
-  constructor(open, tol) {
+  /** mid: the timeframe's mid window in seconds (60 on H1) for speed and acceleration. */
+  constructor(open, tol, mid = 60) {
     this.open = open;
+    this.mid = mid;
     this.tol = tol; // hysteresis band for counting a crossover
     this.secAbove = 0; this.secBelow = 0; this.secAt = 0;
     this.crossCount = 0; this.side = 0;
@@ -67,8 +69,8 @@ export class PriceBehaviorAnalyzer {
       const mins = (from - to) / 60;
       return { up: up / mins, down: down / mins };
     };
-    const now = speed(60, 0);
-    const before = speed(120, 60);
+    const now = speed(this.mid, 0);
+    const before = speed(2 * this.mid, this.mid);
     return {
       diff: price - this.open,
       diffPct: ((price - this.open) / this.open) * 100,

@@ -1,5 +1,7 @@
 import { num, signed, usd, pct, btc, duration, tone, NA } from './format.js';
 import { MIN_BOOK_COVERAGE, SECTION_ORDER } from '../engine/sectionBias.js';
+import { timeframe } from '../config.js';
+import { shortDuration, longDuration } from '../core/utils.js';
 
 /*
  * Card definitions. `rows` is the exact on-screen order: [left, right] pairs, or [card] = full row.
@@ -45,7 +47,23 @@ const RUN_SIDE = (x) => (x > 0 ? 'Buy' : 'Sell');
 const TREND_TONE = { Uptrend: 'bull', Downtrend: 'bear' };
 const VALUE_TONE = { 'Above value': 'bull', 'Below value': 'bear' };
 
-const ALL_SECTIONS = [
+/**
+ * Window names of a timeframe for the card texts. H1: short 30s, mid 1m (written "60s"
+ * in subtitles), long 5m, base 60m (the minutes before the open used as "normal").
+ * Order book cards always say 60s: the liquidity windows do not change with the timeframe.
+ */
+export function windowText(tfIn) {
+  const tf = timeframe(tfIn);
+  const { short, mid, long } = tf.windows;
+  return {
+    short: shortDuration(short), mid: shortDuration(mid), long: shortDuration(long),
+    midS: mid <= 60 ? `${mid}s` : shortDuration(mid),
+    shortWords: longDuration(short), midWords: longDuration(mid), longWords: longDuration(long),
+    base: `${tf.contextMinutes}m`,
+  };
+}
+
+const allSections = (w) => [
   { id: 'price', title: 'Price Behavior', rows: [
 
     [
@@ -57,16 +75,16 @@ const ALL_SECTIONS = [
       card('Max Down Move', 'arrowDown', (s) => t(usd(s.maxDownMove), 'bear', `${pct(Math.abs(s.percent.maxDown), 3)} below open`), share((s) => s.maxDownMove)),
     ],
     [
-      card('Up Speed', 'speedUp', (s) => t(usd(s.price.upSpeed, 1), 'bull', '$/min, last 60s'), { subIcon: 'clock', ...share((s) => s.price.upSpeed) }),
-      card('Down Speed', 'speedDown', (s) => t(usd(s.price.downSpeed, 1), 'bear', '$/min, last 60s'), { subIcon: 'clock', ...share((s) => s.price.downSpeed) }),
+      card('Up Speed', 'speedUp', (s) => t(usd(s.price.upSpeed, 1), 'bull', `$/min, last ${w.midS}`), { subIcon: 'clock', ...share((s) => s.price.upSpeed) }),
+      card('Down Speed', 'speedDown', (s) => t(usd(s.price.downSpeed, 1), 'bear', `$/min, last ${w.midS}`), { subIcon: 'clock', ...share((s) => s.price.downSpeed) }),
     ],
     [
       card('Up Travel', 'trendUp', (s) => t(usd(s.price.upTravel, 0), 'bull', 'sum of 1s rises'), share((s) => s.price.upTravel)),
       card('Down Travel', 'trendDown', (s) => t(usd(s.price.downTravel, 0), 'bear', 'sum of 1s falls'), share((s) => s.price.downTravel)),
     ],
     [
-      card('Up Acceleration', 'bolt', (s) => t(signed(s.price.upAccel, 1), tone(s.price.upAccel), 'vs prior 60s'), { subIcon: 'clock', ...share((s) => s.price.upAccel) }),
-      card('Down Acceleration', 'bolt', (s) => t(signed(s.price.downAccel, 1), tone(s.price.downAccel == null ? null : -s.price.downAccel), 'vs prior 60s'), { subIcon: 'clock', ...share((s) => s.price.downAccel) }),
+      card('Up Acceleration', 'bolt', (s) => t(signed(s.price.upAccel, 1), tone(s.price.upAccel), `vs prior ${w.midS}`), { subIcon: 'clock', ...share((s) => s.price.upAccel) }),
+      card('Down Acceleration', 'bolt', (s) => t(signed(s.price.downAccel, 1), tone(s.price.downAccel == null ? null : -s.price.downAccel), `vs prior ${w.midS}`), { subIcon: 'clock', ...share((s) => s.price.downAccel) }),
     ],
     [
       card('From Low', 'bounceUp', (s) => t(signed(s.percent.fromLow, 3, '%'), 'bull', 'distance from low'), share((s) => s.percent.fromLow)),
@@ -121,19 +139,19 @@ const ALL_SECTIONS = [
       card('Upper / Range', 'percent', (s) => t(pct(s.wick.upperPct), 'bear', 'share of range'), pctBar((s) => s.wick.upperPct)),
     ],
     [
-      card('Lower Growth', 'wickDown', (s) => t(signed(s.wick.lowerGrowth, 1), tone(s.wick.lowerGrowth), '$/min, last 60s'), { subIcon: 'clock', ...share((s) => s.wick.lowerGrowth) }),
-      card('Upper Growth', 'wickUp', (s) => t(signed(s.wick.upperGrowth, 1), tone(s.wick.upperGrowth == null ? null : -s.wick.upperGrowth), '$/min, last 60s'), { subIcon: 'clock', ...share((s) => s.wick.upperGrowth) }),
+      card('Lower Growth', 'wickDown', (s) => t(signed(s.wick.lowerGrowth, 1), tone(s.wick.lowerGrowth), `$/min, last ${w.midS}`), { subIcon: 'clock', ...share((s) => s.wick.lowerGrowth) }),
+      card('Upper Growth', 'wickUp', (s) => t(signed(s.wick.upperGrowth, 1), tone(s.wick.upperGrowth == null ? null : -s.wick.upperGrowth), `$/min, last ${w.midS}`), { subIcon: 'clock', ...share((s) => s.wick.upperGrowth) }),
     ],
     [
-      card('Lower Growth Accel', 'bolt', (s) => t(signed(s.wick.lowerAccel, 1), tone(s.wick.lowerAccel), 'vs prior 60s'), { subIcon: 'clock', ...share((s) => s.wick.lowerAccel) }),
-      card('Upper Growth Accel', 'bolt', (s) => t(signed(s.wick.upperAccel, 1), tone(s.wick.upperAccel == null ? null : -s.wick.upperAccel), 'vs prior 60s'), { subIcon: 'clock', ...share((s) => s.wick.upperAccel) }),
+      card('Lower Growth Accel', 'bolt', (s) => t(signed(s.wick.lowerAccel, 1), tone(s.wick.lowerAccel), `vs prior ${w.midS}`), { subIcon: 'clock', ...share((s) => s.wick.lowerAccel) }),
+      card('Upper Growth Accel', 'bolt', (s) => t(signed(s.wick.upperAccel, 1), tone(s.wick.upperAccel == null ? null : -s.wick.upperAccel), `vs prior ${w.midS}`), { subIcon: 'clock', ...share((s) => s.wick.upperAccel) }),
     ],
     [
       card('Body', 'body', (s) => t(usd(s.wick.body), tone(s.current - s.open), `${pct(s.percent.body, 3)} of open`)),
       card('Body / Range', 'percent', (s) => t(pct(s.wick.bodyPct), 'info', 'share of range'), pctBar((s) => s.wick.bodyPct)),
     ],
     [
-      card('Body Growth', 'body', (s) => t(signed(s.wick.bodyGrowth, 1), 'info', '$/min, last 60s'), { subIcon: 'clock' }),
+      card('Body Growth', 'body', (s) => t(signed(s.wick.bodyGrowth, 1), 'info', `$/min, last ${w.midS}`), { subIcon: 'clock' }),
       card('Wick / Body', 'scale', (s) => t(num(s.wick.wickToBody, 2), 'info', 'both wicks ÷ body')),
     ],
     [card('Forming Now', 'wave', (s) => t(s.wick.forming ?? NA, 'flat', 'live estimate, not a forecast'), { kind: 'text' })],
@@ -152,10 +170,10 @@ const ALL_SECTIONS = [
     ],
     [
       card('Total Volume', 'volume', (s) => t(btc(s.volume.total), 'info', `${num(s.volume.trades, 0)} trades`)),
-      card('Pace vs Normal', 'gauge', (s) => t(times(s.volume.relative), 'info', 'vs prior 60m median')),
+      card('Pace vs Normal', 'gauge', (s) => t(times(s.volume.relative), 'info', `vs prior ${w.base} median`)),
     ],
     [
-      card('Volume Accel', 'bolt', (s) => t(signed(s.volume.accelPct, 0, '%'), 'info', '60s vs prior 60s'), { subIcon: 'clock' }),
+      card('Volume Accel', 'bolt', (s) => t(signed(s.volume.accelPct, 0, '%'), 'info', `${w.midS} vs prior ${w.midS}`), { subIcon: 'clock' }),
       card('Avg / Minute', 'volume', (s) => t(btc(s.volume.avgPerMinute, 2), 'info', 'this candle')),
     ],
     [
@@ -174,11 +192,11 @@ const ALL_SECTIONS = [
       card('Bear Momentum', 'trendDown', (s) => t(num(s.momentum.bearish, 0), 'bear', 'score 0–100'), pctBar((s) => s.momentum.bearish)),
     ],
     [
-      card('1m Momentum', 'pulse', (s) => t(sg(s.momentum.m60), tone(s.momentum.m60), 'last 1 minute'), { subIcon: 'clock', ...sigma((s) => s.momentum.m60) }),
-      card('5m Momentum', 'pulse', (s) => t(sg(s.momentum.m300), tone(s.momentum.m300), 'last 5 minutes'), { subIcon: 'clock', ...sigma((s) => s.momentum.m300) }),
+      card(`${w.mid} Momentum`, 'pulse', (s) => t(sg(s.momentum.m60), tone(s.momentum.m60), `last ${w.midWords}`), { subIcon: 'clock', ...sigma((s) => s.momentum.m60) }),
+      card(`${w.long} Momentum`, 'pulse', (s) => t(sg(s.momentum.m300), tone(s.momentum.m300), `last ${w.longWords}`), { subIcon: 'clock', ...sigma((s) => s.momentum.m300) }),
     ],
     [
-      card('30s Momentum', 'pulse', (s) => t(sg(s.momentum.m30), tone(s.momentum.m30), 'last 30 seconds'), { subIcon: 'clock', ...sigma((s) => s.momentum.m30) }),
+      card(`${w.short} Momentum`, 'pulse', (s) => t(sg(s.momentum.m30), tone(s.momentum.m30), `last ${w.shortWords}`), { subIcon: 'clock', ...sigma((s) => s.momentum.m30) }),
       card('Momentum Accel', 'bolt', (s) => t(sg(s.momentum.accel), tone(s.momentum.accel), s.momentum.phase ?? ''), sigma((s) => s.momentum.accel)),
     ],
     [
@@ -186,31 +204,31 @@ const ALL_SECTIONS = [
       card('Regime', 'wave', (s) => t(s.volatility.regime ?? NA, 'warn', 'volatility state'), { kind: 'badge' }),
     ],
     [
-      card('Short Volatility', 'wave', (s) => t(times(s.volatility.short), 'info', '60s vs baseline')),
-      card('5m Volatility', 'wave', (s) => t(times(s.volatility.medium), 'info', '5m vs baseline')),
+      card('Short Volatility', 'wave', (s) => t(times(s.volatility.short), 'info', `${w.midS} vs baseline`)),
+      card(`${w.long} Volatility`, 'wave', (s) => t(times(s.volatility.medium), 'info', `${w.long} vs baseline`)),
     ],
     [
-      card('Range Expansion', 'expand', (s) => t(pct(s.volatility.expansionPct, 0), 'warn', '5m vs prior 5m'), pctBar((s) => s.volatility.expansionPct)),
-      card('Range Compression', 'compress', (s) => t(pct(s.volatility.compressionPct, 0), 'info', '5m vs prior 5m'), pctBar((s) => s.volatility.compressionPct)),
+      card('Range Expansion', 'expand', (s) => t(pct(s.volatility.expansionPct, 0), 'warn', `${w.long} vs prior ${w.long}`), pctBar((s) => s.volatility.expansionPct)),
+      card('Range Compression', 'compress', (s) => t(pct(s.volatility.compressionPct, 0), 'info', `${w.long} vs prior ${w.long}`), pctBar((s) => s.volatility.compressionPct)),
     ],
     [
-      card('5m Range', 'range', (s) => t(usd(s.volatility.range5m, 0), 'info', s.volatility.range5mVsAvg == null ? '' : `${num(s.volatility.range5mVsAvg)}× average`)),
+      card(`${w.long} Range`, 'range', (s) => t(usd(s.volatility.range5m, 0), 'info', s.volatility.range5mVsAvg == null ? '' : `${num(s.volatility.range5mVsAvg)}× average`)),
       card('Candle Growth', 'expand', (s) => t(usd(s.volatility.expansionRate, 1), 'info', '$/min of range')),
     ],
     [
       card('Consistency', 'target', (s) => t(pct(s.volatility.consistency, 0), 'info', '100% = one-way move'), pctBar((s) => s.volatility.consistency)),
-      card('Avg 1s Move', 'pulse', (s) => t(usd(s.volatility.avgMovePerSec), 'info', 'last 60s'), { subIcon: 'clock' }),
+      card('Avg 1s Move', 'pulse', (s) => t(usd(s.volatility.avgMovePerSec), 'info', `last ${w.midS}`), { subIcon: 'clock' }),
     ],
   ] },
 
   { id: 'pressure', title: 'Market Pressure', rows: [
     [
-      card('Buying 1m', 'buy', (s) => t(pct(s.pressure.buying1m), 'bull', 'taker share'), { subIcon: 'percent', ...pctBar((s) => s.pressure.buying1m) }),
-      card('Selling 1m', 'sell', (s) => t(pct(s.pressure.selling1m), 'bear', 'taker share'), { subIcon: 'percent', ...pctBar((s) => s.pressure.selling1m) }),
+      card(`Buying ${w.mid}`, 'buy', (s) => t(pct(s.pressure.buying1m), 'bull', 'taker share'), { subIcon: 'percent', ...pctBar((s) => s.pressure.buying1m) }),
+      card(`Selling ${w.mid}`, 'sell', (s) => t(pct(s.pressure.selling1m), 'bear', 'taker share'), { subIcon: 'percent', ...pctBar((s) => s.pressure.selling1m) }),
     ],
     [
-      card('Buying 5m', 'buy', (s) => t(pct(s.pressure.buying5m), 'bull', 'taker share'), { subIcon: 'percent', ...pctBar((s) => s.pressure.buying5m) }),
-      card('Selling 5m', 'sell', (s) => t(pct(s.pressure.selling5m), 'bear', 'taker share'), { subIcon: 'percent', ...pctBar((s) => s.pressure.selling5m) }),
+      card(`Buying ${w.long}`, 'buy', (s) => t(pct(s.pressure.buying5m), 'bull', 'taker share'), { subIcon: 'percent', ...pctBar((s) => s.pressure.buying5m) }),
+      card(`Selling ${w.long}`, 'sell', (s) => t(pct(s.pressure.selling5m), 'bear', 'taker share'), { subIcon: 'percent', ...pctBar((s) => s.pressure.selling5m) }),
     ],
     [
       card('Breakout Attempts', 'breakUp', (s) => t(num(s.pressure.breakoutAttempts, 0), 'bull', s.pressure.prevHigh == null ? '' : `above ${usd(s.pressure.prevHigh, 0)}`), share((s) => s.pressure.breakoutAttempts)),
@@ -226,7 +244,7 @@ const ALL_SECTIONS = [
     ],
     [
       card('Book Imbalance', 'book', (s) => t(signed(s.pressure.bookImbalance, 0, '%'), tone(s.pressure.bookImbalance), 'top 20, can be spoofed'), pctBar((s) => s.pressure.bookImbalance)),
-      card('Rejection / Momentum', 'scale', (s) => t(num(s.pressure.rejectionToMomentum, 2), 'info', 'rejection vs 5m move')),
+      card('Rejection / Momentum', 'scale', (s) => t(num(s.pressure.rejectionToMomentum, 2), 'info', `rejection vs ${w.long} move`)),
     ],
   ] },
   { id: 'flow', title: 'Order Flow & Absorption', rows: [
@@ -377,7 +395,7 @@ const ALL_SECTIONS = [
     ],
     [
       card('VWAP Distance', 'scale', (s) => t(sg(s.vwap.position), tone(s.vwap.position), 'price vs VWAP, in VWAP σ'), sigma((s) => s.vwap.position)),
-      card('VWAP Slope', 'speedUp', (s) => t(signedUsd(s.vwap.slope, 1), tone(s.vwap.slope), '$/min, last 5 minutes'), { subIcon: 'clock' }),
+      card('VWAP Slope', 'speedUp', (s) => t(signedUsd(s.vwap.slope, 1), tone(s.vwap.slope), `$/min, last ${w.longWords}`), { subIcon: 'clock' }),
     ],
     [
       card('VWAP Holds', 'bounceUp', (s) => t(count(s.vwap.holds), 'bull', 'touched from above, bounced'), share((s) => s.vwap.holds)),
@@ -413,7 +431,19 @@ const ALL_SECTIONS = [
 ];
 
 /**
- * Dashboard order = Master Meter weight order (CONFIG.meter.weights, heaviest first),
- * so the sections that move the needle most are at the top.
+ * Dashboard order = H1 Master Meter weight order (CONFIG.meter.weights, heaviest first),
+ * so the sections that move the needle most are at the top. Every timeframe uses the
+ * same order (same layout on every dashboard); only the window names in the texts change.
  */
-export const SECTIONS = SECTION_ORDER.map((id) => ALL_SECTIONS.find((x) => x.id === id));
+const cache = new Map();
+export function sectionsFor(tfIn) {
+  const tf = timeframe(tfIn);
+  if (!cache.has(tf.id)) {
+    const all = allSections(windowText(tf));
+    cache.set(tf.id, SECTION_ORDER.map((id) => all.find((x) => x.id === id)));
+  }
+  return cache.get(tf.id);
+}
+
+/** H1 sections (the texts the H1-only version had). */
+export const SECTIONS = sectionsFor('H1');

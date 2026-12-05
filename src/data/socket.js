@@ -1,9 +1,23 @@
-import { CONFIG } from '../config.js';
+import { CONFIG, TIMEFRAMES, TIMEFRAME_ORDER } from '../config.js';
 
-/** Combined-stream WebSocket with exponential-backoff reconnect and host fallback. */
+/** kline intervals of every timeframe (8h, 4h, 1h, 15m). */
+export const KLINE_INTERVALS = TIMEFRAME_ORDER.map((id) => TIMEFRAMES[id].interval);
+
+/** Combined stream path: one aggTrade, one kline per interval, one depth20 — on ONE connection. */
+export function streamPath(symbol = CONFIG.symbol, intervals = KLINE_INTERVALS) {
+  const s = symbol.toLowerCase();
+  return [`${s}@aggTrade`, ...intervals.map((i) => `${s}@kline_${i}`), `${s}@depth20@1000ms`].join('/');
+}
+
+/**
+ * Combined-stream WebSocket with exponential-backoff reconnect and host fallback.
+ * Every timeframe shares this single connection: the trades and the book are the same
+ * for all of them; only the kline stream differs (onMessage gets e.g. 'kline_4h').
+ */
 export class MarketSocket {
-  constructor({ onMessage, onOpen, onClose }) {
+  constructor({ onMessage, onOpen, onClose, intervals = KLINE_INTERVALS }) {
     Object.assign(this, { onMessage, onOpen, onClose });
+    this.path = streamPath(CONFIG.symbol, intervals);
     this.attempt = 0;
     this.lastMessageAt = 0;
     this.ws = null;
@@ -11,9 +25,8 @@ export class MarketSocket {
 
   connect() {
     clearTimeout(this.retryTimer);
-    const s = CONFIG.symbol.toLowerCase();
     const host = CONFIG.wsHosts[this.attempt % CONFIG.wsHosts.length];
-    const ws = new WebSocket(`${host}/stream?streams=${s}@aggTrade/${s}@kline_1h/${s}@depth20@1000ms`);
+    const ws = new WebSocket(`${host}/stream?streams=${this.path}`);
     this.ws = ws;
     this.lastMessageAt = Date.now();
     ws.onopen = () => { this.lastMessageAt = Date.now(); this.onOpen(); };

@@ -2,11 +2,12 @@ import { safeDiv } from '../core/utils.js';
 
 /**
  * Recent aggressive flow, resting order-book imbalance, and breakout behaviour
- * versus the PREVIOUS H1 candle's high and low.
+ * versus the PREVIOUS candle's high and low (same timeframe).
  */
 export class PressureAnalyzer {
-  constructor(prevHigh, prevLow, tol) {
+  constructor(prevHigh, prevLow, tol, label = 'H1') {
     this.tol = tol;
+    this.label = label;
     const level = (price, dir) => ({ price, dir, outside: false, attempts: 0, failed: 0 });
     this.up = prevHigh != null ? level(prevHigh, 1) : null;
     this.down = prevLow != null ? level(prevLow, -1) : null;
@@ -22,7 +23,7 @@ export class PressureAnalyzer {
       if (!L.outside && beyond > this.tol) {
         L.outside = true;
         L.attempts++;
-        emit(name, bar, L.dir, `prev H1 ${L.dir > 0 ? 'high' : 'low'} $${L.price.toFixed(0)}`);
+        emit(name, bar, L.dir, `prev ${this.label} ${L.dir > 0 ? 'high' : 'low'} $${L.price.toFixed(0)}`);
       } else if (L.outside && beyond < -this.tol) {
         L.outside = false;
         if (L.attempts > 0) {
@@ -50,7 +51,8 @@ export class PressureAnalyzer {
       breakoutAttempts: this.up?.attempts ?? null, failedBreakouts: this.up?.failed ?? null,
       breakdownAttempts: this.down?.attempts ?? null, failedBreakdowns: this.down?.failed ?? null,
       prevHigh: this.up?.price ?? null, prevLow: this.down?.price ?? null,
-      // how large the dominant rejection is relative to the 5m directional move
+      // flow60 / flow300 = the timeframe's mid / long windows (1m / 5m on H1)
+      // how large the dominant rejection is relative to the long-window directional move
       rejectionToMomentum: momentum.m300 != null && range
         ? safeDiv(rejectionSize / range, Math.abs(momentum.m300)) : null,
     };

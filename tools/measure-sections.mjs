@@ -1,29 +1,41 @@
 #!/usr/bin/env node
 /**
- * Measures how the ten card sections behave on past H1 candles, so the Master Meter
- * weights (CONFIG.meter.weights) can be set from data instead of from how the code looks.
+ * Measures how the ten card sections behave on past candles of ONE timeframe, so that
+ * timeframe's Master Meter weights (TIMEFRAMES[id].meter.weights in src/config.js) can be
+ * set from data instead of from how the code looks.
  *
- *   node tools/measure-sections.mjs [--days 30] [--step 10] [--out tools/measure-report.json] [--cache .measure-cache]
+ *   node tools/measure-sections.mjs [--tf H1] [--days 30] [--step 10] [--out tools/measure-report.json] [--cache .measure-cache]
  *
- * Each past hour is rebuilt from Binance 1s klines with the same CandleSession the page
- * uses (like the 24-hour backfill), sampled every --step seconds. For every section:
+ *   --tf  H8 | H4 | H1 | M15 (default H1). Run it once per timeframe:
+ *           node tools/measure-sections.mjs --tf H8 --days 60 --step 60
+ *           node tools/measure-sections.mjs --tf H4 --days 45 --step 30
+ *           node tools/measure-sections.mjs --tf H1
+ *           node tools/measure-sections.mjs --tf M15 --days 10 --step 5
+ *         The default report file is tools/measure-report.json for H1 and
+ *         tools/measure-report-<tf>.json for the others; cached seconds are kept apart too.
+ *
+ * Each past candle is rebuilt from Binance 1s klines with the same CandleSession the page
+ * uses (like the backfill), sampled every --step seconds. All time spans scale with the
+ * candle (H1 values shown): buckets of 1-10, 10-20, 20-40 and 40-60 minutes, persistence
+ * lag = 1/6 of the candle (10 min), noise lag = 1/60 (1 min), skill at the timeframe's
+ * checkpoints (15/30/45 min). For every section:
  *   flip rate    bull ↔ bear switches per 10 minutes (the "speed")
- *   persistence  P(same lean 10 minutes later | it leaned bull or bear)
- *   noise        Var(1-minute change) ÷ (2 × Var) — 0 = still, ≈1 = pure noise
- *   skill        walk-forward log-loss gain over the Close Estimate's z alone, at 15/30/45 min
+ *   persistence  P(same lean one lag later | it leaned bull or bear)
+ *   noise        Var(change over the noise lag) ÷ (2 × Var) — 0 = still, ≈1 = pure noise
+ *   skill        walk-forward log-loss gain over the Close Estimate's z alone, at the checkpoints
  *   correlation  Spearman with every other section and with z (redundancy)
  * and a suggested weight = max(0, skill) × persistence × (1 − overlap with higher-ranked sections).
  *
  * Order Book Liquidity cannot be measured here: past order books are not available from
  * REST. It keeps its current weight. Nothing in the app changes: copy the suggestion into
- * src/config.js by hand after reading the report.
+ * the timeframe's weights in src/config.js by hand after reading the report.
  *
  * Needs Node 20+ and network access to the Binance market-data hosts in CONFIG.restHosts.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { CONFIG } from '../src/config.js';
+import { TIMEFRAMES, timeframe } from '../src/config.js';
 import * as api from '../src/data/rest.js';
 import { CandleSession } from '../src/session/candleSession.js';
 import { buildContext } from '../src/session/context.js';
@@ -32,24 +44,37 @@ import {
   flipRate, persistenceCounts, noiseSums, noiseRatio, spearman, incrementalSkill, suggestWeights,
 } from './sectionStats.js';
 
-const H = 3_600_000;
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 };
+const TF = String(arg('tf', 'H1')).toUpperCase();
 const DAYS = Number(arg('days', 30));
 const STEP = Number(arg('step', 10));
-const OUT = arg('out', 'tools/measure-report.json');
+const OUT = arg('out', TF === 'H1' ? 'tools/measure-report.json' : `tools/measure-report-${TF.toLowerCase()}.json`);
 const CACHE = arg('cache', '.measure-cache');
-const BUCKETS = [[60, 600], [600, 1200], [1200, 2400], [2400, 3600]];
-const CHECKPOINTS = [900, 1800, 2700];
+const INTERVAL_MS = { '1m': 60_000, '3m': 180_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000 };
+
+/** Time spans of one timeframe, in seconds (H1: buckets 1-10/10-20/20-40/40-60 min, lags 600 and 60, checkpoints 900/1800/2700). */
+export function spans(tfIn) {
+  const tf = timeframe(tfIn);
+  const L = tf.sec;
+  return {
+    buckets: [[tf.meter.minElapsedSec, L / 6], [L / 6, L / 3], [L / 3, (2 * L) / 3], [(2 * L) / 3, L]],
+    checkpoints: tf.checkpoints.map((m) => m * 60),
+    persistLag: L / 6,
+    noiseLag: L / 60,
+  };
+}
+const minutesLabel = (sec) => `${+(sec / 60).toFixed(2)}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => process.stderr.write(`${a.join(' ')}\n`);
 
-async function secondsOf(source, openTime, cacheDir) {
-  const file = cacheDir ? join(cacheDir, `${openTime}.json`) : null;
+async function secondsOf(source, openTime, cacheDir, tf) {
+  // H1 keeps the old file names, so an existing cache is reused
+  const file = cacheDir ? join(cacheDir, tf.id === 'H1' ? `${openTime}.json` : `${tf.id}-${openTime}.json`) : null;
   if (file) try { return JSON.parse(await readFile(file, 'utf8')); } catch { /* not cached */ }
-  const bars = await source.klineRange('1s', 1000, openTime, openTime + H);
+  const bars = await source.klineRange('1s', 1000, openTime, openTime + tf.ms);
   if (file) {
     await mkdir(cacheDir, { recursive: true });
     await writeFile(file, JSON.stringify(bars));
@@ -59,14 +84,14 @@ async function secondsOf(source, openTime, cacheDir) {
 }
 
 /** One candle: samples every STEP seconds, plus the outcome. */
-function measureHour(openTime, official, context, bars, STEP) {
-  const session = new CandleSession(openTime, official.o, context, () => null);
+function measureHour(openTime, official, context, bars, STEP, tf) {
+  const session = new CandleSession(openTime, official.o, context, () => null, tf);
   const samples = [];
-  let next = 60;
+  let next = tf.meter.minElapsedSec;
   for (const bar of bars) {
     session.addBar(bar);
     const elapsed = Math.floor((bar.t - openTime) / 1000) + 1;
-    if (elapsed >= next && elapsed < 3600) {
+    if (elapsed >= next && elapsed < tf.sec) {
       const s = session.snapshot();
       samples.push({
         t: elapsed, z: s.z, meter: s.consensus.net, strength: s.strength.net,
@@ -80,36 +105,45 @@ function measureHour(openTime, official, context, bars, STEP) {
 }
 
 /**
- * Runs the whole measurement and returns the report object.
+ * Runs the whole measurement for one timeframe and returns the report object.
  * source: { serverTime, klineRange } (src/data/rest.js, or a stub in tests).
+ * tf: 'H8' | 'H4' | 'H1' | 'M15' (default H1).
  */
-export async function measure({ source = api, days = 30, step = 10, cacheDir = null } = {}) {
+export async function measure({ source = api, days = 30, step = 10, cacheDir = null, tf: tfIn = 'H1' } = {}) {
+  const tf = timeframe(tfIn);
+  const cal = tf.calibration;
+  const { buckets: BUCKETS, checkpoints: CHECKPOINTS, persistLag, noiseLag } = spans(tf);
   const DAYS = days, STEP = step;
   const now = await source.serverTime();
-  const last = Math.floor(now / H) * H - H; // newest finished hour
-  const first = last - (DAYS * 24 - 1) * H;
-  log(`Measuring ${DAYS * 24} hours, ${new Date(first).toISOString()} … ${new Date(last + H).toISOString()}`);
+  const last = Math.floor(now / tf.ms) * tf.ms - tf.ms; // newest finished candle
+  const count = Math.max(1, Math.round((DAYS * 86_400_000) / tf.ms));
+  const first = last - (count - 1) * tf.ms;
+  log(`Measuring ${count} ${tf.label} candles, ${new Date(first).toISOString()} … ${new Date(last + tf.ms).toISOString()}`);
 
-  const [hours, minutes, bars5m] = await Promise.all([
-    source.klineRange('1h', H, first - 49 * H, last + H),
-    source.klineRange('1m', 60_000, first - 61 * 60_000, last),
-    source.klineRange('5m', 300_000, first - 290 * 300_000, last),
+  const rangeMs = INTERVAL_MS[tf.rangeInterval];
+  const [candleBars, minutes, blocks, ranges] = await Promise.all([
+    source.klineRange(tf.interval, tf.ms, first - (tf.contextCandles + 1) * tf.ms, last + tf.ms),
+    source.klineRange('1m', 60_000, first - (tf.contextMinutes + 1) * 60_000, last),
+    source.klineRange(cal.interval, cal.blockMs, first - (cal.lookback + 2) * cal.blockMs, last),
+    tf.rangeInterval === cal.interval ? null : source.klineRange(tf.rangeInterval, rangeMs, first - 50 * rangeMs, last),
   ]);
 
   const candles = [];
-  for (let t = first; t <= last; t += H) {
-    const official = hours.find((b) => b.t === t);
+  const minBars = Math.round(tf.sec * (5 / 6)); // H1: 3000
+  for (let t = first; t <= last; t += tf.ms) {
+    const official = candleBars.find((b) => b.t === t);
     if (!official) continue;
-    const bars = await secondsOf(source, t, cacheDir);
-    if (bars.length < 3000) { log(`skip ${new Date(t).toISOString()}: ${bars.length} bars`); continue; }
-    candles.push(measureHour(t, official, buildContext({ openTime: t, hours, minutes, bars5m }), bars, STEP));
+    const bars = await secondsOf(source, t, cacheDir, tf);
+    if (bars.length < minBars) { log(`skip ${new Date(t).toISOString()}: ${bars.length} bars`); continue; }
+    const context = buildContext({ openTime: t, candles: candleBars, minutes, blocks, ranges: ranges ?? blocks }, tf);
+    candles.push(measureHour(t, official, context, bars, STEP, tf));
     if (candles.length % 24 === 0) log(`… ${candles.length} candles`);
   }
   log(`${candles.length} candles measured (${candles.filter((c) => c.y == null).length} Neutral, left out of skill)`);
 
   const ids = SECTION_ORDER;
   const stepsPer = (sec) => Math.max(1, Math.round(sec / STEP));
-  const report = { days: DAYS, stepSec: STEP, candles: candles.length, generated: new Date().toISOString(), sections: {} };
+  const report = { timeframe: tf.id, days: DAYS, stepSec: STEP, candles: candles.length, generated: new Date().toISOString(), sections: {} };
 
   for (const id of ids) {
     const r = { buckets: {}, skill: {} };
@@ -121,12 +155,12 @@ export async function measure({ source = api, days = 30, step = 10, cacheDir = n
         const series = c.samples.filter((x) => x.t >= a && x.t < b).map((x) => x.bull[id]);
         const f = flipRate(series, STEP);
         if (f != null) { flips += f; nf++; }
-        const p = persistenceCounts(series, stepsPer(600));
+        const p = persistenceCounts(series, stepsPer(persistLag));
         pc.same += p.same; pc.total += p.total;
-        const n = noiseSums(series, stepsPer(60));
+        const n = noiseSums(series, stepsPer(noiseLag));
         for (const k of Object.keys(ns)) ns[k] += n[k];
       }
-      r.buckets[`${a / 60}-${b / 60}m`] = {
+      r.buckets[`${minutesLabel(a)}-${minutesLabel(b)}m`] = {
         flipsPer10m: nf ? flips / nf : null,
         persistence: pc.total ? pc.same / pc.total : null,
         noise: noiseRatio(ns),
@@ -135,7 +169,7 @@ export async function measure({ source = api, days = 30, step = 10, cacheDir = n
     // whole candle (after the first minute)
     const pc = { same: 0, total: 0 };
     for (const c of candles) {
-      const p = persistenceCounts(c.samples.map((x) => x.bull[id]), stepsPer(600));
+      const p = persistenceCounts(c.samples.map((x) => x.bull[id]), stepsPer(persistLag));
       pc.same += p.same; pc.total += p.total;
     }
     r.persistence = pc.total ? pc.same / pc.total : null;
@@ -172,21 +206,23 @@ export async function measure({ source = api, days = 30, step = 10, cacheDir = n
   report.correlation = corr;
 
   const stats = Object.fromEntries(ids.map((id) => [id, { gain: report.sections[id].gain, persistence: report.sections[id].persistence }]));
-  report.suggestedWeights = suggestWeights(stats, corr, { fixed: { liquidity: CONFIG.meter.weights.liquidity } });
-  report.currentWeights = CONFIG.meter.weights;
+  report.suggestedWeights = suggestWeights(stats, corr, { fixed: { liquidity: tf.meter.weights.liquidity } });
+  report.currentWeights = tf.meter.weights;
   return report;
 }
 
 async function main() {
-  const report = await measure({ days: DAYS, step: STEP, cacheDir: CACHE });
+  if (!TIMEFRAMES[TF]) throw new Error(`--tf must be one of ${Object.keys(TIMEFRAMES).join(', ')}`);
+  const tf = TIMEFRAMES[TF];
+  const report = await measure({ days: DAYS, step: STEP, cacheDir: CACHE, tf });
   await writeFile(OUT, JSON.stringify(report, null, 2));
   const ids = SECTION_ORDER, corr = report.correlation;
 
   const f = (x, d = 2) => (x == null ? '  —  ' : x.toFixed(d).padStart(6));
-  console.log('\nsection     flips/10m (1-10,10-20,20-40,40-60m)   persist  noise   skill gain  ρ(z)   now → suggested');
+  console.log(`\n${tf.label} section flips/10m (${Object.keys(report.sections[ids[0]].buckets).join(',')})   persist  noise   skill gain  ρ(z)   now → suggested`);
   for (const id of ids) {
     const s = report.sections[id], b = Object.values(s.buckets);
-    console.log(`${id.padEnd(11)} ${b.map((x) => f(x.flipsPer10m)).join(' ')}   ${f(s.persistence)}  ${f(b[1].noise)}  ${f(s.gain, 4)}   ${f(corr[id].z)}   ${String(CONFIG.meter.weights[id]).padStart(3)} → ${report.suggestedWeights[id]}`);
+    console.log(`${id.padEnd(11)} ${b.map((x) => f(x.flipsPer10m)).join(' ')}   ${f(s.persistence)}  ${f(b[1].noise)}  ${f(s.gain, 4)}   ${f(corr[id].z)}   ${String(tf.meter.weights[id]).padStart(3)} → ${report.suggestedWeights[id]}`);
   }
   for (const [k, v] of Object.entries(report.compare)) {
     console.log(`${k.padEnd(9)} skill gain over z: ${Object.entries(v).map(([m, x]) => `${m} ${f(x?.gain, 4)}`).join('  ')}`);
