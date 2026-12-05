@@ -4,7 +4,8 @@
  * canvas, stream the canvas into a hidden video and put that video in Picture-in-Picture.
  * The floating window is a live picture (it cannot be tapped into); closing it returns.
  */
-const W = 480, H = 270, FPS_MS = 500;
+// Wide and short. Phones cap PiP at about 2.39:1, so 600×252 (2.38:1) is the widest allowed.
+const W = 600, H = 252, FPS_MS = 500;
 const COLORS = { bull: '#22c58b', bear: '#ff5367', warn: '#f5b942', info: '#5b9dff', na: '#8a93a6' };
 const color = (node) => COLORS[node?.dataset?.tone] ?? '#e8ecf3';
 
@@ -91,43 +92,43 @@ export class VideoPip {
 
     // top row: symbol · connection state · countdown
     font(20, 700); c.fillStyle = '#e8ecf3'; c.textAlign = 'left';
-    c.fillText('BTCUSDT · H1', 20, 36);
+    c.fillText('BTCUSDT · H1', 20, 34);
     font(18); c.fillStyle = color(state);
-    c.fillText(text(state), 170, 36);
+    c.fillText(text(state), 170, 34);
     font(26, 700); c.fillStyle = '#e8ecf3'; c.textAlign = 'right';
-    c.fillText(`⏱ ${text(timer)}`, W - 20, 38);
+    c.fillText(`⏱ ${text(timer)}`, W - 20, 36);
 
     // price + change
     c.textAlign = 'left';
-    font(54, 800); c.fillStyle = color(price);
-    c.fillText(text(price), 20, 104);
+    font(52, 800); c.fillStyle = color(price);
+    c.fillText(text(price), 20, 98);
     font(22); c.fillStyle = color(change);
-    c.fillText(text(change), 20, 136);
-    font(24, 800); c.fillStyle = color(dir); c.textAlign = 'right';
-    c.fillText(text(dir), W - 20, 136);
+    c.fillText(text(change), 20, 130);
+    font(28, 800); c.fillStyle = color(dir); c.textAlign = 'right';
+    c.fillText(text(dir), W - 20, 96);
 
     // master bias line
-    c.fillStyle = '#1b2130'; c.fillRect(20, 152, W - 40, 2);
+    c.fillStyle = '#1b2130'; c.fillRect(20, 146, W - 40, 2);
     c.textAlign = 'left';
     font(26, 800); c.fillStyle = COLORS[mc?.dataset?.tone] ?? '#e8ecf3';
-    c.fillText(text(pick('.mm-c-bias')) || 'N/A', 20, 190);
+    c.fillText(text(pick('.mm-c-bias')) || 'N/A', 20, 182);
     font(20); c.fillStyle = '#c9d1de'; c.textAlign = 'right';
-    c.fillText(text(pick('.mm-c-score')), W - 20, 190);
-    font(17, 500); c.fillStyle = '#8a93a6'; c.textAlign = 'left';
-    c.fillText(text(pick('.mm-c-agree')), 20, 216);
+    c.fillText(text(pick('.mm-c-score')), W - 20, 182);
+    font(17, 500); c.fillStyle = '#8a93a6'; c.textAlign = 'right';
+    c.fillText(text(pick('.mm-c-agree')), W - 20, 130);
 
     // close estimate bar: red | neutral | green
     const share = (sel) => parseFloat(pick(sel)?.style.width) / 100 || 0;
     const parts = [['.mm-dual .r', COLORS.bear], ['.mm-dual .y', COLORS.warn], ['.mm-dual .g', COLORS.bull]];
     let x = 20;
-    c.fillStyle = '#1b2130'; c.fillRect(20, 230, W - 40, 10);
+    c.fillStyle = '#1b2130'; c.fillRect(20, 198, W - 40, 10);
     for (const [sel, fill] of parts) {
       const w = share(sel) * (W - 40);
-      c.fillStyle = fill; c.fillRect(x, 230, w, 10); x += w;
+      c.fillStyle = fill; c.fillRect(x, 198, w, 10); x += w;
     }
     font(16); c.textAlign = 'left'; c.fillStyle = COLORS.bear;
-    c.fillText(text(pick('.mm-c-labels .bear')), 20, 260);
+    c.fillText(text(pick('.mm-c-labels .bear')), 20, 234);
     c.textAlign = 'right'; c.fillStyle = COLORS.bull;
-    c.fillText(text(pick('.mm-c-labels .bull')), W - 20, 260);
+    c.fillText(text(pick('.mm-c-labels .bull')), W - 20, 234);
   }
 }
