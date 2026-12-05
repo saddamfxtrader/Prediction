@@ -228,7 +228,15 @@ export const PREDICT = Object.freeze({
   minLogLossGain: 0.0005,
   /** Cache of the 1m bars (with volumes) and of the fitted model, IndexedDB keys. */
   barsKey: 'm5-bars-1m-v1',
-  modelKey: 'm5-model-v1',
+  modelKey: 'm5-model-v2', // v2: refit without the constant (fitIntercept)
+  /**
+   * Fit a constant (a lean to Up or Down for every candle)? NO. Measured on the first real
+   * 30 days (2026-11-10 → 12-05): Up won only 47.9% and the fit learned a constant of
+   * −0.051 (≈ 1.3 points towards Down on every prediction). That is the month's trend, not a
+   * lasting edge: it would bet Down by habit when the market turns. A 5-minute BTC candle has
+   * no drift worth betting on, so the constant is fixed at 0.
+   */
+  fitIntercept: false,
   refitHours: 6,
 
   // ---- Decision ----

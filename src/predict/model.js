@@ -65,6 +65,11 @@ export function fitLogistic(rows, { P = PREDICT, ridge = null, iterations = 25 }
     for (let k = 1; k <= d; k++) { g[k] += 2 * ridge * (beta[k] - w0[k - 1]); H[k][k] += 2 * ridge; }
     g[0] += 2 * ridge * beta[0];
     H[0][0] += 2 * ridge;
+    if (!P.fitIntercept) { // the constant stays 0: no permanent lean to Up or Down
+      g[0] = 0;
+      for (let k = 0; k <= d; k++) { H[0][k] = 0; H[k][0] = 0; }
+      H[0][0] = 1;
+    }
     const step = solve(H, g);
     if (!step) return baseParams(P);
     let max = 0;
