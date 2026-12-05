@@ -46,8 +46,8 @@ export const TIMEFRAMES = Object.freeze({
     checkpoints: [120, 240, 360],
     calibration: { interval: '30m', blockMs: 1_800_000, blocks: 16, lookback: 48, days: 730, cacheKey: 'calibration-H8-30m' },
     meter: meter({
-      vwap: 18, flow: 15, structure: 16, volume: 13, price: 13,
-      levels: 9, wick: 7, pressure: 5, momentum: 3, liquidity: 1,
+      vwap: 17, flow: 15, structure: 15, volume: 15, price: 12,
+      levels: 8, wick: 7, pressure: 5, momentum: 5, liquidity: 1,
     }, { minElapsedSec: 480, earlySec: 4800, sideEnter: 15, sideExit: 10 }),
   }),
   H4: tf({
@@ -58,8 +58,8 @@ export const TIMEFRAMES = Object.freeze({
     checkpoints: [60, 120, 180],
     calibration: { interval: '15m', blockMs: 900_000, blocks: 16, lookback: 96, days: 365, cacheKey: 'calibration-H4-15m' },
     meter: meter({
-      vwap: 17, flow: 15, structure: 15, volume: 13, price: 12,
-      levels: 9, wick: 7, pressure: 6, momentum: 4, liquidity: 2,
+      vwap: 16, flow: 14, structure: 15, volume: 15, price: 11,
+      levels: 8, wick: 7, pressure: 6, momentum: 6, liquidity: 2,
     }, { minElapsedSec: 240, earlySec: 2400, sideEnter: 15, sideExit: 10 }),
   }),
   H1: tf({
@@ -77,8 +77,8 @@ export const TIMEFRAMES = Object.freeze({
      * fast: the sections that react within seconds; drawn as a separate "ghost" mark.
      */
     meter: meter({
-      vwap: 16, flow: 15, structure: 14, volume: 12, price: 12,
-      levels: 8, wick: 7, pressure: 7, momentum: 5, liquidity: 4,
+      vwap: 15, flow: 14, structure: 14, volume: 14, price: 11,
+      levels: 7, wick: 7, pressure: 7, momentum: 7, liquidity: 4,
     }, {
       minElapsedSec: 60, // no score in the first minute
       earlySec: 600,     // "Early in the candle" caution and a dimmed needle before this
@@ -94,8 +94,8 @@ export const TIMEFRAMES = Object.freeze({
     checkpoints: [4, 8, 11],
     calibration: { interval: '1m', blockMs: 60_000, blocks: 15, lookback: 960, days: 30, cacheKey: 'calibration-M15-1m' },
     meter: meter({
-      vwap: 13, flow: 15, structure: 11, volume: 11, price: 11,
-      levels: 7, wick: 7, pressure: 10, momentum: 9, liquidity: 6,
+      vwap: 12, flow: 15, structure: 10, volume: 13, price: 10,
+      levels: 6, wick: 7, pressure: 10, momentum: 11, liquidity: 6,
     }, { minElapsedSec: 30, earlySec: 150, sideEnter: 18, sideExit: 10 }),
   }),
 });

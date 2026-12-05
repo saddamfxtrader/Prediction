@@ -431,22 +431,7 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 /* one fixed-height line: it never wraps, so the meter does not move when the text changes */
 .mm .note { display: block; height: 1.05em; margin: 3px 0 0; overflow: hidden; text-align: center; line-height: 1.05; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(8px, 2.9cqi, 11px); }
 
-/* three-item strip: Fast sections, Momentum, Volume */
-.mm-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 5px; padding: 8px;
-  border: 1.5px solid rgba(47,139,255,.45); border-radius: 10px; background: #050b17; }
-.mm-cell { --c: var(--info); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 6px; min-width: 0; }
-.mm-cell[data-tone="bull"] { --c: var(--bull); }
-.mm-cell[data-tone="bear"] { --c: var(--bear); }
-.mm-cell[data-tone="warn"], .mm-cell[data-tone="flat"] { --c: var(--warn); }
-.mm-cell[data-tone="na"] { --c: var(--na); }
-.mm-cell .mm-ico { background: none; color: var(--c); }
-.mm-cell-text { min-width: 0; }
-.mm-cell .label { font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mm-cell b { display: block; color: var(--c); font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mm-cell small { display: block; color: var(--muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mm-cell small:empty { display: none; }
-
-/* phone-width panel and Pop out (the panel is narrower than 640px): one line per strip item */
+/* phone-width panel and Pop out (the panel is narrower than 640px) */
 @container win (max-width: 639px) {
   .mm { padding: 5px; border-width: 1px; border-radius: 8px; }
   .mm-title { font-size: 12px; padding-bottom: 3px; }
@@ -460,16 +445,8 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
   .mm-card > b { font-size: 13px; }
   .mm-card > small { font-size: 8.5px; }
   .mm-bar { height: 4px; margin-top: 2px; }
-  .mm-strip { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 4px; padding: 2px 6px; }
   .mm-rows li { grid-template-columns: minmax(0, 1.5fr) 30px minmax(30px, 1fr) 40px; gap: 4px; font-size: 10.5px; }
   .mm-row-share { display: none; }
-  .mm-cell { align-items: center; padding: 3px 0; }
-  .mm-cell + .mm-cell { border-top: 1px solid rgba(47,139,255,.22); }
-  .mm-cell .mm-ico { width: 16px; height: 16px; }
-  .mm-cell-text { display: flex; align-items: center; gap: 6px; line-height: 1.1; }
-  .mm-cell .label { flex: none; width: 62px; font-size: 9.5px; }
-  .mm-cell b { flex: none; font-size: 12px; overflow: visible; }
-  .mm-cell small { flex: 1; text-align: right; font-size: 10px; }
 }
 
 /* compact version: only while the window is minimised, directly under the live price */

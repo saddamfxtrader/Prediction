@@ -70,7 +70,7 @@ test('config: four timeframes, H8 → M15, with consistent settings', () => {
   assert.equal(h1.historyLimit, 168);
   assert.deepEqual(h1.checkpoints, [15, 30, 45]);
   assert.deepEqual({ ...h1.windows }, { short: 30, mid: 60, long: 300 });
-  assert.deepEqual({ ...h1.meter.weights }, { vwap: 16, flow: 15, structure: 14, volume: 12, price: 12, levels: 8, wick: 7, pressure: 7, momentum: 5, liquidity: 4 });
+  assert.deepEqual({ ...h1.meter.weights }, { vwap: 15, flow: 14, structure: 14, volume: 14, price: 11, levels: 7, wick: 7, pressure: 7, momentum: 7, liquidity: 4 });
   assert.equal(CONFIG.meter, h1.meter);
   assert.equal(timeframe(null), h1);
   assert.equal(timeframe('nope'), h1);

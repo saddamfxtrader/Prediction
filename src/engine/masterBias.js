@@ -26,14 +26,6 @@ export function gradeOf(net, m = meterOf(null)) {
   return n >= 60 ? 'Strong' : n >= 35 ? 'Moderate' : 'Mild';
 }
 
-const emptyStrip = () => ({
-  change: { diff: null, pct: null },
-  range: { value: null, pct: null },
-  trend: { side: null, net: null },
-  momentum: { m60: null, blend: null },
-  volume: { total: null, deltaPct: null, relative: null },
-});
-
 const emptySide = () => ({ weight: null, sections: null, close: null });
 
 function emptyModel(rows = [], label = 'H1') {
@@ -46,7 +38,6 @@ function emptyModel(rows = [], label = 'H1') {
     fast: null, turning: false,
     lead: null, detail: '', caution: 'Waiting for enough data.',
     verdict: { lead: `${label} `, word: null, tail: '' },
-    strip: emptyStrip(),
   };
 }
 
@@ -120,23 +111,11 @@ export function masterBias(s, prevSide = null, tf = null) {
       : { lead: `${label} in `, word: side, tail: ' Control' };
   }
 
-  // Strip: each value keeps its own unit. Nothing is shown before the first bar.
-  const strip = emptyStrip();
-  if (s.elapsedSec > 0) {
-    strip.change = { diff: orNull(s.current - s.open), pct: orNull(s.percent?.change) };
-    strip.range = { value: orNull(s.high - s.low), pct: orNull(s.percent?.range) };
-    strip.volume = {
-      total: orNull(s.volume?.total), deltaPct: orNull(s.volume?.deltaPct), relative: orNull(s.volume?.relative),
-    };
-  }
-  strip.trend = { side, net };
-  strip.momentum = { m60: orNull(s.momentum?.m60), blend: orNull(s.momentum?.blend) };
-
   return {
     ready, early, side, net, grade, share, coverage, lean, rows: c.rows,
     bear: sideOfKey('bear'), bull: sideOfKey('bull'),
     sections, sectionsTotal: sections.total, agree,
     neutral: p ? orNull(p.neutral) : null,
-    fast, turning, lead, detail, caution, verdict, strip,
+    fast, turning, lead, detail, caution, verdict,
   };
 }

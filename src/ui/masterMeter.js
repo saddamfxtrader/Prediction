@@ -2,7 +2,7 @@ import { icon } from './icons.js';
 import { masterBias } from '../engine/masterBias.js';
 import { timeframe } from '../config.js';
 import { SECTIONS } from './cards.js';
-import { num, pct, btc, signed, NA } from './format.js';
+import { pct, signed, NA } from './format.js';
 
 /*
  * Market Master Meter: full panel at the top, plus a compact line under the live
@@ -71,12 +71,6 @@ function gaugeSvg(full, T) {
   return `<svg viewBox="0 16 200 102" aria-hidden="true">${zones}${ticks}${ghost}<path class="mm-needle" d="M100 30L95.5 100h9z"/>${neutral}${hub}${score}${ends}</svg>`;
 }
 
-// strip under the gauge (the score itself is already shown by the gauge)
-const CELLS = [
-  ['fast', 'Fast sections', 'pulse'],
-  ['momentum', 'Momentum', 'bolt'],
-  ['volume', 'Volume', 'volume'],
-];
 const TITLE = Object.fromEntries(SECTIONS.map((x) => [x.id, x.title]));
 const LEAN_TONE = { bull: 'bull', bear: 'bear', even: 'warn' };
 const leanText = { bull: 'Bull', bear: 'Bear', even: 'Even' };
@@ -184,22 +178,6 @@ export class MasterMeter {
 
     r.caution = el('p', 'note warn');
 
-    const strip = el('div', 'mm-strip');
-    r.cells = {};
-    for (const [key, label, iconName] of CELLS) {
-      const cell = el('div', 'mm-cell');
-      cell.dataset.tone = 'na';
-      const mark = el('span', 'mm-ico');
-      mark.innerHTML = icon(iconName);
-      const text = el('div', 'mm-cell-text');
-      const value = el('b', null, NA);
-      const sub = el('small');
-      text.append(el('span', 'label', label), value, sub);
-      cell.append(mark, text);
-      strip.append(cell);
-      r.cells[key] = { cell, value, sub };
-    }
-
     // How the score is built: one row per section, in dashboard order
     const build = el('details', 'mm-build');
     const head = el('summary');
@@ -227,7 +205,7 @@ export class MasterMeter {
     }
     build.append(head, list);
 
-    root.append(title, main, r.caution, strip, build);
+    root.append(title, main, r.caution, build);
     return r;
   }
 
@@ -280,12 +258,6 @@ export class MasterMeter {
     if (card.fill.style.width !== width) card.fill.style.width = width;
   }
 
-  #cell(c, value, sub, tone) {
-    set(c.value, value);
-    set(c.sub, value === NA ? '' : sub);
-    data(c.cell, 'tone', value === NA ? 'na' : tone);
-  }
-
   /** Needle, ghost mark and their data attributes; shared by both meters. */
   #gauge(node, needle, ghost, m) {
     needle.style.setProperty('--angle', `${angleOf(m.ready, m.net).toFixed(1)}deg`);
@@ -332,18 +304,6 @@ export class MasterMeter {
     if (r.gauge.getAttribute('aria-label') !== label) r.gauge.setAttribute('aria-label', label);
 
     set(r.caution, m.caution);
-
-    const { momentum, volume } = m.strip;
-    const c = r.cells;
-    this.#cell(c.fast, m.fast ? sgn(m.fast.net) : NA, m.fast ? `${m.fast.side} · pressure, momentum, book` : '',
-      m.fast ? SIDE_TONE[m.fast.side] : 'na');
-    this.#cell(c.momentum, sgn(momentum.m60, 1, 'σ'), finite(momentum.blend) ? `blend ${sgn(momentum.blend, 1, 'σ')}` : '', toneOf(momentum.m60, 1));
-    const flow = toneOf(volume.deltaPct, 0);
-    const parts = [
-      finite(volume.deltaPct) ? `Δ ${sgn(volume.deltaPct, 0, '%')}` : null,
-      finite(volume.relative) ? `pace ${num(volume.relative, 1)}×` : null,
-    ].filter(Boolean).join(' · ');
-    this.#cell(c.volume, btc(volume.total, 1), parts, flow === 'na' ? 'info' : flow);
 
     this.#dots(r.dots, m);
     set(r.coverage, `Coverage ${m.coverage}%`);
