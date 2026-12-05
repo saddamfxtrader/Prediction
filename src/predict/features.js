@@ -102,6 +102,13 @@ export function trainingView(bars, i, m, P = PREDICT) {
   };
 }
 
+/** 1 = Up won, 0 = Down won; an exact tie by the market's rule (P.tie: 'half' → 0.5). */
+export function outcome(close, strike, P = PREDICT) {
+  if (close > strike) return 1;
+  if (close < strike) return 0;
+  return P.tie === 'up' ? 1 : P.tie === 'down' ? 0 : 0.5;
+}
+
 /** Minutes of history a training candle needs before its open. */
 export const historyNeeded = (P = PREDICT) => Math.max(P.sigmaLookbackMin, 60) + 1;
 
@@ -120,7 +127,7 @@ export function buildDataset(bars, P = PREDICT) {
     // contiguous from the start of the history window to the candle's close
     if (bars[i + candleMin - 1].t - bars[i - need].t !== (need + candleMin - 1) * 60_000) continue;
     const K = bars[i].o, close = bars[i + candleMin - 1].c;
-    const y = P.tieGoesUp ? (close >= K ? 1 : 0) : (close > K ? 1 : 0);
+    const y = outcome(close, K, P);
     for (const m of points) {
       const f = computeFeatures(trainingView(bars, i, m, P), P);
       if (f) rows.push({ t, m, x: f.x, y, z: f.z, regime: f.regime, shock: f.shock, sigma: f.sigma });

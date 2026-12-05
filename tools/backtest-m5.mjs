@@ -89,7 +89,7 @@ if (!rep.ok) { console.error(rep.reason); process.exit(1); }
 const day = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
 console.log(`\nBTC Up or Down 5M — walk-forward backtest (${PREDICT.folds} folds, each tested on a model fitted only on earlier data)`);
 console.log(`data: ${bars.length} 1m bars, ${rep.candles} candles; tested ${day(rep.testFrom)} → ${day(rep.testTo)} UTC, ${rep.oosRows} out-of-sample points`);
-console.log(`Up won ${pct(rep.upRate)} of tested points (ties count as ${PREDICT.tieGoesUp ? 'Up' : 'Down'})\n`);
+console.log(`Up won ${pct(rep.upRate)} of tested points (an exact tie = ${PREDICT.tie}; the trading tables count a tie as a loss, conservatively)\n`);
 console.log('                 log loss   Brier');
 console.log(`base Φ(z)        ${num(rep.base.logLoss)}   ${num(rep.base.brier)}`);
 console.log(`fitted model     ${num(rep.model.logLoss)}   ${num(rep.model.brier)}`);

@@ -168,18 +168,20 @@ export const PREDICT = Object.freeze({
   timeframe: 'M5',
   candleSec: 300,
 
-  // ---- Product rules (Binance Prediction runs on Predict.fun; check the market's own rules) ----
-  /** rule: "Up" wins when close >= strike (the Polymarket/Chainlink convention). If the
-   *  market says a tie is a loss for both or goes Down, set false. */
-  tieGoesUp: true,
+  // ---- Product rules: Binance "BTC Up or Down 5m" → Rules (read from the app, 2026-12-06) ----
+  // "Up" if the BTC/USDT price at the end of the 5 minutes is GREATER than at the beginning,
+  // "Down" if LOWER, exactly equal → the market resolves 50-50. Price source: the Chainlink
+  // BTC/USDT data stream = the MID-price ((bid + ask) / 2) of Binance's BTCUSDT top of book.
+  /** rule (verified): an exact tie pays half to both sides. 'half' | 'up' | 'down'. */
+  tie: 'half',
   /** Default payout (profit per 1 staked when right). 1.0 = 100% = buying a share at 50¢.
    *  The user can change it in the M5 dashboard; break-even = 1 / (1 + payout). */
   payout: 1.0,
   payoutKey: 'btc-m5-payout-v1',
   /**
    * How the price of a share is judged. Binance Prediction runs on Predict.fun, where the
-   * share price moves with the odds every second (verified: Binance Wallet integrates
-   * Predict.fun; the exact BTC 5M rules could not be read from here).
+   * share price moves with the odds every second (verified on the app: Up 1% / Down 99%
+   * late in a candle; the "Win" of a 1 USDT One-Tap follows the live price).
    *  'market' (default): you can not buy a share much below its fair price, and the fair
    *     price from the position alone is Φ(z). So the probability needed is the HIGHER of
    *     1 / (1 + payout) and Φ(z) of that side + marketSpread / 2. Only information beyond
@@ -200,10 +202,12 @@ export const PREDICT = Object.freeze({
   sigmaLookbackMin: 120,
   /** Floor for the time left in the z formula (s), so z does not explode in the last seconds. */
   minRemainingSec: 5,
-  /** assumption, NOT measured: extra price noise of the settlement source versus Binance spot,
-   *  in basis points. Predict.fun/Chainlink is an average of several exchanges, not Binance's
-   *  last trade, so a price a few dollars above the strike is not a sure "Up". */
-  basisBps: 0.5,
+  /** assumption, NOT measured: price noise of the settlement versus what this page sees, in
+   *  basis points. The settlement IS Binance BTCUSDT (Chainlink's top-of-book mid-price), so
+   *  the only differences are mid vs last trade (≤ half a 1¢ spread) and the exact moment
+   *  Chainlink samples the start and end price (about a second: ~0.1 bps of BTC movement).
+   *  0.2 bps ≈ $1–2 keeps a price a dollar above the strike from looking like a sure Up. */
+  basisBps: 0.2,
 
   // ---- Logistic correction on top of the base (fitted, walk-forward) ----
   /** Feature names, in the order of the fitted coefficients (src/predict/features.js). */

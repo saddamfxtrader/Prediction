@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PREDICT, TIMEFRAMES } from '../src/config.js';
 import { normCdf, logit, sigmoid, solve, rmsLogReturn } from '../src/predict/math.js';
-import { computeFeatures, trainingView, buildDataset, zScore, historyNeeded } from '../src/predict/features.js';
+import { computeFeatures, trainingView, buildDataset, zScore, historyNeeded, outcome } from '../src/predict/features.js';
 import { RollingTape } from '../src/predict/tape.js';
 import { fitLogistic, baseParams, predict, validParams } from '../src/predict/model.js';
 import { walkForward, evaluate, scores, reliability, simulate, simulateMarket, breakEven, maxLosingStreak } from '../src/predict/evaluate.js';
@@ -75,6 +75,19 @@ test('config: break-even from payout; product rules and decision numbers are in 
   assert.ok(PREDICT.soundEdge >= PREDICT.minEdge);
   assert.ok(PREDICT.fitPointsSec.every((s) => s % 60 === 0 && s < PREDICT.candleSec));
   assert.equal(PREDICT.features[0], 'base');
+});
+
+test('product rule (Binance Rules): greater = Up, lower = Down, exactly equal = 50-50', () => {
+  assert.equal(PREDICT.tie, 'half');
+  assert.equal(outcome(44_140, 43_981.51), 1);
+  assert.equal(outcome(43_916.18, 44_307.13), 0);
+  assert.equal(outcome(44_000, 44_000), 0.5);
+  assert.equal(outcome(44_000, 44_000, { ...PREDICT, tie: 'up' }), 1);
+  // a training candle that closes exactly at its open is a half outcome
+  const bars = minuteBars(400, { seed: 4 });
+  const i = bars.findIndex((b, k) => k >= historyNeeded() && b.t % 300_000 === 0);
+  bars[i + 4] = { ...bars[i + 4], c: bars[i].o };
+  assert.ok(buildDataset(bars).filter((r) => r.t === bars[i].t).every((r) => r.y === 0.5));
 });
 
 test('z: distance from the strike in sigmas of the time left; shrinks with more time, floored at the end', () => {
