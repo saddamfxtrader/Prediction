@@ -40,7 +40,7 @@ test('no data gives N/A values (null), never an invented 50/50', () => {
     assert.equal(m.sectionsTotal, 0);
     assert.equal(m.rows.length, 10);
     for (const k of ['bear', 'bull']) assert.deepEqual(m[k], { weight: null, sections: null, close: null });
-    assert.deepEqual(m.strip.change, { diff: null, pct: null });
+    assert.equal('strip' in m, false);
     assert.match(m.caution, /Waiting for enough data/);
     assert.ok(clean(m));
   }
@@ -115,5 +115,5 @@ test('caution and early flag', () => {
   // low coverage says so instead of "waiting"
   const empty = new CandleSession(0, 100_000, ctx).snapshot();
   const one = masterBias({ ...empty, consensus: undefined, elapsedSec: 900, volume: { ...empty.volume, buyPct: 70 } });
-  assert.match(one.caution, /Only 12% of the meter weight has data/);
+  assert.match(one.caution, new RegExp(`Only ${CONFIG.meter.weights.volume}% of the meter weight has data`));
 });
