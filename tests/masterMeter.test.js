@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+/*
+ * A tiny fake DOM, just enough for MasterMeter to build and paint in Node.
+ * It checks that drawing never throws and never prints undefined / NaN / Infinity;
+ * the look itself still needs a real browser.
+ */
+class Node {
+  constructor(tag) {
+    this.tagName = tag; this.children = []; this.dataset = {}; this.attrs = {};
+    this.className = ''; this.textContent = ''; this.title = ''; this.hidden = false; this.href = '';
+    this.found = {};
+    const props = {};
+    this.style = {
+      setProperty: (k, v) => { props[k] = v; }, getPropertyValue: (k) => props[k] ?? '', props,
+    };
+  }
+  set innerHTML(v) { this.html = v; }
+  append(...kids) { for (const k of kids) this.children.push(k); }
+  replaceChildren(...kids) { this.children = kids; }
+  setAttribute(k, v) { this.attrs[k] = String(v); }
+  getAttribute(k) { return this.attrs[k] ?? null; }
+  /** Elements that came from innerHTML: one stable fake node per selector. */
+  querySelector(sel) { return (this.found[sel] ??= new Node(sel)); }
+  /** Every node below this one (inclusive). */
+  all() { return [this, ...Object.values(this.found).flatMap((n) => n.all()), ...this.children.flatMap((c) => (c instanceof Node ? c.all() : []))]; }
+}
+globalThis.document = { createElement: (tag) => new Node(tag) };
+
+const { MasterMeter, agreeText } = await import('../src/ui/masterMeter.js');
+const { masterBias } = await import('../src/engine/masterBias.js');
+const { CandleSession } = await import('../src/session/candleSession.js');
+const { CONFIG } = await import('../src/config.js');
+
+const ctx = { atr1h: 400, sigma1s: 0.00006, sigma5m: 0.001, avgRange5m: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
+const run = (prices, bv) => {
+  const s = new CandleSession(0, 100_000, ctx);
+  let o = 100_000;
+  prices.forEach((c, i) => {
+    s.addBar({ t: i * 1000, o, h: Math.max(o, c) + 2, l: Math.min(o, c) - 2, c, v: 0.1, bv, n: 2 });
+    o = c;
+  });
+  return s.snapshot();
+};
+const wave = Array.from({ length: 900 }, (_, i) => 100_000 + Math.round(30 * Math.sin(i / 20)) + i);
+const BAD = /undefined|NaN|Infinity|null/;
+const texts = (root) => root.all().flatMap((n) => [n.textContent, n.title, ...Object.values(n.dataset), ...Object.values(n.style.props)]).map(String);
+
+test('meter builds and paints N/A, then real values, without bad text', () => {
+  const full = new Node('section'), compact = new Node('div');
+  const meter = new MasterMeter(full, compact);
+  for (const t of [...texts(full), ...texts(compact)]) assert.doesNotMatch(t, BAD, t);
+  assert.ok(texts(compact).includes('Score N/A'));
+
+  const snap = run(wave, 0.06);
+  snap.probability = { ok: true, bull: 0.58, bear: 0.27, neutral: 0.15, n: 300, margin: 0.05 };
+  meter.render(snap);
+  for (const t of [...texts(full), ...texts(compact)]) assert.doesNotMatch(t, BAD, t);
+  const c = compact.all();
+  assert.ok(c.some((n) => n.className === 'mm-c-bias' && n.textContent === 'BULLISH'));
+  assert.ok(c.some((n) => n.className === 'mm-c-agree' && /^\d+\/\d+ · \d+% agree$/.test(n.textContent)));
+  // ten section squares in the compact meter, in dashboard order
+  const dots = c.filter((n) => n.className === 'mm-dot');
+  assert.equal(dots.length, 10);
+  assert.ok(dots.filter((n) => n.dataset.tone === 'bull').length >= 6);
+  assert.match(dots[0].title, new RegExp(`^VWAP & Value Area \\(weight ${CONFIG.meter.weights.vwap}%\\)`));
+  assert.equal(dots[9].dataset.tone, 'na'); // no live book in this replay
+  // compact squares are plain spans (the title bar is draggable), full ones are links
+  assert.ok(dots.every((n) => n.tagName === 'span'));
+  assert.ok(full.all().filter((n) => n.className === 'mm-dot').every((n) => n.tagName === 'a' && n.href.startsWith('#sec-')));
+  // the needle angle follows the score
+  const gauge = c.find((n) => n.className === 'mm-mini-gauge');
+  const angle = parseFloat(gauge.querySelector('.mm-needle').style.props['--angle']);
+  assert.ok(Math.abs(angle - (snap.consensus.net / 100) * 90) < 0.06);
+  assert.equal(meter.side, 'Bullish'); // remembered for the hysteresis
+});
+
+test('agreement text: side leads, or the weight split when Balanced', () => {
+  assert.equal(agreeText(masterBias(null)), '');
+  assert.equal(agreeText({ ready: true, lean: { bull: 40, even: 25, bear: 35 }, agree: null }), 'Bull 40% · Bear 35%');
+  assert.equal(agreeText({ ready: true, lean: { bull: 72, even: 10, bear: 18 }, agree: { n: 7, total: 9, weight: 72 } }), '7/9 · 72% agree');
+});
