@@ -1,7 +1,7 @@
 {
   "name": "btc-candle-intelligence",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test tests/*.test.js", "start": "python3 -m http.server 8080" }
+  "scripts": { "test": "node --test tests/*.test.js", "start": "python3 -m http.server 8080", "backtest": "node tools/backtest-m5.mjs" }
 }
