@@ -9,18 +9,27 @@ export function normalizedMove(closes, window, sigma1s, endOffset = 0) {
   return Math.log(closes[end] / closes[start]) / (sigma1s * Math.sqrt(window));
 }
 
+/** H1 windows; other timeframes pass their own (TIMEFRAMES[id].windows in config.js). */
+export const H1_WINDOWS = Object.freeze({ short: 30, mid: 60, long: 300 });
+const label = (sec) => (sec < 60 ? `${sec}s` : `${sec / 60}m`);
+
+/**
+ * m30 / m60 / m300 are the momentum over the timeframe's short / mid / long windows
+ * (30s / 1m / 5m on H1; the names are kept from H1).
+ */
 export class MomentumAnalyzer {
-  constructor(sigma1s) {
+  constructor(sigma1s, windows = H1_WINDOWS) {
     this.sigma = sigma1s;
+    this.w = windows;
     this.state = 0;
     this.lastSpike = -Infinity;
   }
 
   update(bar, closes, emit) {
-    const m = normalizedMove(closes, 60, this.sigma);
+    const m = normalizedMove(closes, this.w.mid, this.sigma);
     if (m != null && Math.abs(m) >= 1) {
       const s = Math.sign(m);
-      if (this.state && s !== this.state) emit('MOMENTUM_SHIFT', bar, s, `1m momentum ${m.toFixed(1)}σ`);
+      if (this.state && s !== this.state) emit('MOMENTUM_SHIFT', bar, s, `${label(this.w.mid)} momentum ${m.toFixed(1)}σ`);
       this.state = s;
     }
     const spike = normalizedMove(closes, 10, this.sigma);
@@ -33,8 +42,9 @@ export class MomentumAnalyzer {
 
   snapshot(closes) {
     const w = (s) => normalizedMove(closes, s, this.sigma);
-    const m30 = w(30), m60 = w(60), m300 = w(300);
-    const prev60 = normalizedMove(closes, 60, this.sigma, 60);
+    const { short, mid, long } = this.w;
+    const m30 = w(short), m60 = w(mid), m300 = w(long);
+    const prev60 = normalizedMove(closes, mid, this.sigma, mid);
     const parts = [[m30, 0.2], [m60, 0.3], [m300, 0.5]].filter(([v]) => v != null);
     const blend = parts.length
       ? parts.reduce((s, [v, k]) => s + v * k, 0) / parts.reduce((s, [, k]) => s + k, 0)

@@ -1,13 +1,19 @@
 import { safeDiv, sum } from '../core/utils.js';
 
+/** Minutes per bar of the volume chart: about 12 bars per candle (H1: 5-minute blocks). */
+export const segmentMinutes = (candleMinutes) => Math.max(1, Math.round(candleMinutes / 12));
+
 /** Exchange-reported taker buy/sell flow (not estimated from candle colour). */
 export class VolumeAnalyzer {
-  constructor(openTime, open, { medianMinuteVol, priceBin }) {
+  /** candleMinutes: length of the candle (60 = H1); mid: the timeframe's mid window in seconds. */
+  constructor(openTime, open, { medianMinuteVol, priceBin, candleMinutes = 60, mid = 60 }) {
     this.openTime = openTime;
     this.base = medianMinuteVol;
     this.bin = priceBin;
+    this.mid = mid;
+    this.segMin = segmentMinutes(candleMinutes);
     this.total = 0; this.buy = 0; this.trades = 0;
-    this.minutes = Array.from({ length: 60 }, () => null);
+    this.minutes = Array.from({ length: candleMinutes }, () => null);
     this.profile = new Map();
     this.spikes = 0; this.spikeMinute = -1;
     this.flow = []; // per second [volume, buyVolume]
@@ -16,7 +22,7 @@ export class VolumeAnalyzer {
   update(bar, emit) {
     this.total += bar.v; this.buy += bar.bv; this.trades += bar.n;
     this.flow.push([bar.v, bar.bv]);
-    const i = Math.min(59, Math.max(0, Math.floor((bar.t - this.openTime) / 60_000)));
+    const i = Math.min(this.minutes.length - 1, Math.max(0, Math.floor((bar.t - this.openTime) / 60_000)));
     const m = (this.minutes[i] ??= { v: 0, bv: 0, seconds: 0 });
     m.v += bar.v; m.bv += bar.bv; m.seconds++;
     if (bar.v > 0) {
@@ -45,12 +51,13 @@ export class VolumeAnalyzer {
       .map((m, i) => m && { ...m, i })
       .filter((m) => m && m.seconds >= 60);
     const ranked = [...done].sort((a, b) => b.v - a.v);
-    const last = this.window(60);
-    const prior = this.flow.length >= 120 ? this.window(120).v - last.v : null;
+    const last = this.window(this.mid);
+    const prior = this.flow.length >= 2 * this.mid ? this.window(2 * this.mid).v - last.v : null;
     const levels = [...this.profile.entries()].map(([price, x]) => ({ price, ...x }));
     const top = levels.sort((a, b) => b.v - a.v).slice(0, 5);
-    const segments = Array.from({ length: 12 }, (_, k) => {
-      const part = this.minutes.slice(k * 5, k * 5 + 5).filter(Boolean);
+    const seg = this.segMin;
+    const segments = Array.from({ length: Math.ceil(this.minutes.length / seg) }, (_, k) => {
+      const part = this.minutes.slice(k * seg, k * seg + seg).filter(Boolean);
       return { v: sum(part.map((m) => m.v)), bv: sum(part.map((m) => m.bv)) };
     });
     return {

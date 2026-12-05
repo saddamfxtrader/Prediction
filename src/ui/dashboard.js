@@ -1,4 +1,6 @@
-import { SECTIONS, barRatio } from './cards.js';
+import { sectionsFor, barRatio } from './cards.js';
+import { timeframe } from '../config.js';
+import { segmentMinutes } from '../analyzers/volume.js';
 import { icon } from './icons.js';
 import { num, signed, usd, pct, btc, duration, clock, hhmm, tone, NA } from './format.js';
 import { EVENT_LABELS } from '../store/events.js';
@@ -14,19 +16,37 @@ const el = (tag, cls, text) => {
 };
 const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
+/** "24 hours", "6 hours", "45 minutes" for a span in seconds. */
+const span = (sec) => (sec % 3600 === 0 ? `${sec / 3600} hours` : `${sec / 60} minutes`);
+
+/**
+ * One dashboard = one timeframe (H8, H4, H1 or M15). Four of them run side by side.
+ *  root   the timeframe's dashboard body (cloned from the template in index.html)
+ *  mini   its card in the title bar (price, change, timer, compact meter)
+ *  chrome shared title-bar nodes (connection state, latency), written only while active
+ *  market its TimeframeEngine; history its own HistoryStore
+ * Only the active dashboard draws its cards, timeline and history; every dashboard keeps
+ * its mini card and Master Meter up to date, so the minimised window shows all four.
+ */
 export class Dashboard {
-  constructor(root, { market, history }) {
+  constructor(root, { market, history, tf = null, mini = null, chrome = null, active = true }) {
+    this.tf = timeframe(tf ?? market?.tf);
+    this.prefix = `${this.tf.id.toLowerCase()}-`;
     this.root = root;
+    this.mini = mini;
     this.market = market;
     this.history = history;
+    this.active = active;
     this.refs = {};
     this.cards = [];
     this.summaries = [];
     this.timelineKey = '';
     this.historyKey = '';
-    root.querySelectorAll('[data-ref]').forEach((n) => { this.refs[n.dataset.ref] = n; });
+    for (const scope of [chrome, mini, root]) {
+      scope?.querySelectorAll('[data-ref]').forEach((n) => { this.refs[n.dataset.ref] = n; });
+    }
     this.#buildSections();
-    this.master = new MasterMeter(this.refs.masterFull, this.refs.masterCompact); // MASTER METER
+    this.master = new MasterMeter(this.refs.masterFull, this.refs.masterCompact, { tf: this.tf, idPrefix: this.prefix }); // MASTER METER
     this.#bind();
     // re-fit the briefs as soon as the panel is resized
     if (globalThis.ResizeObserver) {
@@ -35,13 +55,23 @@ export class Dashboard {
     }
   }
 
+  /** Shows or hides this dashboard; the active one also owns the shared title-bar texts. */
+  setActive(on) {
+    this.active = on;
+    this.root.hidden = !on;
+    this.mini?.classList.toggle('active', on);
+    this.historyKey = '';
+    this.timelineKey = '';
+    if (on) this.render();
+  }
+
   #buildSections() {
-    for (const section of SECTIONS) {
+    for (const section of sectionsFor(this.tf)) {
       const box = el('section', 'section');
-      box.id = `sec-${section.id}`;
+      box.id = `${this.prefix}sec-${section.id}`;
       // everything below the header goes in `body`, which the title toggle hides
       const body = el('div', 'section-body');
-      body.id = `body-${section.id}`;
+      body.id = `${this.prefix}body-${section.id}`;
       box.append(this.#buildHeader(section, body.id), body);
       const grid = el('div', 'grid');
       // A pair left alone before a full-width row also takes the full width, so wide layouts have no holes.
@@ -56,7 +86,7 @@ export class Dashboard {
       closeRun();
       body.append(grid);
       if (section.id === 'volume') {
-        body.append(el('h3', null, 'Volume across the candle (5-minute blocks · green = taker buy)'));
+        body.append(el('h3', null, `Volume across the candle (${segmentMinutes(this.tf.sec / 60)}-minute blocks · green = taker buy)`));
         this.refs.segments = el('div', 'segments');
         body.append(this.refs.segments);
         body.append(el('h3', null, 'Heaviest price levels'));
@@ -202,7 +232,7 @@ export class Dashboard {
   #bind() {
     this.root.addEventListener('click', (e) => {
       const jump = e.target.closest('[data-jump]');
-      if (jump) this.root.querySelector(`#sec-${jump.dataset.jump}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (jump) this.root.querySelector(`#${this.prefix}sec-${jump.dataset.jump}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       // the whole title line (brief included) opens and closes the section
       const toggle = e.target.closest('h2')?.querySelector('[data-toggle]');
       if (toggle) {
@@ -212,7 +242,7 @@ export class Dashboard {
       }
       const action = e.target.closest('[data-action]')?.dataset.action;
       if (action === 'export') this.#export();
-      if (action === 'clear' && this.root.ownerDocument.defaultView.confirm('Delete all saved candle records?')) {
+      if (action === 'clear' && this.root.ownerDocument.defaultView.confirm(`Delete all saved ${this.tf.label} candle records?`)) {
         this.history.clear();
         this.historyKey = '';
         this.render();
@@ -225,7 +255,7 @@ export class Dashboard {
     const url = URL.createObjectURL(new Blob([JSON.stringify(this.history.records, null, 2)], { type: 'application/json' }));
     const a = doc.createElement('a');
     a.href = url;
-    a.download = 'btc-h1-history.json';
+    a.download = `btc-${this.tf.id.toLowerCase()}-history.json`;
     doc.body.append(a);
     a.click();
     a.remove();
@@ -241,9 +271,11 @@ export class Dashboard {
     if (status.connection !== 'live') { state = status.connection === 'offline' ? 'Offline' : 'Connecting'; stateTone = 'bear'; }
     else if (!status.synced) { state = 'Syncing'; stateTone = 'warn'; }
     else if (stale) { state = 'Stale'; stateTone = 'warn'; }
-    set(refs.state, state);
-    refs.state.dataset.tone = stateTone;
-    set(refs.latency, status.latency == null || stale ? '— ms' : `${status.latency} ms`);
+    if (this.active && refs.state) {
+      set(refs.state, state);
+      refs.state.dataset.tone = stateTone;
+      set(refs.latency, status.latency == null || stale ? '— ms' : `${status.latency} ms`);
+    }
 
     let warning = '';
     if (status.connection === 'offline') warning = 'Data source disconnected. Reconnecting… values below are frozen.';
@@ -256,19 +288,17 @@ export class Dashboard {
     set(refs.warning, warning);
     refs.warning.hidden = !warning;
     this.root.classList.toggle('is-stale', stale || !status.synced);
+    this.mini?.classList.toggle('is-stale', stale || !status.synced);
     // small ⚠ beside the price in the minimised window (the yellow warning box is hidden there)
     refs.miniWarn.hidden = !(stale || !status.synced);
 
-
-
-
-    
-    this.#renderHistory();
+    if (this.active) this.#renderHistory();
     if (!session) return;
 
     const live = status.synced && !stale ? market.price : null;
     const s = session.snapshot(live);
-    const elapsed = Math.min(3600, Math.max(0, (market.now() - s.openTime) / 1000));
+    const len = this.tf.sec;
+    const elapsed = Math.min(len, Math.max(0, (market.now() - s.openTime) / 1000));
 
     set(refs.price, usd(s.current));
     // minimised window: price coloured by side of the open, plus the change from the open
@@ -285,18 +315,19 @@ export class Dashboard {
     set(refs.open, usd(s.open));
     set(refs.high, usd(s.high));
     set(refs.low, usd(s.low));
-    set(refs.timer, duration(3600 - elapsed));
-    set(refs.progress, pct((elapsed / 3600) * 100));
-    refs.bar.style.width = `${(elapsed / 3600) * 100}%`;
+    set(refs.timer, duration(len - elapsed));
+    set(refs.progress, pct((elapsed / len) * 100));
+    refs.bar.style.width = `${(elapsed / len) * 100}%`;
     set(refs.window, `${hhmm(s.openTime)} – ${hhmm(s.closeTime + 1)}`);
+
+    this.master.render(s); // MASTER METER (the compact one is in the minimised window)
+    if (!this.active) return; // hidden dashboard: only its mini card and meter are kept live
 
     for (const c of this.cards) this.#renderCard(c, s);
     for (const item of this.summaries) {
       this.#renderSummary(item, s);
       this.#renderBrief(item, s);
     }
-    this.master.render(s); // MASTER METER
-   
     this.#renderVolume(s);
     this.#renderTimeline(session);
   }
@@ -306,9 +337,10 @@ export class Dashboard {
   #renderVolume(s) {
     const v = s.volume;
     const max = Math.max(...v.segments.map((x) => x.v), 0);
+    const m = segmentMinutes(this.tf.sec / 60);
     this.refs.segments.replaceChildren(...v.segments.map((x, i) => {
       const col = el('div', 'seg');
-      col.title = `${i * 5}–${i * 5 + 5} min: ${btc(x.v)} (buy ${btc(x.bv)})`;
+      col.title = `${i * m}–${i * m + m} min: ${btc(x.v)} (buy ${btc(x.bv)})`;
       const bar = el('i');
       bar.style.height = max ? `${(x.v / max) * 100}%` : '0';
       const buy = el('em');
@@ -358,7 +390,8 @@ export class Dashboard {
       const hit = meter || old ? `${[meter, old].filter(Boolean).join(', ')} right` : 'no calls yet';
       return `${x.minute}m: ${hit}${x.brier == null ? '' : `, Brier ${x.brier.toFixed(3)}`}`;
     });
-    const note = fill === 'running' ? 'Rebuilding the last 24 hours… ' : fill === 'waiting' ? 'Rebuild paused, retrying in 5 min. ' : '';
+    const back = span(this.tf.backfill * this.tf.sec);
+    const note = fill === 'running' ? `Rebuilding the last ${back}… ` : fill === 'waiting' ? 'Rebuild paused, retrying in 5 min. ' : '';
     set(this.refs.stats, note + (records.length ? stats.join(' · ') : 'No finished candles recorded yet.'));
     this.refs.history.replaceChildren(...records.slice(0, 48).map((r) => {
       const d = el('details', 'record');
@@ -369,7 +402,7 @@ export class Dashboard {
       const score = r.consensus ? `meter ${signed(r.consensus.net, 0)}` : `score ${signed(r.strength.net, 0)}`;
       sum.append(el('span', null, when), res, el('span', null, score));
       d.append(sum);
-      const cp = [15, 30, 45].map((m) => {
+      const cp = this.tf.checkpoints.map((m) => {
         const c = r.checkpoints?.[m];
         const side = c?.consensus?.side ?? c?.side;
         return c ? `${m}m: ${side ?? NA}${c.probability?.ok ? `, P(green) ${pct(c.probability.bull * 100, 0)}` : ''}${c.book === false ? ' (no book)' : ''}` : `${m}m: —`;

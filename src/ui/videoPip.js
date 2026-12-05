@@ -92,7 +92,13 @@ export class VideoPip {
     this.onChange(false);
   }
 
-  #ref(name) { return this.win.querySelector(`[data-ref="${name}"]`); }
+  /** A node of the active timeframe: its mini card first, then its dashboard, then the shared title bar. */
+  #ref(name) {
+    const sel = `[data-ref="${name}"]`;
+    return this.win.querySelector(`.tf-mini.active ${sel}`)
+      ?? this.win.querySelector(`.body:not([hidden]) ${sel}`)
+      ?? this.win.querySelector(`.title-row ${sel}`);
+  }
 
   /** Match the picture to the real PiP window, so phones that pick their own shape do not stretch it. */
   #fit(pw) {
@@ -139,7 +145,7 @@ export class VideoPip {
     c.fillStyle = '#e8ecf3'; c.textAlign = 'right';
     put(timerText, R, L.timer[0], L.timer[1], 700);
     c.textAlign = 'left';
-    const titleW = put('BTCUSDT · H1', Lx, L.title[0], L.title[1], 700, span - timerW - GAP);
+    const titleW = put(`BTCUSDT · ${this.win.dataset.tf || 'H1'}`, Lx, L.title[0], L.title[1], 700, span - timerW - GAP);
     c.fillStyle = color(state);
     const stateX = Lx + titleW + GAP;
     put(text(state), stateX, L.title[0], L.state[1], 600, R - timerW - GAP - stateX);

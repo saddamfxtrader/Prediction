@@ -16,3 +16,14 @@ export const secondStart = (ms) => Math.floor(ms / 1000) * 1000;
 export const parseKline = (k) => ({
   t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5], n: +k[8], bv: +k[9],
 });
+/** Open time of the candle of length `ms` that contains `t` (UTC-aligned, like Binance). */
+export const candleStart = (t, ms) => Math.floor(t / ms) * ms;
+
+/** 30 → "30s", 60 → "1m", 300 → "5m", 3600 → "1h". */
+export const shortDuration = (sec) => (sec < 60 ? `${sec}s` : sec % 3600 === 0 ? `${sec / 3600}h` : `${sec / 60}m`);
+/** 30 → "30 seconds", 60 → "1 minute", 300 → "5 minutes". */
+export const longDuration = (sec) => {
+  if (sec < 60) return `${sec} seconds`;
+  if (sec % 3600 === 0) return sec === 3600 ? '1 hour' : `${sec / 3600} hours`;
+  return sec === 60 ? '1 minute' : `${sec / 60} minutes`;
+};

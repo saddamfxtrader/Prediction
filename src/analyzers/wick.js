@@ -8,8 +8,9 @@ export function candleShape(o, h, l, c) {
 
 /** Live wick/body geometry and how fast it is changing (wicks can also shrink). */
 export class WickAnalyzer {
-  constructor(open, atr) {
-    this.open = open; this.atr = atr;
+  /** mid: the timeframe's mid window in seconds (60 on H1) for growth, acceleration and alerts. */
+  constructor(open, atr, mid = 60) {
+    this.open = open; this.atr = atr; this.mid = mid;
     this.high = open; this.low = open;
     this.series = [];
     this.lastAlert = { 1: -Infinity, [-1]: -Infinity };
@@ -20,13 +21,13 @@ export class WickAnalyzer {
     this.low = Math.min(this.low, bar.l);
     const s = candleShape(this.open, this.high, this.low, bar.c);
     this.series.push(s);
-    const past = this.series[this.series.length - 61];
+    const past = this.series[this.series.length - this.mid - 1];
     if (!past || !this.atr) return;
     for (const [side, key, type] of [[1, 'upper', 'UPPER_WICK'], [-1, 'lower', 'LOWER_WICK']]) {
       const grew = s[key] - past[key];
-      if (grew >= this.atr * 0.15 && bar.t - this.lastAlert[side] > 120_000) {
+      if (grew >= this.atr * 0.15 && bar.t - this.lastAlert[side] > 2000 * this.mid) {
         this.lastAlert[side] = bar.t;
-        emit(type, bar, -side, `+$${grew.toFixed(0)} in 60s`);
+        emit(type, bar, -side, `+$${grew.toFixed(0)} in ${this.mid}s`);
       }
     }
   }
@@ -38,8 +39,9 @@ export class WickAnalyzer {
     const at = (back) => this.series[n - 1 - back];
     // growth in $/min over the last 60s; acceleration vs the 60s before that
     const rate = (key, a, b) => (at(b) ? (at(a)[key] - at(b)[key]) / ((b - a) / 60) : null);
-    const growth = (key) => rate(key, 0, 60);
-    const accel = (key) => (at(120) ? rate(key, 0, 60) - rate(key, 60, 120) : null);
+    const m = this.mid;
+    const growth = (key) => rate(key, 0, m);
+    const accel = (key) => (at(2 * m) ? rate(key, 0, m) - rate(key, m, 2 * m) : null);
     const pct = (x) => safeDiv(x * 100, s.range);
     const strength = (x) => (this.atr ? clamp(x / (0.5 * this.atr), 0, 1) * 100 : null);
     const gap = s.upper - s.lower;

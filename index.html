@@ -4,32 +4,43 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0a0d13" />
-  <title>BTC H1 Candle Intelligence</title>
+  <title>BTC Candle Intelligence · H8 · H4 · H1 · M15</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="styles.css" />
   <script type="module" src="src/main.js"></script>
 </head>
 <body>
-  <div id="app-window" class="window" data-mode="normal" role="dialog" aria-label="BTC H1 Candle Intelligence">
-  
+  <div id="app-window" class="window" data-mode="normal" data-tf="H1" role="dialog" aria-label="BTC Candle Intelligence: H8, H4, H1 and M15">
+
 <header class="titlebar">
   <div class="title-row">
-    <div class="title"><strong>BTCUSDT · H1</strong><span class="pill" data-ref="state" data-tone="warn">Connecting</span><span class="muted" data-ref="latency">— ms</span></div>
+    <div class="title"><strong>BTCUSDT</strong><span class="pill" data-ref="state" data-tone="warn">Connecting</span><span class="muted" data-ref="latency">— ms</span></div>
     <div class="actions">
       <button data-win="pip" title="Always-on-top window">Pop out</button>
       <button data-win="min" aria-label="Minimize" title="Minimize">–</button>
       <button data-win="max" aria-label="Maximize" title="Maximize">□</button>
     </div>
   </div>
-  
-  
-        <div class="mini"><b data-ref="price">N/A</b><em data-ref="miniChange" data-tone="na"></em><span data-ref="timer">--:--</span><i data-ref="miniWarn" title="Data is not live" hidden>⚠</i></div>
-  <div class="mm-compact" data-ref="masterCompact"></div>
+  <!-- one tab per timeframe (built from TIMEFRAME_ORDER in src/main.js) -->
+  <div class="tf-tabs" role="tablist" aria-label="Timeframe" data-ref="tabs"></div>
+  <!-- one mini card per timeframe: the active one under the title; all four, H8 → M15, when minimised -->
+  <div class="tf-minis" data-ref="minis"></div>
 </header>
-    
 
-    <div class="body">
+    <!-- the four dashboards are cloned from #tf-dashboard; only the active one is shown -->
+    <div class="grip" aria-hidden="true"></div>
+  </div>
+
+  <template id="tf-mini">
+    <div class="tf-mini">
+      <div class="mini"><strong class="tf-tag" data-ref="tag"></strong><b data-ref="price">N/A</b><em data-ref="miniChange" data-tone="na"></em><span data-ref="timer">--:--</span><i data-ref="miniWarn" title="Data is not live" hidden>⚠</i></div>
+      <div class="mm-compact" data-ref="masterCompact"></div>
+    </div>
+  </template>
+
+  <template id="tf-dashboard">
+    <div class="body" role="tabpanel">
       <div class="warning" data-ref="warning" role="alert" hidden></div>
 
       <section class="overview">
@@ -47,20 +58,16 @@
         <div class="progress"><i data-ref="bar"></i></div>
       </section>
 
-      <section class="section mm" id="sec-master" data-ref="masterFull" aria-label="Market Master Meter"></section>
-  
-   
-
-    
+      <section class="section mm sec-master" data-ref="masterFull" aria-label="Market Master Meter"></section>
 
       <div data-ref="sections"></div>
 
-      <section class="section" id="sec-timeline">
+      <section class="section sec-timeline">
         <h2>Event Timeline</h2>
         <ol class="timeline" data-ref="timeline"></ol>
       </section>
 
-      <section class="section" id="sec-history">
+      <section class="section sec-history">
         <h2>Candle History</h2>
         <p class="note" data-ref="stats"></p>
         <div data-ref="history"></div>
@@ -69,8 +76,7 @@
 
       <footer class="note">Source: Binance Spot BTCUSDT. Other exchanges can differ. Descriptive analytics only, not financial advice.</footer>
     </div>
-    <div class="grip" aria-hidden="true"></div>
-  </div>
+  </template>
   <noscript>This dashboard needs JavaScript.</noscript>
 </body>
 </html>

@@ -10,10 +10,13 @@ export const signed = (x, d = 2, suffix = '') => (ok(x) ? `${round(x, d) > 0 ? '
 export const usd = (x, d = 2) => (ok(x) ? `$${f(x, d)}` : NA);
 export const pct = (x, d = 1) => (ok(x) ? `${f(x, d)}%` : NA);
 export const btc = (x, d = 1) => (ok(x) ? `${f(x, d)} ₿` : NA);
+/** mm:ss up to one hour (so H1 never changes, 60:00 included); h:mm:ss above it (H4, H8). */
 export const duration = (sec) => {
   if (!ok(sec)) return NA;
   const s = Math.max(0, Math.floor(sec));
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const two = (x) => String(x).padStart(2, '0');
+  if (s > 3600) return `${Math.floor(s / 3600)}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`;
+  return `${two(Math.floor(s / 60))}:${two(s % 60)}`;
 };
 /** 24-hour HH:MM in every locale (slicing a 12-hour string loses AM/PM). */
 export const hhmm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });

@@ -1,5 +1,5 @@
-import { CONFIG } from '../config.js';
-import { consensus, sideOf, sectionLean, wholeShares, LEAN_BAND } from './consensus.js';
+import { timeframe } from '../config.js';
+import { consensus, sideOf, sectionLean, wholeShares, meterOf, LEAN_BAND } from './consensus.js';
 
 export { sectionLean, LEAN_BAND };
 
@@ -17,13 +17,12 @@ export { sectionLean, LEAN_BAND };
  */
 const finite = (x) => x != null && Number.isFinite(x);
 const orNull = (x) => (finite(x) ? x : null);
-const M = CONFIG.meter;
 
-/** Descriptive label for how far the score is from zero (not a forecast). */
-export function gradeOf(net) {
+/** Descriptive label for how far the score is from zero (not a forecast). m: meter settings (default H1). */
+export function gradeOf(net, m = meterOf(null)) {
   if (!finite(net)) return null;
   const n = Math.abs(net);
-  if (n < M.sideEnter) return null; // Balanced has no grade
+  if (n < m.sideEnter) return null; // Balanced has no grade
   return n >= 60 ? 'Strong' : n >= 35 ? 'Moderate' : 'Mild';
 }
 
@@ -37,7 +36,7 @@ const emptyStrip = () => ({
 
 const emptySide = () => ({ weight: null, sections: null, close: null });
 
-function emptyModel(rows = []) {
+function emptyModel(rows = [], label = 'H1') {
   return {
     ready: false, early: false, side: null, net: null, grade: null, share: null,
     coverage: 0, lean: null, rows,
@@ -46,18 +45,24 @@ function emptyModel(rows = []) {
     sectionsTotal: 0, agree: null, neutral: null,
     fast: null, turning: false,
     lead: null, detail: '', caution: 'Waiting for enough data.',
-    verdict: { lead: 'H1 ', word: null, tail: '' },
+    verdict: { lead: `${label} `, word: null, tail: '' },
     strip: emptyStrip(),
   };
 }
 
-/** s: CandleSession snapshot or null. prevSide: side shown last time (hysteresis). */
-export function masterBias(s, prevSide = null) {
-  if (!s) return emptyModel(consensus(null).rows);
+/**
+ * s: CandleSession snapshot or null. prevSide: side shown last time (hysteresis).
+ * tf: timeframe id, used when s is null (otherwise s.timeframe; H1 when neither is set).
+ */
+export function masterBias(s, prevSide = null, tf = null) {
+  const id = s?.timeframe ?? tf;
+  const label = timeframe(id).label;
+  const M = meterOf(id);
+  if (!s) return emptyModel(consensus(null, null, id).rows, label);
   const c = s.consensus ?? consensus(s);
   const { ready, coverage, lean, sections } = c;
   const net = ready ? c.net : null;
-  const side = ready ? sideOf(net, prevSide) : null;
+  const side = ready ? sideOf(net, prevSide, M) : null;
 
   // Gauge ends: each side's share of the directional points in the score.
   let share = null;
@@ -104,15 +109,15 @@ export function masterBias(s, prevSide = null) {
   else if (s.volatility?.regime === 'Expanding') caution = 'Volatility is expanding: scores can flip quickly.';
   else if (early) caution = 'Early in the candle: low reliability.';
 
-  const grade = gradeOf(net);
+  const grade = gradeOf(net, M);
   const detail = [grade ? `${grade} signal` : null, agree ? `${agree.weight}% of weight agrees` : null]
     .filter(Boolean).join(' · ');
 
-  let verdict = { lead: 'H1 ', word: null, tail: '' };
+  let verdict = { lead: `${label} `, word: null, tail: '' };
   if (ready) {
     verdict = side === 'Balanced'
-      ? { lead: 'H1 ', word: 'Balanced', tail: ': no side in control' }
-      : { lead: 'H1 in ', word: side, tail: ' Control' };
+      ? { lead: `${label} `, word: 'Balanced', tail: ': no side in control' }
+      : { lead: `${label} in `, word: side, tail: ' Control' };
   }
 
   // Strip: each value keeps its own unit. Nothing is shown before the first bar.

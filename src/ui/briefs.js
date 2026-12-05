@@ -5,6 +5,7 @@
  * Units are never added or averaged together.
  */
 import { NA, duration } from './format.js';
+import { windowText } from './cards.js';
 
 const finite = (x) => x != null && Number.isFinite(x);
 const fmt = (x, d = 0) => {
@@ -80,14 +81,15 @@ const BUILDERS = {
     ];
   },
 
-  momentum: ({ momentum: m, volatility: v }) => {
+  momentum: ({ momentum: m, volatility: v, timeframe }) => {
+    const w = windowText(timeframe);
     // expansion and compression are the two sides of one number
     const change = finite(v.expansionPct) ? v.expansionPct - v.compressionPct : null;
     const regime = { Expanding: 'Exp', Contracting: 'Con', Normal: 'Nor' }[v.regime] ?? '';
     const vsAverage = finite(v.range5mVsAvg) ? ` ${fmt(v.range5mVsAvg, 1)}×` : '';
     return [
       [
-        // 30s, 1m and 5m momentum, in that order, all in σ
+        // short, mid and long momentum (30s, 1m and 5m on H1), in that order, all in σ
         item('M', sgn(m.m30, 1), dir(m.m30)),
         item('', sgn(m.m60, 1), dir(m.m60)),
         item('', unitIf(sgn(m.m300, 1), 'σ'), dir(m.m300)),
@@ -99,15 +101,15 @@ const BUILDERS = {
       [
         item('V', finite(v.short) ? `${fmt(v.short, 1)}/${fmt(v.medium, 1)}×${regime}` : NA),
         item('RΔ', unitIf(sgn(change), '%')),
-        item('R5m', finite(v.range5m) ? `$${fmt(v.range5m)}${vsAverage}` : NA),
+        item(`R${w.long}`, finite(v.range5m) ? `$${fmt(v.range5m)}${vsAverage}` : NA),
         item('Δ1s', finite(v.avgMovePerSec) ? `$${fmt(v.avgMovePerSec, 1)}` : NA),
       ],
     ];
   },
 
-  // Selling 1m is omitted: it is always 100 − Buying 1m.
-  pressure: ({ pressure: p }) => [
-    [item('Buy1m', unitIf(fmt(p.buying1m), '%'), dir(finite(p.buying1m) ? Math.round(p.buying1m) - 50 : null))],
+  // Selling 1m is omitted: it is always 100 − Buying 1m (mid window: 1m on H1).
+  pressure: ({ pressure: p, timeframe }) => [
+    [item(`Buy${windowText(timeframe).mid}`, unitIf(fmt(p.buying1m), '%'), dir(finite(p.buying1m) ? Math.round(p.buying1m) - 50 : null))],
     [item('Rej/Mom', fmt(p.rejectionToMomentum, 2))],
   ],
 

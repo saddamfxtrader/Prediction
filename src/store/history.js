@@ -1,18 +1,24 @@
-import { CONFIG } from '../config.js';
+import { timeframe } from '../config.js';
 import { estimate } from '../engine/probability.js';
 
-const KEY = 'btc-h1-history-v1';
 const obj = (x) => x != null && typeof x === 'object';
 /** Shape that dashboard.#renderHistory() and stats() read. */
 export const validRecord = (r) => obj(r) && Number.isFinite(r.openTime) && typeof r.result === 'string'
   && obj(r.ohlc) && obj(r.strength) && obj(r.wick) && obj(r.volume) && obj(r.behavior) && Array.isArray(r.events);
 
+/**
+ * Finished candles of ONE timeframe. Each timeframe has its own localStorage key
+ * (TIMEFRAMES[id].historyKey; H1 keeps 'btc-h1-history-v1'), so the four never mix
+ * and clearing one never touches another. A record of another timeframe is ignored.
+ */
 export class HistoryStore {
-  constructor(storage = globalThis.localStorage) {
+  constructor(storage = globalThis.localStorage, tfIn = null) {
+    this.tf = timeframe(tfIn);
+    this.key = this.tf.historyKey;
     this.storage = storage;
-    try { this.records = JSON.parse(storage?.getItem(KEY) ?? '[]'); } catch { this.records = []; }
+    try { this.records = JSON.parse(storage?.getItem(this.key) ?? '[]'); } catch { this.records = []; }
     if (!Array.isArray(this.records)) this.records = [];
-    this.records = this.records.filter(validRecord);
+    this.records = this.records.filter((r) => validRecord(r) && (r.timeframe ?? 'H1') === this.tf.id);
     this.version = 0; // changes on every write, so the list is redrawn
   }
 
@@ -31,7 +37,7 @@ export class HistoryStore {
       for (const cp of Object.values(r.checkpoints ?? {})) {
         if (!cp || cp.probability?.ok || !Number.isFinite(cp.z) || !Number.isFinite(cp.elapsedSec)) continue;
         before ??= samples.filter((x) => x.t < r.openTime);
-        const p = estimate(before, cp.elapsedSec, cp.z);
+        const p = estimate(before, cp.elapsedSec, cp.z, 0.25, this.tf);
         if (p.ok) { cp.probability = p; fixed++; }
       }
     }
@@ -42,7 +48,7 @@ export class HistoryStore {
   save(record) {
     this.records = [record, ...this.records.filter((r) => r.openTime !== record.openTime)]
       .sort((a, b) => b.openTime - a.openTime)
-      .slice(0, CONFIG.historyLimit);
+      .slice(0, this.tf.historyLimit);
     this.#persist();
   }
 
@@ -56,7 +62,7 @@ export class HistoryStore {
   stats() {
     const call = (side, result) => (side === 'Bullish' || side === 'Bearish'
       ? (result === (side === 'Bullish' ? 'Green' : 'Red') ? 1 : 0) : null);
-    return [15, 30, 45].map((min) => {
+    return this.tf.checkpoints.map((min) => {
       let n = 0, hits = 0, brier = 0, bn = 0;
       const meter = { calls: 0, hits: 0 };
       for (const r of this.records) {
@@ -79,9 +85,9 @@ export class HistoryStore {
     this.version++;
     let list = this.records;
     while (list.length) {
-      try { this.storage?.setItem(KEY, JSON.stringify(list)); return; }
+      try { this.storage?.setItem(this.key, JSON.stringify(list)); return; }
       catch { list = list.slice(0, Math.floor(list.length / 2)); } // quota: keep newest
     }
-    try { this.storage?.setItem(KEY, '[]'); } catch { /* storage unavailable */ }
+    try { this.storage?.setItem(this.key, '[]'); } catch { /* storage unavailable */ }
   }
 }

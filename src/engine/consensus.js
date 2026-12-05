@@ -1,4 +1,4 @@
-import { CONFIG } from '../config.js';
+import { CONFIG, TIMEFRAMES } from '../config.js';
 import { sectionBias, SECTION_ORDER } from './sectionBias.js';
 
 /**
@@ -15,11 +15,15 @@ import { sectionBias, SECTION_ORDER } from './sectionBias.js';
  *   the total weight had data; below CONFIG.meter.minCoverage there is no score.
  * - The Close Estimate (z) and candleStrength() are NOT mixed in: they would count
  *   the same price, flow and book evidence a second time.
+ * - Weights, thresholds and hysteresis belong to the snapshot's timeframe
+ *   (s.timeframe → TIMEFRAMES[id].meter); a snapshot without one uses H1 (CONFIG.meter).
  */
 const finite = (x) => x != null && Number.isFinite(x);
 const M = CONFIG.meter;
-const TOTAL_WEIGHT = SECTION_ORDER.reduce((a, id) => a + M.weights[id], 0);
-const FAST = new Set(M.fast);
+
+/** Meter settings of a snapshot's timeframe (or of a timeframe id). */
+export const meterOf = (x) => TIMEFRAMES[typeof x === 'string' ? x : x?.timeframe]?.meter ?? M;
+const totalWeight = (m) => SECTION_ORDER.reduce((a, id) => a + m.weights[id], 0);
 
 /**
  * A section leans to a side only when its bull share is at least this far from 50.
@@ -40,12 +44,12 @@ export function sectionLean(bias) {
  * |score| < sideExit, so the label does not flicker around the threshold.
  * prev = the side shown last time (or null). Display choice, not a statistic.
  */
-export function sideOf(net, prev = null) {
+export function sideOf(net, prev = null, m = M) {
   if (!finite(net)) return null;
-  if (net >= M.sideEnter) return 'Bullish';
-  if (net <= -M.sideEnter) return 'Bearish';
-  if (prev === 'Bullish' && net >= M.sideExit) return 'Bullish';
-  if (prev === 'Bearish' && net <= -M.sideExit) return 'Bearish';
+  if (net >= m.sideEnter) return 'Bullish';
+  if (net <= -m.sideEnter) return 'Bearish';
+  if (prev === 'Bullish' && net >= m.sideExit) return 'Bullish';
+  if (prev === 'Bearish' && net <= -m.sideExit) return 'Bearish';
   return 'Balanced';
 }
 
@@ -74,19 +78,22 @@ export function weightedScore(rows) {
  * s: a CandleSession snapshot (or null).
  * Returns { ready, net, side, coverage, rows, lean, fast } — see the fields below.
  * prevSide: the side shown last time, for hysteresis (optional).
+ * tf: timeframe id, only needed when s is null (an empty meter of that timeframe).
  */
-export function consensus(s, prevSide = null) {
+export function consensus(s, prevSide = null, tf = null) {
+  const m = meterOf(s ?? tf);
+  const fastIds = new Set(m.fast);
   const rows = SECTION_ORDER.map((id) => {
     const bias = s ? sectionBias(id, s, { meter: true }) : null;
     return {
-      id, weight: M.weights[id], fast: FAST.has(id),
+      id, weight: m.weights[id], fast: fastIds.has(id),
       bull: bias ? bias.bull : null, lean: sectionLean(bias), points: null,
     };
   });
 
   const all = weightedScore(rows);
-  const coverage = Math.round((all.weight / TOTAL_WEIGHT) * 100);
-  const ready = Boolean(s) && finite(all.net) && s.elapsedSec >= M.minElapsedSec && coverage >= M.minCoverage;
+  const coverage = Math.round((all.weight / totalWeight(m)) * 100);
+  const ready = Boolean(s) && finite(all.net) && s.elapsedSec >= m.minElapsedSec && coverage >= m.minCoverage;
   const net = ready ? all.net : null;
 
   // each row's points add up to the score
@@ -104,11 +111,11 @@ export function consensus(s, prevSide = null) {
   let fast = null;
   if (ready) {
     const f = weightedScore(rows.filter((r) => r.fast));
-    if (finite(f.net)) fast = { net: f.net, side: sideOf(f.net) };
+    if (finite(f.net)) fast = { net: f.net, side: sideOf(f.net, null, m) };
   }
 
   return {
-    ready, net, side: ready ? sideOf(net, prevSide) : null,
+    ready, net, side: ready ? sideOf(net, prevSide, m) : null,
     coverage, rows, lean, fast,
     sections: {
       bull: rows.filter((r) => r.lean === 'bull').length,

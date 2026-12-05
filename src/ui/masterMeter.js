@@ -1,6 +1,6 @@
 import { icon } from './icons.js';
 import { masterBias } from '../engine/masterBias.js';
-import { CONFIG } from '../config.js';
+import { timeframe } from '../config.js';
 import { SECTIONS } from './cards.js';
 import { num, pct, btc, signed, NA } from './format.js';
 
@@ -50,8 +50,7 @@ const arc = (from, to) => {
  * fast sections alone (--fast), so a turn shows before the needle follows.
  * The viewBox starts at the top of the arc so the gauge sits right under the title line.
  */
-function gaugeSvg(full) {
-  const T = CONFIG.meter.sideEnter;
+function gaugeSvg(full, T) {
   const zones = [[-100, -T, 'bear'], [-T, T, 'flat'], [T, 100, 'bull']]
     .map(([a, b, k]) => `<path class="mm-zone ${k}" d="${arc(a, b)}"/>`).join('');
   let ticks = '', neutral = '', score = '', ends = '';
@@ -83,18 +82,24 @@ const LEAN_TONE = { bull: 'bull', bear: 'bear', even: 'warn' };
 const leanText = { bull: 'Bull', bear: 'Bear', even: 'Even' };
 
 export class MasterMeter {
-  /** full / compact: mount nodes from index.html (either may be missing). */
-  constructor(full, compact) {
+  /**
+   * full / compact: mount nodes from index.html (either may be missing).
+   * tf: the timeframe this meter shows (weights and thresholds; default H1).
+   * idPrefix: prefix of the section ids its links point to (one per dashboard).
+   */
+  constructor(full, compact, { tf = null, idPrefix = '' } = {}) {
+    this.tf = timeframe(tf);
+    this.idPrefix = idPrefix;
     this.key = '';
     this.side = null; // last side shown, for the hysteresis in masterBias()
     this.full = full ? this.#buildFull(full) : null;
     this.compact = compact ? this.#buildCompact(compact) : null;
-    this.#paint(masterBias(null)); // N/A until the first snapshot
+    this.#paint(masterBias(null, null, this.tf.id)); // N/A until the first snapshot
   }
 
   /** Redraws only when the model changed (same idea as the section briefs). */
   render(snapshot) {
-    const model = masterBias(snapshot, this.side);
+    const model = masterBias(snapshot, this.side, this.tf.id);
     this.side = model.side;
     const key = JSON.stringify(model);
     if (key === this.key) return;
@@ -123,7 +128,7 @@ export class MasterMeter {
     for (const x of SECTIONS) {
       // links only in the full meter: the compact one sits in the draggable title bar
       const cell = el(link ? 'a' : 'span', 'mm-dot');
-      if (link) cell.href = `#sec-${x.id}`;
+      if (link) cell.href = `#${this.idPrefix}sec-${x.id}`;
       cell.dataset.tone = 'na';
       cell.title = `${x.title}: N/A`;
       box.append(cell);
@@ -158,7 +163,7 @@ export class MasterMeter {
     r.gauge.dataset.tone = 'na';
     r.gauge.dataset.ready = 'false';
     r.gauge.dataset.fast = 'na';
-    r.gauge.innerHTML = gaugeSvg(true); // static markup, built above
+    r.gauge.innerHTML = gaugeSvg(true, this.tf.meter.sideEnter); // static markup, built above
     r.needle = r.gauge.querySelector('.mm-needle');
     r.ghost = r.gauge.querySelector('.mm-ghost');
     r.neutral = r.gauge.querySelector('.mm-neutral');
@@ -206,8 +211,8 @@ export class MasterMeter {
       const li = el('li');
       li.dataset.tone = 'na';
       const name = el('a', 'mm-row-name', x.title);
-      name.href = `#sec-${x.id}`;
-      const weight = el('span', 'mm-row-w', `${CONFIG.meter.weights[x.id]}%`);
+      name.href = `#${this.idPrefix}sec-${x.id}`;
+      const weight = el('span', 'mm-row-w', `${this.tf.meter.weights[x.id]}%`);
       weight.title = 'share of the meter weight';
       const bar = el('span', 'mm-row-bar');
       const fill = el('i');
@@ -226,7 +231,7 @@ export class MasterMeter {
 
   #buildCompact(root) {
     const gauge = el('div', 'mm-mini-gauge');
-    gauge.innerHTML = gaugeSvg(false); // static markup
+    gauge.innerHTML = gaugeSvg(false, this.tf.meter.sideEnter); // static markup
     const text = el('div', 'mm-c-text');
     const top = el('div', 'mm-c-top');
     const bias = el('b', 'mm-c-bias', NA);
