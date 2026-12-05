@@ -38,8 +38,11 @@ const at = (score, r = R) => {
   const a = ((180 - ((score + 100) / 200) * 180) * Math.PI) / 180;
   return [CX + r * Math.cos(a), CY - r * Math.sin(a)];
 };
-/** Bear/Bull % baseline: just under the arc ends (y = 100), so they sit close to the red and green zones. */
-const PCT_Y = 106;
+/**
+ * Under each arc end (y = 100): the side's share of the score points (PCT_Y), and below it,
+ * smaller, the meter weight leaning that way (W_Y; the "Weight" side card used to show it).
+ */
+const PCT_Y = 106, W_Y = 114;
 const arc = (from, to) => {
   const [x1, y1] = at(from), [x2, y2] = at(to);
   return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${R} ${R} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
@@ -47,7 +50,8 @@ const arc = (from, to) => {
 
 /**
  * Static inline SVG (no user data inside). The needle is rotated with the --angle CSS variable.
- * full: ticks, the neutral % on the yellow zone, the score in the hub, and Bear/Bull % under the arc ends.
+ * full: ticks, the neutral % on the yellow zone, the score in the hub, and under each arc end
+ * the Bear/Bull % of the points with the leaning weight (W) below it.
  * Both: the needle (weighted consensus, --angle) and a short "ghost" mark on the arc for the
  * fast sections alone (--fast), so a turn shows before the needle follows.
  * The viewBox starts at the top of the arc so the gauge sits right under the title line.
@@ -65,8 +69,11 @@ function gaugeSvg(full, T) {
     const top = at(0)[1].toFixed(2);
     neutral = `<text class="mm-neutral" x="100" y="${top}">${NA}</text>`;
     score = `<text class="mm-score" x="100" y="100">${NA}</text>`;
-    ends = `<text class="mm-pct bear" x="${at(-100)[0].toFixed(2)}" y="${PCT_Y}">${NA}</text>`
-      + `<text class="mm-pct bull" x="${at(100)[0].toFixed(2)}" y="${PCT_Y}">${NA}</text>`;
+    for (const [key, end] of [['bear', -100], ['bull', 100]]) {
+      const x = at(end)[0].toFixed(2);
+      ends += `<text class="mm-pct ${key}" x="${x}" y="${PCT_Y}">${NA}</text>`
+        + `<text class="mm-w ${key}" x="${x}" y="${W_Y}">W ${NA}</text>`;
+    }
   }
   const hub = `<circle class="mm-hub" cx="100" cy="100" r="${full ? 13 : 6}"/>`;
   const ghost = '<path class="mm-ghost" d="M100 31L94 13h12z"/>';
@@ -145,11 +152,10 @@ export class MasterMeter {
     const side = (key) => {
       const box = el('div', `mm-side ${key}`);
       const cards = {
-        weight: this.#miniCard('Weight', 'scale', 'of meter weight leaning'),
         sections: this.#miniCard('Sections', 'layers', 'leaning this way'),
         close: this.#miniCard('Close Estimate', 'target', key === 'bear' ? 'Red close' : 'Green close'),
       };
-      box.append(cards.weight.node, cards.sections.node, cards.close.node);
+      box.append(cards.sections.node, cards.close.node);
       return { box, cards };
     };
     r.bear = side('bear');
@@ -168,6 +174,8 @@ export class MasterMeter {
     r.score = r.gauge.querySelector('.mm-score');
     r.bearPct = r.gauge.querySelector('.mm-pct.bear');
     r.bullPct = r.gauge.querySelector('.mm-pct.bull');
+    r.bearW = r.gauge.querySelector('.mm-w.bear');
+    r.bullW = r.gauge.querySelector('.mm-w.bull');
     const readout = el('div', 'mm-readout');
     r.bias = el('b', 'mm-bias', NA);
     readout.append(r.bias);
@@ -283,17 +291,17 @@ export class MasterMeter {
 
     for (const key of ['bear', 'bull']) {
       const side = m[key], box = r[key];
-      this.#card(box.cards.weight, finite(side.weight) ? `${side.weight}%` : NA,
-        finite(side.weight) ? side.weight / 100 : null, key);
       this.#card(box.cards.sections, m.sectionsTotal ? `${side.sections}/${m.sectionsTotal}` : NA,
         m.sectionsTotal ? side.sections / m.sectionsTotal : null, key);
       this.#card(box.cards.close, finite(side.close) ? pct(side.close * 100, 0) : NA, side.close, key);
     }
 
-    // gauge texts: neutral % on the yellow zone, Bear/Bull % under the arc ends, score in the hub
+    // gauge texts: neutral % on the yellow zone, Bear/Bull % and leaning weight under the arc ends, score in the hub
     set(r.neutral, finite(m.neutral) ? pct(m.neutral * 100, 0) : NA);
     set(r.bearPct, m.share ? `${m.share.bear}%` : NA);
     set(r.bullPct, m.share ? `${m.share.bull}%` : NA);
+    set(r.bearW, `W ${finite(m.bear.weight) ? `${m.bear.weight}%` : NA}`);
+    set(r.bullW, `W ${finite(m.bull.weight) ? `${m.bull.weight}%` : NA}`);
     set(r.score, sgn(m.net));
 
     data(r.gauge, 'tone', tone);

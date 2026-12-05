@@ -399,13 +399,14 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-row-share { color: var(--muted); text-align: right; white-space: nowrap; }
 .mm-row-pts { color: var(--c); text-align: right; white-space: nowrap; }
 
-/* texts drawn inside the gauge (they scale with it): neutral % in black on the yellow zone, score in the hub, Bear/Bull % right under the arc ends */
+/* texts drawn inside the gauge (they scale with it): neutral % in black on the yellow zone, score in the hub, Bear/Bull % right under the arc ends with the leaning weight (W) below */
 .mm-gauge text { font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .mm-neutral { fill: #000; font-size: 7.5px; }
 .mm-score { fill: #fff; font-size: 9px; }
 .mm-pct { font-size: 9px; }
-.mm-pct.bear { fill: var(--bear); }
-.mm-pct.bull { fill: var(--bull); }
+.mm-gauge .mm-w { font-size: 6.5px; font-weight: 700; }
+.mm-pct.bear, .mm-w.bear { fill: var(--bear); }
+.mm-pct.bull, .mm-w.bull { fill: var(--bull); }
 
 /* Bias sits right under the hub */
 .mm-readout { display: flex; justify-content: center; margin-top: -2cqi; }
