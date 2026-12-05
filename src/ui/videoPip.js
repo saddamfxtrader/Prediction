@@ -19,7 +19,7 @@ const ASPECT = 16 / 9;
 /** About 0.9 megapixels at any shape (1280 × 720 at 16:9): sharp text when the window is enlarged. */
 const PIXELS = 1280 * 720;
 /** Window width assumed until the phone reports it (CSS px), for the corner margin. */
-const ASSUMED_CSS_W = 320;
+const ASSUMED_CSS_W = 260;
 /** Android's limits for a floating window's shape. */
 const MIN_ASPECT = 1 / 2.39, MAX_ASPECT = 2.39;
 /** How long the banner stays outlined after the sound. */
@@ -33,6 +33,18 @@ export function videoPipSupported() {
   const video = document.createElement('video');
   return typeof video.webkitSetPresentationMode === 'function'
     && video.webkitSupportsPresentationMode?.('picture-in-picture') !== false;
+}
+
+/**
+ * The floating window's width in CSS px, from what the browser reports. Chrome on Android
+ * reports it in device pixels (an OPPO A6 at 2× gave 512 for a 256 CSS px window), so on
+ * Android, or whenever it is wider than the screen could be in CSS px, it is divided by the
+ * pixel ratio. Used only for the corner margin, so erring larger is the safe side.
+ */
+export function windowCssWidth(reported, { dpr = 1, screenW = Infinity, android = false } = {}) {
+  if (!(reported > 0)) return null;
+  const device = android || reported > screenW * 1.05;
+  return device ? reported / Math.max(1, dpr || 1) : reported;
 }
 
 /** Picture size for a window shape: about PIXELS pixels in all. */
@@ -148,7 +160,11 @@ export class VideoPip {
    */
   #fit(pw) {
     if (!pw?.width || !pw?.height) return;
-    this.winW = pw.width;
+    this.winW = windowCssWidth(pw.width, {
+      dpr: globalThis.devicePixelRatio,
+      screenW: globalThis.screen?.width,
+      android: /Android/i.test(globalThis.navigator?.userAgent ?? ''),
+    });
     const aspect = Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, pw.width / pw.height));
     if (Math.abs(aspect - this.aspect) / this.aspect >= 0.05) this.aspect = aspect;
     this.refresh(true);
