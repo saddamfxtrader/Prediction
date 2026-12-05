@@ -181,6 +181,13 @@ test('walk-forward: every test block is predicted by a model fitted only on earl
   assert.equal(walkForward(rows.slice(0, 100)), null); // too few candles: no verdict
 });
 
+test('fit: no constant lean even when one side won more often in the training month', () => {
+  // 60% Up with nothing that explains it: the constant must stay 0
+  const rows = Array.from({ length: 1000 }, (_, i) => ({ t: i, x: [0, 0, 0, 0, 0, 0, 0, 0], y: i % 10 < 6 ? 1 : 0 }));
+  assert.equal(fitLogistic(rows).b, 0);
+  assert.ok(fitLogistic(rows, { P: { ...PREDICT, fitIntercept: true } }).b > 0.1);
+});
+
 test('fit: ridge pulls towards the base; params are validated', () => {
   const rows = [{ t: 1, x: [0, 0, 0, 0, 0, 0, 0, 0], y: 1 }, { t: 2, x: [0, 0, 0, 0, 0, 0, 0, 0], y: 0 }];
   const p = fitLogistic(rows);
