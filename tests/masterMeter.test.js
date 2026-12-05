@@ -74,6 +74,11 @@ test('meter builds and paints N/A, then real values, without bad text', () => {
   const angle = parseFloat(gauge.querySelector('.mm-needle').style.props['--angle']);
   assert.ok(Math.abs(angle - (snap.consensus.net / 100) * 90) < 0.06);
   assert.equal(meter.side, 'Bullish'); // remembered for the hysteresis
+  // the leaning weight sits under each arc end; the old "Weight" side cards are gone
+  const g = full.all().find((n) => n.className === 'mm-gauge');
+  assert.equal(g.querySelector('.mm-w.bull').textContent, `W ${meter.model.bull.weight}%`);
+  assert.equal(g.querySelector('.mm-w.bear').textContent, `W ${meter.model.bear.weight}%`);
+  assert.ok(!full.all().some((n) => n.className === 'mm-label' && n.textContent === 'Weight'));
 });
 
 test('agreement text: side leads, or the weight split when Balanced', () => {
