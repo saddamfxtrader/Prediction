@@ -409,7 +409,8 @@ export class Dashboard {
     this.historyKey = key;
     // Meter = the weighted section consensus (needle); Strength = the old score, kept for comparison
     const stats = this.history.stats().map((x) => {
-      const meter = x.meter?.calls ? `meter ${x.meter.hits}/${x.meter.calls}` : null;
+      const price = x.rule?.calls ? ` (price vs open ${x.rule.hits}/${x.rule.calls})` : '';
+      const meter = x.meter?.calls ? `meter ${x.meter.hits}/${x.meter.calls}${price}` : null;
       const old = x.calls ? `strength ${x.hits}/${x.calls}` : null;
       const hit = meter || old ? `${[meter, old].filter(Boolean).join(', ')} right` : 'no calls yet';
       return `${x.minute}m: ${hit}${x.brier == null ? '' : `, Brier ${x.brier.toFixed(3)}`}`;

@@ -118,4 +118,21 @@ test('measure(): full pipeline on a deterministic stub exchange', { timeout: 120
       assert.ok(x.calls.n <= x.candles, key);
     }
   }
+  // the forward test (FORWARD.from) has not started at this stub's time: nothing in it yet
+  assert.equal(r.scoreboard.forward.candles, 0);
+  assert.equal(r.period.from, new Date(now - 30 * 60_000 - 96 * H).toISOString());
+
+  // once it has started, the window also keeps the --days before it (the fixed training candles)
+  const from = Date.UTC(2026, 0, 8);
+  const f = await measure({ source, days: 1, step: 60, forwardFrom: from });
+  assert.equal(f.candles, 72); // 24 before the date + 48 since
+  assert.equal(f.period.from, new Date(from - 24 * H).toISOString());
+  assert.equal(f.forwardFrom, new Date(from).toISOString());
+  assert.equal(f.scoreboard.ties, 0); // no candle of the smooth stub closes exactly at its open
+  assert.equal(f.scoreboard.forward.candles, 48);
+  assert.deepEqual(Object.keys(f.sections.vwap.forward), ['15m', '30m', '45m']);
+  // switched off: only the last --days
+  const off = await measure({ source, days: 1, step: 60, forwardFrom: null });
+  assert.equal(off.candles, 24);
+  assert.equal(off.scoreboard.forward, null);
 });
