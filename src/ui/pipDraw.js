@@ -28,6 +28,7 @@ export const COLORS = {
   text: '#eef1f7', muted: '#aab2c3', bg: '#05070b', panel: '#0f141d', line: '#263042', ink: '#05070b',
 };
 const toneColor = (tone) => COLORS[tone] ?? COLORS.text;
+const velColor = (tone) => (tone === 'bull' || tone === 'bear' ? COLORS[tone] : COLORS.muted);
 
 /**
  * Assumed corner radius of a phone's floating window, in CSS px. Measured on an OPPO A6
@@ -272,7 +273,9 @@ function cell(c, f, r, u) {
     // A cell with width to spare (the rows of a portrait window) draws them up to 25 % larger.
     const g = Math.min(1.25, Math.max(1, tw / (1.6 * u)));
     const timerW = text(c, f.timer, x + w - ip, top, 0.16 * g * u, { weight: 800, color: COLORS.text, align: 'right', maxW: tw * 0.45 });
-    text(c, f.bias, tx, top, Math.min(0.19 * g, 0.22) * u, { weight: 900, color: toneColor(f.tone), maxW: tw - timerW - 0.06 * u });
+    const room = tw - timerW - 0.06 * u;
+    const bw = text(c, f.bias, tx, top, Math.min(0.19 * g, 0.22) * u, { weight: 900, color: toneColor(f.tone), maxW: room });
+    velAfter(c, f, tx + bw, top, room - bw, 0.13 * g * u, u);
     text(c, agree, tx, y0 + 0.4 * v, 0.14 * g * u, { weight: 700, color: COLORS.muted, maxW: tw });
     text(c, changeText, tx, y0 + 0.615 * v, 0.15 * g * u, { weight: 800, color: changeColor, maxW: tw });
     closeBar(c, f, tx, y0 + 0.84 * v, tw, u, { size: 0.14 * g, bar: 0.075 * g });
@@ -283,9 +286,11 @@ function cell(c, f, r, u) {
   const timerW = text(c, f.timer, x + w - ip, top, 0.23 * u, { weight: 800, color: COLORS.text, align: 'right', maxW: tw * 0.3 });
   const flagSize = 0.15 * u;
   const flagW = f.flag ? Math.min(measure(c, f.flag.text, flagSize, 900) + 0.8 * flagSize, tw * 0.3) : 0;
-  const biasW = text(c, f.bias, tx, top, 0.25 * u,
-    { weight: 900, color: toneColor(f.tone), maxW: tw - timerW - flagW - (f.flag ? 0.24 : 0.12) * u });
+  const biasRoom = tw - timerW - flagW - (f.flag ? 0.24 : 0.12) * u;
+  const biasW = text(c, f.bias, tx, top, 0.25 * u, { weight: 900, color: toneColor(f.tone), maxW: biasRoom });
   if (f.flag) pill(c, f.flag, tx + biasW + 0.1 * u, top, flagSize, flagW, 'left');
+  const flagEnd = tx + biasW + (f.flag ? 0.1 * u + flagW : 0);
+  velAfter(c, f, flagEnd, top, tx + tw - timerW - 0.12 * u - flagEnd, 0.17 * u, u);
   // line 2: agreement ........ change from the open (both shrink together if they would meet)
   const line2 = y0 + 0.505 * v, gap = 0.12 * u;
   const aw = measure(c, agree, 0.2 * u, 700), cw = measure(c, changeText, 0.21 * u, 800);
@@ -294,6 +299,18 @@ function cell(c, f, r, u) {
   text(c, changeText, tx + tw, line2, 0.21 * u, { weight: 800, color: changeColor, align: 'right', maxW: cw * k });
   // line 3: Close Estimate across the width
   closeBar(c, f, tx, y0 + 0.82 * v, tw, u, { size: 0.19, bar: 0.1, share: 0.25 });
+}
+
+/**
+ * The speed arrow ("▼-20") after the bias, only where it fits: the bias and the timer keep
+ * their size, the arrow may shrink to 70% and is left out below that.
+ */
+function velAfter(c, f, x, y, room, size, u) {
+  if (!f.vel?.text) return;
+  const gap = 0.05 * u;
+  const w = measure(c, f.vel.text, size, 800);
+  if (room - gap < w * 0.7) return;
+  text(c, f.vel.text, x + gap, y, size, { weight: 800, color: velColor(f.vel.tone), maxW: room - gap });
 }
 
 /** A small speaker: waves when the alert sound can play, a cross when it cannot. */

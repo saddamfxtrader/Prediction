@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { SECTIONS, barRatio } from '../src/ui/cards.js';
 import { ICON_NAMES } from '../src/ui/icons.js';
 import { CandleSession } from '../src/session/candleSession.js';
+import { SECTION_ORDER } from '../src/engine/sectionBias.js';
+import { CONFIG } from '../src/config.js';
 
 const ORDER = {
   price: 'Time Above,Time Below/Max Up Move,Max Down Move/Up Speed,Down Speed/Up Travel,Down Travel/Up Acceleration,Down Acceleration/From Low,From High/Avg Up Swing,Avg Down Swing/Open Crosses,Range/Time At Open',
@@ -26,9 +28,14 @@ const find = (label) => {
 const ratio = (label, snapshot) => barRatio(...find(label), snapshot);
 
 test('171 cards in the required order and pairing', () => {
-  // dashboard order = Master Meter weight order (heaviest first)
-  assert.deepEqual(SECTIONS.map((s) => s.id), ['vwap', 'flow', 'structure', 'volume', 'price', 'levels', 'wick', 'pressure', 'momentum', 'liquidity']);
-  assert.deepEqual(SECTIONS.map((s) => s.rows.flat().length), [24, 20, 22, 14, 17, 10, 16, 12, 16, 20]);
+  // dashboard order = H1 Master Meter weight order (heaviest first); the weights are
+  // measured (tools/apply-weights.mjs), so the order is checked, not hard-coded
+  assert.deepEqual(SECTIONS.map((s) => s.id), SECTION_ORDER);
+  assert.deepEqual([...SECTION_ORDER].sort(), ['flow', 'levels', 'liquidity', 'momentum', 'pressure', 'price', 'structure', 'volume', 'vwap', 'wick'].sort());
+  const w = SECTION_ORDER.map((id) => CONFIG.meter.weights[id]);
+  for (let i = 1; i < w.length; i++) assert.ok(w[i] <= w[i - 1], 'heaviest first');
+  const count = Object.fromEntries(SECTIONS.map((s) => [s.id, s.rows.flat().length]));
+  assert.deepEqual(count, { vwap: 24, flow: 20, structure: 22, volume: 14, price: 17, levels: 10, wick: 16, pressure: 12, momentum: 16, liquidity: 20 });
   assert.equal(all.length, 171);
   // pairs keep the bull side on the left, so every directional pair is [bull, bear]
   for (const s of SECTIONS.filter((x) => ['flow', 'liquidity', 'structure', 'vwap'].includes(x.id))) for (const row of s.rows) {

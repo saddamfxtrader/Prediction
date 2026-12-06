@@ -2,7 +2,9 @@ import { icon } from './icons.js';
 import { masterBias } from '../engine/masterBias.js';
 import { timeframe } from '../config.js';
 import { SECTIONS } from './cards.js';
-import { pct, signed, NA } from './format.js';
+import { pct, signed, NA, velocityText, velocityTone, VELOCITY_FLAT } from './format.js';
+
+export { velocityText, VELOCITY_FLAT };
 
 /*
  * Market Master Meter: full panel at the top, plus a compact line under the live
@@ -32,17 +34,6 @@ const toneOf = (x, d = 0) => {
 };
 const SIDE_TONE = { Bullish: 'bull', Bearish: 'bear', Balanced: 'warn' };
 
-/** Below this change (score points) the speed arrow shows flat. Display choice. */
-export const VELOCITY_FLAT = 1;
-/** "▲+8", "▼−6" or "►0": the score's change over the last short window; '' without one. */
-export function velocityText(v) {
-  if (!v || !finite(v.delta)) return '';
-  const r = Math.round(v.delta);
-  if (Math.abs(v.delta) < VELOCITY_FLAT || r === 0) return '►0';
-  return `${r > 0 ? '▲' : '▼'}${sgn(r)}`;
-}
-const velocityTone = (v) => (!v || !finite(v.delta) ? 'na'
-  : Math.abs(v.delta) < VELOCITY_FLAT ? 'flat' : v.delta > 0 ? 'bull' : 'bear');
 
 // ---------- gauge geometry: score -100 (left) … 0 (top) … +100 (right) ----------
 const CX = 100, CY = 100, R = 78;
