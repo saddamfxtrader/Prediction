@@ -80,7 +80,17 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডে�
 ### স্কোর কীভাবে তৈরি হয়
 1. প্রতিটি factor আগে 0–1 Bull শেয়ারে রূপান্তরিত হয়, তাই $, %, σ ও সংখ্যা কখনো যোগ বা গড় হয় না।
 2. সেকশনের শেয়ার = তার factor-গুলোর সমান-ওজন গড় (`sectionBias(id, s, { meter: true })`)।
-3. **Score = Σ w × (2 × শেয়ার − 1) × 100 ÷ Σ w**, শুধু যে সেকশনগুলোর ডেটা আছে তাদের ওপর। প্রতিটি সেকশনের "points" যোগ করলে ঠিক Score হয়।
+3. **Score = Σ w × c × (2 × শেয়ার − 1) × 100 ÷ Σ w**, যেখানে Σ w = **দশটি সেকশনেরই** মোট ওজন। প্রতিটি সেকশনের "points" যোগ করলে ঠিক Score হয়।
+   - ডেটা না থাকা সেকশন সমান (Even) ধরা হয়: তার ওজন অন্যদের মধ্যে ভাগ হয় না, তাই কোনো সেকশন চালু/বন্ধ হলে কাঁটা লাফ দেয় না।
+   - c = সেকশনের ভরসা (`sectionConfidence`)। Liquidity ছাড়া সবার ১; Liquidity-র c = বুক coverage ÷ ৫০% (সর্বোচ্চ ১), অর্থাৎ ৫০%-এ এক লাফে চালু না হয়ে ধীরে ধীরে পুরো ওজন পায়। সেকশনের হেডার আগের মতো ৫০% gate মানে।
+
+### স্থিরতা, দেরি ছাড়া (`src/engine/sectionBias.js`)
+কাঁটায় কোনো EMA বা সময়ভিত্তিক smoothing নেই; শুধু যে নড়াচড়া বাজার থেকে আসে না তা কমানো হয়েছে:
+- **ছোট নমুনার prior (`AMOUNT_PRIOR`, `RATE_PRIOR`):** `versus()`-এর প্রতিটি দিকে একটি ছোট কাল্পনিক পরিমাণ যোগ হয়, এক short window (H1-এ ৩০s, M15-এ ১৫s) সমান প্রমাণ (`s.scales`, `amountScales()`): সেকেন্ড, $ (open × sigma1s × √short), ₿ (median minute volume)। ফলে ৩ সেকেন্ড বা কয়েক ডলারের প্রমাণে শেয়ার ১০০/০ হয় না; প্রমাণ জমলে prior নিজেই মিলিয়ে যায় (`EVENT_PRIOR`-এর একই ধারণা)। হার ও গড় ($/min, $/₿, Avg Swing) আগে ঘোরে এবং তাদের prior মিলায় না, তাই তাদের prior ছোট (`RATE_PRIOR` = 0.25)। Near Depth আর Buying vs Ask-এ prior নেই।
+- **নরম dead-zone (`softShare`, `SOFT_ZONE`):** Momentum, Top-of-Book Lean আর VWAP Distance প্রতি সেকেন্ডে বদলায়; শূন্যের কাছে (পূর্ণ মানের ১০%) তাদের ঝিকিমিকি শেয়ার প্রায় নড়ায় না, আর ±পূর্ণ মান আগের মতোই পুরো এক দিক।
+- **গতির তীর:** গোলের সংখ্যার পাশে (আর compact মিটারে) Score-এর গত short window-এর পরিবর্তন, যেমন `▼-20`। কাঁটা এখনো এক দিকে থাকলেও তীর আগে মোড় দেখায় (`scoreVelocity`, `CandleSession.netTrail`, প্রতি সেকেন্ডে একটি বিন্দু)।
+
+একটি synthetic H1 ক্যান্ডেলে (৬টি ভিন্ন seed) ৩ পয়েন্টের বেশি এক-সেকেন্ডের লাফ ৬৯–৭৭% কমেছে; মোড়ের পর শূন্য পার হওয়া আগের সমান বা আগে (সর্বোচ্চ +৩s), −15 পর্যন্ত পৌঁছাতে ০–৪০s বেশি। বাস্তব ক্যান্ডেলে মাপতে `tools/measure-sections.mjs` চালান।
 
 ### H1-এর ওজন (প্রাথমিক, `TIMEFRAMES.H1.meter.weights` = `CONFIG.meter.weights`)
 অন্য তিনটি টাইমফ্রেমের ওজন ও কারণ উপরের "টাইমফ্রেম" অংশে।
@@ -96,7 +106,7 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডে�
 | 7 | Wick | 7 | মাঝারি-দ্রুত | প্রতিটি নতুন high/low-এ বদলায় |
 | 8 | Market Pressure | 7 | দ্রুত | ৫ মিনিটের rolling হিসাব |
 | 9 | Momentum & Volatility | 7 | দ্রুত | ৩০s / ১m / ৫m blend |
-| 10 | Order Book Liquidity | 4 | সবচেয়ে দ্রুত | তাৎক্ষণিক বুক; coverage < ৫০% হলে ০ |
+| 10 | Order Book Liquidity | 4 | সবচেয়ে দ্রুত | তাৎক্ষণিক বুক; ওজন coverage-এর সাথে বাড়ে (৫০%-এ পুরো) |
 
 **এই সংখ্যাগুলো পরিমাপ নয়, কোডের গঠন দেখে দেওয়া।** "ধীর = বেশি ওজন" একা যথেষ্ট নয়: ধীর সেকশন reversal-এ দেরিতে বদলায়, আর স্থির হলেই তথ্যবহুল হয় না। তাই চূড়ান্ত ওজন = **Skill × Persistence × Uniqueness**, যা `tools/measure-sections.mjs` মাপে (নিচে দেখুন)। ড্যাশবোর্ডে সেকশনের ক্রম H1-এর ওজনের ক্রম (`SECTION_ORDER`), তাই H1-এর ওজন বদলালে ক্রমও বদলায়; চারটি ড্যাশবোর্ডের বিন্যাস একই থাকে।
 
@@ -253,7 +263,7 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডে�
 
 ### ৮. Order Book Liquidity (`src/analyzers/liquidity.js`, ২০টি কার্ড)
 প্রশ্ন: দামের কাছে কে বেশি অপেক্ষমাণ তারল্য রাখছে, আর তা সরানো বা যোগ হচ্ছে কি না?
-**ডেটা উৎস:** বর্তমানের `depth20@1000ms` stream (নতুন endpoint নেই)। আগে শুধু top-20 যোগফল রাখা হতো; এখন `parseDepth()` প্রতিটি level পড়ে। অতীতের order book REST থেকে পুনর্গঠন করা যায় না, তাই হিসাবে থাকে শুধু সেই সেকেন্ডগুলো যখন পেজ খোলা ছিল (২৪ ঘণ্টার cache থেকে আগের visit-এর বুকও ফেরত আসে)। **Book Coverage** কার্ড দেখায় কত সেকেন্ড ও ক্যান্ডেলের কত %। Coverage ৫০%-এর কম হলে কার্ডে মান দেখা যায় কিন্তু সেকশনটি Bull/Bear Total ও Master Meter-এ বাদ যায় (`MIN_BOOK_COVERAGE`, `sectionBias.js`)। বুক না থাকলে পুরো সেকশন `N/A`।
+**ডেটা উৎস:** বর্তমানের `depth20@1000ms` stream (নতুন endpoint নেই)। আগে শুধু top-20 যোগফল রাখা হতো; এখন `parseDepth()` প্রতিটি level পড়ে। অতীতের order book REST থেকে পুনর্গঠন করা যায় না, তাই হিসাবে থাকে শুধু সেই সেকেন্ডগুলো যখন পেজ খোলা ছিল (২৪ ঘণ্টার cache থেকে আগের visit-এর বুকও ফেরত আসে)। **Book Coverage** কার্ড দেখায় কত সেকেন্ড ও ক্যান্ডেলের কত %। Coverage ৫০%-এর কম হলে কার্ডে মান দেখা যায় কিন্তু সেকশনটি Bull/Bear Total-এ বাদ যায় (`MIN_BOOK_COVERAGE`, `sectionBias.js`); Master Meter-এ তার ওজন coverage-এর অনুপাতে (`sectionConfidence`), ৫০%-এ পুরো। বুক না থাকলে পুরো সেকশন `N/A`।
 
 | কার্ড | সূত্র | উৎস | Bull / Bear অর্থ | | বর্তমান কার্ড থেকে পার্থক্য |
 |---|---|---|---|---|---|
@@ -359,7 +369,8 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
 - চারটি টাইমফ্রেম (`timeframes.test.js`): config-এর সামঞ্জস্য (ওজন মোট ১০০, window ক্রম, checkpoint ক্যান্ডেলের ভেতরে, calibration bar ক্যান্ডেলকে ঠিক ভাগ করে, H1-এর মান অপরিবর্তিত), একটি WebSocket-এ সব stream, শেয়ার করা feed ট্রেড ও বুক সবাইকে আর kline শুধু নিজের টাইমফ্রেমকে দেয়, প্রতিটি টাইমফ্রেমের পুরো ক্যান্ডেল replay (checkpoint, coverage, নিজের ওজন, পরিষ্কার লেখা), প্রতিটির নিজের Close Estimate ক্যালিব্রেশন ও backtest, **চারটি history ও calibration cache আলাদা থাকে** (আলাদা key, আলাদা সীমা, একটির Clear অন্যগুলো ছোঁয় না, অন্য টাইমফ্রেমের রেকর্ড উপেক্ষা), M15 backfill শুধু নিজের history-তে লেখে, আর `measure()` M15-এ চলে।
 - ডেটা না থাকলে `N/A`, দিক সঠিক কি না, গেজের সীমা, section lean-এর dead-zone।
 - ওজনের মোট ১০০, ক্রম = ড্যাশবোর্ডের ক্রম, প্রতিটি factor একবার, shrinkage।
-- উল্টো ক্যান্ডেলে হুবহু উল্টো স্কোর, N/A হলে renormalization, coverage ও বুক gate, hysteresis, দিক বদলের সতর্কতা।
+- উল্টো ক্যান্ডেলে উল্টো স্কোর, N/A সেকশন Even (ওজন ভাগ হয় না), coverage ও বুক ramp, hysteresis, দিক বদলের সতর্কতা।
+- `tests/meterStability.test.js`: prior ও তার স্কেল, নরম dead-zone, Liquidity ramp-এ লাফ নেই, গতির তীর।
 - History-তে consensus ও strength দুটোই থাকে।
 - পরিমাপের পরিসংখ্যান (flip rate, persistence, noise, Spearman, logistic skill, ওজনের প্রস্তাব) আর কৃত্রিম exchange দিয়ে পুরো `measure()`।
 - `sw.js`-এর SHELL-এ `src/`-এর প্রতিটি ফাইল আছে কি না।

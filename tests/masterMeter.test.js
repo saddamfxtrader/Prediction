@@ -28,7 +28,7 @@ class Node {
 }
 globalThis.document = { createElement: (tag) => new Node(tag) };
 
-const { MasterMeter, agreeText } = await import('../src/ui/masterMeter.js');
+const { MasterMeter, agreeText, velocityText } = await import('../src/ui/masterMeter.js');
 const { masterBias } = await import('../src/engine/masterBias.js');
 const { CandleSession } = await import('../src/session/candleSession.js');
 const { CONFIG } = await import('../src/config.js');
@@ -99,4 +99,13 @@ test('each timeframe meter shows its own weights, links and verdict', async () =
     for (const t of [...texts(full), ...texts(compact)]) assert.doesNotMatch(t, BAD, t);
     assert.equal(masterBias(null, null, id).verdict.lead, `${TIMEFRAMES[id].label} `);
   }
+});
+
+test('speed arrow text: up, down, flat, none', () => {
+  assert.equal(velocityText(null), '');
+  assert.equal(velocityText({ delta: null, windowSec: 30 }), '');
+  assert.equal(velocityText({ delta: 8.4, windowSec: 30 }), '▲+8');
+  assert.equal(velocityText({ delta: -6.2, windowSec: 30 }), '▼-6');
+  assert.equal(velocityText({ delta: 0.6, windowSec: 30 }), '►0');
+  assert.equal(velocityText({ delta: -0.4, windowSec: 30 }), '►0');
 });
