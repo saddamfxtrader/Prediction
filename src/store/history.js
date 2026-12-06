@@ -57,7 +57,10 @@ export class HistoryStore {
   /**
    * How the saved mid-candle calls compared with the real close.
    * calls/hits: the old Candle Strength side; meter: the Master Meter (consensus) side,
-   * counted only for candles saved after the meter existed.
+   * counted only for candles saved after the meter existed; rule: on the SAME candles as
+   * meter, the simple rule "price above the open = Green" (the side of z at the checkpoint).
+   * On a random market that rule is already right about 2/3, 3/4 and 5/6 of the time at
+   * 25/50/75% of the candle, so the meter is only better if it beats rule, not 50%.
    */
   stats() {
     const call = (side, result) => (side === 'Bullish' || side === 'Bearish'
@@ -65,19 +68,24 @@ export class HistoryStore {
     return this.tf.checkpoints.map((min) => {
       let n = 0, hits = 0, brier = 0, bn = 0;
       const meter = { calls: 0, hits: 0 };
+      const rule = { calls: 0, hits: 0 };
       for (const r of this.records) {
         const cp = r.checkpoints?.[min];
         if (!cp) continue;
         const old = call(cp.side, r.result);
         if (old != null) { n++; hits += old; }
         const now = call(cp.consensus?.side, r.result);
-        if (now != null) { meter.calls++; meter.hits += now; }
+        if (now != null) {
+          meter.calls++; meter.hits += now;
+          const price = Number.isFinite(cp.z) && cp.z !== 0 ? call(cp.z > 0 ? 'Bullish' : 'Bearish', r.result) : null;
+          if (price != null) { rule.calls++; rule.hits += price; }
+        }
         if (cp.probability?.ok) {
           brier += (cp.probability.bull - (r.result === 'Green' ? 1 : 0)) ** 2;
           bn++;
         }
       }
-      return { minute: min, calls: n, hits, meter, brier: bn ? brier / bn : null, brierN: bn };
+      return { minute: min, calls: n, hits, meter, rule, brier: bn ? brier / bn : null, brierN: bn };
     });
   }
 

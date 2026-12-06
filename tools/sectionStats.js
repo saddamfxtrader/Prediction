@@ -300,3 +300,22 @@ export function verdictOf(sk) {
   if (sk.hi < 0) return 'hurts';
   return 'unproven';
 }
+
+/**
+ * The forward test: models fitted ONLY on the candles before a fixed date (train) predict
+ * the candles after it (test), which nobody had seen when the date was set. Same measure as
+ * walkForwardSkill (log-loss gain of adding x to z, 95% interval), but the direction (coef)
+ * is the one learned before the date, so a later reversal shows as 'reversed' or 'hurts'.
+ * null when there are fewer than minTest new candles (or too few to fit on).
+ */
+export function forwardSkill(train, test, { minTrain = 50, minTest = 30, reps, seed } = {}) {
+  const ok = (r) => finite(r.z) && finite(r.x) && (r.y === 0 || r.y === 1);
+  const fit = train.filter(ok), use = test.filter(ok);
+  if (fit.length < minTrain || use.length < minTest) return null;
+  const y = fit.map((r) => r.y);
+  const w0 = fitLogistic(fit.map((r) => [r.z]), y);
+  const w1 = fitLogistic(fit.map((r) => [r.z, r.x]), y);
+  if (!w0 || !w1) return null;
+  const ci = blockBootstrapCI(use.map((r) => lossOf(w0, [r.z], r.y) - lossOf(w1, [r.z, r.x], r.y)), { reps, seed });
+  return ci && { gain: ci.mean, lo: ci.lo, hi: ci.hi, n: ci.n, coef: w1[2] };
+}

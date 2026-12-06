@@ -5,6 +5,7 @@
  * set from data instead of from how the code looks.
  *
  *   node tools/measure-sections.mjs [--tf H1] [--days 30] [--step 10] [--out tools/measure-report.json] [--cache .measure-cache]
+ *                                   [--forward-from 2026-12-07T00:00:00Z | off]
  *
  *   --tf  H8 | H4 | H1 | M15 (default H1). Run it once per timeframe:
  *           node tools/measure-sections.mjs --tf H8 --days 60 --step 60
@@ -27,7 +28,17 @@
  * and a suggested weight = max(0, skill) × persistence × (1 − overlap with higher-ranked sections).
  * Also, for each section, the walk-forward skill with its 95% interval and the direction it
  * points (walkForward), and the scoreboard (tools/scoreboard.js): the meter and the old
- * strength score against the simple rule "price above the open = green" at every checkpoint.
+ * strength score against the simple rule "price above the open = Up" at every checkpoint.
+ *
+ * The outcome follows the Binance Up/Down rule: close above the open = Up (1), below = Down
+ * (0), exactly equal = a tie (null, left out). (The page's own Green / Red / Neutral result,
+ * with its small Neutral band, is still in each candle's `result`.)
+ *
+ * Forward test (--forward-from, default FORWARD.from in tools/scoreboard.js): once that date
+ * has passed, the window also keeps the --days before it, so the models of the forward test
+ * are always fitted on the same earlier candles and tested on every candle since the date
+ * (per section in `forward`, and in the scoreboard). The window therefore grows by one week
+ * every week; --forward-from off measures only the last --days.
  *
  * Order Book Liquidity cannot be measured here: past order books are not available from
  * REST. It keeps its current weight. Nothing in the app changes: copy the suggestion into
@@ -44,9 +55,9 @@ import { CandleSession } from '../src/session/candleSession.js';
 import { buildContext } from '../src/session/context.js';
 import { SECTION_ORDER } from '../src/engine/sectionBias.js';
 import {
-  flipRate, persistenceCounts, noiseSums, noiseRatio, spearman, incrementalSkill, suggestWeights, walkForwardSkill,
+  flipRate, persistenceCounts, noiseSums, noiseRatio, spearman, incrementalSkill, suggestWeights, walkForwardSkill, forwardSkill,
 } from './sectionStats.js';
-import { scoreboard } from './scoreboard.js';
+import { scoreboard, outcomeOf, FORWARD } from './scoreboard.js';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -57,6 +68,7 @@ const DAYS = Number(arg('days', 30));
 const STEP = Number(arg('step', 10));
 const OUT = arg('out', TF === 'H1' ? 'tools/measure-report.json' : `tools/measure-report-${TF.toLowerCase()}.json`);
 const CACHE = arg('cache', '.measure-cache');
+const FORWARD_FROM = String(arg('forward-from', FORWARD.from));
 const INTERVAL_MS = { '1m': 60_000, '3m': 180_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000 };
 
 /** Time spans of one timeframe, in seconds (H1: buckets 1-10/10-20/20-40/40-60 min, lags 600 and 60, checkpoints 900/1800/2700). */
@@ -87,7 +99,7 @@ async function secondsOf(source, openTime, cacheDir, tf) {
   return bars;
 }
 
-/** One candle: samples every STEP seconds, plus the outcome. */
+/** One candle: samples every STEP seconds, plus the outcome (y: Binance Up/Down rule, null for a tie). */
 function measureHour(openTime, official, context, bars, STEP, tf) {
   const session = new CandleSession(openTime, official.o, context, () => null, tf);
   const samples = [];
@@ -106,15 +118,18 @@ function measureHour(openTime, official, context, bars, STEP, tf) {
     }
   }
   const result = session.finalize(official).result;
-  return { openTime, result, y: result === 'Green' ? 1 : result === 'Red' ? 0 : null, samples };
+  return { openTime, result, y: outcomeOf(official.o, official.c), samples };
 }
 
 /**
  * Runs the whole measurement for one timeframe and returns the report object.
  * source: { serverTime, klineRange } (src/data/rest.js, or a stub in tests).
  * tf: 'H8' | 'H4' | 'H1' | 'M15' (default H1).
+ * forwardFrom: ms where the forward test starts (default FORWARD.from; null = no forward test).
  */
-export async function measure({ source = api, days = 30, step = 10, cacheDir = null, tf: tfIn = 'H1' } = {}) {
+export async function measure({
+  source = api, days = 30, step = 10, cacheDir = null, tf: tfIn = 'H1', forwardFrom = Date.parse(FORWARD.from),
+} = {}) {
   const tf = timeframe(tfIn);
   const cal = tf.calibration;
   const { buckets: BUCKETS, checkpoints: CHECKPOINTS, persistLag, noiseLag } = spans(tf);
@@ -122,8 +137,11 @@ export async function measure({ source = api, days = 30, step = 10, cacheDir = n
   const now = await source.serverTime();
   const last = Math.floor(now / tf.ms) * tf.ms - tf.ms; // newest finished candle
   const count = Math.max(1, Math.round((DAYS * 86_400_000) / tf.ms));
-  const first = last - (count - 1) * tf.ms;
-  log(`Measuring ${count} ${tf.label} candles, ${new Date(first).toISOString()} … ${new Date(last + tf.ms).toISOString()}`);
+  const forward = Number.isFinite(forwardFrom) ? forwardFrom : null;
+  // after the forward test has started, also keep the --days before it (the fixed training candles)
+  const started = forward != null && forward <= last;
+  const first = Math.min(last - (count - 1) * tf.ms, started ? Math.floor(forward / tf.ms) * tf.ms - count * tf.ms : Infinity);
+  log(`Measuring ${(last - first) / tf.ms + 1} ${tf.label} candles, ${new Date(first).toISOString()} … ${new Date(last + tf.ms).toISOString()}`);
 
   const rangeMs = INTERVAL_MS[tf.rangeInterval];
   const [candleBars, minutes, blocks, ranges] = await Promise.all([
@@ -144,14 +162,22 @@ export async function measure({ source = api, days = 30, step = 10, cacheDir = n
     candles.push(measureHour(t, official, context, bars, STEP, tf));
     if (candles.length % 24 === 0) log(`… ${candles.length} candles`);
   }
-  log(`${candles.length} candles measured (${candles.filter((c) => c.y == null).length} Neutral, left out of skill)`);
+  const ties = candles.filter((c) => c.y == null).length;
+  const later = forward == null ? 0 : candles.filter((c) => c.openTime >= forward).length;
+  log(`${candles.length} candles measured (${ties} closed exactly at the open, left out of skill`
+    + `${forward == null ? '' : `; ${later} in the forward test since ${new Date(forward).toISOString()}`})`);
 
   const ids = SECTION_ORDER;
   const stepsPer = (sec) => Math.max(1, Math.round(sec / STEP));
-  const report = { timeframe: tf.id, days: DAYS, stepSec: STEP, candles: candles.length, generated: new Date().toISOString(), sections: {} };
+  const report = {
+    timeframe: tf.id, days: DAYS, stepSec: STEP, candles: candles.length, generated: new Date().toISOString(),
+    period: candles.length ? { from: new Date(candles[0].openTime).toISOString(), to: new Date(candles.at(-1).openTime + tf.ms).toISOString() } : null,
+    forwardFrom: forward == null ? null : new Date(forward).toISOString(),
+    sections: {},
+  };
 
   for (const id of ids) {
-    const r = { buckets: {}, skill: {}, walkForward: {} };
+    const r = { buckets: {}, skill: {}, walkForward: {}, forward: {} };
     for (const [a, b] of BUCKETS) {
       let flips = 0, nf = 0;
       const pc = { same: 0, total: 0 };
@@ -182,11 +208,13 @@ export async function measure({ source = api, days = 30, step = 10, cacheDir = n
     for (const cp of CHECKPOINTS) {
       const rows = candles.map((c) => {
         const x = c.samples.find((s) => s.t >= cp);
-        return x ? { z: x.z, x: x.bull[id] == null ? null : (x.bull[id] - 50) / 50, y: c.y } : null;
+        return x ? { z: x.z, x: x.bull[id] == null ? null : (x.bull[id] - 50) / 50, y: c.y, openTime: c.openTime } : null;
       }).filter(Boolean);
       const sk = incrementalSkill(rows);
       r.skill[`${cp / 60}m`] = sk;
       r.walkForward[`${cp / 60}m`] = walkForwardSkill(rows);
+      r.forward[`${cp / 60}m`] = forward == null ? null
+        : forwardSkill(rows.filter((x) => x.openTime < forward), rows.filter((x) => x.openTime >= forward));
       if (sk) { gain += sk.gain; ng++; }
     }
     r.gain = ng ? gain / ng : null;
@@ -212,7 +240,7 @@ export async function measure({ source = api, days = 30, step = 10, cacheDir = n
   report.correlation = corr;
 
   // the honest scoreboard: the meter against the simple rule, with 95% intervals
-  report.scoreboard = scoreboard(candles, CHECKPOINTS, tf.sec);
+  report.scoreboard = scoreboard(candles, CHECKPOINTS, tf.sec, { forwardFrom: forward });
 
   const stats = Object.fromEntries(ids.map((id) => [id, { gain: report.sections[id].gain, persistence: report.sections[id].persistence }]));
   report.suggestedWeights = suggestWeights(stats, corr, { fixed: { liquidity: tf.meter.weights.liquidity } });
@@ -223,7 +251,9 @@ export async function measure({ source = api, days = 30, step = 10, cacheDir = n
 async function main() {
   if (!TIMEFRAMES[TF]) throw new Error(`--tf must be one of ${Object.keys(TIMEFRAMES).join(', ')}`);
   const tf = TIMEFRAMES[TF];
-  const report = await measure({ days: DAYS, step: STEP, cacheDir: CACHE, tf });
+  const forwardFrom = FORWARD_FROM === 'off' ? null : Date.parse(FORWARD_FROM);
+  if (Number.isNaN(forwardFrom)) throw new Error('--forward-from must be an ISO date (2026-12-07T00:00:00Z) or off');
+  const report = await measure({ days: DAYS, step: STEP, cacheDir: CACHE, tf, forwardFrom });
   await writeFile(OUT, JSON.stringify(report, null, 2));
   const ids = SECTION_ORDER, corr = report.correlation;
 
@@ -236,12 +266,20 @@ async function main() {
   for (const [k, v] of Object.entries(report.compare)) {
     console.log(`${k.padEnd(9)} skill gain over z: ${Object.entries(v).map(([m, x]) => `${m} ${f(x?.gain, 4)}`).join('  ')}`);
   }
-  console.log('\nScoreboard (meter vs the simple rule "price above open = green", same candles, 95% interval):');
+  console.log('\nScoreboard (meter vs the simple rule "price above open = Up", same candles, 95% interval):');
   const p = (x) => (x == null ? '  —  ' : `${(x * 100).toFixed(1)}%`.padStart(6));
   for (const c of report.scoreboard.checkpoints) {
     const m = c.meter, d = m.paired.diff;
     console.log(`${`${c.minute}m`.padEnd(6)} meter ${p(m.paired.score)}  rule ${p(m.paired.rule)}  diff ${d ? `${(d.mean * 100).toFixed(1)} [${(d.lo * 100).toFixed(1)}, ${(d.hi * 100).toFixed(1)}]` : '—'}  `
       + `disagree ${m.disagree.n}× meter right ${p(m.disagree.rate)}  info ${f(m.info?.gain, 4)} [${f(m.info?.lo, 4)}, ${f(m.info?.hi, 4)}]  ${m.verdict ?? '—'}`);
+  }
+  const fw = report.scoreboard.forward;
+  if (fw) {
+    console.log(`\nForward test since ${fw.from}: ${fw.candles} candles (models fitted only on the candles before)`);
+    for (const c of report.scoreboard.checkpoints) {
+      const m = c.forward;
+      console.log(`${`${c.minute}m`.padEnd(6)} meter ${p(m.paired.score)}  rule ${p(m.paired.rule)}  info ${f(m.info?.gain, 4)} [${f(m.info?.lo, 4)}, ${f(m.info?.hi, 4)}]  ${m.verdict ?? '—'}`);
+    }
   }
   console.log(`\nFull report: ${OUT}. Liquidity is not measurable from REST and keeps its weight.`);
   console.log(`Readable page: node tools/scoreboard-summary.mjs ${OUT} --out scoreboard.md`);

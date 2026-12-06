@@ -209,3 +209,23 @@ test('history saves the meter (consensus) beside the old strength and counts bot
   assert.deepEqual(m30.meter, { calls: 1, hits: 1 });
   assert.deepEqual(m45.meter, { calls: 1, hits: 1 });
 });
+
+test('history: the meter is compared with "price vs open" on the same candles', () => {
+  const storage = new Map();
+  const store = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) };
+  const h = new HistoryStore(store);
+  const rec = (openTime, result, cps) => ({
+    openTime, result, ohlc: { o: 1, h: 1, l: 1, c: 1 }, strength: {}, wick: {}, volume: {}, behavior: {}, events: [], checkpoints: cps,
+  });
+  const cp = (side, z) => ({ side: 'Balanced', consensus: { side }, z });
+  h.save(rec(1, 'Green', { 15: cp('Bullish', 0.8) }));   // meter right, price right
+  h.save(rec(2, 'Green', { 15: cp('Bearish', 0.4) }));   // meter wrong, price right
+  h.save(rec(3, 'Red', { 15: cp('Bullish', -0.3) }));    // meter wrong, price right
+  h.save(rec(4, 'Red', { 15: cp('Bearish', 0.2) }));     // meter right, price wrong
+  h.save(rec(5, 'Neutral', { 15: cp('Bullish', 1) }));   // Neutral close: a miss for both
+  h.save(rec(6, 'Green', { 15: cp('Balanced', 1) }));    // no meter call: not counted
+  h.save(rec(7, 'Red', { 15: { side: 'Bearish', consensus: { side: 'Bearish' } } })); // older record without z: meter only
+  const [m15] = h.stats();
+  assert.deepEqual(m15.meter, { calls: 6, hits: 3 });
+  assert.deepEqual(m15.rule, { calls: 5, hits: 3 });
+});
