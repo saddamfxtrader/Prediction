@@ -64,8 +64,9 @@ test('meter builds and paints N/A, then real values, without bad text', () => {
   const dots = c.filter((n) => n.className === 'mm-dot');
   assert.equal(dots.length, 10);
   assert.ok(dots.filter((n) => n.dataset.tone === 'bull').length >= 6);
-  assert.match(dots[0].title, new RegExp(`^VWAP & Value Area \\(weight ${CONFIG.meter.weights.vwap}%\\)`));
-  assert.equal(dots[9].dataset.tone, 'na'); // no live book in this replay
+  const order = Object.keys(CONFIG.meter.weights); // dashboard order
+  assert.match(dots[order.indexOf('vwap')].title, new RegExp(`^VWAP & Value Area \\(weight ${CONFIG.meter.weights.vwap}%\\)`));
+  assert.equal(dots[order.indexOf('liquidity')].dataset.tone, 'na'); // no live book in this replay
   // compact squares are plain spans (the title bar is draggable), full ones are links
   assert.ok(dots.every((n) => n.tagName === 'span'));
   assert.ok(full.all().filter((n) => n.className === 'mm-dot').every((n) => n.tagName === 'a' && n.href.startsWith('#sec-')));
@@ -93,8 +94,10 @@ test('each timeframe meter shows its own weights, links and verdict', async () =
     const full = new Node('section'), compact = new Node('div');
     new MasterMeter(full, compact, { tf: id, idPrefix: `${id.toLowerCase()}-` });
     const all = full.all();
-    const vwapRow = all.find((n) => n.className === 'mm-row-w');
-    assert.equal(vwapRow.textContent, `${TIMEFRAMES[id].meter.weights.vwap}%`, id);
+    // the first row is the first section in dashboard order, with this timeframe's weight
+    const firstRow = all.find((n) => n.className === 'mm-row-w');
+    const first = Object.keys(TIMEFRAMES.H1.meter.weights)[0];
+    assert.equal(firstRow.textContent, `${TIMEFRAMES[id].meter.weights[first]}%`, id);
     assert.ok(all.filter((n) => n.className === 'mm-dot').every((n) => n.href.startsWith(`#${id.toLowerCase()}-sec-`)), id);
     for (const t of [...texts(full), ...texts(compact)]) assert.doesNotMatch(t, BAD, t);
     assert.equal(masterBias(null, null, id).verdict.lead, `${TIMEFRAMES[id].label} `);

@@ -535,3 +535,14 @@ test('Dashboard.pipInfo: meter model, change and time left of its own candle', (
   assert.equal(none.remainingSec, null);
   assert.equal(frameOf(none).timer, 'N/A');
 });
+
+test('speed arrow beside the bias: the score change over the last short window', () => {
+  // the replay above takes one snapshot, so there is no speed yet
+  assert.equal(frameOf(infoOf(up)).vel, null);
+  const info = infoOf(up);
+  info.model = { ...info.model, velocity: { delta: -19.6, windowSec: 30 } };
+  assert.deepEqual(frameOf(info).vel, { text: '▼-20', tone: 'bear' });
+  info.model = { ...info.model, velocity: { delta: 0.4, windowSec: 30 } };
+  assert.deepEqual(frameOf(info).vel, { text: '►0', tone: 'flat' });
+  assert.equal(frameOf(emptyInfo('M15')).vel, null);
+});

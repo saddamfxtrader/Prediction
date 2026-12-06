@@ -70,14 +70,12 @@ test('config: four timeframes, H8 → M15, with consistent settings', () => {
   assert.equal(h1.historyLimit, 168);
   assert.deepEqual(h1.checkpoints, [15, 30, 45]);
   assert.deepEqual({ ...h1.windows }, { short: 30, mid: 60, long: 300 });
-  assert.deepEqual({ ...h1.meter.weights }, { vwap: 15, flow: 14, structure: 14, volume: 14, price: 11, levels: 7, wick: 7, pressure: 7, momentum: 7, liquidity: 4 });
   assert.equal(CONFIG.meter, h1.meter);
   assert.equal(timeframe(null), h1);
   assert.equal(timeframe('nope'), h1);
-  // slow sections weigh more on long candles, fast ones more on short candles
-  const w = (id, k) => TIMEFRAMES[id].meter.weights[k];
-  const fast = (id) => w(id, 'pressure') + w(id, 'momentum') + w(id, 'liquidity');
-  assert.ok(fast('H8') < fast('H4') && fast('H4') < fast('H1') && fast('H1') < fast('M15'));
+  // the weights themselves are measured each week (tools/apply-weights.mjs); only their
+  // shape is fixed: whole numbers, at least 1, adding to 100 (checked above)
+  for (const id of TIMEFRAME_ORDER) for (const x of Object.values(TIMEFRAMES[id].meter.weights)) assert.ok(Number.isInteger(x) && x >= 1, id);
 });
 
 test('one WebSocket carries every timeframe: one trade stream, one book, four klines', () => {
