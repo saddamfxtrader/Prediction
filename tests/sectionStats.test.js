@@ -107,4 +107,15 @@ test('measure(): full pipeline on a deterministic stub exchange', { timeout: 120
     for (const b of Object.values(s.buckets)) assert.ok(b.flipsPer10m == null || b.flipsPer10m >= 0, id);
   }
   assert.equal(r.sections.liquidity.persistence, null); // no book history
+  // walk-forward skill per section and the scoreboard at the three checkpoints
+  assert.deepEqual(Object.keys(r.sections.vwap.walkForward), ['15m', '30m', '45m']);
+  assert.deepEqual(r.scoreboard.checkpoints.map((c) => c.minute), [15, 30, 45]);
+  for (const c of r.scoreboard.checkpoints) {
+    for (const key of ['meter', 'strength']) {
+      const x = c[key];
+      assert.ok(x.candles > 0 && x.candles <= r.candles, key);
+      assert.ok(x.rule.rate >= 0 && x.rule.rate <= 1, key);
+      assert.ok(x.calls.n <= x.candles, key);
+    }
+  }
 });
