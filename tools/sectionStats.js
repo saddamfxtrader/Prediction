@@ -204,3 +204,99 @@ export function suggestWeights(stats, corr, { cap = 25, fixed = {} } = {}) {
   }
   return Object.assign(out, floor);
 }
+
+/** Deterministic pseudo-random numbers 0..1 (same seed = same report, run after run). */
+export function seeded(seed = 1) {
+  let s = Math.max(1, Math.floor(seed)) % 2147483647;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+
+/**
+ * Mean of `values` with a 95% confidence interval from a circular block bootstrap.
+ * values must be in time order: whole blocks of neighbouring candles are resampled
+ * together, so calm and wild stretches of the market are not treated as independent
+ * coin flips (which would make the interval too narrow). block: candles per block
+ * (default ∛n). Returns { mean, lo, hi, n }, or null with fewer than 2 values.
+ */
+export function blockBootstrapCI(values, { reps = 2000, level = 0.95, block = null, seed = 1 } = {}) {
+  const v = values.filter(finite);
+  const n = v.length;
+  if (n < 2) return null;
+  const L = Math.max(1, Math.min(n, block ?? Math.round(Math.cbrt(n))));
+  const rnd = seeded(seed);
+  const means = new Float64Array(reps);
+  for (let r = 0; r < reps; r++) {
+    let sum = 0, k = 0;
+    while (k < n) {
+      const start = Math.floor(rnd() * n);
+      for (let j = 0; j < L && k < n; j++, k++) sum += v[(start + j) % n];
+    }
+    means[r] = sum / n;
+  }
+  means.sort();
+  const a = (1 - level) / 2;
+  return {
+    mean: v.reduce((x, y) => x + y, 0) / n,
+    lo: means[Math.floor(a * (reps - 1))],
+    hi: means[Math.ceil((1 - a) * (reps - 1))],
+    n,
+  };
+}
+
+/** Log-loss (natural log) of one prediction. */
+function lossOf(w, x, y) {
+  const z = w[0] + x.reduce((a, v, j) => a + v * w[j + 1], 0);
+  const p = Math.min(1 - 1e-9, Math.max(1e-9, 1 / (1 + Math.exp(-z))));
+  return y ? -Math.log(p) : -Math.log(1 - p);
+}
+
+/**
+ * Does x tell anything about the close that z (price vs open, in sigmas) does not?
+ * Walk-forward in time order, like trading: the candles are cut into `folds` blocks;
+ * each block is predicted by models fitted only on the blocks before it (z alone, and
+ * z + x). Every candle after the first block is scored once, on data it never saw.
+ *   gain, lo, hi  mean log-loss gain of adding x, with its 95% interval (> 0 = helps)
+ *   coef          slope of x in a fit on all candles: > 0 means a bullish x makes a green
+ *                 close MORE likely than z alone says; < 0 means the opposite (x points
+ *                 the wrong way)
+ *   foldsAgree    share of the folds whose slope has the same sign as coef
+ * rows: [{ z, x, y }] in time order. null when there are too few candles.
+ */
+export function walkForwardSkill(rows, { folds = 5, minTrain = 20, reps, seed } = {}) {
+  const use = rows.filter((r) => finite(r.z) && finite(r.x) && (r.y === 0 || r.y === 1));
+  const size = Math.floor(use.length / folds);
+  if (size < minTrain) return null;
+  const diffs = [], coefs = [];
+  for (let f = 1; f < folds; f++) {
+    const train = use.slice(0, f * size);
+    const test = use.slice(f * size, f === folds - 1 ? use.length : (f + 1) * size);
+    const y = train.map((r) => r.y);
+    const w0 = fitLogistic(train.map((r) => [r.z]), y);
+    const w1 = fitLogistic(train.map((r) => [r.z, r.x]), y);
+    if (!w0 || !w1) continue;
+    coefs.push(w1[2]);
+    for (const r of test) diffs.push(lossOf(w0, [r.z], r.y) - lossOf(w1, [r.z, r.x], r.y));
+  }
+  const ci = blockBootstrapCI(diffs, { reps, seed });
+  const all = fitLogistic(use.map((r) => [r.z, r.x]), use.map((r) => r.y));
+  if (!ci || !all) return null;
+  const coef = all[2];
+  return {
+    gain: ci.mean, lo: ci.lo, hi: ci.hi, n: ci.n, coef,
+    foldsAgree: coefs.length ? coefs.filter((c) => Math.sign(c) === Math.sign(coef)).length / coefs.length : null,
+  };
+}
+
+/**
+ * Plain verdict of a walkForwardSkill() result:
+ *   'helps'    the whole interval is above 0 and x points the right way
+ *   'reversed' the whole interval is above 0 but x points the wrong way
+ *   'hurts'    the whole interval is below 0 (adding x makes the forecast worse)
+ *   'unproven' the interval includes 0 (cannot be told apart from luck)
+ */
+export function verdictOf(sk) {
+  if (!sk || !finite(sk.lo) || !finite(sk.hi)) return null;
+  if (sk.lo > 0) return sk.coef > 0 ? 'helps' : 'reversed';
+  if (sk.hi < 0) return 'hurts';
+  return 'unproven';
+}

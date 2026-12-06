@@ -73,8 +73,8 @@ test('config: four timeframes, H8 → M15, with consistent settings', () => {
   assert.equal(CONFIG.meter, h1.meter);
   assert.equal(timeframe(null), h1);
   assert.equal(timeframe('nope'), h1);
-  // the weights themselves are measured each week (tools/apply-weights.mjs); only their
-  // shape is fixed: whole numbers, at least 1, adding to 100 (checked above)
+  // the weights themselves change only by hand, after the weekly scoreboard
+  // (tools/apply-weights.mjs); only their shape is fixed: whole numbers, at least 1, adding to 100
   for (const id of TIMEFRAME_ORDER) for (const x of Object.values(TIMEFRAMES[id].meter.weights)) assert.ok(Number.isInteger(x) && x >= 1, id);
 });
 

@@ -25,6 +25,9 @@
  *   skill        walk-forward log-loss gain over the Close Estimate's z alone, at the checkpoints
  *   correlation  Spearman with every other section and with z (redundancy)
  * and a suggested weight = max(0, skill) × persistence × (1 − overlap with higher-ranked sections).
+ * Also, for each section, the walk-forward skill with its 95% interval and the direction it
+ * points (walkForward), and the scoreboard (tools/scoreboard.js): the meter and the old
+ * strength score against the simple rule "price above the open = green" at every checkpoint.
  *
  * Order Book Liquidity cannot be measured here: past order books are not available from
  * REST. It keeps its current weight. Nothing in the app changes: copy the suggestion into
@@ -41,8 +44,9 @@ import { CandleSession } from '../src/session/candleSession.js';
 import { buildContext } from '../src/session/context.js';
 import { SECTION_ORDER } from '../src/engine/sectionBias.js';
 import {
-  flipRate, persistenceCounts, noiseSums, noiseRatio, spearman, incrementalSkill, suggestWeights,
+  flipRate, persistenceCounts, noiseSums, noiseRatio, spearman, incrementalSkill, suggestWeights, walkForwardSkill,
 } from './sectionStats.js';
+import { scoreboard } from './scoreboard.js';
 
 const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -95,6 +99,7 @@ function measureHour(openTime, official, context, bars, STEP, tf) {
       const s = session.snapshot();
       samples.push({
         t: elapsed, z: s.z, meter: s.consensus.net, strength: s.strength.net,
+        meterSide: s.consensus.side, strengthSide: s.strength.side,
         bull: Object.fromEntries(s.consensus.rows.map((r) => [r.id, r.bull])),
       });
       next = elapsed - (elapsed % STEP) + STEP;
@@ -146,7 +151,7 @@ export async function measure({ source = api, days = 30, step = 10, cacheDir = n
   const report = { timeframe: tf.id, days: DAYS, stepSec: STEP, candles: candles.length, generated: new Date().toISOString(), sections: {} };
 
   for (const id of ids) {
-    const r = { buckets: {}, skill: {} };
+    const r = { buckets: {}, skill: {}, walkForward: {} };
     for (const [a, b] of BUCKETS) {
       let flips = 0, nf = 0;
       const pc = { same: 0, total: 0 };
@@ -181,6 +186,7 @@ export async function measure({ source = api, days = 30, step = 10, cacheDir = n
       }).filter(Boolean);
       const sk = incrementalSkill(rows);
       r.skill[`${cp / 60}m`] = sk;
+      r.walkForward[`${cp / 60}m`] = walkForwardSkill(rows);
       if (sk) { gain += sk.gain; ng++; }
     }
     r.gain = ng ? gain / ng : null;
@@ -205,6 +211,9 @@ export async function measure({ source = api, days = 30, step = 10, cacheDir = n
   }
   report.correlation = corr;
 
+  // the honest scoreboard: the meter against the simple rule, with 95% intervals
+  report.scoreboard = scoreboard(candles, CHECKPOINTS, tf.sec);
+
   const stats = Object.fromEntries(ids.map((id) => [id, { gain: report.sections[id].gain, persistence: report.sections[id].persistence }]));
   report.suggestedWeights = suggestWeights(stats, corr, { fixed: { liquidity: tf.meter.weights.liquidity } });
   report.currentWeights = tf.meter.weights;
@@ -227,7 +236,15 @@ async function main() {
   for (const [k, v] of Object.entries(report.compare)) {
     console.log(`${k.padEnd(9)} skill gain over z: ${Object.entries(v).map(([m, x]) => `${m} ${f(x?.gain, 4)}`).join('  ')}`);
   }
+  console.log('\nScoreboard (meter vs the simple rule "price above open = green", same candles, 95% interval):');
+  const p = (x) => (x == null ? '  —  ' : `${(x * 100).toFixed(1)}%`.padStart(6));
+  for (const c of report.scoreboard.checkpoints) {
+    const m = c.meter, d = m.paired.diff;
+    console.log(`${`${c.minute}m`.padEnd(6)} meter ${p(m.paired.score)}  rule ${p(m.paired.rule)}  diff ${d ? `${(d.mean * 100).toFixed(1)} [${(d.lo * 100).toFixed(1)}, ${(d.hi * 100).toFixed(1)}]` : '—'}  `
+      + `disagree ${m.disagree.n}× meter right ${p(m.disagree.rate)}  info ${f(m.info?.gain, 4)} [${f(m.info?.lo, 4)}, ${f(m.info?.hi, 4)}]  ${m.verdict ?? '—'}`);
+  }
   console.log(`\nFull report: ${OUT}. Liquidity is not measurable from REST and keeps its weight.`);
+  console.log(`Readable page: node tools/scoreboard-summary.mjs ${OUT} --out scoreboard.md`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
