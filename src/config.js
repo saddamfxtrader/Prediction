@@ -77,8 +77,8 @@ export const TIMEFRAMES = Object.freeze({
      * fast: the sections that react within seconds; drawn as a separate "ghost" mark.
      */
     meter: meter({
-      vwap: 15, flow: 14, structure: 14, volume: 14, price: 11,
-      levels: 7, wick: 7, pressure: 7, momentum: 7, liquidity: 4,
+      vwap: 17, structure: 15, flow: 14, volume: 14, price: 11,
+      levels: 8, pressure: 7, wick: 5, momentum: 5, liquidity: 4,
     }, {
       minElapsedSec: 60, // no score in the first minute
       earlySec: 600,     // "Early in the candle" caution before this
@@ -94,8 +94,8 @@ export const TIMEFRAMES = Object.freeze({
     checkpoints: [4, 8, 11],
     calibration: { interval: '1m', blockMs: 60_000, blocks: 15, lookback: 960, days: 30, cacheKey: 'calibration-M15-1m' },
     meter: meter({
-      vwap: 12, flow: 15, structure: 10, volume: 13, price: 10,
-      levels: 6, wick: 7, pressure: 10, momentum: 11, liquidity: 6,
+      vwap: 14, flow: 15, structure: 10, volume: 15, price: 11,
+      levels: 4, wick: 7, pressure: 7, momentum: 11, liquidity: 6,
     }, { minElapsedSec: 30, earlySec: 150, sideEnter: 18, sideExit: 10 }),
   }),
 });

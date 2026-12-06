@@ -34,9 +34,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # days and sample step per timeframe, as in tools/measure-sections.mjs
-          - { tf: H8, days: 60, step: 60 }
-          - { tf: H4, days: 45, step: 30 }
+          # days and sample step per timeframe. Long candles need more days: the skill is
+          # scored on the last 30% of the candles and needs MIN_TEST (100) of them
+          - { tf: H8, days: 120, step: 60 }
+          - { tf: H4, days: 90, step: 30 }
           - { tf: H1, days: 30, step: 10 }
           - { tf: M15, days: 10, step: 5 }
     steps:

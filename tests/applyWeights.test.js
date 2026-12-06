@@ -4,15 +4,23 @@ import { readFile } from 'node:fs/promises';
 import { TIMEFRAMES } from '../src/config.js';
 import { SECTION_ORDER } from '../src/engine/sectionBias.js';
 import {
-  plan, rewriteConfig, wholeWeights, summary, MAX_STEP, MIN_CANDLES,
+  plan, rewriteConfig, wholeWeights, summary, MAX_STEP, MIN_CANDLES, MIN_TEST,
 } from '../tools/apply-weights.mjs';
 
 /* The weekly weight update (.github/workflows/measure-weights.yml) and its guardrails. */
-const report = (tf, suggested, { candles = 1000, gain = 0.01, missing = [] } = {}) => ({
+/*
+ * A report as measure-sections.mjs writes it. By default each section's skill has the sign
+ * of its suggested change (helps = suggested up), the same at all three checkpoints, scored
+ * on `n` unseen candles. skillOf(id) overrides the three gains of one section.
+ */
+const report = (tf, suggested, { candles = 1000, n = 200, missing = [], skillOf = {} } = {}) => ({
   timeframe: tf, days: 30, stepSec: 10, candles,
-  sections: Object.fromEntries(SECTION_ORDER.map((id) => [id, {
-    gain: id === 'liquidity' || missing.includes(id) ? null : gain, persistence: 0.8,
-  }])),
+  sections: Object.fromEntries(SECTION_ORDER.map((id) => {
+    if (id === 'liquidity' || missing.includes(id)) return [id, { gain: null, persistence: null, skill: { a: null, b: null, c: null } }];
+    const d = Math.sign((suggested[id] ?? 0) - TIMEFRAMES[tf].meter.weights[id]) || 1;
+    const g = skillOf[id] ?? [0.01 * d, 0.01 * d, 0.01 * d];
+    return [id, { gain: g.reduce((a, b) => a + b, 0) / 3, persistence: 0.8, skill: { a: { gain: g[0], n }, b: { gain: g[1], n }, c: { gain: g[2], n } } }];
+  })),
   suggestedWeights: suggested,
 });
 const extreme = { vwap: 0, flow: 60, structure: 0, volume: 0, price: 30, levels: 0, wick: 0, pressure: 2, momentum: 4, liquidity: 4 };
@@ -55,6 +63,30 @@ test('too few candles or no measured skill: nothing changes', () => {
   assert.equal(plan({ timeframe: 'D1' }).status, 'skipped');
   // the same weights again: no change, no pull request
   assert.equal(plan(report('H4', { ...TIMEFRAMES.H4.meter.weights })).status, 'skipped');
+});
+
+test('noise guard: mixed signs or too few unseen candles keep the weight', () => {
+  const now = TIMEFRAMES.H1.meter.weights;
+  // flow helps at one checkpoint and hurts at another: kept, though the suggestion is far
+  const mixed = plan(report('H1', extreme, { skillOf: { flow: [0.02, -0.01, 0.01] } }));
+  assert.equal(mixed.next.flow, now.flow);
+  assert.match(mixed.rows.find((r) => r.id === 'flow').note, /sign differs/);
+  // too few unseen candles: the whole timeframe stays
+  const small = plan(report('H8', extreme, { n: MIN_TEST - 1 }));
+  assert.equal(small.status, 'skipped');
+  for (const r of small.rows) assert.equal(r.next, r.current);
+  assert.match(small.rows.find((r) => r.id === 'vwap').note, /unseen candles/);
+});
+
+test('a section that helps never loses weight, one that hurts never gains', () => {
+  // everything helps but the suggestion wants vwap down: vwap may not go down
+  const all = { ...extreme };
+  const p = plan(report('H1', all, { skillOf: Object.fromEntries(SECTION_ORDER.map((id) => [id, [0.01, 0.01, 0.01]])) }));
+  const now = TIMEFRAMES.H1.meter.weights;
+  for (const r of p.rows) if (r.id !== 'liquidity') assert.ok(r.next >= r.current - 1, `${r.id} ${r.current} → ${r.next}`);
+  // momentum hurts at every checkpoint but is suggested up: it may not go up
+  const q = plan(report('H1', { ...extreme, momentum: 20 }, { skillOf: { momentum: [-0.01, -0.02, -0.01] } }));
+  assert.ok(q.next.momentum <= now.momentum + 1);
 });
 
 test('a section without a skill measure keeps its weight', () => {

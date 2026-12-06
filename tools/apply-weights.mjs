@@ -10,6 +10,10 @@
  *   - a report with fewer than MIN_CANDLES measured candles is skipped (too few to trust)
  *   - a section whose skill could not be measured keeps its weight; so does Liquidity
  *     (past order books are not available from REST)
+ *   - noise guard: a section moves only when its skill was scored on at least MIN_TEST
+ *     unseen candles AND has the same sign at every checkpoint (all better than z alone, or
+ *     all worse). Mixed signs = the measure cannot tell it from noise: the weight stays.
+ *     A section that helps never loses weight, one that hurts never gains.
  *   - one run moves a section's weight at most MAX_STEP (30%) of its current weight (±1 from
  *     rounding to whole numbers), so the
  *     needle never changes character from one week to the next; a real difference gets
@@ -25,6 +29,8 @@ import { SECTION_ORDER } from '../src/engine/sectionBias.js';
 export const MAX_STEP = 0.3;
 export const MIN_WEIGHT = 1;
 export const MIN_CANDLES = { H8: 120, H4: 180, H1: 300, M15: 500 };
+/** Unseen candles a section's skill must be scored on (the last 30% of the measured ones). */
+export const MIN_TEST = 100;
 const FIXED = ['liquidity'];
 
 const finite = (x) => x != null && Number.isFinite(x);
@@ -59,8 +65,24 @@ export function plan(report, tfs = TIMEFRAMES) {
     return { tf: tf.id, status: 'skipped', reason: `only ${report.candles ?? 0} candles measured (need ${min})`, current };
   }
   const suggested = report.suggestedWeights ?? {};
-  const measured = (id) => !FIXED.includes(id) && finite(report.sections?.[id]?.gain) && finite(suggested[id]);
-  if (!SECTION_ORDER.some(measured)) {
+  // +1 / −1 when the skill has one sign at every checkpoint on enough unseen candles, else 0
+  const sign = (id) => {
+    const sk = Object.values(report.sections?.[id]?.skill ?? {});
+    if (!sk.length || sk.some((x) => !x || !finite(x.gain) || !(x.n >= MIN_TEST))) return 0;
+    if (sk.every((x) => x.gain > 0)) return 1;
+    if (sk.every((x) => x.gain < 0)) return -1;
+    return 0;
+  };
+  const why = (id) => {
+    if (FIXED.includes(id)) return 'kept (not measurable)';
+    if (!finite(report.sections?.[id]?.gain) || !finite(suggested[id])) return 'kept (no skill measure)';
+    const sk = Object.values(report.sections?.[id]?.skill ?? {});
+    if (sk.some((x) => !x || !(x.n >= MIN_TEST))) return `kept (fewer than ${MIN_TEST} unseen candles)`;
+    if (!sign(id)) return 'kept (skill sign differs between checkpoints)';
+    return sign(id) > 0 ? 'helps at every checkpoint' : 'hurts at every checkpoint';
+  };
+  const measured = (id) => !FIXED.includes(id) && finite(report.sections?.[id]?.gain) && finite(suggested[id]) && sign(id) !== 0;
+  if (!SECTION_ORDER.some((id) => !FIXED.includes(id) && finite(report.sections?.[id]?.gain))) {
     return { tf: tf.id, status: 'skipped', reason: 'no section skill could be measured', current };
   }
   // step toward the suggestion: every section within MAX_STEP of its current weight, and
@@ -69,7 +91,9 @@ export function plan(report, tfs = TIMEFRAMES) {
   const fixedSum = FIXED.reduce((a, id) => a + current[id], 0);
   const room = 100 - fixedSum;
   const freeIds = SECTION_ORDER.filter((id) => !FIXED.includes(id));
-  const lo = (id) => current[id] * (1 - MAX_STEP), hi = (id) => current[id] * (1 + MAX_STEP);
+  // a section that helps never loses weight, one that hurts never gains
+  const lo = (id) => (sign(id) > 0 ? current[id] : current[id] * (1 - MAX_STEP));
+  const hi = (id) => (sign(id) < 0 ? current[id] : current[id] * (1 + MAX_STEP));
   const unmeasured = freeIds.filter((id) => !measured(id));
   let free = Object.fromEntries(freeIds.map((id) => [id, measured(id) ? suggested[id] : current[id]]));
   for (let pass = 0; pass < 50; pass++) {
@@ -88,7 +112,7 @@ export function plan(report, tfs = TIMEFRAMES) {
   const rows = SECTION_ORDER.map((id) => ({
     id, current: current[id], suggested: finite(suggested[id]) ? suggested[id] : null, next: next[id],
     gain: report.sections?.[id]?.gain ?? null, persistence: report.sections?.[id]?.persistence ?? null,
-    note: FIXED.includes(id) ? 'kept (not measurable)' : measured(id) ? '' : 'kept (no skill measure)',
+    note: why(id),
   }));
   const changed = SECTION_ORDER.some((id) => next[id] !== current[id]);
   return { tf: tf.id, status: changed ? 'applied' : 'skipped', reason: changed ? '' : 'no change', current, suggested, next, rows, report };
