@@ -32,6 +32,18 @@ const toneOf = (x, d = 0) => {
 };
 const SIDE_TONE = { Bullish: 'bull', Bearish: 'bear', Balanced: 'warn' };
 
+/** Below this change (score points) the speed arrow shows flat. Display choice. */
+export const VELOCITY_FLAT = 1;
+/** "▲+8", "▼−6" or "►0": the score's change over the last short window; '' without one. */
+export function velocityText(v) {
+  if (!v || !finite(v.delta)) return '';
+  const r = Math.round(v.delta);
+  if (Math.abs(v.delta) < VELOCITY_FLAT || r === 0) return '►0';
+  return `${r > 0 ? '▲' : '▼'}${sgn(r)}`;
+}
+const velocityTone = (v) => (!v || !finite(v.delta) ? 'na'
+  : Math.abs(v.delta) < VELOCITY_FLAT ? 'flat' : v.delta > 0 ? 'bull' : 'bear');
+
 // ---------- gauge geometry: score -100 (left) … 0 (top) … +100 (right) ----------
 const CX = 100, CY = 100, R = 78;
 const at = (score, r = R) => {
@@ -68,7 +80,8 @@ function gaugeSvg(full, T) {
     }
     const top = at(0)[1].toFixed(2);
     neutral = `<text class="mm-neutral" x="100" y="${top}">${NA}</text>`;
-    score = `<text class="mm-score" x="100" y="100">${NA}</text>`;
+    score = `<text class="mm-score" x="100" y="100">${NA}</text>`
+      + '<text class="mm-vel" x="116" y="104"></text>';
     for (const [key, end] of [['bear', -100], ['bull', 100]]) {
       const x = at(end)[0].toFixed(2);
       ends += `<text class="mm-pct ${key}" x="${x}" y="${PCT_Y}">${NA}</text>`
@@ -172,6 +185,7 @@ export class MasterMeter {
     r.ghost = r.gauge.querySelector('.mm-ghost');
     r.neutral = r.gauge.querySelector('.mm-neutral');
     r.score = r.gauge.querySelector('.mm-score');
+    r.vel = r.gauge.querySelector('.mm-vel');
     r.bearPct = r.gauge.querySelector('.mm-pct.bear');
     r.bullPct = r.gauge.querySelector('.mm-pct.bull');
     r.bearW = r.gauge.querySelector('.mm-w.bear');
@@ -229,8 +243,12 @@ export class MasterMeter {
     warn.hidden = true;
     top.append(bias, warn);
     const score = el('span', 'mm-c-score', 'Score N/A');
+    const vel = el('i', 'mm-c-vel', '');
+    vel.dataset.tone = 'na';
+    const line = el('span', 'mm-c-line');
+    line.append(score, vel);
     const agree = el('span', 'mm-c-agree', '');
-    text.append(top, score, agree);
+    text.append(top, line, agree);
     const split = el('div', 'mm-c-split');
     const dots = this.#cells('mm-dots', false);
     const labels = el('div', 'mm-c-labels');
@@ -251,7 +269,7 @@ export class MasterMeter {
     root.append(gauge, text, split);
     return {
       root, needle: gauge.querySelector('.mm-needle'), ghost: gauge.querySelector('.mm-ghost'),
-      bias, warn, score, agree, dots: dots.cells, bearLabel, bullLabel, red, yellow, green,
+      bias, warn, score, vel, agree, dots: dots.cells, bearLabel, bullLabel, red, yellow, green,
     };
   }
 
@@ -280,7 +298,7 @@ export class MasterMeter {
       const cell = cells[r.id];
       if (!cell) continue;
       data(cell, 'tone', LEAN_TONE[r.lean] ?? 'na');
-      const label = `${TITLE[r.id]} (weight ${r.weight}%): ${finite(r.bull) ? `Bull ${r.bull}% · ${leanText[r.lean]}` : NA}`;
+      const label = `${TITLE[r.id]} (weight ${r.weight}%): ${finite(r.bull) ? `Bull ${Math.round(r.bull)}% · ${leanText[r.lean]}` : NA}`;
       if (cell.title !== label) cell.title = label;
     }
   }
@@ -303,13 +321,16 @@ export class MasterMeter {
     set(r.bearW, `W ${finite(m.bear.weight) ? `${m.bear.weight}%` : NA}`);
     set(r.bullW, `W ${finite(m.bull.weight) ? `${m.bull.weight}%` : NA}`);
     set(r.score, sgn(m.net));
+    set(r.vel, velocityText(m.velocity));
+    data(r.gauge, 'vel', velocityTone(m.velocity));
 
     data(r.gauge, 'tone', tone);
     data(r.gauge, 'ready', String(m.ready));
     this.#gauge(r.gauge, r.needle, r.ghost, m);
     set(r.bias, m.side ? m.side.toUpperCase() : NA);
     set(r.agree, agreeText(m));
-    const label = m.ready ? `Market bias: ${m.side}, score ${sgn(m.net)}` : 'Market bias: not available yet';
+    const speed = m.velocity ? `, ${sgn(Math.round(m.velocity.delta))} in the last ${m.velocity.windowSec} s` : '';
+    const label = m.ready ? `Market bias: ${m.side}, score ${sgn(m.net)}${speed}` : 'Market bias: not available yet';
     if (r.gauge.getAttribute('aria-label') !== label) r.gauge.setAttribute('aria-label', label);
 
     set(r.caution, m.caution);
@@ -320,7 +341,7 @@ export class MasterMeter {
       const x = r.rows[row.id];
       if (!x) continue;
       data(x.li, 'tone', LEAN_TONE[row.lean] ?? 'na');
-      set(x.bull, finite(row.bull) ? `Bull ${row.bull}%` : NA);
+      set(x.bull, finite(row.bull) ? `Bull ${Math.round(row.bull)}%` : NA);
       set(x.pts, finite(row.points) ? sgn(row.points, 1) : NA);
       // diverging bar from the centre: right = bull, left = bear
       const d = finite(row.bull) ? (row.bull - 50) / 50 : 0;
@@ -336,6 +357,10 @@ export class MasterMeter {
     this.#gauge(c.root, c.needle, c.ghost, m);
     set(c.bias, m.side ? m.side.toUpperCase() : NA);
     set(c.score, `Score ${sgn(m.net)}`);
+    set(c.vel, velocityText(m.velocity));
+    data(c.vel, 'tone', velocityTone(m.velocity));
+    const velTitle = m.velocity ? `change of the score in the last ${m.velocity.windowSec} s` : '';
+    if (c.vel.title !== velTitle) c.vel.title = velTitle;
     set(c.agree, agreeText(m));
     const warn = Boolean(m.caution) && m.ready;
     if (c.warn.hidden === warn) c.warn.hidden = !warn;

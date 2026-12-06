@@ -1,5 +1,5 @@
 import { CONFIG, TIMEFRAMES } from '../config.js';
-import { sectionBias, SECTION_ORDER } from './sectionBias.js';
+import { sectionBias, sectionConfidence, SECTION_ORDER } from './sectionBias.js';
 
 /**
  * Weighted consensus of the ten card sections: the Market Master Meter needle.
@@ -8,11 +8,16 @@ import { sectionBias, SECTION_ORDER } from './sectionBias.js';
  * - Each section gives a bull share 0..100 (sectionBias with meter: true, so a factor
  *   that two sections share is counted once). Units never mix: $, %, σ and counts
  *   were already turned into shares inside each factor.
- * - score = Σ w × (2·share − 1) × 100 ÷ Σ w, over the sections that have data.
- *   −100 = every weighted section fully bearish, +100 = fully bullish.
- * - A section without data (N/A, or Liquidity below its book-coverage gate) drops out
- *   and its weight is shared by the rest in proportion. `coverage` says how much of
- *   the total weight had data; below CONFIG.meter.minCoverage there is no score.
+ * - score = Σ w × c × (2·share − 1) × 100 ÷ Σ w, where Σ w is the weight of ALL ten
+ *   sections and c (0..1) is how much of its weight a section gets right now.
+ *   −100 = every section fully bearish with full weight, +100 = fully bullish.
+ * - All ten sections always stay in the sum. A section without data counts as even
+ *   (no evidence = no push either way) instead of handing its weight to the others, so
+ *   the needle does not jump when a section starts or stops having data.
+ * - c = 1 for every section except Liquidity, whose weight ramps with the book coverage
+ *   (sectionConfidence), instead of switching on at once when the gate opens.
+ * - `coverage` says how much of the total weight has data (Liquidity counted by c);
+ *   below CONFIG.meter.minCoverage there is no score.
  * - The Close Estimate (z) and candleStrength() are NOT mixed in: they would count
  *   the same price, flow and book evidence a second time.
  * - Weights, thresholds and hysteresis belong to the snapshot's timeframe
@@ -65,13 +70,40 @@ export function wholeShares(parts) {
   return out;
 }
 
-/** Weighted score of the given rows (only those with data): { net, weight }; net null without data. */
+/**
+ * Weight of a row that has data, × its confidence (1 when not given); 0 without data.
+ * Only for coverage: the confidence is already inside the row's bull share.
+ */
+const dataWeight = (r) => (finite(r.bull) ? r.weight * (finite(r.confidence) ? r.confidence : 1) : 0);
+/** Points of one row: its weight × (2·share − 1) × 100 ÷ the total weight; 0 without data. */
+const pointsOf = (r, total) => (finite(r.bull) ? (r.weight * (r.bull / 50 - 1) * 100) / total : 0);
+
+/**
+ * Weighted score of the given rows: { net, weight }. The divisor is the weight of ALL the
+ * rows, so a row without data counts as even (it is not shared out to the others).
+ * weight = the weight that has data (× confidence); net is null when none has.
+ */
 export function weightedScore(rows) {
-  const live = rows.filter((r) => finite(r.bull));
-  const w = live.reduce((a, r) => a + r.weight, 0);
-  if (!w) return { net: null, weight: 0 };
-  const net = live.reduce((a, r) => a + r.weight * (r.bull / 50 - 1), 0) * (100 / w);
-  return { net, weight: w };
+  const total = rows.reduce((a, r) => a + r.weight, 0);
+  const w = rows.reduce((a, r) => a + dataWeight(r), 0);
+  if (!w || !total) return { net: null, weight: 0 };
+  return { net: rows.reduce((a, r) => a + pointsOf(r, total), 0), weight: w };
+}
+
+/**
+ * Change of the score over the last `windowSec` seconds (the speed arrow), from a trail of
+ * [{ t: elapsed second, net }] kept by the session. It uses the newest point at least
+ * windowSec old; a point older than 2 × windowSec is too old (page was asleep): null.
+ */
+export function scoreVelocity(trail, nowSec, net, windowSec) {
+  if (!finite(net) || !trail?.length) return null;
+  const target = nowSec - windowSec;
+  let ref = null;
+  for (let i = trail.length - 1; i >= 0; i--) {
+    if (trail[i].t <= target) { ref = trail[i]; break; }
+  }
+  if (!ref || !finite(ref.net) || nowSec - ref.t > 2 * windowSec) return null;
+  return net - ref.net;
 }
 
 /**
@@ -83,26 +115,33 @@ export function weightedScore(rows) {
 export function consensus(s, prevSide = null, tf = null) {
   const m = meterOf(s ?? tf);
   const fastIds = new Set(m.fast);
+  const total = totalWeight(m);
   const rows = SECTION_ORDER.map((id) => {
-    const bias = s ? sectionBias(id, s, { meter: true }) : null;
+    const bias = s ? sectionBias(id, s, { meter: true, gated: false }) : null;
+    const confidence = s ? sectionConfidence(id, s) : 0;
+    // a section with confidence 0 (Liquidity without a book) has no data for the meter
+    const has = Boolean(bias) && confidence > 0;
+    // the share the meter uses: pulled toward 50 by the missing confidence (not rounded)
+    const share = has ? 50 + (bias.bull - 50) * confidence : null;
     return {
-      id, weight: m.weights[id], fast: fastIds.has(id),
-      bull: bias ? bias.bull : null, lean: sectionLean(bias), points: null,
+      id, weight: m.weights[id], fast: fastIds.has(id), confidence: has ? confidence : 0,
+      bull: has ? share : null,
+      lean: has ? sectionLean({ bull: share }) : null, points: null,
     };
   });
 
   const all = weightedScore(rows);
-  const coverage = Math.round((all.weight / totalWeight(m)) * 100);
+  const coverage = Math.round((all.weight / total) * 100);
   const ready = Boolean(s) && finite(all.net) && s.elapsedSec >= m.minElapsedSec && coverage >= m.minCoverage;
   const net = ready ? all.net : null;
 
-  // each row's points add up to the score
-  if (ready) for (const r of rows) if (finite(r.bull)) r.points = (r.weight * (r.bull / 50 - 1) * 100) / all.weight;
+  // each row's points add up to the score; a row without data gives 0 and shows N/A
+  if (ready) for (const r of rows) if (finite(r.bull)) r.points = pointsOf(r, total);
 
   // how the weight that has data leans: bull / even / bear, whole % adding to 100
   let lean = null;
   if (ready) {
-    const by = (k) => rows.filter((r) => r.lean === k).reduce((a, r) => a + r.weight, 0);
+    const by = (k) => rows.filter((r) => r.lean === k).reduce((a, r) => a + dataWeight(r), 0);
     const shares = wholeShares([by('bull'), by('even'), by('bear')]);
     if (shares) lean = { bull: shares[0], even: shares[1], bear: shares[2] };
   }

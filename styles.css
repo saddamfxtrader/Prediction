@@ -403,6 +403,10 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-gauge text { font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .mm-neutral { fill: #000; font-size: 7.5px; }
 .mm-score { fill: #fff; font-size: 9px; }
+/* speed of the score (change over the last short window), right of the hub */
+.mm-gauge .mm-vel { font-size: 6.5px; text-anchor: start; fill: var(--muted); }
+.mm-gauge[data-vel="bull"] .mm-vel { fill: var(--bull); }
+.mm-gauge[data-vel="bear"] .mm-vel { fill: var(--bear); }
 .mm-pct { font-size: 9px; }
 .mm-gauge .mm-w { font-size: 6.5px; font-weight: 700; }
 .mm-pct.bear, .mm-w.bear { fill: var(--bear); }
@@ -463,6 +467,10 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-c-labels .mid { color: var(--muted); font-weight: 700; }
 .mm-c-bias { color: var(--c); font-size: 13px; font-weight: 900; letter-spacing: .03em; white-space: nowrap; }
 .mm-c-score { color: #e6eaf2; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+.mm-c-line { display: flex; align-items: baseline; gap: 4px; }
+.mm-c-vel { font-style: normal; font-size: 9.5px; font-weight: 800; white-space: nowrap; color: var(--muted); }
+.mm-c-vel[data-tone="bull"] { color: var(--bull); }
+.mm-c-vel[data-tone="bear"] { color: var(--bear); }
 .mm-c-split { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
 .mm-c-labels { display: flex; justify-content: space-between; gap: 4px; font-size: 10px; font-weight: 800; white-space: nowrap; }
 .mm-c-labels .bear { color: var(--bear); }

@@ -11,7 +11,8 @@ import { LiquidityAnalyzer } from '../analyzers/liquidity.js';
 import { StructureAnalyzer } from '../analyzers/structure.js';
 import { VwapAnalyzer } from '../analyzers/vwap.js';
 import { candleStrength } from '../engine/strength.js';
-import { consensus } from '../engine/consensus.js';
+import { consensus, scoreVelocity } from '../engine/consensus.js';
+import { amountScales } from '../engine/sectionBias.js';
 import { estimate, liveZ } from '../engine/probability.js';
 import { EventTimeline } from '../store/events.js';
 import { tolerances, normalizeContext } from './context.js';
@@ -39,6 +40,7 @@ export class CandleSession {
     this.book = null;   // top-20 totals of the newest book, for Book Imbalance
     this.bookT = null;
     this.checkpoints = {};
+    this.netTrail = []; // [{ t: elapsed second, net }]: the score over the last few windows, for its speed
     this.recoveryArmed = true;
     this.timeline = new EventTimeline();
     this.price = new PriceBehaviorAnalyzer(open, tol.crossTol, w.mid);
@@ -104,6 +106,23 @@ export class CandleSession {
     return true;
   }
 
+  /**
+   * Speed of the score: its change over the last short window (tf.windows.short: 30 s on
+   * H1, 15 s on M15). One point per elapsed second is kept (the newest snapshot of that
+   * second wins), so calling snapshot() often does not change the result.
+   */
+  #velocity(t, net) {
+    const win = this.tf.windows.short;
+    const trail = this.netTrail;
+    const last = trail[trail.length - 1];
+    if (Number.isFinite(net)) {
+      if (last && last.t === t) last.net = net;
+      else if (!last || t > last.t) trail.push({ t, net });
+      while (trail.length && trail[0].t < t - 2 * win) trail.shift();
+    }
+    return { delta: scoreVelocity(trail.slice(0, -1), t, net, win), windowSec: win };
+  }
+
   // Price regains half of a meaningful drop below the open.
   #recovery(bar) {
     const low = this.extremes.low.value;
@@ -162,9 +181,15 @@ export class CandleSession {
       ? Math.min(100, (s.liquidity.samples / this.elapsedSec) * 100) : null;
     s.structure = this.structure.snapshot(current);
     s.vwap = this.vwap.snapshot(current);
+    // one short window's worth of evidence per unit: the pseudo-amounts of sectionBias versus()
+    s.scales = amountScales({
+      open: this.open, sigma1s: this.context.sigma1s, expectedMove: s.expectedMove,
+      medianMinuteVol: this.context.medianMinuteVol, short: tf.windows.short, candleSec: tf.sec,
+    });
     // kept for the history comparison; the Master Meter needle uses s.consensus
     s.strength = candleStrength(s);
     s.consensus = consensus(s);
+    s.consensus.velocity = this.#velocity(s.elapsedSec, s.consensus.net);
     const samples = this.getSamples();
     const z = liveZ(current, this.open, this.context.sigmaBlock, this.elapsedSec, tf);
     s.z = z;

@@ -13,8 +13,59 @@ import { CONFIG } from '../config.js';
 const finite = (x) => x != null && Number.isFinite(x);
 const unit = (x) => Math.min(1, Math.max(0, x));
 
-/** Two opposing non-negative amounts ($, seconds, ₿). Nothing on either side = no evidence. */
-const versus = (bull, bear) => (finite(bull) && finite(bear) && bull + bear > 0 ? bull / (bull + bear) : null);
+/**
+ * Two opposing non-negative amounts ($, seconds, ₿). Nothing on either side = no evidence.
+ * prior: a pseudo-amount added to each side (same unit as the amounts), so a few seconds or
+ * a few dollars of evidence give a share near 50 instead of 100/0. It fades as real amounts
+ * pile up, the same idea as EVENT_PRIOR for counts. No prior (null) = the plain ratio.
+ */
+const versus = (bull, bear, prior = null) => {
+  if (!finite(bull) || !finite(bear) || !(bull + bear > 0)) return null;
+  const k = finite(prior) && prior > 0 ? prior : 0;
+  return (bull + k) / (bull + bear + 2 * k);
+};
+
+/**
+ * Size of the pseudo-amount of versus(), as a multiple of one short window's worth of
+ * evidence (tf.windows.short: 30 s on H1, 15 s on M15). 1 = one short window per side.
+ */
+export const AMOUNT_PRIOR = 1;
+/**
+ * The same for rates and averages ($/min, $/₿, the average swing). Their prior never fades
+ * (they are not totals that grow), and they are the factors that turn first, so they get a
+ * smaller one: enough to calm their flicker, small enough not to hold back a real turn.
+ */
+export const RATE_PRIOR = 0.25;
+
+/**
+ * Typical amounts of one short window, per unit, from the candle's own context (no old
+ * candle data is mixed in, only scales). Stored on the snapshot as s.scales; a unit
+ * without a scale is null and its factors get no prior.
+ *   sec        seconds: the short window itself
+ *   usd        $: a typical move in the short window (open × sigma1s × √short)
+ *   btc        ₿: the median minute volume × short/60
+ * Rates and averages (× RATE_PRIOR instead of AMOUNT_PRIOR):
+ *   usdAvg     $: usd, for the average swing
+ *   usdPerMin  $/min: a typical one-minute move
+ *   usdPerBtc  $/₿: usd ÷ btc
+ */
+export function amountScales({ open, sigma1s, expectedMove, medianMinuteVol, short, candleSec }) {
+  const pos = (x) => (finite(x) && x > 0 ? x : null);
+  const usd = pos(sigma1s) && pos(open) ? open * sigma1s * Math.sqrt(short)
+    : pos(expectedMove) && pos(candleSec) ? expectedMove * Math.sqrt(short / candleSec) : null;
+  const btc = pos(medianMinuteVol) ? (medianMinuteVol * short) / 60 : null;
+  const scale = (x, k = AMOUNT_PRIOR) => (pos(x) && k > 0 ? x * k : null);
+  return {
+    sec: scale(short),
+    usd: scale(usd),
+    btc: scale(btc),
+    usdAvg: scale(usd, RATE_PRIOR),
+    usdPerMin: scale(usd ? usd * Math.sqrt(60 / short) : null, RATE_PRIOR),
+    usdPerBtc: scale(usd && btc ? usd / btc : null, RATE_PRIOR),
+  };
+}
+/** The prior of one unit for a snapshot (null when the snapshot has no scales). */
+const P = (s, unit) => s.scales?.[unit] ?? null;
 /**
  * Pseudo-events added to each side of an event count, so a single BOS or a single
  * new high gives 60/40 instead of 100/0. The share still moves to a side as events
@@ -28,26 +79,41 @@ const percent = (x) => (finite(x) ? unit(x / 100) : null);
 /** A signed value; ±full means entirely one side. */
 const signedShare = (x, full) => (finite(x) ? unit(0.5 + (0.5 * x) / full) : null);
 
+/**
+ * Width of the soft dead-zone of softShare(), as a share of `full`. Inside it a value
+ * moves the share only a little (the flicker of a fast factor around zero); outside it
+ * the share follows the value almost linearly, and ±full is still entirely one side.
+ */
+export const SOFT_ZONE = 0.1;
+const shrink = (v, d) => v - d * Math.tanh(v / d);
+/** signedShare() with a soft dead-zone around zero: for factors that change every second. */
+export const softShare = (x, full) => {
+  if (!finite(x)) return null;
+  const d = SOFT_ZONE * full;
+  const v = Math.max(-full, Math.min(full, x));
+  return unit(0.5 + (0.5 * shrink(v, d)) / shrink(full, d));
+};
+
 const FACTORS = {
   price: [
-    { id: 'price.timeAbove', fn: (s) => versus(s.price.secAbove, s.price.secBelow) },        // Time Above / Below
-    { id: 'price.maxMove', fn: (s) => versus(s.maxUpMove, s.maxDownMove) },                  // Max Up / Down Move
-    { id: 'price.speed', fn: (s) => versus(s.price.upSpeed, s.price.downSpeed) },            // Up / Down Speed
-    { id: 'price.travel', fn: (s) => versus(s.price.upTravel, s.price.downTravel) },         // Up / Down Travel
-    { id: 'price.fromExtreme', fn: (s) => versus(s.current - s.low, s.high - s.current) },   // From Low / From High
-    { id: 'price.swing', fn: (s) => versus(s.price.avgUpSwing, s.price.avgDownSwing) },      // Avg Up / Down Swing
+    { id: 'price.timeAbove', fn: (s) => versus(s.price.secAbove, s.price.secBelow, P(s, 'sec')) },        // Time Above / Below
+    { id: 'price.maxMove', fn: (s) => versus(s.maxUpMove, s.maxDownMove, P(s, 'usd')) },                  // Max Up / Down Move
+    { id: 'price.speed', fn: (s) => versus(s.price.upSpeed, s.price.downSpeed, P(s, 'usdPerMin')) },            // Up / Down Speed
+    { id: 'price.travel', fn: (s) => versus(s.price.upTravel, s.price.downTravel, P(s, 'usd')) },         // Up / Down Travel
+    { id: 'price.fromExtreme', fn: (s) => versus(s.current - s.low, s.high - s.current, P(s, 'usd')) },   // From Low / From High
+    { id: 'price.swing', fn: (s) => versus(s.price.avgUpSwing, s.price.avgDownSwing, P(s, 'usdAvg')) },      // Avg Up / Down Swing
   ],
   levels: [
     { id: 'levels.newExtremes', fn: (s) => events(s.extremes.high.newCount, s.extremes.low.newCount) },   // New Highs / Lows
     { id: 'levels.rejections', fn: (s) => events(s.extremes.low.rejections, s.extremes.high.rejections) }, // Low / High Rejections
   ],
   wick: [
-    { id: 'wick.size', fn: (s) => versus(s.wick.lower, s.wick.upper) },                     // Lower / Upper Wick
+    { id: 'wick.size', fn: (s) => versus(s.wick.lower, s.wick.upper, P(s, 'usd')) },                     // Lower / Upper Wick
     { id: 'wick.growth', fn: (s) => {                                                       // Lower / Upper Growth
       const { lowerGrowth: lo, upperGrowth: up } = s.wick;
       if (!finite(lo) || !finite(up)) return null;
       // a growing lower wick or a shrinking upper wick is bullish, and the reverse is bearish
-      return versus(Math.max(lo, 0) + Math.max(-up, 0), Math.max(up, 0) + Math.max(-lo, 0));
+      return versus(Math.max(lo, 0) + Math.max(-up, 0), Math.max(up, 0) + Math.max(-lo, 0), P(s, 'usdPerMin'));
     } },
     // Body (with direction) is price vs open: the position the Close Estimate already uses.
     { id: 'wick.body', meter: false,
@@ -57,9 +123,10 @@ const FACTORS = {
     { id: 'volume.takerBuy', fn: (s) => percent(s.volume.buyPct) },                          // Taker Buy / Sell
   ],
   momentum: [
-    // Bull / Bear Momentum (a blend of 30s, 1m and 5m); only one of the two is non-zero
+    // Bull / Bear Momentum (a blend of 30s, 1m and 5m); only one of the two is non-zero.
+    // Soft dead-zone: it changes every second, so its flicker near zero barely moves the share.
     { id: 'momentum.blend', fn: (s) => (finite(s.momentum.bullish) && finite(s.momentum.bearish)
-      ? signedShare(s.momentum.bullish - s.momentum.bearish, 100) : null) },
+      ? softShare(s.momentum.bullish - s.momentum.bearish, 100) : null) },
   ],
   pressure: [
     { id: 'pressure.buying5m', fn: (s) => percent(s.pressure.buying5m) },                    // Buying / Selling 5m
@@ -77,20 +144,22 @@ const FACTORS = {
     { id: 'pressure.book', meter: false, fn: (s) => signedShare(s.pressure.bookImbalance, 100) },
   ],
   flow: [
-    { id: 'flow.ledSeconds', fn: (s) => versus(s.flow.buyLed, s.flow.sellLed) },              // Buy-Led / Sell-Led Seconds
+    { id: 'flow.ledSeconds', fn: (s) => versus(s.flow.buyLed, s.flow.sellLed, P(s, 'sec')) },              // Buy-Led / Sell-Led Seconds
     { id: 'flow.heavy', fn: (s) => events(s.flow.heavyBuy, s.flow.heavySell) },               // Heavy Buy / Sell Seconds
     { id: 'flow.absorbed', fn: (s) => events(s.flow.sellsAbsorbed, s.flow.buysAbsorbed) },    // Sells / Buys Absorbed
-    { id: 'flow.push', fn: (s) => versus(s.flow.buyPush, s.flow.sellPush) },                  // Buy / Sell Push
+    { id: 'flow.push', fn: (s) => versus(s.flow.buyPush, s.flow.sellPush, P(s, 'usdPerBtc')) },                  // Buy / Sell Push
     { id: 'flow.divergence', fn: (s) => events(s.flow.bullDiv, s.flow.bearDiv) },             // Bullish / Bearish Divergence
-    { id: 'flow.tickVolume', fn: (s) => versus(s.flow.upVolume, s.flow.downVolume) },         // Up-Tick / Down-Tick Volume
+    { id: 'flow.tickVolume', fn: (s) => versus(s.flow.upVolume, s.flow.downVolume, P(s, 'btc')) },         // Up-Tick / Down-Tick Volume
   ],
   liquidity: [
+    // No prior on the two below: depth is a standing amount (never a few seconds of evidence),
+    // and Buying vs Ask / Selling vs Bid are already ratios to that depth.
     { id: 'liquidity.nearDepth', fn: (s) => versus(s.liquidity.nearBid, s.liquidity.nearAsk) },     // Near Bid / Ask Depth
-    { id: 'liquidity.heavyTime', fn: (s) => versus(s.liquidity.bidHeavy, s.liquidity.askHeavy) },   // Bid-Heavy / Ask-Heavy Time
+    { id: 'liquidity.heavyTime', fn: (s) => versus(s.liquidity.bidHeavy, s.liquidity.askHeavy, P(s, 'sec')) },   // Bid-Heavy / Ask-Heavy Time
     { id: 'liquidity.stacks', fn: (s) => events(s.liquidity.bidStacks, s.liquidity.askStacks) },    // Bid / Ask Stacks
     { id: 'liquidity.pulls', fn: (s) => events(s.liquidity.askPulls, s.liquidity.bidPulls) },       // Ask / Bid Pulls
     { id: 'liquidity.attack', fn: (s) => versus(s.liquidity.buyVsAsk, s.liquidity.sellVsBid) },     // Buying vs Ask / Selling vs Bid
-    { id: 'liquidity.topLean', fn: (s) => signedShare(s.liquidity.topLean, 100) },                  // Top-of-Book Lean
+    { id: 'liquidity.topLean', fn: (s) => softShare(s.liquidity.topLean, 100) },                  // Top-of-Book Lean
   ],
   structure: [
     { id: 'structure.highs', fn: (s) => events(s.structure.higherHighs, s.structure.lowerLows) },        // HH / LL
@@ -101,12 +170,12 @@ const FACTORS = {
     { id: 'structure.greenMinutes', fn: (s) => events(s.structure.greenMinutes, s.structure.redMinutes) },      // Green / Red Minutes
   ],
   vwap: [
-    { id: 'vwap.timeAbove', fn: (s) => versus(s.vwap.secAbove, s.vwap.secBelow) },            // Time Above / Below VWAP
-    { id: 'vwap.band', fn: (s) => versus(s.vwap.aboveBand, s.vwap.belowBand) },               // Above +1σ / Below −1σ (seconds)
-    { id: 'vwap.distance', fn: (s) => signedShare(s.vwap.position, 3) },                      // VWAP Distance (±3σ = one side)
+    { id: 'vwap.timeAbove', fn: (s) => versus(s.vwap.secAbove, s.vwap.secBelow, P(s, 'sec')) },            // Time Above / Below VWAP
+    { id: 'vwap.band', fn: (s) => versus(s.vwap.aboveBand, s.vwap.belowBand, P(s, 'sec')) },               // Above +1σ / Below −1σ (seconds)
+    { id: 'vwap.distance', fn: (s) => softShare(s.vwap.position, 3) },                        // VWAP Distance (±3σ = one side, soft near 0)
     { id: 'vwap.holds', fn: (s) => events(s.vwap.holds, s.vwap.rejects) },                    // VWAP Holds / Rejections
-    { id: 'vwap.volume', fn: (s) => versus(s.vwap.volAbove, s.vwap.volBelow) },               // Volume Above / Below VWAP
-    { id: 'vwap.value', fn: (s) => versus(s.vwap.aboveValue, s.vwap.belowValue) },            // Time Above / Below Value
+    { id: 'vwap.volume', fn: (s) => versus(s.vwap.volAbove, s.vwap.volBelow, P(s, 'btc')) },               // Volume Above / Below VWAP
+    { id: 'vwap.value', fn: (s) => versus(s.vwap.aboveValue, s.vwap.belowValue, P(s, 'sec')) },            // Time Above / Below Value
     { id: 'vwap.poc', fn: (s) => events(s.vwap.pocUp, s.vwap.pocDown) },                      // POC Shifts Up / Down
   ],
 };
@@ -129,11 +198,24 @@ export const SECTION_GATES = {
 };
 
 /**
+ * How much of its weight a section gets in the Master Meter, 0..1. The gate above is an
+ * on/off switch for the section header; the meter instead ramps the Liquidity weight with
+ * the book coverage (25% coverage = half its weight, MIN_BOOK_COVERAGE or more = all of it),
+ * so the needle does not jump when the gate opens. Every other section: 1.
+ */
+export function sectionConfidence(id, s) {
+  if (id !== 'liquidity') return 1;
+  const c = s?.liquidity?.coverage;
+  return finite(c) && c > 0 ? Math.min(1, c / MIN_BOOK_COVERAGE) : 0;
+}
+
+/**
  * { bull, bear } as whole percentages adding to 100, or null when there is no data.
  * meter = true: only the factors the Master Meter counts (no duplicates across sections).
+ * gated = false: skip SECTION_GATES (the meter uses sectionConfidence() instead).
  */
-export function sectionBias(id, snapshot, { meter = false } = {}) {
-  if (SECTION_GATES[id] && !SECTION_GATES[id](snapshot)) return null;
+export function sectionBias(id, snapshot, { meter = false, gated = true } = {}) {
+  if (gated && SECTION_GATES[id] && !SECTION_GATES[id](snapshot)) return null;
   const shares = (BIAS_FACTORS[id] ?? [])
     .filter((f) => !meter || f.meter !== false)
     .map((f) => f.fn(snapshot)).filter(finite);

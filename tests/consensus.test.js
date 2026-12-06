@@ -33,15 +33,26 @@ test('weights: ten sections, total 100, dashboard order = heaviest first', () =>
   assert.ok(M.sideExit < M.sideEnter);
 });
 
-test('weighted score: −100 … +100, renormalised over sections with data', () => {
+test('weighted score: −100 … +100 over the weight of ALL sections', () => {
   assert.equal(weightedScore([{ weight: 16, bull: 100 }, { weight: 4, bull: 100 }]).net, 100);
   assert.equal(weightedScore([{ weight: 16, bull: 0 }, { weight: 4, bull: 0 }]).net, -100);
   assert.equal(weightedScore([{ weight: 16, bull: 50 }]).net, 0);
-  // a section without data drops out and does not pull toward zero
-  assert.deepEqual(weightedScore([{ weight: 16, bull: 100 }, { weight: 4, bull: null }]), { net: 100, weight: 16 });
+  // a section without data counts as even: its weight is not handed to the others
+  assert.deepEqual(weightedScore([{ weight: 16, bull: 100 }, { weight: 4, bull: null }]), { net: 80, weight: 16 });
   assert.deepEqual(weightedScore([{ weight: 16, bull: null }]), { net: null, weight: 0 });
   // heavier section wins: 16 × (+1) + 4 × (−1) over 20
   assert.equal(weightedScore([{ weight: 16, bull: 100 }, { weight: 4, bull: 0 }]).net, 60);
+  // confidence counts only toward the weight with data (the share already carries it)
+  assert.deepEqual(weightedScore([{ weight: 16, bull: 50 }, { weight: 4, bull: 75, confidence: 0.5 }]), { net: 10, weight: 18 });
+});
+
+test('a section that starts having data moves the score smoothly (no re-sharing of weight)', () => {
+  // before: 9 sections fully bullish, Liquidity N/A; after: Liquidity appears even
+  const rows = SECTION_ORDER.map((id) => ({ weight: M.weights[id], bull: id === 'liquidity' ? null : 100 }));
+  const before = weightedScore(rows).net;
+  const after = weightedScore(rows.map((r) => (r.bull == null ? { ...r, bull: 50 } : r))).net;
+  assert.equal(before, after); // an even section adds nothing either way
+  assert.equal(before, 100 - M.weights.liquidity);
 });
 
 test('no data: not ready, N/A everywhere, never an invented 50/50', () => {
@@ -71,7 +82,9 @@ test('mirror image gives the exact opposite score; points add up to the score', 
   const a = rise.consensus, b = fall.consensus;
   assert.ok(a.ready && b.ready);
   assert.ok(a.net > M.sideEnter && a.side === 'Bullish');
-  assert.ok(Math.abs(a.net + b.net) < 1e-9, `${a.net} vs ${b.net}`);
+  // price-bucket factors (POC shifts, time above/below the value area) are not exact mirror
+  // images of each other (the buckets are not symmetric around the open), so allow a little
+  assert.ok(Math.abs(a.net + b.net) < 1, `${a.net} vs ${b.net}`);
   assert.equal(b.side, 'Bearish');
   for (const c of [a, b]) {
     const sum = c.rows.reduce((x, r) => x + (r.points ?? 0), 0);

@@ -91,8 +91,12 @@ test('Liquidity votes only with enough book coverage; its cards still show value
   const late = liveRun(T, bars, books, 1500); // page opened at minute 25 of 30
   const s = late.snapshot();
   assert.ok(s.liquidity.coverage < MIN_BOOK_COVERAGE);
-  assert.equal(sectionBias('liquidity', s), null);
-  assert.equal(masterBias(s).sectionsTotal, 9);
+  assert.equal(sectionBias('liquidity', s), null); // the section header still waits for the gate
+  // the meter keeps all ten: Liquidity with a part of its weight, by its book coverage
+  const liq = masterBias(s).rows.find((r) => r.id === 'liquidity');
+  assert.ok(liq.confidence > 0 && liq.confidence < 1, String(liq.confidence));
+  assert.ok(Math.abs(liq.confidence - s.liquidity.coverage / MIN_BOOK_COVERAGE) < 1e-9);
+  assert.equal(masterBias(s).sectionsTotal, 10);
   const card = SECTIONS.find((x) => x.id === 'liquidity').rows.flat().find((d) => d.label === 'Book Coverage');
   const [v, tone, sub] = card.get(s);
   assert.notEqual(v, 'N/A');

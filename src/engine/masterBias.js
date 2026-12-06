@@ -35,7 +35,7 @@ function emptyModel(rows = [], label = 'H1') {
     bear: emptySide(), bull: emptySide(),
     sections: { bull: 0, bear: 0, even: 0, total: 0 },
     sectionsTotal: 0, agree: null, neutral: null,
-    fast: null, turning: false,
+    fast: null, turning: false, velocity: null,
     lead: null, detail: '', caution: 'Waiting for enough data.',
     verdict: { lead: `${label} `, word: null, tail: '' },
   };
@@ -81,6 +81,10 @@ export function masterBias(s, prevSide = null, tf = null) {
   const turning = Boolean(fast && agreeKey
     && (agreeKey === 'bull' ? fast.net <= -M.sideEnter : fast.net >= M.sideEnter));
 
+  // Speed of the score: its change over the last short window (null without one).
+  const v = ready ? c.velocity : null;
+  const velocity = v && finite(v.delta) ? { delta: v.delta, windowSec: v.windowSec } : null;
+
   // Section with the largest absolute contribution to the score.
   let lead = null;
   if (ready) {
@@ -116,6 +120,6 @@ export function masterBias(s, prevSide = null, tf = null) {
     bear: sideOfKey('bear'), bull: sideOfKey('bull'),
     sections, sectionsTotal: sections.total, agree,
     neutral: p ? orNull(p.neutral) : null,
-    fast, turning, lead, detail, caution, verdict,
+    fast, turning, velocity, lead, detail, caution, verdict,
   };
 }
