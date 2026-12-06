@@ -214,6 +214,7 @@ test('every workflow only reports: none can change the weights, push or open a p
   }
   const sb = readFileSync(new URL('scoreboard.yml', dir), 'utf8');
   assert.match(sb, /tools\/measure-sections\.mjs/);
+  assert.match(sb, /tools\/measure-m5\.mjs/);
   assert.match(sb, /tools\/scoreboard-summary\.mjs/);
   assert.match(sb, /GITHUB_STEP_SUMMARY/);
 });

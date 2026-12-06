@@ -1,4 +1,9 @@
 # The Master Meter scoreboard, once a week: REPORT ONLY.
+# M5 (tools/measure-m5.mjs, tools/m5.js): BTC Up or Down 5m measured the way it is traded
+# with the floating window: would buying what the PiP showed (each timeframe's side, ALL 4,
+# the sound) at the market's fair price have won more often than it cost? Plus a fair-price
+# table in dollars and One-Tap "Win" for using on Binance.
+#
 # Replays past Binance candles with the same code the page uses (tools/measure-sections.mjs)
 # and shows on the run's page (Actions → this workflow → the run → Summary) whether the
 # meter knows more about the close than the simple rule "price above the open = Up"
@@ -24,8 +29,8 @@ on:
   workflow_dispatch:
     inputs:
       timeframes:
-        description: 'Timeframes to measure (comma separated)'
-        default: 'H8,H4,H1,M15'
+        description: 'What to measure (comma separated: M5 = the Up/Down 5m study)'
+        default: 'M5,H8,H4,H1,M15'
 
 permissions:
   contents: read
@@ -53,7 +58,7 @@ jobs:
       - name: Skip if not selected
         id: pick
         env:
-          LIST: ${{ github.event.inputs.timeframes || 'H8,H4,H1,M15' }}
+          LIST: ${{ github.event.inputs.timeframes || 'M5,H8,H4,H1,M15' }}
           TF: ${{ matrix.tf }}
         run: |
           if echo ",${LIST// /}," | grep -q ",${TF},"; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
@@ -75,9 +80,39 @@ jobs:
           path: report-${{ matrix.tf }}.json
           retention-days: 90
 
+  measure-m5:
+    name: Measure M5 Up/Down
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - name: Skip if not selected
+        id: pick
+        env:
+          LIST: ${{ github.event.inputs.timeframes || 'M5,H8,H4,H1,M15' }}
+        run: |
+          if echo ",${LIST// /}," | grep -q ",M5,"; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v5
+        if: steps.pick.outputs.run == 'true'
+      - uses: actions/setup-node@v5
+        if: steps.pick.outputs.run == 'true'
+        with:
+          node-version: 22
+      - name: Replay the four dashboards on past 5-minute candles
+        if: steps.pick.outputs.run == 'true'
+        env:
+          NODE_OPTIONS: --max-old-space-size=5120
+        # 60 days ≈ 17 000 five-minute candles (about 30–60 minutes, mostly downloading 1s bars)
+        run: node tools/measure-m5.mjs --days 60 --out report-M5.json --cache .measure-cache
+      - uses: actions/upload-artifact@v6
+        if: steps.pick.outputs.run == 'true'
+        with:
+          name: report-M5
+          path: report-M5.json
+          retention-days: 90
+
   scoreboard:
     name: Scoreboard
-    needs: measure
+    needs: [measure, measure-m5]
     # a timeframe that failed (network) is left out; the others are still shown
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest

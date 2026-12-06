@@ -200,6 +200,14 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডে�
 
 হাতে, নিজের কম্পিউটারে: `node tools/measure-sections.mjs --tf H1 --days 180 --step 15`, তারপর `node tools/scoreboard-summary.mjs tools/measure-report.json --out scoreboard.md`। ফরওয়ার্ড টেস্ট ছাড়া শুধু শেষ `--days`: `--forward-from off`।
 
+#### M5 Up/Down স্কোরবোর্ড (`tools/measure-m5.mjs`, `tools/m5.js`)
+Binance Prediction-এর **BTC Up or Down 5m** যেভাবে ট্রেড হয়, ঠিক সেভাবে মাপা। একই সাপ্তাহিক run-এ চলে আর run পেজের সবার উপরে দেখায়। **ড্যাশবোর্ড বা PiP-এ কিছু যোগ হয় না।**
+- **কীভাবে:** H8, H4, H1, M15 চারটি ড্যাশবোর্ড পেজের নিজের কোড দিয়ে (CandleSession, মিটারের hysteresis, PiP-এর ALL 4 আর "চারটিই একমত" সাউন্ডের `AlignAlert`) অতীতের প্রতিটি সেকেন্ডে আবার চালানো হয়, ৬০ দিন। প্রতি ৩০ সেকেন্ডে রাখা হয়: সেই মুহূর্তের ৫ মিনিটের ক্যান্ডেল, তার Open থেকে দাম কত দূরে (z, বাকি সময়ের σ-তে; σ নেওয়া হয় ক্যান্ডেলের আগের ৬০টি ১-মিনিটের bar থেকে), PiP-এ প্রতিটির দিক, সাউন্ড বেজেছে কি না, আর ক্যান্ডেল কীভাবে বন্ধ হলো (Binance নিয়মে)।
+- **কেন জেতার হার যথেষ্ট নয়:** Binance-এ share-এর দাম বাজার ঠিক করে। ২ মিনিট বাকি থাকতে দাম Open থেকে $80 উপরে থাকলে Up-এর দাম প্রায় 93¢ (One-Tap-এ ১ USDT-এ Win প্রায় 1.07)। তখন ৯৩% জেতা মানে শুধু লাভ-ক্ষতি সমান। তাই মাপা হয় **এজ = জেতার হার − ন্যায্য দাম**। ন্যায্য দাম হলো শুধু দামের অবস্থান থেকে Up-এর সম্ভাবনা, শেখা হয় শুধু আগের ক্যান্ডেল থেকে। ধনাত্মক এজ মানে সংকেত এমন কিছু জানত, যা দামে নেই। তার পরও Binance-এর স্প্রেড বাদ যায় (screenshot-এ প্রায় ০.৫–২.৫¢; EV ধরা হয় ১¢ দিয়ে)।
+- **পেজে চারটি অংশ:** (১) **ন্যায্য দামের টেবিল** ডলারে: বাকি সময় × Open থেকে দূরত্ব → Up-এর সম্ভাবনা আর ১ USDT-এ সর্বনিম্ন "Win" (শেষ ৭ দিনের অস্থিরতায়), যা Binance-এর One-Tap-এর সাথে সরাসরি মেলানো যায়; (২) এলোমেলো বাজারের হিসাব (Φ) বাস্তবে কতটা মেলে; (৩) প্রতিটি সংকেত (দাম যেদিকে, ALL 4, সাউন্ড, H8/H4/H1/M15-এর দিক) × ঢোকার মিনিট (0:00, 1:00 … 4:30)-এ এজ, 95% সীমাসহ; (৪) ফরওয়ার্ড টেস্ট (`FORWARD.from` থেকে, ন্যায্য দামের মডেল শুধু আগের ক্যান্ডেলে শেখা)।
+- **সতর্কতা:** ৪২টি ঘর একসাথে মাপা হয়, তাই এলোমেলো সংকেতও কোনো একটি ঘরে ভাগ্যে ✅ পেতে পারে (টেস্টে দেখানো)। ভরসা শুধু ফরওয়ার্ড টেস্টের ✅-এ। "দাম যেদিকে" সারিটি তুলনার জন্য: গঠনগতভাবেই এর এজ প্রায় শূন্য।
+- হাতে: `node tools/measure-m5.mjs --days 30`, তারপর `node tools/scoreboard-summary.mjs tools/measure-report-m5.json --out scoreboard.md`।
+
 #### হাতে ওজন বসানো: `tools/apply-weights.mjs`
 স্কোরবোর্ডের ফরওয়ার্ড টেস্ট প্রমাণিত ফল দেখানোর পরেই, হাতে: `node tools/apply-weights.mjs <report.json> …` (তারপর `FORWARD`-এ নতুন তারিখ ও নতুন ওজন, নইলে টেস্ট ব্যর্থ হবে)। এটি `src/config.js` লেখে আর পুল রিকুয়েস্টের জন্য একটি সারাংশ দেয়। সুরক্ষা:
 - এক দফায় কোনো সেকশনের ওজন বর্তমানের সর্বোচ্চ ৩০% বদলায় (পূর্ণসংখ্যায় গোল করায় ±১)।
@@ -402,7 +410,7 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
 শুধু অ্যাপের ফাইল ক্যাশ হয় (network-first, অফলাইনে ক্যাশ)। মার্কেট ডেটা কখনো ক্যাশ হয় না। নতুন ফাইল যোগ করলে `sw.js`-এর `SHELL` তালিকায় যোগ করুন এবং `CACHE` সংস্করণ (বর্তমানে `btc-candle-v15`) বাড়ান। পুরোনো ফাইল আসতে থাকলে DevTools → Application → Service Workers → Unregister করুন।
 
 ## টেস্ট
-`npm test` চালায় `tests/*.test.js`: `engine`, `cards`, `briefs`, `sectionBias`, `consensus`, `masterBias`, `masterMeter`, `sectionStats`, `scoreboard`, `persistence`, `regressions`, `newSections`, `timeframes`, `pip`। এর মধ্যে আছে:
+`npm test` চালায় `tests/*.test.js`: `engine`, `cards`, `briefs`, `sectionBias`, `consensus`, `masterBias`, `masterMeter`, `sectionStats`, `scoreboard`, `m5`, `persistence`, `regressions`, `newSections`, `timeframes`, `pip`। এর মধ্যে আছে:
 - চারটি টাইমফ্রেম (`timeframes.test.js`): config-এর সামঞ্জস্য (ওজন মোট ১০০, window ক্রম, checkpoint ক্যান্ডেলের ভেতরে, calibration bar ক্যান্ডেলকে ঠিক ভাগ করে, H1-এর মান অপরিবর্তিত), একটি WebSocket-এ সব stream, শেয়ার করা feed ট্রেড ও বুক সবাইকে আর kline শুধু নিজের টাইমফ্রেমকে দেয়, প্রতিটি টাইমফ্রেমের পুরো ক্যান্ডেল replay (checkpoint, coverage, নিজের ওজন, পরিষ্কার লেখা), প্রতিটির নিজের Close Estimate ক্যালিব্রেশন ও backtest, **চারটি history ও calibration cache আলাদা থাকে** (আলাদা key, আলাদা সীমা, একটির Clear অন্যগুলো ছোঁয় না, অন্য টাইমফ্রেমের রেকর্ড উপেক্ষা), M15 backfill শুধু নিজের history-তে লেখে, আর `measure()` M15-এ চলে।
 - ডেটা না থাকলে `N/A`, দিক সঠিক কি না, গেজের সীমা, section lean-এর dead-zone।
 - ওজনের মোট ১০০, ক্রম = ড্যাশবোর্ডের ক্রম, প্রতিটি factor একবার, shrinkage।
@@ -411,6 +419,7 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
 - History-তে consensus ও strength দুটোই থাকে।
 - পরিমাপের পরিসংখ্যান (flip rate, persistence, noise, Spearman, logistic skill, ওজনের প্রস্তাব) আর কৃত্রিম exchange দিয়ে পুরো `measure()`।
 - স্কোরবোর্ড (`scoreboard.test.js`): bootstrap সীমা একই seed-এ একই, আর গড়কে ঘিরে থাকে; walk-forward skill আসল তথ্যকে ✅, উল্টো দিকের তথ্যকে ⚠️ আর নয়েজকে ➖ বলে; এলোমেলো বাজারে সরল নিয়ম ২/৩, ৩/৪, ৫/৬ ঠিক; হাতে গোনা উদাহরণে একই-ক্যান্ডেলের হিট-রেট, উল্টো-দিকের গণনা ও tie বাদ; Binance Up/Down ফল; ফরওয়ার্ড skill শুধু আগের ক্যান্ডেলে শেখে (পরে তথ্য উল্টে গেলে ❌); জমাট ওজন = `src/config.js`-এর ওজন; ফরওয়ার্ড অংশ শুরুর আগে, বন্ধ ও ওজন-বদলে পেজ; শুধু দাম পুনরাবৃত্তি করা মিটার সরল নিয়মের চেয়ে ভালো দেখায় না; পেজে টাইমফ্রেমের ক্রম, পুরোনো রিপোর্ট, কোনো undefined/NaN নেই; আর **কোনো workflow ওজন বদলাতে, push করতে বা পুল রিকুয়েস্ট খুলতে পারে না**।
+- M5 Up/Down (`m5.test.js`): Φ, ALL 4 (কোনো টাইমফ্রেমের রিডিং না থাকলে ALL 4 নয়, PiP-এর মতো); হাতে গোনা এজ ও EV; এলোমেলো বাজারে Φ মেলে, "দাম যেদিকে" ও নয়েজের এজ প্রায় শূন্য, ভবিষ্যতের অংশ জানা সংকেত ✅; ডলারের টেবিল Φ-এর সাথে মেলে, দূরত্ব ও কম সময়ে সম্ভাবনা বাড়ে; ফরওয়ার্ড অংশ ভাগ, শুরুর আগে ও বন্ধ; নকল এক্সচেঞ্জে পুরো replay: প্রতি ৩০ সেকেন্ডে সারি, নিজের ক্যান্ডেলের শুরুতে টাইমফ্রেমের রিডিং নেই, সাউন্ড বাজে শুধু চারটি একমত হলে।
 - `sw.js`-এর SHELL-এ `src/`-এর প্রতিটি ফাইল আছে কি না।
 - ছোট কৃত্রিম DOM-এ মিটার আঁকা: কোনো error নেই, ভুল লেখা (undefined/NaN) নেই, ১০টি ঘর, কাঁটার কোণ। (চেহারা যাচাইয়ের জন্য আসল browser লাগে।)
 - মোবাইলের ভাসমান window (`pip.test.js`): replay করা ক্যান্ডেল থেকে Bias, Score, একমত, Close Estimate, বাকি সময়; সতর্কতার ক্রম; ডেটা না থাকলে N/A; banner; **সাউন্ড একবারই বাজে**, কাঁপুনিতে আবার নয়, সত্যিকারের দিক বদলের পর আবার, উল্টো দিকে সাথে সাথে, N/A দিক বদল নয়, Live না হলে নয়; সাউন্ড ট্যাপেই চালু হয়, উঠতি/নামতি সুর; ৯টি আকারে (2.39:1 থেকে 1:2.39) ছবি কিনারা পর্যন্ত ভরা, কোনা-নিরাপদ মার্জিন, প্রতিটি লেখা মার্জিনের ভেতরে এবং কোনো দুটি লেখা একটির ওপর আরেকটি নয়; ফোন অন্য আকার দিলে ছবি সেই আকারে; Android-এর device pixel থেকে CSS px; OPPO A6-এর বর্গাকার window (44 px কোনা, 2×) পুনর্গঠন করে প্রতিটি লেখা গোল কোনার ভেতরে, চার সারি, ডানের লেখা ডান কিনারায় আর বড়।
@@ -428,6 +437,7 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
     src/ui/         dashboard, cards, briefs, masterMeter, icons, format, floating window,
                     মোবাইলের ভাসমান window: videoPip, pipModel, pipDraw, chime
     tools/          measure-sections.mjs (মাপা), sectionStats.js, scoreboard.js ও scoreboard-summary.mjs
-                    (সাপ্তাহিক স্কোরবোর্ড), apply-weights.mjs (হাতে ওজন বসানো)
+                    (সাপ্তাহিক স্কোরবোর্ড), measure-m5.mjs ও m5.js (M5 Up/Down স্কোরবোর্ড),
+                    apply-weights.mjs (হাতে ওজন বসানো)
     tests/          engine, cards, briefs, sectionBias, consensus, masterBias, sectionStats,
                     scoreboard, masterMeter, persistence, regressions, newSections, timeframes, pip
