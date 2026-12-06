@@ -1,5 +1,5 @@
 import { TIMEFRAMES, TIMEFRAME_ORDER } from '../config.js';
-import { num, signed, usd, pct, NA } from './format.js';
+import { num, signed, usd, pct, NA, velocityText, velocityTone } from './format.js';
 
 /*
  * Data for the mobile floating window (video Picture-in-Picture). Pure functions, no DOM:
@@ -74,6 +74,8 @@ export function frameOf(info) {
     tone: TONE[side] ?? 'na',
     net: ready && finite(m.net) ? m.net : null,
     score: ready && finite(m.net) ? signed(Math.round(m.net), 0) : NA,
+    // speed of the score over the last short window, drawn beside the bias: "▼-20"
+    vel: ready && m.velocity ? { text: velocityText(m.velocity), tone: velocityTone(m.velocity) } : null,
     fast: ready && m.fast && finite(m.fast.net) ? { net: m.fast.net, tone: TONE[m.fast.side] ?? 'na' } : null,
     // under the arc ends, as in the big meter: share of the score points, and the leaning weight (W)
     ends: ready && m.share ? {

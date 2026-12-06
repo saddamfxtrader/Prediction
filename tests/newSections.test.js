@@ -9,6 +9,7 @@ import { masterBias } from '../src/engine/masterBias.js';
 import { sectionBias } from '../src/engine/sectionBias.js';
 import { candleStrength } from '../src/engine/strength.js';
 import { SECTIONS } from '../src/ui/cards.js';
+import { CONFIG } from '../src/config.js';
 import { sectionBrief } from '../src/ui/briefs.js';
 
 const ctx = { atr1h: 400, sigma1s: 0.00006, sigma5m: 0.001, avgRange5m: 100, medianMinuteVol: 6, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
@@ -184,7 +185,7 @@ test('Master Meter counts the sections with data and the strength score is uncha
   assert.equal(m.sections.bull + m.sections.bear + m.sections.even, 9);
   assert.equal(m.rows.find((r) => r.id === 'wick').bull, null);
   assert.equal(m.rows.find((r) => r.id === 'liquidity').bull != null, true);
-  assert.equal(m.coverage, 93);
+  assert.equal(m.coverage, 100 - CONFIG.meter.weights.wick);
   // strength.js reads none of the new keys: removing them gives the same score
   const { flow, liquidity, structure, vwap, ...old } = snap;
   assert.deepEqual(candleStrength(old), snap.strength);
@@ -194,7 +195,8 @@ test('Master Meter counts the sections with data and the strength score is uncha
   for (let i = 0; i < 900; i++) { noBook.addBar(bar(i, o, 100_000 + i, 0.1, 0.07)); o = 100_000 + i; }
   const nb = masterBias(noBook.snapshot());
   assert.equal(nb.sectionsTotal, 8);
-  assert.equal(nb.coverage, 89); // wick (7) and liquidity (4) drop out, the rest is renormalised
+  // wick and liquidity have no data: they count as even, and the coverage says so
+  assert.equal(nb.coverage, 100 - CONFIG.meter.weights.wick - CONFIG.meter.weights.liquidity);
   assert.equal(nb.rows.find((r) => r.id === 'liquidity').points, null);
 });
 

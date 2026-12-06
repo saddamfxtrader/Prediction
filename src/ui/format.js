@@ -22,3 +22,16 @@ export const duration = (sec) => {
 export const hhmm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 export const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 export const tone = (x) => (!ok(x) ? 'na' : x > 0 ? 'bull' : x < 0 ? 'bear' : 'flat');
+
+/** Below this change (score points) the Master Meter speed arrow shows flat. Display choice. */
+export const VELOCITY_FLAT = 1;
+/** "▲+8", "▼-6" or "►0": the score's change over the last short window; '' without one. */
+export function velocityText(v) {
+  if (!v || !ok(v.delta)) return '';
+  const r = Math.round(v.delta);
+  if (Math.abs(v.delta) < VELOCITY_FLAT || r === 0) return '►0';
+  return `${r > 0 ? '▲' : '▼'}${signed(r, 0)}`;
+}
+/** 'bull' | 'bear' | 'flat' | 'na' for the speed arrow. */
+export const velocityTone = (v) => (!v || !ok(v.delta) ? 'na'
+  : Math.abs(v.delta) < VELOCITY_FLAT ? 'flat' : v.delta > 0 ? 'bull' : 'bear');

@@ -1,0 +1,129 @@
+# Measures the ten card sections on past Binance candles, once a week, and opens a pull
+# request with the new Master Meter weights (tools/measure-sections.mjs, then
+# tools/apply-weights.mjs with its guardrails). Nothing is merged on its own: the pull
+# request shows the old and new weights and the measured skill, and waits for review.
+#
+# Run it now: GitHub → Actions → "Measure Master Meter weights" → Run workflow.
+# One-time setting so it can open the pull request: Settings → Actions → General →
+# Workflow permissions → "Read and write permissions" and
+# "Allow GitHub Actions to create and approve pull requests".
+name: Measure Master Meter weights
+
+on:
+  schedule:
+    - cron: '41 20 * * 5' # Friday 20:41 UTC = Saturday 02:41 in Dhaka, markets quiet
+  workflow_dispatch:
+    inputs:
+      timeframes:
+        description: 'Timeframes to measure (comma separated)'
+        default: 'H8,H4,H1,M15'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measure-weights
+  cancel-in-progress: false
+
+jobs:
+  measure:
+    name: Measure ${{ matrix.tf }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # days and sample step per timeframe, as in tools/measure-sections.mjs
+          - { tf: H8, days: 60, step: 60 }
+          - { tf: H4, days: 45, step: 30 }
+          - { tf: H1, days: 30, step: 10 }
+          - { tf: M15, days: 10, step: 5 }
+    steps:
+      - name: Skip if not selected
+        id: pick
+        env:
+          LIST: ${{ github.event.inputs.timeframes || 'H8,H4,H1,M15' }}
+          TF: ${{ matrix.tf }}
+        run: |
+          if echo ",${LIST// /}," | grep -q ",${TF},"; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.pick.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.pick.outputs.run == 'true'
+        with:
+          node-version: 22
+      - name: Measure on past candles
+        if: steps.pick.outputs.run == 'true'
+        run: node tools/measure-sections.mjs --tf ${{ matrix.tf }} --days ${{ matrix.days }} --step ${{ matrix.step }} --out report-${{ matrix.tf }}.json --cache .measure-cache
+      - uses: actions/upload-artifact@v4
+        if: steps.pick.outputs.run == 'true'
+        with:
+          name: report-${{ matrix.tf }}
+          path: report-${{ matrix.tf }}.json
+          retention-days: 30
+
+  propose:
+    name: Propose new weights
+    needs: measure
+    # a timeframe that failed (network, too few candles) is left out; the others still count
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: reports
+          pattern: report-*
+          merge-multiple: true
+      - name: Apply weights with guardrails
+        id: apply
+        run: |
+          ls reports/*.json 2>/dev/null || { echo "No report was produced (see the measure jobs)."; exit 1; }
+          node tools/apply-weights.mjs reports/*.json --summary weights-summary.md
+          mkdir -p tools/reports
+          cp reports/*.json tools/reports/
+          if git diff --quiet -- src/config.js; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Run the tests with the new weights
+        id: tests
+        if: steps.apply.outputs.changed == 'true'
+        run: |
+          if npm test > test-output.txt 2>&1; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+          grep -E '^# (pass|fail)' test-output.txt
+      - name: Open the pull request
+        if: steps.apply.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTS_OK: ${{ steps.tests.outputs.ok }}
+        run: |
+          branch="weights/measured-$(date -u +%Y%m%d-%H%M)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add src/config.js tools/reports
+          git commit -m "Master Meter weights, measured $(date -u +%Y-%m-%d)"
+          git push -u origin "$branch"
+          {
+            cat weights-summary.md
+            echo
+            if [ "$TESTS_OK" = "true" ]; then
+              echo "Tests with the new weights: passed ($(grep -E '^# pass' test-output.txt | sed 's/# //'))."
+            else
+              echo "**Tests with the new weights: FAILED. Do not merge before this is looked at.**"
+              echo; echo '```'; grep -E '^not ok|^# (pass|fail)' test-output.txt; echo '```'
+            fi
+            echo
+            echo "Merge to use these weights; close to keep the current ones. Each run moves a weight at most 30%, so a real difference arrives over a few weeks and a one-week fluke does not."
+          } > pr-body.md
+          gh pr create --base "${{ github.event.repository.default_branch }}" --head "$branch" \
+            --title "Master Meter weights, measured $(date -u +%Y-%m-%d)" --body-file pr-body.md
+      - name: Nothing to change
+        if: steps.apply.outputs.changed != 'true'
+        run: cat weights-summary.md
