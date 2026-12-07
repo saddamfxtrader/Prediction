@@ -18,11 +18,11 @@ const set = (node, text) => { if (node.textContent !== text) node.textContent = 
 /**
  * One dashboard = one timeframe (H8, H4, H1 or M15). Four of them run side by side.
  *  root   the timeframe's dashboard body (cloned from the template in index.html)
- *  mini   its card in the title bar (price, change, timer, compact meter)
+ *  mini   its price line in the title bar (price, change, timer)
  *  chrome shared title-bar nodes (connection state, latency), written only while active
  *  market its TimeframeEngine
- * Only the active dashboard draws its cards; every dashboard keeps its mini card and
- * Master Meter up to date, so the minimised window shows all four.
+ * Only the active dashboard draws its cards; every dashboard keeps its price line and
+ * Master Meter up to date, so the phone's floating window shows all four.
  */
 export class Dashboard {
   constructor(root, { market, tf = null, mini = null, chrome = null, active = true }) {
@@ -41,7 +41,7 @@ export class Dashboard {
       scope?.querySelectorAll('[data-ref]').forEach((n) => { this.refs[n.dataset.ref] = n; });
     }
     this.#buildSections();
-    this.master = new MasterMeter(this.refs.masterFull, this.refs.masterCompact, { tf: this.tf, idPrefix: this.prefix }); // MASTER METER
+    this.master = new MasterMeter(this.refs.masterFull, { tf: this.tf, idPrefix: this.prefix }); // MASTER METER
     this.#bind();
     // re-fit the briefs as soon as the panel is resized
     if (globalThis.ResizeObserver) {
@@ -99,12 +99,9 @@ export class Dashboard {
     toggle.dataset.toggle = bodyId;
     toggle.setAttribute('aria-expanded', 'true');
     toggle.setAttribute('aria-controls', bodyId);
-    // two halves, so a narrow screen can stack the title and leave room for the brief
-    const words = section.title.split(' ');
-    // only the two sections with long briefs need it
-    const name = el('span', ['volume', 'momentum', 'flow', 'liquidity', 'structure', 'vwap'].includes(section.id) ? 'title-text stack' : 'title-text');
-    name.append(el('span', null, words.slice(0, -1).join(' ')), ' ', el('span', null, words.at(-1)));
-    toggle.append(name, el('i'));
+    toggle.append(el('span', 'title-text', section.title), el('i'));
+    // the brief (cards that are not in the total) is still worked out on every update,
+    // but hidden in the header (styles.css: .brief)
     const brief = el('div', 'brief');
     const rows = el('div', 'brief-lines');
     rows.textContent = NA;
@@ -160,6 +157,7 @@ export class Dashboard {
   /** Shrinks the brief font just enough for its widest row, so nothing gets clipped. */
   #fitBrief(item) {
     const room = item.rows.parentNode.clientWidth;
+    if (!room) return; // hidden: nothing to fit (and no layout to measure)
     const boxes = [...item.rows.children].map((row) => row.getBoundingClientRect());
     // one-line mode (mobile) must fit both rows side by side; otherwise only the widest row matters
     const oneLine = getComputedStyle(item.rows).flexWrap === 'nowrap';
@@ -264,7 +262,7 @@ export class Dashboard {
     refs.warning.hidden = !warning;
     this.root.classList.toggle('is-stale', stale || !status.synced);
     this.mini?.classList.toggle('is-stale', stale || !status.synced);
-    // small ⚠ beside the price in the minimised window (the yellow warning box is hidden there)
+    // small ⚠ beside the price when the data is not live
     refs.miniWarn.hidden = !(stale || !status.synced);
 
     if (!session) { this.snap = null; return; }
@@ -276,7 +274,7 @@ export class Dashboard {
     const elapsed = Math.min(len, Math.max(0, (market.now() - s.openTime) / 1000));
 
     set(refs.price, usd(s.current));
-    // minimised window: price coloured by side of the open, plus the change from the open
+    // price line: price coloured by side of the open, plus the change from the open
     const sideTone = tone(s.current - s.open);
     refs.price.dataset.tone = sideTone;
     set(refs.miniChange, `${signed(s.current - s.open, 0)} (${signed(s.percent.change, 2, '%')})`);
@@ -295,8 +293,8 @@ export class Dashboard {
     refs.bar.style.width = `${(elapsed / len) * 100}%`;
     set(refs.window, `${hhmm(s.openTime)} – ${hhmm(s.closeTime + 1)}`);
 
-    this.master.render(s); // MASTER METER (the compact one is in the minimised window)
-    if (!this.active) return; // hidden dashboard: only its mini card and meter are kept live
+    this.master.render(s); // MASTER METER
+    if (!this.active) return; // hidden dashboard: only its price line and meter are kept live
 
     for (const c of this.cards) this.#renderCard(c, s);
     for (const item of this.summaries) {

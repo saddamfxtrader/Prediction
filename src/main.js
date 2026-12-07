@@ -5,7 +5,7 @@ import { FloatingWindow } from './ui/floatingWindow.js';
 
 /*
  * One window, four dashboards (H8, H4, H1, M15) on one shared market feed.
- * The tabs choose the dashboard shown; the minimised window shows the four mini cards.
+ * The tabs choose the dashboard shown, and its price line under the tabs.
  */
 const TAB_KEY = 'btc-candle-tab-v1';
 const win = document.getElementById('app-window');
@@ -52,7 +52,6 @@ for (const id of TIMEFRAME_ORDER) {
 
   const mini = clone('tf-mini');
   mini.dataset.tf = id;
-  mini.querySelector('[data-ref="tag"]').textContent = tf.label;
   minis.append(mini);
 
   const body = clone('tf-dashboard');

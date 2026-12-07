@@ -94,7 +94,7 @@ export const TIMEFRAMES = Object.freeze({
   }),
 });
 
-/** Order of the dashboards and of the minimised cards, top to bottom. */
+/** Order of the tabs and of the phone floating window's cells. */
 export const TIMEFRAME_ORDER = Object.freeze(['H8', 'H4', 'H1', 'M15']);
 export const DEFAULT_TIMEFRAME = 'H1';
 

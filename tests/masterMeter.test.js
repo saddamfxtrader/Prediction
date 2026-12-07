@@ -48,47 +48,69 @@ const BAD = /undefined|NaN|Infinity|null/;
 const texts = (root) => root.all().flatMap((n) => [n.textContent, n.title, ...Object.values(n.dataset), ...Object.values(n.style.props)]).map(String);
 
 test('meter builds and paints N/A, then real values, without bad text', () => {
-  const full = new Node('section'), compact = new Node('div');
-  const meter = new MasterMeter(full, compact);
-  for (const t of [...texts(full), ...texts(compact)]) assert.doesNotMatch(t, BAD, t);
-  assert.ok(texts(compact).includes('Score N/A'));
+  const full = new Node('section');
+  const meter = new MasterMeter(full);
+  for (const t of texts(full)) assert.doesNotMatch(t, BAD, t);
+  const agreeLine = full.all().find((n) => n.className === 'mm-agree');
+  // before the meter is ready the agreement line says why
+  assert.equal(agreeLine.children[0].textContent, 'Waiting for enough data.');
+  assert.equal(agreeLine.children[1].textContent, '');
 
   const snap = run(wave, 0.06);
   snap.probability = { ok: true, bull: 0.58, bear: 0.27, neutral: 0.15, n: 300, margin: 0.05 };
   meter.render(snap);
-  for (const t of [...texts(full), ...texts(compact)]) assert.doesNotMatch(t, BAD, t);
-  const c = compact.all();
-  assert.ok(c.some((n) => n.className === 'mm-c-bias' && n.textContent === 'BULLISH'));
-  assert.ok(c.some((n) => n.className === 'mm-c-agree' && /^\d+\/\d+ · \d+% agree$/.test(n.textContent)));
-  // ten section squares in the compact meter, in dashboard order
-  const dots = c.filter((n) => n.className === 'mm-dot');
+  for (const t of texts(full)) assert.doesNotMatch(t, BAD, t);
+  const all = full.all();
+  assert.ok(all.some((n) => n.className === 'mm-bias' && n.textContent === 'BULLISH'));
+  assert.match(agreeLine.children[0].textContent, /^\d+\/\d+ · \d+% agree$/);
+  // ten section squares, in dashboard order, each a link to its section
+  const dots = all.filter((n) => n.className === 'mm-dot');
   assert.equal(dots.length, 10);
   assert.ok(dots.filter((n) => n.dataset.tone === 'bull').length >= 6);
   const order = Object.keys(CONFIG.meter.weights); // dashboard order
   assert.match(dots[order.indexOf('vwap')].title, new RegExp(`^VWAP & Value Area \\(weight ${CONFIG.meter.weights.vwap}%\\)`));
   assert.equal(dots[order.indexOf('liquidity')].dataset.tone, 'na'); // no live book in this replay
-  // compact squares are plain spans (the title bar is draggable), full ones are links
-  assert.ok(dots.every((n) => n.tagName === 'span'));
-  assert.ok(full.all().filter((n) => n.className === 'mm-dot').every((n) => n.tagName === 'a' && n.href.startsWith('#sec-')));
+  assert.ok(dots.every((n) => n.tagName === 'a' && n.href.startsWith('#sec-')));
   // the needle angle follows the score
-  const gauge = c.find((n) => n.className === 'mm-mini-gauge');
-  const angle = parseFloat(gauge.querySelector('.mm-needle').style.props['--angle']);
+  const g = all.find((n) => n.className === 'mm-gauge');
+  const angle = parseFloat(g.querySelector('.mm-needle').style.props['--angle']);
   assert.ok(Math.abs(angle - (snap.consensus.net / 100) * 90) < 0.06);
   assert.equal(meter.side, 'Bullish'); // remembered for the hysteresis
-  // the small triangle follows the pointer (fast sections + lean + Close Estimate), in both meters
-  const g = full.all().find((n) => n.className === 'mm-gauge');
+  // the small triangle follows the pointer (fast sections + lean + Close Estimate)
   const p = meter.model.pointer;
   assert.ok(p && p.parts.close !== null, 'the Close Estimate is part of the triangle');
-  for (const [node, ghost] of [[g, g.querySelector('.mm-ghost')], [compact, gauge.querySelector('.mm-ghost')]]) {
-    assert.ok(Math.abs(parseFloat(ghost.style.props['--angle']) - (p.net / 100) * 90) < 0.06);
-    assert.equal(node.dataset.pointer, { Bullish: 'bull', Bearish: 'bear', Balanced: 'warn' }[p.side]);
-  }
-  assert.match(g.getAttribute('aria-label'), /, triangle [+-]?\d+ \(fast [+-]?\d+, lean [+-]?\d+, close estimate [+-]?\d+\)$/);
+  assert.ok(Math.abs(parseFloat(g.querySelector('.mm-ghost').style.props['--angle']) - (p.net / 100) * 90) < 0.06);
+  assert.equal(g.dataset.pointer, { Bullish: 'bull', Bearish: 'bear', Balanced: 'warn' }[p.side]);
+  assert.match(g.getAttribute('aria-label'), /, triangle [+-]?\d+ \(fast [+-]?\d+, lean [+-]?\d+, close estimate [+-]?\d+\)/);
+});
+
+test('caution: a short word after the agreement, no separate line under the meter', () => {
+  const full = new Node('section');
+  const meter = new MasterMeter(full);
+  // no caution paragraph between the gauge and the Sections list any more
+  assert.ok(!full.children.some((n) => /note/.test(n.className)));
+  assert.deepEqual(full.children.map((n) => n.className), ['mm-title', 'mm-main', 'mm-build']);
+  const agreeLine = full.all().find((n) => n.className === 'mm-agree');
+  const flag = agreeLine.children[1];
+  assert.equal(flag.className, 'mm-flag');
+
+  // early in the candle: EARLY, with the full sentence as the tooltip and in the gauge's label
+  meter.render(run(wave.slice(0, 200), 0.06));
+  assert.equal(meter.model.ready, true);
+  assert.equal(flag.textContent, 'EARLY');
+  assert.match(agreeLine.children[0].textContent, /agree$|^Bull/);
+  assert.equal(agreeLine.title, 'Early in the candle: low reliability.');
+  assert.match(full.all().find((n) => n.className === 'mm-gauge').getAttribute('aria-label'), /\. Early in the candle: low reliability\.$/);
+  // later and calm: no caution word, no tooltip
+  meter.render(run(wave, 0.06));
+  assert.equal(meter.model.caution, '');
+  assert.equal(flag.textContent, '');
+  assert.equal(agreeLine.title, '');
 });
 
 test('no side cards and no numbers around the gauge: they move the small triangle instead', () => {
   const full = new Node('section');
-  new MasterMeter(full, null);
+  new MasterMeter(full);
   const all = full.all();
   // the Sections and Close Estimate cards are gone; "7/10 · 80% agree" stays
   assert.ok(!all.some((n) => /mm-card|mm-side|mm-label/.test(n.className)));
@@ -112,15 +134,15 @@ test('agreement text: side leads, or the weight split when Balanced', () => {
 test('each timeframe meter shows its own weights, links and verdict', async () => {
   const { TIMEFRAMES, TIMEFRAME_ORDER } = await import('../src/config.js');
   for (const id of TIMEFRAME_ORDER) {
-    const full = new Node('section'), compact = new Node('div');
-    new MasterMeter(full, compact, { tf: id, idPrefix: `${id.toLowerCase()}-` });
+    const full = new Node('section');
+    new MasterMeter(full, { tf: id, idPrefix: `${id.toLowerCase()}-` });
     const all = full.all();
     // the first row is the first section in dashboard order, with this timeframe's weight
     const firstRow = all.find((n) => n.className === 'mm-row-w');
     const first = Object.keys(TIMEFRAMES.H1.meter.weights)[0];
     assert.equal(firstRow.textContent, `${TIMEFRAMES[id].meter.weights[first]}%`, id);
     assert.ok(all.filter((n) => n.className === 'mm-dot').every((n) => n.href.startsWith(`#${id.toLowerCase()}-sec-`)), id);
-    for (const t of [...texts(full), ...texts(compact)]) assert.doesNotMatch(t, BAD, t);
+    for (const t of texts(full)) assert.doesNotMatch(t, BAD, t);
     assert.equal(masterBias(null, null, id).verdict.lead, `${TIMEFRAMES[id].label} `);
   }
 });
