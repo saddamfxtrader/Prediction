@@ -75,11 +75,32 @@ test('meter builds and paints N/A, then real values, without bad text', () => {
   const angle = parseFloat(gauge.querySelector('.mm-needle').style.props['--angle']);
   assert.ok(Math.abs(angle - (snap.consensus.net / 100) * 90) < 0.06);
   assert.equal(meter.side, 'Bullish'); // remembered for the hysteresis
-  // the leaning weight sits under each arc end; the old "Weight" side cards are gone
+  // the small triangle follows the pointer (fast sections + lean + Close Estimate), in both meters
   const g = full.all().find((n) => n.className === 'mm-gauge');
-  assert.equal(g.querySelector('.mm-w.bull').textContent, `W ${meter.model.bull.weight}%`);
-  assert.equal(g.querySelector('.mm-w.bear').textContent, `W ${meter.model.bear.weight}%`);
-  assert.ok(!full.all().some((n) => n.className === 'mm-label' && n.textContent === 'Weight'));
+  const p = meter.model.pointer;
+  assert.ok(p && p.parts.close !== null, 'the Close Estimate is part of the triangle');
+  for (const [node, ghost] of [[g, g.querySelector('.mm-ghost')], [compact, gauge.querySelector('.mm-ghost')]]) {
+    assert.ok(Math.abs(parseFloat(ghost.style.props['--angle']) - (p.net / 100) * 90) < 0.06);
+    assert.equal(node.dataset.pointer, { Bullish: 'bull', Bearish: 'bear', Balanced: 'warn' }[p.side]);
+  }
+  assert.match(g.getAttribute('aria-label'), /, triangle [+-]?\d+ \(fast [+-]?\d+, lean [+-]?\d+, close estimate [+-]?\d+\)$/);
+});
+
+test('no side cards and no numbers around the gauge: they move the small triangle instead', () => {
+  const full = new Node('section');
+  new MasterMeter(full, null);
+  const all = full.all();
+  // the Sections and Close Estimate cards are gone; "7/10 · 80% agree" stays
+  assert.ok(!all.some((n) => /mm-card|mm-side|mm-label/.test(n.className)));
+  assert.ok(all.some((n) => n.className === 'mm-agree'));
+  const html = all.find((n) => n.className === 'mm-gauge').html;
+  // no % on the yellow zone, no Bear/Bull % or W under the arc ends; the score stays in the hub
+  assert.doesNotMatch(html, /mm-neutral|mm-pct|mm-w /);
+  assert.match(html, /class="mm-score"/);
+  // the same small triangle as before, on the rim
+  assert.match(html, /<path class="mm-ghost" d="M100 31L94 13h12z"\/>/);
+  // hidden until the meter has a reading
+  assert.equal(all.find((n) => n.className === 'mm-gauge').dataset.pointer, 'na');
 });
 
 test('agreement text: side leads, or the weight split when Balanced', () => {

@@ -41,11 +41,6 @@ const at = (score, r = R) => {
   const a = ((180 - ((score + 100) / 200) * 180) * Math.PI) / 180;
   return [CX + r * Math.cos(a), CY - r * Math.sin(a)];
 };
-/**
- * Under each arc end (y = 100): the side's share of the score points (PCT_Y), and below it,
- * smaller, the meter weight leaning that way (W_Y; the "Weight" side card used to show it).
- */
-const PCT_Y = 106, W_Y = 114;
 const arc = (from, to) => {
   const [x1, y1] = at(from), [x2, y2] = at(to);
   return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${R} ${R} 0 0 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
@@ -53,35 +48,28 @@ const arc = (from, to) => {
 
 /**
  * Static inline SVG (no user data inside). The needle is rotated with the --angle CSS variable.
- * full: ticks, the neutral % on the yellow zone, the score in the hub, and under each arc end
- * the Bear/Bull % of the points with the leaning weight (W) below it.
- * Both: the needle (weighted consensus, --angle) and a short "ghost" mark on the arc for the
- * fast sections alone (--fast), so a turn shows before the needle follows.
+ * full: ticks and the score in the hub. No other numbers: the Close Estimate, the points split
+ * and the leaning weight now move the small triangle instead of being printed.
+ * Both: the needle (weighted consensus, --angle) and the small triangle on the arc
+ * (masterBias().pointer: fast sections + lean + Close Estimate, --angle, coloured by its side).
  * The viewBox starts at the top of the arc so the gauge sits right under the title line.
  */
 function gaugeSvg(full, T) {
   const zones = [[-100, -T, 'bear'], [-T, T, 'flat'], [T, 100, 'bull']]
     .map(([a, b, k]) => `<path class="mm-zone ${k}" d="${arc(a, b)}"/>`).join('');
-  let ticks = '', neutral = '', score = '', ends = '';
+  let ticks = '', score = '';
   if (full) {
     for (let v = -100; v <= 100; v += 10) {
       const major = v % 50 === 0;
       const [x1, y1] = at(v, R - 11), [x2, y2] = at(v, R - (major ? 22 : 17));
       ticks += `<line class="mm-tick${major ? ' major' : ''}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"/>`;
     }
-    const top = at(0)[1].toFixed(2);
-    neutral = `<text class="mm-neutral" x="100" y="${top}">${NA}</text>`;
     score = `<text class="mm-score" x="100" y="100">${NA}</text>`
       + '<text class="mm-vel" x="116" y="104"></text>';
-    for (const [key, end] of [['bear', -100], ['bull', 100]]) {
-      const x = at(end)[0].toFixed(2);
-      ends += `<text class="mm-pct ${key}" x="${x}" y="${PCT_Y}">${NA}</text>`
-        + `<text class="mm-w ${key}" x="${x}" y="${W_Y}">W ${NA}</text>`;
-    }
   }
   const hub = `<circle class="mm-hub" cx="100" cy="100" r="${full ? 13 : 6}"/>`;
   const ghost = '<path class="mm-ghost" d="M100 31L94 13h12z"/>';
-  return `<svg viewBox="0 16 200 102" aria-hidden="true">${zones}${ticks}${ghost}<path class="mm-needle" d="M100 30L95.5 100h9z"/>${neutral}${hub}${score}${ends}</svg>`;
+  return `<svg viewBox="0 16 200 102" aria-hidden="true">${zones}${ticks}${ghost}<path class="mm-needle" d="M100 30L95.5 100h9z"/>${hub}${score}</svg>`;
 }
 
 const TITLE = Object.fromEntries(SECTIONS.map((x) => [x.id, x.title]));
@@ -117,19 +105,6 @@ export class MasterMeter {
   }
 
   // ---------- build ----------
-  #miniCard(label, iconName, subText) {
-    const node = el('div', 'mm-card');
-    node.dataset.tone = 'na';
-    const mark = el('span', 'mm-ico');
-    mark.innerHTML = icon(iconName); // static markup from icons.js
-    const value = el('b', null, NA);
-    const fill = el('i');
-    const bar = el('span', 'mm-bar');
-    bar.append(fill);
-    node.append(mark, el('span', 'mm-label', label), value, el('small', null, subText), bar);
-    return { node, value, fill };
-  }
-
   /** Ten small squares, one per section in dashboard order (heaviest weight first). */
   #cells(cls, link) {
     const box = el('div', cls);
@@ -153,34 +128,17 @@ export class MasterMeter {
     titleIcon.innerHTML = icon('gauge');
     title.append(titleIcon, el('span', null, 'Market Master Meter'));
 
-    const side = (key) => {
-      const box = el('div', `mm-side ${key}`);
-      const cards = {
-        sections: this.#miniCard('Sections', 'layers', 'leaning this way'),
-        close: this.#miniCard('Close Estimate', 'target', key === 'bear' ? 'Red close' : 'Green close'),
-      };
-      box.append(cards.sections.node, cards.close.node);
-      return { box, cards };
-    };
-    r.bear = side('bear');
-    r.bull = side('bull');
-
     const center = el('div', 'mm-center');
     r.gauge = el('div', 'mm-gauge');
     r.gauge.setAttribute('role', 'img');
     r.gauge.dataset.tone = 'na';
     r.gauge.dataset.ready = 'false';
-    r.gauge.dataset.fast = 'na';
+    r.gauge.dataset.pointer = 'na';
     r.gauge.innerHTML = gaugeSvg(true, this.tf.meter.sideEnter); // static markup, built above
     r.needle = r.gauge.querySelector('.mm-needle');
     r.ghost = r.gauge.querySelector('.mm-ghost');
-    r.neutral = r.gauge.querySelector('.mm-neutral');
     r.score = r.gauge.querySelector('.mm-score');
     r.vel = r.gauge.querySelector('.mm-vel');
-    r.bearPct = r.gauge.querySelector('.mm-pct.bear');
-    r.bullPct = r.gauge.querySelector('.mm-pct.bull');
-    r.bearW = r.gauge.querySelector('.mm-w.bear');
-    r.bullW = r.gauge.querySelector('.mm-w.bull');
     const readout = el('div', 'mm-readout');
     r.bias = el('b', 'mm-bias', NA);
     readout.append(r.bias);
@@ -189,7 +147,7 @@ export class MasterMeter {
     center.append(r.gauge);
 
     const main = el('div', 'mm-main');
-    main.append(r.bear.box, center, r.bull.box);
+    main.append(center);
 
     r.caution = el('p', 'note warn');
 
@@ -256,7 +214,7 @@ export class MasterMeter {
     dual.append(red, yellow, green);
     split.append(dots.box, labels, dual);
     root.dataset.tone = 'na';
-    root.dataset.fast = 'na';
+    root.dataset.pointer = 'na';
     root.append(gauge, text, split);
     return {
       root, needle: gauge.querySelector('.mm-needle'), ghost: gauge.querySelector('.mm-ghost'),
@@ -270,18 +228,11 @@ export class MasterMeter {
     if (this.compact) this.#paintCompact(m);
   }
 
-  #card(card, value, ratio, tone) {
-    set(card.value, value);
-    data(card.node, 'tone', value === NA ? 'na' : tone);
-    const width = `${((ratio ?? 0) * 100).toFixed(1)}%`;
-    if (card.fill.style.width !== width) card.fill.style.width = width;
-  }
-
-  /** Needle, ghost mark and their data attributes; shared by both meters. */
+  /** Needle, small triangle and their data attributes; shared by both meters. */
   #gauge(node, needle, ghost, m) {
     needle.style.setProperty('--angle', `${angleOf(m.ready, m.net).toFixed(1)}deg`);
-    data(node, 'fast', m.fast ? SIDE_TONE[m.fast.side] ?? 'na' : 'na');
-    ghost.style.setProperty('--angle', `${angleOf(Boolean(m.fast), m.fast?.net).toFixed(1)}deg`);
+    data(node, 'pointer', m.pointer ? SIDE_TONE[m.pointer.side] ?? 'na' : 'na');
+    ghost.style.setProperty('--angle', `${angleOf(Boolean(m.pointer), m.pointer?.net).toFixed(1)}deg`);
   }
 
   #dots(cells, m) {
@@ -298,19 +249,7 @@ export class MasterMeter {
     const r = this.full;
     const tone = SIDE_TONE[m.side] ?? 'na';
 
-    for (const key of ['bear', 'bull']) {
-      const side = m[key], box = r[key];
-      this.#card(box.cards.sections, m.sectionsTotal ? `${side.sections}/${m.sectionsTotal}` : NA,
-        m.sectionsTotal ? side.sections / m.sectionsTotal : null, key);
-      this.#card(box.cards.close, finite(side.close) ? pct(side.close * 100, 0) : NA, side.close, key);
-    }
-
-    // gauge texts: neutral % on the yellow zone, Bear/Bull % and leaning weight under the arc ends, score in the hub
-    set(r.neutral, finite(m.neutral) ? pct(m.neutral * 100, 0) : NA);
-    set(r.bearPct, m.share ? `${m.share.bear}%` : NA);
-    set(r.bullPct, m.share ? `${m.share.bull}%` : NA);
-    set(r.bearW, `W ${finite(m.bear.weight) ? `${m.bear.weight}%` : NA}`);
-    set(r.bullW, `W ${finite(m.bull.weight) ? `${m.bull.weight}%` : NA}`);
+    // gauge text: only the score in the hub
     set(r.score, sgn(m.net));
     set(r.vel, velocityText(m.velocity));
     data(r.gauge, 'vel', velocityTone(m.velocity));
@@ -321,7 +260,7 @@ export class MasterMeter {
     set(r.bias, m.side ? m.side.toUpperCase() : NA);
     set(r.agree, agreeText(m));
     const speed = m.velocity ? `, ${sgn(Math.round(m.velocity.delta))} in the last ${m.velocity.windowSec} s` : '';
-    const label = m.ready ? `Market bias: ${m.side}, score ${sgn(m.net)}${speed}` : 'Market bias: not available yet';
+    const label = m.ready ? `Market bias: ${m.side}, score ${sgn(m.net)}${speed}${pointerText(m.pointer)}` : 'Market bias: not available yet';
     if (r.gauge.getAttribute('aria-label') !== label) r.gauge.setAttribute('aria-label', label);
 
     set(r.caution, m.caution);
@@ -371,6 +310,13 @@ export class MasterMeter {
     width(c.yellow, ok ? flat : 0);
     width(c.green, ok ? green : 0);
   }
+}
+
+/** ", triangle -63 (fast -3, lean -87, close estimate -98)" for the gauge's label; '' without one. */
+export function pointerText(p) {
+  if (!p) return '';
+  const part = (x) => (finite(x) ? sgn(x) : NA);
+  return `, triangle ${sgn(p.net)} (fast ${part(p.parts.fast)}, lean ${part(p.parts.lean)}, close estimate ${part(p.parts.close)})`;
 }
 
 /** "7/10 · 72% agree" when a side leads, "Bull 40% · Bear 35%" of the weight when Balanced. */

@@ -119,7 +119,7 @@ function roundRect(c, x, y, w, h, r) {
 /** Canvas angle of a score: −100 = left, 0 = top, +100 = right (upper half circle). */
 const angleOf = (score) => Math.PI + ((Math.max(-100, Math.min(100, score)) + 100) / 200) * Math.PI;
 
-/** The Master Meter gauge: red | yellow | green zones, needle = score, triangle = fast sections. */
+/** The Master Meter gauge: red | yellow | green zones, needle = score, triangle = fast sections + lean + Close Estimate. */
 function gauge(c, f, cx, cy, R, sw, u) {
   const T = f.threshold;
   c.lineWidth = sw;
@@ -130,10 +130,10 @@ function gauge(c, f, cx, cy, R, sw, u) {
     c.arc(cx, cy, R, angleOf(a), angleOf(b));
     c.stroke();
   }
-  // fast sections alone: a small triangle on the arc, pointing in
-  if (f.fast) {
-    const a = angleOf(f.fast.net), out = R + sw / 2 + 0.02 * u, tip = R - sw / 2 - 0.005 * u, half = (0.045 * u) / out;
-    c.fillStyle = toneColor(f.fast.tone === 'warn' ? 'text' : f.fast.tone);
+  // the small triangle on the arc, pointing in: fast sections + lean + Close Estimate
+  if (f.pointer) {
+    const a = angleOf(f.pointer.net), out = R + sw / 2 + 0.02 * u, tip = R - sw / 2 - 0.005 * u, half = (0.045 * u) / out;
+    c.fillStyle = COLORS.text; // always white: it stands out on every zone, the zone tells the side
     c.strokeStyle = COLORS.panel;
     c.lineWidth = Math.max(1, 0.012 * u);
     c.beginPath();

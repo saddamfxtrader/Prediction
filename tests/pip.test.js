@@ -125,9 +125,13 @@ test('one timeframe: what its Master Meter says, from a replayed candle', () => 
   assert.equal(f.green, 'G 58%');
   assert.deepEqual(f.close, { red: 0.27, neutral: 0.15, green: 0.58 });
   assert.equal(f.dots.length, 10);
-  // under the arc ends, the same numbers as the big meter
+  // under the arc ends: share of the points and the leaning weight
   const m = infoOf(up).model;
   assert.deepEqual(f.ends, { bear: `${m.share.bear}%`, bull: `${m.share.bull}%`, bearW: `W ${m.bear.weight}%`, bullW: `W ${m.bull.weight}%` });
+  // the small triangle is the same as in the big meter: fast sections + lean + Close Estimate
+  assert.ok(m.pointer.parts.close !== null);
+  assert.deepEqual(f.pointer, { net: m.pointer.net, tone: { Bullish: 'bull', Bearish: 'bear', Balanced: 'warn' }[m.pointer.side] });
+  assert.equal('fast' in f, false);
   assert.equal(f.change, `+$${Math.round(up.current - up.open)}`);
   assert.equal(f.timer, timeLeft(3600 - up.elapsedSec));
   assert.ok(f.flag === null || ['TURN?', 'VOL↑', 'EARLY'].includes(f.flag.text));

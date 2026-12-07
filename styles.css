@@ -325,9 +325,9 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-ico svg { width: 70%; height: 70%; }
 
 /* the gauge starts 1px under the title line */
-.mm-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; align-items: center;
+.mm-main { display: flex; justify-content: center;
   width: 100%; max-width: 920px; margin: 1px auto 0; }
-.mm-center { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.mm-center { display: flex; flex: 1; flex-direction: column; align-items: center; min-width: 0; }
 
 /* gauge */
 .mm-gauge { --c: var(--na); position: relative; width: 100%; max-width: 380px; container-type: inline-size; }
@@ -346,13 +346,12 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
   transition: transform .6s cubic-bezier(.2, .9, .3, 1.15); }
 .mm-hub { fill: #0e121a; stroke: #e6eaf2; stroke-width: 2; }
 .mm-gauge[data-ready="false"] .mm-needle, .mm-compact[data-tone="na"] .mm-needle { visibility: hidden; }
-/* ghost mark on the arc: the fast sections alone (pressure, momentum, book) */
-.mm-ghost { fill: var(--g, var(--na)); stroke: #0e121a; stroke-width: 1.2; transform-box: view-box; transform-origin: 100px 100px;
+/* the small triangle on the arc: fast sections + lean + Close Estimate (masterBias().pointer).
+   Always white with a dark edge, so it stands out on the red, yellow and green zones alike;
+   the zone under it tells the side. */
+.mm-ghost { fill: #fff; stroke: #0e121a; stroke-width: 1.2; transform-box: view-box; transform-origin: 100px 100px;
   transform: rotate(var(--angle, 0deg)); transition: transform .5s ease; }
-[data-fast="na"] .mm-ghost { visibility: hidden; }
-[data-fast="bull"] .mm-ghost { --g: var(--bull); }
-[data-fast="bear"] .mm-ghost { --g: var(--bear); }
-[data-fast="warn"] .mm-ghost { --g: #fff3d0; }
+[data-pointer="na"] .mm-ghost { visibility: hidden; }
 .mm-agree { display: block; min-height: 1.2em; margin-top: 2px; color: var(--muted); text-align: center; font-size: clamp(9px, 3.4cqi, 12px); font-weight: 700; white-space: nowrap; }
 
 /* ten section squares, dashboard order (heaviest weight first) */
@@ -388,37 +387,19 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-row-share { color: var(--muted); text-align: right; white-space: nowrap; }
 .mm-row-pts { color: var(--c); text-align: right; white-space: nowrap; }
 
-/* texts drawn inside the gauge (they scale with it): neutral % in black on the yellow zone, score in the hub, Bear/Bull % right under the arc ends with the leaning weight (W) below */
+/* texts drawn inside the gauge (they scale with it): only the score in the hub */
 .mm-gauge text { font-weight: 800; text-anchor: middle; dominant-baseline: central; }
-.mm-neutral { fill: #000; font-size: 7.5px; }
 .mm-score { fill: #fff; font-size: 9px; }
 /* speed of the score (change over the last short window), right of the hub */
 .mm-gauge .mm-vel { font-size: 6.5px; text-anchor: start; fill: var(--muted); }
 .mm-gauge[data-vel="bull"] .mm-vel { fill: var(--bull); }
 .mm-gauge[data-vel="bear"] .mm-vel { fill: var(--bear); }
-.mm-pct { font-size: 9px; }
-.mm-gauge .mm-w { font-size: 6.5px; font-weight: 700; }
-.mm-pct.bear, .mm-w.bear { fill: var(--bear); }
-.mm-pct.bull, .mm-w.bull { fill: var(--bull); }
 
 /* Bias sits right under the hub */
 .mm-readout { display: flex; justify-content: center; margin-top: -2cqi; }
 .mm-bias { color: var(--c); font-size: clamp(18px, 9cqi, 38px); font-weight: 900; line-height: 1; letter-spacing: .02em;
   white-space: nowrap; }
 
-/* Bear / Bull columns */
-.mm-side { --c: var(--na); display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.mm-side.bear { --c: var(--bear); }
-.mm-side.bull { --c: var(--bull); }
-.mm-card { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; grid-template-areas: "ico label value" "ico sub value" "bar bar bar";
-  column-gap: 6px; row-gap: 1px; min-width: 0; padding: 6px 8px; background: #000; border: 1.5px solid var(--c); border-radius: 10px; }
-.mm-card[data-tone="na"] { --c: var(--na); }
-.mm-card > .mm-ico { grid-area: ico; align-self: center; background: var(--c); }
-.mm-label { grid-area: label; color: #fff; font-size: 11px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-.mm-card > b { grid-area: value; align-self: center; color: var(--c); font-size: 16px; font-weight: 800; white-space: nowrap; }
-.mm-card > small { grid-area: sub; color: var(--muted); font-size: 9.5px; line-height: 1.2; }
-.mm-bar { grid-area: bar; height: 6px; margin-top: 4px; border-radius: 99px; overflow: hidden; background: color-mix(in srgb, var(--c) 18%, #000); }
-.mm-bar i { display: block; width: 0; height: 100%; border-radius: 99px; background: var(--c); transition: width .35s ease; }
 
 /* one fixed-height line: it never wraps, so the meter does not move when the text changes */
 .mm .note { display: block; height: 1.05em; margin: 3px 0 0; overflow: hidden; text-align: center; line-height: 1.05; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(8px, 2.9cqi, 11px); }
@@ -427,16 +408,6 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 @container win (max-width: 639px) {
   .mm { padding: 5px; border-width: 1px; border-radius: 8px; }
   .mm-title { font-size: 12px; padding-bottom: 3px; }
-  .mm-main { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "center center" "bear bull"; gap: 5px; }
-  .mm-center { grid-area: center; }
-  .mm-side.bear { grid-area: bear; }
-  .mm-side.bull { grid-area: bull; }
-  .mm-card { grid-template-columns: 18px minmax(0, 1fr) auto; padding: 4px 5px; column-gap: 4px; border-radius: 8px; }
-  .mm-card > .mm-ico { width: 18px; height: 18px; border-radius: 5px; }
-  .mm-label { font-size: 10px; }
-  .mm-card > b { font-size: 13px; }
-  .mm-card > small { font-size: 8.5px; }
-  .mm-bar { height: 4px; margin-top: 2px; }
   .mm-rows li { grid-template-columns: minmax(0, 1.5fr) 30px minmax(30px, 1fr) 40px; gap: 4px; font-size: 10.5px; }
   .mm-row-share { display: none; }
 }

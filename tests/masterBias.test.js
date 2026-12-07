@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { masterBias, gradeOf } from '../src/engine/masterBias.js';
+import { masterBias, gradeOf, pointerOf } from '../src/engine/masterBias.js';
 import { CONFIG } from '../src/config.js';
 import { CandleSession } from '../src/session/candleSession.js';
 
@@ -35,6 +35,7 @@ test('no data gives N/A values (null), never an invented 50/50', () => {
     assert.equal(m.lean, null);
     assert.equal(m.agree, null);
     assert.equal(m.fast, null);
+    assert.equal(m.pointer, null);
     assert.equal(m.turning, false);
     assert.equal(m.neutral, null);
     assert.equal(m.sectionsTotal, 0);
@@ -116,4 +117,40 @@ test('caution and early flag', () => {
   const empty = new CandleSession(0, 100_000, ctx).snapshot();
   const one = masterBias({ ...empty, consensus: undefined, elapsedSec: 900, volume: { ...empty.volume, buyPct: 70 } });
   assert.match(one.caution, new RegExp(`Only ${CONFIG.meter.weights.volume}% of the meter weight has data`));
+});
+
+test('the small triangle: the mean of fast sections, lean and Close Estimate', () => {
+  // the screenshot: fast -3, points 97/3, W 80/0, Close Estimate red 99 / neutral 0 / green 1
+  const shot = { fast: { net: -3 }, share: { bear: 97, bull: 3 }, lean: { bear: 80, even: 20, bull: 0 },
+    close: { bear: 0.99, neutral: 0, bull: 0.01 } };
+  const p = pointerOf(shot, M);
+  assert.deepEqual(p.parts, { fast: -3, lean: -87, close: -98 });
+  assert.ok(Math.abs(p.net - (-3 - 87 - 98) / 3) < 1e-9);
+  assert.equal(p.side, 'Bearish');
+  // everything at the other end gives the green end; a mirror gives the mirror
+  const mirror = pointerOf({ fast: { net: 3 }, share: { bear: 3, bull: 97 }, lean: { bear: 0, even: 20, bull: 80 },
+    close: { bear: 0.01, neutral: 0, bull: 0.99 } }, M);
+  assert.ok(Math.abs(mirror.net + p.net) < 1e-9);
+  assert.equal(pointerOf({ fast: { net: 100 }, share: { bear: 0, bull: 100 }, lean: { bear: 0, even: 0, bull: 100 }, close: { bear: 0, neutral: 0, bull: 1 } }, M).net, 100);
+  // the neutral share pulls the Close Estimate part to the middle
+  const flat = pointerOf({ close: { bear: 0.2, neutral: 0.7, bull: 0.1 } }, M);
+  assert.ok(Math.abs(flat.parts.close + 10) < 1e-9);
+  // a part without data is left out, the others share its place; nothing at all = no triangle
+  assert.ok(Math.abs(pointerOf({ ...shot, close: null }, M).net - (-3 - 87) / 2) < 1e-9);
+  assert.equal(pointerOf({ ...shot, share: null }, M).parts.lean, -80);
+  assert.equal(pointerOf({}, M), null);
+  // colour: Balanced inside the meter's own threshold
+  assert.equal(pointerOf({ fast: { net: M.sideEnter - 1 } }, M).side, 'Balanced');
+  assert.equal(pointerOf({ fast: { net: M.sideEnter } }, M).side, 'Bullish');
+});
+
+test('the triangle needs a score, and then uses the Close Estimate when it has one', () => {
+  assert.equal(masterBias(new CandleSession(0, 100_000, ctx).snapshot()).pointer, null);
+  const m = masterBias(rise);
+  assert.equal(m.pointer.parts.close, null); // no calibration in this replay
+  assert.equal(m.pointer.parts.fast, m.fast.net);
+  const withClose = masterBias({ ...rise, probability: { ok: true, bull: 0.7, bear: 0.2, neutral: 0.1, n: 300 } });
+  assert.ok(Math.abs(withClose.pointer.parts.close - 50) < 1e-9);
+  assert.ok(Math.abs(withClose.pointer.net - (m.pointer.parts.fast + m.pointer.parts.lean + 50) / 3) < 1e-9);
+  assert.ok(clean(withClose));
 });
