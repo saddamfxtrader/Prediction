@@ -14,9 +14,8 @@ class ExtremeTracker {
     this.inZone = true; this.armed = false; this.lastVisit = -Infinity;
   }
 
-  step(price, t, emit, bar) {
+  step(price, t) {
     const d = this.dir;
-    const name = d > 0 ? 'HIGH' : 'LOW';
     const beyond = (price - this.value) * d;
     if (beyond > 0) {
       const isNewEpisode = !this.inZone || this.newCount === 0;
@@ -25,7 +24,6 @@ class ExtremeTracker {
       if (isNewEpisode && beyond >= 0) {
         this.newCount++;
         this.touches++;
-        emit(`NEW_${name}`, bar, d, `#${this.newCount}`, price);
       }
       this.inZone = true;
       this.lastVisit = t;
@@ -38,7 +36,6 @@ class ExtremeTracker {
         this.armed = true;
         this.touches++;
         this.retests++;
-        emit(`${name}_RETEST`, bar, -d, `retest #${this.retests}`, price);
       }
       if (this.inZone) this.lastVisit = t;
     } else if (away >= this.leaveDist && this.inZone) {
@@ -48,7 +45,6 @@ class ExtremeTracker {
     if (this.armed && away >= this.rejectDist) {
       this.armed = false;
       this.rejections++;
-      emit(`${name}_REJECT`, bar, -d, `$${away.toFixed(0)} off ${name.toLowerCase()}`, price);
     }
   }
 
@@ -64,14 +60,14 @@ export class HighLowTracker {
     this.low = new ExtremeTracker(-1, open, tolerances);
   }
 
-  update(bar, emit) {
+  update(bar) {
     // Order of high/low inside one second: known for live bars and checked seconds
     // (hFirst); otherwise inferred from the bar's direction.
     const highFirst = bar.hFirst ?? bar.c < bar.o;
     const path = highFirst ? [bar.o, bar.h, bar.l, bar.c] : [bar.o, bar.l, bar.h, bar.c];
     for (const p of path) {
-      this.high.step(p, bar.t, emit, bar);
-      this.low.step(p, bar.t, emit, bar);
+      this.high.step(p, bar.t);
+      this.low.step(p, bar.t);
     }
   }
 

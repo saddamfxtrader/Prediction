@@ -49,7 +49,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { TIMEFRAMES, timeframe } from '../src/config.js';
+import { CONFIG, TIMEFRAMES, timeframe } from '../src/config.js';
 import * as api from '../src/data/rest.js';
 import { CandleSession } from '../src/session/candleSession.js';
 import { buildContext } from '../src/session/context.js';
@@ -117,7 +117,10 @@ function measureHour(openTime, official, context, bars, STEP, tf) {
       next = elapsed - (elapsed % STEP) + STEP;
     }
   }
-  const result = session.finalize(official).result;
+  // the page's own Green / Red / Neutral (|move| within 0.15 × the expected candle move = Neutral)
+  const move = official.c - official.o;
+  const band = (session.snapshot(official.c).expectedMove || 0) * CONFIG.neutralBandSigma;
+  const result = move > band ? 'Green' : move < -band ? 'Red' : 'Neutral';
   return { openTime, result, y: outcomeOf(official.o, official.c), samples };
 }
 

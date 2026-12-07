@@ -15,16 +15,13 @@ const meter = (weights, rest) => Object.freeze({
 
 /**
  * One timeframe.
- *  interval        Binance kline interval (REST and the kline_<interval> stream)
+ *  interval        Binance kline interval (REST)
  *  ms / sec        candle length
- *  historyKey      localStorage key of its finished candles (never shared)
- *  historyLimit    finished candles kept
- *  backfill        finished candles rebuilt in the background after the first sync
  *  contextCandles  candles of this timeframe loaded for ATR, previous high/low and the day's delta
  *  contextMinutes  1m bars before the open for sigma1s and the median minute volume
  *  windows         rolling windows in seconds: short / mid / long (H1: 30s / 1m / 5m)
  *  rangeInterval   kline interval as long as windows.long (average range of that window)
- *  checkpoints     minutes into the candle where the meter, strength and Close Estimate are saved
+ *  checkpoints     minutes into the candle where the Close Estimate is tested (and the scoreboard measures)
  *  calibration     Close Estimate history: `interval` bars (`blocks` per candle), sigma over
  *                  `lookback` bars before the candle, `days` of history, cached under `cacheKey`
  *  meter           Master Meter weights, thresholds and hysteresis
@@ -40,7 +37,6 @@ const tf = (x) => Object.freeze({
 export const TIMEFRAMES = Object.freeze({
   H8: tf({
     id: 'H8', label: 'H8', interval: '8h', ms: 8 * H,
-    historyKey: 'btc-h8-history-v1', historyLimit: 45, savedEvents: 120, backfill: 3,
     contextCandles: 48, contextMinutes: 480,
     windows: { short: 120, mid: 300, long: 1800 }, rangeInterval: '30m',
     checkpoints: [120, 240, 360],
@@ -52,7 +48,6 @@ export const TIMEFRAMES = Object.freeze({
   }),
   H4: tf({
     id: 'H4', label: 'H4', interval: '4h', ms: 4 * H,
-    historyKey: 'btc-h4-history-v1', historyLimit: 60, savedEvents: 120, backfill: 6,
     contextCandles: 48, contextMinutes: 240,
     windows: { short: 60, mid: 180, long: 900 }, rangeInterval: '15m',
     checkpoints: [60, 120, 180],
@@ -64,7 +59,6 @@ export const TIMEFRAMES = Object.freeze({
   }),
   H1: tf({
     id: 'H1', label: 'H1', interval: '1h', ms: H,
-    historyKey: 'btc-h1-history-v1', historyLimit: 168, savedEvents: 120, backfill: 24,
     contextCandles: 48, contextMinutes: 60,
     windows: { short: 30, mid: 60, long: 300 }, rangeInterval: '5m',
     checkpoints: [15, 30, 45],
@@ -88,7 +82,6 @@ export const TIMEFRAMES = Object.freeze({
   }),
   M15: tf({
     id: 'M15', label: 'M15', interval: '15m', ms: H / 4,
-    historyKey: 'btc-m15-history-v1', historyLimit: 96, savedEvents: 60, backfill: 24,
     contextCandles: 100, contextMinutes: 60,
     windows: { short: 15, mid: 30, long: 180 }, rangeInterval: '3m',
     checkpoints: [4, 8, 11],
@@ -118,10 +111,8 @@ export const CONFIG = Object.freeze({
   staleMs: 5_000,
   neutralBandSigma: 0.15,   // |close-open| <= 0.15 × expected candle sigma  => Neutral
   minEffectiveSamples: 40,
-  eventLimit: 300,
   // H1 values, kept under their old names (the per-timeframe values are in TIMEFRAMES)
   calibrationDays: H1.calibration.days,
-  historyLimit: H1.historyLimit, // one week of finished H1 candles
   meter: H1.meter,
   timeframes: TIMEFRAMES,
 });

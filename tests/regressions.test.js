@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SecondBarBuilder } from '../src/data/barBuilder.js';
 import { CandleSession } from '../src/session/candleSession.js';
-import { HistoryStore } from '../src/store/history.js';
 import { SECTIONS } from '../src/ui/cards.js';
 import { BRIEF_IDS, sectionBrief } from '../src/ui/briefs.js';
 import { signed, pct, num, hhmm } from '../src/ui/format.js';
@@ -68,17 +67,28 @@ test('candle window is 24-hour HH:MM', () => {
   assert.match(hhmm(T), /^\D*\d{2}\D\d{2}$|^[০-৯]{2}:[০-৯]{2}$/);
 });
 
-test('history drops records the dashboard cannot draw', () => {
-  const good = { openTime: 1, result: 'Green', ohlc: {}, strength: {}, wick: {}, volume: {}, behavior: {}, events: [] };
-  const mem = new Map([['btc-h1-history-v1', JSON.stringify([good, null, { openTime: 2 }, 5])]]);
-  const h = new HistoryStore({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) });
-  assert.deepEqual(h.records, [good]);
+test('Event Timeline and Candle History are gone for good; old saved candles are deleted', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const read = (f) => readFile(new URL(`../${f}`, import.meta.url), 'utf8');
+  const [html, dashboard, main, css] = await Promise.all(['index.html', 'src/ui/dashboard.js', 'src/main.js', 'styles.css'].map(read));
+  for (const gone of ['Event Timeline', 'Candle History', 'Export JSON', 'data-action', 'data-ref="timeline"', 'data-ref="history"']) {
+    assert.ok(!html.includes(gone), `index.html still has ${gone}`);
+  }
+  assert.doesNotMatch(dashboard, /timeline|history|#export|download|localStorage/i);
+  assert.doesNotMatch(css, /\.timeline|\.record\b|history/);
+  // what earlier versions saved in the browser is removed on the next visit
+  for (const id of ['h8', 'h4', 'h1', 'm15']) assert.match(main, new RegExp(`'btc-${id}-history-v1'`));
+  assert.match(main, /localStorage\.removeItem\(key\)/);
+  assert.doesNotMatch(main, /HistoryStore|setItem\('btc-[a-z0-9]+-history/);
 });
 
-test('service worker shell lists every file under src/ (offline start)', async () => {
+test('service worker shell lists every file under src/ and nothing that is gone (offline start)', async () => {
   const { readFile, readdir } = await import('node:fs/promises');
   const sw = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
   const files = (await readdir(new URL('../src/', import.meta.url), { recursive: true }))
     .filter((f) => f.endsWith('.js')).map((f) => `./src/${f.split('\\').join('/')}`);
   for (const f of files) assert.ok(sw.includes(`'${f}'`), `${f} missing from sw.js SHELL`);
+  // a listed file that no longer exists would make the service worker fail to install
+  const listed = [...sw.matchAll(/'(\.\/src\/[^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(listed.sort(), files.sort());
 });

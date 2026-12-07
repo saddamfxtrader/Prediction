@@ -8,28 +8,17 @@ export function candleShape(o, h, l, c) {
 
 /** Live wick/body geometry and how fast it is changing (wicks can also shrink). */
 export class WickAnalyzer {
-  /** mid: the timeframe's mid window in seconds (60 on H1) for growth, acceleration and alerts. */
+  /** mid: the timeframe's mid window in seconds (60 on H1) for growth and acceleration. */
   constructor(open, atr, mid = 60) {
     this.open = open; this.atr = atr; this.mid = mid;
     this.high = open; this.low = open;
     this.series = [];
-    this.lastAlert = { 1: -Infinity, [-1]: -Infinity };
   }
 
-  update(bar, emit) {
+  update(bar) {
     this.high = Math.max(this.high, bar.h);
     this.low = Math.min(this.low, bar.l);
-    const s = candleShape(this.open, this.high, this.low, bar.c);
-    this.series.push(s);
-    const past = this.series[this.series.length - this.mid - 1];
-    if (!past || !this.atr) return;
-    for (const [side, key, type] of [[1, 'upper', 'UPPER_WICK'], [-1, 'lower', 'LOWER_WICK']]) {
-      const grew = s[key] - past[key];
-      if (grew >= this.atr * 0.15 && bar.t - this.lastAlert[side] > 2000 * this.mid) {
-        this.lastAlert[side] = bar.t;
-        emit(type, bar, -side, `+$${grew.toFixed(0)} in ${this.mid}s`);
-      }
-    }
+    this.series.push(candleShape(this.open, this.high, this.low, bar.c));
   }
 
   snapshot(price) {

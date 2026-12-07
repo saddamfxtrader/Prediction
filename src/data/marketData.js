@@ -10,17 +10,17 @@ import { TimeframeEngine } from './timeframeEngine.js';
 /**
  * The shared market feed for every timeframe (H8, H4, H1, M15) of one symbol.
  * It owns what is the same for all of them, exactly once:
- *  - ONE combined WebSocket: aggTrade + kline_8h/4h/1h/15m + depth20 (not four connections),
+ *  - ONE combined WebSocket: aggTrade + depth20 (not four connections),
  *  - the server clock offset, trade de-duplication and gap detection,
- *  - the 24-hour book cache (IndexedDB) and the high/low order cache,
- *  - a queue that runs the heavy background downloads (calibration, backfill) one at a time.
- * Each timeframe has its own TimeframeEngine (session, sync, calibration, history,
- * backfill); `engines[id]` is what a Dashboard reads.
+ *  - the 8-hour book cache (IndexedDB) and the high/low order cache,
+ *  - a queue that runs the heavy background downloads (calibration) one at a time.
+ * Each timeframe has its own TimeframeEngine (session, sync, calibration);
+ * `engines[id]` is what a Dashboard reads.
  *
- * histories: { H1: HistoryStore, H4: …, … } — one store per timeframe to run.
+ * timeframes: the ids to run (default all four, H8 → M15).
  */
 export class MarketDataManager {
-  constructor({ histories, onChange }) {
+  constructor({ timeframes = TIMEFRAME_ORDER, onChange }) {
     this.onChange = onChange;
     this.status = { connection: 'connecting', latency: null, lastTradeAt: 0, error: null, gaps: 0 };
     this.offset = 0;
@@ -31,11 +31,9 @@ export class MarketDataManager {
     this.books = new BookStore(this.db);
     this.orderCache = new Map(); // second -> high first? (checked with aggTrades)
     this.queue = Promise.resolve();
-    const ids = TIMEFRAME_ORDER.filter((id) => histories[id]);
-    this.engines = Object.fromEntries(ids.map((id) => [id, new TimeframeEngine(this, TIMEFRAMES[id], histories[id])]));
-    this.byInterval = Object.fromEntries(ids.map((id) => [`kline_${TIMEFRAMES[id].interval}`, this.engines[id]]));
+    const ids = TIMEFRAME_ORDER.filter((id) => timeframes.includes(id));
+    this.engines = Object.fromEntries(ids.map((id) => [id, new TimeframeEngine(this, TIMEFRAMES[id])]));
     this.socket = new MarketSocket({
-      intervals: ids.map((id) => TIMEFRAMES[id].interval),
       onOpen: () => {
         this.status.connection = 'live';
         this.lastAggId = null;
@@ -105,13 +103,11 @@ export class MarketDataManager {
       this.status.lastTradeAt = Date.now();
       this.status.latency = Math.max(0, Math.round(this.now() - d.E));
       for (const e of this.list()) e.ingest(trade);
-    } else if (stream.startsWith('kline_')) {
-      this.byInterval[stream]?.kline(d.k);
     } else if (stream === 'depth20') {
       const t = this.now();
       this.depth = parseDepth(d);
       if (!this.depth) return;
-      this.books.add(t, this.depth); // kept 24 h, replayed after a reload — stored once for all timeframes
+      this.books.add(t, this.depth); // kept 8 h, replayed after a reload — stored once for all timeframes
       for (const e of this.list()) e.book(this.depth, t);
     }
   }

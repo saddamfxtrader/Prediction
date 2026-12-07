@@ -1,4 +1,4 @@
-import { CONFIG, timeframe } from '../config.js';
+import { timeframe } from '../config.js';
 import { PriceBehaviorAnalyzer } from '../analyzers/priceBehavior.js';
 import { HighLowTracker } from '../analyzers/highLow.js';
 import { WickAnalyzer } from '../analyzers/wick.js';
@@ -14,7 +14,6 @@ import { candleStrength } from '../engine/strength.js';
 import { consensus, scoreVelocity } from '../engine/consensus.js';
 import { amountScales } from '../engine/sectionBias.js';
 import { estimate, liveZ } from '../engine/probability.js';
-import { EventTimeline } from '../store/events.js';
 import { tolerances, normalizeContext } from './context.js';
 
 /**
@@ -39,10 +38,7 @@ export class CandleSession {
     this.lastBarT = openTime - 1000;
     this.book = null;   // top-20 totals of the newest book, for Book Imbalance
     this.bookT = null;
-    this.checkpoints = {};
     this.netTrail = []; // [{ t: elapsed second, net }]: the score over the last few windows, for its speed
-    this.recoveryArmed = true;
-    this.timeline = new EventTimeline();
     this.price = new PriceBehaviorAnalyzer(open, tol.crossTol, w.mid);
     this.extremes = new HighLowTracker(open, tol);
     this.wick = new WickAnalyzer(open, ctx.atr, w.mid);
@@ -51,12 +47,11 @@ export class CandleSession {
     });
     this.momentum = new MomentumAnalyzer(ctx.sigma1s, w);
     this.volatility = new VolatilityAnalyzer(ctx.sigma1s, ctx.avgRange, w);
-    this.pressure = new PressureAnalyzer(ctx.prevHigh, ctx.prevLow, tol.crossTol, tf.label);
+    this.pressure = new PressureAnalyzer(ctx.prevHigh, ctx.prevLow, tol.crossTol);
     this.flow = new OrderFlowAnalyzer(openTime, open, ctx.medianMinuteVol);
     this.liquidity = new LiquidityAnalyzer(tol.touchTol); // order book: always 60 s (see README)
     this.structure = new StructureAnalyzer(openTime, open, tol);
     this.vwap = new VwapAnalyzer(open, tol, w.long);
-    this.timeline.add('OPEN', openTime, open);
   }
 
   get current() { return this.closes.length ? this.closes[this.closes.length - 1] : this.open; }
@@ -68,31 +63,15 @@ export class CandleSession {
     this.lastBarT = bar.t;
     this.bars++;
     this.closes.push(bar.c);
-    const emit = (type, b, side, detail, price = b.c) => this.timeline.add(type, b.t, price, side, detail);
-    this.price.update(bar, emit);
-    this.extremes.update(bar, emit);
-    this.wick.update(bar, emit);
-    this.volume.update(bar, emit);
-    this.momentum.update(bar, this.closes, emit);
+    this.price.update(bar);
+    this.extremes.update(bar);
+    this.wick.update(bar);
+    this.volume.update(bar);
     this.volatility.update(bar);
-    this.pressure.update(bar, emit);
+    this.pressure.update(bar);
     this.flow.update(bar);
     this.structure.update(bar);
     this.vwap.update(bar);
-    this.#recovery(bar);
-    for (const min of this.tf.checkpoints) {
-      if (!this.checkpoints[min] && bar.t - this.openTime >= min * 60_000 - 1000
-        && bar.t - this.openTime < min * 60_000 + 60_000) {
-        const s = this.snapshot();
-        // z and elapsedSec let a missing probability be filled in later, with the same inputs
-        this.checkpoints[min] = {
-          net: s.strength.net, side: s.strength.side, probability: s.probability,
-          consensus: { net: s.consensus.net, side: s.consensus.side, coverage: s.consensus.coverage },
-          z: s.z, elapsedSec: s.elapsedSec,
-          book: s.pressure.bookImbalance != null, bookCoverage: s.liquidity.coverage,
-        };
-      }
-    }
     return true;
   }
 
@@ -121,18 +100,6 @@ export class CandleSession {
       while (trail.length && trail[0].t < t - 2 * win) trail.shift();
     }
     return { delta: scoreVelocity(trail.slice(0, -1), t, net, win), windowSec: win };
-  }
-
-  // Price regains half of a meaningful drop below the open.
-  #recovery(bar) {
-    const low = this.extremes.low.value;
-    const drop = this.open - low;
-    if (drop < (this.context.atr || Infinity) * 0.25) return;
-    const regained = (bar.c - low) / drop;
-    if (this.recoveryArmed && regained >= 0.5) {
-      this.recoveryArmed = false;
-      this.timeline.add('RECOVERY', bar.t, bar.c, 1, `${Math.round(regained * 100)}% of drop regained`);
-    } else if (regained < 0.2) this.recoveryArmed = true;
   }
 
   snapshot(livePrice) {
@@ -186,7 +153,7 @@ export class CandleSession {
       open: this.open, sigma1s: this.context.sigma1s, expectedMove: s.expectedMove,
       medianMinuteVol: this.context.medianMinuteVol, short: tf.windows.short, candleSec: tf.sec,
     });
-    // kept for the history comparison; the Master Meter needle uses s.consensus
+    // the old score, kept for the scoreboard's comparison (tools/); the Master Meter needle uses s.consensus
     s.strength = candleStrength(s);
     s.consensus = consensus(s);
     s.consensus.velocity = this.#velocity(s.elapsedSec, s.consensus.net);
@@ -195,47 +162,6 @@ export class CandleSession {
     s.z = z;
     s.probability = samples && z != null ? estimate(samples, this.elapsedSec, z, 0.25, tf) : { ok: false, n: 0 };
     return s;
-  }
-
-  /** Checkpoints saved before the calibration was ready get their probability now. */
-  fillCheckpoints(samples = this.getSamples()) {
-    if (!samples) return;
-    for (const cp of Object.values(this.checkpoints)) {
-      if (!cp.probability?.ok && Number.isFinite(cp.z) && Number.isFinite(cp.elapsedSec)) {
-        cp.probability = estimate(samples, cp.elapsedSec, cp.z, 0.25, this.tf);
-      }
-    }
-  }
-
-  /** Final record, using the exchange's official OHLC when provided. */
-  finalize(official) {
-    this.fillCheckpoints();
-    const o = official ?? { o: this.open, h: this.extremes.high.value, l: this.extremes.low.value, c: this.current };
-    const s = this.snapshot(o.c);
-    const move = o.c - o.o;
-    const band = (s.expectedMove || 0) * CONFIG.neutralBandSigma;
-    const result = move > band ? 'Green' : move < -band ? 'Red' : 'Neutral';
-    this.timeline.add('CLOSE', this.closeTime, o.c, Math.sign(move), result);
-    return {
-      timeframe: this.tf.id,
-      openTime: this.openTime,
-      ohlc: { o: o.o, h: o.h, l: o.l, c: o.c },
-      official: Boolean(official),
-      result, changePct: (move / o.o) * 100,
-      coverage: (this.bars / this.tf.sec) * 100,
-      bookCoverage: s.liquidity.coverage,
-      strength: { bull: s.strength.bull, bear: s.strength.bear, net: s.strength.net, side: s.strength.side },
-      consensus: { net: s.consensus.net, side: s.consensus.side, coverage: s.consensus.coverage },
-      checkpoints: this.checkpoints,
-      wick: { upper: s.wick.upper, lower: s.wick.lower, body: s.wick.body, dominance: s.wick.dominance },
-      volume: { total: s.volume.total, buy: s.volume.buy, sell: s.volume.sell, delta: s.volume.delta, poc: s.volume.poc },
-      behavior: {
-        secAbove: s.price.secAbove, secBelow: s.price.secBelow, crosses: s.price.crossCount,
-        highTouches: s.extremes.high.touches, lowTouches: s.extremes.low.touches,
-        highRejections: s.extremes.high.rejections, lowRejections: s.extremes.low.rejections,
-      },
-      events: this.timeline.items.slice(-this.tf.savedEvents),
-    };
   }
 }
 

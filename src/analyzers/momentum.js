@@ -11,7 +11,6 @@ export function normalizedMove(closes, window, sigma1s, endOffset = 0) {
 
 /** H1 windows; other timeframes pass their own (TIMEFRAMES[id].windows in config.js). */
 export const H1_WINDOWS = Object.freeze({ short: 30, mid: 60, long: 300 });
-const label = (sec) => (sec < 60 ? `${sec}s` : `${sec / 60}m`);
 
 /**
  * m30 / m60 / m300 are the momentum over the timeframe's short / mid / long windows
@@ -21,23 +20,6 @@ export class MomentumAnalyzer {
   constructor(sigma1s, windows = H1_WINDOWS) {
     this.sigma = sigma1s;
     this.w = windows;
-    this.state = 0;
-    this.lastSpike = -Infinity;
-  }
-
-  update(bar, closes, emit) {
-    const m = normalizedMove(closes, this.w.mid, this.sigma);
-    if (m != null && Math.abs(m) >= 1) {
-      const s = Math.sign(m);
-      if (this.state && s !== this.state) emit('MOMENTUM_SHIFT', bar, s, `${label(this.w.mid)} momentum ${m.toFixed(1)}σ`);
-      this.state = s;
-    }
-    const spike = normalizedMove(closes, 10, this.sigma);
-    if (spike != null && Math.abs(spike) >= 4 && bar.t - this.lastSpike > 60_000) {
-      this.lastSpike = bar.t;
-      const pct = (closes[closes.length - 1] / closes[closes.length - 11] - 1) * 100;
-      emit(spike > 0 ? 'PRICE_SPIKE' : 'PRICE_DROP', bar, Math.sign(spike), `${pct.toFixed(2)}% in 10s`);
-    }
   }
 
   snapshot(closes) {

@@ -4,14 +4,14 @@ import { parseDepth } from '../src/analyzers/liquidity.js';
 import { HighLowTracker } from '../src/analyzers/highLow.js';
 import { SecondBarBuilder } from '../src/data/barBuilder.js';
 import { ambiguousSeconds, highFirst, resolveOrder } from '../src/data/tradeOrder.js';
-import { backfillHours, missingHours, samplesBefore } from '../src/data/backfill.js';
 import { CandleSession, replay } from '../src/session/candleSession.js';
 import { masterBias } from '../src/engine/masterBias.js';
 import { sectionBias, MIN_BOOK_COVERAGE } from '../src/engine/sectionBias.js';
 import { MemoryBackend, openCache } from '../src/store/db.js';
 import { BookStore, BOOK_RETAIN_MS, packBook, unpackBook } from '../src/store/bookStore.js';
 import { plan, merge, unpackBars, readCache, writeCache, FULL_REFRESH_MS } from '../src/store/calibrationCache.js';
-import { HistoryStore } from '../src/store/history.js';
+import { estimate, samplesBefore } from '../src/engine/probability.js';
+import { TIMEFRAMES } from '../src/config.js';
 import { SECTIONS } from '../src/ui/cards.js';
 
 const H = 3_600_000;
@@ -51,7 +51,10 @@ test('book record packs and unpacks to the exact parseDepth() shape', () => {
   assert.deepEqual(unpackBook(packBook(5, b)), { t: 5, book: b });
 });
 
-test('BookStore: merges stored and recent books, flushes, keeps 24 h only', async () => {
+test('BookStore: merges stored and recent books, flushes, keeps 8 h only', async () => {
+  // 8 hours: enough to replay the longest running candle (H8) after a reload, nothing older
+  assert.equal(BOOK_RETAIN_MS, 8 * H);
+  assert.equal(BOOK_RETAIN_MS, Math.max(...Object.values(TIMEFRAMES).map((tf) => tf.ms)));
   const backend = new MemoryBackend();
   const a = new BookStore(backend);
   for (let i = 0; i < 5; i++) a.add(T + i * 1000, depth(100_000 + i));
@@ -82,8 +85,7 @@ test('reload mid-candle: replaying stored books gives the same Liquidity as a pa
   const reloaded = replay(new CandleSession(T, 100_000, ctx), bars, books);
   assert.deepEqual(strip(reloaded.snapshot().liquidity), strip(live.snapshot().liquidity));
   assert.equal(reloaded.snapshot().pressure.bookImbalance, live.snapshot().pressure.bookImbalance);
-  assert.deepEqual(reloaded.checkpoints, live.checkpoints);
-  assert.equal(reloaded.checkpoints[15].book, true);
+  assert.ok(reloaded.snapshot().liquidity.coverage >= 99);
 });
 
 test('Liquidity votes only with enough book coverage; its cards still show values', () => {
@@ -109,50 +111,37 @@ test('Liquidity votes only with enough book coverage; its cards still show value
   assert.match(card.get(full)[2], /in totals$/);
 });
 
-test('a stale book (page was closed) is not used as the current Book Imbalance; checkpoints say so', () => {
+test('a stale book (page was closed) is not used as the current Book Imbalance', () => {
   const { bars, books } = hour(T);
   // book only for the first 5 minutes, then the page was closed
   const s = replay(new CandleSession(T, 100_000, ctx), bars, books.slice(0, 300));
   assert.equal(s.snapshot().pressure.bookImbalance, null);
-  assert.equal(s.checkpoints[15].book, false);
-  assert.ok(s.checkpoints[15].bookCoverage < 50);
+  assert.ok(s.snapshot().liquidity.coverage < 50);
 });
 
-test('checkpoint probability is filled in later with the same inputs', () => {
+test('the Close Estimate appears as soon as the calibration arrives', () => {
   const samples = Array.from({ length: 400 }, (_, i) => ({
     t: T - (i + 1) * H, z: Array(11).fill((i % 7 - 3) / 10), outcome: i % 3 ? 1 : -1,
   }));
   let ready = null;
-  const { bars } = hour(T);
+  const { bars } = hour(T, 900); // a quarter of the way in (the first H1 checkpoint)
   const s = replay(new CandleSession(T, 100_000, ctx, () => ready), bars);
-  const cp = s.checkpoints[15];
-  assert.equal(cp.probability.ok, false);
-  assert.ok(Number.isFinite(cp.z) && cp.elapsedSec === 900);
+  assert.equal(s.snapshot().probability.ok, false);
   ready = samples;
-  const rec = s.finalize(null);
-  assert.equal(rec.checkpoints[15].probability.ok, true);
+  assert.equal(s.snapshot().probability.ok, true);
 });
 
-test('history repair uses only hours before the candle (no look-ahead)', () => {
-  const mem = new Map();
-  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-  const h = new HistoryStore(storage);
-  const rec = {
-    openTime: T, result: 'Green', ohlc: {}, strength: {}, wick: {}, volume: {}, behavior: {}, events: [],
-    checkpoints: { 15: { side: 'Bullish', probability: { ok: false, n: 0 }, z: 0, elapsedSec: 900 } },
-  };
-  h.save(rec);
-  const v = h.version;
+test('the Close Estimate uses only candles before this one (no look-ahead)', () => {
   // before the candle every case closed red; after it every case closed green
   const samples = [
     ...Array.from({ length: 200 }, (_, i) => ({ t: T - (i + 1) * H, z: Array(11).fill(0), outcome: -1 })),
     ...Array.from({ length: 200 }, (_, i) => ({ t: T + i * H, z: Array(11).fill(0), outcome: 1 })),
   ];
-  assert.equal(h.repairProbabilities(samples), 1);
-  assert.equal(h.records[0].checkpoints[15].probability.bull, 0);
-  assert.ok(h.version > v);
-  assert.equal(h.repairProbabilities(samples), 0); // already filled
-  assert.equal(new HistoryStore(storage).records[0].checkpoints[15].probability.ok, true); // persisted
+  const before = samplesBefore(samples, T);
+  assert.equal(before.length, 200);
+  assert.ok(before.every((x) => x.t < T));
+  assert.equal(estimate(before, 900, 0).bull, 0);
+  assert.equal(samplesBefore(null, T), null);
 });
 
 test('calibration cache: increments within 24 h, full download after', async () => {
@@ -191,9 +180,9 @@ test('a known order overrides the direction guess in HighLowTracker', () => {
   // up bar (c > o) whose high came first: price rejected from the high in the same second
   const b = { t: T, o: 100, h: 200, l: 50, c: 140 };
   const guess = new HighLowTracker(100, tol);
-  guess.update(b, () => {});
+  guess.update(b);
   const known = new HighLowTracker(100, tol);
-  known.update({ ...b, hFirst: true }, () => {});
+  known.update({ ...b, hFirst: true });
   assert.equal(guess.high.rejections, 0); // guessed o → l → h → c: c is 60 below h, not yet a rejection
   assert.equal(known.high.rejections, 1); // real o → h → l: 150 below the high
 });
@@ -225,45 +214,4 @@ test('only seconds whose order can matter are checked, within the limit, and err
   // second call reuses the cache, no request for it again
   await resolveOrder(bars, 100, tol, { cache, limit: 0, fetchTrades: async () => { throw new Error('no'); } });
   assert.equal(bars[1].hFirst, true);
-});
-
-test('backfill: rebuilds missing finished hours, marks them, never overwrites a live record', async () => {
-  const mem = new Map();
-  const history = new HistoryStore({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) });
-  const now = T + 3 * H;
-  history.save({ openTime: T + H, result: 'Red', live: true, ohlc: {}, strength: {}, wick: {}, volume: {}, behavior: {}, events: [], checkpoints: {} });
-  assert.deepEqual(missingHours(history, now, 3), [T, T + 2 * H]);
-  const k = (t, o, c) => ({ t, o, h: Math.max(o, c) + 5, l: Math.min(o, c) - 5, c, v: 10, bv: 6, n: 100 });
-  const calls = [];
-  const api = {
-    klines: async (interval, q) => {
-      calls.push(interval);
-      if (interval === '1h') return Array.from({ length: 60 }, (_, i) => k(T - 50 * H + i * H, 100_000, 100_010));
-      return Array.from({ length: 1000 }, (_, i) => k(T + 2 * H - (1000 - i) * 300_000, 100_000, 100_001));
-    },
-    klineRange: async (interval, step, from, to) => {
-      calls.push(interval);
-      const out = [];
-      for (let t = from; t < to && out.length < 4000; t += step) out.push(k(t, 100_000, 100_000 + ((t / step) % 3)));
-      return out;
-    },
-  };
-  const books = new BookStore(new MemoryBackend());
-  for (let i = 0; i < 600; i++) books.add(T + i * 1000 + 200, depth(100_000));
-  let seen = null;
-  const samples = [{ t: T - H, z: Array(11).fill(0), outcome: 1 }, { t: T + 5 * H, z: Array(11).fill(0), outcome: 1 }];
-  const saved = await backfillHours([T, T + 2 * H], {
-    api, history, books, getSamples: () => samples,
-    resolve: async (bars) => { seen = bars.length; },
-  });
-  assert.equal(saved, 2);
-  assert.equal(seen, 3600);
-  const rec = history.records.find((r) => r.openTime === T);
-  assert.equal(rec.backfilled, true);
-  assert.equal(rec.official, true);
-  assert.ok(rec.bookCoverage > 0 && rec.bookCoverage < 20); // 10 of 60 minutes had a book
-  assert.equal(history.records.find((r) => r.openTime === T + H).live, true);
-  assert.equal(history.records.find((r) => r.openTime === T + 2 * H).bookCoverage, null);
-  assert.deepEqual(samplesBefore(samples, T).map((s) => s.t), [T - H]);
-  assert.equal(await backfillHours(missingHours(history, now, 3), { api, history, books, getSamples: () => null }), 0);
 });

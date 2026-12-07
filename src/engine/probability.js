@@ -34,6 +34,9 @@ export function buildSamples(bars, band = CONFIG.neutralBandSigma, tfIn) {
   return samples;
 }
 
+/** Calibration samples of candles before openTime only (no look-ahead). */
+export const samplesBefore = (samples, openTime) => (samples ? samples.filter((s) => s.t < openTime) : null);
+
 export function estimate(samples, elapsedSec, z, bandwidth = 0.25, tfIn) {
   const { blocks: BARS, blockSec } = timeframe(tfIn).calibration;
   const k = Math.min(BARS - 1, Math.max(1, Math.round(elapsedSec / blockSec)));

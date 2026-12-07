@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { CandleSession } from '../src/session/candleSession.js';
 import { buildContext } from '../src/session/context.js';
 import { SecondBarBuilder } from '../src/data/barBuilder.js';
-import { HistoryStore } from '../src/store/history.js';
 import { buildSamples, estimate, backtest, liveZ } from '../src/engine/probability.js';
 import { candleStrength, FAMILIES } from '../src/engine/strength.js';
 import { parseKline } from '../src/core/utils.js';
@@ -164,68 +163,21 @@ test('probability: no look-ahead, sums to 1, rises with distance, beats no-skill
   assert.equal(liveZ(100, 100, null, 10), null);
 });
 
-test('full hour replay, final record and history store', () => {
-  const prices = Array.from({ length: 3600 }, (_, i) => 100_000 + 300 * Math.sin(i / 200) + 40 * Math.sin(i / 7));
-  const s = run(prices);
-  const rec = s.finalize({ o: 100_000, h: 100_340, l: 99_660, c: 100_200 });
-  assert.equal(rec.result, 'Green');
-  assert.equal(rec.coverage, 100);
-  assert.deepEqual(Object.keys(rec.checkpoints), ['15', '30', '45']);
-  assert.equal(rec.events[rec.events.length - 1].type, 'CLOSE');
-  assert.equal(rec.behavior.secAbove + rec.behavior.secBelow <= 3600, true);
-  const mem = new Map();
-  const storage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-  const h = new HistoryStore(storage);
-  h.save(rec); h.save(rec);
-  assert.equal(new HistoryStore(storage).records.length, 1);
-  assert.equal(h.stats().length, 3);
+test('full hour replay: the whole candle is read, the meter follows the trend, the next candle starts empty', () => {
+  const wave = Array.from({ length: 3600 }, (_, i) => 100_000 + 300 * Math.sin(i / 200) + 40 * Math.sin(i / 7));
+  const session = run(wave);
+  const s = session.snapshot();
+  assert.equal(s.coverage, 100);
+  assert.equal(s.elapsedSec, 3600);
+  assert.ok(s.price.secAbove + s.price.secBelow <= 3600);
+  const up = run(Array.from({ length: 3600 }, (_, i) => 100_000 + i / 6 + 20 * Math.sin(i / 15))).snapshot();
+  assert.ok(Number.isFinite(up.consensus.net));
+  assert.equal(up.consensus.side, 'Bullish');
+  assert.ok(up.strength); // the old score, still read by the scoreboard tools
+  // finished candles are not kept: nothing of the old record or its events is left
+  for (const gone of ['finalize', 'fillCheckpoints', 'timeline', 'checkpoints']) assert.equal(session[gone], undefined, gone);
   // a new session starts empty
   const next = new CandleSession(T0 + 3_600_000, 100_200, ctx).snapshot();
   assert.equal(next.volume.total, 0);
   assert.equal(next.price.crossCount, 0);
-});
-
-test('history saves the meter (consensus) beside the old strength and counts both', () => {
-  const prices = Array.from({ length: 3600 }, (_, i) => 100_000 + i / 6 + 20 * Math.sin(i / 15));
-  const rec = run(prices).finalize({ o: 100_000, h: 100_620, l: 99_980, c: 100_600 });
-  assert.equal(rec.result, 'Green');
-  for (const m of ['15', '30', '45']) {
-    const cp = rec.checkpoints[m];
-    assert.ok(Number.isFinite(cp.consensus.net), m);
-    assert.equal(cp.consensus.side, 'Bullish', m);
-    assert.ok(cp.consensus.coverage >= 60, m);
-  }
-  assert.ok(Number.isFinite(rec.consensus.net));
-  assert.ok(rec.strength); // still saved: validRecord() and older pages read it
-  const mem = new Map();
-  const h = new HistoryStore({ getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) });
-  h.save(rec);
-  // an old record without a meter side still counts for strength only
-  h.save({ ...rec, openTime: rec.openTime - 3_600_000, consensus: undefined,
-    checkpoints: { 15: { side: 'Bearish' }, 30: { side: 'Bullish' } } });
-  const [m15, m30, m45] = h.stats();
-  assert.deepEqual(m15.meter, { calls: 1, hits: 1 });
-  assert.equal(m15.calls, 2); // strength: one record each
-  assert.deepEqual(m30.meter, { calls: 1, hits: 1 });
-  assert.deepEqual(m45.meter, { calls: 1, hits: 1 });
-});
-
-test('history: the meter is compared with "price vs open" on the same candles', () => {
-  const storage = new Map();
-  const store = { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) };
-  const h = new HistoryStore(store);
-  const rec = (openTime, result, cps) => ({
-    openTime, result, ohlc: { o: 1, h: 1, l: 1, c: 1 }, strength: {}, wick: {}, volume: {}, behavior: {}, events: [], checkpoints: cps,
-  });
-  const cp = (side, z) => ({ side: 'Balanced', consensus: { side }, z });
-  h.save(rec(1, 'Green', { 15: cp('Bullish', 0.8) }));   // meter right, price right
-  h.save(rec(2, 'Green', { 15: cp('Bearish', 0.4) }));   // meter wrong, price right
-  h.save(rec(3, 'Red', { 15: cp('Bullish', -0.3) }));    // meter wrong, price right
-  h.save(rec(4, 'Red', { 15: cp('Bearish', 0.2) }));     // meter right, price wrong
-  h.save(rec(5, 'Neutral', { 15: cp('Bullish', 1) }));   // Neutral close: a miss for both
-  h.save(rec(6, 'Green', { 15: cp('Balanced', 1) }));    // no meter call: not counted
-  h.save(rec(7, 'Red', { 15: { side: 'Bearish', consensus: { side: 'Bearish' } } })); // older record without z: meter only
-  const [m15] = h.stats();
-  assert.deepEqual(m15.meter, { calls: 6, hits: 3 });
-  assert.deepEqual(m15.rule, { calls: 5, hits: 3 });
 });

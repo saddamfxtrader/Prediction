@@ -1,11 +1,13 @@
 /**
  * Every live order-book update (one per second, already reduced by parseDepth())
- * is kept for 24 hours. When the page is reloaded, or a candle is replayed, the
- * book of every second the page was open is fed back, so Book Coverage does not
- * restart at zero. Seconds when no page was open stay missing: the exchange
- * offers no order-book history, and nothing is invented for them.
+ * is kept for 8 hours: the length of the longest candle (H8), so a reload can always
+ * replay the running candle of every timeframe, and nothing older is kept. When the
+ * page is reloaded, or a candle is replayed, the book of every second the page was
+ * open is fed back, so Book Coverage does not restart at zero. Seconds when no page
+ * was open stay missing: the exchange offers no order-book history, and nothing is
+ * invented for them.
  */
-export const BOOK_RETAIN_MS = 24 * 3_600_000;
+export const BOOK_RETAIN_MS = 8 * 3_600_000;
 const RECENT_MS = 2 * 3_600_000;
 
 /** parseDepth() result -> flat record (about 15 numbers). */
