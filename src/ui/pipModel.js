@@ -76,7 +76,8 @@ export function frameOf(info) {
     score: ready && finite(m.net) ? signed(Math.round(m.net), 0) : NA,
     // speed of the score over the last short window, drawn beside the bias: "▼-20"
     vel: ready && m.velocity ? { text: velocityText(m.velocity), tone: velocityTone(m.velocity) } : null,
-    fast: ready && m.fast && finite(m.fast.net) ? { net: m.fast.net, tone: TONE[m.fast.side] ?? 'na' } : null,
+    // the small triangle on the arc: fast sections + lean + Close Estimate, as in the big meter
+    pointer: ready && m.pointer && finite(m.pointer.net) ? { net: m.pointer.net, tone: TONE[m.pointer.side] ?? 'na' } : null,
     // under the arc ends, as in the big meter: share of the score points, and the leaning weight (W)
     ends: ready && m.share ? {
       bear: `${m.share.bear}%`, bull: `${m.share.bull}%`,

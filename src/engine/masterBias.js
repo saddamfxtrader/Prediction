@@ -10,8 +10,9 @@ export { sectionLean, LEAN_BAND };
  * - Score, side and needle = consensus(): the weighted bull shares of the ten card
  *   sections (weights in CONFIG.meter). A factor two sections share is counted once.
  * - candleStrength() is no longer mixed in (its evidence is inside the sections);
- *   it is still saved in the history so both can be compared.
- * - The Close Estimate (historical close rates) is shown beside the score and never feeds it.
+ *   the scoreboard still measures it, so both can be compared.
+ * - The Close Estimate (historical close rates) never feeds the score; it moves the small
+ *   triangle on the arc (pointerOf), together with the fast sections and the lean.
  * - $, %, sigma and counts are never added or averaged together.
  * - No data = null (the UI shows N/A), never an invented 50/50.
  */
@@ -28,6 +29,34 @@ export function gradeOf(net, m = meterOf(null)) {
 
 const emptySide = () => ({ weight: null, sections: null, close: null });
 
+/**
+ * The small triangle on the arc: one position, -100 (red end) … +100 (green end), the
+ * mean of three equal parts. Each part is already on that scale, so nothing is rescaled:
+ *   fast   the fast sections alone (Pressure, Momentum, Order Book): their own score
+ *   lean   how one-sided the ten sections are: the mean of the points split
+ *          (Bull % − Bear %, e.g. 3 − 97 = −94) and the leaning weight (W 0 − W 80 = −80)
+ *   close  the Close Estimate: (green − red) × 100, e.g. (1% − 99%) = −98. The neutral
+ *          share is in it too: the more candles closed flat, the nearer the middle.
+ * A part without data is left out and the others share its place; with no part at all
+ * there is no triangle (null). It is a summary to look at, not a probability.
+ * side: Bullish / Bearish / Balanced with the meter's own threshold (colour of the triangle).
+ */
+export function pointerOf({ fast = null, share = null, lean = null, close = null } = {}, m = meterOf(null)) {
+  const split = [
+    share && finite(share.bull) && finite(share.bear) ? share.bull - share.bear : null,
+    lean && finite(lean.bull) && finite(lean.bear) ? lean.bull - lean.bear : null,
+  ].filter(finite);
+  const parts = {
+    fast: fast && finite(fast.net) ? fast.net : null,
+    lean: split.length ? split.reduce((a, b) => a + b, 0) / split.length : null,
+    close: close && finite(close.bull) && finite(close.bear) ? (close.bull - close.bear) * 100 : null,
+  };
+  const have = Object.values(parts).filter(finite);
+  if (!have.length) return null;
+  const net = Math.max(-100, Math.min(100, have.reduce((a, b) => a + b, 0) / have.length));
+  return { net, side: sideOf(net, null, m), parts };
+}
+
 function emptyModel(rows = [], label = 'H1') {
   return {
     ready: false, early: false, side: null, net: null, grade: null, share: null,
@@ -35,7 +64,7 @@ function emptyModel(rows = [], label = 'H1') {
     bear: emptySide(), bull: emptySide(),
     sections: { bull: 0, bear: 0, even: 0, total: 0 },
     sectionsTotal: 0, agree: null, neutral: null,
-    fast: null, turning: false, velocity: null,
+    fast: null, pointer: null, turning: false, velocity: null,
     lead: null, detail: '', caution: 'Waiting for enough data.',
     verdict: { lead: `${label} `, word: null, tail: '' },
   };
@@ -81,6 +110,9 @@ export function masterBias(s, prevSide = null, tf = null) {
   const turning = Boolean(fast && agreeKey
     && (agreeKey === 'bull' ? fast.net <= -M.sideEnter : fast.net >= M.sideEnter));
 
+  // The small triangle on the arc: fast sections + lean + Close Estimate (only with a score).
+  const pointer = ready ? pointerOf({ fast, share, lean, close: p }, M) : null;
+
   // Speed of the score: its change over the last short window (null without one).
   const v = ready ? c.velocity : null;
   const velocity = v && finite(v.delta) ? { delta: v.delta, windowSec: v.windowSec } : null;
@@ -120,6 +152,6 @@ export function masterBias(s, prevSide = null, tf = null) {
     bear: sideOfKey('bear'), bull: sideOfKey('bull'),
     sections, sectionsTotal: sections.total, agree,
     neutral: p ? orNull(p.neutral) : null,
-    fast, turning, velocity, lead, detail, caution, verdict,
+    fast, pointer, turning, velocity, lead, detail, caution, verdict,
   };
 }

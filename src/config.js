@@ -68,7 +68,8 @@ export const TIMEFRAMES = Object.freeze({
      *   PROVISIONAL: set from how each section is built (cumulative vs instant factors),
      *   not yet measured. `node tools/measure-sections.mjs` measures flip rate, persistence,
      *   skill and redundancy; replace these numbers with its suggestion once checked.
-     * fast: the sections that react within seconds; drawn as a separate "ghost" mark.
+     * fast: the sections that react within seconds: one third of the small triangle on the
+     *   arc (pointerOf in masterBias.js), and the "turn may be starting" caution.
      */
     meter: meter({
       vwap: 17, structure: 15, flow: 14, volume: 14, price: 11,
