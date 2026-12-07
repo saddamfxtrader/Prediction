@@ -202,13 +202,13 @@ test('scoreboard page: timeframes in order, old reports handled, no undefined / 
   assert.doesNotMatch(more, /undefined|NaN|null|Infinity/);
 });
 
-test('every workflow only reports: none can change the weights, push or open a pull request', () => {
+test('every workflow only reports and runs only by hand: none can change the weights, push or open a pull request', () => {
   const dir = new URL('../.github/workflows/', import.meta.url);
   const files = readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
   assert.ok(files.length > 0);
   for (const f of files) {
     const text = readFileSync(new URL(f, dir), 'utf8');
-    for (const bad of [/apply-weights/, /gh pr create/, /git push/, /contents:\s*write/, /pull-requests:\s*write/]) {
+    for (const bad of [/apply-weights/, /gh pr create/, /git push/, /contents:\s*write/, /pull-requests:\s*write/, /^\s*schedule:/m]) {
       assert.doesNotMatch(text, bad, `${f} must stay report-only`);
     }
   }

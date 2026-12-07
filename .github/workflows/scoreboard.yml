@@ -1,4 +1,4 @@
-# The Master Meter scoreboard, once a week: REPORT ONLY.
+# The Master Meter scoreboard, run by hand only (no schedule since December 2026): REPORT ONLY.
 # M5 (tools/measure-m5.mjs, tools/m5.js): BTC Up or Down 5m measured the way it is traded
 # with the floating window: would buying what the PiP showed (each timeframe's side, ALL 4,
 # the sound) at the market's fair price have won more often than it cost? Plus a fair-price
@@ -12,20 +12,19 @@
 #
 # Forward test: candles from FORWARD.from (tools/scoreboard.js) on are scored with models
 # fitted only on the candles before it. Each run also keeps the --days before that date,
-# so every week the window grows by a week (H1: about 75 minutes now, about 2 hours after
-# six more months; the 330-minute limit leaves room for about a year).
+# so one run, whenever it is started, scores every new candle since that date (the window
+# grows with time: H1 about 75 minutes now, about 2 hours six months on; the 330-minute
+# limit leaves room for about a year).
 #
 # It never changes src/config.js, never pushes and never opens a pull request: weights
 # change only by hand, and only after the FORWARD TEST has shown a proven result (the
-# whole-period part re-measures almost the same candles every week, so repeating weeks
-# add no proof). tests/scoreboard.test.js keeps every workflow report-only.
+# whole-period part re-measures almost the same candles on every run, so repeated runs
+# add no proof). tests/scoreboard.test.js keeps every workflow report-only and manual.
 #
 # Run it now: GitHub → Actions → "Master Meter scoreboard (report only)" → Run workflow.
 name: Master Meter scoreboard (report only)
 
 on:
-  schedule:
-    - cron: '41 20 * * 5' # Friday 20:41 UTC = Saturday 02:41 in Dhaka, markets quiet
   workflow_dispatch:
     inputs:
       timeframes:
