@@ -2,13 +2,13 @@ import { icon } from './icons.js';
 import { masterBias } from '../engine/masterBias.js';
 import { timeframe } from '../config.js';
 import { SECTIONS } from './cards.js';
-import { pct, signed, NA, velocityText, velocityTone, VELOCITY_FLAT } from './format.js';
+import { signed, NA, velocityText, velocityTone, VELOCITY_FLAT } from './format.js';
+import { flagOf } from './pipModel.js';
 
 export { velocityText, VELOCITY_FLAT };
 
 /*
- * Market Master Meter: full panel at the top, plus a compact line under the live
- * price that is only visible when the window is minimised (CSS decides).
+ * Market Master Meter: the panel at the top of each timeframe's dashboard.
  * All data comes from masterBias(); this file only draws it.
  */
 const el = (tag, cls, text) => {
@@ -27,11 +27,6 @@ const sgn = (x, d = 0, suffix = '') => {
   const r = Number(x.toFixed(d));
   return signed(r === 0 ? 0 : r, d, suffix);
 };
-const toneOf = (x, d = 0) => {
-  if (!finite(x)) return 'na';
-  const r = Number(x.toFixed(d));
-  return r > 0 ? 'bull' : r < 0 ? 'bear' : 'flat';
-};
 const SIDE_TONE = { Bullish: 'bull', Bearish: 'bear', Balanced: 'warn' };
 
 
@@ -47,27 +42,23 @@ const arc = (from, to) => {
 };
 
 /**
- * Static inline SVG (no user data inside). The needle is rotated with the --angle CSS variable.
- * full: ticks and the score in the hub. No other numbers: the Close Estimate, the points split
- * and the leaning weight now move the small triangle instead of being printed.
- * Both: the needle (weighted consensus, --angle) and the small triangle on the arc
- * (masterBias().pointer: fast sections + lean + Close Estimate, --angle, coloured by its side).
+ * Static inline SVG (no user data inside): zones, ticks and the score in the hub. No other
+ * numbers: the Close Estimate, the points split and the leaning weight move the small triangle
+ * instead of being printed. The needle (weighted consensus) and the small triangle on the arc
+ * (masterBias().pointer: fast sections + lean + Close Estimate) turn with the --angle CSS variable.
  * The viewBox starts at the top of the arc so the gauge sits right under the title line.
  */
-function gaugeSvg(full, T) {
+function gaugeSvg(T) {
   const zones = [[-100, -T, 'bear'], [-T, T, 'flat'], [T, 100, 'bull']]
     .map(([a, b, k]) => `<path class="mm-zone ${k}" d="${arc(a, b)}"/>`).join('');
-  let ticks = '', score = '';
-  if (full) {
-    for (let v = -100; v <= 100; v += 10) {
-      const major = v % 50 === 0;
-      const [x1, y1] = at(v, R - 11), [x2, y2] = at(v, R - (major ? 22 : 17));
-      ticks += `<line class="mm-tick${major ? ' major' : ''}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"/>`;
-    }
-    score = `<text class="mm-score" x="100" y="100">${NA}</text>`
-      + '<text class="mm-vel" x="116" y="104"></text>';
+  let ticks = '';
+  for (let v = -100; v <= 100; v += 10) {
+    const major = v % 50 === 0;
+    const [x1, y1] = at(v, R - 11), [x2, y2] = at(v, R - (major ? 22 : 17));
+    ticks += `<line class="mm-tick${major ? ' major' : ''}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"/>`;
   }
-  const hub = `<circle class="mm-hub" cx="100" cy="100" r="${full ? 13 : 6}"/>`;
+  const score = `<text class="mm-score" x="100" y="100">${NA}</text><text class="mm-vel" x="116" y="104"></text>`;
+  const hub = '<circle class="mm-hub" cx="100" cy="100" r="13"/>';
   const ghost = '<path class="mm-ghost" d="M100 31L94 13h12z"/>';
   return `<svg viewBox="0 16 200 102" aria-hidden="true">${zones}${ticks}${ghost}<path class="mm-needle" d="M100 30L95.5 100h9z"/>${hub}${score}</svg>`;
 }
@@ -78,17 +69,17 @@ const leanText = { bull: 'Bull', bear: 'Bear', even: 'Even' };
 
 export class MasterMeter {
   /**
-   * full / compact: mount nodes from index.html (either may be missing).
+   * root: mount node from index.html (may be missing: then it only keeps the model).
    * tf: the timeframe this meter shows (weights and thresholds; default H1).
    * idPrefix: prefix of the section ids its links point to (one per dashboard).
    */
-  constructor(full, compact, { tf = null, idPrefix = '' } = {}) {
+  constructor(root, { tf = null, idPrefix = '' } = {}) {
     this.tf = timeframe(tf);
     this.idPrefix = idPrefix;
     this.key = '';
     this.side = null; // last side shown, for the hysteresis in masterBias()
-    this.full = full ? this.#buildFull(full) : null;
-    this.compact = compact ? this.#buildCompact(compact) : null;
+    this.regime = null; // volatility state, for the short caution word (VOL↑)
+    this.full = root ? this.#build(root) : null;
     this.model = masterBias(null, null, this.tf.id); // last model shown (the phone's floating window reads it)
     this.#paint(this.model); // N/A until the first snapshot
   }
@@ -98,6 +89,7 @@ export class MasterMeter {
     const model = masterBias(snapshot, this.side, this.tf.id);
     this.side = model.side;
     this.model = model;
+    this.regime = snapshot?.volatility?.regime ?? null; // a change that matters also changes model.caution
     const key = JSON.stringify(model);
     if (key === this.key) return;
     this.key = key;
@@ -105,14 +97,13 @@ export class MasterMeter {
   }
 
   // ---------- build ----------
-  /** Ten small squares, one per section in dashboard order (heaviest weight first). */
-  #cells(cls, link) {
+  /** Ten small squares, one per section in dashboard order (heaviest weight first), each a link to it. */
+  #cells(cls) {
     const box = el('div', cls);
     const cells = {};
     for (const x of SECTIONS) {
-      // links only in the full meter: the compact one sits in the draggable title bar
-      const cell = el(link ? 'a' : 'span', 'mm-dot');
-      if (link) cell.href = `#${this.idPrefix}sec-${x.id}`;
+      const cell = el('a', 'mm-dot');
+      cell.href = `#${this.idPrefix}sec-${x.id}`;
       cell.dataset.tone = 'na';
       cell.title = `${x.title}: N/A`;
       box.append(cell);
@@ -121,7 +112,7 @@ export class MasterMeter {
     return { box, cells };
   }
 
-  #buildFull(root) {
+  #build(root) {
     const r = {};
     const title = el('h2', 'mm-title');
     const titleIcon = el('span', 'mm-ico');
@@ -134,7 +125,7 @@ export class MasterMeter {
     r.gauge.dataset.tone = 'na';
     r.gauge.dataset.ready = 'false';
     r.gauge.dataset.pointer = 'na';
-    r.gauge.innerHTML = gaugeSvg(true, this.tf.meter.sideEnter); // static markup, built above
+    r.gauge.innerHTML = gaugeSvg(this.tf.meter.sideEnter); // static markup, built above
     r.needle = r.gauge.querySelector('.mm-needle');
     r.ghost = r.gauge.querySelector('.mm-ghost');
     r.score = r.gauge.querySelector('.mm-score');
@@ -142,20 +133,23 @@ export class MasterMeter {
     const readout = el('div', 'mm-readout');
     r.bias = el('b', 'mm-bias', NA);
     readout.append(r.bias);
-    r.agree = el('small', 'mm-agree', '');
+    // "7/10 · 80% agree", then a short caution word (TURN? / VOL↑ / EARLY) when there is one;
+    // the full caution sentence is its tooltip. Before the meter is ready: the caution itself.
+    r.agree = el('small', 'mm-agree');
+    r.agreeText = el('span', null, '');
+    r.flag = el('i', 'mm-flag', '');
+    r.agree.append(r.agreeText, r.flag);
     r.gauge.append(readout, r.agree);
     center.append(r.gauge);
 
     const main = el('div', 'mm-main');
     main.append(center);
 
-    r.caution = el('p', 'note warn');
-
     // How the score is built: one row per section, in dashboard order
     const build = el('details', 'mm-build');
     const head = el('summary');
     r.coverage = el('span', 'mm-coverage', 'Coverage N/A');
-    const dots = this.#cells('mm-dots', true);
+    const dots = this.#cells('mm-dots');
     r.dots = dots.cells;
     head.append(el('span', 'mm-build-title', 'Sections'), dots.box, r.coverage);
     const list = el('ol', 'mm-rows');
@@ -178,57 +172,12 @@ export class MasterMeter {
     }
     build.append(head, list);
 
-    root.append(title, main, r.caution, build);
+    root.append(title, main, build);
     return r;
   }
 
-  #buildCompact(root) {
-    const gauge = el('div', 'mm-mini-gauge');
-    gauge.innerHTML = gaugeSvg(false, this.tf.meter.sideEnter); // static markup
-    const text = el('div', 'mm-c-text');
-    const top = el('div', 'mm-c-top');
-    const bias = el('b', 'mm-c-bias', NA);
-    const warn = el('i', 'mm-c-warn', '⚠');
-    warn.hidden = true;
-    top.append(bias, warn);
-    const score = el('span', 'mm-c-score', 'Score N/A');
-    const vel = el('i', 'mm-c-vel', '');
-    vel.dataset.tone = 'na';
-    const line = el('span', 'mm-c-line');
-    line.append(score, vel);
-    const agree = el('span', 'mm-c-agree', '');
-    text.append(top, line, agree);
-    const split = el('div', 'mm-c-split');
-    const dots = this.#cells('mm-dots', false);
-    const labels = el('div', 'mm-c-labels');
-    const bearLabel = el('span', 'bear', 'Red N/A');
-    const mid = el('span', 'mid', 'Close est.');
-    const bullLabel = el('span', 'bull', 'Green N/A');
-    labels.append(bearLabel, mid, bullLabel);
-    // Close Estimate: red | neutral | green, widths = historical close rates
-    const dual = el('span', 'mm-dual');
-    dual.title = 'Close estimate: how similar past candles closed (not part of the score)';
-    const red = el('i', 'r');
-    const yellow = el('i', 'y');
-    const green = el('i', 'g');
-    dual.append(red, yellow, green);
-    split.append(dots.box, labels, dual);
-    root.dataset.tone = 'na';
-    root.dataset.pointer = 'na';
-    root.append(gauge, text, split);
-    return {
-      root, needle: gauge.querySelector('.mm-needle'), ghost: gauge.querySelector('.mm-ghost'),
-      bias, warn, score, vel, agree, dots: dots.cells, bearLabel, bullLabel, red, yellow, green,
-    };
-  }
-
   // ---------- paint ----------
-  #paint(m) {
-    if (this.full) this.#paintFull(m);
-    if (this.compact) this.#paintCompact(m);
-  }
-
-  /** Needle, small triangle and their data attributes; shared by both meters. */
+  /** Needle, small triangle and their data attributes. */
   #gauge(node, needle, ghost, m) {
     needle.style.setProperty('--angle', `${angleOf(m.ready, m.net).toFixed(1)}deg`);
     data(node, 'pointer', m.pointer ? SIDE_TONE[m.pointer.side] ?? 'na' : 'na');
@@ -245,8 +194,9 @@ export class MasterMeter {
     }
   }
 
-  #paintFull(m) {
+  #paint(m) {
     const r = this.full;
+    if (!r) return;
     const tone = SIDE_TONE[m.side] ?? 'na';
 
     // gauge text: only the score in the hub
@@ -258,12 +208,14 @@ export class MasterMeter {
     data(r.gauge, 'ready', String(m.ready));
     this.#gauge(r.gauge, r.needle, r.ghost, m);
     set(r.bias, m.side ? m.side.toUpperCase() : NA);
-    set(r.agree, agreeText(m));
+    set(r.agreeText, m.ready ? agreeText(m) : m.caution);
+    const flag = m.ready && m.caution ? flagOf(m, this.regime) : null;
+    set(r.flag, flag?.text ?? '');
+    if (r.agree.title !== m.caution) r.agree.title = m.caution;
     const speed = m.velocity ? `, ${sgn(Math.round(m.velocity.delta))} in the last ${m.velocity.windowSec} s` : '';
-    const label = m.ready ? `Market bias: ${m.side}, score ${sgn(m.net)}${speed}${pointerText(m.pointer)}` : 'Market bias: not available yet';
+    const label = (m.ready ? `Market bias: ${m.side}, score ${sgn(m.net)}${speed}${pointerText(m.pointer)}` : 'Market bias: not available yet')
+      + (m.caution ? `. ${m.caution}` : '');
     if (r.gauge.getAttribute('aria-label') !== label) r.gauge.setAttribute('aria-label', label);
-
-    set(r.caution, m.caution);
 
     this.#dots(r.dots, m);
     set(r.coverage, `Coverage ${m.coverage}%`);
@@ -279,36 +231,6 @@ export class MasterMeter {
       if (x.fill.style.left !== left) x.fill.style.left = left;
       if (x.fill.style.width !== width) x.fill.style.width = width;
     }
-  }
-
-  #paintCompact(m) {
-    const c = this.compact;
-    data(c.root, 'tone', SIDE_TONE[m.side] ?? 'na');
-    this.#gauge(c.root, c.needle, c.ghost, m);
-    set(c.bias, m.side ? m.side.toUpperCase() : NA);
-    set(c.score, `Score ${sgn(m.net)}`);
-    set(c.vel, velocityText(m.velocity));
-    data(c.vel, 'tone', velocityTone(m.velocity));
-    const velTitle = m.velocity ? `change of the score in the last ${m.velocity.windowSec} s` : '';
-    if (c.vel.title !== velTitle) c.vel.title = velTitle;
-    set(c.agree, agreeText(m));
-    const warn = Boolean(m.caution) && m.ready;
-    if (c.warn.hidden === warn) c.warn.hidden = !warn;
-    if (c.warn.title !== m.caution) c.warn.title = m.caution;
-    this.#dots(c.dots, m);
-
-    // Close Estimate: a different question (how similar past candles closed); not in the score
-    const red = m.bear.close, green = m.bull.close, flat = m.neutral;
-    const ok = finite(red) && finite(green) && finite(flat);
-    set(c.bearLabel, `Red ${ok ? pct(red * 100, 0) : NA}`);
-    set(c.bullLabel, `Green ${ok ? pct(green * 100, 0) : NA}`);
-    const width = (node, v) => {
-      const w = `${(v * 100).toFixed(1)}%`;
-      if (node.style.width !== w) node.style.width = w;
-    };
-    width(c.red, ok ? red : 0);
-    width(c.yellow, ok ? flat : 0);
-    width(c.green, ok ? green : 0);
   }
 }
 

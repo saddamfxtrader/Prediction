@@ -3,10 +3,13 @@ import { VideoPip, videoPipSupported } from './videoPip.js';
 // Window position, size and mode; one window holds all four timeframes (the active tab is saved in main.js).
 const KEY = 'btc-candle-window-v2';
 const MIN_W = 300, MIN_H = 360;
+/** Narrower screens (phones) always use the whole screen. */
+const SMALL = 640;
 
 /**
- * Draggable, resizable, minimisable in-page window + OS-level pop-out where supported.
- * Minimised, it shows one mini card per timeframe (H8, H4, H1, M15, top to bottom).
+ * Draggable, resizable in-page window + OS-level pop-out where supported.
+ * Modes: normal (a window), max (whole screen: phones, or a double click on the title bar
+ * on a computer), pip (inside the pop-out window).
  * pipSource(): the four timeframes' Dashboard.pipInfo(), for the phone's floating window.
  */
 export class FloatingWindow {
@@ -18,9 +21,7 @@ export class FloatingWindow {
     const grip = win.querySelector('.grip');
     this.#drag(header, (start, dx, dy) => { this.state.x = start.x + dx; this.state.y = start.y + dy; });
     this.#drag(grip, (start, dx, dy) => { this.state.w = start.w + dx; this.state.h = start.h + dy; });
-    header.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) this.toggle('max'); });
-    win.querySelector('[data-win="min"]').addEventListener('click', () => this.toggle('min'));
-    win.querySelector('[data-win="max"]').addEventListener('click', () => this.toggle('max'));
+    header.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) this.toggleMax(); });
     this.pipButton = win.querySelector('[data-win="pip"]');
     this.pipButton.addEventListener('click', () => this.popOut());
     // Phones: no Document PiP, so float a live picture of the key numbers instead.
@@ -40,15 +41,18 @@ export class FloatingWindow {
   }
 
   #load() {
-    const small = innerWidth < 640;
     const w = Math.min(880, innerWidth - 32), h = Math.min(760, innerHeight - 32);
-    const base = { x: Math.max(0, (innerWidth - w) / 2), y: Math.max(0, (innerHeight - h) / 2), w, h, mode: small ? 'max' : 'normal' };
-    try { return { ...base, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { return base; }
+    const base = { x: Math.max(0, (innerWidth - w) / 2), y: Math.max(0, (innerHeight - h) / 2), w, h, mode: 'normal' };
+    let state = base;
+    try { state = { ...base, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }; } catch { /* storage unavailable */ }
+    if (state.mode !== 'max') state.mode = 'normal'; // a window saved minimised by older versions opens normally
+    return state;
   }
 
-  toggle(mode) {
-    if (this.pip) return;
-    this.state.mode = this.state.mode === mode ? 'normal' : mode;
+  /** Whole screen ⇄ window, on a computer (a phone always uses the whole screen). */
+  toggleMax() {
+    if (this.pip || innerWidth < SMALL) return;
+    this.state.mode = this.state.mode === 'max' ? 'normal' : 'max';
     this.apply();
     this.#save();
   }
@@ -58,22 +62,23 @@ export class FloatingWindow {
     const s = this.state;
     s.w = Math.min(Math.max(s.w, MIN_W), innerWidth);
     s.h = Math.min(Math.max(s.h, MIN_H), innerHeight);
-    s.x = Math.min(Math.max(s.x, 0), Math.max(0, innerWidth - (s.mode === 'min' ? 240 : s.w)));
+    s.x = Math.min(Math.max(s.x, 0), Math.max(0, innerWidth - s.w));
     s.y = Math.min(Math.max(s.y, 0), Math.max(0, innerHeight - 44));
-    this.win.dataset.mode = s.mode;
+    const mode = innerWidth < SMALL ? 'max' : s.mode;
+    this.win.dataset.mode = mode;
     const style = this.win.style;
-    if (s.mode === 'max') style.cssText = '';
+    if (mode === 'max') style.cssText = '';
     else {
       style.left = `${s.x}px`;
       style.top = `${s.y}px`;
-      style.width = s.mode === 'min' ? '' : `${s.w}px`;
-      style.height = s.mode === 'min' ? '' : `${s.h}px`;
+      style.width = `${s.w}px`;
+      style.height = `${s.h}px`;
     }
   }
 
   #drag(handle, move) {
     handle.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button') || this.pip || this.state.mode === 'max') return;
+      if (e.target.closest('button') || this.pip || this.win.dataset.mode === 'max') return;
       e.preventDefault();
       const start = { ...this.state, px: e.clientX, py: e.clientY };
       handle.setPointerCapture(e.pointerId);

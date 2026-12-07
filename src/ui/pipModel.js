@@ -78,12 +78,6 @@ export function frameOf(info) {
     vel: ready && m.velocity ? { text: velocityText(m.velocity), tone: velocityTone(m.velocity) } : null,
     // the small triangle on the arc: fast sections + lean + Close Estimate, as in the big meter
     pointer: ready && m.pointer && finite(m.pointer.net) ? { net: m.pointer.net, tone: TONE[m.pointer.side] ?? 'na' } : null,
-    // under the arc ends, as in the big meter: share of the score points, and the leaning weight (W)
-    ends: ready && m.share ? {
-      bear: `${m.share.bear}%`, bull: `${m.share.bull}%`,
-      bearW: `W ${finite(m.bear?.weight) ? `${m.bear.weight}%` : NA}`,
-      bullW: `W ${finite(m.bull?.weight) ? `${m.bull.weight}%` : NA}`,
-    } : null,
     agree: agreeOf(m),
     flag: flagOf(m, s?.regime),
     close: p,
