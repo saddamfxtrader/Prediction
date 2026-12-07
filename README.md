@@ -35,6 +35,7 @@ Window: টানা, resize এবং **Pop out** (ডেস্কটপে Doc
 | পুরোনো Candle History | সরানো হয়েছে। আগের সংস্করণ ব্রাউজারে যা রেখেছিল (`btc-h8/h4/h1/m15-history-v1`), পরের visit-এ নিজে মুছে যায় (`src/main.js`)। |
 | Calibration cache | IndexedDB-তে আলাদা key: `calibration-H8-30m`, `calibration-H4-15m`, `calibration-5m` (H1, আগেরটাই), `calibration-M15-1m`। |
 | Order book cache | BTCUSDT-এর বুক একটাই stream, তাই এক সেকেন্ডের বুক চারটিতেই এক; একবার রাখা হয় (সময় অনুযায়ী) এবং সবাই পড়ে। IndexedDB-র নাম আগের (`btc-h1-cache`) রাখা হয়েছে যাতে পুরোনো cache না হারায়। |
+| 1-সেকেন্ড bar cache | ট্রেডও একটাই stream, তাই এক সেকেন্ডের bar চারটিতেই এক: একবার রাখা হয়, একবার ডাউনলোড হয় (`src/store/secondStore.js`)। নিচের "অ্যাপে ফিরে এলে" দেখুন। |
 | Window | একটি window, ভেতরে চারটি tab (H8 · H4 · H1 · M15), প্রতিটির আলাদা ড্যাশবোর্ড (Master Meter, Overview, দশটি সেকশন)। শেষ বেছে নেওয়া tab মনে থাকে (`btc-candle-tab-v1`); window-এর অবস্থান/আকার `btc-candle-window-v2`। |
 | Pop out | ডেস্কটপে Document PiP-এ পুরো window (tab সহ)। মোবাইলে একটি ভাসমান window-এ চারটি টাইমফ্রেম একসাথে, চারটি একই দিকে এলে একবার সাউন্ড: নিচের "মোবাইলের ভাসমান window" অংশ দেখুন। |
 
@@ -363,7 +364,22 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
 - Toggle, brief-এর `--fit` (brief লুকানো থাকলে মাপা হয় না), ResizeObserver, stale অবস্থায় ঝাপসা, মোবাইল/Pop out: একই কোড ও CSS।
 
 ## মাঝপথে খুললে: ৮ ঘণ্টার cache
-সার্ভার ছাড়া, ব্রাউজারের IndexedDB-তে (না পেলে memory-তে) রাখা হয়। ৮ ঘণ্টার পুরোনো বুক ডেটা নিজে মুছে যায়। ৮ ঘণ্টা = সবচেয়ে লম্বা ক্যান্ডেল (H8), তাই রিলোডে প্রতিটি টাইমফ্রেমের চলমান ক্যান্ডেলের পুরো বুক তখনও ফেরত আসে; এর চেয়ে পুরোনো বুক কোনো কাজে লাগে না।
+সার্ভার ছাড়া, ব্রাউজারের IndexedDB-তে (না পেলে memory-তে) রাখা হয়। ৮ ঘণ্টার পুরোনো বুক ও 1-সেকেন্ড bar নিজে মুছে যায়। ৮ ঘণ্টা = সবচেয়ে লম্বা ক্যান্ডেল (H8), তাই রিলোডে প্রতিটি টাইমফ্রেমের চলমান ক্যান্ডেলের পুরো বুক ও bar তখনও ফেরত আসে; এর চেয়ে পুরোনো ডেটা কোনো কাজে লাগে না।
+
+### অ্যাপে ফিরে এলে (Home, অন্য অ্যাপ, PiP, রিলোড)
+ফোন ব্যাকগ্রাউন্ডে পেজের সংযোগ বন্ধ করে দেয়, অনেক সময় পেজটিও বন্ধ করে দেয়। আগে ফিরে এলে (১) সংযোগ আবার খুলতে backoff-এর কারণে ৩০ সেকেন্ড পর্যন্ত অপেক্ষা করত, আর (২) প্রতিটি টাইমফ্রেম নিজের চলমান ক্যান্ডেলের প্রতিটি সেকেন্ড আবার ডাউনলোড করত (H8-এ ২৮,৮০০ পর্যন্ত, একটির পর একটি request, চারবার)। এতে ১০–২০ সেকেন্ড Syncing দেখাত।
+
+| কী | এখন | ফাইল |
+|---|---|---|
+| সংযোগ | পেজ সামনে এলে (`visibilitychange`, `pageshow`) বা নেট ফিরলে (`online`), বন্ধ বা ৩ সেকেন্ড চুপ সংযোগ **সাথে সাথে** আবার খোলে, backoff-এর অপেক্ষা ছাড়া। | `data/socket.js` (`wake()`) |
+| 1-সেকেন্ড bar | লাইভ ট্রেড থেকে বানানো প্রতিটি সেকেন্ড রাখা হয় (৮ ঘণ্টা, IndexedDB, প্রতি ৫ সেকেন্ডে ও পেজ লুকালে লেখা হয়)। শুধু নিশ্চিত সম্পূর্ণ সেকেন্ড: পরের সেকেন্ডের ট্রেড এলে; সংযোগ শুরুর প্রথম সেকেন্ড (তার আগের ট্রেড আসেনি) আর অনুমানে বানানো নীরব সেকেন্ড কখনো নয়। ফিরে এলে ক্যান্ডেল এগুলো থেকে আবার তৈরি হয়; এক্সচেঞ্জ থেকে আনা হয় **শুধু হারানো সেকেন্ড**, চারটি টাইমফ্রেমের জন্য একবার। | `store/secondStore.js`, `data/timeframeEngine.js` |
+| ক্যান্ডেলের context | (ATR, আগের ক্যান্ডেল, 1m/5m bar) প্রতি ক্যান্ডেলে একবার আনা হয়; একই ক্যান্ডেলে আবার সংযোগ হলে আর আনা হয় না। | `data/timeframeEngine.js` |
+| শুরু | সংযোগ শুরুতেই খোলে; calibration cache-এর হিসাব তার পাশাপাশি চলে, আগে নয়। | `data/marketData.js` |
+| অপেক্ষা | আগে প্রতি sync-এ নির্দিষ্ট ৩ সেকেন্ড। এখন শুধু যতক্ষণ দরকার: নতুন সংযোগের প্রথম সেকেন্ডটি এক্সচেঞ্জে চূড়ান্ত হওয়া পর্যন্ত (~২–৩ সেকেন্ড); নতুন ক্যান্ডেলে সাধারণত ১ সেকেন্ডের কম। | `store/secondStore.js` (`fill()`) |
+
+নকল এক্সচেঞ্জে ব্রাউজারে মাপা (একই স্ক্রিপ্ট, আগের ও নতুন কোড): ২০ সেকেন্ড দূরে থেকে ফিরলে সব চারটি Live হতে আগে **১৫.৮ সে.**, এখন **৩.৩ সে.**; ডাউনলোড হওয়া 1s bar আগে ৩৭,৫৪০টি, এখন ২১টি। রিলোডে (ফোন পেজ বন্ধ করে দিলে) আগে ৩৭,৫৮৪টি, এখন ২টি। আসল ফোনের নেটে প্রতিটি request সময় নেয়, তাই সেখানে পার্থক্য আরও বড়।
+
+যা কোনো ওয়েব অ্যাপ পারে না: Recent Apps থেকে সোয়াইপ করে সরালে বা Clear all চাপলে Android পেজটি (ও তার PiP) বন্ধ করে দেয়; তখন কোনো কোড চলে না, Live থাকা সম্ভব নয়। পরের বার খুললে cache থেকে দ্রুত শুরু হয় (উপরের মতো)।
 
 | কী | কীভাবে | ফাইল |
 |---|---|---|
@@ -375,7 +391,7 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
 
 ## সংজ্ঞা
 - **ডেটা:** Binance Spot BTCUSDT (একটি সংযোগে aggTrade ও depth20; REST 1s klines)।
-- **হিসাবের একক:** ১-সেকেন্ড বার। মাঝপথে খুললে বা সংযোগ কাটলে ওপেন থেকে আবার তৈরি হয়। ১ সেকেন্ডের ভেতরে High আগে না Low আগে: লাইভে জানা, REST bar-এ জরুরি সেকেন্ডগুলো যাচাই করা, বাকিগুলো অনুমান।
+- **হিসাবের একক:** ১-সেকেন্ড বার। মাঝপথে খুললে বা সংযোগ কাটলে ওপেন থেকে আবার তৈরি হয় (রাখা সেকেন্ড থেকে; শুধু হারানো সেকেন্ড ডাউনলোড)। ১ সেকেন্ডের ভেতরে High আগে না Low আগে: লাইভে জানা, REST bar-এ জরুরি সেকেন্ডগুলো যাচাই করা, বাকিগুলো অনুমান।
 - **Tolerance** (ATR = নিজের টাইমফ্রেমের ১৪টি ক্যান্ডেলের গড় true range; H1-এ ১৪ ঘণ্টা): touch 3% ATR, leave 10%, rejection 20%, open cross 1%।
 - **Momentum σ:** সরানো দূরত্ব ÷ ওই সময়ে স্বাভাবিক নড়াচড়া।
 - **Neutral close:** |Close−Open| ≤ 0.15 × ক্যান্ডেলের প্রত্যাশিত σ (calibration bar-এর σ × √(প্রতি ক্যান্ডেলে bar); H1-এ 5m σ × √12)।
@@ -396,10 +412,11 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
 - Close Estimate ক্যালিব্রেশনের ডেটা লোড না হওয়া বা অল্প সংখ্যক অনুরূপ ঘটনা থাকলে `N/A` দেখায়।
 
 ## Service Worker
-শুধু অ্যাপের ফাইল ক্যাশ হয় (network-first, অফলাইনে ক্যাশ)। মার্কেট ডেটা কখনো ক্যাশ হয় না। নতুন ফাইল যোগ করলে `sw.js`-এর `SHELL` তালিকায় যোগ করুন এবং `CACHE` সংস্করণ (বর্তমানে `btc-candle-v25`) বাড়ান। পুরোনো ফাইল আসতে থাকলে DevTools → Application → Service Workers → Unregister করুন।
+শুধু অ্যাপের ফাইল ক্যাশ হয় (network-first, অফলাইনে ক্যাশ)। মার্কেট ডেটা কখনো ক্যাশ হয় না। নতুন ফাইল যোগ করলে `sw.js`-এর `SHELL` তালিকায় যোগ করুন এবং `CACHE` সংস্করণ (বর্তমানে `btc-candle-v26`) বাড়ান। পুরোনো ফাইল আসতে থাকলে DevTools → Application → Service Workers → Unregister করুন।
 
 ## টেস্ট
-`npm test` চালায় `tests/*.test.js`: `engine`, `cards`, `briefs`, `sectionBias`, `consensus`, `masterBias`, `masterMeter`, `sectionStats`, `scoreboard`, `m5`, `persistence`, `regressions`, `newSections`, `timeframes`, `pip`। এর মধ্যে আছে:
+`npm test` চালায় `tests/*.test.js`: `engine`, `cards`, `briefs`, `sectionBias`, `consensus`, `masterBias`, `masterMeter`, `sectionStats`, `scoreboard`, `m5`, `persistence`, `regressions`, `newSections`, `timeframes`, `pip`, `resume`। এর মধ্যে আছে:
+- অ্যাপে ফিরে এলে (`resume.test.js`): রাখা হয় শুধু সম্পূর্ণ সেকেন্ড (সংযোগ শুরুর প্রথমটি, খোলা সেকেন্ড বা অনুমান নয়); হারানো সেকেন্ড চারটি টাইমফ্রেমের জন্য একবার ডাউনলোড, নীরব সেকেন্ড সমান bar, রিলোডে কিছুই আবার ডাউনলোড হয় না, এখনো চূড়ান্ত নয় এমন সেকেন্ড চাওয়া হয় না, ৮ ঘণ্টা পরে মুছে যায়; পেজ সামনে এলে চুপ সংযোগ সাথে সাথে আবার খোলে, চালু সংযোগে হাত দেয় না; একই ক্যান্ডেলে আবার সংযোগ হলে context আবার আনা হয় না, শুধু হারানো সেকেন্ড আসে, আর ক্যান্ডেলে খোলা থেকে প্রতিটি সেকেন্ড ঠিক থাকে।
 - চারটি টাইমফ্রেম (`timeframes.test.js`): config-এর সামঞ্জস্য (ওজন মোট ১০০, window ক্রম, checkpoint ক্যান্ডেলের ভেতরে, calibration bar ক্যান্ডেলকে ঠিক ভাগ করে, H1-এর মান অপরিবর্তিত), একটি WebSocket-এ শুধু ট্রেড ও বুক (kline stream নেই), শেয়ার করা feed ট্রেড ও বুক সবাইকে দেয়, প্রতিটি টাইমফ্রেমের পুরো ক্যান্ডেল replay (coverage, নিজের ওজন, পরিষ্কার লেখা), প্রতিটির নিজের Close Estimate ক্যালিব্রেশন ও backtest, চারটি calibration cache আলাদা থাকে, আর `measure()` M15-এ চলে।
 - ডেটা না থাকলে `N/A`, দিক সঠিক কি না, গেজের সীমা, section lean-এর dead-zone।
 - ওজনের মোট ১০০, ক্রম = ড্যাশবোর্ডের ক্রম, প্রতিটি factor একবার, shrinkage।
@@ -422,11 +439,11 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
     src/analyzers/  price, highLow, wick, volume, momentum, volatility, pressure,
                     orderFlow, liquidity, structure, vwap
     src/engine/     consensus, sectionBias, masterBias, probability, strength
-    src/store/      db, bookStore (৮ ঘণ্টা), calibrationCache
+    src/store/      db, bookStore ও secondStore (৮ ঘণ্টা), calibrationCache
     src/ui/         dashboard, cards, briefs, masterMeter, icons, format, floating window,
                     মোবাইলের ভাসমান window: videoPip, pipModel, pipDraw, chime
     tools/          measure-sections.mjs (মাপা), sectionStats.js, scoreboard.js ও scoreboard-summary.mjs
                     (স্কোরবোর্ড, শুধু হাতে চালালে), measure-m5.mjs ও m5.js (M5 Up/Down স্কোরবোর্ড),
                     apply-weights.mjs (হাতে ওজন বসানো)
     tests/          engine, cards, briefs, sectionBias, consensus, masterBias, sectionStats,
-                    scoreboard, masterMeter, persistence, regressions, newSections, timeframes, pip
+                    scoreboard, masterMeter, persistence, regressions, newSections, timeframes, pip, resume
