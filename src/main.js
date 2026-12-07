@@ -1,6 +1,5 @@
 import { TIMEFRAMES, TIMEFRAME_ORDER, DEFAULT_TIMEFRAME } from './config.js';
 import { MarketDataManager } from './data/marketData.js';
-import { HistoryStore } from './store/history.js';
 import { Dashboard } from './ui/dashboard.js';
 import { FloatingWindow } from './ui/floatingWindow.js';
 
@@ -16,7 +15,11 @@ const chrome = win.querySelector('.title-row');
 const grip = win.querySelector('.grip');
 const clone = (id) => document.getElementById(id).content.firstElementChild.cloneNode(true);
 
-const histories = Object.fromEntries(TIMEFRAME_ORDER.map((id) => [id, new HistoryStore(globalThis.localStorage, id)]));
+// Finished candles are no longer kept (Candle History was removed): delete what older
+// versions saved in this browser.
+for (const key of ['btc-h8-history-v1', 'btc-h4-history-v1', 'btc-h1-history-v1', 'btc-m15-history-v1']) {
+  try { localStorage.removeItem(key); } catch { /* storage unavailable */ }
+}
 
 // Coalesce updates: render at most twice a second (the phone's floating window follows).
 let pending = false;
@@ -32,7 +35,7 @@ const schedule = () => {
   }, 400);
 };
 
-const market = new MarketDataManager({ histories, onChange: schedule });
+const market = new MarketDataManager({ onChange: schedule });
 
 let active = localStorage.getItem(TAB_KEY);
 if (!TIMEFRAMES[active]) active = DEFAULT_TIMEFRAME;
@@ -59,7 +62,7 @@ for (const id of TIMEFRAME_ORDER) {
   win.insertBefore(body, grip);
 
   dashboards[id] = new Dashboard(body, {
-    market: market.engines[id], history: histories[id], tf, mini, chrome, active: false,
+    market: market.engines[id], tf, mini, chrome, active: false,
   });
 }
 

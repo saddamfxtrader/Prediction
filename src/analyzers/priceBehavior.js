@@ -18,7 +18,7 @@ export class PriceBehaviorAnalyzer {
     this.prev = open;
   }
 
-  update(bar, emit) {
+  update(bar) {
     const diff = bar.c - this.open;
     if (Math.abs(diff) < 0.005) this.secAt++;
     else if (diff > 0) this.secAbove++;
@@ -26,10 +26,7 @@ export class PriceBehaviorAnalyzer {
 
     const side = diff > this.tol ? 1 : diff < -this.tol ? -1 : this.side;
     if (side !== this.side) {
-      if (this.side !== 0) {
-        this.crossCount++;
-        emit(side > 0 ? 'CROSS_ABOVE' : 'CROSS_BELOW', bar, side, `cross #${this.crossCount}`);
-      }
+      if (this.side !== 0) this.crossCount++;
       this.side = side;
     }
 

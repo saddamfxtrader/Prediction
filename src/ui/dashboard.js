@@ -2,8 +2,7 @@ import { sectionsFor, barRatio } from './cards.js';
 import { timeframe } from '../config.js';
 import { segmentMinutes } from '../analyzers/volume.js';
 import { icon } from './icons.js';
-import { num, signed, usd, pct, btc, duration, clock, hhmm, tone, NA } from './format.js';
-import { EVENT_LABELS } from '../store/events.js';
+import { signed, usd, pct, btc, duration, hhmm, tone, NA } from './format.js';
 import { sectionBias } from '../engine/sectionBias.js';
 import { sectionBrief } from './briefs.js';
 import { MasterMeter } from './masterMeter.js'; // MASTER METER
@@ -16,32 +15,26 @@ const el = (tag, cls, text) => {
 };
 const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
-/** "24 hours", "6 hours", "45 minutes" for a span in seconds. */
-const span = (sec) => (sec % 3600 === 0 ? `${sec / 3600} hours` : `${sec / 60} minutes`);
-
 /**
  * One dashboard = one timeframe (H8, H4, H1 or M15). Four of them run side by side.
  *  root   the timeframe's dashboard body (cloned from the template in index.html)
  *  mini   its card in the title bar (price, change, timer, compact meter)
  *  chrome shared title-bar nodes (connection state, latency), written only while active
- *  market its TimeframeEngine; history its own HistoryStore
- * Only the active dashboard draws its cards, timeline and history; every dashboard keeps
- * its mini card and Master Meter up to date, so the minimised window shows all four.
+ *  market its TimeframeEngine
+ * Only the active dashboard draws its cards; every dashboard keeps its mini card and
+ * Master Meter up to date, so the minimised window shows all four.
  */
 export class Dashboard {
-  constructor(root, { market, history, tf = null, mini = null, chrome = null, active = true }) {
+  constructor(root, { market, tf = null, mini = null, chrome = null, active = true }) {
     this.tf = timeframe(tf ?? market?.tf);
     this.prefix = `${this.tf.id.toLowerCase()}-`;
     this.root = root;
     this.mini = mini;
     this.market = market;
-    this.history = history;
     this.active = active;
     this.refs = {};
     this.cards = [];
     this.summaries = [];
-    this.timelineKey = '';
-    this.historyKey = '';
     this.snap = null; // last snapshot drawn, for the phone's floating window
     this.feed = { state: 'Connecting', stateTone: 'bear', live: false };
     for (const scope of [chrome, mini, root]) {
@@ -62,8 +55,6 @@ export class Dashboard {
     this.active = on;
     this.root.hidden = !on;
     this.mini?.classList.toggle('active', on);
-    this.historyKey = '';
-    this.timelineKey = '';
     if (on) this.render();
   }
 
@@ -242,26 +233,7 @@ export class Dashboard {
         toggle.setAttribute('aria-expanded', String(open));
         this.root.querySelector(`#${toggle.dataset.toggle}`).hidden = !open;
       }
-      const action = e.target.closest('[data-action]')?.dataset.action;
-      if (action === 'export') this.#export();
-      if (action === 'clear' && this.root.ownerDocument.defaultView.confirm(`Delete all saved ${this.tf.label} candle records?`)) {
-        this.history.clear();
-        this.historyKey = '';
-        this.render();
-      }
     });
-  }
-
-  #export() {
-    const doc = this.root.ownerDocument;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(this.history.records, null, 2)], { type: 'application/json' }));
-    const a = doc.createElement('a');
-    a.href = url;
-    a.download = `btc-${this.tf.id.toLowerCase()}-history.json`;
-    doc.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   render() {
@@ -295,7 +267,6 @@ export class Dashboard {
     // small ⚠ beside the price in the minimised window (the yellow warning box is hidden there)
     refs.miniWarn.hidden = !(stale || !status.synced);
 
-    if (this.active) this.#renderHistory();
     if (!session) { this.snap = null; return; }
 
     const live = status.synced && !stale ? market.price : null;
@@ -333,7 +304,6 @@ export class Dashboard {
       this.#renderBrief(item, s);
     }
     this.#renderVolume(s);
-    this.#renderTimeline(session);
   }
 
 
@@ -383,66 +353,6 @@ export class Dashboard {
       track.append(fill);
       row.append(el('span', null, usd(x.price, 0)), track, el('b', null, btc(x.v)));
       return row;
-    }));
-  }
-
-  #renderTimeline(session) {
-    const items = session.timeline.items;
-    const last = items[items.length - 1];
-    const key = `${session.openTime}:${items.length}:${last?.time}:${last?.type}`;
-    if (key === this.timelineKey) return;
-    this.timelineKey = key;
-    this.refs.timeline.replaceChildren(...items.slice(-80).reverse().map((e) => {
-      const li = el('li');
-      li.dataset.tone = e.side > 0 ? 'bull' : e.side < 0 ? 'bear' : 'info';
-      li.append(el('time', null, clock(e.time)), el('span', null, EVENT_LABELS[e.type] ?? e.type),
-        el('b', null, usd(e.price, 0)), el('small', null, e.detail));
-      return li;
-    }));
-  }
-
-  #renderHistory() {
-    const records = this.history.records;
-    const fill = this.market?.backfill?.state;
-    const key = `${this.history.version}:${fill}:${records.length}:${records[0]?.openTime}`;
-    if (key === this.historyKey) return;
-    this.historyKey = key;
-    // Meter = the weighted section consensus (needle); Strength = the old score, kept for comparison
-    const stats = this.history.stats().map((x) => {
-      const price = x.rule?.calls ? ` (price vs open ${x.rule.hits}/${x.rule.calls})` : '';
-      const meter = x.meter?.calls ? `meter ${x.meter.hits}/${x.meter.calls}${price}` : null;
-      const old = x.calls ? `strength ${x.hits}/${x.calls}` : null;
-      const hit = meter || old ? `${[meter, old].filter(Boolean).join(', ')} right` : 'no calls yet';
-      return `${x.minute}m: ${hit}${x.brier == null ? '' : `, Brier ${x.brier.toFixed(3)}`}`;
-    });
-    const back = span(this.tf.backfill * this.tf.sec);
-    const note = fill === 'running' ? `Rebuilding the last ${back}… ` : fill === 'waiting' ? 'Rebuild paused, retrying in 5 min. ' : '';
-    set(this.refs.stats, note + (records.length ? stats.join(' · ') : 'No finished candles recorded yet.'));
-    this.refs.history.replaceChildren(...records.slice(0, 48).map((r) => {
-      const d = el('details', 'record');
-      const sum = el('summary');
-      const when = new Date(r.openTime).toLocaleString([], { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-      const res = el('b', null, `${r.result} ${signed(r.changePct, 2, '%')}`);
-      res.dataset.tone = r.result === 'Green' ? 'bull' : r.result === 'Red' ? 'bear' : 'warn';
-      const score = r.consensus ? `meter ${signed(r.consensus.net, 0)}` : `score ${signed(r.strength.net, 0)}`;
-      sum.append(el('span', null, when), res, el('span', null, score));
-      d.append(sum);
-      const cp = this.tf.checkpoints.map((m) => {
-        const c = r.checkpoints?.[m];
-        const side = c?.consensus?.side ?? c?.side;
-        return c ? `${m}m: ${side ?? NA}${c.probability?.ok ? `, P(green) ${pct(c.probability.bull * 100, 0)}` : ''}${c.book === false ? ' (no book)' : ''}` : `${m}m: —`;
-      }).join(' | ');
-      for (const line of [
-        `O ${usd(r.ohlc.o)} · H ${usd(r.ohlc.h)} · L ${usd(r.ohlc.l)} · C ${usd(r.ohlc.c)}${r.official ? '' : ' (unofficial)'}${r.backfilled ? ' · rebuilt from exchange data' : ''}`,
-        `Calls → ${cp}`,
-        ...(r.consensus ? [`Final meter: ${signed(r.consensus.net, 0)} (${r.consensus.side ?? NA}, coverage ${pct(r.consensus.coverage, 0)})`] : []),
-        `Final strength: bull ${num(r.strength.bull, 0)} / bear ${num(r.strength.bear, 0)} (${r.strength.side})`,
-        `Wicks: upper ${usd(r.wick.upper, 0)} · body ${usd(r.wick.body, 0)} · lower ${usd(r.wick.lower, 0)} · ${r.wick.dominance ?? NA}`,
-        `Volume ${btc(r.volume.total)} · delta ${signed(r.volume.delta, 1)} · top level ${usd(r.volume.poc, 0)}`,
-        `Above ${duration(r.behavior.secAbove)} · below ${duration(r.behavior.secBelow)} · crosses ${r.behavior.crosses} · rejections H${r.behavior.highRejections}/L${r.behavior.lowRejections}`,
-        `${r.events.length} events saved · data coverage ${pct(r.coverage, 0)} · book ${r.bookCoverage == null ? 'none' : pct(r.bookCoverage, 0)}`,
-      ]) d.append(el('p', null, line));
-      return d;
     }));
   }
 }

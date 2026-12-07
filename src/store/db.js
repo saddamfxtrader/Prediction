@@ -1,5 +1,5 @@
 /**
- * Small persistent cache for the last 24 hours (order book seconds, calibration bars).
+ * Small persistent cache: order book seconds of the last 8 hours, and calibration bars.
  * Uses IndexedDB in the browser. Where IndexedDB is missing or refused (Node tests,
  * private mode), the same API is served from memory, so callers never branch.
  *

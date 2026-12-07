@@ -19,24 +19,23 @@ GitHub Pages-এ রিপোজিটরির রুটে ফাইলগু�
 1. **Market Master Meter** (সবার উপরে): পুরো ড্যাশবোর্ডের এক নজরের সারসংক্ষেপ।
 2. **Overview**: Current vs Open, Open/High/Low, ক্যান্ডেলের সময় ও progress।
 3. **দশটি সেকশন, মোট ১৭১টি কার্ড**, Master Meter-এ ওজনের ক্রমে (বেশি ওজন উপরে): VWAP & Value Area (24), Order Flow & Absorption (20), Market Structure (22), Volume (14), Price Behavior (17), High & Low (10), Wick (16), Market Pressure (12), Momentum & Volatility (16), Order Book Liquidity (20)। প্রতিটির হেডারে Bull/Bear মোট, পাশে সংক্ষিপ্ত brief, আর শিরোনামে ক্লিক করলে সেকশন ভাঁজ হয়।
-4. **Event Timeline** ও **Candle History** (Export JSON / Clear)।
 
 Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডেস্কটপে Document Picture-in-Picture; মোবাইলে অন্য অ্যাপের ওপরে ভাসমান window, নিচে দেখুন) সমর্থিত। Minimize করলে চারটি কার্ড থাকে, উপর থেকে নিচে **H8, H4, H1, M15**: প্রতিটিতে লাইভ প্রাইস, নিজের Open থেকে পরিবর্তন, নিজের চলমান ক্যান্ডেলের টাইমার আর compact Master Meter।
 
 ## টাইমফ্রেম: H8, H4, H1, M15
-একই কোড চারটি টাইমফ্রেমে চলে; টাইমফ্রেম একটি প্যারামিটার। ক্যান্ডেলের দৈর্ঘ্যের ওপর নির্ভর করে এমন প্রতিটি সংখ্যা `src/config.js`-এর `TIMEFRAMES[id]`-এ আছে (কোডের ভেতরে ছড়ানো নয়): kline interval, ক্যান্ডেলের ms, rolling window, checkpoint, Close Estimate-এর calibration, context, history key ও সীমা, backfill, আর Master Meter-এর ওজন ও সীমা। `CandleSession`, `buildContext`, `probability`, `consensus`, `masterBias`, `HistoryStore`, `backfillHours`, `MasterMeter`, `Dashboard` ও `tools/measure-sections.mjs` সবাই `tf` নেয়; না দিলে H1।
+একই কোড চারটি টাইমফ্রেমে চলে; টাইমফ্রেম একটি প্যারামিটার। ক্যান্ডেলের দৈর্ঘ্যের ওপর নির্ভর করে এমন প্রতিটি সংখ্যা `src/config.js`-এর `TIMEFRAMES[id]`-এ আছে (কোডের ভেতরে ছড়ানো নয়): interval, ক্যান্ডেলের ms, rolling window, checkpoint, Close Estimate-এর calibration, context, আর Master Meter-এর ওজন ও সীমা। `CandleSession`, `buildContext`, `probability`, `consensus`, `masterBias`, `MasterMeter`, `Dashboard` ও `tools/measure-sections.mjs` সবাই `tf` নেয়; না দিলে H1।
 
-**H1 বদলায়নি।** H1-এর সব সংখ্যা ও key আগের মতোই, আর পুরোনো কোড (git `HEAD`) ও নতুন কোড একই ইনপুটে চালিয়ে মেলানো হয়েছে: context, ক্যালিব্রেশনের নমুনা, backtest, প্রতিটি snapshot, মিটারের মডেল, চূড়ান্ত রেকর্ড, stats ও storage key হুবহু এক।
+**H1 বদলায়নি।** H1-এর সব সংখ্যা ও key আগের মতোই, আর পুরোনো কোড (git `HEAD`) ও নতুন কোড একই ইনপুটে চালিয়ে মেলানো হয়েছে: context, ক্যালিব্রেশনের নমুনা, backtest, প্রতিটি snapshot, মিটারের মডেল, stats ও storage key হুবহু এক।
 
 ### ডেটা কীভাবে ভাগ হয়
 | কী | চারটি টাইমফ্রেমে |
 |---|---|
-| WebSocket | **একটিই সংযোগ**: `aggTrade` + `kline_8h` + `kline_4h` + `kline_1h` + `kline_15m` + `depth20@1000ms` (`src/data/socket.js`)। ট্রেড ও বুক একবার আসে, প্রতিটি টাইমফ্রেমের engine-এ যায়; kline শুধু নিজের টাইমফ্রেমে। |
-| Feed ও engine | `MarketDataManager` (`src/data/marketData.js`) = শেয়ার করা অংশ: সংযোগ, ঘড়ি, ট্রেডের duplicate/gap, বুক cache, High/Low-ক্রমের cache, ভারী ডাউনলোডের সারি (একটির পর একটি)। প্রতিটি টাইমফ্রেমের জন্য একটি `TimeframeEngine` (`src/data/timeframeEngine.js`): session, sync, calibration, history, backfill। |
-| History | আলাদা localStorage key: `btc-h8-history-v1`, `btc-h4-history-v1`, `btc-h1-history-v1` (আগেরটাই, পুরোনো H1 history থেকে যায়), `btc-m15-history-v1`। প্রতিটি রেকর্ডে `timeframe` থাকে; অন্য টাইমফ্রেমের রেকর্ড পড়া হয় না। একটির Clear অন্যগুলো ছোঁয় না। |
+| WebSocket | **একটিই সংযোগ**: `aggTrade` + `depth20@1000ms` (`src/data/socket.js`)। ট্রেড ও বুক একবার আসে, প্রতিটি টাইমফ্রেমের engine-এ যায়; প্রতিটি টাইমফ্রেম ট্রেড থেকে নিজের ক্যান্ডেল বানায়। |
+| Feed ও engine | `MarketDataManager` (`src/data/marketData.js`) = শেয়ার করা অংশ: সংযোগ, ঘড়ি, ট্রেডের duplicate/gap, বুক cache, High/Low-ক্রমের cache, ভারী ডাউনলোডের সারি (একটির পর একটি)। প্রতিটি টাইমফ্রেমের জন্য একটি `TimeframeEngine` (`src/data/timeframeEngine.js`): session, sync, calibration। শেষ হওয়া ক্যান্ডেল রাখা হয় না: নতুন ক্যান্ডেল শুরু হলে আগেরটি বাদ যায়। |
+| পুরোনো Candle History | সরানো হয়েছে। আগের সংস্করণ ব্রাউজারে যা রেখেছিল (`btc-h8/h4/h1/m15-history-v1`), পরের visit-এ নিজে মুছে যায় (`src/main.js`)। |
 | Calibration cache | IndexedDB-তে আলাদা key: `calibration-H8-30m`, `calibration-H4-15m`, `calibration-5m` (H1, আগেরটাই), `calibration-M15-1m`। |
 | Order book cache | BTCUSDT-এর বুক একটাই stream, তাই এক সেকেন্ডের বুক চারটিতেই এক; একবার রাখা হয় (সময় অনুযায়ী) এবং সবাই পড়ে। IndexedDB-র নাম আগের (`btc-h1-cache`) রাখা হয়েছে যাতে পুরোনো cache না হারায়। |
-| Window | একটি window, ভেতরে চারটি tab (H8 · H4 · H1 · M15), প্রতিটির আলাদা ড্যাশবোর্ড (Master Meter, Overview, দশটি সেকশন, Event Timeline, Candle History, Export/Clear)। শেষ বেছে নেওয়া tab মনে থাকে (`btc-candle-tab-v1`); window-এর অবস্থান/আকার `btc-candle-window-v2`। |
+| Window | একটি window, ভেতরে চারটি tab (H8 · H4 · H1 · M15), প্রতিটির আলাদা ড্যাশবোর্ড (Master Meter, Overview, দশটি সেকশন)। শেষ বেছে নেওয়া tab মনে থাকে (`btc-candle-tab-v1`); window-এর অবস্থান/আকার `btc-candle-window-v2`। |
 | Minimize | চারটি কার্ড উপর থেকে নিচে **H8, H4, H1, M15**: প্রতিটিতে লাইভ প্রাইস, নিজের Open থেকে পরিবর্তন, নিজের ক্যান্ডেলের টাইমার আর compact Master Meter। |
 | Pop out | ডেস্কটপে Document PiP-এ পুরো window (tab সহ)। মোবাইলে একটি ভাসমান window-এ চারটি টাইমফ্রেম একসাথে, চারটি একই দিকে এলে একবার সাউন্ড: নিচের "মোবাইলের ভাসমান window" অংশ দেখুন। |
 
@@ -51,10 +50,8 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডে�
 | Context: ক্যান্ডেল / মিনিট | 48 / 480 | 48 / 240 | 48 / 60 | 100 / 60 | ATR(14) ও আগের High/Low নিজের ক্যান্ডেল থেকে। "স্বাভাবিক মিনিট" (median minute volume, σ1s) ক্যান্ডেলের মাপের সময় থেকে (সর্বোচ্চ ৮ ঘণ্টা); M15-এ ১৫ মিনিট খুব কম, তাই ৬০। M15-এ ১০০টি ক্যান্ডেল, যাতে UTC দিনের CVD-তে আজকের সব (≤৯৬) 15m ক্যান্ডেল থাকে। |
 | স্কোর শুরু / "Early" পর্যন্ত | 8m / 80m | 4m / 40m | 1m / 10m | 30s / 2.5m | ক্যান্ডেলের অনুপাতে (H1: ১/৬০ ও ১/৬)। M15-এ ১/৬০ = 15s মাত্র একটি short window, তাই 30s। |
 | Side: enter / exit | 15 / 10 | 15 / 10 | 15 / 10 | 18 / 10 | M15-এ দ্রুত সেকশনের ওজন বেশি, কাঁটা দ্রুত নড়ে; enter বাড়িয়ে hysteresis চওড়া করা হলো যাতে লেবেল কাঁপে না। H4/H8-এ জমা-হিসাবই প্রধান, স্কোর এমনিতে মসৃণ; H1-এর মাপ রাখলে চারটি মিটার তুলনীয় থাকে। |
-| History সীমা | 45 (১৫ দিন) | 60 (১০ দিন) | 168 (৭ দিন) | 96 (১ দিন) | চারটি history একই localStorage (~৫ MB) ভাগ করে; ১২০টি event সহ একটি রেকর্ড ~১২ KB। মোট ≈ ৩.৯ MB। M15 রেকর্ডে ৬০টি event (১৫ মিনিটে এর বেশি কমই হয়)। |
-| Backfill | 3 (২৪ ঘণ্টা) | 6 (২৪ ঘণ্টা) | 24 (২৪ ঘণ্টা) | 24 (৬ ঘণ্টা) | বুক cache ২৪ ঘণ্টার, তাই ২৪ ঘণ্টা। M15-এ ৯৬টি পুনর্গঠন + aggTrades যাচাই প্রতি visit-এ শত শত request হতো; ৬ ঘণ্টা history শুরু করতে যথেষ্ট। চারটির backfill একটির পর একটি চলে। |
 
-যা বদলায় না (সব টাইমফ্রেমে এক): order book-এর 60s window (বুক প্রতি সেকেন্ডে আসে; depth change ও flow-vs-depth quoting আচরণ মাপে, ক্যান্ডেলের দৈর্ঘ্য নয়; টাইমফ্রেম অনুযায়ী তার **ওজন** বদলায়), Structure ও Order Flow-এর ১-মিনিট block (কার্ডের নাম "Rising/Green Minutes"; বেশি block হলে shrinkage নিজেই সামলায়), 10s shock, ৩× median minute volume spike, event cooldown (৩০s/২০s), `EVENT_PRIOR`, `LEAN_BAND`, বুকের ৫০% coverage gate, Neutral band (0.15 × নিজের ক্যান্ডেলের প্রত্যাশিত σ), সেকশনের ক্রম (সব ড্যাশবোর্ডে একই বিন্যাস; কার্ডের লেখায় শুধু window-এর নাম বদলায়, যেমন M15-এ "15s / 30s / 3m Momentum")।
+যা বদলায় না (সব টাইমফ্রেমে এক): order book-এর 60s window (বুক প্রতি সেকেন্ডে আসে; depth change ও flow-vs-depth quoting আচরণ মাপে, ক্যান্ডেলের দৈর্ঘ্য নয়; টাইমফ্রেম অনুযায়ী তার **ওজন** বদলায়), Structure ও Order Flow-এর ১-মিনিট block (কার্ডের নাম "Rising/Green Minutes"; বেশি block হলে shrinkage নিজেই সামলায়), 10s shock, ৩× median minute volume spike, `EVENT_PRIOR`, `LEAN_BAND`, বুকের ৫০% coverage gate, Neutral band (0.15 × নিজের ক্যান্ডেলের প্রত্যাশিত σ), সেকশনের ক্রম (সব ড্যাশবোর্ডে একই বিন্যাস; কার্ডের লেখায় শুধু window-এর নাম বদলায়, যেমন M15-এ "15s / 30s / 3m Momentum")।
 
 ### Master Meter-এর ওজন, প্রতিটি টাইমফ্রেমে (`TIMEFRAMES[id].meter.weights`)
 | সেকশন | H8 | H4 | H1 | M15 | কেন এভাবে |
@@ -71,7 +68,7 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডে�
 | Order Book Liquidity | 1 | 2 | 4 | 6 | তাৎক্ষণিক বুক; ক্যান্ডেলের ≥৫০% সময় পেজ খোলা না থাকলে গোনা হয় না, যা ৮ ঘণ্টায় প্রায় হয় না; M15-এ সহজে হয়, আর ছোট দিগন্তে বুকের প্রাসঙ্গিকতা বেশি। |
 | **দ্রুত সেকশন মোট** (Pressure + Momentum + Liquidity) | **11** | **14** | **18** | **27** | টেস্ট নিশ্চিত করে: H8 < H4 < H1 < M15। |
 
-প্রতিটি কলামের মোট ১০০ (টেস্টে যাচাই)। H1-এর মতোই এগুলো **প্রাথমিক**, কোডের গঠন ও ক্যান্ডেলের দৈর্ঘ্য থেকে যুক্তি দিয়ে বসানো, মাপা নয়। ওজন বদলানো হয় শুধু হাতে, আর শুধু তখন, যখন সাপ্তাহিক স্কোরবোর্ডের **ফরওয়ার্ড টেস্ট** (নিচে "সাপ্তাহিক স্কোরবোর্ড") প্রমাণিত ফল দেখায়।
+প্রতিটি কলামের মোট ১০০ (টেস্টে যাচাই)। H1-এর মতোই এগুলো **প্রাথমিক**, কোডের গঠন ও ক্যান্ডেলের দৈর্ঘ্য থেকে যুক্তি দিয়ে বসানো, মাপা নয়। ওজন বদলানো হয় শুধু হাতে, আর শুধু তখন, যখন স্কোরবোর্ডের **ফরওয়ার্ড টেস্ট** (নিচে "স্কোরবোর্ড") প্রমাণিত ফল দেখায়।
 
 ## Market Master Meter
 একটি অর্ধবৃত্তাকার গেজ (−100 … +100): বামে লাল (Bearish), মাঝে হলুদ (Balanced), ডানে সবুজ (Bullish)।
@@ -93,7 +90,7 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডে�
 একটি synthetic H1 ক্যান্ডেলে (৬টি ভিন্ন seed) ৩ পয়েন্টের বেশি এক-সেকেন্ডের লাফ ৬৯–৭৭% কমেছে; মোড়ের পর শূন্য পার হওয়া আগের সমান বা আগে (সর্বোচ্চ +৩s), −15 পর্যন্ত পৌঁছাতে ০–৪০s বেশি। বাস্তব ক্যান্ডেলে মাপতে `tools/measure-sections.mjs` চালান।
 
 ### H1-এর শুরুর ওজন (`TIMEFRAMES.H1.meter.weights` = `CONFIG.meter.weights`)
-নিচের টেবিল শুরুর আন্দাজি ওজন; প্রথম মাপা run থেকে কিছু বদলেছে, তাই চলতি মান `src/config.js`-এ। এখন ওজন আর স্বয়ংক্রিয়ভাবে বদলায় না ("সাপ্তাহিক স্কোরবোর্ড" দেখুন)।
+নিচের টেবিল শুরুর আন্দাজি ওজন; প্রথম মাপা run থেকে কিছু বদলেছে, তাই চলতি মান `src/config.js`-এ। এখন ওজন আর স্বয়ংক্রিয়ভাবে বদলায় না ("স্কোরবোর্ড" দেখুন)।
 অন্য তিনটি টাইমফ্রেমের ওজন ও কারণ উপরের "টাইমফ্রেম" অংশে।
 
 | ক্রম | সেকশন | ওজন | গতি (কোড থেকে) | কেন |
@@ -150,7 +147,7 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডে�
 - **এটি সম্ভাবনা নয়, বর্তমান অবস্থার বর্ণনা।**
 - সেকশন তখনই একদিকে ঝোঁকে যখন তার Bull শেয়ার ৫৫% বা বেশি (Bull), ৪৫% বা কম (Bear) (`LEAN_BAND`)। এটা প্রদর্শনের পছন্দ, পরিসংখ্যানের ফল নয়।
 - ডেটা না থাকলে `N/A`। ভুয়া 50/50 বা `undefined / NaN / null / Infinity` দেখানো হয় না।
-- History-তে প্রতিটি checkpoint (H1-এ 15/30/45m; অন্যগুলোর উপরের টেবিলে) ও চূড়ান্ত রেকর্ডে `consensus` (নতুন মিটার) আর `strength` (পুরোনো স্কোর) দুটোই থাকে। Candle History-তে দুটোর hit-rate পাশাপাশি দেখায় ("meter 5/8 (price vs open 6/8), strength 4/8 right")। বন্ধনীর সংখ্যাটি একই ক্যান্ডেলে সরল নিয়মের ("checkpoint-এ দাম Open-এর উপরে = Green") hit-rate: এলোমেলো বাজারেও এটি ২৫ / ৫০ / ৭৫%-এ প্রায় ৬৭ / ৭৫ / ৮৩% ঠিক হয়, তাই মিটারকে ৫০% নয়, এই সংখ্যাকে হারাতে হবে।
+- মিটার ঠিক কি না, তা মাপা হয় শুধু স্কোরবোর্ডে (হাতে চালালে), প্রতিটি checkpoint-এ (H1-এ 15/30/45m; অন্যগুলোর উপরের টেবিলে), সরল নিয়মের ("checkpoint-এ দাম Open-এর উপরে = Green") সাথে তুলনা করে: এলোমেলো বাজারেও সেই নিয়ম ২৫ / ৫০ / ৭৫%-এ প্রায় ৬৭ / ৭৫ / ৮৩% ঠিক হয়, তাই মিটারকে ৫০% নয়, এই সংখ্যাকে হারাতে হবে। ব্রাউজারে শেষ হওয়া ক্যান্ডেল আর রাখা হয় না।
 
 ### ওজন মাপা: `tools/measure-sections.mjs`
 প্রতিটি টাইমফ্রেমের জন্য আলাদাভাবে (`--tf`, না দিলে H1), নিজের কম্পিউটারে, Binance-এ পৌঁছানো যায় এমন নেটওয়ার্কে:
@@ -160,7 +157,7 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডে�
     node tools/measure-sections.mjs --tf H1 --days 30               # → tools/measure-report.json (আগের মতো)
     node tools/measure-sections.mjs --tf M15 --days 10 --step 5     # → tools/measure-report-m15.json
 
-গত N দিনের প্রতিটি ক্যান্ডেল 1s kline থেকে একই `CandleSession` (সেই টাইমফ্রেমের) দিয়ে replay হয় (backfill-এর মতো), প্রতি `--step` সেকেন্ডে নমুনা নেওয়া হয়। H1-এ ঘণ্টায় ৪টি request (H8-এ ক্যান্ডেলে ~২৯টি); ডাউনলোড `.measure-cache/`-এ রাখা হয় (H1 আগের নামে, অন্যগুলো `<tf>-` prefix দিয়ে), তাই দ্বিতীয়বার চালালে আর ডাউনলোড লাগে না। সব সময়-মাপ ক্যান্ডেলের অনুপাতে বাড়ে-কমে (H1-এর মান দেখানো): bucket ১–১০ / ১০–২০ / ২০–৪০ / ৪০–৬০ মিনিট = ক্যান্ডেলের শুরু (স্কোর শুরুর সময়) থেকে ১/৬, ১/৬–১/৩, ১/৩–২/৩, ২/৩–শেষ; persistence-এর ব্যবধান ১/৬ (১০ মিনিট); noise-এর ব্যবধান ১/৬০ (১ মিনিট); skill টাইমফ্রেমের checkpoint-এ। প্রতিটি সেকশনের জন্য মাপা হয়:
+গত N দিনের প্রতিটি ক্যান্ডেল 1s kline থেকে একই `CandleSession` (সেই টাইমফ্রেমের) দিয়ে replay হয় (পেজ মাঝপথে খুললে যেভাবে হয়), প্রতি `--step` সেকেন্ডে নমুনা নেওয়া হয়। H1-এ ঘণ্টায় ৪টি request (H8-এ ক্যান্ডেলে ~২৯টি); ডাউনলোড `.measure-cache/`-এ রাখা হয় (H1 আগের নামে, অন্যগুলো `<tf>-` prefix দিয়ে), তাই দ্বিতীয়বার চালালে আর ডাউনলোড লাগে না। সব সময়-মাপ ক্যান্ডেলের অনুপাতে বাড়ে-কমে (H1-এর মান দেখানো): bucket ১–১০ / ১০–২০ / ২০–৪০ / ৪০–৬০ মিনিট = ক্যান্ডেলের শুরু (স্কোর শুরুর সময়) থেকে ১/৬, ১/৬–১/৩, ১/৩–২/৩, ২/৩–শেষ; persistence-এর ব্যবধান ১/৬ (১০ মিনিট); noise-এর ব্যবধান ১/৬০ (১ মিনিট); skill টাইমফ্রেমের checkpoint-এ। প্রতিটি সেকশনের জন্য মাপা হয়:
 
 | মাপ | সংজ্ঞা |
 |---|---|
@@ -172,8 +169,8 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডে�
 
 ফলাফল: টেবিল আর রিপোর্ট ফাইল, যাতে প্রস্তাবিত ওজন থাকে (কোনো সেকশন ২৫%-এর বেশি নয়, skill ≤ ০ হলে ০)। নতুন মিটার ও পুরোনো Strength-এর skill-ও তুলনার জন্য থাকে। প্রতিটি সেকশনের জন্য walk-forward skill-ও থাকে (95% নিশ্চয়তার সীমা আর কোন দিকে নির্দেশ করে, `walkForward`), আর পুরো স্কোরবোর্ড (`scoreboard`, নিচে দেখুন)। **অ্যাপ নিজে বদলায় না**: ওজন বসে শুধু হাতে, `src/config.js`-এ (বা `tools/apply-weights.mjs` হাতে চালিয়ে)। Liquidity মাপা যায় না, কারণ অতীতের order book REST-এ নেই, তাই তার ওজন যেমন আছে তেমন থাকে। নির্ভরযোগ্য সংখ্যার জন্য কমপক্ষে ৩০ দিন (প্রায় ৭০০ ক্যান্ডেল) ব্যবহার করুন।
 
-### সাপ্তাহিক স্কোরবোর্ড: GitHub Actions, শুধু রিপোর্ট (`.github/workflows/scoreboard.yml`)
-নিজের কম্পিউটারে কিছু চালাতে হয় না। প্রতি শনিবার ভোর ২:৪১-এ (ঢাকা) GitHub-এর মেশিন চারটি টাইমফ্রেম আলাদা আলাদা মাপে (H8 ৩৬৫ দিন, H4 ৩৬৫, H1 ১৮০, M15 ৬০; প্রতিটিতে হাজারের বেশি ক্যান্ডেল, যাতে নিশ্চয়তার সীমা যথেষ্ট সরু হয়), তারপর ফলাফলের টেবিল সেই run-এর পেজে দেখায়: GitHub → Actions → "Master Meter scoreboard (report only)" → run → **Summary**। এখনই চালাতে: একই জায়গায় → Run workflow (সবচেয়ে লম্বা H1, প্রায় দেড় ঘণ্টা)।
+### স্কোরবোর্ড: GitHub Actions, শুধু রিপোর্ট, শুধু হাতে চালালে (`.github/workflows/scoreboard.yml`)
+**এটি আর নিজে নিজে চলে না।** আগে প্রতি শনিবার চলত (৩–৪ ঘণ্টার ব্যাকটেস্ট); সেই সময়সূচি সরানো হয়েছে, আর GitHub-এ workflow-টিও বন্ধ (disabled)। কখনো চালাতে চাইলে: GitHub → Actions → "Master Meter scoreboard (report only)" → **Enable workflow** → **Run workflow**। নিজের কম্পিউটারে কিছু চালাতে হয় না: GitHub-এর মেশিন চারটি টাইমফ্রেম আলাদা আলাদা মাপে (H8 ৩৬৫ দিন, H4 ৩৬৫, H1 ১৮০, M15 ৬০; প্রতিটিতে হাজারের বেশি ক্যান্ডেল, যাতে নিশ্চয়তার সীমা যথেষ্ট সরু হয়), তারপর ফলাফলের টেবিল সেই run-এর পেজে দেখায়: GitHub → Actions → "Master Meter scoreboard (report only)" → run → **Summary** (সবচেয়ে লম্বা H1, প্রায় দেড় ঘণ্টা)।
 
 **এটি শুধু মাপে।** `src/config.js` বদলায় না, কিছু push করে না, পুল রিকুয়েস্ট খোলে না, তাই এর কোনো লেখার অনুমতিও লাগে না (`contents: read`)। `tests/scoreboard.test.js` নিশ্চিত করে যে কোনো workflow-ই কখনো ওজন বদলাতে, push করতে বা পুল রিকুয়েস্ট খুলতে পারবে না। আগের স্বয়ংক্রিয় ওজন-বদল বন্ধ করা হয়েছে, কারণ এর নয়েজ-রক্ষা তিনটি checkpoint-এ "একই চিহ্ন" দেখত। তিনটিই একই ক্যান্ডেল থেকে মাপা, তাই একেবারে তথ্যহীন একটি সেকশনও প্রায় এক-তৃতীয়াংশ সপ্তাহে সেই পরীক্ষা পার হতো।
 
@@ -201,7 +198,7 @@ Window: টানা, resize, Minimize, Maximize এবং **Pop out** (ডে�
 হাতে, নিজের কম্পিউটারে: `node tools/measure-sections.mjs --tf H1 --days 180 --step 15`, তারপর `node tools/scoreboard-summary.mjs tools/measure-report.json --out scoreboard.md`। ফরওয়ার্ড টেস্ট ছাড়া শুধু শেষ `--days`: `--forward-from off`।
 
 #### M5 Up/Down স্কোরবোর্ড (`tools/measure-m5.mjs`, `tools/m5.js`)
-Binance Prediction-এর **BTC Up or Down 5m** যেভাবে ট্রেড হয়, ঠিক সেভাবে মাপা। একই সাপ্তাহিক run-এ চলে আর run পেজের সবার উপরে দেখায়। **ড্যাশবোর্ড বা PiP-এ কিছু যোগ হয় না।**
+Binance Prediction-এর **BTC Up or Down 5m** যেভাবে ট্রেড হয়, ঠিক সেভাবে মাপা। স্কোরবোর্ডের একই run-এ চলে আর run পেজের সবার উপরে দেখায়। **ড্যাশবোর্ড বা PiP-এ কিছু যোগ হয় না।**
 - **কীভাবে:** H8, H4, H1, M15 চারটি ড্যাশবোর্ড পেজের নিজের কোড দিয়ে (CandleSession, মিটারের hysteresis, PiP-এর ALL 4 আর "চারটিই একমত" সাউন্ডের `AlignAlert`) অতীতের প্রতিটি সেকেন্ডে আবার চালানো হয়, ৬০ দিন। প্রতি ৩০ সেকেন্ডে রাখা হয়: সেই মুহূর্তের ৫ মিনিটের ক্যান্ডেল, তার Open থেকে দাম কত দূরে (z, বাকি সময়ের σ-তে; σ নেওয়া হয় ক্যান্ডেলের আগের ৬০টি ১-মিনিটের bar থেকে), PiP-এ প্রতিটির দিক, সাউন্ড বেজেছে কি না, আর ক্যান্ডেল কীভাবে বন্ধ হলো (Binance নিয়মে)।
 - **কেন জেতার হার যথেষ্ট নয়:** Binance-এ share-এর দাম বাজার ঠিক করে। ২ মিনিট বাকি থাকতে দাম Open থেকে $80 উপরে থাকলে Up-এর দাম প্রায় 93¢ (One-Tap-এ ১ USDT-এ Win প্রায় 1.07)। তখন ৯৩% জেতা মানে শুধু লাভ-ক্ষতি সমান। তাই মাপা হয় **এজ = জেতার হার − ন্যায্য দাম**। ন্যায্য দাম হলো শুধু দামের অবস্থান থেকে Up-এর সম্ভাবনা, শেখা হয় শুধু আগের ক্যান্ডেল থেকে। ধনাত্মক এজ মানে সংকেত এমন কিছু জানত, যা দামে নেই। তার পরও Binance-এর স্প্রেড বাদ যায় (screenshot-এ প্রায় ০.৫–২.৫¢; EV ধরা হয় ১¢ দিয়ে)।
 - **পেজে চারটি অংশ:** (১) **ন্যায্য দামের টেবিল** ডলারে: বাকি সময় × Open থেকে দূরত্ব → Up-এর সম্ভাবনা আর ১ USDT-এ সর্বনিম্ন "Win" (শেষ ৭ দিনের অস্থিরতায়), যা Binance-এর One-Tap-এর সাথে সরাসরি মেলানো যায়; (২) এলোমেলো বাজারের হিসাব (Φ) বাস্তবে কতটা মেলে; (৩) প্রতিটি সংকেত (দাম যেদিকে, ALL 4, সাউন্ড, H8/H4/H1/M15-এর দিক) × ঢোকার মিনিট (0:00, 1:00 … 4:30)-এ এজ, 95% সীমাসহ; (৪) ফরওয়ার্ড টেস্ট (`FORWARD.from` থেকে, ন্যায্য দামের মডেল শুধু আগের ক্যান্ডেলে শেখা)।
@@ -244,7 +241,7 @@ Binance Prediction-এর **BTC Up or Down 5m** যেভাবে ট্রে�
 | Open থেকে পরিবর্তন | `+$456 · +0.68%` | ক্যান্ডেল এখন কোন রঙে, কতটা |
 | Close Estimate | `R 21%` ▕লাল·হলুদ·সবুজ▏ `G 64%` | অতীতের অনুরূপ ক্যান্ডেল কীভাবে বন্ধ হয়েছিল (হলুদ = Neutral)। ঐতিহাসিক ডেটায় যাচাই করা একমাত্র অংশ, আর স্কোরে মেশে না, তাই আলাদা প্রশ্নের উত্তর। |
 
-যা রাখা হয়নি: ১৭১টি কার্ড, Event Timeline, Candle History। এগুলোর তথ্য মিটারে আগেই সংক্ষেপে আছে, আর আলাদা একক ($, %, σ) ছোট জায়গায় বোঝা যায় না। **Entry বা Stop কোথায় বসাবেন** (VWAP, value area, আগের High/Low, বুকের wall), তার জন্য ড্যাশবোর্ডের কার্ড লাগে।
+যা রাখা হয়নি: ১৭১টি কার্ড। এদের তথ্য মিটারে আগেই সংক্ষেপে আছে, আর আলাদা একক ($, %, σ) ছোট জায়গায় বোঝা যায় না। **Entry বা Stop কোথায় বসাবেন** (VWAP, value area, আগের High/Low, বুকের wall), তার জন্য ড্যাশবোর্ডের কার্ড লাগে।
 
 ### বিন্যাস
 - চাওয়া আকার 16:9, ছবি ~0.9 megapixel (16:9-এ 1280 × 720), তাই window বড় করলেও লেখা ঝকঝকে।
@@ -308,7 +305,7 @@ Binance Prediction-এর **BTC Up or Down 5m** যেভাবে ট্রে�
 
 ### ৮. Order Book Liquidity (`src/analyzers/liquidity.js`, ২০টি কার্ড)
 প্রশ্ন: দামের কাছে কে বেশি অপেক্ষমাণ তারল্য রাখছে, আর তা সরানো বা যোগ হচ্ছে কি না?
-**ডেটা উৎস:** বর্তমানের `depth20@1000ms` stream (নতুন endpoint নেই)। আগে শুধু top-20 যোগফল রাখা হতো; এখন `parseDepth()` প্রতিটি level পড়ে। অতীতের order book REST থেকে পুনর্গঠন করা যায় না, তাই হিসাবে থাকে শুধু সেই সেকেন্ডগুলো যখন পেজ খোলা ছিল (২৪ ঘণ্টার cache থেকে আগের visit-এর বুকও ফেরত আসে)। **Book Coverage** কার্ড দেখায় কত সেকেন্ড ও ক্যান্ডেলের কত %। Coverage ৫০%-এর কম হলে কার্ডে মান দেখা যায় কিন্তু সেকশনটি Bull/Bear Total-এ বাদ যায় (`MIN_BOOK_COVERAGE`, `sectionBias.js`); Master Meter-এ তার ওজন coverage-এর অনুপাতে (`sectionConfidence`), ৫০%-এ পুরো। বুক না থাকলে পুরো সেকশন `N/A`।
+**ডেটা উৎস:** বর্তমানের `depth20@1000ms` stream (নতুন endpoint নেই)। আগে শুধু top-20 যোগফল রাখা হতো; এখন `parseDepth()` প্রতিটি level পড়ে। অতীতের order book REST থেকে পুনর্গঠন করা যায় না, তাই হিসাবে থাকে শুধু সেই সেকেন্ডগুলো যখন পেজ খোলা ছিল (৮ ঘণ্টার cache থেকে আগের visit-এর বুকও ফেরত আসে)। **Book Coverage** কার্ড দেখায় কত সেকেন্ড ও ক্যান্ডেলের কত %। Coverage ৫০%-এর কম হলে কার্ডে মান দেখা যায় কিন্তু সেকশনটি Bull/Bear Total-এ বাদ যায় (`MIN_BOOK_COVERAGE`, `sectionBias.js`); Master Meter-এ তার ওজন coverage-এর অনুপাতে (`sectionConfidence`), ৫০%-এ পুরো। বুক না থাকলে পুরো সেকশন `N/A`।
 
 | কার্ড | সূত্র | উৎস | Bull / Bear অর্থ | | বর্তমান কার্ড থেকে পার্থক্য |
 |---|---|---|---|---|---|
@@ -369,37 +366,36 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
 - সেকশন হেডার: নিজস্ব Bull/Bear Total (`BIAS_FACTORS`), Bull + Bear = 100, ডেটা না থাকলে N/A।
 - Brief: শুধু T-চিহ্নহীন কার্ডের সারাংশ।
 - Master Meter: `consensus.js` সেকশনের তালিকা ও ক্রম `SECTION_ORDER` থেকে নেয়, ওজন snapshot-এর টাইমফ্রেম থেকে (`TIMEFRAMES[s.timeframe].meter`), তাই ওজন, Sections কার্ড (x/10), agreement ও ±5 dead-zone দশটি সেকশনেই একইভাবে প্রযোজ্য।
-- Candle Strength score: অপরিবর্তিত; কাঁটায় আর ব্যবহার হয় না, শুধু history-তে তুলনার জন্য রাখা হয়।
+- Candle Strength score: অপরিবর্তিত; কাঁটায় আর ব্যবহার হয় না, শুধু স্কোরবোর্ডে মিটারের সাথে তুলনার জন্য রাখা হয়।
 - Toggle, brief-এর `--fit`, ResizeObserver, stale অবস্থায় ঝাপসা, মোবাইল/Minimize/Pop out: একই কোড ও CSS।
 
-## মাঝপথে খুললে: ২৪ ঘণ্টার cache
-সার্ভার ছাড়া, ব্রাউজারের IndexedDB-তে (না পেলে memory-তে) রাখা হয়। ২৪ ঘণ্টার পুরোনো ডেটা নিজে মুছে যায়।
+## মাঝপথে খুললে: ৮ ঘণ্টার cache
+সার্ভার ছাড়া, ব্রাউজারের IndexedDB-তে (না পেলে memory-তে) রাখা হয়। ৮ ঘণ্টার পুরোনো বুক ডেটা নিজে মুছে যায়। ৮ ঘণ্টা = সবচেয়ে লম্বা ক্যান্ডেল (H8), তাই রিলোডে প্রতিটি টাইমফ্রেমের চলমান ক্যান্ডেলের পুরো বুক তখনও ফেরত আসে; এর চেয়ে পুরোনো বুক কোনো কাজে লাগে না।
 
 | কী | কীভাবে | ফাইল |
 |---|---|---|
-| Order book | প্রতিটি লাইভ বুক আপডেট (~১৫টি সংখ্যা) ২৪ ঘণ্টা রাখা হয়। রিলোড বা resync-এ 1s bar-এর সাথে সময়ক্রমে replay হয়, তাই আগের visit-এর বুক হারায় না। পেজ বন্ধ থাকার সময়ের বুক নেই, বানানোও হয় না। | `store/bookStore.js`, `replay()` in `candleSession.js` |
+| Order book | প্রতিটি লাইভ বুক আপডেট (~১৫টি সংখ্যা) ৮ ঘণ্টা রাখা হয়। রিলোড বা resync-এ 1s bar-এর সাথে সময়ক্রমে replay হয়, তাই আগের visit-এর বুক হারায় না। পেজ বন্ধ থাকার সময়ের বুক নেই, বানানোও হয় না। | `store/bookStore.js`, `replay()` in `candleSession.js` |
 | Book Imbalance | ৫ সেকেন্ডের বেশি পুরোনো বুক "এখনকার" বুক হিসেবে ধরা হয় না। | `candleSession.js` |
-| Checkpoint (H1: 15/30/45m) | replay-এ সেই সময়ের বুক দেখে; বুক না থাকলে `book:false` (History-তে "(no book)")। `z` ও `elapsedSec` রাখা হয়, তাই calibration পরে এলে probability পরে বসানো হয়, শুধু ক্যান্ডেলের আগের ঘণ্টার ডেটা দিয়ে (look-ahead নেই)। | `candleSession.js`, `history.js` |
-| Calibration (H1: ১২০ দিন 5m; অন্যগুলো টাইমফ্রেম টেবিলে) | প্রতিটি টাইমফ্রেম নিজের key-তে। cache থেকে সাথে সাথে চালু; ২৪ ঘণ্টার মধ্যে শুধু নতুন bar (সাধারণত ১টি request); ২৪ ঘণ্টা পর পুরোটা আবার। চারটির ডাউনলোড একটির পর একটি, H1 প্রথমে। | `store/calibrationCache.js`, `data/timeframeEngine.js` |
-| History | প্রথম লাইভ ক্যান্ডেলের আগের শেষ ক্যান্ডেলগুলো (H1: ২৪টি ঘণ্টা; H8: ৩, H4: ৬, M15: ২৪) 1s kline থেকে background-এ পুনর্গঠন (ধীরে, এক টাইমফ্রেমের পর আরেকটি), "rebuilt from exchange data" চিহ্নসহ। লাইভ রেকর্ড কখনো overwrite হয় না। | `data/backfill.js` |
-| 1s-এর ভেতরে High আগে না Low | লাইভ bar এখন ট্রেড থেকে জানে (`hFirst`)। REST bar-এ শুধু যেসব সেকেন্ডে ক্রম touch/rejection বদলাতে পারে (দুই দিকে ≥ touchTol, extreme-এর কাছে), সেগুলো aggTrades দিয়ে যাচাই: প্রতি sync-এ সর্বোচ্চ ৩০, backfill-এ ক্যান্ডেলে ১০ (ফলাফলের cache চারটি টাইমফ্রেম ভাগ করে)। বাকিগুলোতে আগের মতো অনুমান। | `data/tradeOrder.js` |
+| Close Estimate | calibration পরে এলেও চলমান ক্যান্ডেলের Close Estimate সাথে সাথে দেখা যায়, শুধু এই ক্যান্ডেলের আগের ডেটা দিয়ে (look-ahead নেই)। | `engine/probability.js`, `data/timeframeEngine.js` |
+| Calibration (H1: ১২০ দিন 5m; অন্যগুলো টাইমফ্রেম টেবিলে) | প্রতিটি টাইমফ্রেম নিজের key-তে। cache থেকে সাথে সাথে চালু; শুধু নতুন bar আনে (সাধারণত ১টি request); দিনে একবার পুরোটা নতুন করে আনে, যাতে Binance পরে কোনো bar ঠিক করলে তা ধরা পড়ে (এটি ডেটা রাখার মেয়াদ নয়, নতুন করে আনার সময়)। চারটির ডাউনলোড একটির পর একটি, H1 প্রথমে। | `store/calibrationCache.js`, `data/timeframeEngine.js` |
+| 1s-এর ভেতরে High আগে না Low | লাইভ bar এখন ট্রেড থেকে জানে (`hFirst`)। REST bar-এ শুধু যেসব সেকেন্ডে ক্রম touch/rejection বদলাতে পারে (দুই দিকে ≥ touchTol, extreme-এর কাছে), সেগুলো aggTrades দিয়ে যাচাই: প্রতি sync-এ সর্বোচ্চ ৩০ (ফলাফলের cache চারটি টাইমফ্রেম ভাগ করে)। বাকিগুলোতে আগের মতো অনুমান। | `data/tradeOrder.js` |
 
 ## সংজ্ঞা
-- **ডেটা:** Binance Spot BTCUSDT (একটি সংযোগে aggTrade, kline_8h, kline_4h, kline_1h, kline_15m, depth20; REST 1s klines)।
+- **ডেটা:** Binance Spot BTCUSDT (একটি সংযোগে aggTrade ও depth20; REST 1s klines)।
 - **হিসাবের একক:** ১-সেকেন্ড বার। মাঝপথে খুললে বা সংযোগ কাটলে ওপেন থেকে আবার তৈরি হয়। ১ সেকেন্ডের ভেতরে High আগে না Low আগে: লাইভে জানা, REST bar-এ জরুরি সেকেন্ডগুলো যাচাই করা, বাকিগুলো অনুমান।
 - **Tolerance** (ATR = নিজের টাইমফ্রেমের ১৪টি ক্যান্ডেলের গড় true range; H1-এ ১৪ ঘণ্টা): touch 3% ATR, leave 10%, rejection 20%, open cross 1%।
 - **Momentum σ:** সরানো দূরত্ব ÷ ওই সময়ে স্বাভাবিক নড়াচড়া।
 - **Neutral close:** |Close−Open| ≤ 0.15 × ক্যান্ডেলের প্রত্যাশিত σ (calibration bar-এর σ × √(প্রতি ক্যান্ডেলে bar); H1-এ 5m σ × √12)।
-- **Strength score (পুরোনো, এখন শুধু history-তে তুলনার জন্য):** ৭টি factor, মোট weight ১০০: Price vs open 20, Taker volume delta 22, Momentum + acceleration 18, Time above/below 12, Wick rejection 12, Structure 10, Order book 6 (`src/engine/strength.js`)। weight-গুলো যুক্তিভিত্তিক পছন্দ, ডেটা দিয়ে optimize করা নয়। প্রথম মিনিটে বা যথেষ্ট ডেটা না থাকলে "Insufficient data"।
+- **Strength score (পুরোনো, এখন শুধু স্কোরবোর্ডে তুলনার জন্য):** ৭টি factor, মোট weight ১০০: Price vs open 20, Taker volume delta 22, Momentum + acceleration 18, Time above/below 12, Wick rejection 12, Structure 10, Order book 6 (`src/engine/strength.js`)। weight-গুলো যুক্তিভিত্তিক পছন্দ, ডেটা দিয়ে optimize করা নয়। প্রথম মিনিটে বা যথেষ্ট ডেটা না থাকলে "Insufficient data"।
 - **Section Bull/Bear:** প্রতিটি সেকশনের কার্ড-ফ্যাক্টরকে 0–১ Bull শেয়ারে রূপান্তর করে সমান ওজনে গড় (`src/engine/sectionBias.js`)। এটি সম্ভাবনা নয়। অল্প ঘটনার গণনায় shrinkage (`EVENT_PRIOR`)। হেডার সব factor দেখায়; মিটার ডুপ্লিকেট factor বাদ দেয় (`meter: false`)।
 - **Probability:** `src/engine/probability.js`। এটি শুধু দূরত্ব, সময় ও volatility ব্যবহার করে; strength score ব্যবহার করে না।
 - **Master Meter:** `src/engine/consensus.js` (ওজনযুক্ত স্কোর), `src/engine/masterBias.js` (মিটারের মডেল, DOM নেই) ও `src/ui/masterMeter.js` (আঁকা); সব সীমা ও ওজন প্রতিটি টাইমফ্রেমের `TIMEFRAMES[id].meter`-এ (H1-এরটাই `CONFIG.meter`)।
 
 ## সীমাবদ্ধতা
-- History শুধু এই ব্রাউজারে থাকে (H8 ৪৫, H4 ৬০, H1 ১৬৮, M15 ৯৬টি ক্যান্ডেল); প্রতিটি ড্যাশবোর্ডের Export JSON দিয়ে ব্যাকআপ রাখুন।
-- পেজ বন্ধ থাকা সময়ের ক্যান্ডেল history-তে যোগ হয় না।
+- শেষ হওয়া ক্যান্ডেলের কোনো তালিকা রাখা হয় না; ড্যাশবোর্ড শুধু চলমান ক্যান্ডেল দেখায়।
+- পেজ বন্ধ থাকার সময়ের বুক নেই (৮ ঘণ্টার cache শুধু পেজ খোলা থাকার সময়ের বুক রাখে)।
 - Order book spoof হতে পারে, তাই weight কম।
-- Master Meter-এর ওজন শুরুতে আন্দাজি, পূর্বাভাসের ক্ষমতা এখনো প্রমাণিত নয়; সাপ্তাহিক স্কোরবোর্ড (শুধু রিপোর্ট) মিটারকে "দাম Open-এর উপরে = Up" নিয়মের সাথে তুলনা করে দেখায়; প্রমাণ আসবে শুধু 2026-12-07 থেকে শুরু হওয়া ফরওয়ার্ড টেস্টে।
+- Master Meter-এর ওজন শুরুতে আন্দাজি, পূর্বাভাসের ক্ষমতা এখনো প্রমাণিত নয়; স্কোরবোর্ড (শুধু রিপোর্ট, শুধু হাতে চালালে) মিটারকে "দাম Open-এর উপরে = Up" নিয়মের সাথে তুলনা করে দেখায়; প্রমাণ আসবে শুধু 2026-12-07 থেকে শুরু হওয়া ফরওয়ার্ড টেস্টে।
 - H8/H4-এ পেজ ক্যান্ডেলের অর্ধেক সময় খোলা না থাকলে Order Book Liquidity মিটারে গোনা হয় না (তাই তার ওজনও কম)।
 - প্রথম visit-এ চারটি calibration ডাউনলোড হয় (মোট ~১৫০ request, একটির পর একটি); পরে cache থেকে।
 - MEXC বা অন্য এক্সচেঞ্জের দাম/ভলিউম আলাদা হতে পারে।
@@ -407,20 +403,20 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
 - Close Estimate ক্যালিব্রেশনের ডেটা লোড না হওয়া বা অল্প সংখ্যক অনুরূপ ঘটনা থাকলে `N/A` দেখায়।
 
 ## Service Worker
-শুধু অ্যাপের ফাইল ক্যাশ হয় (network-first, অফলাইনে ক্যাশ)। মার্কেট ডেটা কখনো ক্যাশ হয় না। নতুন ফাইল যোগ করলে `sw.js`-এর `SHELL` তালিকায় যোগ করুন এবং `CACHE` সংস্করণ (বর্তমানে `btc-candle-v15`) বাড়ান। পুরোনো ফাইল আসতে থাকলে DevTools → Application → Service Workers → Unregister করুন।
+শুধু অ্যাপের ফাইল ক্যাশ হয় (network-first, অফলাইনে ক্যাশ)। মার্কেট ডেটা কখনো ক্যাশ হয় না। নতুন ফাইল যোগ করলে `sw.js`-এর `SHELL` তালিকায় যোগ করুন এবং `CACHE` সংস্করণ (বর্তমানে `btc-candle-v23`) বাড়ান। পুরোনো ফাইল আসতে থাকলে DevTools → Application → Service Workers → Unregister করুন।
 
 ## টেস্ট
 `npm test` চালায় `tests/*.test.js`: `engine`, `cards`, `briefs`, `sectionBias`, `consensus`, `masterBias`, `masterMeter`, `sectionStats`, `scoreboard`, `m5`, `persistence`, `regressions`, `newSections`, `timeframes`, `pip`। এর মধ্যে আছে:
-- চারটি টাইমফ্রেম (`timeframes.test.js`): config-এর সামঞ্জস্য (ওজন মোট ১০০, window ক্রম, checkpoint ক্যান্ডেলের ভেতরে, calibration bar ক্যান্ডেলকে ঠিক ভাগ করে, H1-এর মান অপরিবর্তিত), একটি WebSocket-এ সব stream, শেয়ার করা feed ট্রেড ও বুক সবাইকে আর kline শুধু নিজের টাইমফ্রেমকে দেয়, প্রতিটি টাইমফ্রেমের পুরো ক্যান্ডেল replay (checkpoint, coverage, নিজের ওজন, পরিষ্কার লেখা), প্রতিটির নিজের Close Estimate ক্যালিব্রেশন ও backtest, **চারটি history ও calibration cache আলাদা থাকে** (আলাদা key, আলাদা সীমা, একটির Clear অন্যগুলো ছোঁয় না, অন্য টাইমফ্রেমের রেকর্ড উপেক্ষা), M15 backfill শুধু নিজের history-তে লেখে, আর `measure()` M15-এ চলে।
+- চারটি টাইমফ্রেম (`timeframes.test.js`): config-এর সামঞ্জস্য (ওজন মোট ১০০, window ক্রম, checkpoint ক্যান্ডেলের ভেতরে, calibration bar ক্যান্ডেলকে ঠিক ভাগ করে, H1-এর মান অপরিবর্তিত), একটি WebSocket-এ শুধু ট্রেড ও বুক (kline stream নেই), শেয়ার করা feed ট্রেড ও বুক সবাইকে দেয়, প্রতিটি টাইমফ্রেমের পুরো ক্যান্ডেল replay (coverage, নিজের ওজন, পরিষ্কার লেখা), প্রতিটির নিজের Close Estimate ক্যালিব্রেশন ও backtest, চারটি calibration cache আলাদা থাকে, আর `measure()` M15-এ চলে।
 - ডেটা না থাকলে `N/A`, দিক সঠিক কি না, গেজের সীমা, section lean-এর dead-zone।
 - ওজনের মোট ১০০, ক্রম = ড্যাশবোর্ডের ক্রম, প্রতিটি factor একবার, shrinkage।
 - উল্টো ক্যান্ডেলে উল্টো স্কোর, N/A সেকশন Even (ওজন ভাগ হয় না), coverage ও বুক ramp, hysteresis, দিক বদলের সতর্কতা।
 - `tests/meterStability.test.js`: prior ও তার স্কেল, নরম dead-zone, Liquidity ramp-এ লাফ নেই, গতির তীর।
-- History-তে consensus ও strength দুটোই থাকে।
+- Event Timeline ও Candle History চিরতরে সরানো (`regressions.test.js`): পেজে, ড্যাশবোর্ডের কোডে ও CSS-এ নেই; আগের সংস্করণের রাখা ক্যান্ডেল পরের visit-এ মুছে যায়। বুক cache ৮ ঘণ্টা = সবচেয়ে লম্বা ক্যান্ডেল (`persistence.test.js`)।
 - পরিমাপের পরিসংখ্যান (flip rate, persistence, noise, Spearman, logistic skill, ওজনের প্রস্তাব) আর কৃত্রিম exchange দিয়ে পুরো `measure()`।
 - স্কোরবোর্ড (`scoreboard.test.js`): bootstrap সীমা একই seed-এ একই, আর গড়কে ঘিরে থাকে; walk-forward skill আসল তথ্যকে ✅, উল্টো দিকের তথ্যকে ⚠️ আর নয়েজকে ➖ বলে; এলোমেলো বাজারে সরল নিয়ম ২/৩, ৩/৪, ৫/৬ ঠিক; হাতে গোনা উদাহরণে একই-ক্যান্ডেলের হিট-রেট, উল্টো-দিকের গণনা ও tie বাদ; Binance Up/Down ফল; ফরওয়ার্ড skill শুধু আগের ক্যান্ডেলে শেখে (পরে তথ্য উল্টে গেলে ❌); জমাট ওজন = `src/config.js`-এর ওজন; ফরওয়ার্ড অংশ শুরুর আগে, বন্ধ ও ওজন-বদলে পেজ; শুধু দাম পুনরাবৃত্তি করা মিটার সরল নিয়মের চেয়ে ভালো দেখায় না; পেজে টাইমফ্রেমের ক্রম, পুরোনো রিপোর্ট, কোনো undefined/NaN নেই; আর **কোনো workflow ওজন বদলাতে, push করতে বা পুল রিকুয়েস্ট খুলতে পারে না**।
 - M5 Up/Down (`m5.test.js`): Φ, ALL 4 (কোনো টাইমফ্রেমের রিডিং না থাকলে ALL 4 নয়, PiP-এর মতো); হাতে গোনা এজ ও EV; এলোমেলো বাজারে Φ মেলে, "দাম যেদিকে" ও নয়েজের এজ প্রায় শূন্য, ভবিষ্যতের অংশ জানা সংকেত ✅; ডলারের টেবিল Φ-এর সাথে মেলে, দূরত্ব ও কম সময়ে সম্ভাবনা বাড়ে; ফরওয়ার্ড অংশ ভাগ, শুরুর আগে ও বন্ধ; নকল এক্সচেঞ্জে পুরো replay: প্রতি ৩০ সেকেন্ডে সারি, নিজের ক্যান্ডেলের শুরুতে টাইমফ্রেমের রিডিং নেই, সাউন্ড বাজে শুধু চারটি একমত হলে।
-- `sw.js`-এর SHELL-এ `src/`-এর প্রতিটি ফাইল আছে কি না।
+- `sw.js`-এর SHELL-এ `src/`-এর প্রতিটি ফাইল আছে, আর মুছে ফেলা কোনো ফাইল নেই।
 - ছোট কৃত্রিম DOM-এ মিটার আঁকা: কোনো error নেই, ভুল লেখা (undefined/NaN) নেই, ১০টি ঘর, কাঁটার কোণ। (চেহারা যাচাইয়ের জন্য আসল browser লাগে।)
 - মোবাইলের ভাসমান window (`pip.test.js`): replay করা ক্যান্ডেল থেকে Bias, Score, একমত, Close Estimate, বাকি সময়; সতর্কতার ক্রম; ডেটা না থাকলে N/A; banner; **সাউন্ড একবারই বাজে**, কাঁপুনিতে আবার নয়, সত্যিকারের দিক বদলের পর আবার, উল্টো দিকে সাথে সাথে, N/A দিক বদল নয়, Live না হলে নয়; সাউন্ড ট্যাপেই চালু হয়, উঠতি/নামতি সুর; ৯টি আকারে (2.39:1 থেকে 1:2.39) ছবি কিনারা পর্যন্ত ভরা, কোনা-নিরাপদ মার্জিন, প্রতিটি লেখা মার্জিনের ভেতরে এবং কোনো দুটি লেখা একটির ওপর আরেকটি নয়; ফোন অন্য আকার দিলে ছবি সেই আকারে; Android-এর device pixel থেকে CSS px; OPPO A6-এর বর্গাকার window (44 px কোনা, 2×) পুনর্গঠন করে প্রতিটি লেখা গোল কোনার ভেতরে, চার সারি, ডানের লেখা ডান কিনারায় আর বড়।
 
@@ -428,16 +424,16 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
     index.html, styles.css, sw.js, manifest.webmanifest, icon.svg
     src/config.js   TIMEFRAMES: প্রতিটি টাইমফ্রেমের সব মান
     src/data/       REST, WebSocket (একটি), শেয়ার করা feed (marketData), প্রতি টাইমফ্রেমের engine
-                    (timeframeEngine), 1s bar, backfill
+                    (timeframeEngine), 1s bar
     src/session/    প্রতি ক্যান্ডেলের session ও baseline
     src/analyzers/  price, highLow, wick, volume, momentum, volatility, pressure,
                     orderFlow, liquidity, structure, vwap
     src/engine/     consensus, sectionBias, masterBias, probability, strength
-    src/store/      events, history (টাইমফ্রেম অনুযায়ী key), db, bookStore, calibrationCache
+    src/store/      db, bookStore (৮ ঘণ্টা), calibrationCache
     src/ui/         dashboard, cards, briefs, masterMeter, icons, format, floating window,
                     মোবাইলের ভাসমান window: videoPip, pipModel, pipDraw, chime
     tools/          measure-sections.mjs (মাপা), sectionStats.js, scoreboard.js ও scoreboard-summary.mjs
-                    (সাপ্তাহিক স্কোরবোর্ড), measure-m5.mjs ও m5.js (M5 Up/Down স্কোরবোর্ড),
+                    (স্কোরবোর্ড, শুধু হাতে চালালে), measure-m5.mjs ও m5.js (M5 Up/Down স্কোরবোর্ড),
                     apply-weights.mjs (হাতে ওজন বসানো)
     tests/          engine, cards, briefs, sectionBias, consensus, masterBias, sectionStats,
                     scoreboard, masterMeter, persistence, regressions, newSections, timeframes, pip

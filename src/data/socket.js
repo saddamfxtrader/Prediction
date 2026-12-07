@@ -1,23 +1,20 @@
-import { CONFIG, TIMEFRAMES, TIMEFRAME_ORDER } from '../config.js';
+import { CONFIG } from '../config.js';
 
-/** kline intervals of every timeframe (8h, 4h, 1h, 15m). */
-export const KLINE_INTERVALS = TIMEFRAME_ORDER.map((id) => TIMEFRAMES[id].interval);
-
-/** Combined stream path: one aggTrade, one kline per interval, one depth20 — on ONE connection. */
-export function streamPath(symbol = CONFIG.symbol, intervals = KLINE_INTERVALS) {
+/** Combined stream path: one aggTrade and one depth20, on ONE connection. */
+export function streamPath(symbol = CONFIG.symbol) {
   const s = symbol.toLowerCase();
-  return [`${s}@aggTrade`, ...intervals.map((i) => `${s}@kline_${i}`), `${s}@depth20@1000ms`].join('/');
+  return [`${s}@aggTrade`, `${s}@depth20@1000ms`].join('/');
 }
 
 /**
  * Combined-stream WebSocket with exponential-backoff reconnect and host fallback.
  * Every timeframe shares this single connection: the trades and the book are the same
- * for all of them; only the kline stream differs (onMessage gets e.g. 'kline_4h').
+ * for all of them (each timeframe builds its own candle from the trades).
  */
 export class MarketSocket {
-  constructor({ onMessage, onOpen, onClose, intervals = KLINE_INTERVALS }) {
+  constructor({ onMessage, onOpen, onClose }) {
     Object.assign(this, { onMessage, onOpen, onClose });
-    this.path = streamPath(CONFIG.symbol, intervals);
+    this.path = streamPath(CONFIG.symbol);
     this.attempt = 0;
     this.lastMessageAt = 0;
     this.ws = null;

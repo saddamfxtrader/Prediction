@@ -3,8 +3,7 @@ import { SecondBarBuilder } from './barBuilder.js';
 import { CandleSession, replay } from '../session/candleSession.js';
 import { buildContext, tolerances } from '../session/context.js';
 import * as calCache from '../store/calibrationCache.js';
-import { backfillHours, missingCandles, samplesBefore } from './backfill.js';
-import { buildSamples, backtest } from '../engine/probability.js';
+import { buildSamples, backtest, samplesBefore } from '../engine/probability.js';
 import { candleStart, secondStart } from '../core/utils.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -13,20 +12,19 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  * Keeps one correct CandleSession of ONE timeframe alive (H8, H4, H1 or M15).
  * The shared feed (MarketDataManager) owns the single WebSocket, the clock, the book
  * cache and the trade de-duplication; it hands every trade and book to each engine.
- *  sync()  = rebuild the running candle from exchange 1s klines and the 24-hour
+ *  sync()  = rebuild the running candle from exchange 1s klines and the 8-hour
  *            book cache, then continue from the buffered live trades (used at start,
  *            after gaps/reconnects and at every new candle).
- * Each engine also keeps its own calibration (Close Estimate), its own history store
- * and backfills its own last finished candles.
+ * Each engine also keeps its own calibration (Close Estimate). Finished candles are
+ * not kept: a new candle starts a new session and the old one is dropped.
  *
  * The Dashboard reads it like the old single manager: status, session, price, now(),
- * isStale(), backfill, calibration.
+ * isStale(), calibration.
  */
 export class TimeframeEngine {
-  constructor(feed, tf, history) {
+  constructor(feed, tf) {
     this.feed = feed;
     this.tf = tf;
-    this.history = history;
     this.session = null;
     this.builder = new SecondBarBuilder((bar) => this.session?.addBar(bar));
     this.synced = false;
@@ -36,9 +34,6 @@ export class TimeframeEngine {
     this.backtest = null;
     this.calibration = 'loading';
     this.syncing = false;
-    this.officialClose = null;
-    this.backfill = { state: 'idle', saved: 0 };
-    this.calibrationReady = new Promise((r) => { this.markCalibrated = r; });
   }
 
   /** Feed status with this timeframe's own sync state. */
@@ -79,13 +74,6 @@ export class TimeframeEngine {
   /** A live depth20 book (parsed), received at time t. */
   book(depth, t) { if (!this.syncing) this.session?.addBook(depth, t); }
 
-  /** kline_<interval> message for this timeframe. */
-  kline(k) {
-    if (this.session && k.t === this.session.openTime && k.x) {
-      this.officialClose = { t: k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c };
-    }
-  }
-
   /** Context bars for a candle opening at openTime. */
   async #contextBars(openTime) {
     const { tf } = this;
@@ -107,12 +95,9 @@ export class TimeframeEngine {
     this.synced = false;
     this.onChange();
     try {
-      const previous = this.session;
-      if (previous && previous.openTime < this.start(this.now())) await this.#finish(previous);
-
       const now = this.now();
       const openTime = this.start(now);
-      // Let the live buffer overlap the REST backfill so no second is lost.
+      // Let the live buffer overlap the REST download so no second is lost.
       await sleep(3000);
       const bars = await this.#contextBars(openTime);
       const context = buildContext({ openTime, ...bars }, tf);
@@ -136,7 +121,6 @@ export class TimeframeEngine {
       // every book this page or an earlier one saw in this candle, in time order
       replay(session, seconds, await this.feed.books.between(openTime, openTime + tf.ms));
       this.session = session;
-      this.officialClose = null;
 
       this.builder.reset(covered, last ? last.c : open);
       this.buffer = [];
@@ -144,7 +128,6 @@ export class TimeframeEngine {
       this.feed.price ??= session.current;
       this.synced = true;
       this.error = null;
-      if (this.backfill.state === 'idle') this.#backfill(openTime);
     } catch (e) {
       this.error = e.message;
       clearTimeout(this.retryTimer);
@@ -165,53 +148,10 @@ export class TimeframeEngine {
     };
   }
 
-  /** The last finished candles before the first live one, rebuilt in the background (one timeframe at a time). */
-  async #backfill(firstOpen) {
-    this.backfill.state = 'running';
-    await Promise.race([this.calibrationReady, sleep(60_000)]);
-    const api = {
-      klines: rest.klines,
-      klineRange: async (...a) => { await sleep(150); return rest.klineRange(...a); }, // stay gentle
-    };
-    try {
-      this.backfill.saved += await this.feed.serial(() => backfillHours(missingCandles(this.history, firstOpen, this.tf.backfill, this.tf), {
-        api, history: this.history, books: this.feed.books, getSamples: () => this.samples, tf: this.tf,
-        resolve: (bars, open, tol) => this.feed.resolve(bars, open, tol, 10),
-        pause: async () => { this.onChange(); await sleep(250); },
-      }));
-      this.backfill.state = 'done';
-    } catch {
-      this.backfill.state = 'waiting'; // e.g. rate limited: try again in 5 minutes
-      setTimeout(() => { if (this.backfill.state === 'waiting') this.#backfill(firstOpen); }, 300_000);
-    }
-    this.onChange();
-  }
-
-  /** Save the finished candle; refill missing seconds and use official OHLC. */
-  async #finish(session) {
-    if (this.finished === session.openTime) return;
-    await sleep(Math.max(0, session.closeTime + 2500 - this.now()));
-    let official = this.officialClose?.t === session.openTime ? this.officialClose : null;
-    try {
-      const from = session.lastBarT + 1000;
-      if (from <= session.closeTime) {
-        const rest1s = await rest.klineRange('1s', 1000, from, session.closeTime + 1);
-        for (const bar of rest1s) session.addBar(bar);
-      }
-      if (!official) {
-        const row = (await rest.klines(this.tf.interval, { startTime: session.openTime, limit: 1 }))[0];
-        if (row?.t === session.openTime) official = row;
-      }
-    } catch { /* saved below with whatever is available, flagged by coverage */ }
-    this.history.save(session.finalize(official));
-    this.finished = session.openTime;
-  }
-
   #useCalibration(rows) {
     this.samples = buildSamples(calCache.unpackBars(rows), undefined, this.tf);
     this.backtest = backtest(this.samples, this.tf);
     this.calibration = 'ready';
-    this.history.repairProbabilities(this.samples);
   }
 
   /** Cached calibration bars, used at once (they lack at most the last 24 h). */
@@ -238,7 +178,6 @@ export class TimeframeEngine {
       if (this.calibration !== 'ready') this.calibration = 'failed';
       setTimeout(() => this.feed.serial(() => this.loadCalibration()), 60_000);
     }
-    this.markCalibrated();
     this.onChange();
   }
 

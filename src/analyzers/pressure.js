@@ -5,31 +5,25 @@ import { safeDiv } from '../core/utils.js';
  * versus the PREVIOUS candle's high and low (same timeframe).
  */
 export class PressureAnalyzer {
-  constructor(prevHigh, prevLow, tol, label = 'H1') {
+  constructor(prevHigh, prevLow, tol) {
     this.tol = tol;
-    this.label = label;
     const level = (price, dir) => ({ price, dir, outside: false, attempts: 0, failed: 0 });
     this.up = prevHigh != null ? level(prevHigh, 1) : null;
     this.down = prevLow != null ? level(prevLow, -1) : null;
     this.started = false;
   }
 
-  update(bar, emit) {
+  update(bar) {
     for (const L of [this.up, this.down]) {
       if (!L) continue;
       const beyond = (bar.c - L.price) * L.dir;
       if (!this.started) { L.outside = beyond > 0; continue; } // opening already outside is not an attempt
-      const name = L.dir > 0 ? 'BREAKOUT' : 'BREAKDOWN';
       if (!L.outside && beyond > this.tol) {
         L.outside = true;
         L.attempts++;
-        emit(name, bar, L.dir, `prev ${this.label} ${L.dir > 0 ? 'high' : 'low'} $${L.price.toFixed(0)}`);
       } else if (L.outside && beyond < -this.tol) {
         L.outside = false;
-        if (L.attempts > 0) {
-          L.failed++;
-          emit(`${name}_FAILED`, bar, -L.dir, `back inside #${L.failed}`);
-        }
+        if (L.attempts > 0) L.failed++;
       }
     }
     this.started = true;

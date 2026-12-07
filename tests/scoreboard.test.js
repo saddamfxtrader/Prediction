@@ -217,4 +217,7 @@ test('every workflow only reports: none can change the weights, push or open a p
   assert.match(sb, /tools\/measure-m5\.mjs/);
   assert.match(sb, /tools\/scoreboard-summary\.mjs/);
   assert.match(sb, /GITHUB_STEP_SUMMARY/);
+  // the backtest runs only when started by hand: no weekly schedule
+  assert.doesNotMatch(sb, /schedule:|cron:/);
+  assert.match(sb, /workflow_dispatch:/);
 });

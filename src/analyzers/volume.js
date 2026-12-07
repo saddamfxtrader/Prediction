@@ -19,7 +19,7 @@ export class VolumeAnalyzer {
     this.flow = []; // per second [volume, buyVolume]
   }
 
-  update(bar, emit) {
+  update(bar) {
     this.total += bar.v; this.buy += bar.bv; this.trades += bar.n;
     this.flow.push([bar.v, bar.bv]);
     const i = Math.min(this.minutes.length - 1, Math.max(0, Math.floor((bar.t - this.openTime) / 60_000)));
@@ -34,8 +34,6 @@ export class VolumeAnalyzer {
     if (this.base && i !== this.spikeMinute && m.v >= 3 * this.base) {
       this.spikeMinute = i;
       this.spikes++;
-      const side = m.bv * 2 >= m.v ? 1 : -1;
-      emit('VOLUME_SPIKE', bar, side, `${(m.v / this.base).toFixed(1)}× median minute`);
     }
   }
 
