@@ -6,9 +6,13 @@
  * with two minutes left, "Up" costs about 93¢, so being right 93% of the time only breaks
  * even. The question is therefore never "how often is it right" but:
  *   does a signal win MORE often than the price it would have cost?
- * The price is modelled by the FAIR probability: P(Up) from where the price is against the
- * open (z, in sigmas of the time left) alone, fitted only on earlier candles. A market that
- * prices shares from the same information charges about this much (plus its spread).
+ * The price is modelled by the FAIR probability: how often the 5-minute candle closed Up in
+ * the past when the price stood where it stands now against the open (z, in sigmas of the
+ * time left), fitted only on earlier candles: the random-walk Φ(z) corrected by history
+ * (fitCalibrated). BTC's moves have fat tails, so Φ is too low for a moderate lead and too
+ * high for a big one (calibration below); a plain logistic curve on z misfits the same way,
+ * which once gave "buy the side the price is on" a false edge of 2–4¢. A market that prices
+ * shares from the same information charges about this much (plus its spread).
  *   edge   = win rate − average fair price paid (in cents per 1-dollar share); > 0 means the
  *            signal knew something the price did not
  *   ev     = average return of 1 USDT bought at the fair price + SPREAD (after the spread)
@@ -30,7 +34,6 @@ const MIN_TRAIN = 50, MIN_TRADES = 30;
 
 const finite = (x) => x != null && Number.isFinite(x);
 const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-const logistic = (w, z) => 1 / (1 + Math.exp(-(w[0] + w[1] * z)));
 
 /** Standard normal CDF (Abramowitz & Stegun 26.2.17, error < 1e-7). */
 export function phi(z) {
@@ -55,7 +58,49 @@ export const SIGNALS = [
 ];
 
 const usable = (r) => finite(r.z) && (r.y === 0 || r.y === 1);
-const fitZ = (rows) => (rows.length >= MIN_TRAIN ? fitLogistic(rows.map((r) => [r.z]), rows.map((r) => r.y)) : null);
+
+const L_MAX = 9; // logit of Φ(3.7): beyond it the 30-second rows say nothing more
+/** logit(Φ(z)), kept within ±L_MAX. */
+export function logitPhi(z) {
+  const u = Math.min(1 - 1e-12, Math.max(1e-12, phi(z)));
+  return Math.max(-L_MAX, Math.min(L_MAX, Math.log(u / (1 - u))));
+}
+
+/**
+ * The random walk Φ(z), corrected by history: logit P(Up) = a + b · L / (1 + |L|/K) with
+ * L = logit Φ(z), fitted on the rows (K from a short list, by likelihood). A random walk
+ * gives a = 0, b = 1, K = ∞. BTC gives b > 1 and a finite K: a moderate lead holds more
+ * often than Φ says, a big lead less often (fat tails; calibration table). The curve always
+ * rises with z and levels off gently, whatever the sample.
+ * Returns predict(z) → probability, or null for too few rows.
+ */
+export const K_GRID = [Infinity, 24, 12, 8, 6, 4, 3, 2];
+export function fitCalibrated(rows) {
+  const use = rows.filter((r) => finite(r.z) && (r.y === 0 || r.y === 1));
+  if (use.length < MIN_TRAIN) return null;
+  const Ls = use.map((r) => logitPhi(r.z)), ys = use.map((r) => r.y);
+  let best = null;
+  for (const K of K_GRID) {
+    const x = Ls.map((L) => [L / (1 + Math.abs(L) / K)]);
+    const w = fitLogistic(x, ys);
+    if (!w || !(w[1] > 0)) continue;
+    let ll = 0;
+    for (let i = 0; i < x.length; i++) {
+      const p = 1 / (1 + Math.exp(-(w[0] + w[1] * x[i][0])));
+      ll += ys[i] ? Math.log(Math.max(p, 1e-12)) : Math.log(Math.max(1 - p, 1e-12));
+    }
+    if (!best || ll > best.ll) best = { K, w, ll };
+  }
+  if (!best) return null;
+  const { K, w } = best;
+  const predict = (z) => {
+    if (!finite(z)) return null;
+    const L = logitPhi(z);
+    return 1 / (1 + Math.exp(-(w[0] + (w[1] * L) / (1 + Math.abs(L) / K))));
+  };
+  predict.params = { a: w[0], b: w[1], K };
+  return predict;
+}
 
 /**
  * Adds the fair P(Up) to every row, separately for each entry moment (offset):
@@ -76,14 +121,14 @@ export function withFair(rows, { folds = 5, forwardFrom = null } = {}) {
     const fair = new Array(list.length).fill(null);
     const size = Math.floor(list.length / folds);
     for (let f = 1; f < folds && size >= MIN_TRAIN; f++) {
-      const w = fitZ(list.slice(0, f * size));
+      const fit = fitCalibrated(list.slice(0, f * size));
       const to = f === folds - 1 ? list.length : (f + 1) * size;
-      if (w) for (let i = f * size; i < to; i++) fair[i] = logistic(w, list[i].z);
+      if (fit) for (let i = f * size; i < to; i++) fair[i] = fit(list[i].z);
     }
     const on = finite(forwardFrom);
-    const w = on ? fitZ(list.filter((r) => r.t < forwardFrom)) : null;
+    const fit = on ? fitCalibrated(list.filter((r) => r.t < forwardFrom)) : null;
     list.forEach((r, i) => out.push({
-      ...r, fair: fair[i], fairF: w && r.t >= forwardFrom ? logistic(w, r.z) : null,
+      ...r, fair: fair[i], fairF: fit && r.t >= forwardFrom ? fit(r.z) : null,
     }));
   }
   return out.sort((a, b) => a.t - b.t || a.off - b.off);
@@ -155,7 +200,7 @@ export function niceDollars(x) {
 
 /**
  * The fair-price table in dollars: with `sigmaUsd` (typical 1-minute move in $, recent),
- * P(Up) when the price is +$d above the open with T left, from the logistic fit on z of
+ * P(Up) when the price is +$d above the open with T left, from the corrected-Φ fit on z of
  * every row at that entry moment, and the smallest One-Tap "Win" for 1 USDT worth buying (1/P).
  * The fit is made symmetric (every row also mirrored: −z, Down), so the same table reads for
  * Down when the price is below the open.
@@ -165,13 +210,13 @@ export function dollarTable(rows, sigmaUsd) {
   const dollars = [...new Set([0.25, 0.5, 1, 1.5, 2, 3].map((k) => niceDollars(k * sigmaUsd)))];
   const lines = OFFSETS.filter((off) => off > 0).map((off) => {
     const at = rows.filter((r) => usable(r) && r.off === off);
-    const w = fitZ([...at, ...at.map((r) => ({ z: -r.z, y: 1 - r.y }))]);
+    const fit = fitCalibrated([...at, ...at.map((r) => ({ z: -r.z, y: 1 - r.y }))]);
     const left = (M5_MS / 1000 - off) / 60;
     return {
       off, left,
       cells: dollars.map((d) => {
-        if (!w) return null;
-        const p = logistic(w, d / (sigmaUsd * Math.sqrt(left)));
+        if (!fit) return null;
+        const p = fit(d / (sigmaUsd * Math.sqrt(left)));
         return { p, win: 1 / p };
       }),
     };
@@ -221,6 +266,31 @@ function cell(c) {
   return `${MARK[c.verdict]} ${cents(c.edge)} (${c.n})`;
 }
 
+/**
+ * The plain-language findings: every proven cell (✅ or ❌) of the PiP's signals, strongest
+ * first (the "price" row is only the reference and is left out). At most `max` lines.
+ */
+export function findings(signals, max = 6) {
+  const all = [];
+  for (const s of signals ?? []) {
+    if (s.id === 'price') continue;
+    for (const [k, c] of Object.entries(s.cells)) if (c?.verdict === 'helps' || c?.verdict === 'hurts') all.push({ s, k, c });
+  }
+  all.sort((a, b) => Math.abs(b.c.edge) - Math.abs(a.c.edge));
+  return all.slice(0, max).map(({ s, k, c }) => {
+    const when = k === 'any' ? 'যেকোনো মিনিটে' : `ক্যান্ডেলের ${clock(Number(k))}-এ (বাকি ${clock(M5_MS / 1000 - Number(k))})`;
+    const head = `**${s.label}, ${when} সেই দিকে কিনলে:** জিতেছে ${pct(c.win)}, দাম পড়ত গড়ে ${(c.pay * 100).toFixed(1)}¢, এজ ${cents(c.edge)} [${cents(c.lo)}, ${cents(c.hi)}]`;
+    return c.verdict === 'helps'
+      ? `- ✅ ${head}। স্প্রেড (০.৫–২.৫¢) বাদে যা থাকে, সেটাই আসল সুবিধা।`
+      : `- ❌ ${head}। মানে **উল্টো দিকে** কিনলে স্প্রেডের আগে প্রায় ${cents(-c.edge)} এজ হতো।`;
+  });
+}
+
+function findingsMarkdown(signals, title) {
+  const lines = findings(signals);
+  return [title, '', ...(lines.length ? lines : ['- কোনো সংকেতই ন্যায্য দামের চেয়ে প্রমাণিতভাবে ভালো বা খারাপ নয়: PiP দেখে কেনা আর দাম দেখে কেনা একই।']), ''].join('\n');
+}
+
 function signalMarkdown(signals, title) {
   const out = [title, '', `| সংকেত | ${OFFSETS.map((o) => clock(o)).join(' | ')} |`, `|---|${OFFSETS.map(() => '---|').join('')}`];
   for (const s of signals) {
@@ -249,12 +319,13 @@ export function m5Markdown(r) {
     'প্রশ্ন একটাই: **PiP যা দেখায়, তা দেখে Binance-এর দামে কিনলে কি লাভ হতো?**',
     '',
     '- **কীভাবে মাপা:** H8, H4, H1, M15 চারটি ড্যাশবোর্ড পেজের নিজের কোড দিয়েই অতীতের প্রতিটি সেকেন্ডে আবার চালানো হয়েছে। প্রতি ৩০ সেকেন্ডে PiP যা দেখাত (প্রতিটির দিক, ALL 4, সাউন্ড) আর সেই মুহূর্তের ৫ মিনিটের ক্যান্ডেল রেকর্ড করা হয়েছে। (Order book-এর ইতিহাস নেই, তাই Liquidity সেকশন বাদে।)',
-    '- **ন্যায্য দাম:** দাম Open থেকে কত দূরে আর কত সময় বাকি, শুধু এ থেকে Up-এর সম্ভাবনা। Binance-এর share-এর দাম মোটামুটি এভাবেই চলে (যেমন ২:০১ বাকি, Open থেকে +$79 উপরে: Up 93%)। মডেল শেখে শুধু আগের ক্যান্ডেল থেকে।',
+    '- **ন্যায্য দাম:** অতীতে দাম যখন Open থেকে একই দূরত্বে ছিল (বাকি সময়ের অস্থিরতার এককে), তখন কত বার Up হয়েছে। Binance-এর share-এর দাম মোটামুটি এভাবেই চলে (যেমন ২:০১ বাকি, Open থেকে +$79 উপরে: Up 93%)। মডেল শেখে শুধু আগের ক্যান্ডেল থেকে। এলোমেলো বাজারের সূত্র (Φ) সরাসরি নেওয়া হয় না, কারণ BTC-তে সেটা মেলে না (অংশ ২): মাঝারি এগিয়ে থাকা বেশি টেকে, অনেক এগিয়ে থাকা কম। তাই Φ-কে ইতিহাস দিয়ে ঠিক করা হয়।',
     '- **এজ (¢)** = জেতার হার − যে দামে কেনা হতো। **ধনাত্মক হলেই কেবল লাভ সম্ভব**, তাও Binance-এর স্প্রেড (screenshot অনুযায়ী প্রায় ০.৫–২.৫¢) বাদ দেওয়ার পরে। জেতার হার বেশি দেখালেই ভালো নয়: দাম যেদিকে, সেদিকে কিনলে প্রায়ই জেতা যায়, কিন্তু দামও ততটাই বেশি।',
-    '- **রায়:** ✅ 95% সীমা পুরোটাই শূন্যের উপরে (ন্যায্য দামের চেয়ে বেশি জিতেছে) · ❌ পুরোটাই নিচে · ➖ ভাগ্য থেকে আলাদা করা যায় না। বন্ধনীতে ট্রেডের সংখ্যা। অনেক ঘর একসাথে মাপা হয়, তাই একটি ✅ একা প্রমাণ নয়: **ভরসা শুধু ফরওয়ার্ড টেস্টের ✅-এ** (নিচে)।',
+    '- **রায়:** ✅ 95% সীমা পুরোটাই শূন্যের উপরে (ন্যায্য দামের চেয়ে বেশি জিতেছে) · ❌ পুরোটাই নিচে (সেই দিকে কেনায় ক্ষতি; উল্টো দিকে কিনলে স্প্রেডের আগে ততটুকু লাভ) · ➖ ভাগ্য থেকে আলাদা করা যায় না। বন্ধনীতে ট্রেডের সংখ্যা। অনেক ঘর একসাথে মাপা হয়, তাই একটি ✅ একা প্রমাণ নয়: **ভরসা শুধু ফরওয়ার্ড টেস্টের ✅-এ** (নিচে)।',
     '',
   );
 
+  out.push(findingsMarkdown(r.signals, '## সংক্ষেপে: PiP দেখে কেনার প্রমাণিত ফল (পুরো সময়)'));
   const d = r.dollars;
   if (d) {
     out.push('## ১. ন্যায্য দামের টেবিল (এখনই ব্যবহার করা যায়)', '');
@@ -280,6 +351,7 @@ export function m5Markdown(r) {
   else if (!f.candles) out.push(`শুরু হবে ${day(f.from)} থেকে; এখনো কোনো নতুন ক্যান্ডেল নেই।`, '');
   else {
     out.push(`${f.candles}টি নতুন ক্যান্ডেল। ন্যায্য দামের মডেল শিখেছে শুধু ${day(f.from)}-এর আগের ক্যান্ডেল থেকে। প্রতিটি ঘরে অন্তত ৩০টি ট্রেড লাগে।`, '');
+    out.push(findingsMarkdown(f.signals, '### সংক্ষেপে: নতুন ক্যান্ডেলে প্রমাণিত ফল'));
     out.push(signalMarkdown(f.signals, '### PiP দেখে কিনলে: এজ (¢), শুধু নতুন ক্যান্ডেলে'));
   }
   return out.join('\n');

@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { seeded } from '../tools/sectionStats.js';
+import { seeded, fitLogistic } from '../tools/sectionStats.js';
 import {
   phi, sideCode, allOf, withFair, edgeOf, tradesOf, signalTable, calibration, dollarTable, niceDollars,
-  m5Report, m5Markdown, SIGNALS, OFFSETS, M5_MS,
+  m5Report, m5Markdown, fitCalibrated, logitPhi, findings, SIGNALS, OFFSETS, M5_MS,
 } from '../tools/m5.js';
 import { measureM5, sigmaOf } from '../tools/measure-m5.mjs';
 import { TIMEFRAMES } from '../src/config.js';
@@ -95,6 +95,81 @@ test('random walk: Φ is calibrated, the price side and noise have no edge, real
   assert.ok(late.win > 0.85 && Math.abs(late.win - late.pay) < 0.03);
   assert.deepEqual(table.map((s) => s.id), SIGNALS.map((s) => s.id));
   assert.deepEqual(Object.keys(row('chime')), ['any']);
+});
+
+/**
+ * Rows shaped like real BTC (run of 6 Dec 2026): logit P(Up) = 1.24 L − 0.0847 L·|L|, L = logit Φ(z).
+ * A moderate lead holds more often than Φ says, a big lead less often (fat tails).
+ */
+const btcTruth = (z) => { const L = logitPhi(z); return 1 / (1 + Math.exp(-(1.24 * L - 0.0847 * L * Math.abs(L)))); };
+function btcShaped(n, seed) {
+  const rnd = seeded(seed);
+  const rows = [];
+  for (let c = 0; c < n; c++) {
+    for (const off of OFFSETS.slice(1)) {
+      const z = randn(rnd) * Math.sqrt(off / (300 - off));
+      rows.push({ t: c * M5_MS + off * 1000, m5: c * M5_MS, off, z, y: rnd() < btcTruth(z) ? 1 : 0, sides: [null, null, null, null], chime: null });
+    }
+  }
+  return rows;
+}
+
+test('fat tails like BTC: the fair price follows the real curve, so "buy the side the price is on" shows no edge', () => {
+  const rows = btcShaped(6000, 3);
+  // the calibration table shows the shape: a 60–70% lead wins more, a 98%+ lead wins less
+  const bins = calibration(rows);
+  assert.ok(bins[1].was > bins[1].said + 0.02);
+  assert.ok(bins.at(-1).was < bins.at(-1).said);
+  const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  // on the leading side: + = the fair price is dearer than the truth, − = cheaper (a false edge
+  // for "buy the side the price is on"); and the typical miss, over the moments that happen
+  const lead = (at, f) => mean(at.filter((r) => r.z !== 0).map((r) => (r.z > 0 ? f(r.z) - btcTruth(r.z) : btcTruth(r.z) - f(r.z))));
+  const miss = (at, f) => mean(at.map((r) => Math.abs(f(r.z) - btcTruth(r.z))));
+  for (const off of OFFSETS.slice(1)) {
+    const at = rows.filter((r) => r.off === off);
+    const fit = fitCalibrated(at);
+    assert.ok(Math.abs(lead(at, fit)) < 0.012 && miss(at, fit) < 0.015, `${off}s: ${lead(at, fit)} ${miss(at, fit)}`);
+    for (let z = -5; z < 5; z += 0.1) assert.ok(fit(z + 0.1) >= fit(z) && (Math.abs(z) > 3 || fit(z + 0.1) > fit(z))); // never falls
+  }
+  // a plain logistic on z (the first version) prices the leading side too cheap late in the
+  // candle: "buy the side the price is on" then looks like a ✅ it is not
+  const late = rows.filter((r) => r.off === 270);
+  const w = fitLogistic(late.map((r) => [r.z]), late.map((r) => r.y));
+  const plain = (z) => 1 / (1 + Math.exp(-(w[0] + w[1] * z)));
+  assert.ok(lead(late, plain) < -0.01 && miss(late, plain) > 2 * miss(late, fitCalibrated(late)));
+  const price = signalTable(withFair(rows)).find((s) => s.id === 'price').cells;
+  for (const off of OFFSETS.slice(1)) {
+    assert.ok(Math.abs(price[off].edge) < 0.02, `price at ${off}s: ${price[off].edge}`);
+    assert.notEqual(price[off].verdict, 'helps');
+  }
+  assert.equal(fitCalibrated(rows.slice(0, 10)), null); // too few rows to fit
+  // a random walk gets Φ back (K = ∞, b ≈ 1)
+  const rw = walk(3000, 5).filter((r) => r.off === 150);
+  const f = fitCalibrated(rw);
+  for (const z of [-2, -1, 0.5, 1.5]) assert.ok(Math.abs(f(z) - phi(z)) < 0.03, `rw z=${z}: ${f(z)} vs ${phi(z)}`);
+});
+
+test('findings: proven cells only, strongest first, ❌ explained as the other side', () => {
+  const c = (verdict, edge, n = 300) => ({ n, win: 0.5 + edge, pay: 0.5, edge, lo: edge - 0.01, hi: edge + 0.01, ev: 0, verdict });
+  const signals = [
+    { id: 'price', label: 'দাম যেদিকে', cells: { 0: c('helps', 0.2) } }, // the reference row never counts
+    { id: 'all4', label: 'ALL 4 একমত', cells: { 0: c('hurts', -0.058), 60: c('unproven', 0.01), 120: { n: 5 } } },
+    { id: 'chime', label: 'সাউন্ড বাজার মুহূর্তে', cells: { any: c('hurts', -0.012) } },
+    { id: 'H8', label: 'H8 মিটার', cells: { 240: c('helps', 0.021) } },
+  ];
+  const lines = findings(signals);
+  assert.equal(lines.length, 3);
+  assert.match(lines[2], /^- ❌ \*\*সাউন্ড বাজার মুহূর্তে, যেকোনো মিনিটে সেই দিকে কিনলে:\*\*/);
+  assert.match(lines[0], /^- ❌ \*\*ALL 4 একমত, ক্যান্ডেলের 0:00-এ \(বাকি 5:00\)/);
+  assert.match(lines[0], /উল্টো দিকে\*\* কিনলে স্প্রেডের আগে প্রায় \+5\.8¢/);
+  assert.match(lines[1], /^- ✅ \*\*H8 মিটার, ক্যান্ডেলের 4:00-এ \(বাকি 1:00\)/);
+  assert.match(lines[1], /এজ \+2\.1¢ \[\+1\.1¢, \+3\.1¢\]/);
+  assert.equal(findings(signals, 1).length, 1);
+  assert.deepEqual(findings([]), []);
+  // with nothing proven the page says so in one line
+  const rows = walk(300, 11);
+  const md = m5Markdown(m5Report(rows, { days: 1, candles: 300, ties: 0, sigmaUsd: 56, period: { from: new Date(0).toISOString(), to: new Date(300 * M5_MS).toISOString() } }, { forwardFrom: null }));
+  assert.match(md, /## সংক্ষেপে[^\n]*\n\n- কোনো সংকেতই ন্যায্য দামের চেয়ে প্রমাণিতভাবে ভালো বা খারাপ নয়/);
 });
 
 test('fair-price table in dollars: random walk gives Φ, the same for Up and Down', () => {
