@@ -40,6 +40,17 @@ export class MarketSocket {
     ws.onerror = () => ws.close();
   }
 
+  /**
+   * Back in the foreground or online again: a closed or silent connection is renewed
+   * at once, without the backoff wait (a phone stops the page's network in the background).
+   */
+  wake() {
+    if (this.ws && Date.now() - this.lastMessageAt < 3000) return;
+    if (this.ws) this.#dropped(this.ws);
+    this.attempt = 0;
+    this.connect();
+  }
+
   /** Force a reconnect when the socket is open but silent. */
   checkAlive() {
     if (this.ws && Date.now() - this.lastMessageAt > 15_000) this.#dropped(this.ws);

@@ -3,6 +3,7 @@ import * as rest from './rest.js';
 import { MarketSocket } from './socket.js';
 import { openCache } from '../store/db.js';
 import { BookStore } from '../store/bookStore.js';
+import { SecondStore, SECOND_RETAIN_MS } from '../store/secondStore.js';
 import { resolveOrder } from './tradeOrder.js';
 import { parseDepth } from '../analyzers/liquidity.js';
 import { TimeframeEngine } from './timeframeEngine.js';
@@ -12,16 +13,21 @@ import { TimeframeEngine } from './timeframeEngine.js';
  * It owns what is the same for all of them, exactly once:
  *  - ONE combined WebSocket: aggTrade + depth20 (not four connections),
  *  - the server clock offset, trade de-duplication and gap detection,
- *  - the 8-hour book cache (IndexedDB) and the high/low order cache,
+ *  - the 8-hour book cache and 1-second bar cache (IndexedDB) and the high/low order cache,
  *  - a queue that runs the heavy background downloads (calibration) one at a time.
  * Each timeframe has its own TimeframeEngine (session, sync, calibration);
  * `engines[id]` is what a Dashboard reads.
  *
- * timeframes: the ids to run (default all four, H8 → M15).
+ * Coming back to the app: the socket reconnects at once, and the running candles are
+ * rebuilt from the kept seconds, so only the seconds the page missed are downloaded
+ * (a reload too: the seconds and books of every page of the last 8 hours are kept).
+ *
+ * timeframes: the ids to run (default all four, H8 → M15). exchange: the REST module (tests).
  */
 export class MarketDataManager {
-  constructor({ timeframes = TIMEFRAME_ORDER, onChange }) {
+  constructor({ timeframes = TIMEFRAME_ORDER, onChange, exchange = rest }) {
     this.onChange = onChange;
+    this.rest = exchange;
     this.status = { connection: 'connecting', latency: null, lastTradeAt: 0, error: null, gaps: 0 };
     this.offset = 0;
     this.price = null;
@@ -29,6 +35,8 @@ export class MarketDataManager {
     this.depth = null;
     this.db = openCache();
     this.books = new BookStore(this.db);
+    this.seconds = new SecondStore(this.db, (from, to) => this.rest.klineRange('1s', 1000, from, to));
+    this.ready = Promise.resolve(); // start(): server clock and kept seconds loaded
     this.orderCache = new Map(); // second -> high first? (checked with aggTrades)
     this.queue = Promise.resolve();
     const ids = TIMEFRAME_ORDER.filter((id) => timeframes.includes(id));
@@ -37,10 +45,12 @@ export class MarketDataManager {
       onOpen: () => {
         this.status.connection = 'live';
         this.lastAggId = null;
+        this.seconds.broken();
         for (const e of this.list()) e.reset();
       },
       onClose: () => {
         this.status.connection = 'offline';
+        this.seconds.broken();
         for (const e of this.list()) e.dropped();
         this.onChange();
       },
@@ -59,30 +69,37 @@ export class MarketDataManager {
   }
 
   async start() {
-    await this.#syncClock();
-    // cached bars: Close Estimate without waiting
-    await Promise.all(this.list().map((e) => e.warmCalibration().catch(() => {})));
+    // the socket first: the engines sync as soon as the clock and the kept seconds are in
+    this.ready = Promise.all([this.#syncClock(), this.seconds.load(Date.now() - SECOND_RETAIN_MS)]);
     this.socket.connect();
+    // cached bars: Close Estimate without waiting; then the new bars,
     // the default timeframe (H1) first, so its Close Estimate is ready as soon as before
+    const warm = Promise.all(this.list().map((e) => e.warmCalibration().catch(() => {})));
     const first = [...this.list()].sort((x, y) => (y.tf.id === DEFAULT_TIMEFRAME) - (x.tf.id === DEFAULT_TIMEFRAME));
-    for (const e of first) this.serial(() => e.loadCalibration());
-    this.books.prune(this.now());
+    warm.then(() => { for (const e of first) this.serial(() => e.loadCalibration()); });
+    await this.ready;
+    const prune = () => { this.books.prune(this.now()); this.seconds.prune(this.now()); };
+    const save = () => { this.books.flush(); this.seconds.flush(); };
+    const wake = () => { this.socket.wake(); this.#tick(); };
+    prune();
     setInterval(() => this.#tick(), 1000);
-    setInterval(() => this.books.flush(), 5000);
-    setInterval(() => this.books.prune(this.now()), 3_600_000);
-    globalThis.addEventListener?.('pagehide', () => this.books.flush());
+    setInterval(save, 5000);
+    setInterval(prune, 3_600_000);
     setInterval(() => { for (const e of this.list()) this.serial(() => e.loadCalibration()); }, 6 * 3_600_000);
     setInterval(() => this.#syncClock(), 600_000);
+    globalThis.addEventListener?.('pagehide', save);
+    globalThis.addEventListener?.('pageshow', wake);
+    globalThis.addEventListener?.('online', wake);
     globalThis.document?.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') this.#tick();
-      else this.books.flush();
+      if (document.visibilityState === 'visible') wake();
+      else save();
     });
   }
 
   async #syncClock() {
     try {
       const t0 = Date.now();
-      const server = await rest.serverTime();
+      const server = await this.rest.serverTime();
       this.offset = server - (t0 + Date.now()) / 2;
     } catch { /* keep the previous offset */ }
   }
@@ -91,14 +108,15 @@ export class MarketDataManager {
     if (stream === 'aggTrade') {
       if (this.lastAggId != null) {
         if (d.a <= this.lastAggId) return; // duplicate
-        if (d.a > this.lastAggId + 1) {
+        if (d.a > this.lastAggId + 1) { // trades were missed: rebuild from the exchange
           this.status.gaps++;
-          this.lastAggId = d.a;
-          for (const e of this.list()) { e.synced = false; e.sync(); }
+          this.seconds.broken();
+          for (const e of this.list()) e.reset();
         }
       }
       this.lastAggId = d.a;
       const trade = { price: +d.p, qty: +d.q, time: d.T, buyerIsMaker: d.m, count: d.l - d.f + 1 };
+      this.seconds.trade(trade);
       this.price = trade.price;
       this.status.lastTradeAt = Date.now();
       this.status.latency = Math.max(0, Math.round(this.now() - d.E));
@@ -113,11 +131,14 @@ export class MarketDataManager {
   }
 
   /** High/low order of the seconds where it matters (see tradeOrder.js); cache shared by all timeframes. */
-  resolve(bars, open, tol, limit) {
-    return resolveOrder(bars, open, tol, {
+  async resolve(bars, open, tol, limit) {
+    const known = this.orderCache.size;
+    await resolveOrder(bars, open, tol, {
       cache: this.orderCache, limit,
-      fetchTrades: (from, to) => rest.aggTrades(from, to),
+      fetchTrades: (from, to) => this.rest.aggTrades(from, to),
     });
+    // the kept seconds remember it too, so a reload does not ask again
+    if (this.orderCache.size > known) this.seconds.save(bars.filter((b) => b.hFirst != null && this.orderCache.has(b.t)));
   }
 
   #tick() {
