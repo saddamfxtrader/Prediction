@@ -22,6 +22,7 @@
  *   └─────────────────────────────────────────────────────────┘
  * Each value is drawn once: the speed arrow and the caution sit in the text column, where
  * there is room for them at every window shape, and the ten squares always stay.
+ * In the last 10% of a candle its time left and progress bar turn yellow (pipModel LATE).
  */
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', warn: '#f5b942', flat: '#f5b942', info: '#5b9dff', na: '#8a93a6',
@@ -128,7 +129,7 @@ function roundRect(c, x, y, w, h, r) {
 /** Canvas angle of a score: −100 = left, 0 = top, +100 = right (upper half circle). */
 const angleOf = (score) => Math.PI + ((Math.max(-100, Math.min(100, score)) + 100) / 200) * Math.PI;
 
-/** The Master Meter gauge: red | yellow | green zones, needle = score, triangle = fast sections + lean + Close Estimate. */
+/** The Master Meter gauge: red | yellow | green zones, needle = score, triangle = the fast sections' score. */
 function gauge(c, f, cx, cy, R, sw, u) {
   const T = f.threshold;
   c.lineWidth = sw;
@@ -139,7 +140,7 @@ function gauge(c, f, cx, cy, R, sw, u) {
     c.arc(cx, cy, R, angleOf(a), angleOf(b));
     c.stroke();
   }
-  // the small triangle on the arc, pointing in: fast sections + lean + Close Estimate
+  // the small triangle on the arc, pointing in: the fast sections' score (where the needle may head)
   if (f.pointer) {
     const a = angleOf(f.pointer.net), out = R + sw / 2 + 0.03 * u, tip = R - sw / 2 - 0.012 * u, half = (0.055 * u) / out;
     c.fillStyle = COLORS.text; // always white: it stands out on every zone, the zone tells the side
@@ -260,13 +261,14 @@ function cell(c, f, r, u) {
   c.lineWidth = Math.max(1.5, 0.02 * u);
   c.stroke();
 
-  // progress of the candle: a thin bar along the top
+  // progress of the candle: a thin bar along the top, yellow in its last 10% (with the time left)
   const px = x + ip, pw = w - 2 * ip, ph = 0.03 * u, py = y0 + 0.025 * v;
+  const timeColor = f.late ? COLORS.warn : COLORS.text;
   c.fillStyle = COLORS.line;
   roundRect(c, px, py, pw, ph, ph / 2);
   c.fill();
   if (f.progress != null && f.progress > 0) {
-    c.fillStyle = COLORS.info;
+    c.fillStyle = f.late ? COLORS.warn : COLORS.info;
     roundRect(c, px, py, Math.max(ph, pw * f.progress), ph, ph / 2);
     c.fill();
   }
@@ -292,7 +294,7 @@ function cell(c, f, r, u) {
     const g = Math.min(1.25, Math.max(1, tw / (1.6 * u)));
     const right = x + w - ip, gap = 0.08 * u;
     // line 1: bias ........ time left
-    const timerW = text(c, f.timer, right, top, 0.16 * g * u, { weight: 800, color: COLORS.text, align: 'right', maxW: tw * 0.45 });
+    const timerW = text(c, f.timer, right, top, 0.16 * g * u, { weight: 800, color: timeColor, align: 'right', maxW: tw * 0.45 });
     text(c, f.bias, tx, top, Math.min(0.19 * g, 0.22) * u, { weight: 900, color: toneColor(f.tone), maxW: tw - timerW - 0.06 * u });
     // line 2: agreement ........ speed arrow (both shrink together if they would meet)
     const y2 = y0 + 0.4 * v, s2 = 0.14 * g * u;
@@ -311,7 +313,7 @@ function cell(c, f, r, u) {
   }
 
   // wide row, line 1: bias [caution] ........ time left
-  const timerW = text(c, f.timer, x + w - ip, top, 0.23 * u, { weight: 800, color: COLORS.text, align: 'right', maxW: tw * 0.3 });
+  const timerW = text(c, f.timer, x + w - ip, top, 0.23 * u, { weight: 800, color: timeColor, align: 'right', maxW: tw * 0.3 });
   const flagSize = 0.15 * u;
   const flagW = f.flag ? pillWidth(c, f.flag, flagSize, tw * 0.3) : 0;
   const biasRoom = tw - timerW - flagW - (f.flag ? 0.24 : 0.12) * u;
@@ -368,7 +370,12 @@ function speaker(c, x, y, s, on) {
   c.stroke();
 }
 
-/** Header: BTC price · the four-timeframe banner · connection state and sound. */
+/**
+ * Header: BTC price · the four-timeframe banner · connection state and sound.
+ * The banner keeps how long all four have agreed ("· 2:15") in every form: a narrow window
+ * drops the word BULLISH / BEARISH ("▲ ALL 4 · 2:15"), a tall narrow one also "ALL 4"
+ * ("▲ 2:15": the filled colour already says all four), never the age.
+ */
 function header(c, m, h, u, { sound, flash }) {
   const y = h.y + h.h / 2;
   const left = h.x, right = h.x + h.w;
@@ -387,8 +394,9 @@ function header(c, m, h, u, { sound, flash }) {
   const a = m.align, room = rightStart - leftEnd - 0.16 * u;
   if (room <= 0) return;
   const size = 0.155 * u, padX = 0.1 * u, ph = Math.min(h.h, 0.25 * u);
-  // a narrow window gets the short banner ("▲2 ▼1 =1") rather than tiny text
-  const label = measure(c, a.text, size, 900) * 0.75 > room - 2 * padX ? a.short : a.text;
+  // a narrow window gets a shorter banner ("▲ ALL 4 · 2:15", "▲ 2:15", "▲2 ▼1 =1") rather than tiny text
+  const fits = (str) => measure(c, str, size, 900) * 0.75 <= room - 2 * padX;
+  const label = [a.text, a.short].find(fits) ?? a.tiny ?? a.short;
   const tw = Math.min(measure(c, label, size, 900), room - 2 * padX);
   const bw = tw + 2 * padX;
   const mid = Math.min(Math.max(h.x + h.w / 2, leftEnd + 0.08 * u + bw / 2), rightStart - 0.08 * u - bw / 2);
