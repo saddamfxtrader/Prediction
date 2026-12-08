@@ -15,11 +15,13 @@
  * full-width rows, spreads the same texts over its width and draws them larger):
  *   ┌ progress of the candle ─────────────────────────────────┐
  *   │ H8         BULLISH                              3h12m │
- *   │  ╭─────╮   7/10 agree · 72%                            │
- *   │ │  ╲   │   +$123 · +0.15%                              │
+ *   │  ╭─────╮   72% agree                             ▼-20 │
+ *   │ │  ╲   │   +$123                              [TURN?] │
  *   │    +42     R 21% ▕████▏▕██▏▕█████████████▏ G 64%       │
- *   │ [TURN?] or ▪▪▪▪▪▪▪▪▪▪ (the ten sections)               │
+ *   │ ▪▪▪▪▪▪▪▪▪▪ (the ten sections)                           │
  *   └─────────────────────────────────────────────────────────┘
+ * Each value is drawn once: the speed arrow and the caution sit in the text column, where
+ * there is room for them at every window shape, and the ten squares always stay.
  */
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', warn: '#f5b942', flat: '#f5b942', info: '#5b9dff', na: '#8a93a6',
@@ -42,6 +44,10 @@ const HEAD = 0.3;
 const STRETCH = 1.25;
 /** Text column at least this many units wide = a wide row: larger text, spread over the width. */
 const WIDE = 2.6;
+/** Opacity of the smaller side of the Close Estimate (the larger one is drawn bright). */
+const DIM = 0.45;
+/** Opacity of a cell whose data is not live (offline, stale, syncing). */
+const FROZEN = 0.55;
 
 /** Margin that keeps a rectangle clear of a rounded corner of radius r (plus 2 px). */
 export function cornerPad(radius) {
@@ -89,17 +95,20 @@ function measure(c, str, size, weight) {
  * Draws one line of text (middle baseline). It is shrunk, never cut, when wider than maxW.
  * Returns the width drawn.
  */
-function text(c, str, x, y, size, { weight = 700, color = COLORS.text, align = 'left', maxW = Infinity } = {}) {
+function text(c, str, x, y, size, { weight = 700, color = COLORS.text, align = 'left', maxW = Infinity, alpha = 1 } = {}) {
   let s = size;
   let w = measure(c, str, s, weight);
   if (w > maxW && maxW > 0) {
     s = Math.floor(((size * maxW) / w) * 10) / 10;
     w = measure(c, str, s, weight);
   }
+  const was = c.globalAlpha;
+  c.globalAlpha = was * alpha;
   c.fillStyle = color;
   c.textAlign = align;
   c.textBaseline = 'middle';
   c.fillText(str, x, y);
+  c.globalAlpha = was;
   return Math.min(w, maxW);
 }
 
@@ -162,10 +171,14 @@ function gauge(c, f, cx, cy, R, sw, u) {
   c.stroke();
 }
 
-/** Close Estimate: red | neutral | green bar between "R x%" and "G y%". size / bar in units. */
+/**
+ * Close Estimate: red | neutral | green bar between "R x%" and "G y%". size / bar in units.
+ * The larger of R and G is bright and the other dimmed, so the colour alone says which way
+ * past candles like this one closed (a bright R under a BULLISH bias is a conflict).
+ */
 function closeBar(c, f, x, y, w, u, { size = 0.14, bar = 0.075, share = 0.32 } = {}) {
-  const rw = text(c, f.red, x, y, size * u, { weight: 800, color: COLORS.bear, maxW: w * share });
-  const gw = text(c, f.green, x + w, y, size * u, { weight: 800, color: COLORS.bull, align: 'right', maxW: w * share });
+  const rw = text(c, f.red, x, y, size * u, { weight: 800, color: COLORS.bear, maxW: w * share, alpha: f.closeLead === 'green' ? DIM : 1 });
+  const gw = text(c, f.green, x + w, y, size * u, { weight: 800, color: COLORS.bull, align: 'right', maxW: w * share, alpha: f.closeLead === 'red' ? DIM : 1 });
   const bx = x + rw + 0.05 * u, bw = Math.max(0, w - rw - gw - 0.1 * u), bh = bar * u;
   c.fillStyle = COLORS.line;
   roundRect(c, bx, y - bh / 2, bw, bh, bh / 2);
@@ -184,17 +197,31 @@ function closeBar(c, f, x, y, w, u, { size = 0.14, bar = 0.075, share = 0.32 } =
   c.restore();
 }
 
-/** A caution flag: dark text on a yellow pill, centred on x or starting at x. Returns its width. */
+/** Width of a caution pill (text + padding), at most maxW. */
+const pillWidth = (c, flag, size, maxW) => Math.min(measure(c, flag.text, size, 900) + 0.8 * size, maxW);
+
+/**
+ * A caution flag, centred on x, starting at x or ending at x (align). Returns its width.
+ * TURN? and VOL↑: dark text on a filled yellow pill. EARLY (soft, it lasts long): yellow
+ * outline and text, so the filled pill keeps its pull for the cautions that come and go.
+ */
 function pill(c, flag, x, y, size, maxW, align = 'center') {
   const padX = 0.4 * size, h = 1.1 * size;
   const tw = Math.max(0, Math.min(measure(c, flag.text, size, 900), maxW - 2 * padX));
   const bw = tw + 2 * padX;
-  const left = align === 'center' ? x - bw / 2 : x;
+  const left = align === 'center' ? x - bw / 2 : align === 'right' ? x - bw : x;
   const warn = flag.tone === 'warn';
-  c.fillStyle = warn ? COLORS.warn : COLORS.line;
   roundRect(c, left, y - h / 2, bw, h, h / 2);
-  c.fill();
-  text(c, flag.text, left + bw / 2, y, size, { weight: 900, color: warn ? COLORS.ink : COLORS.text, align: 'center', maxW: tw });
+  if (warn && flag.soft) {
+    c.lineWidth = Math.max(1.5, 0.1 * size);
+    c.strokeStyle = COLORS.warn;
+    c.stroke();
+  } else {
+    c.fillStyle = warn ? COLORS.warn : COLORS.line;
+    c.fill();
+  }
+  const ink = warn ? (flag.soft ? COLORS.warn : COLORS.ink) : COLORS.text;
+  text(c, flag.text, left + bw / 2, y, size, { weight: 900, color: ink, align: 'center', maxW: tw });
   return bw;
 }
 
@@ -211,10 +238,11 @@ function dots(c, f, cx, y, width, u) {
 }
 
 /**
- * One timeframe. A 2 × 2 cell keeps its texts in one column beside the gauge. A wide row
- * (four full-width rows, in a square or tall window) spreads them over the width and draws
- * them larger: bias and caution on the first line, agreement left and change right on the
- * second, the Close Estimate across the third.
+ * One timeframe. A 2 × 2 cell keeps its texts in one column beside the gauge: bias and time
+ * left, agreement and speed arrow, change from the open and caution, Close Estimate. A wide
+ * row (four full-width rows, in a square or tall window) spreads them over the width and
+ * draws them larger: bias, caution and speed arrow on the first line, agreement left and
+ * change right on the second, the Close Estimate across the third.
  */
 function cell(c, f, r, u) {
   // sizes follow u; rows spread over v when the cell is taller than its text
@@ -243,30 +271,37 @@ function cell(c, f, r, u) {
   const wide = x + w - ip - (gx + gW + 0.07 * u) >= WIDE * u;
   const tx = gx + gW + (wide ? 0.1 : 0.07) * u, tw = x + w - ip - tx;
   const top = y0 + (wide ? 0.17 : 0.155) * v;
-  const changeText = `${f.change} · ${f.changePct}`, changeColor = toneColor(f.changeTone === 'flat' ? 'muted' : f.changeTone);
+  const changeColor = toneColor(f.changeTone === 'flat' ? 'muted' : f.changeTone);
   const agree = f.agree || (f.ready ? '' : 'no score yet');
 
-  // gauge column: timeframe, meter, score, then the caution flag or the ten section squares
+  // gauge column: timeframe, meter, score (coloured by the zone of its needle), ten section squares
   text(c, f.label, gx, top, (wide ? 0.2 : 0.19) * u, { weight: 900, color: COLORS.info, maxW: gW });
   const cx = gx + gW / 2;
   const gy = y0 + 0.59 * v;
   gauge(c, f, cx, gy, 0.27 * u, 0.075 * u, u);
   text(c, f.score, cx, y0 + (wide ? 0.745 : 0.74) * v, (wide ? 0.2 : 0.17) * u,
-    { weight: 900, color: f.ready ? toneColor(f.tone) : COLORS.na, align: 'center', maxW: gW });
-  const fy = y0 + (wide ? 0.915 : 0.9) * v;
-  if (f.flag && !wide) pill(c, f.flag, cx, fy, 0.105 * u, gW);
-  else if (f.dots.length) dots(c, f, cx, fy, gW * 0.92, u);
+    { weight: 900, color: toneColor(f.scoreTone ?? f.tone), align: 'center', maxW: gW });
+  if (f.dots.length) dots(c, f, cx, y0 + (wide ? 0.915 : 0.9) * v, gW * 0.92, u);
 
   if (!wide) {
-    // top row: bias ........ time left; then agreement, change, Close Estimate.
-    // A cell with width to spare (the rows of a portrait window) draws them up to 25 % larger.
+    // A cell with width to spare (the rows of a portrait window) draws its texts up to 25 % larger.
     const g = Math.min(1.25, Math.max(1, tw / (1.6 * u)));
-    const timerW = text(c, f.timer, x + w - ip, top, 0.16 * g * u, { weight: 800, color: COLORS.text, align: 'right', maxW: tw * 0.45 });
-    const room = tw - timerW - 0.06 * u;
-    const bw = text(c, f.bias, tx, top, Math.min(0.19 * g, 0.22) * u, { weight: 900, color: toneColor(f.tone), maxW: room });
-    velAfter(c, f, tx + bw, top, room - bw, 0.13 * g * u, u);
-    text(c, agree, tx, y0 + 0.4 * v, 0.14 * g * u, { weight: 700, color: COLORS.muted, maxW: tw });
-    text(c, changeText, tx, y0 + 0.615 * v, 0.15 * g * u, { weight: 800, color: changeColor, maxW: tw });
+    const right = x + w - ip, gap = 0.08 * u;
+    // line 1: bias ........ time left
+    const timerW = text(c, f.timer, right, top, 0.16 * g * u, { weight: 800, color: COLORS.text, align: 'right', maxW: tw * 0.45 });
+    text(c, f.bias, tx, top, Math.min(0.19 * g, 0.22) * u, { weight: 900, color: toneColor(f.tone), maxW: tw - timerW - 0.06 * u });
+    // line 2: agreement ........ speed arrow (both shrink together if they would meet)
+    const y2 = y0 + 0.4 * v, s2 = 0.14 * g * u;
+    const aw = agree ? measure(c, agree, s2, 700) : 0, vw = f.vel?.text ? measure(c, f.vel.text, s2, 800) : 0;
+    const k = Math.min(1, (tw - (aw && vw ? gap : 0)) / Math.max(1, aw + vw));
+    if (agree) text(c, agree, tx, y2, s2, { weight: 700, color: COLORS.muted, maxW: aw * k });
+    if (vw) text(c, f.vel.text, right, y2, s2, { weight: 800, color: velColor(f.vel.tone), align: 'right', maxW: vw * k });
+    // line 3: change from the open ........ caution
+    const y3 = y0 + 0.615 * v, fs = 0.13 * g * u;
+    const fw = f.flag ? pillWidth(c, f.flag, fs, tw * 0.45) : 0;
+    text(c, f.change, tx, y3, 0.17 * g * u, { weight: 800, color: changeColor, maxW: tw - fw - (fw ? gap : 0) });
+    if (f.flag) pill(c, f.flag, right, y3, fs, fw, 'right');
+    // line 4: Close Estimate
     closeBar(c, f, tx, y0 + 0.84 * v, tw, u, { size: 0.14 * g, bar: 0.075 * g });
     return;
   }
@@ -274,7 +309,7 @@ function cell(c, f, r, u) {
   // wide row, line 1: bias [caution] ........ time left
   const timerW = text(c, f.timer, x + w - ip, top, 0.23 * u, { weight: 800, color: COLORS.text, align: 'right', maxW: tw * 0.3 });
   const flagSize = 0.15 * u;
-  const flagW = f.flag ? Math.min(measure(c, f.flag.text, flagSize, 900) + 0.8 * flagSize, tw * 0.3) : 0;
+  const flagW = f.flag ? pillWidth(c, f.flag, flagSize, tw * 0.3) : 0;
   const biasRoom = tw - timerW - flagW - (f.flag ? 0.24 : 0.12) * u;
   const biasW = text(c, f.bias, tx, top, 0.25 * u, { weight: 900, color: toneColor(f.tone), maxW: biasRoom });
   if (f.flag) pill(c, f.flag, tx + biasW + 0.1 * u, top, flagSize, flagW, 'left');
@@ -282,10 +317,10 @@ function cell(c, f, r, u) {
   velAfter(c, f, flagEnd, top, tx + tw - timerW - 0.12 * u - flagEnd, 0.17 * u, u);
   // line 2: agreement ........ change from the open (both shrink together if they would meet)
   const line2 = y0 + 0.505 * v, gap = 0.12 * u;
-  const aw = measure(c, agree, 0.2 * u, 700), cw = measure(c, changeText, 0.21 * u, 800);
+  const aw = measure(c, agree, 0.2 * u, 700), cw = measure(c, f.change, 0.23 * u, 800);
   const k = Math.min(1, (tw - gap) / Math.max(1, aw + cw));
   if (agree) text(c, agree, tx, line2, 0.2 * u, { weight: 700, color: COLORS.muted, maxW: aw * k });
-  text(c, changeText, tx + tw, line2, 0.21 * u, { weight: 800, color: changeColor, align: 'right', maxW: cw * k });
+  text(c, f.change, tx + tw, line2, 0.23 * u, { weight: 800, color: changeColor, align: 'right', maxW: cw * k });
   // line 3: Close Estimate across the width
   closeBar(c, f, tx, y0 + 0.82 * v, tw, u, { size: 0.19, bar: 0.1, share: 0.25 });
 }
@@ -341,7 +376,8 @@ function header(c, m, h, u, { sound, flash }) {
   const rightStart = right - iconW - (sound ? 0.06 * u : 0) - stateW;
   // left: symbol and live price
   const symW = text(c, 'BTC', left, y, 0.13 * u, { weight: 800, color: COLORS.muted, maxW: h.w * 0.1 });
-  const priceW = text(c, m.price, left + symW + 0.05 * u, y, 0.19 * u, { weight: 900, color: COLORS.text, maxW: h.w * 0.25 });
+  // a price that is not live (offline, stale) is grey, like the cells it belongs to
+  const priceW = text(c, m.price, left + symW + 0.05 * u, y, 0.19 * u, { weight: 900, color: m.priceLive === false ? COLORS.na : COLORS.text, maxW: h.w * 0.25 });
   const leftEnd = left + symW + 0.05 * u + priceW;
   // centre: are all four timeframes on one side?
   const a = m.align, room = rightStart - leftEnd - 0.16 * u;
@@ -374,9 +410,10 @@ export function drawPip(c, model, { width, height, radius = 0, sound = null, fla
   c.fillStyle = COLORS.bg;
   c.fillRect(0, 0, width, height);
   header(c, model, L.head, L.unit, { sound, flash });
-  // frozen data is dimmed (the header says why)
+  // a cell whose data is frozen is dimmed on its own (the header says why); a resyncing
+  // M15 at its new candle no longer dims the three live cells
   model.frames.forEach((f, i) => {
-    c.globalAlpha = model.live ? 1 : 0.55;
+    c.globalAlpha = f.live ? 1 : FROZEN;
     cell(c, f, L.cells[i], L.unit);
   });
   c.globalAlpha = 1;

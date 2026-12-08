@@ -1,4 +1,4 @@
-import { pipModel, AlignAlert } from './pipModel.js';
+import { pipModel, AlignAlert, FlagHold } from './pipModel.js';
 import { drawPip, CORNER_CSS } from './pipDraw.js';
 import { Chime } from './chime.js';
 
@@ -11,7 +11,9 @@ import { Chime } from './chime.js';
  * A page can float only ONE video, so all four timeframes (H8, H4, H1, M15) are drawn in it,
  * each with what its Master Meter says and what qualifies it (src/ui/pipModel.js), painted
  * edge to edge and clear of the rounded corners (src/ui/pipDraw.js). When all four turn
- * Bullish (or all four Bearish) a short sound plays once (AlignAlert + Chime).
+ * Bullish (or all four Bearish) a short sound plays once (AlignAlert + Chime), and a short
+ * low double beep when that alignment is really lost (30 s, AlignAlert.lost).
+ * Cautions (TURN?, VOL↑) are held on screen for 10 s so they do not blink (FlagHold).
  */
 const FPS_MS = 500;
 /** Shape asked for: 16:9, the usual floating-window shape. Phones may give another; the drawing follows. */
@@ -22,8 +24,10 @@ const PIXELS = 1280 * 720;
 const ASSUMED_CSS_W = 260;
 /** Android's limits for a floating window's shape. */
 const MIN_ASPECT = 1 / 2.39, MAX_ASPECT = 2.39;
-/** How long the banner stays outlined after the sound. */
+/** How long the banner stays outlined after a sound. */
 const FLASH_MS = 8000;
+/** How long a caution stays on screen after it cleared (FlagHold). */
+const HOLD_MS = 10_000;
 
 /** True when this browser can float a video over other apps. */
 export function videoPipSupported() {
@@ -70,6 +74,7 @@ export class VideoPip {
     this.aspect = ASPECT;
     this.winW = null;
     this.alert = new AlignAlert();
+    this.hold = new FlagHold({ holdMs: HOLD_MS });
     this.alertAt = -Infinity;
     this.lastDraw = -Infinity;
     this.canvas = document.createElement('canvas');
@@ -97,6 +102,7 @@ export class VideoPip {
   async open() {
     this.chime.unlock(); // before any await, so it still counts as part of the tap
     this.alert = new AlignAlert();
+    this.hold = new FlagHold({ holdMs: HOLD_MS });
     this.alertAt = -Infinity;
     this.refresh(true);
     this.timer ??= setInterval(() => this.refresh(), FPS_MS);
@@ -126,8 +132,9 @@ export class VideoPip {
 
   /**
    * Redraws the floating window and plays the sound when all four timeframes have just
-   * lined up. Runs every half second and after every dashboard update (main.js), so it
-   * keeps going even if a phone slows down timers while another app is in front.
+   * lined up, or when the alignment that sounded is really lost. Runs every half second and
+   * after every dashboard update (main.js), so it keeps going even if a phone slows down
+   * timers while another app is in front.
    */
   refresh(force = false) {
     const t = this.now();
@@ -136,10 +143,14 @@ export class VideoPip {
     let infos = [];
     try { infos = this.source() ?? []; } catch { /* draw N/A rather than stop */ }
     const model = pipModel(infos);
+    this.hold.apply(model.frames, t);
     if (this.active) {
       const side = this.alert.update(model.frames.map((f) => f.side), t, model.live);
       if (side) {
         this.chime.play(side);
+        this.alertAt = t;
+      } else if (this.alert.lost) {
+        this.chime.play('Lost');
         this.alertAt = t;
       }
     }

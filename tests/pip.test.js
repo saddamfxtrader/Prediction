@@ -24,7 +24,7 @@ function recorder() {
     fillText(str, x, y) {
       const size = this.size(), w = String(str).length * 0.6 * size;
       const x0 = this.textAlign === 'right' ? x - w : this.textAlign === 'center' ? x - w / 2 : x;
-      texts.push({ str: String(str), x0, x1: x0 + w, y0: y - size / 2, y1: y + size / 2, size, baseline: this.textBaseline });
+      texts.push({ str: String(str), x0, x1: x0 + w, y0: y - size / 2, y1: y + size / 2, size, baseline: this.textBaseline, alpha: this.globalAlpha, color: this.fillStyle });
       calls.push(['fillText', x, y]);
     },
   };
@@ -53,7 +53,7 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { pipModel, frameOf, alignmentOf, alignBanner, AlignAlert, timeLeft, dollars, flagOf, agreeOf } = await import('../src/ui/pipModel.js');
+const { pipModel, frameOf, alignmentOf, alignBanner, AlignAlert, FlagHold, timeLeft, dollars, flagOf, agreeOf, zoneOf, VEL_STRONG } = await import('../src/ui/pipModel.js');
 const { drawPip, pipLayout, cornerPad, CORNER_CSS } = await import('../src/ui/pipDraw.js');
 const { Chime } = await import('../src/ui/chime.js');
 const { VideoPip, pictureSize, windowCssWidth } = await import('../src/ui/videoPip.js');
@@ -100,9 +100,16 @@ test('short texts: time left, dollar change, agreement', () => {
   assert.equal(dollars(-56.6), '-$57');
   assert.equal(dollars(0.3), '$0');
   assert.equal(dollars(NaN), 'N/A');
-  assert.equal(agreeOf({ ready: true, lean: { bull: 72, even: 10, bear: 18 }, agree: { n: 7, total: 9, weight: 72 } }), '7/9 agree · 72%');
-  assert.equal(agreeOf({ ready: true, lean: { bull: 40, even: 25, bear: 35 }, agree: null }), 'Bull 40% · Bear 35%');
+  // the weight only: the ten squares under the meter already show the count
+  assert.equal(agreeOf({ ready: true, lean: { bull: 72, even: 10, bear: 18 }, agree: { n: 7, total: 9, weight: 72 } }), '72% agree');
+  // Balanced: the whole split, so a fight and a quiet market look different
+  assert.equal(agreeOf({ ready: true, lean: { bull: 40, even: 25, bear: 35 }, agree: null }), '▲40% =25% ▼35%');
+  assert.equal(agreeOf({ ready: true, lean: { bull: 29, even: 71, bear: 0 }, agree: null }), '▲29% =71% ▼0%');
   assert.equal(agreeOf(masterBias(null)), '');
+  assert.equal(zoneOf(15, 15), 'bull');
+  assert.equal(zoneOf(12, 15), 'warn');
+  assert.equal(zoneOf(-18, 18), 'bear');
+  assert.equal(zoneOf(null, 15), 'na');
 });
 
 test('caution flag follows the Master Meter caution order', () => {
@@ -111,6 +118,8 @@ test('caution flag follows the Master Meter caution order', () => {
   assert.equal(flagOf({ ...base, turning: true, early: true }, 'Expanding').text, 'TURN?');
   assert.equal(flagOf({ ...base, early: true }, 'Expanding').text, 'VOL↑');
   assert.equal(flagOf({ ...base, early: true }, 'Normal').text, 'EARLY');
+  assert.equal(flagOf({ ...base, early: true }, 'Normal').soft, true); // drawn as an outline: it lasts long
+  assert.equal(flagOf({ ...base, turning: true }).soft, undefined);
   assert.equal(flagOf(base, 'Normal'), null);
 });
 
@@ -120,10 +129,12 @@ test('one timeframe: what its Master Meter says, from a replayed candle', () => 
   assert.equal(f.tone, 'bull');
   assert.equal(f.score, `+${Math.round(up.consensus.net)}`);
   assert.ok(Math.abs(f.net - up.consensus.net) < 1e-9);
-  assert.match(f.agree, /^\d+\/\d+ agree · \d+%$/);
+  assert.match(f.agree, /^\d+% agree$/);
+  assert.equal(f.scoreTone, zoneOf(up.consensus.net, TIMEFRAMES.H1.meter.sideEnter));
   assert.equal(f.red, 'R 27%');
   assert.equal(f.green, 'G 58%');
   assert.deepEqual(f.close, { red: 0.27, neutral: 0.15, green: 0.58 });
+  assert.equal(f.closeLead, 'green');
   assert.equal(f.dots.length, 10);
   // nothing under the arc ends: the Bear/Bull % and W are part of the triangle's position
   const m = infoOf(up).model;
@@ -133,6 +144,7 @@ test('one timeframe: what its Master Meter says, from a replayed candle', () => 
   assert.deepEqual(f.pointer, { net: m.pointer.net, tone: { Bullish: 'bull', Bearish: 'bear', Balanced: 'warn' }[m.pointer.side] });
   assert.equal('fast' in f, false);
   assert.equal(f.change, `+$${Math.round(up.current - up.open)}`);
+  assert.equal('changePct' in f, false); // the dollars already say it: no % beside them
   assert.equal(f.timer, timeLeft(3600 - up.elapsedSec));
   assert.ok(f.flag === null || ['TURN?', 'VOL↑', 'EARLY'].includes(f.flag.text));
   for (const t of strings(f)) assert.doesNotMatch(t, BAD, t);
@@ -140,15 +152,37 @@ test('one timeframe: what its Master Meter says, from a replayed candle', () => 
   const d = frameOf(infoOf(down));
   assert.equal(d.bias, 'BEARISH');
   assert.match(d.change, /^-\$/);
+  assert.equal(d.closeLead, 'green'); // same Close Estimate as above: a bright G under BEARISH is a conflict
+});
+
+test('score colour follows the zone of the needle: a side kept by hysteresis looks weak', () => {
+  const info = infoOf(up);
+  info.model = { ...info.model, side: 'Bullish', net: 12 }; // kept Bullish (exit at 10), needle in yellow
+  const f = frameOf(info);
+  assert.equal(f.bias, 'BULLISH');
+  assert.equal(f.tone, 'bull');
+  assert.equal(f.scoreTone, 'warn');
+  info.model = { ...info.model, net: 40 };
+  assert.equal(frameOf(info).scoreTone, 'bull');
+});
+
+test('Close Estimate: the larger side leads, none on a tie or without data', () => {
+  const info = infoOf(up);
+  const at = (bull, bear, neutral) => frameOf({ ...info, model: { ...info.model, bull: { ...info.model.bull, close: bull }, bear: { ...info.model.bear, close: bear }, neutral } });
+  assert.equal(at(0.3, 0.55, 0.15).closeLead, 'red');
+  assert.equal(at(0.4, 0.4, 0.2).closeLead, null);
+  assert.equal(at(0.401, 0.399, 0.2).closeLead, null); // both print 40%
+  assert.equal(frameOf(emptyInfo('H1')).closeLead, null);
 });
 
 test('no data: every text is N/A, never undefined or NaN', () => {
   for (const id of TIMEFRAME_ORDER) {
     const f = frameOf(emptyInfo(id));
-    assert.equal(f.bias, 'N/A');
+    assert.equal(f.bias, 'WAIT'); // the bias says it, so there is no separate WAIT flag
     assert.equal(f.score, 'N/A');
     assert.equal(f.net, null);
-    assert.equal(f.flag.text, 'WAIT');
+    assert.equal(f.flag, null);
+    assert.equal(f.tone, 'na');
     assert.equal(f.threshold, TIMEFRAMES[id].meter.sideEnter);
     for (const t of strings(f)) assert.doesNotMatch(t, BAD, t);
   }
@@ -224,6 +258,56 @@ test('a timeframe without a reading (new candle) is not a change of direction', 
   assert.equal(a.update(S('bbbn'), 1000), null);
   assert.equal(a.update(S('bbbn'), 120_000), null);
   assert.equal(a.update(S('bbbb'), 121_000), null);
+});
+
+test('alignment lost: reported once, at the moment a real change re-arms the alert', () => {
+  const a = new AlignAlert({ rearmMs: 30_000 });
+  assert.equal(a.update(S('bbbb'), 0), 'Bullish');
+  assert.equal(a.lost, null);
+  // a flicker: nothing lost
+  a.update(S('bbbe'), 1000);
+  a.update(S('bbbe'), 20_000);
+  assert.equal(a.lost, null);
+  a.update(S('bbbb'), 21_000);
+  // H1 Balanced for 30 s: lost, once
+  a.update(S('bbeb'), 30_000);
+  a.update(S('bbeb'), 59_000);
+  assert.equal(a.lost, null);
+  a.update(S('bbeb'), 60_000);
+  assert.equal(a.lost, 'Bullish');
+  a.update(S('bbeb'), 61_000);
+  assert.equal(a.lost, null);
+  for (let t = 62_000; t < 300_000; t += 1000) { a.update(S('bber'), t); assert.equal(a.lost, null); }
+  // the opposite alignment rings its own sound, not "lost"
+  const b = new AlignAlert();
+  b.update(S('bbbb'), 0);
+  assert.equal(b.update(S('rrrr'), 1000), 'Bearish');
+  assert.equal(b.lost, null);
+  // a timeframe without a reading, or data that is not live, loses nothing
+  const c = new AlignAlert({ rearmMs: 30_000 });
+  c.update(S('bbbb'), 0);
+  for (let t = 1000; t < 100_000; t += 1000) { c.update(S('bbbn'), t); assert.equal(c.lost, null); }
+  for (let t = 100_000; t < 200_000; t += 1000) { c.update(S('eeee'), t, false); assert.equal(c.lost, null); }
+});
+
+test('caution hold: TURN? and VOL↑ stay 10 s after they clear, a higher one stays in front', () => {
+  const h = new FlagHold({ holdMs: 10_000 });
+  const fr = (text, ready = true) => [{ id: 'M15', ready, flag: text ? { text, tone: text === 'WAIT' ? 'na' : 'warn' } : null }];
+  const shown = (text, t, ready) => h.apply(fr(text, ready), t)[0].flag?.text ?? null;
+  assert.equal(shown('TURN?', 0), 'TURN?');
+  assert.equal(shown(null, 1000), 'TURN?');   // blinked off for a second: still shown
+  assert.equal(shown('TURN?', 2000), 'TURN?');
+  assert.equal(shown(null, 11_000), 'TURN?'); // 9 s after the last TURN?
+  assert.equal(shown(null, 12_000), null);    // 10 s: gone
+  assert.equal(shown('VOL↑', 13_000), 'VOL↑');
+  assert.equal(shown('TURN?', 14_000), 'TURN?');
+  assert.equal(shown('VOL↑', 15_000), 'TURN?'); // higher one held in front
+  assert.equal(shown('EARLY', 20_000), 'TURN?');
+  assert.equal(shown('EARLY', 24_000), 'EARLY');
+  assert.equal(shown(null, 25_000), null);    // EARLY ends on the clock: not held
+  assert.equal(shown('TURN?', 26_000), 'TURN?');
+  assert.equal(shown(null, 27_000, false), null); // a new candle without a score: nothing held
+  assert.equal(shown(null, 28_000), null);
 });
 
 test('the opposite alignment rings at once', () => {
@@ -353,13 +437,16 @@ test('drawing: texts stay clear of the rounded corners and never overlap, at eve
   const empty = pipModel(TIMEFRAME_ORDER.map(emptyInfo));
   // long texts on purpose: a big move, the longest bias word, a caution on every cell
   const long = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id, { remainingSec: 28_799 })));
-  for (const f of long.frames) Object.assign(f, { bias: 'BALANCED', change: '-$12,345', changePct: '-12.34%', agree: 'Bull 100% · Bear 100%', flag: { text: 'TURN?', tone: 'warn' } });
+  for (const f of long.frames) Object.assign(f, { bias: 'BALANCED', change: '-$12,345', agree: '▲100% =100% ▼100%', vel: { text: '▼-100', tone: 'bear' }, flag: { text: 'TURN?', tone: 'warn' } });
+  const soft = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)));
+  soft.frames.forEach((f, i) => Object.assign(f, { flag: { text: 'EARLY', tone: 'warn', soft: true }, live: i !== 3 }));
   for (const aspect of SHAPES) {
     for (const radius of [0, 90]) {
       checkDrawing(live, aspect, radius, `mixed ${aspect.toFixed(2)} r${radius}`);
       checkDrawing(aligned, aspect, radius, `aligned ${aspect.toFixed(2)} r${radius}`);
       checkDrawing(empty, aspect, radius, `empty ${aspect.toFixed(2)} r${radius}`);
       checkDrawing(long, aspect, radius, `long ${aspect.toFixed(2)} r${radius}`);
+      checkDrawing(soft, aspect, radius, `soft ${aspect.toFixed(2)} r${radius}`);
     }
   }
   const c = checkDrawing(live, 16 / 9, 80, 'content');
@@ -368,7 +455,8 @@ test('drawing: texts stay clear of the rounded corners and never overlap, at eve
   assert.ok(all.includes('BULLISH') && all.includes('BEARISH'));
   assert.ok(all.some((t) => /^MIXED/.test(t)));
   assert.ok(all.some((t) => /^R \d+%$/.test(t)) && all.some((t) => /^G \d+%$/.test(t)));
-  assert.ok(all.some((t) => / agree · /.test(t)));
+  assert.ok(all.some((t) => /^\d+% agree$/.test(t)));
+  assert.ok(!all.some((t) => /%$/.test(t) && /\$/.test(t)), 'no % beside the dollar change');
   assert.ok(all.includes('LIVE'));
   assert.ok(checkDrawing(aligned, 16 / 9, 80, 'banner').texts.some((t) => t.str === '▲ ALL 4 BULLISH'));
 });
@@ -509,7 +597,7 @@ test('OPPO A6 (ColorOS): square window, 44 px corners at 2×: nothing is cut, ro
     assert.ok(sizeOf(f.bias) >= 0.24, `bias ${sizeOf(f.bias)}`);
     assert.ok(sizeOf(f.timer) >= 0.22, `timer ${sizeOf(f.timer)}`);
     assert.ok(sizeOf(f.red) >= 0.18, `close ${sizeOf(f.red)}`);
-    const change = texts.find((t) => t.str === `${f.change} · ${f.changePct}`);
+    const change = texts.find((t) => t.str === f.change);
     assert.ok(width - L.pad - change.x1 < 0.1 * L.unit, 'change from the open on the right');
   } finally {
     await pip.close();
@@ -547,5 +635,85 @@ test('speed arrow beside the bias: the score change over the last short window',
   assert.deepEqual(frameOf(info).vel, { text: '▼-20', tone: 'bear' });
   info.model = { ...info.model, velocity: { delta: 0.4, windowSec: 30 } };
   assert.deepEqual(frameOf(info).vel, { text: '►0', tone: 'flat' });
+  // coloured only when the score really moves (VEL_STRONG points), grey below
+  info.model = { ...info.model, velocity: { delta: VEL_STRONG - 1.2, windowSec: 30 } };
+  assert.deepEqual(frameOf(info).vel, { text: '▲+4', tone: 'flat' });
+  info.model = { ...info.model, velocity: { delta: -VEL_STRONG, windowSec: 30 } };
+  assert.deepEqual(frameOf(info).vel, { text: '▼-5', tone: 'bear' });
   assert.equal(frameOf(emptyInfo('M15')).vel, null);
+});
+
+test('16:9 (2 × 2): speed arrow and caution are drawn for every cell, the dollar change has no %', () => {
+  const infos = TIMEFRAME_ORDER.map((id, i) => {
+    const info = infoOf(i % 2 ? down : up, id);
+    info.model = { ...info.model, velocity: { delta: i % 2 ? -20 : 12, windowSec: 30 } };
+    return info;
+  });
+  const model = pipModel(infos);
+  model.frames[1].flag = { text: 'TURN?', tone: 'warn' };
+  model.frames[2].flag = { text: 'EARLY', tone: 'warn', soft: true };
+  const c = checkDrawing(model, 16 / 9, 80, '2x2');
+  const L = pipLayout(1280, 720, 80);
+  assert.equal(L.cols, 2);
+  const all = c.texts.map((t) => t.str);
+  assert.equal(all.filter((t) => t === '▲+12').length, 2);
+  assert.equal(all.filter((t) => t === '▼-20').length, 2);
+  assert.ok(all.includes('TURN?') && all.includes('EARLY'));
+  for (const f of model.frames) assert.ok(all.includes(f.change), f.change);
+  // the caution sits in the text column (right of the gauge), on the line of the change
+  const turn = c.texts.find((t) => t.str === 'TURN?'), change = c.texts.find((t) => t.str === model.frames[1].change);
+  assert.ok(Math.abs((turn.y0 + turn.y1) / 2 - (change.y0 + change.y1) / 2) < 1);
+  assert.ok(turn.x0 > change.x1);
+  assert.ok(turn.size > 0.105 * L.unit, 'larger than the old pill under the gauge');
+});
+
+test('only the cells whose data is not live are dimmed; a price that is not live is grey', () => {
+  const infos = TIMEFRAME_ORDER.map((id) => infoOf(up, id));
+  infos[3] = { ...infos[3], live: false, state: 'Syncing', stateTone: 'warn' };
+  const m = pipModel(infos);
+  assert.equal(m.state, 'Syncing');
+  assert.equal(m.priceLive, true); // taken from a live timeframe
+  const c = checkDrawing(m, 16 / 9, 80, 'dim');
+  const label = (id) => c.texts.find((t) => t.str === id);
+  assert.equal(label('H8').alpha, 1);
+  assert.equal(label('H1').alpha, 1);
+  assert.ok(label('M15').alpha < 0.6);
+  const offline = pipModel(TIMEFRAME_ORDER.map((id) => ({ ...infoOf(up, id), live: false, state: 'Offline', stateTone: 'bear' })));
+  assert.equal(offline.priceLive, false);
+  const d = checkDrawing(offline, 16 / 9, 80, 'offline');
+  assert.notEqual(d.texts.find((t) => t.str === offline.price).color, '#eef1f7');
+  for (const id of TIMEFRAME_ORDER) assert.ok(d.texts.find((t) => t.str === id).alpha < 0.6);
+});
+
+test('floating window: the alignment that sounded, really lost, plays the "lost" beep once', async () => {
+  let t = 0;
+  let infos = TIMEFRAME_ORDER.map((id) => infoOf(up, id));
+  const chime = fakeChime();
+  const pip = new VideoPip({}, () => {}, { source: () => infos, chime, now: () => t });
+  try {
+    await pip.open();
+    assert.deepEqual(chime.played, ['Bullish']);
+    infos = TIMEFRAME_ORDER.map((id, i) => infoOf(i === 2 ? down : up, id)); // H1 turns Bearish
+    for (let k = 0; k < 70; k++) { t += 500; pip.refresh(); }
+    assert.deepEqual(chime.played, ['Bullish', 'Lost']);
+    for (let k = 0; k < 40; k++) { t += 500; pip.refresh(); }
+    assert.deepEqual(chime.played, ['Bullish', 'Lost']);
+    infos = TIMEFRAME_ORDER.map((id) => infoOf(up, id));
+    t += 500;
+    pip.refresh();
+    assert.deepEqual(chime.played, ['Bullish', 'Lost', 'Bullish']);
+  } finally {
+    await pip.close();
+  }
+});
+
+test('sound: the "lost" beep is two low notes on one pitch', () => {
+  const { Ctx, made } = fakeAudio();
+  const chime = new Chime(Ctx);
+  chime.unlock();
+  assert.equal(chime.play('Lost'), true);
+  const f = made[0].oscs.map((o) => o.frequency.events[0][1]);
+  assert.equal(f.length, 2);
+  assert.equal(f[0], f[1]);
+  assert.ok(f[0] < 523.25);
 });
