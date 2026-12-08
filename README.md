@@ -1,8 +1,14 @@
 # BTC Candle Intelligence: H8 · H4 · H1 · M15
 
+> ⚠️ **সর্বস্বত্ব সংরক্ষিত: অনুমতি ছাড়া ব্যবহার সম্পূর্ণ নিষিদ্ধ**
+>
+> এই প্রজেক্টের সবকিছু (কোড, ডিজাইন, হিসাবের নিয়ম, ডকুমেন্ট) এবং এ থেকে তৈরি ওয়েব অ্যাপ [saddamfxtrader](https://github.com/saddamfxtrader)-এর একক সম্পত্তি। মালিকের আগাম লিখিত অনুমতি ছাড়া পুরো বা আংশিক **ব্যবহার, চালানো, কপি, পরিবর্তন, অন্য কাজে লাগানো বা বিতরণ** কপিরাইট আইনের লঙ্ঘন, যার জন্য অপসারণের নোটিশ (DMCA সহ) ও অন্যান্য আইনি ব্যবস্থা নেওয়া হতে পারে। GitHub-এ public থাকায় শুধু দেখা যায়; এতে ব্যবহারের কোনো অনুমতি পাওয়া যায় না। বিস্তারিত: [LICENSE](LICENSE)।
+>
+> **All rights reserved.** This project and the web app built from it are the sole property of saddamfxtrader. No one may use, run, copy, modify, reuse or distribute any part of it without the owner's prior written permission. Being public on GitHub does not make it free to use. See [LICENSE](LICENSE).
+
 চলমান BTC/USDT ক্যান্ডেলের ওপেন থেকে ক্লোজ পর্যন্ত আচরণ বিশ্লেষণের ড্যাশবোর্ড, চারটি টাইমফ্রেমে: **H8, H4, H1 ও M15**। প্রতিটির আলাদা ড্যাশবোর্ড, একই কোড (টাইমফ্রেম একটি প্যারামিটার), একটিই WebSocket সংযোগ। কোনো build step, external library বা API key লাগে না।
 
-## চালানো
+## চালানো (শুধু মালিকের জন্য)
 ES module ব্যবহার করা হয়েছে, তাই ফাইল ডাবল-ক্লিক করে খুললে চলবে না। HTTP সার্ভার লাগবে:
 
     npm start        # http://localhost:8080

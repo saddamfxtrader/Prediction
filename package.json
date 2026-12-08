@@ -2,6 +2,8 @@
   "name": "btc-candle-intelligence",
   "version": "1.0.0",
   "private": true,
+  "license": "UNLICENSED",
+  "author": "saddamfxtrader (https://github.com/saddamfxtrader)",
   "type": "module",
   "scripts": { "test": "node --test tests/*.test.js", "start": "python3 -m http.server 8080" }
 }
