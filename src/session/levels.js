@@ -176,28 +176,3 @@ export function aggregateBars(seconds, step, from = -Infinity) {
   }
   return out;
 }
-
-/**
- * The dashboard's Levels list: every level, sorted by price (highest first), levels closer
- * than `tol` merged into one row, each with its distance from `price` in dollars
- * (+ above, − below). The row nearest to the price is marked `nearest`.
- */
-export function levelLadder(list, price, tol = 0) {
-  const sorted = (list ?? []).filter((l) => finite(l?.price)).sort((a, b) => b.price - a.price);
-  const out = [];
-  for (const l of sorted) {
-    const last = out[out.length - 1];
-    if (last && Math.abs(last.price - l.price) <= tol) {
-      if (!last.label.split(' · ').includes(l.label)) last.label += ` · ${l.label}`;
-      continue;
-    }
-    out.push({ price: l.price, label: l.label, kind: l.kind ?? 'candle' });
-  }
-  let best = null;
-  for (const r of out) {
-    r.dist = finite(price) ? r.price - price : null;
-    if (r.dist != null && (!best || Math.abs(r.dist) < Math.abs(best.dist))) best = r;
-  }
-  if (best) best.nearest = true;
-  return out;
-}

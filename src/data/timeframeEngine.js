@@ -1,7 +1,8 @@
 import { SecondBarBuilder } from './barBuilder.js';
 import { CandleSession, replay } from '../session/candleSession.js';
 import { buildContext, tolerances } from '../session/context.js';
-import { sameHourVolume, aggregateBars, levelLadder } from '../session/levels.js';
+import { sameHourVolume, aggregateBars } from '../session/levels.js';
+import { scoreZones, roundLevels, shownFor } from '../session/levelStrength.js';
 import * as calCache from '../store/calibrationCache.js';
 import { buildSamples, backtest, samplesBefore } from '../engine/probability.js';
 import { candleStart, secondStart } from '../core/utils.js';
@@ -11,6 +12,8 @@ import { diag } from '../core/diag.js';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The next candle's context is downloaded this long before the close (ঘ৩), staggered per timeframe. */
 export const PREFETCH_MS = 60_000;
+/** The Levels list reaches this many ATRs of this timeframe above and below the price. */
+export const LEVEL_REACH_ATR = 4;
 
 /**
  * Keeps one correct CandleSession of ONE timeframe alive (H8, H4, H1 or M15).
@@ -313,29 +316,50 @@ export class TimeframeEngine {
     this.onChange();
   }
 
-  /** The dashboard's Levels list at the live price (snapshot s): this candle, the context, the day. */
+  /**
+   * This timeframe's own levels for every Levels list (src/session/levelStrength.js): the
+   * running candle's open, high / low, VWAP, POC and value area, the previous candle's high /
+   * low and the swing and equal highs / lows of its candles. Each with its timeframe, its role
+   * and, for the running candle's, the moment it is measured from (`same`).
+   */
+  ownLevels() {
+    const s = this.session;
+    if (!s || !this.synced) return [];
+    const L = this.tf.label, at = s.openTime;
+    const v = s.vwap.levels();
+    const own = (price, label, role, same) => ({ price, label, kind: 'tf', tf: L, role, ...(same ? { same: `${same}@${at}` } : {}) });
+    return [
+      own(s.open, `${L} Open`, 'open', 'open'),
+      own(s.extremes.high.value, `${L} High`, 'extreme', 'high'),
+      own(s.extremes.low.value, `${L} Low`, 'extreme', 'low'),
+      own(v.vwap, `${L} VWAP`, 'vwap', 'vwap'),
+      own(v.poc, `${L} POC`, 'poc', 'poc'),
+      own(v.vah, `${L} VAH`, 'va', 'vah'),
+      own(v.val, `${L} VAL`, 'va', 'val'),
+      own(s.context.prevHigh, `Prev ${L} High`, 'prev'),
+      own(s.context.prevLow, `Prev ${L} Low`, 'prev'),
+      ...(s.context.levels ?? []).filter((l) => l.kind === 'swing').map((l) => ({ ...l, tf: L })),
+    ];
+  }
+
+  /**
+   * The dashboard's Levels list at the live price (snapshot s): the levels of all four
+   * timeframes, the day, week and month and round numbers within LEVEL_REACH_ATR ATRs, merged
+   * into zones (half a "left the level" distance wide) and scored 0–100 with their
+   * multi-timeframe confluence (src/session/levelStrength.js). Shown only: none moves the meter.
+   */
   levels(s) {
     const session = this.session;
     if (!session || !s) return [];
-    const list = [
-      { price: s.open, label: 'Open', kind: 'candle' },
-      { price: s.high, label: 'High', kind: 'candle' },
-      { price: s.low, label: 'Low', kind: 'candle' },
-      { price: session.context.prevHigh, label: `Prev ${this.tf.label} High`, kind: 'prev' },
-      { price: session.context.prevLow, label: `Prev ${this.tf.label} Low`, kind: 'prev' },
-      { price: s.vwap?.vwap, label: 'VWAP', kind: 'candle' },
-      { price: s.vwap?.vah, label: 'VAH', kind: 'candle' },
-      { price: s.vwap?.val, label: 'VAL', kind: 'candle' },
-      ...session.levels,
-      ...this.feed.day.dashboardLevels(this.now(), session.openTime).filter((l) => l.live),
-    ];
-    for (const e of this.feed.list()) {
-      if (e.tf.ms <= this.tf.ms || !e.session || !e.synced) continue;
-      const v = e.session.vwap.levels();
-      list.push({ price: v.vwap, label: `${e.tf.label} VWAP`, kind: 'htf' },
-        { price: v.vah, label: `${e.tf.label} VAH`, kind: 'htf' }, { price: v.val, label: `${e.tf.label} VAL`, kind: 'htf' });
-    }
-    return levelLadder(list, s.current, session.tol.touchTol);
+    const now = this.now();
+    const { tol, context } = session;
+    const reach = LEVEL_REACH_ATR * (context.atr || s.current * 0.004);
+    const members = [...(this.feed.levelMembers?.(now) ?? this.ownLevels()), ...roundLevels(s.current, reach)];
+    return scoreZones(members, {
+      price: s.current, half: tol.leaveDist / 2, rejectDist: tol.rejectDist, now, reach,
+      bars: this.feed.levelBars?.(now) ?? [], profile: this.feed.levelProfile?.() ?? null,
+      keep: (z) => shownFor(z, this.tf.label),
+    });
   }
 
   /** Once a second. */
