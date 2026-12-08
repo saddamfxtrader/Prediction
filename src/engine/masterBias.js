@@ -11,8 +11,11 @@ export { sectionLean, LEAN_BAND };
  *   sections (weights in CONFIG.meter). A factor two sections share is counted once.
  * - candleStrength() is no longer mixed in (its evidence is inside the sections);
  *   the scoreboard still measures it, so both can be compared.
- * - The Close Estimate (historical close rates) never feeds the score; it moves the small
- *   triangle on the arc (pointerOf), together with the fast sections and the lean.
+ * - The Close Estimate (historical close rates) feeds neither the score nor the triangle:
+ *   it is its own answer (the R / G bar of the floating window), with how many past
+ *   candles it rests on (closeN).
+ * - The small triangle on the arc (pointerOf) = the fast sections alone: where the needle
+ *   may be heading.
  * - $, %, sigma and counts are never added or averaged together.
  * - No data = null (the UI shows N/A), never an invented 50/50.
  */
@@ -30,31 +33,23 @@ export function gradeOf(net, m = meterOf(null)) {
 const emptySide = () => ({ weight: null, sections: null, close: null });
 
 /**
- * The small triangle on the arc: one position, -100 (red end) … +100 (green end), the
- * mean of three equal parts. Each part is already on that scale, so nothing is rescaled:
- *   fast   the fast sections alone (Pressure, Momentum, Order Book): their own score
- *   lean   how one-sided the ten sections are: the mean of the points split
- *          (Bull % − Bear %, e.g. 3 − 97 = −94) and the leaning weight (W 0 − W 80 = −80)
- *   close  the Close Estimate: (green − red) × 100, e.g. (1% − 99%) = −98. The neutral
- *          share is in it too: the more candles closed flat, the nearer the middle.
- * A part without data is left out and the others share its place; with no part at all
- * there is no triangle (null). It is a summary to look at, not a probability.
- * side: Bullish / Bearish / Balanced with the meter's own threshold (colour of the triangle).
+ * The small triangle on the arc: where the needle may be heading. One position, -100 (red
+ * end) … +100 (green end): the score of the fast sections alone (Pressure, Momentum, Order
+ * Book), on the needle's own scale. They react within seconds, the needle (all ten) follows.
+ *   triangle ahead of the needle (same side, further out)  the pressure is building
+ *   triangle behind it, or on the other side                the move is fading or turning;
+ *                                                           in the opposite zone = TURN?
+ * It used to be the mean of the fast sections, the lean of the ten sections and the Close
+ * Estimate. The last two are shown on their own (agreement, ten squares, R / G bar), and
+ * mixed in they could hide a turn: fast −10, lean +90, close +70 put the triangle at +50,
+ * ahead of a +40 needle, while the fast sections had already turned.
+ * null without fast data. side: Bullish / Bearish / Balanced with the meter's own threshold.
+ * A summary to look at, not a probability.
  */
-export function pointerOf({ fast = null, share = null, lean = null, close = null } = {}, m = meterOf(null)) {
-  const split = [
-    share && finite(share.bull) && finite(share.bear) ? share.bull - share.bear : null,
-    lean && finite(lean.bull) && finite(lean.bear) ? lean.bull - lean.bear : null,
-  ].filter(finite);
-  const parts = {
-    fast: fast && finite(fast.net) ? fast.net : null,
-    lean: split.length ? split.reduce((a, b) => a + b, 0) / split.length : null,
-    close: close && finite(close.bull) && finite(close.bear) ? (close.bull - close.bear) * 100 : null,
-  };
-  const have = Object.values(parts).filter(finite);
-  if (!have.length) return null;
-  const net = Math.max(-100, Math.min(100, have.reduce((a, b) => a + b, 0) / have.length));
-  return { net, side: sideOf(net, null, m), parts };
+export function pointerOf({ fast = null } = {}, m = meterOf(null)) {
+  if (!fast || !finite(fast.net)) return null;
+  const net = Math.max(-100, Math.min(100, fast.net));
+  return { net, side: sideOf(net, null, m) };
 }
 
 function emptyModel(rows = [], label = 'H1') {
@@ -63,7 +58,7 @@ function emptyModel(rows = [], label = 'H1') {
     coverage: 0, lean: null, rows,
     bear: emptySide(), bull: emptySide(),
     sections: { bull: 0, bear: 0, even: 0, total: 0 },
-    sectionsTotal: 0, agree: null, neutral: null,
+    sectionsTotal: 0, agree: null, neutral: null, closeN: null,
     fast: null, pointer: null, turning: false, velocity: null,
     lead: null, detail: '', caution: 'Waiting for enough data.',
     verdict: { lead: `${label} `, word: null, tail: '' },
@@ -110,8 +105,8 @@ export function masterBias(s, prevSide = null, tf = null) {
   const turning = Boolean(fast && agreeKey
     && (agreeKey === 'bull' ? fast.net <= -M.sideEnter : fast.net >= M.sideEnter));
 
-  // The small triangle on the arc: fast sections + lean + Close Estimate (only with a score).
-  const pointer = ready ? pointerOf({ fast, share, lean, close: p }, M) : null;
+  // The small triangle on the arc: the fast sections alone (only with a score).
+  const pointer = ready ? pointerOf({ fast }, M) : null;
 
   // Speed of the score: its change over the last short window (null without one).
   const v = ready ? c.velocity : null;
@@ -152,6 +147,8 @@ export function masterBias(s, prevSide = null, tf = null) {
     bear: sideOfKey('bear'), bull: sideOfKey('bull'),
     sections, sectionsTotal: sections.total, agree,
     neutral: p ? orNull(p.neutral) : null,
+    // how many similar past candles the Close Estimate rests on (effective count): few = rough
+    closeN: p ? orNull(p.n) : null,
     fast, pointer, turning, velocity, lead, detail, caution, verdict,
   };
 }

@@ -76,12 +76,12 @@ test('meter builds and paints N/A, then real values, without bad text', () => {
   const angle = parseFloat(g.querySelector('.mm-needle').style.props['--angle']);
   assert.ok(Math.abs(angle - (snap.consensus.net / 100) * 90) < 0.06);
   assert.equal(meter.side, 'Bullish'); // remembered for the hysteresis
-  // the small triangle follows the pointer (fast sections + lean + Close Estimate)
+  // the small triangle follows the pointer: the fast sections alone
   const p = meter.model.pointer;
-  assert.ok(p && p.parts.close !== null, 'the Close Estimate is part of the triangle');
+  assert.ok(p && p.net === meter.model.fast.net, 'the triangle is the fast sections');
   assert.ok(Math.abs(parseFloat(g.querySelector('.mm-ghost').style.props['--angle']) - (p.net / 100) * 90) < 0.06);
   assert.equal(g.dataset.pointer, { Bullish: 'bull', Bearish: 'bear', Balanced: 'warn' }[p.side]);
-  assert.match(g.getAttribute('aria-label'), /, triangle [+-]?\d+ \(fast [+-]?\d+, lean [+-]?\d+, close estimate [+-]?\d+\)/);
+  assert.match(g.getAttribute('aria-label'), /, triangle [+-]?\d+ \(fast sections\)/);
 });
 
 test('caution: a short word after the agreement, no separate line under the meter', () => {

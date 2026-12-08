@@ -11,8 +11,9 @@ import { Chime } from './chime.js';
  * A page can float only ONE video, so all four timeframes (H8, H4, H1, M15) are drawn in it,
  * each with what its Master Meter says and what qualifies it (src/ui/pipModel.js), painted
  * edge to edge and clear of the rounded corners (src/ui/pipDraw.js). When all four turn
- * Bullish (or all four Bearish) a short sound plays once (AlignAlert + Chime), and a short
- * low double beep when that alignment is really lost (30 s, AlignAlert.lost).
+ * Bullish (or all four Bearish) a short sound plays once (AlignAlert + Chime): three notes
+ * when no cell shows a caution, two soft notes (and a yellow outline on the banner) when one
+ * does; and a short low double beep when that alignment is really lost (30 s, AlignAlert.lost).
  * Cautions (TURN?, VOL↑) are held on screen for 10 s so they do not blink (FlagHold).
  */
 const FPS_MS = 500;
@@ -76,6 +77,7 @@ export class VideoPip {
     this.alert = new AlignAlert();
     this.hold = new FlagHold({ holdMs: HOLD_MS });
     this.alertAt = -Infinity;
+    this.alertCaution = false; // the last alignment sound came with a caution on some cell
     this.lastDraw = -Infinity;
     this.canvas = document.createElement('canvas');
     Object.assign(this.canvas, pictureSize(this.aspect));
@@ -147,9 +149,12 @@ export class VideoPip {
     if (this.active) {
       const side = this.alert.update(model.frames.map((f) => f.side), t, model.live);
       if (side) {
-        this.chime.play(side);
+        // a caution on screen (held ones included): TURN?, VOL↑ or EARLY on any cell
+        this.alertCaution = model.frames.some((f) => f.flag);
+        this.chime.play(this.alertCaution ? `${side}Caution` : side);
         this.alertAt = t;
       } else if (this.alert.lost) {
+        this.alertCaution = false;
         this.chime.play('Lost');
         this.alertAt = t;
       }
@@ -188,7 +193,7 @@ export class VideoPip {
       width, height,
       radius: (CORNER_CSS * width) / (this.winW || ASSUMED_CSS_W),
       sound: this.chime.ready ? 'on' : 'off',
-      flash: t - this.alertAt < FLASH_MS,
+      flash: t - this.alertAt < FLASH_MS ? (this.alertCaution ? 'caution' : true) : false,
     });
   }
 }

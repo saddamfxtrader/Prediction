@@ -45,7 +45,7 @@ const arc = (from, to) => {
  * Static inline SVG (no user data inside): zones, ticks and the score in the hub. No other
  * numbers: the Close Estimate, the points split and the leaning weight move the small triangle
  * instead of being printed. The needle (weighted consensus) and the small triangle on the arc
- * (masterBias().pointer: fast sections + lean + Close Estimate) turn with the --angle CSS variable.
+ * (masterBias().pointer: the fast sections alone) turn with the --angle CSS variable.
  * The viewBox starts at the top of the arc so the gauge sits right under the title line.
  */
 function gaugeSvg(T) {
@@ -234,11 +234,10 @@ export class MasterMeter {
   }
 }
 
-/** ", triangle -63 (fast -3, lean -87, close estimate -98)" for the gauge's label; '' without one. */
+/** ", triangle -10 (fast sections)" for the gauge's label; '' without one. */
 export function pointerText(p) {
   if (!p) return '';
-  const part = (x) => (finite(x) ? sgn(x) : NA);
-  return `, triangle ${sgn(p.net)} (fast ${part(p.parts.fast)}, lean ${part(p.parts.lean)}, close estimate ${part(p.parts.close)})`;
+  return `, triangle ${sgn(p.net)} (fast sections)`;
 }
 
 /** "7/10 · 72% agree" when a side leads, "Bull 40% · Bear 35%" of the weight when Balanced. */

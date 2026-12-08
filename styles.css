@@ -343,7 +343,7 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
   transition: transform .6s cubic-bezier(.2, .9, .3, 1.15); }
 .mm-hub { fill: #0e121a; stroke: #e6eaf2; stroke-width: 2; }
 .mm-gauge[data-ready="false"] .mm-needle { visibility: hidden; }
-/* the small triangle on the arc: fast sections + lean + Close Estimate (masterBias().pointer).
+/* the small triangle on the arc: the fast sections alone, where the needle may be heading (masterBias().pointer).
    Always white with a dark edge, so it stands out on the red, yellow and green zones alike;
    the zone under it tells the side. */
 .mm-ghost { fill: #fff; stroke: #0e121a; stroke-width: 1.2; transform-box: view-box; transform-origin: 100px 100px;

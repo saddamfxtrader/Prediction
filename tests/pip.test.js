@@ -53,9 +53,9 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { pipModel, frameOf, alignmentOf, alignBanner, AlignAlert, FlagHold, timeLeft, dollars, flagOf, agreeOf, zoneOf, VEL_STRONG } = await import('../src/ui/pipModel.js');
+const { pipModel, frameOf, alignmentOf, alignBanner, AlignAlert, FlagHold, timeLeft, dollars, flagOf, agreeOf, zoneOf, VEL_STRONG, CLOSE_MARGIN, closeMargin } = await import('../src/ui/pipModel.js');
 const { drawPip, pipLayout, cornerPad, CORNER_CSS } = await import('../src/ui/pipDraw.js');
-const { Chime } = await import('../src/ui/chime.js');
+const { Chime, SOUNDS } = await import('../src/ui/chime.js');
 const { VideoPip, pictureSize, windowCssWidth } = await import('../src/ui/videoPip.js');
 const { Dashboard } = await import('../src/ui/dashboard.js');
 const { masterBias } = await import('../src/engine/masterBias.js');
@@ -139,8 +139,8 @@ test('one timeframe: what its Master Meter says, from a replayed candle', () => 
   // nothing under the arc ends: the Bear/Bull % and W are part of the triangle's position
   const m = infoOf(up).model;
   assert.equal('ends' in f, false);
-  // the small triangle is the same as in the big meter: fast sections + lean + Close Estimate
-  assert.ok(m.pointer.parts.close !== null);
+  // the small triangle is the same as in the big meter: the fast sections alone
+  assert.equal(m.pointer.net, m.fast.net);
   assert.deepEqual(f.pointer, { net: m.pointer.net, tone: { Bullish: 'bull', Bearish: 'bear', Balanced: 'warn' }[m.pointer.side] });
   assert.equal('fast' in f, false);
   assert.equal(f.change, `+$${Math.round(up.current - up.open)}`);
@@ -716,4 +716,101 @@ test('sound: the "lost" beep is two low notes on one pitch', () => {
   assert.equal(f.length, 2);
   assert.equal(f[0], f[1]);
   assert.ok(f[0] < 523.25);
+});
+
+test('Close Estimate from few past candles: "~" and a faded bar', () => {
+  // the examples: G 64% from 300 candles ≈ ±5, from 40 candles ≈ ±15
+  assert.ok(Math.abs(closeMargin(0.64, 300) - 0.054) < 0.001);
+  assert.ok(Math.abs(closeMargin(0.64, 40) - 0.149) < 0.001);
+  assert.equal(closeMargin(0.64, null), null);
+  const info = infoOf(up);
+  const at = (n, green = 0.64, red = 0.21) => frameOf({ ...info, model: { ...info.model, closeN: n,
+    bull: { ...info.model.bull, close: green }, bear: { ...info.model.bear, close: red }, neutral: 1 - green - red } });
+  const many = at(300), few = at(40);
+  assert.equal(many.closeRough, false);
+  assert.deepEqual([many.red, many.green], ['R 21%', 'G 64%']);
+  assert.equal(few.closeRough, true);
+  assert.deepEqual([few.red, few.green], ['R ~21%', 'G ~64%']);
+  assert.equal(few.closeLead, 'green'); // which side leads is still shown
+  // the line is ±CLOSE_MARGIN of the leading side: G 64% needs about 89 candles
+  assert.equal(at(88).closeRough, true);
+  assert.equal(at(89).closeRough, false);
+  assert.equal(CLOSE_MARGIN, 0.1);
+  // a one-sided estimate is narrow even from few candles
+  assert.equal(at(40, 0.95, 0.02).closeRough, false);
+  // without the count (older data) nothing is marked
+  assert.equal(at(null).closeRough, false);
+  assert.equal(frameOf(emptyInfo('H1')).closeRough, false);
+  // drawn: "~" texts, the bar at lower opacity, nothing cut or overlapping
+  const model = pipModel(TIMEFRAME_ORDER.map((id) => ({ ...infoOf(up, id), model: { ...infoOf(up, id).model, closeN: 40 } })));
+  for (const aspect of SHAPES) {
+    const c = checkDrawing(model, aspect, 80, `rough ${aspect.toFixed(2)}`);
+    assert.ok(c.texts.some((t) => t.str === 'G ~58%'));
+  }
+});
+
+test('sound: with a caution, the same direction in two soft notes', () => {
+  const { Ctx, made } = fakeAudio();
+  const chime = new Chime(Ctx);
+  chime.unlock();
+  const peak = (o) => Math.max(...o.gain.events.filter((e) => e[0] === 'ramp').map((e) => e[1]));
+  const played = (name) => {
+    const from = made[0].oscs.length;
+    assert.equal(chime.play(name), true);
+    return made[0].oscs.slice(from);
+  };
+  const gains = [];
+  const orig = made[0].createGain.bind(made[0]);
+  made[0].createGain = () => { const g = orig(); gains.push(g); return g; };
+  const clean = played('Bullish'), cleanGains = gains.splice(0);
+  const soft = played('BullishCaution'), softGains = gains.splice(0);
+  assert.equal(clean.length, 3);
+  assert.equal(soft.length, 2);
+  const f = (list) => list.map((o) => o.frequency.events[0][1]);
+  assert.ok(f(soft)[0] < f(soft)[1]); // still rising = Bullish
+  assert.ok(Math.max(...softGains.map(peak)) < Math.max(...cleanGains.map(peak))); // quieter
+  const bear = played('BearishCaution');
+  assert.equal(bear.length, 2);
+  assert.ok(f(bear)[0] > f(bear)[1]); // falling = Bearish
+  for (const key of ['Bullish', 'Bearish', 'BullishCaution', 'BearishCaution', 'Lost']) assert.ok(SOUNDS[key], key);
+});
+
+test('floating window: all four agree with a caution on screen = the soft sound and a yellow outline', async () => {
+  let t = 0;
+  const base = TIMEFRAME_ORDER.map((id) => infoOf(up, id));
+  // H1 early in its candle: EARLY on that cell
+  let infos = base.map((info, i) => (i === 2 ? { ...info, model: { ...info.model, early: true, caution: 'Early in the candle: low reliability.' } } : info));
+  const chime = fakeChime();
+  const pip = new VideoPip({}, () => {}, { source: () => infos, chime, now: () => t });
+  try {
+    await pip.open();
+    assert.deepEqual(chime.played, ['BullishCaution']);
+    assert.equal(pip.alertCaution, true);
+    // still all four: no second sound when the caution clears
+    infos = base;
+    for (let k = 0; k < 10; k++) { t += 500; pip.refresh(); }
+    assert.deepEqual(chime.played, ['BullishCaution']);
+    await pip.close();
+    // a clean alignment: the full three-note sound
+    await pip.open();
+    assert.deepEqual(chime.played, ['BullishCaution', 'Bullish']);
+    assert.equal(pip.alertCaution, false);
+  } finally {
+    await pip.close();
+  }
+});
+
+test('banner outline after a sound: white, or yellow when the alignment came with a caution', () => {
+  const aligned = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)));
+  const strokeColors = (flash) => {
+    const c = recorder();
+    const seen = [];
+    const stroke = c.stroke;
+    c.stroke = () => { seen.push(c.strokeStyle); stroke(); };
+    drawPip(c, aligned, { width: 1280, height: 720, radius: 80, flash });
+    return seen;
+  };
+  assert.equal(strokeColors(true)[0], '#eef1f7');
+  assert.equal(strokeColors('caution')[0], '#f5b942');
+  assert.notEqual(strokeColors(false)[0], '#f5b942');
 });

@@ -119,38 +119,36 @@ test('caution and early flag', () => {
   assert.match(one.caution, new RegExp(`Only ${CONFIG.meter.weights.volume}% of the meter weight has data`));
 });
 
-test('the small triangle: the mean of fast sections, lean and Close Estimate', () => {
-  // the screenshot: fast -3, points 97/3, W 80/0, Close Estimate red 99 / neutral 0 / green 1
-  const shot = { fast: { net: -3 }, share: { bear: 97, bull: 3 }, lean: { bear: 80, even: 20, bull: 0 },
-    close: { bear: 0.99, neutral: 0, bull: 0.01 } };
-  const p = pointerOf(shot, M);
-  assert.deepEqual(p.parts, { fast: -3, lean: -87, close: -98 });
-  assert.ok(Math.abs(p.net - (-3 - 87 - 98) / 3) < 1e-9);
-  assert.equal(p.side, 'Bearish');
-  // everything at the other end gives the green end; a mirror gives the mirror
-  const mirror = pointerOf({ fast: { net: 3 }, share: { bear: 3, bull: 97 }, lean: { bear: 0, even: 20, bull: 80 },
-    close: { bear: 0.01, neutral: 0, bull: 0.99 } }, M);
-  assert.ok(Math.abs(mirror.net + p.net) < 1e-9);
-  assert.equal(pointerOf({ fast: { net: 100 }, share: { bear: 0, bull: 100 }, lean: { bear: 0, even: 0, bull: 100 }, close: { bear: 0, neutral: 0, bull: 1 } }, M).net, 100);
-  // the neutral share pulls the Close Estimate part to the middle
-  const flat = pointerOf({ close: { bear: 0.2, neutral: 0.7, bull: 0.1 } }, M);
-  assert.ok(Math.abs(flat.parts.close + 10) < 1e-9);
-  // a part without data is left out, the others share its place; nothing at all = no triangle
-  assert.ok(Math.abs(pointerOf({ ...shot, close: null }, M).net - (-3 - 87) / 2) < 1e-9);
-  assert.equal(pointerOf({ ...shot, share: null }, M).parts.lean, -80);
+test('the small triangle: the fast sections alone, where the needle may be heading', () => {
+  // the case the old three-part mean hid: fast sections already turned, the rest still bullish
+  const p = pointerOf({ fast: { net: -10 }, share: { bear: 5, bull: 95 }, lean: { bear: 0, even: 10, bull: 90 },
+    close: { bear: 0.1, neutral: 0.1, bull: 0.8 } }, M);
+  assert.equal(p.net, -10); // not (−10 + 90 + 70) ÷ 3 = +50
+  assert.equal(p.side, 'Balanced');
+  assert.deepEqual(Object.keys(p).sort(), ['net', 'side']);
+  // the lean and the Close Estimate no longer move it
+  assert.deepEqual(pointerOf({ fast: { net: 30 }, close: { bear: 0.99, neutral: 0, bull: 0.01 } }, M), pointerOf({ fast: { net: 30 } }, M));
+  // a mirror gives the mirror, kept inside the arc
+  assert.equal(pointerOf({ fast: { net: 40 } }, M).net, -pointerOf({ fast: { net: -40 } }, M).net);
+  assert.equal(pointerOf({ fast: { net: 140 } }, M).net, 100);
+  // no fast data = no triangle, whatever else there is
   assert.equal(pointerOf({}, M), null);
-  // colour: Balanced inside the meter's own threshold
+  assert.equal(pointerOf({ fast: { net: null }, close: { bear: 0.2, neutral: 0.1, bull: 0.7 } }, M), null);
+  // colour: Balanced inside the meter's own threshold, so the opposite zone = TURN?
   assert.equal(pointerOf({ fast: { net: M.sideEnter - 1 } }, M).side, 'Balanced');
   assert.equal(pointerOf({ fast: { net: M.sideEnter } }, M).side, 'Bullish');
+  assert.equal(pointerOf({ fast: { net: -M.sideEnter } }, M).side, 'Bearish');
 });
 
-test('the triangle needs a score, and then uses the Close Estimate when it has one', () => {
+test('the triangle needs a score; it follows the fast sections, never the Close Estimate', () => {
   assert.equal(masterBias(new CandleSession(0, 100_000, ctx).snapshot()).pointer, null);
   const m = masterBias(rise);
-  assert.equal(m.pointer.parts.close, null); // no calibration in this replay
-  assert.equal(m.pointer.parts.fast, m.fast.net);
+  assert.equal(m.pointer.net, m.fast.net);
+  assert.equal(m.closeN, null); // no calibration in this replay
   const withClose = masterBias({ ...rise, probability: { ok: true, bull: 0.7, bear: 0.2, neutral: 0.1, n: 300 } });
-  assert.ok(Math.abs(withClose.pointer.parts.close - 50) < 1e-9);
-  assert.ok(Math.abs(withClose.pointer.net - (m.pointer.parts.fast + m.pointer.parts.lean + 50) / 3) < 1e-9);
+  assert.deepEqual(withClose.pointer, m.pointer);
+  assert.equal(withClose.closeN, 300); // how many past candles the Close Estimate rests on
   assert.ok(clean(withClose));
+  // TURN? (turning) is exactly the triangle in the zone opposite the side
+  assert.equal(m.turning, m.pointer.side !== 'Balanced' && m.pointer.side !== m.side && m.side !== 'Balanced');
 });

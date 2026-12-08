@@ -70,6 +70,18 @@ export function agreeOf(m) {
   return `▲${m.lean.bull}% =${m.lean.even}% ▼${m.lean.bear}%`;
 }
 
+/**
+ * A Close Estimate whose 95% range is wider than ± this share (0.10 = ±10 points) is rough:
+ * it rests on few similar past candles. With 300 of them, G 64% means about 59–69%; with
+ * 40 (the least that gives an estimate at all) it means about 49–79%. Display choice.
+ */
+export const CLOSE_MARGIN = 0.10;
+
+/** Half-width of the 95% range of a share p estimated from n candles (null without both). */
+export function closeMargin(p, n) {
+  return finite(p) && finite(n) && n > 0 ? 1.96 * Math.sqrt((Math.min(1, Math.max(0, p)) * (1 - Math.min(1, Math.max(0, p)))) / n) : null;
+}
+
 /** Zone of the gauge a score is in: 'bull' / 'bear' beyond the threshold, else 'warn' (yellow). */
 export const zoneOf = (net, threshold) => (!finite(net) ? 'na' : net >= threshold ? 'bull' : net <= -threshold ? 'bear' : 'warn');
 
@@ -86,6 +98,10 @@ export function frameOf(info) {
   const p = ready && finite(m.bull?.close) && finite(m.bear?.close) && finite(m.neutral)
     ? { red: m.bear.close, neutral: m.neutral, green: m.bull.close } : null;
   const r = p ? Math.round(p.red * 100) : null, g = p ? Math.round(p.green * 100) : null;
+  // rough when the leading side's range is wide: few similar past candles ("~64%", faded bar)
+  const margin = p ? closeMargin(Math.max(p.red, p.green), m.closeN) : null;
+  const rough = margin != null && margin > CLOSE_MARGIN;
+  const approx = rough ? '~' : '';
   const d = ready && finite(m.velocity?.delta) ? m.velocity.delta : null;
   return {
     id,
@@ -109,8 +125,9 @@ export function frameOf(info) {
     agree: agreeOf(m),
     flag: ready ? flagOf(m, s?.regime) : null,
     close: p,
-    red: p ? `R ${pct(p.red * 100, 0)}` : 'R N/A',
-    green: p ? `G ${pct(p.green * 100, 0)}` : 'G N/A',
+    closeRough: rough,
+    red: p ? `R ${approx}${pct(p.red * 100, 0)}` : 'R N/A',
+    green: p ? `G ${approx}${pct(p.green * 100, 0)}` : 'G N/A',
     // the larger of the two is drawn bright, the other dimmed (null when equal or N/A)
     closeLead: p && r !== g ? (g > r ? 'green' : 'red') : null,
     change: dollars(diff),
