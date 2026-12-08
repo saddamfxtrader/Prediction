@@ -11,7 +11,6 @@ import { MemoryBackend } from '../src/store/db.js';
 import { plan, readCache, writeCache, CALIBRATION_KEY } from '../src/store/calibrationCache.js';
 import { streamPath } from '../src/data/socket.js';
 import { sectionsFor, SECTIONS, windowText } from '../src/ui/cards.js';
-import { BRIEF_IDS, sectionBrief } from '../src/ui/briefs.js';
 import { candleStart } from '../src/core/utils.js';
 import { measure, spans } from '../tools/measure-sections.mjs';
 
@@ -129,16 +128,15 @@ for (const id of TIMEFRAME_ORDER) {
     for (const r of c.rows) assert.equal(r.weight, tf.meter.weights[r.id]);
     assert.ok(c.ready);
     assert.equal(masterBias(snap).verdict.lead.startsWith(tf.label), true);
-    // texts: every card and brief, with this timeframe's labels
+    // texts: every card, with this timeframe's labels
     for (const sec of sectionsFor(tf)) for (const row of sec.rows) for (const d of row) {
       const [v, , sub] = d.get(snap);
       assert.doesNotMatch(`${d.label} | ${v} | ${sub}`, BAD, `${id} ${d.label}`);
     }
-    for (const b of BRIEF_IDS) for (const [l, v] of sectionBrief(b, snap).flat()) assert.doesNotMatch(`${l} ${v}`, BAD, `${id} ${b}`);
   });
 }
 
-test('card and brief texts name each timeframe\'s windows; H1 texts are unchanged', () => {
+test('card texts name each timeframe\'s windows; H1 texts are unchanged', () => {
   assert.equal(sectionsFor('H1'), SECTIONS);
   const labels = (id) => sectionsFor(id).flatMap((s) => s.rows.flat().map((c) => c.label));
   assert.ok(labels('H1').includes('30s Momentum') && labels('H1').includes('Buying 5m'));
@@ -153,8 +151,6 @@ test('card and brief texts name each timeframe\'s windows; H1 texts are unchange
   const liq = (id) => sectionsFor(id).find((s) => s.id === 'liquidity').rows.flat();
   const snap = new CandleSession(T, 100_000, ctx, () => null, 'H8').snapshot();
   assert.equal(liq('H8').find((c) => c.label === 'Bid Depth Change').get(snap)[2], 'top 20 vs 60s ago');
-  const brief = (id) => sectionBrief('pressure', new CandleSession(T, 100_000, ctx, () => null, id).snapshot()).flat().map((x) => x[0]);
-  assert.deepEqual([brief('H1')[0], brief('M15')[0], brief('H8')[0]], ['Buy1m', 'Buy30s', 'Buy5m']);
 });
 
 test('context and tolerances are measured on the timeframe\'s own candles', () => {
@@ -198,7 +194,7 @@ test('calibration caches are separate per timeframe', async () => {
   const db = new MemoryBackend();
   for (const id of TIMEFRAME_ORDER) {
     const { cacheKey, blockMs } = TIMEFRAMES[id].calibration;
-    await writeCache(db, { fullAt: T, bars: [[T, 1, TIMEFRAME_ORDER.indexOf(id)]] }, cacheKey);
+    await writeCache(db, { fullAt: T, bars: [[T, 1, TIMEFRAME_ORDER.indexOf(id), 1]] }, cacheKey);
     assert.equal(blockMs > 0, true);
   }
   for (const id of TIMEFRAME_ORDER) {
@@ -208,7 +204,7 @@ test('calibration caches are separate per timeframe', async () => {
   assert.equal((await readCache(db)).bars[0][2], TIMEFRAME_ORDER.indexOf('H1')); // default key = H1
   // incremental plan uses the timeframe's bar length
   const { blockMs, lookback } = TIMEFRAMES.H4.calibration;
-  const cached = { fullAt: T, bars: [[T - 10 * blockMs, 1, 1], [T - blockMs, 1, 1]] };
+  const cached = { fullAt: T, bars: [[T - 10 * blockMs, 1, 1, 1], [T - blockMs, 1, 1, 1]] };
   assert.deepEqual(plan(cached, T + 1000, T - 10 * blockMs, T + blockMs, { step: blockMs, lookback }), { full: false, start: T, end: T + blockMs });
 });
 

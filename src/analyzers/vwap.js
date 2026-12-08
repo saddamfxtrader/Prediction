@@ -9,7 +9,8 @@ const VALUE_SHARE = 0.7;
  * and the 70% value area of this candle's own volume profile.
  * The profile uses the same buckets as the "Top Price Level" card (close price, priceBin),
  * so the POC here is the same POC. Sums are kept relative to the open for precision.
- * Per bar: O(1) for VWAP, O(levels) for the value area (levels = range ÷ priceBin, small).
+ * Per bar: O(1) for VWAP, O(levels) for the value area (levels = range ÷ priceBin, small;
+ * kept sorted as they appear, never re-sorted).
  */
 export class VwapAnalyzer {
   /** long: the timeframe's long window in seconds (300 on H1) for the VWAP slope. */
@@ -24,6 +25,7 @@ export class VwapAnalyzer {
     this.side = 0; this.crosses = 0; this.touch = 0; this.away = false; this.holds = 0; this.rejects = 0;
     this.volAbove = 0; this.volBelow = 0; this.buyAbove = 0; this.sellBelow = 0;
     this.profile = new Map();
+    this.sorted = []; // the profile's price levels, kept in order (no sort every second)
     this.va = null; this.pocUp = 0; this.pocDown = 0;
     this.aboveValue = 0; this.belowValue = 0;
   }
@@ -41,6 +43,7 @@ export class VwapAnalyzer {
       const tp = (bar.h + bar.l + bar.c) / 3 - this.open;
       this.v += bar.v; this.pv += tp * bar.v; this.pv2 += tp * tp * bar.v;
       const level = Math.floor(bar.c / this.bin) * this.bin;
+      if (!this.profile.has(level)) this.#insert(level);
       this.profile.set(level, (this.profile.get(level) ?? 0) + bar.v);
       this.#valueArea();
     }
@@ -83,6 +86,22 @@ export class VwapAnalyzer {
     }
   }
 
+  #insert(level) {
+    const a = this.sorted;
+    let lo = 0, hi = a.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < level) lo = m + 1; else hi = m; }
+    a.splice(lo, 0, level);
+  }
+
+  /** The candle's VWAP, its ±1σ band, POC and value area, for the Levels list (no snapshot needed). */
+  levels() {
+    const w = this.#vwap(), sd = this.#sd();
+    return {
+      vwap: w, upper: w != null && sd > 0 ? w + sd : null, lower: w != null && sd > 0 ? w - sd : null,
+      poc: this.va?.poc ?? null, vah: this.va?.high ?? null, val: this.va?.low ?? null,
+    };
+  }
+
   #valueArea() {
     // POC: the first level with the largest volume, in insertion order (same rule as VolumeAnalyzer)
     let poc = null, best = -1, total = 0;
@@ -90,7 +109,7 @@ export class VwapAnalyzer {
       total += v;
       if (v > best) { best = v; poc = price; }
     }
-    const levels = [...this.profile.keys()].sort((a, b) => a - b);
+    const levels = this.sorted;
     let lo = levels.indexOf(poc), hi = lo, acc = best;
     while (acc < VALUE_SHARE * total && (lo > 0 || hi < levels.length - 1)) {
       const down = lo > 0 ? this.profile.get(levels[lo - 1]) : -1;

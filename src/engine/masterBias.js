@@ -1,7 +1,16 @@
 import { timeframe } from '../config.js';
-import { consensus, sideOf, sectionLean, wholeShares, meterOf, LEAN_BAND } from './consensus.js';
+import { consensus, sideOf, sectionLean, wholeShares, meterOf, enterOf, LEAN_BAND } from './consensus.js';
 
 export { sectionLean, LEAN_BAND };
+
+/**
+ * CONFLICT: the meter shows a side while the Close Estimate gives at least this chance to the
+ * other side (Up/Down, Binance rule). Not in the first part of the candle (EARLY), where the
+ * estimate is close to 50/50 and the meter has little behind it. Display choice, not a statistic.
+ */
+export const CONFLICT_P = 0.55;
+/** VOL↑ counts an expansion as two-sided while the efficiency of the long window is below this (%). */
+export const TWO_SIDED = 30;
 
 /**
  * Data model of the Market Master Meter (full and compact). Pure function, no DOM.
@@ -12,8 +21,9 @@ export { sectionLean, LEAN_BAND };
  * - candleStrength() is no longer mixed in (its evidence is inside the sections);
  *   the scoreboard still measures it, so both can be compared.
  * - The Close Estimate (historical close rates) feeds neither the score nor the triangle:
- *   it is its own answer (the R / G bar of the floating window), with how many past
- *   candles it rests on (closeN).
+ *   it is its own answer (the DN / UP bar: Binance Up/Down, close above the open = Up), with
+ *   how many past candles it rests on (closeN). When the two disagree clearly, the caution
+ *   is CONFLICT: a reason not to trade, not a vote for either.
  * - The small triangle on the arc (pointerOf) = the fast sections alone: where the needle
  *   may be heading.
  * - $, %, sigma and counts are never added or averaged together.
@@ -59,25 +69,34 @@ function emptyModel(rows = [], label = 'H1') {
     bear: emptySide(), bull: emptySide(),
     sections: { bull: 0, bear: 0, even: 0, total: 0 },
     sectionsTotal: 0, agree: null, neutral: null, closeN: null,
-    fast: null, pointer: null, turning: false, velocity: null,
+    fast: null, pointer: null, turning: false, turnRaw: false, conflict: false, volUp: false,
+    regime: null, groups: null, velocity: null,
     lead: null, detail: '', caution: 'Waiting for enough data.',
     verdict: { lead: `${label} `, word: null, tail: '' },
   };
 }
 
 /**
- * s: CandleSession snapshot or null. prevSide: side shown last time (hysteresis).
+ * s: CandleSession snapshot or null.
+ * prev: what was shown last time. A side ('Bullish' / 'Bearish' / 'Balanced' / null) for the
+ *   hysteresis alone, or the memory of a MeterState ({ side, turnSince }): then TURN? needs the
+ *   fast sections against the side for one short window (30 s on H1) before it shows.
  * tf: timeframe id, used when s is null (otherwise s.timeframe; H1 when neither is set).
+ * @param {?import('../types.js').Snapshot} s
+ * @returns {import('../types.js').MeterModel}
  */
-export function masterBias(s, prevSide = null, tf = null) {
+export function masterBias(s, prev = null, tf = null) {
+  const mem = prev && typeof prev === 'object' ? prev : { side: prev };
   const id = s?.timeframe ?? tf;
-  const label = timeframe(id).label;
+  const T = timeframe(id);
+  const label = T.label;
   const M = meterOf(id);
   if (!s) return emptyModel(consensus(null, null, id).rows, label);
   const c = s.consensus ?? consensus(s);
   const { ready, coverage, lean, sections } = c;
   const net = ready ? c.net : null;
-  const side = ready ? sideOf(net, prevSide, M) : null;
+  const regime = s.regime?.tag ?? null;
+  const side = ready ? sideOf(net, mem.side ?? null, M, regime) : null;
 
   // Gauge ends: each side's share of the directional points in the score.
   let share = null;
@@ -89,10 +108,12 @@ export function masterBias(s, prevSide = null, tf = null) {
   }
 
   const p = s.probability?.ok ? s.probability : null;
+  // Up / Down (Binance rule); an estimate without them (older callers) falls back to bull / bear
+  const up = p ? orNull(p.up ?? p.bull) : null, down = p ? orNull(p.down ?? p.bear) : null;
   const sideOfKey = (key) => ({
     weight: lean ? lean[key] : null,
     sections: sections.total ? sections[key] : null,
-    close: p ? orNull(key === 'bull' ? p.bull : p.bear) : null,
+    close: key === 'bull' ? up : down,
   });
 
   // Weight and sections that agree with the master side (not shown when Balanced).
@@ -102,8 +123,12 @@ export function masterBias(s, prevSide = null, tf = null) {
 
   // The quick sections pointing clearly the other way: a turn may be starting.
   const fast = ready ? c.fast : null;
-  const turning = Boolean(fast && agreeKey
+  const turnRaw = Boolean(fast && agreeKey
     && (agreeKey === 'bull' ? fast.net <= -M.sideEnter : fast.net >= M.sideEnter));
+  // with a MeterState's memory: only once it has lasted one short window
+  const turning = 'turnSince' in mem
+    ? turnRaw && mem.turnSince != null && s.elapsedSec - mem.turnSince >= T.windows.short
+    : turnRaw;
 
   // The small triangle on the arc: the fast sections alone (only with a score).
   const pointer = ready ? pointerOf({ fast }, M) : null;
@@ -123,15 +148,32 @@ export function masterBias(s, prevSide = null, tf = null) {
   }
 
   const early = ready && s.elapsedSec < M.earlySec;
+
+  // The meter's side against the Close Estimate's Up/Down: no trade, whichever is right
+  const against = agreeKey === 'bull' ? down : agreeKey === 'bear' ? up : null;
+  const conflict = Boolean(ready && !early && finite(against) && against >= CONFLICT_P);
+
+  // VOL↑ only when the expansion is not simply the side's own move: two-sided (an inefficient
+  // path) or against the side (the mid-window move points the other way); no side = any expansion
+  let volUp = false;
+  if (ready && s.volatility?.regime === 'Expanding') {
+    const cons = s.volatility.consistency;
+    const move = s.momentum?.m60;
+    const twoSided = finite(cons) && cons < TWO_SIDED;
+    const opposite = finite(move) && (agreeKey === 'bull' ? move < 0 : agreeKey === 'bear' ? move > 0 : false);
+    volUp = !agreeKey || twoSided || opposite;
+  }
+
   let caution = '';
   if (!ready) {
     caution = s.elapsedSec >= M.minElapsedSec && coverage > 0 && coverage < M.minCoverage
       ? `Only ${coverage}% of the meter weight has data.` : 'Waiting for enough data.';
   } else if (turning) caution = 'Fast sections point the other way: a turn may be starting.';
-  else if (s.volatility?.regime === 'Expanding') caution = 'Volatility is expanding: scores can flip quickly.';
+  else if (conflict) caution = `Meter and Close Estimate disagree (${agreeKey === 'bull' ? 'DN' : 'UP'} ${Math.round(against * 100)}%): no clear trade.`;
+  else if (volUp) caution = 'Volatility is expanding against the side or both ways: scores can flip quickly.';
   else if (early) caution = 'Early in the candle: low reliability.';
 
-  const grade = gradeOf(net, M);
+  const grade = gradeOf(net, { ...M, sideEnter: enterOf(M, regime) });
   const detail = [grade ? `${grade} signal` : null, agree ? `${agree.weight}% of weight agrees` : null]
     .filter(Boolean).join(' · ');
 
@@ -149,6 +191,10 @@ export function masterBias(s, prevSide = null, tf = null) {
     neutral: p ? orNull(p.neutral) : null,
     // how many similar past candles the Close Estimate rests on (effective count): few = rough
     closeN: p ? orNull(p.n) : null,
-    fast, pointer, turning, velocity, lead, detail, caution, verdict,
+    // a normal (1σ) move from now to the close, in dollars (risk text "±$310 to close")
+    closeRange: orNull(s.closeRange),
+    fast, pointer, turning, turnRaw, conflict, volUp, regime,
+    groups: ready ? c.groups ?? null : null,
+    velocity, lead, detail, caution, verdict,
   };
 }

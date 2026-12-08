@@ -109,12 +109,9 @@ const FACTORS = {
   ],
   wick: [
     { id: 'wick.size', fn: (s) => versus(s.wick.lower, s.wick.upper, P(s, 'usd')) },                     // Lower / Upper Wick
-    { id: 'wick.growth', fn: (s) => {                                                       // Lower / Upper Growth
-      const { lowerGrowth: lo, upperGrowth: up } = s.wick;
-      if (!finite(lo) || !finite(up)) return null;
-      // a growing lower wick or a shrinking upper wick is bullish, and the reverse is bearish
-      return versus(Math.max(lo, 0) + Math.max(-up, 0), Math.max(up, 0) + Math.max(-lo, 0), P(s, 'usdPerMin'));
-    } },
+    // Late Low / High Rejections: beyond the range in the last part of the candle, with volume,
+    // and back inside (replaces Lower / Upper Growth, which said almost nothing about the close)
+    { id: 'wick.late', fn: (s) => events(s.wick.lateLower, s.wick.lateUpper) },
     // Body (with direction) is price vs open: the position the Close Estimate already uses.
     { id: 'wick.body', meter: false,
       fn: (s) => (s.wick.range ? signedShare(s.current - s.open, s.wick.range) : null) },
@@ -130,16 +127,16 @@ const FACTORS = {
   ],
   pressure: [
     { id: 'pressure.buying5m', fn: (s) => percent(s.pressure.buying5m) },                    // Buying / Selling 5m
-    { id: 'pressure.breaks', fn: (s) => {                                                   // Breakouts and breakdowns
+    { id: 'pressure.breaks', fn: (s) => {                                                   // Breaks held / Sweeps
       const p = s.pressure;
-      if (p.breakoutAttempts == null || p.breakdownAttempts == null) return null;
-      // each attempt counts once: for its own side if it held, for the other side if it failed
-      return events(
-        p.breakoutAttempts - p.failedBreakouts + p.failedBreakdowns,
-        p.breakdownAttempts - p.failedBreakdowns + p.failedBreakouts,
-      );
+      if (p.breakoutsHeld == null || p.breakdownsHeld == null) return null;
+      // every level: a break that held counts for its own side, a sweep (back inside before
+      // it held) for the other side; an attempt still pending counts for neither yet
+      return events(p.breakoutsHeld + p.lowSweeps, p.breakdownsHeld + p.highSweeps);
     } },
-    { id: 'pressure.recovery', fn: (s) => percent(s.pressure.recoveryFromLow) },             // Recovery / Pullback
+    // Recovery / Pullback is (price − low) ÷ range: the same ratio as price.fromExtreme (From Low /
+    // From High), so the meter counts it once, there. It still counts in the Pressure header.
+    { id: 'pressure.recovery', meter: false, fn: (s) => percent(s.pressure.recoveryFromLow) },
     // Book Imbalance is the same top-20 book the Order Book Liquidity section reads.
     { id: 'pressure.book', meter: false, fn: (s) => signedShare(s.pressure.bookImbalance, 100) },
   ],
@@ -164,7 +161,9 @@ const FACTORS = {
   structure: [
     { id: 'structure.highs', fn: (s) => events(s.structure.higherHighs, s.structure.lowerLows) },        // HH / LL
     { id: 'structure.lows', fn: (s) => events(s.structure.higherLows, s.structure.lowerHighs) },         // HL / LH
-    { id: 'structure.bos', fn: (s) => events(s.structure.bosUp, s.structure.bosDown) },                  // Bullish / Bearish BOS
+    // Bullish / Bearish BOS: a break that held counts for its side, a failed one for the other side
+    { id: 'structure.bos', fn: (s) => events(
+      s.structure.bosUp + (s.structure.failedBosDown ?? 0), s.structure.bosDown + (s.structure.failedBosUp ?? 0)) },
     { id: 'structure.choch', fn: (s) => events(s.structure.chochUp, s.structure.chochDown) },            // Bullish / Bearish CHoCH
     { id: 'structure.risingMinutes', fn: (s) => events(s.structure.risingMinutes, s.structure.fallingMinutes) }, // Rising / Falling
     { id: 'structure.greenMinutes', fn: (s) => events(s.structure.greenMinutes, s.structure.redMinutes) },      // Green / Red Minutes
@@ -179,6 +178,26 @@ const FACTORS = {
     { id: 'vwap.poc', fn: (s) => events(s.vwap.pocUp, s.vwap.pocDown) },                      // POC Shifts Up / Down
   ],
 };
+
+/**
+ * The quick factors of the fast sections (CONFIG meter.fast): what the small triangle and
+ * TURN? read (consensus.js fastScore). Not added to the needle a second time: the needle uses
+ * FACTORS above. Taker share over the mid window (1m on H1) is a fast-only factor.
+ */
+export const FAST_FACTORS = Object.freeze({
+  pressure: [
+    { id: 'pressure.buying1m', fn: (s) => percent(s.pressure?.buying1m) },
+    { id: 'pressure.buying5m', fn: (s) => percent(s.pressure?.buying5m) },
+  ],
+  momentum: [
+    { id: 'momentum.blend', fn: (s) => (finite(s.momentum?.bullish) && finite(s.momentum?.bearish)
+      ? softShare(s.momentum.bullish - s.momentum.bearish, 100) : null) },
+  ],
+  liquidity: [
+    { id: 'liquidity.attack', fn: (s) => (s.liquidity ? versus(s.liquidity.buyVsAsk, s.liquidity.sellVsBid) : null) },
+    { id: 'liquidity.topLean', fn: (s) => softShare(s.liquidity?.topLean, 100) },
+  ],
+});
 
 /** Section ids in dashboard order: the meter weight order (heaviest first). */
 export const SECTION_ORDER = Object.keys(CONFIG.meter.weights);

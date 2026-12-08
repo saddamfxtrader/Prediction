@@ -48,10 +48,29 @@ test('bull + bear is always 100, and direction follows the data', () => {
 
 const factor = (id) => Object.values(BIAS_FACTORS).flat().find((f) => f.id === id);
 
-test('a failed breakout counts once, for the bears', () => {
-  const p = { breakoutAttempts: 1, failedBreakouts: 1, breakdownAttempts: 0, failedBreakdowns: 0 };
+test('a swept high counts once, for the bears; a held break for its own side', () => {
+  const p = { breakoutsHeld: 0, breakdownsHeld: 0, highSweeps: 1, lowSweeps: 0 };
   // one event: bearish, but shrunk toward even (EVENT_PRIOR), never a full 0
   assert.equal(factor('pressure.breaks').fn({ pressure: p }), EVENT_PRIOR / (1 + 2 * EVENT_PRIOR));
+  assert.equal(factor('pressure.breaks').fn({ pressure: { ...p, highSweeps: 0, breakoutsHeld: 1 } }), (1 + EVENT_PRIOR) / (1 + 2 * EVENT_PRIOR));
+  assert.equal(factor('pressure.breaks').fn({ pressure: { ...p, highSweeps: 0 } }), null); // pending only: no evidence yet
+});
+
+test('pressure: every level, sweep (back inside before it held) vs acceptance (held one mid window)', async () => {
+  const { PressureAnalyzer } = await import('../src/analyzers/pressure.js');
+  const x = new PressureAnalyzer(100_100, 99_900, 4, { hold: 60, levels: [{ price: 100_050, dir: 1, label: 'swing' }] });
+  let t = 0;
+  const at = (c, n = 1) => { for (let i = 0; i < n; i++) x.update({ t: (t++) * 1000, c }); };
+  at(100_000, 5);
+  at(100_060, 10); at(100_040);      // above the swing for 10 s, back inside: a high sweep
+  at(100_060, 70);                   // above again and stays a minute: held
+  let s = x.snapshot({ flow60: { v: 0 }, flow300: { v: 0 }, book: null, high: 100_060, low: 100_000, price: 100_060, momentum: {} });
+  assert.deepEqual([s.highSweeps, s.breakoutsHeld, s.lowSweeps, s.breakdownsHeld], [1, 1, 0, 0]);
+  at(100_110, 5); at(100_090);       // the previous high taken and lost at once: a second sweep
+  s = x.snapshot({ flow60: { v: 0 }, flow300: { v: 0 }, book: null, high: 100_110, low: 100_000, price: 100_090, momentum: {} });
+  assert.equal(s.highSweeps, 2);
+  assert.deepEqual([s.breakoutAttempts, s.failedBreakouts], [1, 1]); // the old counts of the previous high
+  assert.equal(s.lastLevelEvent.kind, 'sweep');
 });
 
 test('rare-event counts are shrunk: one event is not 100%, many events still lean hard', () => {
@@ -70,7 +89,7 @@ test('factor ids are unique and every meter factor is counted in one section onl
   for (const [sec, list] of Object.entries(BIAS_FACTORS)) for (const f of list) assert.ok(f.id.startsWith(`${sec}.`), f.id);
   // duplicates of evidence another section owns are left out of the meter only
   const off = Object.values(BIAS_FACTORS).flat().filter((f) => f.meter === false).map((f) => f.id).sort();
-  assert.deepEqual(off, ['pressure.book', 'wick.body']);
+  assert.deepEqual(off, ['pressure.book', 'pressure.recovery', 'wick.body']);
 });
 
 test('meter view leaves out the duplicate factors, the header keeps them', () => {

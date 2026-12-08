@@ -1,5 +1,17 @@
 import { CONFIG } from '../config.js';
 import { parseKline } from '../core/utils.js';
+import { diag } from '../core/diag.js';
+
+/** One request may take this long before the next host is tried. */
+export const REST_TIMEOUT_MS = 12_000;
+
+/** AbortSignal.timeout(), with a fallback for older phone browsers (Safari < 16). */
+const timeoutSignal = (ms) => {
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+  const ctrl = new AbortController();
+  setTimeout(() => ctrl.abort(), ms);
+  return ctrl.signal;
+};
 
 let hostIndex = 0;
 
@@ -7,13 +19,12 @@ async function getJson(path) {
   let lastError;
   for (let i = 0; i < CONFIG.restHosts.length; i++) {
     const host = CONFIG.restHosts[(hostIndex + i) % CONFIG.restHosts.length];
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 12_000);
     try {
-      const res = await fetch(host + path, { signal: ctrl.signal, cache: 'no-store' });
+      const res = await fetch(host + path, { signal: timeoutSignal(REST_TIMEOUT_MS), cache: 'no-store' });
       if (res.status === 429 || res.status === 418) {
         const err = new Error('Rate limited by exchange');
         err.rateLimited = true;
+        diag.log('error', `rate limited (${res.status}) on ${path.split('?')[0]}`);
         throw err;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -22,9 +33,8 @@ async function getJson(path) {
       return body;
     } catch (e) {
       lastError = e;
+      if (!e.rateLimited) diag.log('warn', `${host.replace(/^https:\/\//, '')}${path.split('?')[0]}: ${e.message}`);
       if (e.rateLimited) break; // never hammer another host after a rate limit
-    } finally {
-      clearTimeout(timer);
     }
   }
   throw lastError;

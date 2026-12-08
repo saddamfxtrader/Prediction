@@ -107,8 +107,15 @@ test('close estimate is N/A unless the probability is usable, and never feeds th
 });
 
 test('caution and early flag', () => {
-  const at = (elapsedSec, regime) => masterBias({ ...rise, elapsedSec, volatility: { ...rise.volatility, regime } });
+  const at = (elapsedSec, regime, m60 = -1, consistency = 80) => masterBias({ ...rise, elapsedSec,
+    volatility: { ...rise.volatility, regime, consistency }, momentum: { ...rise.momentum, m60 } });
+  assert.equal(rise.consensus.side ?? masterBias(rise).side, 'Bullish');
+  // VOL↑ only against the side or both ways, never for the side's own clean move
   assert.match(at(900, 'Expanding').caution, /Volatility is expanding/);
+  assert.equal(at(900, 'Expanding').volUp, true);
+  assert.equal(at(900, 'Expanding', 2).volUp, false);
+  assert.equal(at(900, 'Expanding', 2).caution, '');
+  assert.equal(at(900, 'Expanding', 2, 10).volUp, true); // two-sided: an inefficient path
   assert.match(at(100, 'Normal').caution, /Early in the candle/);
   assert.equal(at(100, 'Normal').early, true);
   assert.equal(at(900, 'Normal').caution, '');
@@ -151,4 +158,80 @@ test('the triangle needs a score; it follows the fast sections, never the Close 
   assert.ok(clean(withClose));
   // TURN? (turning) is exactly the triangle in the zone opposite the side
   assert.equal(m.turning, m.pointer.side !== 'Balanced' && m.pointer.side !== m.side && m.side !== 'Balanced');
+});
+
+test('Close Estimate as Up/Down (Binance rule), and CONFLICT when it clearly disagrees with the side', async () => {
+  const { CONFLICT_P } = await import('../src/engine/masterBias.js');
+  const est = (up) => ({ ok: true, up, down: 1 - up, bull: up - 0.1, bear: 0.9 - up, neutral: 0.2, n: 300, margin: 0.05 });
+  const agree = masterBias({ ...rise, probability: est(0.7) });
+  assert.equal(agree.side, 'Bullish');
+  assert.equal(agree.bull.close, 0.7);   // Up, not the three-way bull share
+  assert.ok(Math.abs(agree.bear.close - 0.3) < 1e-12);
+  assert.equal(agree.conflict, false);
+  const against = masterBias({ ...rise, probability: est(1 - CONFLICT_P) });
+  assert.equal(against.conflict, true);
+  assert.match(against.caution, /Meter and Close Estimate disagree \(DN 55%\)/);
+  assert.equal(masterBias({ ...rise, probability: est(0.5) }).conflict, false);
+  // not in the early part of the candle, where both say little
+  assert.equal(masterBias({ ...rise, elapsedSec: 100, probability: est(0.2) }).conflict, false);
+  // TURN? still comes first
+  assert.equal(masterBias({ ...rise, probability: est(0.2), consensus: { ...rise.consensus, fast: { net: -40 } } }).caution.startsWith('Fast sections'), true);
+});
+
+test('MeterState: the side and TURN? memory live in the engine; TURN? needs one short window', async () => {
+  const { MeterState } = await import('../src/engine/meterState.js');
+  const st = new MeterState('H1');
+  const turned = (elapsedSec) => ({ ...rise, elapsedSec, consensus: { ...rise.consensus, fast: { net: -40, side: 'Bearish' } } });
+  assert.equal(st.update(rise).side, 'Bullish');
+  assert.equal(st.side, 'Bullish');
+  // the fast sections turn: no TURN? for the first 30 s (H1 short window), then it shows
+  assert.equal(st.update(turned(900)).turning, false);
+  assert.equal(st.update(turned(910)).turning, false);
+  assert.equal(st.update(turned(930)).turning, true);
+  // a gap in the condition starts the wait again
+  assert.equal(st.update({ ...rise, elapsedSec: 931 }).turning, false);
+  assert.equal(st.update(turned(932)).turning, false);
+  // a new candle forgets the side
+  st.update({ ...rise, openTime: 3_600_000, elapsedSec: 5, consensus: { ...rise.consensus, ready: false, net: null } });
+  assert.equal(st.side, null);
+  // masterBias alone (no memory) keeps the immediate rule
+  assert.equal(masterBias(turned(900), 'Bullish').turning, true);
+});
+
+test('RANGE regime: a side needs a larger score to start, but keeps the usual exit', async () => {
+  const { sideOf } = await import('../src/engine/consensus.js');
+  assert.equal(sideOf(17, null, M), 'Bullish');
+  assert.equal(sideOf(17, null, M, 'RANGE'), 'Balanced');
+  assert.equal(sideOf(M.rangeEnter, null, M, 'RANGE'), 'Bullish');
+  assert.equal(sideOf(-17, 'Bearish', M, 'RANGE'), 'Bearish'); // kept until |score| < 10
+  assert.equal(sideOf(17, null, M, 'TREND'), 'Bullish');
+  assert.equal(CONFIG.timeframes.M15.meter.rangeEnter, 22);
+});
+
+test('position and participation groups, each on its own scale; the needle is unchanged', async () => {
+  const { GROUPS, weightedScore } = await import('../src/engine/consensus.js');
+  const m = masterBias(rise);
+  assert.deepEqual(GROUPS.position, ['vwap', 'structure', 'price']);
+  assert.equal(GROUPS.participation.length, 7);
+  for (const [k, ids] of Object.entries(GROUPS)) {
+    const own = weightedScore(m.rows.filter((r) => ids.includes(r.id))).net;
+    assert.ok(Math.abs(m.groups[k].net - own) < 1e-9, k);
+  }
+  // the needle is the weight-mix of the two groups
+  const w = (ids) => ids.reduce((a, id) => a + M.weights[id], 0);
+  const mix = (m.groups.position.net * w(GROUPS.position) + m.groups.participation.net * w(GROUPS.participation)) / 100;
+  assert.ok(Math.abs(mix - m.net) < 1e-9);
+});
+
+test('fast score: quick factors only, divided by the fast weight that has data', async () => {
+  const { fastScore } = await import('../src/engine/consensus.js');
+  const base = { pressure: { buying1m: 80, buying5m: 80 }, momentum: { bullish: 60, bearish: 0 }, liquidity: { coverage: null } };
+  const noBook = fastScore(base, M);
+  // no book: Pressure and Momentum share the whole scale, so a full push still reaches far
+  const withBook = fastScore({ ...base, liquidity: { coverage: 100, buyVsAsk: 1, sellVsBid: 1, topLean: 0 } }, M);
+  assert.ok(noBook > withBook, `${noBook} ${withBook}`);
+  // breakouts over the whole candle are not quick: they do not move it
+  const slow = fastScore({ ...base, pressure: { ...base.pressure, breakoutAttempts: 9, failedBreakouts: 0, breakdownAttempts: 0, failedBreakdowns: 0 } }, M);
+  assert.equal(slow, noBook);
+  assert.equal(fastScore({ pressure: {}, momentum: {}, liquidity: {} }, M), null);
 });

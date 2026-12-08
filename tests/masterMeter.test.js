@@ -89,7 +89,7 @@ test('caution: a short word after the agreement, no separate line under the mete
   const meter = new MasterMeter(full);
   // no caution paragraph between the gauge and the Sections list any more
   assert.ok(!full.children.some((n) => /note/.test(n.className)));
-  assert.deepEqual(full.children.map((n) => n.className), ['mm-title', 'mm-main', 'mm-build']);
+  assert.deepEqual(full.children.map((n) => n.className), ['mm-title', 'mm-main', 'mm-build', 'mm-groups']);
   const agreeLine = full.all().find((n) => n.className === 'mm-agree');
   const flag = agreeLine.children[1];
   assert.equal(flag.className, 'mm-flag');

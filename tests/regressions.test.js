@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { SecondBarBuilder } from '../src/data/barBuilder.js';
 import { CandleSession } from '../src/session/candleSession.js';
 import { SECTIONS } from '../src/ui/cards.js';
-import { BRIEF_IDS, sectionBrief } from '../src/ui/briefs.js';
 import { signed, pct, num, hhmm } from '../src/ui/format.js';
 
 const T = Date.UTC(2026, 0, 5, 10);
@@ -41,7 +40,6 @@ test('no "-0" anywhere and no "N/A×" pace before the first bar', () => {
       const [v, , sub] = d.get(s);
       assert.doesNotMatch(`${v} | ${sub}`, BAD, d.label);
     }
-    for (const id of BRIEF_IDS) for (const [l, v] of sectionBrief(id, s).flat()) assert.doesNotMatch(v, BAD, `${id} ${l}`);
   };
   scan(new CandleSession(T, 100_000, ctx).snapshot());
   let x = 3, p = 100_000, o = p;

@@ -16,13 +16,16 @@
  *   ┌ progress of the candle ─────────────────────────────────┐
  *   │ H8         BULLISH                              3h12m │
  *   │  ╭─────╮   72% agree                             ▼-20 │
- *   │ │  ╲   │   +$123                              [TURN?] │
- *   │    +42     R 21% ▕████▏▕██▏▕█████████████▏ G 64%       │
- *   │ ▪▪▪▪▪▪▪▪▪▪ (the ten sections)                           │
+ *   │ │  ╲   │   +$123 ±$310                        [TURN?] │
+ *   │    +42     DN 21% ▕█████▏▕██████████████████▏ UP 79%     │
+ *   │ ▪▪▪ ▪▪▪▪▪▪▪ (the ten sections: position | participation) │
  *   └─────────────────────────────────────────────────────────┘
  * Each value is drawn once: the speed arrow and the caution sit in the text column, where
  * there is room for them at every window shape, and the ten squares always stay.
- * In the last 10% of a candle its time left and progress bar turn yellow (pipModel LATE).
+ * In the last 10% of a candle its time left and progress bar turn yellow and the Close
+ * Estimate is drawn larger (pipModel LATE).
+ * Text widths are measured once per font and text (a small cache), and VideoPip skips a
+ * drawing whose picture would not change.
  */
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', warn: '#f5b942', flat: '#f5b942', info: '#5b9dff', na: '#8a93a6',
@@ -89,9 +92,21 @@ export function pipLayout(width, height, radius = 0, n = 4) {
 
 const font = (size, weight) => `${weight} ${Math.max(1, size).toFixed(1)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
 
+/** Measured text widths by font and text: the same texts are measured every half second. */
+const widths = new Map();
+const WIDTHS_MAX = 2000;
+
 function measure(c, str, size, weight) {
-  c.font = font(size, weight);
-  return c.measureText(str).width;
+  const f = font(size, weight);
+  c.font = f;
+  const key = `${f}|${str}`;
+  let w = widths.get(key);
+  if (w == null) {
+    w = c.measureText(str).width;
+    if (widths.size >= WIDTHS_MAX) widths.clear();
+    widths.set(key, w);
+  }
+  return w;
 }
 
 /**
@@ -175,14 +190,15 @@ function gauge(c, f, cx, cy, R, sw, u) {
 }
 
 /**
- * Close Estimate: red | neutral | green bar between "R x%" and "G y%". size / bar in units.
- * The larger of R and G is bright and the other dimmed, so the colour alone says which way
- * past candles like this one closed (a bright R under a BULLISH bias is a conflict).
- * An estimate from few similar past candles reads "~64%" and its bar is faded.
+ * Close Estimate as Binance Up/Down: a red | green bar between "DN x%" and "UP y%", with a
+ * hairline at 50%. size / bar in units. The larger side is bright and the other dimmed, so
+ * the colour alone says which way past candles like this one closed (a bright DN under a
+ * BULLISH bias is a conflict). An estimate from few similar past candles reads "~64%" and
+ * its bar is faded.
  */
 function closeBar(c, f, x, y, w, u, { size = 0.14, bar = 0.075, share = 0.32 } = {}) {
-  const rw = text(c, f.red, x, y, size * u, { weight: 800, color: COLORS.bear, maxW: w * share, alpha: f.closeLead === 'green' ? DIM : 1 });
-  const gw = text(c, f.green, x + w, y, size * u, { weight: 800, color: COLORS.bull, align: 'right', maxW: w * share, alpha: f.closeLead === 'red' ? DIM : 1 });
+  const rw = text(c, f.down, x, y, size * u, { weight: 800, color: COLORS.bear, maxW: w * share, alpha: f.closeLead === 'up' ? DIM : 1 });
+  const gw = text(c, f.up, x + w, y, size * u, { weight: 800, color: COLORS.bull, align: 'right', maxW: w * share, alpha: f.closeLead === 'down' ? DIM : 1 });
   const bx = x + rw + 0.05 * u, bw = Math.max(0, w - rw - gw - 0.1 * u), bh = bar * u;
   c.fillStyle = COLORS.line;
   roundRect(c, bx, y - bh / 2, bw, bh, bh / 2);
@@ -193,13 +209,18 @@ function closeBar(c, f, x, y, w, u, { size = 0.14, bar = 0.075, share = 0.32 } =
   c.clip();
   if (f.closeRough) c.globalAlpha *= ROUGH;
   let at = bx;
-  for (const [share, tone] of [[f.close.red, 'bear'], [f.close.neutral, 'warn'], [f.close.green, 'bull']]) {
+  for (const [share, tone] of [[f.close.down, 'bear'], [f.close.up, 'bull']]) {
     const sw = Math.max(0, share) * bw;
     c.fillStyle = COLORS[tone];
     c.fillRect(at, y - bh / 2, sw, bh);
     at += sw;
   }
   c.restore();
+  // a hairline at 50%: which side of even the estimate is
+  c.fillStyle = COLORS.text;
+  c.globalAlpha *= 0.8;
+  c.fillRect(bx + bw / 2 - 0.004 * u, y - bh / 2 - 0.012 * u, 0.008 * u, bh + 0.024 * u);
+  c.globalAlpha /= 0.8;
 }
 
 /** Width of a caution pill (text + padding), at most maxW. */
@@ -230,14 +251,19 @@ function pill(c, flag, x, y, size, maxW, align = 'center') {
   return bw;
 }
 
-/** The ten section squares, centred on cx. */
+/** The ten section squares, centred on cx: [VWAP Structure Price] gap [the other seven]. */
 function dots(c, f, cx, y, width, u) {
   const alpha = c.globalAlpha;
-  const n = f.dots.length, g = 0.012 * u, sq = (width - (n - 1) * g) / n, dh = 0.06 * u;
+  const split = f.dotSplit ?? 0;
+  const n = f.dots.length, g = 0.012 * u, gg = split ? 0.07 * u : g;
+  const sq = (width - (n - 2) * g - gg) / n, dh = 0.06 * u;
+  let at = cx - width / 2;
   f.dots.forEach((tone, i) => {
+    if (i && i === split) at += gg - g;
     c.globalAlpha = alpha * (tone === 'na' ? 0.4 : 1);
     c.fillStyle = toneColor(tone);
-    c.fillRect(cx - width / 2 + i * (sq + g), y - dh / 2, sq, dh);
+    c.fillRect(at, y - dh / 2, sq, dh);
+    at += sq + g;
   });
   c.globalAlpha = alpha;
 }
@@ -302,13 +328,20 @@ function cell(c, f, r, u) {
     const k = Math.min(1, (tw - (aw && vw ? gap : 0)) / Math.max(1, aw + vw));
     if (agree) text(c, agree, tx, y2, s2, { weight: 700, color: COLORS.muted, maxW: aw * k });
     if (vw) text(c, f.vel.text, right, y2, s2, { weight: 800, color: velColor(f.vel.tone), align: 'right', maxW: vw * k });
-    // line 3: change from the open ........ caution
+    // line 3: change from the open, the move still to come ........ caution
     const y3 = y0 + 0.615 * v, fs = 0.13 * g * u;
     const fw = f.flag ? pillWidth(c, f.flag, fs, tw * 0.45) : 0;
-    text(c, f.change, tx, y3, 0.17 * g * u, { weight: 800, color: changeColor, maxW: tw - fw - (fw ? gap : 0) });
+    const room3 = tw - fw - (fw ? gap : 0);
+    const chW = text(c, f.change, tx, y3, 0.17 * g * u, { weight: 800, color: changeColor, maxW: f.risk ? room3 * 0.6 : room3 });
+    if (f.risk) {
+      // only where it fits at 70% of its size or more: the change and the caution come first
+      const rx = tx + chW + 0.05 * u, rs = 0.125 * g * u, roomR = tx + room3 - rx;
+      if (roomR >= 0.7 * measure(c, f.risk, rs, 700)) text(c, f.risk, rx, y3, rs, { weight: 700, color: f.late ? COLORS.text : COLORS.muted, maxW: roomR });
+    }
     if (f.flag) pill(c, f.flag, right, y3, fs, fw, 'right');
-    // line 4: Close Estimate
-    closeBar(c, f, tx, y0 + 0.84 * v, tw, u, { size: 0.14 * g, bar: 0.075 * g });
+    // line 4: Close Estimate (larger in the last part of the candle)
+    const big = f.late ? 1.15 : 1;
+    closeBar(c, f, tx, y0 + 0.84 * v, tw, u, { size: 0.14 * g * big, bar: 0.075 * g, share: f.late ? 0.36 : 0.32 });
     return;
   }
 
@@ -321,14 +354,16 @@ function cell(c, f, r, u) {
   if (f.flag) pill(c, f.flag, tx + biasW + 0.1 * u, top, flagSize, flagW, 'left');
   const flagEnd = tx + biasW + (f.flag ? 0.1 * u + flagW : 0);
   velAfter(c, f, flagEnd, top, tx + tw - timerW - 0.12 * u - flagEnd, 0.17 * u, u);
-  // line 2: agreement ........ change from the open (both shrink together if they would meet)
+  // line 2: agreement ........ move still to come, change from the open (all shrink together if they would meet)
   const line2 = y0 + 0.505 * v, gap = 0.12 * u;
   const aw = measure(c, agree, 0.2 * u, 700), cw = measure(c, f.change, 0.23 * u, 800);
-  const k = Math.min(1, (tw - gap) / Math.max(1, aw + cw));
+  const rw = f.risk ? measure(c, f.risk, 0.17 * u, 700) : 0;
+  const k = Math.min(1, (tw - gap - (rw ? 0.08 * u : 0)) / Math.max(1, aw + cw + rw));
   if (agree) text(c, agree, tx, line2, 0.2 * u, { weight: 700, color: COLORS.muted, maxW: aw * k });
-  text(c, f.change, tx + tw, line2, 0.23 * u, { weight: 800, color: changeColor, align: 'right', maxW: cw * k });
-  // line 3: Close Estimate across the width
-  closeBar(c, f, tx, y0 + 0.82 * v, tw, u, { size: 0.19, bar: 0.1, share: 0.25 });
+  const chW = text(c, f.change, tx + tw, line2, 0.23 * u, { weight: 800, color: changeColor, align: 'right', maxW: cw * k });
+  if (rw) text(c, f.risk, tx + tw - chW - 0.08 * u, line2, 0.17 * u, { weight: 700, color: f.late ? COLORS.text : COLORS.muted, align: 'right', maxW: rw * k });
+  // line 3: Close Estimate across the width (larger in the last part of the candle)
+  closeBar(c, f, tx, y0 + 0.82 * v, tw, u, { size: f.late ? 0.21 : 0.19, bar: 0.1, share: 0.25 });
 }
 
 /**

@@ -7,6 +7,17 @@ import { SecondStore, SECOND_RETAIN_MS } from '../store/secondStore.js';
 import { resolveOrder } from './tradeOrder.js';
 import { parseDepth } from '../analyzers/liquidity.js';
 import { TimeframeEngine } from './timeframeEngine.js';
+import { DayContext } from './dayContext.js';
+import { FuturesFeed, futuresWanted, setFuturesWanted } from './futures.js';
+import { diag } from '../core/diag.js';
+
+/** A trade whose exchange time is this far ahead of our clock (ms) means the clock is behind. */
+export const CLOCK_AHEAD_MS = 500;
+/** A latency above this for CLOCK_BAD_MS in a row: the clock is checked again. */
+export const CLOCK_SLOW_MS = 2500;
+export const CLOCK_BAD_MS = 5000;
+/** At most one clock check this often. */
+export const CLOCK_MIN_GAP_MS = 30_000;
 
 /**
  * The shared market feed for every timeframe (H8, H4, H1, M15) of one symbol.
@@ -22,12 +33,22 @@ import { TimeframeEngine } from './timeframeEngine.js';
  * rebuilt from the kept seconds, so only the seconds the page missed are downloaded
  * (a reload too: the seconds and books of every page of the last 8 hours are kept).
  *
+ * Also shared: the day's levels (DayContext: yesterday / today / sessions, today's VWAP),
+ * and the optional perpetual futures flow (FuturesFeed, off unless the dashboard switch is on).
+ *
  * timeframes: the ids to run (default all four, H8 → M15). exchange: the REST module (tests).
+ * onChange: something changed (timer, sync); onData: a live message arrived (main.js draws
+ * at once when the last drawing is old enough, so a phone that slows timers still updates).
  */
 export class MarketDataManager {
-  constructor({ timeframes = TIMEFRAME_ORDER, onChange, exchange = rest }) {
+  constructor({ timeframes = TIMEFRAME_ORDER, onChange, onData = () => {}, exchange = rest, futures = null }) {
     this.onChange = onChange;
+    this.onData = onData;
     this.rest = exchange;
+    this.day = new DayContext(exchange);
+    this.futures = futures ?? new FuturesFeed({ onChange: () => this.onChange() });
+    this.clockCheckedAt = -Infinity;
+    this.clockBadSince = null;
     this.status = { connection: 'connecting', latency: null, lastTradeAt: 0, error: null, gaps: 0 };
     this.offset = 0;
     this.price = null;
@@ -54,11 +75,34 @@ export class MarketDataManager {
         for (const e of this.list()) e.dropped();
         this.onChange();
       },
-      onMessage: (stream, data) => this.#message(stream, data),
+      onMessage: (stream, data) => { this.#message(stream, data); this.onData(); },
     });
   }
 
   list() { return Object.values(this.engines); }
+
+  /** An engine finished a sync: the smaller timeframes learn its open (a level for them). */
+  synced(engine) {
+    for (const e of this.list()) if (e.tf.ms < engine.tf.ms) e.levelsChanged();
+  }
+
+  /** The dashboard's Futures switch. */
+  setFutures(on) {
+    setFuturesWanted(on);
+    if (on) this.futures.start(); else this.futures.stop();
+    this.onChange();
+  }
+
+  /** The day's levels, downloaded again every few minutes and at each new hour. */
+  #refreshDay(force = false) {
+    const now = this.now();
+    const hourChanged = Math.floor(now / 3_600_000) !== Math.floor(this.day.fetchedAt / 3_600_000);
+    if (!force && !hourChanged && now - this.day.fetchedAt < 5 * 60_000) return this.day.loading ?? Promise.resolve();
+    const before = this.day.fetchedAt;
+    return this.day.refresh(now, true).then(() => {
+      if (this.day.fetchedAt !== before) for (const e of this.list()) e.levelsChanged();
+    });
+  }
   now() { return Date.now() + this.offset; }
 
   /** Runs heavy background downloads one after another, never in parallel. */
@@ -70,17 +114,21 @@ export class MarketDataManager {
 
   async start() {
     // the socket first: the engines sync as soon as the clock and the kept seconds are in
-    this.ready = Promise.all([this.#syncClock(), this.seconds.load(Date.now() - SECOND_RETAIN_MS)]);
+    // (and the day's levels, so the first candle watches them from its start)
+    this.ready = Promise.all([this.#syncClock(), this.seconds.load(Date.now() - SECOND_RETAIN_MS)])
+      .then(() => this.#refreshDay(true));
     this.socket.connect();
+    if (futuresWanted()) this.futures.start();
     // cached bars: Close Estimate without waiting; then the new bars,
     // the default timeframe (H1) first, so its Close Estimate is ready as soon as before
-    const warm = Promise.all(this.list().map((e) => e.warmCalibration().catch(() => {})));
+    const warm = Promise.all(this.list().map((e) => e.warmCalibration().catch(diag.caught(`${e.tf.id} warm calibration`))));
     const first = [...this.list()].sort((x, y) => (y.tf.id === DEFAULT_TIMEFRAME) - (x.tf.id === DEFAULT_TIMEFRAME));
     warm.then(() => { for (const e of first) this.serial(() => e.loadCalibration()); });
     await this.ready;
-    const prune = () => { this.books.prune(this.now()); this.seconds.prune(this.now()); };
+    const prune = () => { this.books.prune(this.now()); this.seconds.prune(this.now()); this.futures.prune(this.now()); };
     const save = () => { this.books.flush(); this.seconds.flush(); };
-    const wake = () => { this.socket.wake(); this.#tick(); };
+    // back on the page: the socket at once, and the clock again (a phone's clock can drift while asleep)
+    const wake = () => { this.socket.wake(); this.futures.wake(); this.#syncClock(); this.#tick(); };
     prune();
     setInterval(() => this.#tick(), 1000);
     setInterval(save, 5000);
@@ -97,11 +145,35 @@ export class MarketDataManager {
   }
 
   async #syncClock() {
+    if (Date.now() - this.clockCheckedAt < 2000) return;
+    this.clockCheckedAt = Date.now();
     try {
       const t0 = Date.now();
       const server = await this.rest.serverTime();
-      this.offset = server - (t0 + Date.now()) / 2;
-    } catch { /* keep the previous offset */ }
+      const offset = server - (t0 + Date.now()) / 2;
+      if (Math.abs(offset - this.offset) > 1000) diag.log('info', `clock moved ${Math.round(offset - this.offset)} ms`);
+      this.offset = offset;
+      diag.gauge('clockOffset', Math.round(offset));
+    } catch (e) {
+      diag.log('warn', `clock: ${e.message}`); // keep the previous offset
+    }
+  }
+
+  /**
+   * The trade's exchange time against our clock: a trade from the future (our clock is
+   * behind) or a delay that stays large means the clock is off: it is checked again at once.
+   */
+  #checkClock(raw) {
+    const now = Date.now();
+    const bad = raw < -CLOCK_AHEAD_MS || raw > CLOCK_SLOW_MS;
+    if (!bad) { this.clockBadSince = null; return; }
+    this.clockBadSince ??= now;
+    const due = raw < -CLOCK_AHEAD_MS || now - this.clockBadSince >= CLOCK_BAD_MS;
+    if (due && now - this.clockCheckedAt >= CLOCK_MIN_GAP_MS) {
+      diag.log('info', `clock check: trade delay ${Math.round(raw)} ms`);
+      this.clockBadSince = null;
+      this.#syncClock();
+    }
   }
 
   #message(stream, d) {
@@ -117,14 +189,20 @@ export class MarketDataManager {
       this.lastAggId = d.a;
       const trade = { price: +d.p, qty: +d.q, time: d.T, buyerIsMaker: d.m, count: d.l - d.f + 1 };
       this.seconds.trade(trade);
+      this.day.trade(trade);
       this.price = trade.price;
       this.status.lastTradeAt = Date.now();
-      this.status.latency = Math.max(0, Math.round(this.now() - d.E));
+      const raw = this.now() - d.E;
+      this.status.latency = Math.max(0, Math.round(raw));
+      this.#checkClock(raw);
       for (const e of this.list()) e.ingest(trade);
     } else if (stream === 'depth20') {
       const t = this.now();
-      this.depth = parseDepth(d);
-      if (!this.depth) return;
+      const depth = parseDepth(d);
+      if (!depth) return;
+      // the same book again (same lastUpdateId) is not a new book
+      if (depth.id != null && depth.id === this.depth?.id) return;
+      this.depth = depth;
       this.books.add(t, this.depth); // kept 8 h, replayed after a reload — stored once for all timeframes
       for (const e of this.list()) e.book(this.depth, t);
     }
@@ -143,7 +221,10 @@ export class MarketDataManager {
 
   #tick() {
     this.socket.checkAlive();
+    this.futures.checkAlive();
     for (const e of this.list()) e.tick();
+    this.#refreshDay();
+    diag.gauge('latency', this.status.latency);
     this.onChange();
   }
 

@@ -12,9 +12,12 @@ export function streamPath(symbol = CONFIG.symbol) {
  * for all of them (each timeframe builds its own candle from the trades).
  */
 export class MarketSocket {
-  constructor({ onMessage, onOpen, onClose }) {
+  /** hosts / path: another stream (the futures feed); default the spot trades and book. */
+  constructor({ onMessage, onOpen, onClose, hosts = CONFIG.wsHosts, path = streamPath(CONFIG.symbol) }) {
     Object.assign(this, { onMessage, onOpen, onClose });
-    this.path = streamPath(CONFIG.symbol);
+    this.hosts = hosts;
+    this.path = path;
+    this.stopped = false;
     this.attempt = 0;
     this.lastMessageAt = 0;
     this.ws = null;
@@ -22,7 +25,8 @@ export class MarketSocket {
 
   connect() {
     clearTimeout(this.retryTimer);
-    const host = CONFIG.wsHosts[this.attempt % CONFIG.wsHosts.length];
+    this.stopped = false;
+    const host = this.hosts[this.attempt % this.hosts.length];
     const ws = new WebSocket(`${host}/stream?streams=${this.path}`);
     this.ws = ws;
     this.lastMessageAt = Date.now();
@@ -45,6 +49,7 @@ export class MarketSocket {
    * at once, without the backoff wait (a phone stops the page's network in the background).
    */
   wake() {
+    if (this.stopped) return;
     if (this.ws && Date.now() - this.lastMessageAt < 3000) return;
     if (this.ws) this.#dropped(this.ws);
     this.attempt = 0;
@@ -56,12 +61,20 @@ export class MarketSocket {
     if (this.ws && Date.now() - this.lastMessageAt > 15_000) this.#dropped(this.ws);
   }
 
+  /** Closes for good (no reconnect) until connect() is called again. */
+  stop() {
+    this.stopped = true;
+    clearTimeout(this.retryTimer);
+    if (this.ws) this.#dropped(this.ws);
+  }
+
   #dropped(ws) {
     if (ws !== this.ws) return;
     this.ws = null;
     ws.onclose = ws.onmessage = ws.onopen = null;
     try { ws.close(); } catch { /* already closed */ }
     this.onClose();
+    if (this.stopped) return;
     const delay = Math.min(30_000, 1000 * 2 ** this.attempt) + Math.random() * 500;
     this.attempt++;
     this.retryTimer = setTimeout(() => this.connect(), delay);

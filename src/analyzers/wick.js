@@ -6,19 +6,61 @@ export function candleShape(o, h, l, c) {
   return { upper, lower, body: Math.abs(c - o), range: h - l };
 }
 
-/** Live wick/body geometry and how fast it is changing (wicks can also shrink). */
+/** The late part of a candle, as a share of its length, where a rejection says most about the close. */
+export const LATE_SHARE = 0.8;
+/** A late excursion counts only when at least this many typical seconds of volume traded beyond the range. */
+export const LATE_VOLUME = 5;
+
+/**
+ * Live wick/body geometry and how fast it is changing (wicks can also shrink).
+ * Late rejection: from LATE_SHARE of the candle on (the last 12 minutes of H1), price goes
+ * beyond the range the candle had when that part began (by more than `tol`), with volume
+ * (LATE_VOLUME typical seconds traded out there), and closes back inside it: the late
+ * attempt was rejected. Lower = bullish, upper = bearish. A wick made in the first minute
+ * says less about the close than one made near it. N/A before the late part.
+ */
 export class WickAnalyzer {
-  /** mid: the timeframe's mid window in seconds (60 on H1) for growth and acceleration. */
-  constructor(open, atr, mid = 60) {
+  /**
+   * mid: the timeframe's mid window in seconds (60 on H1) for growth and acceleration.
+   * late: { openTime, sec (candle length), typical (1s volume), tol } for late rejections.
+   */
+  constructor(open, atr, mid = 60, late = null) {
     this.open = open; this.atr = atr; this.mid = mid;
     this.high = open; this.low = open;
     this.series = [];
+    this.late = late && late.sec ? { ...late, from: late.openTime + LATE_SHARE * late.sec * 1000 } : null;
+    this.lateRef = null;   // { high, low } of the range when the late part began
+    this.lateOut = { 1: null, '-1': null }; // an excursion beyond the range: { vol }
+    this.lateUpper = 0; this.lateLower = 0;
   }
 
   update(bar) {
+    this.#late(bar);
     this.high = Math.max(this.high, bar.h);
     this.low = Math.min(this.low, bar.l);
     this.series.push(candleShape(this.open, this.high, this.low, bar.c));
+  }
+
+  #late(bar) {
+    const L = this.late;
+    if (!L || bar.t < L.from) return;
+    this.lateRef ??= { high: this.high, low: this.low };
+    const tol = L.tol ?? 0;
+    const need = (L.typical ?? 0) * LATE_VOLUME;
+    for (const dir of [1, -1]) {
+      const edge = dir > 0 ? this.lateRef.high : this.lateRef.low;
+      const reach = dir > 0 ? bar.h - edge : edge - bar.l;
+      const out = this.lateOut[dir];
+      if (reach > tol) {
+        if (out) out.vol += bar.v || 0;
+        else this.lateOut[dir] = { vol: bar.v || 0 };
+      }
+      const back = dir > 0 ? bar.c < edge : bar.c > edge;
+      if (this.lateOut[dir] && back) {
+        if (this.lateOut[dir].vol >= need) dir > 0 ? this.lateUpper++ : this.lateLower++;
+        this.lateOut[dir] = null;
+      }
+    }
   }
 
   snapshot(price) {
@@ -52,6 +94,9 @@ export class WickAnalyzer {
       upperStrength: strength(s.upper), lowerStrength: strength(s.lower),
       wickToBody: s.body > 0.5 ? (s.upper + s.lower) / s.body : null,
       dominance, forming,
+      // late rejections (null before the late part of the candle)
+      lateUpper: this.lateRef ? this.lateUpper : null,
+      lateLower: this.lateRef ? this.lateLower : null,
     };
   }
 }

@@ -13,7 +13,7 @@ const RECENT_MS = 2 * 3_600_000;
 /** parseDepth() result -> flat record (about 15 numbers). */
 export function packBook(t, b) {
   return {
-    t, bb: b.bestBid, ba: b.bestAsk, bbq: b.bestBidQty, baq: b.bestAskQty,
+    t, id: b.id ?? null, bb: b.bestBid, ba: b.bestAsk, bbq: b.bestBidQty, baq: b.bestAskQty,
     b5: b.bid5, a5: b.ask5, b20: b.bid20, a20: b.ask20,
     bwp: b.bidWall.price, bwq: b.bidWall.qty, awp: b.askWall.price, awq: b.askWall.qty,
     bs: b.bidSpan, as: b.askSpan,
@@ -25,6 +25,7 @@ export function unpackBook(r) {
   return {
     t: r.t,
     book: {
+      id: r.id ?? null,
       bestBid: r.bb, bestAsk: r.ba, bestBidQty: r.bbq, bestAskQty: r.baq,
       bid5: r.b5, ask5: r.a5, bid20: r.b20, ask20: r.a20,
       bidWall: { price: r.bwp, qty: r.bwq }, askWall: { price: r.awp, qty: r.awq },
