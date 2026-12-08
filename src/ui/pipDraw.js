@@ -46,6 +46,8 @@ const STRETCH = 1.25;
 const WIDE = 2.6;
 /** Opacity of the smaller side of the Close Estimate (the larger one is drawn bright). */
 const DIM = 0.45;
+/** Opacity of the Close Estimate bar when it rests on few past candles ("~64%"). */
+const ROUGH = 0.45;
 /** Opacity of a cell whose data is not live (offline, stale, syncing). */
 const FROZEN = 0.55;
 
@@ -175,6 +177,7 @@ function gauge(c, f, cx, cy, R, sw, u) {
  * Close Estimate: red | neutral | green bar between "R x%" and "G y%". size / bar in units.
  * The larger of R and G is bright and the other dimmed, so the colour alone says which way
  * past candles like this one closed (a bright R under a BULLISH bias is a conflict).
+ * An estimate from few similar past candles reads "~64%" and its bar is faded.
  */
 function closeBar(c, f, x, y, w, u, { size = 0.14, bar = 0.075, share = 0.32 } = {}) {
   const rw = text(c, f.red, x, y, size * u, { weight: 800, color: COLORS.bear, maxW: w * share, alpha: f.closeLead === 'green' ? DIM : 1 });
@@ -187,6 +190,7 @@ function closeBar(c, f, x, y, w, u, { size = 0.14, bar = 0.075, share = 0.32 } =
   c.save();
   roundRect(c, bx, y - bh / 2, bw, bh, bh / 2);
   c.clip();
+  if (f.closeRough) c.globalAlpha *= ROUGH;
   let at = bx;
   for (const [share, tone] of [[f.close.red, 'bear'], [f.close.neutral, 'warn'], [f.close.green, 'bull']]) {
     const sw = Math.max(0, share) * bw;
@@ -392,16 +396,17 @@ function header(c, m, h, u, { sound, flash }) {
   roundRect(c, mid - bw / 2, y - ph / 2, bw, ph, ph / 2);
   c.fillStyle = filled ? toneColor(a.tone) : COLORS.panel;
   c.fill();
+  // after a sound: a thick outline, yellow when the alignment came with a caution
   c.lineWidth = Math.max(1.5, (flash ? 0.035 : 0.015) * u);
-  c.strokeStyle = flash ? COLORS.text : filled ? toneColor(a.tone) : COLORS.line;
+  c.strokeStyle = flash === 'caution' ? COLORS.warn : flash ? COLORS.text : filled ? toneColor(a.tone) : COLORS.line;
   c.stroke();
   text(c, label, mid, y, size, { weight: 900, color: filled ? COLORS.ink : a.tone === 'na' ? COLORS.na : COLORS.text, align: 'center', maxW: tw });
 }
 
 /**
  * Paints the whole floating window. model: pipModel(). opts: width, height (picture px),
- * radius (window corner radius in picture px), sound ('on' | 'off' | null) and flash (the
- * alert just sounded). Returns the layout used.
+ * radius (window corner radius in picture px), sound ('on' | 'off' | null) and flash (a
+ * sound just played: true, or 'caution' for the soft alignment sound). Returns the layout used.
  */
 export function drawPip(c, model, { width, height, radius = 0, sound = null, flash = false } = {}) {
   const L = pipLayout(width, height, radius, Math.max(1, model.frames.length));
