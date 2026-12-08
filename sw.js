@@ -1,5 +1,5 @@
 // App shell only. Market data is never cached. Network first, cache as offline fallback.
-const CACHE = 'btc-candle-v28';
+const CACHE = 'btc-candle-v29';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
   './src/analyzers/highLow.js',
@@ -14,8 +14,11 @@ const SHELL = [
   './src/analyzers/volume.js',
   './src/analyzers/wick.js',
   './src/config.js',
+  './src/core/diag.js',
   './src/core/utils.js',
   './src/data/barBuilder.js',
+  './src/data/dayContext.js',
+  './src/data/futures.js',
   './src/data/marketData.js',
   './src/data/rest.js',
   './src/data/socket.js',
@@ -23,20 +26,25 @@ const SHELL = [
   './src/data/tradeOrder.js',
   './src/engine/consensus.js',
   './src/engine/probability.js',
+  './src/engine/regime.js',
+  './src/engine/meterState.js',
   './src/engine/masterBias.js',
+  './src/engine/seasonality.js',
   './src/engine/sectionBias.js',
   './src/engine/strength.js',
   './src/main.js',
   './src/session/candleSession.js',
   './src/session/context.js',
+  './src/session/levels.js',
   './src/store/bookStore.js',
   './src/store/calibrationCache.js',
   './src/store/db.js',
   './src/store/secondStore.js',
-  './src/ui/briefs.js',
+  './src/types.js',
   './src/ui/cards.js',
   './src/ui/chime.js',
   './src/ui/dashboard.js',
+  './src/ui/debugPanel.js',
   './src/ui/floatingWindow.js',
   './src/ui/videoPip.js',
   './src/ui/format.js',
@@ -44,6 +52,7 @@ const SHELL = [
   './src/ui/masterMeter.js',
   './src/ui/pipDraw.js',
   './src/ui/pipModel.js',
+  './src/ui/renderLoop.js',
 ];
 
 self.addEventListener('install', (e) => {

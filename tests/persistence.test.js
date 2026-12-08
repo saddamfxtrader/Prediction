@@ -9,7 +9,7 @@ import { masterBias } from '../src/engine/masterBias.js';
 import { sectionBias, MIN_BOOK_COVERAGE } from '../src/engine/sectionBias.js';
 import { MemoryBackend, openCache } from '../src/store/db.js';
 import { BookStore, BOOK_RETAIN_MS, packBook, unpackBook } from '../src/store/bookStore.js';
-import { plan, merge, unpackBars, readCache, writeCache, FULL_REFRESH_MS } from '../src/store/calibrationCache.js';
+import { plan, merge, unpackBars, readCache, writeCache, FULL_REFRESH_MS, RECENT_REFRESH_MS, RECENT_DAYS } from '../src/store/calibrationCache.js';
 import { estimate, samplesBefore } from '../src/engine/probability.js';
 import { TIMEFRAMES } from '../src/config.js';
 import { SECTIONS } from '../src/ui/cards.js';
@@ -144,20 +144,25 @@ test('the Close Estimate uses only candles before this one (no look-ahead)', () 
   assert.equal(samplesBefore(null, T), null);
 });
 
-test('calibration cache: increments within 24 h, full download after', async () => {
+test('calibration cache: increments within 24 h, the last days again daily, everything weekly', async () => {
   const from = T - 10 * 86_400_000, end = T;
   assert.equal(plan(null, T, from, end).full, true);
-  const rows = Array.from({ length: 2880 }, (_, i) => [from + i * 300_000, 1, 2]);
+  const rows = Array.from({ length: 2880 }, (_, i) => [from + i * 300_000, 1, 2, 5]);
   const cached = { fullAt: T - 3 * H, bars: rows.slice(0, 2800) };
   const p = plan(cached, T, from, end);
   assert.deepEqual(p, { full: false, start: from + 2800 * 300_000, end });
+  // a day later: only the last RECENT_DAYS days again, not everything
+  const day = plan({ ...cached, fullAt: T - RECENT_REFRESH_MS }, T, from, end);
+  assert.deepEqual(day, { full: false, recent: true, start: end - RECENT_DAYS * 86_400_000, end });
+  assert.equal(plan({ ...cached, fullAt: T - 2 * RECENT_REFRESH_MS, recentAt: T - H }, T, from, end).recent, undefined);
   assert.equal(plan({ ...cached, fullAt: T - FULL_REFRESH_MS }, T, from, end).full, true);
-  assert.equal(plan({ fullAt: T, bars: [[1, 'x', 2]] }, T, from, end).full, true); // corrupt = full
-  const fresh = Array.from({ length: 80 }, (_, i) => ({ t: from + (2800 + i) * 300_000, o: 1, c: 3 }));
-  const merged = merge([[from - 300_000, 1, 1], ...cached.bars, cached.bars[5]], fresh, from, end);
+  assert.equal(plan({ fullAt: T, bars: [[1, 'x', 2, 3]] }, T, from, end).full, true); // corrupt = full
+  assert.equal(plan({ fullAt: T, bars: [[from, 1, 2]] }, T, from, end).full, true);    // the old rows without volume = full once
+  const fresh = Array.from({ length: 80 }, (_, i) => ({ t: from + (2800 + i) * 300_000, o: 1, c: 3, v: 7 }));
+  const merged = merge([[from - 300_000, 1, 1, 1], ...cached.bars, cached.bars[5]], fresh, from, end);
   assert.equal(merged.length, 2880);
   assert.equal(merged[0][0], from);
-  assert.deepEqual(unpackBars([merged.at(-1)]), [{ t: end - 300_000, o: 1, c: 3 }]);
+  assert.deepEqual(unpackBars([merged.at(-1)]), [{ t: end - 300_000, o: 1, c: 3, v: 7 }]);
   const db = new MemoryBackend();
   await writeCache(db, { fullAt: T, bars: merged });
   assert.equal((await readCache(db)).bars.length, 2880);

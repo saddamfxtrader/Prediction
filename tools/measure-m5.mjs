@@ -7,7 +7,7 @@
  *                             [--forward-from 2026-12-07T00:00:00Z | off]
  *
  * The four dashboards (H8, H4, H1, M15) are replayed second by second on Binance 1s klines
- * with the same code the page uses (CandleSession, masterBias with its hysteresis, the PiP's
+ * with the same code the page uses (CandleSession, MeterState: masterBias with its hysteresis, the PiP's
  * ALL 4 banner and AlignAlert, the "all four agree" sound). Every 30 seconds one row is kept:
  * the 5-minute candle the moment falls in, how far into it (off), where the price stands
  * against its open in sigmas of the time left (z: sigma from the 60 one-minute bars before
@@ -28,7 +28,7 @@ import { TIMEFRAMES, timeframe } from '../src/config.js';
 import * as api from '../src/data/rest.js';
 import { CandleSession } from '../src/session/candleSession.js';
 import { buildContext } from '../src/session/context.js';
-import { masterBias } from '../src/engine/masterBias.js';
+import { MeterState } from '../src/engine/meterState.js';
 import { AlignAlert } from '../src/ui/pipModel.js';
 import { FORWARD, outcomeOf } from './scoreboard.js';
 import { m5Report, sideCode, FRAMES, M5_MS, OFFSETS, SPREAD } from './m5.js';
@@ -133,11 +133,12 @@ export async function measureM5({
         const bar = official[tf.id].get(open);
         st.end = open + tf.ms;
         st.session = bar ? new CandleSession(open, bar.o, contextOf(tf, open), () => null, tf) : null;
+        st.meter = new MeterState(tf.id); // the same side / TURN? memory the page keeps
         st.side = null;
       }
       const elapsed = st.session ? (tau - st.session.openTime) / 1000 : 0;
       if (st.session && elapsed >= tf.meter.minElapsedSec) {
-        const model = masterBias(st.session.snapshot(), st.side, tf.id);
+        const model = st.meter.update(st.session.snapshot());
         st.side = model.side;
         st.net = model.ready ? model.net : null;
       } else {

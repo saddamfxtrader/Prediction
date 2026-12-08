@@ -17,11 +17,16 @@ export class VolumeAnalyzer {
     this.profile = new Map();
     this.spikes = 0; this.spikeMinute = -1;
     this.flow = []; // per second [volume, buyVolume]
+    // running sums after each second (index k = the first k seconds): any window in O(1)
+    this.cumV = [0]; this.cumBV = [0]; this.closes = [open];
   }
 
   update(bar) {
     this.total += bar.v; this.buy += bar.bv; this.trades += bar.n;
     this.flow.push([bar.v, bar.bv]);
+    this.cumV.push(this.cumV[this.cumV.length - 1] + bar.v);
+    this.cumBV.push(this.cumBV[this.cumBV.length - 1] + bar.bv);
+    this.closes.push(bar.c);
     const i = Math.min(this.minutes.length - 1, Math.max(0, Math.floor((bar.t - this.openTime) / 60_000)));
     const m = (this.minutes[i] ??= { v: 0, bv: 0, seconds: 0 });
     m.v += bar.v; m.bv += bar.bv; m.seconds++;
@@ -37,9 +42,37 @@ export class VolumeAnalyzer {
     }
   }
 
+  /** Taker volume of the last `seconds` seconds: { v, bv }. */
   window(seconds) {
-    const part = this.flow.slice(-seconds);
-    return { v: sum(part.map((x) => x[0])), bv: sum(part.map((x) => x[1])) };
+    const n = this.flow.length, from = Math.max(0, n - seconds);
+    return { v: this.cumV[n] - this.cumV[from], bv: this.cumBV[n] - this.cumBV[from] };
+  }
+
+  /**
+   * Effort vs result: how far price moved per ₿ of net taker delta, over the last `seconds`
+   * (recent) and over the candle before them (earlier). An attack whose result fades
+   * (recent $/₿ less than half of before, same side) or goes the other way is tiring or
+   * absorbed. A label to read, not a meter factor. null until a full window and a part before it.
+   */
+  effort(seconds) {
+    const n = this.flow.length;
+    if (n < 2 * seconds) return null;
+    const delta = (a, b) => 2 * (this.cumBV[b] - this.cumBV[a]) - (this.cumV[b] - this.cumV[a]);
+    const k = n - seconds;
+    const recent = { delta: delta(k, n), move: this.closes[n] - this.closes[k] };
+    const earlier = { delta: delta(0, k), move: this.closes[k] - this.closes[0] };
+    const per = (x) => (Math.abs(x.delta) > 1e-9 ? x.move / x.delta : null);
+    const quiet = this.base ? Math.abs(recent.delta) < 0.05 * this.base * (seconds / 60) : Math.abs(recent.delta) < 1e-6;
+    const r = per(recent), e = per(earlier);
+    let label = 'Effort pays', tone = recent.delta > 0 ? 'bull' : 'bear';
+    if (quiet) { label = 'Quiet'; tone = 'flat'; }
+    else if (recent.delta > 0 && recent.move <= 0) { label = 'Buying absorbed'; tone = 'bear'; }
+    else if (recent.delta < 0 && recent.move >= 0) { label = 'Selling absorbed'; tone = 'bull'; }
+    else if (r != null && e != null && e > 0 && Math.sign(recent.delta) === Math.sign(earlier.delta) && r < 0.5 * e) {
+      label = recent.delta > 0 ? 'Buyers tiring' : 'Sellers tiring';
+      tone = recent.delta > 0 ? 'bear' : 'bull';
+    }
+    return { recent: r, earlier: e, recentDelta: recent.delta, recentMove: recent.move, label, tone };
   }
 
   snapshot(priorDayDelta) {

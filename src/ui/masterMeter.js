@@ -1,15 +1,23 @@
 import { icon } from './icons.js';
 import { masterBias } from '../engine/masterBias.js';
+import { MeterState } from '../engine/meterState.js';
 import { timeframe } from '../config.js';
 import { SECTIONS } from './cards.js';
-import { signed, NA, velocityText, velocityTone, VELOCITY_FLAT } from './format.js';
-import { flagOf } from './pipModel.js';
+import { signed, NA, velocityText, velocityTone, VELOCITY_FLAT, upDownPct } from './format.js';
+import { flagOf, closeMargin, CLOSE_MARGIN, dollars, riskText } from './pipModel.js';
+import { POSITION_SECTIONS, GROUPS } from '../engine/consensus.js';
 
 export { velocityText, VELOCITY_FLAT };
 
 /*
  * Market Master Meter: the panel at the top of each timeframe's dashboard.
  * All data comes from masterBias(); this file only draws it.
+ * Under the gauge: the Close Estimate as Binance Up/Down ("DN 32% ▕bar▏ UP 68%", UP = the
+ * candle closes above its open) with the change from the open and the normal move still to
+ * come; beside the caution word, the market's regime (TREND / RANGE / EXPANSION).
+ * Under the sections: the score of each group, position (VWAP, Structure, Price) and
+ * participation (the other seven), so "price is up, nobody is pushing" is seen at once.
+ * None of these moves the needle.
  */
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -64,6 +72,13 @@ function gaugeSvg(T) {
 }
 
 const TITLE = Object.fromEntries(SECTIONS.map((x) => [x.id, x.title]));
+/** The squares in two groups: where price is | who takes part (dashboard order inside each). */
+const DOT_ORDER = [...POSITION_SECTIONS, ...SECTIONS.map((x) => x.id).filter((id) => !POSITION_SECTIONS.includes(id))];
+const REGIME_TIP = {
+  TREND: 'Trend: price keeps one direction (high consistency, few VWAP crosses). The side needs the usual score.',
+  RANGE: 'Range: price swings around VWAP. The side needs a slightly larger score to be called.',
+  EXPANSION: 'Expansion: volatility well above normal. Scores can flip quickly.',
+};
 const LEAN_TONE = { bull: 'bull', bear: 'bear', even: 'warn' };
 const leanText = { bull: 'Bull', bear: 'Bear', even: 'Even' };
 
@@ -77,37 +92,44 @@ export class MasterMeter {
     this.tf = timeframe(tf);
     this.idPrefix = idPrefix;
     this.key = '';
-    this.side = null; // last side shown, for the hysteresis in masterBias()
+    this.state = new MeterState(this.tf.id); // side and TURN? memory (engine, not this drawing)
     this.regime = null; // volatility state, for the short caution word (VOL↑)
     this.full = root ? this.#build(root) : null;
     this.model = masterBias(null, null, this.tf.id); // last model shown (the phone's floating window reads it)
     this.#paint(this.model); // N/A until the first snapshot
   }
 
-  /** Redraws only when the model changed (same idea as the section briefs). */
+  /** Last side shown (the hysteresis memory of this.state). */
+  get side() { return this.state.side; }
+
+  /** Redraws only when the model changed. */
   render(snapshot) {
-    const model = masterBias(snapshot, this.side, this.tf.id);
-    this.side = model.side;
+    const model = this.state.update(snapshot);
     this.model = model;
     this.regime = snapshot?.volatility?.regime ?? null; // a change that matters also changes model.caution
-    const key = JSON.stringify(model);
+    this.change = snapshot ? Math.round(snapshot.current - snapshot.open) : null;
+    const key = JSON.stringify([model, this.change]);
     if (key === this.key) return;
     this.key = key;
     this.#paint(model);
   }
 
   // ---------- build ----------
-  /** Ten small squares, one per section in dashboard order (heaviest weight first), each a link to it. */
+  /**
+   * Ten small squares, one per section, each a link to it: VWAP, Structure and Price (where
+   * price is), a gap, then the seven that measure participation.
+   */
   #cells(cls) {
     const box = el('div', cls);
     const cells = {};
-    for (const x of SECTIONS) {
+    for (const id of DOT_ORDER) {
+      if (id === DOT_ORDER[POSITION_SECTIONS.length]) box.append(el('span', 'mm-gap'));
       const cell = el('a', 'mm-dot');
-      cell.href = `#${this.idPrefix}sec-${x.id}`;
+      cell.href = `#${this.idPrefix}sec-${id}`;
       cell.dataset.tone = 'na';
-      cell.title = `${x.title}: N/A`;
+      cell.title = `${TITLE[id]}: N/A`;
       box.append(cell);
-      cells[x.id] = cell;
+      cells[id] = cell;
     }
     return { box, cells };
   }
@@ -138,9 +160,27 @@ export class MasterMeter {
     r.agree = el('small', 'mm-agree');
     r.agreeText = el('span', null, '');
     r.flag = el('i', 'mm-flag', '');
-    r.agree.append(r.agreeText, r.flag);
+    r.regime = el('i', 'mm-regime', '');
+    r.agree.append(r.agreeText, r.flag, r.regime);
     r.gauge.append(readout, r.agree);
-    center.append(r.gauge);
+    // Close Estimate (Binance Up/Down) and the move still to come
+    r.close = el('div', 'mm-close');
+    const closeRow = el('div', 'mm-close-row');
+    r.down = el('span', 'mm-dn', 'DN N/A');
+    r.up = el('span', 'mm-up', 'UP N/A');
+    const bar = el('span', 'mm-close-bar');
+    r.downBar = el('i', 'r');
+    r.upBar = el('i', 'g');
+    bar.append(r.downBar, r.upBar);
+    closeRow.append(r.down, bar, r.up);
+    const sub = el('div', 'mm-close-sub');
+    sub.append(el('span', null, 'Close Estimate (Up = close > open)'));
+    r.closeRisk = el('span', null, '');
+    sub.append(r.closeRisk);
+    r.close.append(closeRow, sub);
+    r.close.title = 'How past candles like this one closed: UP = above the open, DN = below (as Binance Up/Down settles). '
+      + '"~" = from few similar candles. ±$ = a normal (1σ) move from now to the close.';
+    center.append(r.gauge, r.close);
 
     const main = el('div', 'mm-main');
     main.append(center);
@@ -172,11 +212,45 @@ export class MasterMeter {
     }
     build.append(head, list);
 
-    root.append(title, main, build);
+    // the two groups' own scores (shown only: the needle is the whole)
+    const groups = el('div', 'mm-groups');
+    groups.title = 'Each group\'s score on its own: where price is (VWAP, Structure, Price) and who takes part (the other seven). '
+      + 'Position up but participation flat or down = price moved without support. Not in the needle twice: it is the same score, split.';
+    r.groups = {};
+    for (const [key, label] of [['position', 'Position (VWAP · Structure · Price)'], ['participation', `Participation (${GROUPS.participation.length})`]]) {
+      const item = el('span', null, label);
+      const value = el('b', null, NA);
+      value.dataset.tone = 'na';
+      item.append(value);
+      groups.append(item);
+      r.groups[key] = value;
+    }
+
+    root.append(title, main, build, groups);
     return r;
   }
 
   // ---------- paint ----------
+  /** "DN 32% ▕bar▏ UP 68%" and "+$33 · ±$310 to close". */
+  #close(r, m) {
+    const up = m.ready ? m.bull?.close : null, down = m.ready ? m.bear?.close : null;
+    const ok = finite(up) && finite(down);
+    const margin = ok ? closeMargin(Math.max(up, down), m.closeN) : null;
+    const approx = margin != null && margin > CLOSE_MARGIN ? '~' : '';
+    const shown = ok ? upDownPct(up) : null; // whole percentages adding to 100
+    set(r.down, ok ? `DN ${approx}${shown.down}%` : 'DN N/A');
+    set(r.up, ok ? `UP ${approx}${shown.up}%` : 'UP N/A');
+    const lead = ok && shown.up !== shown.down ? (shown.up > shown.down ? 'up' : 'down') : 'none';
+    data(r.close, 'lead', ok ? lead : 'na');
+    data(r.close, 'rough', String(Boolean(approx)));
+    const dw = `${ok ? (down / (up + down)) * 100 : 0}%`, uw = `${ok ? (up / (up + down)) * 100 : 0}%`;
+    if (r.downBar.style.width !== dw) r.downBar.style.width = dw;
+    if (r.upBar.style.width !== uw) r.upBar.style.width = uw;
+    const risk = m.ready ? riskText(m.closeRange) : '';
+    const change = finite(this.change) ? dollars(this.change) : '';
+    set(r.closeRisk, [change, risk ? `${risk} to close` : ''].filter(Boolean).join(' · '));
+  }
+
   /** Needle, small triangle and their data attributes. */
   #gauge(node, needle, ghost, m) {
     needle.style.setProperty('--angle', `${angleOf(m.ready, m.net).toFixed(1)}deg`);
@@ -211,6 +285,17 @@ export class MasterMeter {
     set(r.agreeText, m.ready ? agreeText(m) : m.caution);
     const flag = m.ready && m.caution ? flagOf(m, this.regime) : null;
     set(r.flag, flag?.text ?? '');
+    const regime = m.ready ? m.regime ?? '' : '';
+    set(r.regime, regime);
+    data(r.regime, 'regime', regime || 'na');
+    const regimeTip = REGIME_TIP[regime] ?? '';
+    if (r.regime.title !== regimeTip) r.regime.title = regimeTip;
+    this.#close(r, m);
+    for (const [key, node] of Object.entries(r.groups)) {
+      const g = m.groups?.[key];
+      set(node, g && finite(g.net) ? sgn(g.net) : NA);
+      data(node, 'tone', g ? SIDE_TONE[g.side] ?? 'na' : 'na');
+    }
     if (r.agree.title !== m.caution) r.agree.title = m.caution;
     const speed = m.velocity ? `, ${sgn(Math.round(m.velocity.delta))} in the last ${m.velocity.windowSec} s` : '';
     const label = (m.ready ? `Market bias: ${m.side}, score ${sgn(m.net)}${speed}${pointerText(m.pointer)}` : 'Market bias: not available yet')

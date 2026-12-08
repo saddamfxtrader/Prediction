@@ -44,7 +44,7 @@ export const TIMEFRAMES = Object.freeze({
     meter: meter({
       vwap: 17, flow: 15, structure: 15, volume: 15, price: 12,
       levels: 8, wick: 7, pressure: 5, momentum: 5, liquidity: 1,
-    }, { minElapsedSec: 480, earlySec: 4800, sideEnter: 15, sideExit: 10 }),
+    }, { minElapsedSec: 480, earlySec: 4800, sideEnter: 15, sideExit: 10, rangeEnter: 20 }),
   }),
   H4: tf({
     id: 'H4', label: 'H4', interval: '4h', ms: 4 * H,
@@ -55,7 +55,7 @@ export const TIMEFRAMES = Object.freeze({
     meter: meter({
       vwap: 16, flow: 14, structure: 15, volume: 15, price: 11,
       levels: 8, wick: 7, pressure: 6, momentum: 6, liquidity: 2,
-    }, { minElapsedSec: 240, earlySec: 2400, sideEnter: 15, sideExit: 10 }),
+    }, { minElapsedSec: 240, earlySec: 2400, sideEnter: 15, sideExit: 10, rangeEnter: 20 }),
   }),
   H1: tf({
     id: 'H1', label: 'H1', interval: '1h', ms: H,
@@ -69,7 +69,8 @@ export const TIMEFRAMES = Object.freeze({
      *   not yet measured. `node tools/measure-sections.mjs` measures flip rate, persistence,
      *   skill and redundancy; replace these numbers with its suggestion once checked.
      * fast: the sections that react within seconds: the small triangle on the arc (pointerOf
-     *   in masterBias.js), and the "turn may be starting" caution.
+     *   in masterBias.js), and the "turn may be starting" caution. Only their quick factors
+     *   count there (FAST_FACTORS in consensus.js), not the whole section.
      */
     meter: meter({
       vwap: 17, structure: 15, flow: 14, volume: 14, price: 11,
@@ -79,6 +80,7 @@ export const TIMEFRAMES = Object.freeze({
       earlySec: 600,     // "Early in the candle" caution before this
       sideEnter: 15,     // |score| needed to become Bullish / Bearish
       sideExit: 10,      // hysteresis: a side is kept until |score| drops below this
+      rangeEnter: 20,    // sideEnter while the candle is in a RANGE regime (src/engine/regime.js)
     }),
   }),
   M15: tf({
@@ -90,7 +92,7 @@ export const TIMEFRAMES = Object.freeze({
     meter: meter({
       vwap: 14, flow: 15, structure: 10, volume: 15, price: 11,
       levels: 4, wick: 7, pressure: 7, momentum: 11, liquidity: 6,
-    }, { minElapsedSec: 30, earlySec: 150, sideEnter: 18, sideExit: 10 }),
+    }, { minElapsedSec: 30, earlySec: 150, sideEnter: 18, sideExit: 10, rangeEnter: 22 }),
   }),
 });
 

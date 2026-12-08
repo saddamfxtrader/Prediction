@@ -1,5 +1,6 @@
 import { timeframe } from '../config.js';
 import { median, mean, rms } from '../core/utils.js';
+import { swingLevels } from './levels.js';
 
 /**
  * Pre-candle baselines (scales and reference levels only — no old candle data is
@@ -14,6 +15,10 @@ import { median, mean, rms } from '../core/utils.js';
  *   atr         ATR(14) of this timeframe's candles
  *   sigmaBlock  rms log return of one calibration block (5m for H1), last `lookback` blocks
  *   avgRange    mean range of the last 48 long-window bars
+ *   blockReturns [{ t, r }] log returns of those calibration blocks, oldest first: the
+ *               Close Estimate's seasonal EWMA sigma (src/engine/seasonality.js)
+ *   levels      swing and equal highs/lows of this timeframe's candles (src/session/levels.js);
+ *               the engine adds the day, session and larger-timeframe levels
  * H1 also returns the old names (atr1h, sigma5m, avgRange5m), which mean the same.
  */
 export function buildContext({ openTime, hours, candles = hours, minutes, bars5m, blocks = bars5m, ranges = blocks }, tfIn) {
@@ -35,12 +40,14 @@ export function buildContext({ openTime, hours, candles = hours, minutes, bars5m
     sigma1s: rm.length >= 30 ? rms(rm) / Math.sqrt(60) : null,
     sigmaBlock: f.length >= Math.min(100, Math.ceil(cal.lookback / 2)) ? rms(f.map((b) => Math.log(b.c / b.o))) : null,
     avgRange: mean(r.map((b) => b.h - b.l)),
+    blockReturns: f.map((b) => ({ t: b.t, r: Math.log(b.c / b.o) })),
     medianMinuteVol: median(m.map((b) => b.v)),
     prevHigh: prev?.h ?? null,
     prevLow: prev?.l ?? null,
     priorDayDelta: today.length === expectedDayBars
       ? today.reduce((s, b) => s + (2 * b.bv - b.v), 0) : null,
   };
+  ctx.levels = swingLevels(h, openTime, { touchTol: tolerances(m[m.length - 1]?.c ?? h[h.length - 1]?.c ?? 0, ctx.atr, tf).touchTol, label: ` ${tf.label}` });
   if (tf.id === 'H1') Object.assign(ctx, { atr1h: ctx.atr, sigma5m: ctx.sigmaBlock, avgRange5m: ctx.avgRange });
   return ctx;
 }

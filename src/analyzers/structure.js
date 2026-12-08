@@ -6,20 +6,32 @@ import { safeDiv } from '../core/utils.js';
  *            (20% ATR, min $5), which confirms a swing high or low (pivot).
  *            HH/LH and HL/LL compare a pivot with the previous pivot of the same kind,
  *            with `touchTol` as the "equal" zone. BOS = a close beyond the last swing
- *            high/low (by `crossTol`); CHoCH = a BOS against the previous BOS.
+ *            high/low (by `crossTol`) that HOLDS there for `hold` seconds (the mid window,
+ *            1 minute on H1); back inside the swing before that = a failed BOS, which the
+ *            meter counts for the other side (a sweep, not a break). CHoCH = a held BOS
+ *            against the previous held BOS.
+ *  delta divergence at swings: the candle's cumulative taker delta (CVD) is noted at every
+ *            swing point. A lower swing low with a HIGHER CVD than at the previous swing low =
+ *            selling is tiring (bullish); a higher swing high with a lower CVD = bearish.
  *  minutes : completed 1-minute blocks of this candle (open of the first bar, close of
  *            the last), compared with the previous completed minute.
  */
 export class StructureAnalyzer {
-  constructor(openTime, open, { rejectDist, touchTol, crossTol }) {
+  constructor(openTime, open, { rejectDist, touchTol, crossTol }, { hold = 60 } = {}) {
     this.openTime = openTime;
     this.rev = rejectDist; this.eq = touchTol; this.tol = crossTol;
+    this.holdMs = hold * 1000;
     this.bars = 0; this.lastT = openTime;
-    this.leg = { dir: 0, start: open, startT: openTime, extreme: open, extremeT: openTime };
+    this.cvd = 0;
+    this.leg = { dir: 0, start: open, startT: openTime, extreme: open, extremeT: openTime, extremeCvd: 0 };
     this.lastHigh = null; this.lastLow = null; this.highBroken = true; this.lowBroken = true;
+    this.lastHighCvd = null; this.lastLowCvd = null;
     this.highKind = null; this.lowKind = null; this.pivots = 0;
     this.hh = 0; this.lh = 0; this.hl = 0; this.ll = 0;
     this.bosUp = 0; this.bosDown = 0; this.chochUp = 0; this.chochDown = 0; this.lastBos = 0;
+    this.failedBosUp = 0; this.failedBosDown = 0;
+    this.pendingUp = null; this.pendingDown = null; // { level, t }: a break waiting to hold
+    this.bullDiv = 0; this.bearDiv = 0;
     this.upLegs = { n: 0, sec: 0 }; this.downLegs = { n: 0, sec: 0 };
     this.lastUpSize = null; this.lastDownSize = null;
     this.pull = { n: 0, sum: 0 }; this.bounce = { n: 0, sum: 0 };
@@ -31,30 +43,52 @@ export class StructureAnalyzer {
   update(bar) {
     this.bars++;
     this.lastT = bar.t;
+    if (bar.v > 0) this.cvd += 2 * bar.bv - bar.v;
     const p = bar.c;
-    // break of structure: a close beyond the last confirmed swing
+    // break of structure: a close beyond the last confirmed swing, then it must hold
     if (!this.highBroken && p > this.lastHigh + this.tol) {
       this.highBroken = true;
-      this.bosUp++;
-      if (this.lastBos < 0) this.chochUp++;
-      this.lastBos = 1;
+      this.pendingUp = { level: this.lastHigh, t: bar.t };
     }
     if (!this.lowBroken && p < this.lastLow - this.tol) {
       this.lowBroken = true;
-      this.bosDown++;
-      if (this.lastBos > 0) this.chochDown++;
-      this.lastBos = -1;
+      this.pendingDown = { level: this.lastLow, t: bar.t };
     }
+    this.#settle(p, bar.t);
     const L = this.leg;
     if (L.dir === 0) {
-      if (Math.abs(p - L.start) >= this.rev) Object.assign(L, { dir: Math.sign(p - L.start), extreme: p, extremeT: bar.t });
+      if (Math.abs(p - L.start) >= this.rev) Object.assign(L, { dir: Math.sign(p - L.start), extreme: p, extremeT: bar.t, extremeCvd: this.cvd });
     } else if ((p - L.extreme) * L.dir > 0) {
-      L.extreme = p; L.extremeT = bar.t;
+      L.extreme = p; L.extremeT = bar.t; L.extremeCvd = this.cvd;
     } else if ((L.extreme - p) * L.dir >= this.rev) {
       this.#pivot(L);
-      this.leg = { dir: -L.dir, start: L.extreme, startT: L.extremeT, extreme: p, extremeT: bar.t };
+      this.leg = { dir: -L.dir, start: L.extreme, startT: L.extremeT, extreme: p, extremeT: bar.t, extremeCvd: this.cvd };
     }
     this.#minute(bar);
+  }
+
+  /** A pending break held for `hold` seconds = BOS; back inside the swing first = failed BOS. */
+  #settle(p, t) {
+    const up = this.pendingUp;
+    if (up) {
+      if (p < up.level) { this.failedBosUp++; this.pendingUp = null; }
+      else if (t - up.t >= this.holdMs) {
+        this.bosUp++;
+        if (this.lastBos < 0) this.chochUp++;
+        this.lastBos = 1;
+        this.pendingUp = null;
+      }
+    }
+    const down = this.pendingDown;
+    if (down) {
+      if (p > down.level) { this.failedBosDown++; this.pendingDown = null; }
+      else if (t - down.t >= this.holdMs) {
+        this.bosDown++;
+        if (this.lastBos > 0) this.chochDown++;
+        this.lastBos = -1;
+        this.pendingDown = null;
+      }
+    }
   }
 
   #pivot(L) {
@@ -67,11 +101,13 @@ export class StructureAnalyzer {
       this.lastUpSize = size;
       const prev = this.lastHigh;
       if (prev != null) {
-        if (L.extreme > prev + this.eq) { this.hh++; this.highKind = 'HH'; }
-        else if (L.extreme < prev - this.eq) { this.lh++; this.highKind = 'LH'; }
+        if (L.extreme > prev + this.eq) {
+          this.hh++; this.highKind = 'HH';
+          if (L.extremeCvd < this.lastHighCvd) this.bearDiv++; // higher high on less buying
+        } else if (L.extreme < prev - this.eq) { this.lh++; this.highKind = 'LH'; }
         else this.highKind = 'EH';
       }
-      this.lastHigh = L.extreme; this.highBroken = false;
+      this.lastHigh = L.extreme; this.highBroken = false; this.lastHighCvd = L.extremeCvd;
     } else {
       this.downLegs.n++; this.downLegs.sec += sec;
       if (this.lastUpSize) { this.pull.n++; this.pull.sum += (size / this.lastUpSize) * 100; }
@@ -79,10 +115,12 @@ export class StructureAnalyzer {
       const prev = this.lastLow;
       if (prev != null) {
         if (L.extreme > prev + this.eq) { this.hl++; this.lowKind = 'HL'; }
-        else if (L.extreme < prev - this.eq) { this.ll++; this.lowKind = 'LL'; }
-        else this.lowKind = 'EL';
+        else if (L.extreme < prev - this.eq) {
+          this.ll++; this.lowKind = 'LL';
+          if (L.extremeCvd > this.lastLowCvd) this.bullDiv++; // lower low on less selling
+        } else this.lowKind = 'EL';
       }
-      this.lastLow = L.extreme; this.lowBroken = false;
+      this.lastLow = L.extreme; this.lowBroken = false; this.lastLowCvd = L.extremeCvd;
     }
   }
 
@@ -124,6 +162,10 @@ export class StructureAnalyzer {
     return {
       higherHighs: seen(this.hh), lowerHighs: seen(this.lh), higherLows: seen(this.hl), lowerLows: seen(this.ll),
       bosUp: seen(this.bosUp), bosDown: seen(this.bosDown), chochUp: seen(this.chochUp), chochDown: seen(this.chochDown),
+      failedBosUp: seen(this.failedBosUp), failedBosDown: seen(this.failedBosDown),
+      // delta divergence at swings (shown in Order Flow): before the first pair of swings, N/A
+      bullDiv: this.pivots >= 3 ? this.bullDiv : null, bearDiv: this.pivots >= 3 ? this.bearDiv : null,
+      swingHigh: this.lastHigh, swingLow: this.lastLow,
       trend,
       fromSwingLow: this.lastLow == null ? null : price - this.lastLow,
       toSwingHigh: this.lastHigh == null ? null : this.lastHigh - price,

@@ -1,5 +1,5 @@
 import { CONFIG, TIMEFRAMES } from '../config.js';
-import { sectionBias, sectionConfidence, SECTION_ORDER } from './sectionBias.js';
+import { sectionBias, sectionConfidence, SECTION_ORDER, FAST_FACTORS } from './sectionBias.js';
 
 /**
  * Weighted consensus of the ten card sections: the Market Master Meter needle.
@@ -48,11 +48,15 @@ export function sectionLean(bias) {
  * Side with hysteresis: a side starts at |score| ≥ sideEnter and is kept until
  * |score| < sideExit, so the label does not flicker around the threshold.
  * prev = the side shown last time (or null). Display choice, not a statistic.
+ * regime 'RANGE' (src/engine/regime.js): a side starts only at |score| ≥ rangeEnter (20; M15 22),
+ * so a chop does not flip the label; keeping a side still needs only sideExit.
  */
-export function sideOf(net, prev = null, m = M) {
+export const enterOf = (m = M, regime = null) => (regime === 'RANGE' && finite(m.rangeEnter) ? m.rangeEnter : m.sideEnter);
+export function sideOf(net, prev = null, m = M, regime = null) {
   if (!finite(net)) return null;
-  if (net >= m.sideEnter) return 'Bullish';
-  if (net <= -m.sideEnter) return 'Bearish';
+  const enter = enterOf(m, regime);
+  if (net >= enter) return 'Bullish';
+  if (net <= -enter) return 'Bearish';
   if (prev === 'Bullish' && net >= m.sideExit) return 'Bullish';
   if (prev === 'Bearish' && net <= -m.sideExit) return 'Bearish';
   return 'Balanced';
@@ -107,8 +111,45 @@ export function scoreVelocity(trail, nowSec, net, windowSec) {
 }
 
 /**
+ * The two groups of the ten sections (shown apart on the meter and in the floating window):
+ *  position       where price is and has been (VWAP, Structure, Price): mostly the same
+ *                 evidence as the distance from the open, i.e. what the Close Estimate reads
+ *  participation  who is trading and how (the other seven)
+ * Each group's score is weightedScore() of its own rows (its own −100 … +100 scale). A split
+ * (position up, participation flat or down) means price moved without the flow behind it.
+ * The needle is unchanged: the groups only show what it is made of. Not a proven signal.
+ */
+export const POSITION_SECTIONS = Object.freeze(['vwap', 'structure', 'price']);
+export const GROUPS = Object.freeze({
+  position: POSITION_SECTIONS,
+  participation: Object.freeze(SECTION_ORDER.filter((id) => !POSITION_SECTIONS.includes(id))),
+});
+
+/**
+ * The quick part of the fast sections: the small triangle and TURN?. Only FAST_FACTORS count
+ * (taker share 1m/5m, the momentum blend, buying vs ask and the top-of-book lean), not the
+ * slow ones of the same sections (breakouts over the whole candle). A fast section's share is
+ * the mean of its quick factors that have data (Liquidity pulled toward 50 by its book coverage);
+ * the score is divided by the weight of the fast sections that HAVE data, so opening the page
+ * mid-candle (no book yet) does not make a turn harder to show.
+ */
+export function fastScore(s, m = M) {
+  if (!s) return null;
+  let sum = 0, weight = 0;
+  for (const id of m.fast) {
+    const shares = (FAST_FACTORS[id] ?? []).map((f) => f.fn(s)).filter(finite);
+    const c = sectionConfidence(id, s);
+    if (!shares.length || !(c > 0)) continue;
+    const share = 50 + ((shares.reduce((a, b) => a + b, 0) / shares.length) * 100 - 50) * c;
+    sum += m.weights[id] * (share / 50 - 1) * 100;
+    weight += m.weights[id];
+  }
+  return weight ? sum / weight : null;
+}
+
+/**
  * s: a CandleSession snapshot (or null).
- * Returns { ready, net, side, coverage, rows, lean, fast } — see the fields below.
+ * Returns { ready, net, side, coverage, rows, lean, fast, groups } — see the fields below.
  * prevSide: the side shown last time, for hysteresis (optional).
  * tf: timeframe id, only needed when s is null (an empty meter of that timeframe).
  */
@@ -133,6 +174,7 @@ export function consensus(s, prevSide = null, tf = null) {
   const all = weightedScore(rows);
   const coverage = Math.round((all.weight / total) * 100);
   const ready = Boolean(s) && finite(all.net) && s.elapsedSec >= m.minElapsedSec && coverage >= m.minCoverage;
+  const regime = s?.regime?.tag ?? null;
   const net = ready ? all.net : null;
 
   // each row's points add up to the score; a row without data gives 0 and shows N/A
@@ -146,16 +188,26 @@ export function consensus(s, prevSide = null, tf = null) {
     if (shares) lean = { bull: shares[0], even: shares[1], bear: shares[2] };
   }
 
-  // the quick sections alone: where the needle may be heading
+  // the quick factors of the fast sections alone: where the needle may be heading
   let fast = null;
   if (ready) {
-    const f = weightedScore(rows.filter((r) => r.fast));
-    if (finite(f.net)) fast = { net: f.net, side: sideOf(f.net, null, m) };
+    const f = fastScore(s, m);
+    if (finite(f)) fast = { net: f, side: sideOf(f, null, m) };
+  }
+
+  // position vs participation, each on its own scale
+  let groups = null;
+  if (ready) {
+    const of = (ids) => {
+      const g = weightedScore(rows.filter((r) => ids.includes(r.id)));
+      return finite(g.net) ? { net: g.net, side: sideOf(g.net, null, m) } : null;
+    };
+    groups = { position: of(GROUPS.position), participation: of(GROUPS.participation) };
   }
 
   return {
-    ready, net, side: ready ? sideOf(net, prevSide, m) : null,
-    coverage, rows, lean, fast,
+    ready, net, side: ready ? sideOf(net, prevSide, m, regime) : null,
+    coverage, rows, lean, fast, groups, regime,
     sections: {
       bull: rows.filter((r) => r.lean === 'bull').length,
       bear: rows.filter((r) => r.lean === 'bear').length,

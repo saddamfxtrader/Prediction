@@ -2,6 +2,9 @@ import { TIMEFRAMES, TIMEFRAME_ORDER, DEFAULT_TIMEFRAME } from './config.js';
 import { MarketDataManager } from './data/marketData.js';
 import { Dashboard } from './ui/dashboard.js';
 import { FloatingWindow } from './ui/floatingWindow.js';
+import { RenderLoop } from './ui/renderLoop.js';
+import { diag } from './core/diag.js';
+import { DebugPanel } from './ui/debugPanel.js';
 
 /*
  * One window, four dashboards (H8, H4, H1, M15) on one shared market feed.
@@ -21,21 +24,17 @@ for (const key of ['btc-h8-history-v1', 'btc-h4-history-v1', 'btc-h1-history-v1'
   try { localStorage.removeItem(key); } catch { /* storage unavailable */ }
 }
 
-// Coalesce updates: render at most twice a second (the phone's floating window follows).
-let pending = false;
+// Draw about twice a second: on live messages when the last drawing is 500 ms old, and
+// within 400 ms of any other change (the timer is the backup). The floating window follows.
 let floating = null;
 const dashboards = {};
-const schedule = () => {
-  if (pending || !Object.keys(dashboards).length) return;
-  pending = true;
-  setTimeout(() => {
-    pending = false;
-    for (const d of Object.values(dashboards)) d.render();
-    floating?.refreshPip();
-  }, 400);
-};
+const loop = new RenderLoop(() => {
+  if (!Object.keys(dashboards).length) return;
+  for (const d of Object.values(dashboards)) d.render();
+  floating?.refreshPip();
+});
 
-const market = new MarketDataManager({ onChange: schedule });
+const market = new MarketDataManager({ onChange: () => loop.change(), onData: () => loop.data() });
 
 let active = localStorage.getItem(TAB_KEY);
 if (!TIMEFRAMES[active]) active = DEFAULT_TIMEFRAME;
@@ -61,7 +60,7 @@ for (const id of TIMEFRAME_ORDER) {
   win.insertBefore(body, grip);
 
   dashboards[id] = new Dashboard(body, {
-    market: market.engines[id], tf, mini, chrome, active: false,
+    market: market.engines[id], tf, mini, chrome, active: false, feed: market,
   });
 }
 
@@ -82,5 +81,7 @@ show(active);
 // The phone's floating window reads all four dashboards, H8 → M15.
 floating = new FloatingWindow(win, { pipSource: () => TIMEFRAME_ORDER.map((id) => dashboards[id].pipInfo()) });
 market.start();
+// ?debug in the address: the diagnostics panel (src/core/diag.js), with a JSON export
+if (new URLSearchParams(location.search).has('debug')) new DebugPanel(document.body, { market }).start();
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(diag.caught('service worker'));

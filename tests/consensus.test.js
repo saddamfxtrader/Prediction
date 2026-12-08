@@ -98,7 +98,11 @@ test('no live book: liquidity drops out and its weight is shared by the rest', (
   const liq = rise.consensus.rows.find((r) => r.id === 'liquidity');
   assert.equal(liq.bull, null);
   assert.equal(liq.points, null);
-  assert.equal(rise.consensus.coverage, 100 - M.weights.liquidity);
+  // coverage = the weight of the sections that have data (Wick has none while the candle has no
+  // wick and is not yet in its late part)
+  const has = rise.consensus.rows.filter((r) => r.bull != null).reduce((a, r) => a + r.weight, 0);
+  assert.equal(rise.consensus.coverage, has);
+  assert.ok(has <= 100 - M.weights.liquidity);
 });
 
 test('side has hysteresis around the threshold', () => {

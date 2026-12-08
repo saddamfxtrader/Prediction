@@ -265,33 +265,19 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 
 
 
-/* ---------- brief beside each section title (cards that are not in the total) ---------- */
+/* ---------- section titles ---------- */
 .summary h2 { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .summary h2 .section-toggle { flex: none; width: auto; }
-/* hidden (display: none): dashboard.js still works it out on every update, it is just not shown */
-.brief { display: none; flex: 1; min-width: 0; text-align: right; color: #c9d1e0; font-weight: 700; text-transform: none; letter-spacing: 0;
-  font-family: "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", system-ui, sans-serif; }
-/* one line when there is room, otherwise two; --fit (set by dashboard.js) shrinks rows that are too wide */
-.brief-lines { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 1em; line-height: 1.2;
-  font-size: calc(11.5px * var(--fit, 1)); }
-.brief-row { display: flex; gap: .6em; white-space: nowrap; }
-.brief small { font-size: 1em; font-weight: 400; color: #8590a6; margin-right: .15em; }
-.brief-bull { color: #00f51d; } .brief-bear { color: #ff4040; } .brief-flat { color: #c9d1e0; }
-/* narrow panel: smaller brief lines */
 @container (max-width: 519px) {
   .section-toggle { gap: 5px; letter-spacing: 0; }
-  .brief-lines { font-size: calc(10px * var(--fit, 1)); line-height: 1.1; }
 }
 
 
-/* mobile only: centred title, with the tiny one-line brief centred right under it */
+/* mobile only: centred title */
 @media (max-width: 639px) {
   .window:not([data-mode="pip"]) .summary h2 { flex-direction: column; gap: 0; }
   .window:not([data-mode="pip"]) .summary h2 .section-toggle { justify-content: center; min-height: 0; padding: 0; line-height: 1.15; }
   .window:not([data-mode="pip"]) .title-text { white-space: nowrap; }
-  .window:not([data-mode="pip"]) .brief { flex: none; align-self: stretch; text-align: center; }
-  .window:not([data-mode="pip"]) .brief-lines { flex-wrap: nowrap; justify-content: center; column-gap: .6em; line-height: 1.15;
-    font-size: calc(7px * var(--fit, 1)); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 
 
@@ -424,3 +410,51 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .tf-tabs button { flex: 1; max-width: 76px; min-height: 26px; padding: 2px 8px; color: var(--muted); font-weight: 800; letter-spacing: .03em; }
 .tf-tabs button[aria-selected="true"] { color: var(--text); border-color: var(--info); background: rgba(91,157,255,.16); }
 .tf-mini:not(.active) { display: none; }
+
+
+/* ---------- Master Meter: Close Estimate (Binance Up/Down), regime, the two groups ---------- */
+.mm-close { width: 100%; max-width: 380px; margin: 4px auto 2px; padding: 0 7px; }
+.mm-close-row { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; }
+.mm-dn { color: var(--bear); } .mm-up { color: var(--bull); }
+.mm-close[data-lead="up"] .mm-dn, .mm-close[data-lead="down"] .mm-up { opacity: .5; }
+.mm-close-bar { position: relative; flex: 1; height: 9px; border-radius: 5px; overflow: hidden; display: flex; background: var(--line); }
+.mm-close-bar i { display: block; height: 100%; transition: width .35s; }
+.mm-close-bar .r { background: var(--bear); } .mm-close-bar .g { background: var(--bull); }
+.mm-close[data-rough="true"] .mm-close-bar i { opacity: .45; }
+.mm-close-bar::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(230,234,242,.85); }
+.mm-close-sub { display: flex; justify-content: space-between; gap: 8px; margin-top: 2px; color: var(--muted); font-size: 10.5px; font-weight: 700; }
+.mm-close-sub span:last-child { white-space: nowrap; }
+.mm-regime { margin-left: .5em; padding: 0 .45em; border-radius: 999px; border: 1.5px solid var(--info); color: var(--info); font-style: normal; font-weight: 900; }
+.mm-regime[data-regime="EXPANSION"] { border-color: var(--warn); color: var(--warn); }
+.mm-regime[data-regime="RANGE"] { border-color: var(--muted); color: #c9d1e0; }
+.mm-regime:empty { display: none; }
+.mm-gap { flex: none; width: 6px; }
+.mm-groups { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px 0; font-size: 10.5px; color: var(--muted); font-weight: 700; }
+.mm-groups b { margin-left: 4px; color: var(--muted); }
+.mm-groups b[data-tone="bull"] { color: var(--bull); } .mm-groups b[data-tone="bear"] { color: var(--bear); } .mm-groups b[data-tone="warn"] { color: var(--warn); }
+
+/* ---------- Levels list ---------- */
+.levels-note { color: var(--muted); font-size: 10.5px; text-align: center; margin-top: -2px; }
+.level-table { width: 100%; border-collapse: collapse; font-size: 11.5px; background: var(--card); border-radius: 10px; overflow: hidden; }
+.level-table td { padding: 2.5px 6px; border-top: 1px solid rgba(35,43,58,.7); white-space: nowrap; }
+.level-table td.p { font-weight: 800; width: 72px; }
+.level-table td.n { color: #c9d1e0; overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
+.level-table td.k { color: var(--muted); font-size: 10px; text-align: center; width: 58px; }
+.level-table td.d { text-align: right; font-weight: 800; width: 64px; }
+.level-table tr.up td.d { color: var(--bull); } .level-table tr.dn td.d { color: var(--bear); }
+.level-table tr.nearest td.n { color: #fff; font-weight: 800; }
+.level-table tr.now td { background: rgba(91,157,255,.16); color: #fff; font-weight: 900; border-top: 0; }
+.level-table tr.now td.d { color: #fff; }
+
+/* ---------- Details fold in each section ---------- */
+.details { border: 1px dashed var(--line); border-radius: 8px; padding: 4px 8px; }
+.details > summary { list-style: none; cursor: pointer; color: var(--muted); font-size: 11px; font-weight: 700; }
+.details > summary::-webkit-details-marker { display: none; }
+.details > summary::before { content: '▸ '; }
+.details[open] > summary::before { content: '▾ '; }
+.details[open] > .grid { margin-top: 6px; }
+
+/* ---------- Binance Futures under Order Flow ---------- */
+.futures-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin-top: 6px; }
+.futures-switch { display: inline-flex; align-items: center; gap: 5px; text-transform: none; font-weight: 700; color: #c9d1e0; cursor: pointer; }
+.futures-switch input { width: 16px; height: 16px; accent-color: var(--info); }

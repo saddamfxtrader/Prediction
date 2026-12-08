@@ -158,9 +158,42 @@ test('probability: no look-ahead, sums to 1, rises with distance, beats no-skill
   const lo = estimate(samples, 1800, -1), mid = estimate(samples, 1800, 0), hi = estimate(samples, 1800, 1);
   assert.ok(lo.bull < mid.bull && mid.bull < hi.bull);
   assert.ok(Math.abs(hi.bull + hi.bear + hi.neutral - 1) < 1e-9);
+  // Binance Up/Down: two sides only, adding to 1, Up rising with the distance above the open
+  assert.ok(Math.abs(hi.up + hi.down - 1) < 1e-12);
+  assert.ok(lo.up < mid.up && mid.up < hi.up);
+  assert.ok(hi.up >= hi.bull, 'Up also counts the closes inside the neutral band');
   assert.equal(estimate(samples, 1800, 50).ok, false);
   for (const r of backtest(samples)) assert.ok(r.brier < r.baseline, `${r.minute}m ${r.brier} ${r.baseline}`);
   assert.equal(liveZ(100, 100, null, 10), null);
+});
+
+test('seasonal sigma: busy hours widen the remaining move, quiet ones narrow it, no hour data = the old z', async () => {
+  const { SeasonProfile, bucketOf, ewmaSigma, remainingVar } = await import('../src/engine/seasonality.js');
+  const tf = { sec: 3600, blockSec: 300 };
+  // without a profile the remaining variance is the plain count of blocks left (old liveZ)
+  assert.equal(remainingVar(T0, 1800, tf, null), 6);
+  assert.equal(remainingVar(T0, 3590, tf, null), 60 / 300);
+  // 20 days of 5m returns: 14:00–15:00 UTC three times as volatile as the rest
+  let x = 3;
+  const rand = () => (x = (x * 48271) % 2147483647) / 2147483647;
+  const normal = () => Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand());
+  const D0 = Date.UTC(2026, 0, 5); // a Monday
+  const rets = [];
+  for (let i = 0; i < 20 * 288; i++) {
+    const t = D0 + i * 300_000;
+    rets.push({ t, r: 0.001 * normal() * (new Date(t).getUTCHours() === 14 ? 3 : 1) });
+  }
+  const p = new SeasonProfile();
+  for (const { t, r } of rets) p.add(t, r);
+  const busy = D0 + 14 * 3_600_000, quiet = D0 + 3 * 3_600_000;
+  assert.equal(bucketOf(busy), 14);
+  assert.equal(bucketOf(Date.UTC(2026, 0, 10, 14)), 38); // Saturday
+  assert.ok(p.factor2(busy) > 3 && p.factor2(quiet) < 1, `${p.factor2(busy)} ${p.factor2(quiet)}`);
+  assert.ok(remainingVar(busy, 0, tf, p) > 3 * remainingVar(quiet, 0, tf, p));
+  // the EWMA base sigma removes the hour effect: about the quiet-hour size, not the mixed rms
+  const base = ewmaSigma(rets.slice(-288), p, 72);
+  assert.ok(base > 0.0007 && base < 0.0013, String(base));
+  assert.equal(ewmaSigma(rets.slice(0, 5), p, 72), null);
 });
 
 test('full hour replay: the whole candle is read, the meter follows the trend, the next candle starts empty', () => {

@@ -1,14 +1,17 @@
 import { TIMEFRAMES, TIMEFRAME_ORDER } from '../config.js';
-import { signed, usd, pct, num, NA, velocityText } from './format.js';
+import { POSITION_SECTIONS } from '../engine/consensus.js';
+import { signed, usd, num, NA, velocityText, VELOCITY_FLAT, upDownPct } from './format.js';
 
 /*
- * Data for the mobile floating window (video Picture-in-Picture). Pure functions, no DOM:
- * the dashboards hand in what they already computed (Dashboard.pipInfo()), this file turns
+ * Data for the mobile floating window (video Picture-in-Picture). No DOM. The functions are
+ * pure; the classes at the end (FlagHold, AlignAlert, AlignAge) keep a few seconds of display
+ * memory for the window only (how long a flag or an alignment has stood). The dashboards hand in what they already computed (Dashboard.pipInfo()), this file turns
  * it into short texts and numbers, and src/ui/pipDraw.js paints them.
  *
  * Per timeframe it keeps what the Master Meter says and what qualifies it, so the window
  * can be read without opening a dashboard: bias, score, gauge, how much of the weight agrees,
- * the caution flag, the Close Estimate, time left, and the change from the open.
+ * the caution flag, the Close Estimate as Binance Up/Down (UP = the candle closes above its
+ * open), time left, the change from the open and the normal move still to come (±$).
  * Every number is shown once: the change from the open in dollars only (its % says the
  * same), the agreement as the share of the weight only (the ten squares already show the
  * count).
@@ -20,9 +23,10 @@ const LEAN = { bull: 'bull', bear: 'bear', even: 'warn' };
 /**
  * The speed arrow is coloured only from this change of the score (points in the short
  * window) on; below it the arrow is grey, so a colour means the score is really moving.
- * A third of the Bullish/Bearish threshold (15). Display choice, not a statistic.
+ * A third of the Bullish/Bearish threshold (15). The dashboard uses the same limit
+ * (format.js VELOCITY_FLAT). Display choice, not a statistic.
  */
-export const VEL_STRONG = 5;
+export const VEL_STRONG = VELOCITY_FLAT;
 
 /**
  * The last part of a candle: from this share of its length on, the time left and the
@@ -64,15 +68,18 @@ export function dollars(x) {
 
 /**
  * The one caution that matters most right now, in the same order as the Master Meter's
- * caution line (masterBias): no data yet, a turn may be starting, volatility expanding,
- * early in the candle. null when the reading has no caution.
+ * caution line (masterBias): no data yet, a turn may be starting, the meter against the Close
+ * Estimate (CONFLICT), volatility expanding against the side or both ways, early in the candle.
+ * null when the reading has no caution: no filled pill = a clean reading.
  * EARLY is `soft`: it lasts the whole first part of a candle (80 minutes on H8), so the
- * floating window draws it as an outline and keeps the filled yellow for TURN? and VOL↑.
+ * floating window draws it as an outline and keeps the filled yellow for TURN?, CONFLICT and VOL↑.
+ * regime: only for a model without `volUp` (older callers): then any expansion is VOL↑.
  */
 export function flagOf(m, regime) {
   if (!m?.ready) return { text: 'WAIT', tone: 'na', why: m?.caution || 'Waiting for enough data.' };
   if (m.turning) return { text: 'TURN?', tone: 'warn', why: 'Fast sections point the other way: a turn may be starting.' };
-  if (regime === 'Expanding') return { text: 'VOL↑', tone: 'warn', why: 'Volatility is expanding: scores can flip quickly.' };
+  if (m.conflict) return { text: 'CONFLICT', tone: 'warn', why: m.caution || 'Meter and Close Estimate disagree: no clear trade.' };
+  if (m.volUp ?? regime === 'Expanding') return { text: 'VOL↑', tone: 'warn', why: 'Volatility is expanding against the side or both ways: scores can flip quickly.' };
   if (m.early) return { text: 'EARLY', tone: 'warn', soft: true, why: 'Early in the candle: low reliability.' };
   return null;
 }
@@ -101,10 +108,29 @@ export function closeMargin(p, n) {
   return finite(p) && finite(n) && n > 0 ? 1.96 * Math.sqrt((Math.min(1, Math.max(0, p)) * (1 - Math.min(1, Math.max(0, p)))) / n) : null;
 }
 
+/**
+ * The ten section squares in two groups: where price is (VWAP, Structure, Price), a gap,
+ * then the seven that measure participation. Left green and right red or yellow = "price is
+ * up, but nobody is pushing". The floating window only; the dashboard keeps its order.
+ */
+export function dotsOf(rows = []) {
+  const pos = POSITION_SECTIONS.map((id) => rows.find((r) => r.id === id)).filter(Boolean);
+  const rest = rows.filter((r) => !POSITION_SECTIONS.includes(r.id));
+  return { dots: [...pos, ...rest].map((row) => LEAN[row.lean] ?? 'na'), split: pos.length && rest.length ? pos.length : 0 };
+}
+
+/** "±$310": a normal (1σ) move from now to the close; '' without one. */
+export function riskText(x) {
+  return finite(x) && x > 0 ? `±$${num(Math.round(x), 0)}` : '';
+}
+
 /** Zone of the gauge a score is in: 'bull' / 'bear' beyond the threshold, else 'warn' (yellow). */
 export const zoneOf = (net, threshold) => (!finite(net) ? 'na' : net >= threshold ? 'bull' : net <= -threshold ? 'bear' : 'warn');
 
-/** One timeframe's cell. info: Dashboard.pipInfo(). */
+/**
+ * One timeframe's cell. info: Dashboard.pipInfo().
+ * @returns {import('../types.js').PipFrame}
+ */
 export function frameOf(info) {
   const m = info?.model ?? null;
   const s = info?.snap ?? null;
@@ -114,13 +140,17 @@ export function frameOf(info) {
   const side = ready ? m.side : null;
   const diff = s ? s.current - s.open : null;
   const net = ready && finite(m.net) ? m.net : null;
-  const p = ready && finite(m.bull?.close) && finite(m.bear?.close) && finite(m.neutral)
-    ? { red: m.bear.close, neutral: m.neutral, green: m.bull.close } : null;
-  const r = p ? Math.round(p.red * 100) : null, g = p ? Math.round(p.green * 100) : null;
+  // Close Estimate as Binance Up/Down: UP = closes above the open (a tie counts half each)
+  const p = ready && finite(m.bull?.close) && finite(m.bear?.close) ? { down: m.bear.close, up: m.bull.close } : null;
+  // whole percentages that add to 100 (UP rounded, DN the rest)
+  const shown = p ? upDownPct(p.up) : null;
+  const dn = shown?.down ?? null, upR = shown?.up ?? null;
   // rough when the leading side's range is wide: few similar past candles ("~64%", faded bar)
-  const margin = p ? closeMargin(Math.max(p.red, p.green), m.closeN) : null;
+  const margin = p ? closeMargin(Math.max(p.down, p.up), m.closeN) : null;
   const rough = margin != null && margin > CLOSE_MARGIN;
   const approx = rough ? '~' : '';
+  const late = finite(info?.progress) && info.progress >= LATE;
+  const grouped = dotsOf(m?.rows ?? []);
   const d = ready && finite(m.velocity?.delta) ? m.velocity.delta : null;
   return {
     id,
@@ -145,17 +175,21 @@ export function frameOf(info) {
     flag: ready ? flagOf(m, s?.regime) : null,
     close: p,
     closeRough: rough,
-    red: p ? `R ${approx}${pct(p.red * 100, 0)}` : 'R N/A',
-    green: p ? `G ${approx}${pct(p.green * 100, 0)}` : 'G N/A',
+    down: p ? `DN ${approx}${dn}%` : 'DN N/A',
+    up: p ? `UP ${approx}${upR}%` : 'UP N/A',
     // the larger of the two is drawn bright, the other dimmed (null when equal or N/A)
-    closeLead: p && r !== g ? (g > r ? 'green' : 'red') : null,
+    closeLead: p && dn !== upR ? (upR > dn ? 'up' : 'down') : null,
     change: dollars(diff),
     changeTone: !finite(diff) ? 'na' : Math.round(diff) > 0 ? 'bull' : Math.round(diff) < 0 ? 'bear' : 'flat',
+    // the normal move still to come: is the change from the open a real cushion?
+    risk: ready ? riskText(m.closeRange) : '',
     timer: timeLeft(info?.remainingSec),
     progress: finite(info?.progress) ? Math.min(1, Math.max(0, info.progress)) : null,
-    // the last 10% of the candle: time left and progress bar in yellow
-    late: finite(info?.progress) && info.progress >= LATE,
-    dots: (m?.rows ?? []).map((row) => LEAN[row.lean] ?? 'na'),
+    // the last 10% of the candle: time left and progress bar in yellow, and the Close
+    // Estimate drawn larger (near the close it says more than the meter)
+    late,
+    dots: grouped.dots,
+    dotSplit: grouped.split,
   };
 }
 
@@ -219,12 +253,12 @@ export function pipModel(infos = []) {
 }
 
 /** Flags held on: only those that come from data and can blink (EARLY ends on the clock). */
-const HOLD_RANK = { 'TURN?': 2, 'VOL↑': 1 };
+const HOLD_RANK = { 'TURN?': 3, CONFLICT: 2, 'VOL↑': 1 };
 
 /**
- * Keeps a caution on screen for `holdMs` (default 10 s) after it cleared, so a TURN? or
- * VOL↑ that blinks on and off every second reads as one steady warning. A higher caution
- * held this way also stays in front of a lower one (TURN? over VOL↑ or EARLY). Nothing is
+ * Keeps a caution on screen for `holdMs` (default 10 s) after it cleared, so a TURN?, CONFLICT
+ * or VOL↑ that blinks on and off every second reads as one steady warning. A higher caution
+ * held this way also stays in front of a lower one (TURN? over CONFLICT over VOL↑ or EARLY). Nothing is
  * held over a cell without a score (a new candle). The floating window only; the dashboard
  * shows the caution of the moment.
  */
@@ -249,8 +283,17 @@ export class FlagHold {
 }
 
 /**
+ * How long all four must agree before the entry sound plays (গ৫): a "rang, broke, rang
+ * again" cycle in a choppy market is mostly shorter than this. The banner's age still counts
+ * from the first moment (AlignAge). Display choice.
+ */
+export const CONFIRM_MS = 12_000;
+
+/**
  * When to sound the "all four timeframes agree" alert.
- * - Rings once when all four become Bullish (or all four Bearish), never again while they stay so.
+ * - Rings once when all four have been Bullish (or all four Bearish) for `confirmMs`
+ *   (default CONFIRM_MS, 12 s), never again while they stay so. heldMs (optional): how long
+ *   the alignment has already stood (AlignAge), so opening the window on an old one rings at once.
  * - The opposite alignment (all Bullish → all Bearish) rings straight away.
  * - The same alignment rings again only after a real change in between: some timeframe was
  *   Balanced or on the other side for at least `rearmMs` (default 30 s), so a one-second
@@ -262,26 +305,33 @@ export class FlagHold {
  * - Nothing rings, and nothing re-arms, while the data is not live (offline, stale, syncing).
  */
 export class AlignAlert {
-  constructor({ rearmMs = 30_000 } = {}) {
+  constructor({ rearmMs = 30_000, confirmMs = CONFIRM_MS } = {}) {
     this.rearmMs = rearmMs;
+    this.confirmMs = confirmMs;
     this.last = null;     // side of the last alert
     this.armed = true;
     this.breakAt = null;  // when the current real change began
     this.lost = null;     // side whose alignment was just lost (this update only)
+    this.pending = null;  // an alignment waiting for confirmMs: { side, at }
   }
 
   /** sides: one per timeframe. Returns 'Bullish' | 'Bearish' when the sound should play now. */
-  update(sides, now, live = true) {
+  update(sides, now, live = true, heldMs = null) {
     this.lost = null;
     if (!live) return null;
     const aligned = alignmentOf(sides);
     if (aligned) {
       this.breakAt = null;
       if (!this.armed && aligned === this.last) return null;
+      if (this.pending?.side !== aligned) this.pending = { side: aligned, at: now };
+      if (Number.isFinite(heldMs)) this.pending.at = Math.min(this.pending.at, now - heldMs);
+      if (now - this.pending.at < this.confirmMs) return null;
+      this.pending = null;
       this.armed = false;
       this.last = aligned;
       return aligned;
     }
+    this.pending = null; // broke before it was confirmed: no sound
     if (this.armed) return null;
     const changed = sides.some((x) => x && x !== this.last);
     if (!changed) { this.breakAt = null; return null; }

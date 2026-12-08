@@ -1,6 +1,7 @@
 import { pipModel, alignBanner, AlignAlert, AlignAge, FlagHold } from './pipModel.js';
 import { drawPip, CORNER_CSS } from './pipDraw.js';
 import { Chime } from './chime.js';
+import { diag } from '../core/diag.js';
 
 /**
  * Mobile pop-out. Phones have no Document Picture-in-Picture, but Android Chrome and
@@ -10,11 +11,13 @@ import { Chime } from './chime.js';
  *
  * A page can float only ONE video, so all four timeframes (H8, H4, H1, M15) are drawn in it,
  * each with what its Master Meter says and what qualifies it (src/ui/pipModel.js), painted
- * edge to edge and clear of the rounded corners (src/ui/pipDraw.js). When all four turn
- * Bullish (or all four Bearish) a short sound plays once (AlignAlert + Chime): three notes
- * when no cell shows a caution, two soft notes (and a yellow outline on the banner) when one
- * does; and a short low double beep when that alignment is really lost (30 s, AlignAlert.lost).
- * Cautions (TURN?, VOL↑) are held on screen for 10 s so they do not blink (FlagHold).
+ * edge to edge and clear of the rounded corners (src/ui/pipDraw.js). When all four have been
+ * Bullish (or all four Bearish) for 12 s a short sound plays once (AlignAlert + Chime): three
+ * notes when no cell shows a data caution, two soft notes (and a yellow outline on the banner)
+ * when one shows TURN?, CONFLICT or VOL↑ (EARLY is only seen: it comes from the clock, not
+ * the data); and a short low double beep when that alignment is really lost (30 s,
+ * AlignAlert.lost). Cautions (TURN?, CONFLICT, VOL↑) are held on screen for 10 s so they do
+ * not blink (FlagHold).
  * The banner says how long all four have agreed ("▲ ALL 4 · 2:15", AlignAge); that clock
  * also runs while the window is closed (observe), so opening it on an old alignment does
  * not make it look new.
@@ -150,10 +153,12 @@ export class VideoPip {
     const model = this.#read(t);
     this.hold.apply(model.frames, t);
     if (this.active) {
-      const side = this.alert.update(model.frames.map((f) => f.side), t, model.live);
+      const held = model.alignAge ? model.alignAge.sec * 1000 : null;
+      const side = this.alert.update(model.frames.map((f) => f.side), t, model.live, held);
       if (side) {
-        // a caution on screen (held ones included): TURN?, VOL↑ or EARLY on any cell
-        this.alertCaution = model.frames.some((f) => f.flag);
+        // a data caution on screen (held ones included): TURN?, CONFLICT or VOL↑ on any cell;
+        // EARLY (soft, from the clock) does not soften the sound
+        this.alertCaution = model.frames.some((f) => f.flag && !f.flag.soft && f.flag.tone === 'warn');
         this.chime.play(this.alertCaution ? `${side}Caution` : side);
         this.alertAt = t;
       } else if (this.alert.lost) {
@@ -162,7 +167,7 @@ export class VideoPip {
         this.alertAt = t;
       }
     }
-    this.#draw(model, t);
+    this.#draw(model, t, force);
   }
 
   /**
@@ -181,10 +186,11 @@ export class VideoPip {
   #read(t) {
     this.lastRead = t;
     let infos = [];
-    try { infos = this.source() ?? []; } catch { /* draw N/A rather than stop */ }
+    try { infos = this.source() ?? []; } catch (e) { diag.log('warn', `floating window: ${e.message}`); /* draw N/A rather than stop */ }
     const model = pipModel(infos);
     const age = this.age.update(model.frames.map((f) => f.side), t, model.live);
     if (age) model.align = alignBanner(model.frames, age);
+    model.alignAge = age;
     return model;
   }
 
@@ -212,14 +218,20 @@ export class VideoPip {
     this.refresh(true);
   }
 
-  #draw(model, t) {
+  /** Paints the picture, unless it would be exactly the last one (nothing on it changed) and not forced. */
+  #draw(model, t, force = false) {
     const { width, height } = pictureSize(this.aspect);
-    if (this.canvas.width !== width || this.canvas.height !== height) Object.assign(this.canvas, { width, height });
-    drawPip(this.ctx, model, {
+    const opts = {
       width, height,
       radius: (CORNER_CSS * width) / (this.winW || ASSUMED_CSS_W),
       sound: this.chime.ready ? 'on' : 'off',
       flash: t - this.alertAt < FLASH_MS ? (this.alertCaution ? 'caution' : true) : false,
-    });
+    };
+    const { alignAge, ...shown } = model;
+    const sig = JSON.stringify([shown, opts]);
+    if (!force && sig === this.lastSig && this.canvas.width === width && this.canvas.height === height) return;
+    this.lastSig = sig;
+    if (this.canvas.width !== width || this.canvas.height !== height) Object.assign(this.canvas, { width, height });
+    drawPip(this.ctx, model, opts);
   }
 }

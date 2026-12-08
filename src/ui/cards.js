@@ -5,6 +5,9 @@ import { shortDuration, longDuration } from '../core/utils.js';
 
 /*
  * Card definitions. `rows` is the exact on-screen order: [left, right] pairs, or [card] = full row.
+ * A row made with detail([...]) goes into the section's folded "Details" part: cards that
+ * repeat another card's number in another form, or show a part of it (nothing changes in
+ * any total). FUTURES_ROWS are the perp cards under Order Flow (shown only, not in a total).
  * get(snapshot) => [value, tone, subtitle]
  * bar: how the progress bar length is derived (omitted = the card has no bar)
  *   pct(fn)   the value is already a 0–100 percentage or score
@@ -16,6 +19,8 @@ const card = (label, icon, get, extra = {}) => ({ label, icon, get, ...extra });
 const pctBar = (fn) => ({ bar: { type: 'pct', fn } });
 const share = (fn) => ({ bar: { type: 'share', fn } });
 const sigma = (fn) => ({ bar: { type: 'sigma', fn } });
+/** A row for the section's folded Details part. */
+const detail = (row) => Object.assign(row, { detail: true });
 
 const finite = (x) => x != null && Number.isFinite(x);
 const unit = (x) => Math.min(1, Math.max(0, x));
@@ -44,6 +49,61 @@ const withUnit = (text, u) => (text === NA ? NA : `${text}${u}`);
 const signedUsd = (x, d = 0) => { const v = signed(x, d); return v === NA ? NA : v.replace(/^([+-]?)/, '$1$'); };
 const minutes = (x) => withUnit(num(x, 0), ' min');
 const RUN_SIDE = (x) => (x > 0 ? 'Buy' : 'Sell');
+const REGIME_TONE = { TREND: 'info', RANGE: 'flat', EXPANSION: 'warn' };
+/** "$1.2M", "$350K", "$900": liquidations in dollars. */
+const usdShort = (x) => {
+  if (!finite(x)) return NA;
+  if (x >= 1e6) return `$${num(x / 1e6, 1)}M`;
+  if (x >= 1e3) return `$${num(x / 1e3, 0)}K`;
+  return usd(x, 0);
+};
+
+/** The volume the heavy / spike / pace cards compare with (TimeframeEngine: the larger one). */
+export function baseText(s, w) {
+  const b = s.volume?.base;
+  if (b?.used === 'sameHour') return 'vs same hours, last 14 days';
+  return `vs prior ${w.base} median`;
+}
+
+/** Effort vs Result: what the recent taker delta bought in price, against the earlier part. */
+function effortCard(s, w) {
+  const e = s.volume?.effort;
+  if (!e) return t(NA, 'info', `needs ${w.longWords} twice`);
+  const move = signed(e.recentMove, 0);
+  return t(e.label, e.tone, `last ${w.long}: ${signed(e.recentDelta, 1, ' ₿')} → ${move === NA ? NA : move.replace(/^([+-]?)/, '$1$')}`);
+}
+
+/** Absorption subtitle: what is being absorbed right now, else what was confirmed. */
+const absorbSub = (s, side) => {
+  const now = s.flow.absorbing;
+  if (now === side || now === 'both') return side === 'sells' ? 'heavy selling held at a level: waiting' : 'heavy buying held at a level: waiting';
+  return side === 'sells' ? 'heavy selling held at a level, then up' : 'heavy buying held at a level, then down';
+};
+
+/** A futures card: N/A with the reason while the feed is off or has no data yet. */
+const fut = (s, fn) => {
+  const f = s.futures;
+  if (!f?.on) return t(NA, 'info', 'off · switch on above');
+  if (!f.hasData) return t(NA, 'info', f.connected ? 'waiting for perp trades' : 'connecting to fstream.binance.com');
+  return fn(f);
+};
+
+/**
+ * Binance Futures (BTCUSDT perpetual) under Order Flow: shown only, never in a total.
+ * snapshot.futures: FuturesFeed.window() of this candle (src/data/futures.js).
+ */
+export const futuresRows = (w) => [
+  [
+    card('Perp Delta', 'scale', (s) => fut(s, (f) => t(signed(f.delta, 1, ' ₿'), tone(f.delta),
+      `last ${w.long} ${signed(f.recentDelta, 1, ' ₿')} · spot ${signed(s.volume?.delta, 1, ' ₿')}`))),
+    card('Perp Taker Buy', 'buy', (s) => fut(s, (f) => t(pct(f.buyShare), f.buyShare > 50 ? 'bull' : f.buyShare < 50 ? 'bear' : 'flat', 'of perp volume, this candle')),
+      pctBar((s) => (s.futures?.on && s.futures.hasData ? s.futures.buyShare : null))),
+  ],
+  [
+    card('Longs Liquidated', 'sell', (s) => fut(s, (f) => t(usdShort(f.liqLong), f.liqLong > f.liqShort ? 'bear' : 'info', `forced sells · ${f.burst ? 'burst in the last minute' : 'this candle, at least'}`))),
+    card('Shorts Liquidated', 'buy', (s) => fut(s, (f) => t(usdShort(f.liqShort), f.liqShort > f.liqLong ? 'bull' : 'info', `forced buys · ${f.burst ? 'burst in the last minute' : 'this candle, at least'}`))),
+  ],
+];
 const TREND_TONE = { Uptrend: 'bull', Downtrend: 'bear' };
 const VALUE_TONE = { 'Above value': 'bull', 'Below value': 'bear' };
 
@@ -98,7 +158,7 @@ const allSections = (w) => [
       card('Open Crosses', 'swap', (s) => t(num(s.price.crossCount, 0), 'info', 'beyond tolerance band')),
       card('Range', 'range', (s) => t(usd(s.high - s.low), 'info', `${pct(s.percent.range, 3)} of open`)),
     ],
-    [card('Time At Open', 'flat', (s) => t(duration(s.price.secAt), 'flat', 'seconds closed exactly at open'), { subIcon: 'clock' })],
+    detail([card('Time At Open', 'flat', (s) => t(duration(s.price.secAt), 'flat', 'seconds closed exactly at open'), { subIcon: 'clock' })]),
   ] },
 
   { id: 'levels', title: 'High & Low Behavior', rows: [
@@ -107,13 +167,13 @@ const allSections = (w) => [
       card('New Lows', 'trough', (s) => t(num(s.extremes.low.newCount, 0), 'bear', 'breakdown episodes'), share((s) => s.extremes.low.newCount)),
     ],
     [
-      card('Low Rejections', 'bounceUp', (s) => t(num(s.extremes.low.rejections, 0), 'bull', 'strong move away'), share((s) => s.extremes.low.rejections)),
-      card('High Rejections', 'bounceDown', (s) => t(num(s.extremes.high.rejections, 0), 'bear', 'strong move away'), share((s) => s.extremes.high.rejections)),
+      card('Low Rejections', 'bounceUp', (s) => t(num(s.extremes.low.rejections, 0), 'bull', 'strong move away, not broken since'), share((s) => s.extremes.low.rejections)),
+      card('High Rejections', 'bounceDown', (s) => t(num(s.extremes.high.rejections, 0), 'bear', 'strong move away, not broken since'), share((s) => s.extremes.high.rejections)),
     ],
-    [
+    detail([
       card('High Touches', 'touch', (s) => t(num(s.extremes.high.touches, 0), 'bull', 'separate visits'), share((s) => s.extremes.high.touches)),
       card('Low Touches', 'touch', (s) => t(num(s.extremes.low.touches, 0), 'bear', 'separate visits'), share((s) => s.extremes.low.touches)),
-    ],
+    ]),
     [
       card('High Retests', 'retest', (s) => t(num(s.extremes.high.retests, 0), 'info', 'return without new high'), share((s) => s.extremes.high.retests)),
       card('Low Retests', 'retest', (s) => t(num(s.extremes.low.retests, 0), 'info', 'return without new low'), share((s) => s.extremes.low.retests)),
@@ -139,17 +199,21 @@ const allSections = (w) => [
       card('Upper / Range', 'percent', (s) => t(pct(s.wick.upperPct), 'bear', 'share of range'), pctBar((s) => s.wick.upperPct)),
     ],
     [
+      card('Late Low Rejections', 'bounceUp', (s) => t(count(s.wick.lateLower), 'bull', s.wick.lateLower == null ? 'counted in the last 20% of the candle' : 'late: broke the low, back in on volume'), share((s) => s.wick.lateLower)),
+      card('Late High Rejections', 'bounceDown', (s) => t(count(s.wick.lateUpper), 'bear', s.wick.lateUpper == null ? 'counted in the last 20% of the candle' : 'late: broke the high, back in on volume'), share((s) => s.wick.lateUpper)),
+    ],
+    detail([
       card('Lower Growth', 'wickDown', (s) => t(signed(s.wick.lowerGrowth, 1), tone(s.wick.lowerGrowth), `$/min, last ${w.midS}`), { subIcon: 'clock', ...share((s) => s.wick.lowerGrowth) }),
       card('Upper Growth', 'wickUp', (s) => t(signed(s.wick.upperGrowth, 1), tone(s.wick.upperGrowth == null ? null : -s.wick.upperGrowth), `$/min, last ${w.midS}`), { subIcon: 'clock', ...share((s) => s.wick.upperGrowth) }),
-    ],
-    [
+    ]),
+    detail([
       card('Lower Growth Accel', 'bolt', (s) => t(signed(s.wick.lowerAccel, 1), tone(s.wick.lowerAccel), `vs prior ${w.midS}`), { subIcon: 'clock', ...share((s) => s.wick.lowerAccel) }),
       card('Upper Growth Accel', 'bolt', (s) => t(signed(s.wick.upperAccel, 1), tone(s.wick.upperAccel == null ? null : -s.wick.upperAccel), `vs prior ${w.midS}`), { subIcon: 'clock', ...share((s) => s.wick.upperAccel) }),
-    ],
-    [
+    ]),
+    detail([
       card('Body', 'body', (s) => t(usd(s.wick.body), tone(s.current - s.open), `${pct(s.percent.body, 3)} of open`)),
       card('Body / Range', 'percent', (s) => t(pct(s.wick.bodyPct), 'info', 'share of range'), pctBar((s) => s.wick.bodyPct)),
-    ],
+    ]),
     [
       card('Body Growth', 'body', (s) => t(signed(s.wick.bodyGrowth, 1), 'info', `$/min, last ${w.midS}`), { subIcon: 'clock' }),
       card('Wick / Body', 'scale', (s) => t(num(s.wick.wickToBody, 2), 'info', 'both wicks ÷ body')),
@@ -163,14 +227,12 @@ const allSections = (w) => [
       card('Taker Buy', 'buy', (s) => t(btc(s.volume.buy), 'bull', s.volume.buyPct == null ? '' : `${pct(s.volume.buyPct)} of volume`), pctBar((s) => s.volume.buyPct)),
       card('Taker Sell', 'sell', (s) => t(btc(s.volume.sell), 'bear', s.volume.sellPct == null ? '' : `${pct(s.volume.sellPct)} of volume`), pctBar((s) => s.volume.sellPct)),
     ],
+    [card('Effort vs Result', 'scale', (s) => effortCard(s, w), { kind: 'badge' })],
     [card('CVD (UTC day)', 'pulse', (s) => t(signed(s.volume.dayCvd, 0, ' ₿'), tone(s.volume.dayCvd), 'cumulative delta since 00:00 UTC'))],
-    [
-      card('Buy/Sell Ratio', 'scale', (s) => t(num(s.volume.imbalance, 2), tone(s.volume.imbalance == null ? null : s.volume.imbalance - 1), 'taker buy ÷ sell')),
-      card('Spikes', 'bolt', (s) => t(num(s.volume.spikes, 0), s.volume.spikes ? 'warn' : 'flat', 'minutes ≥3× median')),
-    ],
+    [card('Spikes', 'bolt', (s) => t(num(s.volume.spikes, 0), s.volume.spikes ? 'warn' : 'flat', `minutes ≥3× normal (${baseText(s, w).replace(/^vs /, '')})`))],
     [
       card('Total Volume', 'volume', (s) => t(btc(s.volume.total), 'info', `${num(s.volume.trades, 0)} trades`)),
-      card('Pace vs Normal', 'gauge', (s) => t(times(s.volume.relative), 'info', `vs prior ${w.base} median`)),
+      card('Pace vs Normal', 'gauge', (s) => t(times(s.volume.relative), 'info', baseText(s, w))),
     ],
     [
       card('Volume Accel', 'bolt', (s) => t(signed(s.volume.accelPct, 0, '%'), 'info', `${w.midS} vs prior ${w.midS}`), { subIcon: 'clock' }),
@@ -180,10 +242,9 @@ const allSections = (w) => [
       card('Busiest Minute', 'arrowUp', (s) => t(btc(s.volume.highestMinute?.v), 'info', minute(s.volume.highestMinute)), share((s) => s.volume.highestMinute?.v)),
       card('Quietest Minute', 'arrowDown', (s) => t(btc(s.volume.lowestMinute?.v, 2), 'info', minute(s.volume.lowestMinute)), share((s) => s.volume.lowestMinute?.v)),
     ],
-    [
-      card('Top Price Level', 'target', (s) => t(usd(s.volume.poc, 0), 'info', `$${s.volume.priceBin} price bucket`)),
-      card('Concentration', 'layers', (s) => t(pct(s.volume.concentrationPct), 'info', 'volume in top 5 levels'), pctBar((s) => s.volume.concentrationPct)),
-    ],
+    [card('Concentration', 'layers', (s) => t(pct(s.volume.concentrationPct), 'info', 'volume in top 5 levels'), pctBar((s) => s.volume.concentrationPct))],
+    detail([card('Buy/Sell Ratio', 'scale', (s) => t(num(s.volume.imbalance, 2), tone(s.volume.imbalance == null ? null : s.volume.imbalance - 1), 'taker buy ÷ sell'))]),
+    detail([card('Top Price Level', 'target', (s) => t(usd(s.volume.poc, 0), 'info', `$${s.volume.priceBin} price bucket`))]),
   ] },
 
   { id: 'momentum', title: 'Momentum & Volatility', rows: [
@@ -203,14 +264,15 @@ const allSections = (w) => [
       card('10s Shock', 'bolt', (s) => t(signed(s.momentum.spikeNow, 1, 'σ'), Math.abs(s.momentum.spikeNow) >= 4 ? 'warn' : 'flat', '≥4σ = spike or drop'), sigma((s) => s.momentum.spikeNow)),
       card('Regime', 'wave', (s) => t(s.volatility.regime ?? NA, 'warn', 'volatility state'), { kind: 'badge' }),
     ],
+    [card('Market Regime', 'wave', (s) => t(s.regime?.tag ?? NA, REGIME_TONE[s.regime?.tag] ?? 'flat', 'trend / range / expansion · shown, not in the total'), { kind: 'badge' })],
     [
       card('Short Volatility', 'wave', (s) => t(times(s.volatility.short), 'info', `${w.midS} vs baseline`)),
       card(`${w.long} Volatility`, 'wave', (s) => t(times(s.volatility.medium), 'info', `${w.long} vs baseline`)),
     ],
-    [
+    detail([
       card('Range Expansion', 'expand', (s) => t(pct(s.volatility.expansionPct, 0), 'warn', `${w.long} vs prior ${w.long}`), pctBar((s) => s.volatility.expansionPct)),
       card('Range Compression', 'compress', (s) => t(pct(s.volatility.compressionPct, 0), 'info', `${w.long} vs prior ${w.long}`), pctBar((s) => s.volatility.compressionPct)),
-    ],
+    ]),
     [
       card(`${w.long} Range`, 'range', (s) => t(usd(s.volatility.range5m, 0), 'info', s.volatility.range5mVsAvg == null ? '' : `${num(s.volatility.range5mVsAvg)}× average`)),
       card('Candle Growth', 'expand', (s) => t(usd(s.volatility.expansionRate, 1), 'info', '$/min of range')),
@@ -231,17 +293,25 @@ const allSections = (w) => [
       card(`Selling ${w.long}`, 'sell', (s) => t(pct(s.pressure.selling5m), 'bear', 'taker share'), { subIcon: 'percent', ...pctBar((s) => s.pressure.selling5m) }),
     ],
     [
+      card('Breakouts Held', 'breakUp', (s) => t(count(s.pressure.breakoutsHeld), 'bull', `beyond a high or level, held ${w.mid}`), share((s) => s.pressure.breakoutsHeld)),
+      card('Breakdowns Held', 'breakDown', (s) => t(count(s.pressure.breakdownsHeld), 'bear', `beyond a low or level, held ${w.mid}`), share((s) => s.pressure.breakdownsHeld)),
+    ],
+    [
+      card('Low Sweeps', 'bounceUp', (s) => t(count(s.pressure.lowSweeps), 'bull', 'broke a low, back inside fast'), share((s) => s.pressure.lowSweeps)),
+      card('High Sweeps', 'bounceDown', (s) => t(count(s.pressure.highSweeps), 'bear', 'broke a high, back inside fast'), share((s) => s.pressure.highSweeps)),
+    ],
+    detail([
       card('Breakout Attempts', 'breakUp', (s) => t(num(s.pressure.breakoutAttempts, 0), 'bull', s.pressure.prevHigh == null ? '' : `above ${usd(s.pressure.prevHigh, 0)}`), share((s) => s.pressure.breakoutAttempts)),
       card('Breakdown Attempts', 'breakDown', (s) => t(num(s.pressure.breakdownAttempts, 0), 'bear', s.pressure.prevLow == null ? '' : `below ${usd(s.pressure.prevLow, 0)}`), share((s) => s.pressure.breakdownAttempts)),
-    ],
-    [
+    ]),
+    detail([
       card('Failed Breakdowns', 'failed', (s) => t(num(s.pressure.failedBreakdowns, 0), 'bull', 'price came back inside'), share((s) => s.pressure.failedBreakdowns)),
       card('Failed Breakouts', 'failed', (s) => t(num(s.pressure.failedBreakouts, 0), 'bear', 'price came back inside'), share((s) => s.pressure.failedBreakouts)),
-    ],
-    [
+    ]),
+    detail([
       card('Recovery From Low', 'bounceUp', (s) => t(pct(s.pressure.recoveryFromLow, 0), 'bull', 'of candle range'), pctBar((s) => s.pressure.recoveryFromLow)),
       card('Pullback From High', 'bounceDown', (s) => t(pct(s.pressure.pullbackFromHigh, 0), 'bear', 'of candle range'), pctBar((s) => s.pressure.pullbackFromHigh)),
-    ],
+    ]),
     [
       card('Book Imbalance', 'book', (s) => t(signed(s.pressure.bookImbalance, 0, '%'), tone(s.pressure.bookImbalance), 'top 20, can be spoofed'), pctBar((s) => s.pressure.bookImbalance)),
       card('Rejection / Momentum', 'scale', (s) => t(num(s.pressure.rejectionToMomentum, 2), 'info', `rejection vs ${w.long} move`)),
@@ -266,16 +336,16 @@ const allSections = (w) => [
       card('Biggest Sell Second', 'arrowDown', (s) => t(btc(s.flow.maxSell, 2), 'bear', 'largest taker sell in 1s'), share((s) => s.flow.maxSell)),
     ],
     [
-      card('Sells Absorbed', 'magnet', (s) => t(count(s.flow.sellsAbsorbed), 'bull', 'sell-led second, price ticked up'), share((s) => s.flow.sellsAbsorbed)),
-      card('Buys Absorbed', 'magnet', (s) => t(count(s.flow.buysAbsorbed), 'bear', 'buy-led second, price ticked down'), share((s) => s.flow.buysAbsorbed)),
+      card('Sells Absorbed', 'magnet', (s) => t(count(s.flow.sellsAbsorbed), 'bull', absorbSub(s, 'sells')), share((s) => s.flow.sellsAbsorbed)),
+      card('Buys Absorbed', 'magnet', (s) => t(count(s.flow.buysAbsorbed), 'bear', absorbSub(s, 'buys')), share((s) => s.flow.buysAbsorbed)),
     ],
     [
       card('Buy Push', 'speedUp', (s) => t(withUnit(usd(s.flow.buyPush, 0), '/₿'), 'bull', 'rise per ₿ of net taker buying'), share((s) => s.flow.buyPush)),
       card('Sell Push', 'speedDown', (s) => t(withUnit(usd(s.flow.sellPush, 0), '/₿'), 'bear', 'fall per ₿ of net taker selling'), share((s) => s.flow.sellPush)),
     ],
     [
-      card('Bullish Divergence', 'bounceUp', (s) => t(count(s.flow.bullDiv), 'bull', 'minutes: price down, delta up'), share((s) => s.flow.bullDiv)),
-      card('Bearish Divergence', 'bounceDown', (s) => t(count(s.flow.bearDiv), 'bear', 'minutes: price up, delta down'), share((s) => s.flow.bearDiv)),
+      card('Bullish Divergence', 'bounceUp', (s) => t(count(s.flow.bullDiv), 'bull', 'swings: lower low, CVD higher'), share((s) => s.flow.bullDiv)),
+      card('Bearish Divergence', 'bounceDown', (s) => t(count(s.flow.bearDiv), 'bear', 'swings: higher high, CVD lower'), share((s) => s.flow.bearDiv)),
     ],
     [
       card('Up-Tick Activity', 'pulse', (s) => t(withUnit(num(s.flow.upActivity, 1), ' /s'), 'bull', 'trades per rising second'), share((s) => s.flow.upActivity)),
@@ -306,8 +376,16 @@ const allSections = (w) => [
       card('Ask Stacks', 'stairsDown', (s) => t(count(s.liquidity.askStacks), 'bear', 'top-5 asks +30% in one update'), share((s) => s.liquidity.askStacks)),
     ],
     [
-      card('Ask Pulls', 'failed', (s) => t(count(s.liquidity.askPulls), 'bull', 'top-5 asks −30% in one update'), share((s) => s.liquidity.askPulls)),
-      card('Bid Pulls', 'failed', (s) => t(count(s.liquidity.bidPulls), 'bear', 'top-5 bids −30% in one update'), share((s) => s.liquidity.bidPulls)),
+      card('Ask Pulls', 'failed', (s) => t(count(s.liquidity.askPulls), 'bull', 'top-5 asks −30%, not traded'), share((s) => s.liquidity.askPulls)),
+      card('Bid Pulls', 'failed', (s) => t(count(s.liquidity.bidPulls), 'bear', 'top-5 bids −30%, not traded'), share((s) => s.liquidity.bidPulls)),
+    ],
+    [
+      card('Asks Consumed', 'buy', (s) => t(count(s.liquidity.askConsumed), 'bull', 'top-5 asks taken by buyers'), share((s) => s.liquidity.askConsumed)),
+      card('Bids Consumed', 'sell', (s) => t(count(s.liquidity.bidConsumed), 'bear', 'top-5 bids taken by sellers'), share((s) => s.liquidity.bidConsumed)),
+    ],
+    [
+      card('Bid Spoofs', 'failed', (s) => t(count(s.liquidity.bidSpoofs), 'info', 'bid wall gone within 3 updates, not counted')),
+      card('Ask Spoofs', 'failed', (s) => t(count(s.liquidity.askSpoofs), 'info', 'ask wall gone within 3 updates, not counted')),
     ],
     [
       card('Buying vs Ask', 'buy', (s) => t(times(s.liquidity.buyVsAsk), 'bull', '60s taker buy ÷ near ask'), share((s) => s.liquidity.buyVsAsk)),
@@ -345,8 +423,12 @@ const allSections = (w) => [
       card('Lower Highs', 'stairsDown', (s) => t(count(s.structure.lowerHighs), 'bear', 'swing high below the last one'), share((s) => s.structure.lowerHighs)),
     ],
     [
-      card('Bullish BOS', 'breakUp', (s) => t(count(s.structure.bosUp), 'bull', 'close above last swing high'), share((s) => s.structure.bosUp)),
-      card('Bearish BOS', 'breakDown', (s) => t(count(s.structure.bosDown), 'bear', 'close below last swing low'), share((s) => s.structure.bosDown)),
+      card('Bullish BOS', 'breakUp', (s) => t(count(s.structure.bosUp), 'bull', `above the last swing high, held ${w.mid}`), share((s) => s.structure.bosUp)),
+      card('Bearish BOS', 'breakDown', (s) => t(count(s.structure.bosDown), 'bear', `below the last swing low, held ${w.mid}`), share((s) => s.structure.bosDown)),
+    ],
+    [
+      card('Failed Bearish BOS', 'bounceUp', (s) => t(count(s.structure.failedBosDown), 'bull', 'broke a swing low, back above'), share((s) => s.structure.failedBosDown)),
+      card('Failed Bullish BOS', 'bounceDown', (s) => t(count(s.structure.failedBosUp), 'bear', 'broke a swing high, back below'), share((s) => s.structure.failedBosUp)),
     ],
     [
       card('Bullish CHoCH', 'swap', (s) => t(count(s.structure.chochUp), 'bull', 'first upside break after a downside one'), share((s) => s.structure.chochUp)),
