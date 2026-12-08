@@ -33,12 +33,34 @@
  */
 
 /**
- * A price level the candle watches (src/session/levels.js), and its row in the Levels ladder.
+ * A price level (src/session/levels.js): one the candle watches, or one of the Levels list.
  * @typedef {object} Level
  * @property {number} price
- * @property {string} label  "PDH", "London High", "H4 Open", "Equal Lows ×2 H1" …
- * @property {'candle'|'prev'|'swing'|'day'|'session'|'htf'} kind
- * @property {number} [dist] price − the price now (ladder only)
+ * @property {string} label  "Yesterday High", "London High", "H4 Open", "Equal Lows ×2 H1" …
+ * @property {string} [kind]  'swing', 'day', 'session', 'htf', 'tf', 'week', 'month' …
+ * @property {string} [tf]    the timeframe it belongs to: 'M15', 'H1', 'H4', 'H8' (Levels list)
+ * @property {string} [role]  what it is, for its importance (src/session/levelStrength.js)
+ * @property {string} [same]  the moment it is measured from: one per moment is counted
+ */
+
+/**
+ * One row of the Levels list: levels close together, scored (src/session/levelStrength.js).
+ * @typedef {object} LevelZone
+ * @property {number} price   importance-weighted price of its levels
+ * @property {number} lo
+ * @property {number} hi
+ * @property {string} label   its levels' labels, the most important first
+ * @property {Level[]} members
+ * @property {string[]} tfs   timeframes with a level here, smallest first ('M15' … 'D', 'W', 'MN')
+ * @property {boolean} mtf    two or more timeframes: multi-timeframe confluence
+ * @property {string[]} kinds 'range', 'swing', 'vwap', 'profile', 'open', 'round'
+ * @property {{importance: number, timeframes: number, kinds: number, reaction: number, volume: number}} parts
+ * @property {number} score   0–100, the sum of the parts
+ * @property {{min: number, key: string, name: string}} strength  Very Strong … Very Weak
+ * @property {object} reactions  held / broken tests in the last ~2 days (reactionsAt)
+ * @property {?number} volumeRatio  volume here ÷ average
+ * @property {number} dist    price − the price now
+ * @property {boolean} [nearest]
  */
 
 /**

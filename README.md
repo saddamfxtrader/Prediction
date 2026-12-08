@@ -24,7 +24,7 @@ GitHub Pages-এ রিপোজিটরির রুটে ফাইলগু�
 
 1. **Overview**: Current vs Open, Open/High/Low, ক্যান্ডেলের সময় ও progress। ডানের বড় pill Binance Up/Down-এর ভাষায়: দাম Open-এর ওপরে `UP`, নিচে `DOWN`, সমান `EVEN`।
 2. **Market Master Meter**: পুরো ড্যাশবোর্ডের এক নজরের সারসংক্ষেপ, নিচে Close Estimate-এর `DN ▕বার▏ UP` সারি (নিচে "বড় মিটারে যা দেখায়")।
-3. **Levels**: দামের ওপরে-নিচে প্রতিটি লেভেল, দূরত্বসহ (নিচে "লেভেল")। শুধু দেখানো, মিটারে গোনা হয় না।
+3. **Levels**: দামের ওপরে-নিচে লেভেলের zone, প্রতিটির **Strength Score (0–100)**, কোন কোন টাইমফ্রেম সেখানে মিলেছে (Multi-Timeframe Confluence) আর দূরত্ব; দাম বা শক্তি অনুযায়ী সাজানো যায় (নিচে "লেভেল")। শুধু দেখানো, মিটারে গোনা হয় না।
 4. **দশটি সেকশন, মোট ১৮৫টি কার্ড** (এর ১৯টি প্রতিটি সেকশনের নিচে ভাঁজ করা **Details**-এ), Master Meter-এ ওজনের ক্রমে (বেশি ওজন উপরে): VWAP & Value Area (24), Market Structure (24), Order Flow & Absorption (20), Volume (15), Price Behavior (17), High & Low (10), Market Pressure (16), Wick (18), Momentum & Volatility (17), Order Book Liquidity (24)। প্রতিটির হেডারে Bull/Bear মোট, আর শিরোনামে ক্লিক করলে সেকশন ভাঁজ হয়। **Details** = যে কার্ড অন্য কার্ডের সংখ্যাই অন্য রূপে দেখায় (Buy/Sell Ratio, Body / Range, Recovery/Pullback ইত্যাদি): আগের মতোই হিসাব হয়, শুধু ভাঁজের ভেতরে। Order Flow-এর নিচে ঐচ্ছিক **Binance Futures** কার্ড (নিচে দেখুন)।
 
 Window: টানা, resize এবং **Pop out** (ডেস্কটপে Document Picture-in-Picture; মোবাইলে অন্য অ্যাপের ওপরে ভাসমান window, নিচে দেখুন)। Minimize ও Maximize বাটন নেই। ফোনে (৬৪০ px-এর কম চওড়া) ড্যাশবোর্ড সবসময় পুরো স্ক্রিনে; কম্পিউটারে title bar-এ double click করলে পুরো স্ক্রিন ⇄ window। Tab-এর নিচে সক্রিয় টাইমফ্রেমের লাইভ প্রাইস, Open থেকে পরিবর্তন আর ক্যান্ডেলের টাইমার।
@@ -220,19 +220,40 @@ Binance Prediction-এর **BTC Up or Down 5m** যেভাবে ট্রে�
 - একটি সেকশনের ওজন বদলায় শুধু যদি তার skill অন্তত ১০০টি অদেখা ক্যান্ডেলে মাপা হয় এবং তিনটি checkpoint-এই একই দিকে থাকে। (স্কোরবোর্ডের সীমা এর চেয়ে কঠোর; আগে সেটি দেখুন।)
 - পূর্ণসংখ্যা, প্রতিটি অন্তত ১, মোট ঠিক ১০০; H1-এর ওজন বড় থেকে ছোট লেখা হয় (ড্যাশবোর্ডের সেকশনের ক্রম এখান থেকেই আসে)।
 
-## লেভেল (`src/session/levels.js`, `src/data/dayContext.js`)
-ড্যাশবোর্ডের **Levels** তালিকা দামের ওপর থেকে নিচে প্রতিটি লেভেল দেখায়, এখনকার দাম থেকে দূরত্বসহ (`+$108` ওপরে, `−$42` নিচে), আর মাঝে "Price now"। কাছাকাছি (tolerance-এর ভেতরে) দুটি লেভেল এক সারিতে মেশে (`H4 Open · PDH`)।
+## লেভেল (`src/session/levels.js`, `src/session/levelStrength.js`, `src/data/dayContext.js`)
+ড্যাশবোর্ডের **Levels** বক্সে প্রতিটি সারি একটি **zone**: কাছাকাছি লেভেলগুলো (চলতি টাইমফ্রেমের ATR-এর ১০%-এর ভেতরে; H1-এ ~$40) এক সারিতে মেশে। কলাম: দাম · লেভেলগুলোর নাম (সবচেয়ে গুরুত্বপূর্ণটি আগে) · **TF** (যে টাইমফ্রেমগুলোর লেভেল এই zone-এ, যেমন `M15+H1+H4+H8`; দুই বা বেশি হলে সাদা মোটা = Multi-Timeframe Confluence) · **Score** (0–100, রঙে) · এখনকার দাম থেকে দূরত্ব। ওপরে **Price / Strength** বোতাম: দামের ক্রমে (ওপরে ৮, "Price now", নিচে ৮) বা শক্তির ক্রমে (সবচেয়ে শক্তিশালী ১৬টি); পছন্দ মনে থাকে (`btc-levels-sort-v1`)। কোনো সারিতে চাপ দিলে নিচে খোলে Score কীভাবে হলো।
+
+| Score | ক্যাটাগরি | রঙ |
+|---|---|---|
+| 85–100 | Very Strong | উজ্জ্বল বেগুনি |
+| 70–84 | Strong | বেগুনি |
+| 50–69 | Medium | গাঢ় বেগুনি |
+| 30–49 | Weak | শুধু বেগুনি রেখা |
+| 0–29 | Very Weak | ধূসর রেখা |
+
+**Score = পাঁচটি অংশের যোগফল** (ওজনগুলো ট্রেডাররা লেভেল যেভাবে পড়েন সেভাবে বেছে নেওয়া, ডেটা থেকে fit করা নয়):
+
+| অংশ | সর্বোচ্চ | কী দেখে |
+|---|---|---|
+| Importance | 35 | zone-এর সবচেয়ে গুরুত্বপূর্ণ লেভেলটি: Prev Week High/Low 35, Monthly Open 34, গতকালের High/Low 33, Weekly Open 32, Daily Open 30; টাইমফ্রেমের লেভেল (H8-এর জন্য) Equal Highs/Lows 32, Prev High/Low 30, VWAP 28, Swing 26, Open 26, POC 24, VAH/VAL 22, চলমান High/Low 20, ছোট টাইমফ্রেমে কম (H4 ×0.85, H1 ×0.7, M15 ×0.55); Round number ($1000) 16, ($500) 9 |
+| Timeframes | 20 | কতগুলো টাইমফ্রেম এই zone-এ (M15, H1, H4, H8, দিন D, সপ্তাহ W, মাস MN): ২টি +8, ৩টি +14, ৪টি +18, ৫+ +20 |
+| Kinds | 10 | কত রকম লেভেল মিলেছে (high/low, swing, VWAP, volume profile, open, round): প্রতিটি বাড়তি রকমে +3.5 |
+| Reaction | 25 | গত ~২ দিনের 5m bar-এ price action: দাম zone-এ এসে `rejectDist` (ATR-এর ২০%) দূরে ফিরে গেলে **held** (+5), zone পেরিয়ে close হলে **broken** (−6); নতুন ঘটনা বেশি গোনে (half-life ১২ ঘণ্টা)। পরীক্ষা না হলে 12 (মাঝামাঝি) |
+| Volume | 10 | দুটির বড়টি: zone-এ $ প্রতি লেনদেন ২ দিনের গড়ের তুলনায় (high volume node = দাম সেখানে গৃহীত, আবার থামে), আর যে bar-গুলো zone ছুঁয়েছে তাদের ভলিউম গড় bar-এর তুলনায় (মোড়ে ভারী লেনদেন: absorption, stop নেওয়া)। গড় = 5, দ্বিগুণ = 10, ০.৪× বা কম = 0 |
+
+একই মুহূর্ত থেকে মাপা লেভেল একবারই গোনে: 08:00 UTC-তে H8, H4, H1 ও M15 একসাথে খোলে, তাই তাদের Open/VWAP/value area একই দাম; সোমবারে Weekly Open = Daily Open। তখন শুধু বড় টাইমফ্রেমেরটি থাকে, নইলে একটি দামই "৪ টাইমফ্রেম" দেখাত।
+
+প্রতিটি টাইমফ্রেমের তালিকায় সেই টাইমফ্রেমের ATR-এর ৪ গুণ পর্যন্ত লেভেল, আর যে zone-এ সেই বা বড় টাইমফ্রেমের (দিন/সপ্তাহ/মাসসহ) বা সেশনের লেভেল আছে, অথবা Score ৫০+। তাই H8-এ M15-এর ছোট লেভেলের ভিড় নেই, আর M15 কাছের সব বড় লেভেল দেখে। শুধু round number-এর zone দেখায় Score ৩০ থেকে।
 
 | ধরন | লেভেল | উৎস |
 |---|---|---|
-| candle | এই ক্যান্ডেলের Open, High, Low, VWAP, VAH, VAL | লাইভ |
-| prev | আগের ক্যান্ডেলের High / Low | context |
-| swing | সাম্প্রতিক swing high/low, equal highs/lows (`Equal Lows ×2 H1`: যেখানে stop জমে) | context-এর ক্যান্ডেল |
-| day | গতকালের High / Low (PDH / PDL), আজকের High / Low, গতকালের POC / value area, আজকের VWAP (download-এর মাঝে লাইভ ট্রেডে চলমান) | 1h ও 5m kline, প্রতি ৫ মিনিটে, চারটি টাইমফ্রেম একসাথে |
+| টাইমফ্রেম (M15, H1, H4, H8) | প্রতিটির চলমান ক্যান্ডেলের Open, High, Low, VWAP, POC, VAH, VAL; আগের ক্যান্ডেলের High / Low; swing high/low, equal highs/lows (`Equal Lows ×2 H1`: যেখানে stop জমে) | লাইভ ও context, চারটি engine |
+| day | গতকালের High / Low (PDH / PDL), আজকের High / Low, গতকালের POC / value area, আজকের VWAP (download-এর মাঝে লাইভ ট্রেডে চলমান), Daily Open | 1h, 5m ও 1d kline, প্রতি ৫ মিনিটে, চারটি টাইমফ্রেম একসাথে |
 | session | Asia / London / New York সেশনের High / Low | 1h kline |
-| larger TF | বড় টাইমফ্রেমের চলমান Open ও VWAP (H1-এ H4 ও H8-এর) | অন্য engine |
+| week / month | Weekly Open (সোমবার 00:00 UTC), আগের সপ্তাহের High / Low, Monthly Open | 1d kline (৪০ দিন) |
+| round | প্রতি $500 ও $1000 | দাম থেকে |
 
-**মিটারে ওজন যোগ হয় না।** লেভেলগুলো শুধু তিনটি ঘটনার "কোথায়" বলে: sweep (লেভেল ভেঙে ফিরে আসা) বনাম break held (Market Pressure), absorption লেভেলে কি না (Order Flow), আর তালিকা।
+**মিটারে ওজন যোগ হয় না।** লেভেলগুলো শুধু তিনটি ঘটনার "কোথায়" বলে: sweep (লেভেল ভেঙে ফিরে আসা) বনাম break held (Market Pressure), absorption লেভেলে কি না (Order Flow), আর তালিকা। ক্যান্ডেলের নিজের লেভেল-তালিকা (যা ওই দুটি সেকশন দেখে) আগের মতোই; Strength Score, week/month ও round number শুধু Levels বক্সে, মিটার, Close Estimate বা ভাসমান window-এ যায় না।
 
 ## Binance Futures (ঐচ্ছিক, শুধু দেখানো; `src/data/futures.js`)
 Order Flow সেকশনের নিচে একটি সুইচ, **ডিফল্টে বন্ধ** (ফোনের ব্যাটারি)। চালু করলে দ্বিতীয় একটি WebSocket (`fstream.binance.com`) perp-এর aggTrade ও liquidation (forceOrder) আনে: এই ক্যান্ডেলের Perp Delta, সাম্প্রতিক delta ও spot-এর সাথে তুলনা, taker buy %, liquidated longs / shorts ($), আর ১০ লাখ ডলারের বেশি liquidation burst। **মিটার, Close Estimate বা ভাসমান window-এ কিছুই যায় না।** কিছু নেটওয়ার্কে এই host বন্ধ থাকে; তখন কার্ড `N/A`। Binance এক সেকেন্ডে সর্বোচ্চ একটি liquidation পাঠায়, তাই যোগফল কম করে দেখায়। পছন্দ মনে থাকে (`btc-futures-feed-v1`)।
@@ -464,7 +485,7 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
 - Close Estimate ক্যালিব্রেশনের ডেটা লোড না হওয়া বা অল্প সংখ্যক অনুরূপ ঘটনা থাকলে `N/A` দেখায়।
 
 ## Service Worker
-শুধু অ্যাপের ফাইল ক্যাশ হয় (network-first, অফলাইনে ক্যাশ)। মার্কেট ডেটা কখনো ক্যাশ হয় না। নতুন ফাইল যোগ করলে `sw.js`-এর `SHELL` তালিকায় যোগ করুন এবং `CACHE` সংস্করণ (বর্তমানে `btc-candle-v29`) বাড়ান। পুরোনো ফাইল আসতে থাকলে DevTools → Application → Service Workers → Unregister করুন।
+শুধু অ্যাপের ফাইল ক্যাশ হয় (network-first, অফলাইনে ক্যাশ)। মার্কেট ডেটা কখনো ক্যাশ হয় না। নতুন ফাইল যোগ করলে `sw.js`-এর `SHELL` তালিকায় যোগ করুন এবং `CACHE` সংস্করণ (বর্তমানে `btc-candle-v30`) বাড়ান। পুরোনো ফাইল আসতে থাকলে DevTools → Application → Service Workers → Unregister করুন।
 
 ## টেস্ট
 `npm test` চালায় `tests/*.test.js`: `engine`, `cards`, `sectionBias`, `consensus`, `masterBias`, `masterMeter`, `meterStability`, `applyWeights`, `sectionStats`, `scoreboard`, `m5`, `persistence`, `regressions`, `newSections`, `timeframes`, `pip`, `resume`, `analysis`, `data`, `invariants`। এর মধ্যে আছে:
@@ -489,15 +510,16 @@ VWAP = Σ(typical price × v) ÷ Σv, typical price = (h + l + c) ÷ 3। σ = v
     index.html, styles.css, sw.js, manifest.webmanifest, icon.svg
     src/config.js   TIMEFRAMES: প্রতিটি টাইমফ্রেমের সব মান
     src/data/       REST, WebSocket (একটি), শেয়ার করা feed (marketData), প্রতি টাইমফ্রেমের engine
-                    (timeframeEngine), 1s bar, dayContext (দিন ও সেশনের লেভেল), futures (ঐচ্ছিক)
+                    (timeframeEngine), 1s bar, dayContext (দিন, সেশন, সপ্তাহ ও মাসের লেভেল), futures (ঐচ্ছিক)
     src/types.js    snapshot ও মডেলের গঠন (JSDoc @typedef, build ছাড়া)
     src/core/       utils, diag (diagnostics: ring buffer, ?debug)
-    src/session/    প্রতি ক্যান্ডেলের session ও baseline, levels (লেভেলের তালিকা)
+    src/session/    প্রতি ক্যান্ডেলের session ও baseline, levels (লেভেলের তালিকা),
+                    levelStrength (zone, Strength Score 0–100, Multi-Timeframe Confluence)
     src/analyzers/  price, highLow, wick, volume, momentum, volatility, pressure,
                     orderFlow, liquidity, structure, vwap
     src/engine/     consensus, sectionBias, masterBias, meterState, probability, seasonality, regime, strength
     src/store/      db, bookStore ও secondStore (৮ ঘণ্টা), calibrationCache
-    src/ui/         dashboard, cards, masterMeter, icons, format, floating window, renderLoop,
+    src/ui/         dashboard, levelSort, cards, masterMeter, icons, format, floating window, renderLoop,
                     debugPanel, মোবাইলের ভাসমান window: videoPip, pipModel, pipDraw, chime
     tools/          measure-sections.mjs (মাপা), sectionStats.js, scoreboard.js ও scoreboard-summary.mjs
                     (স্কোরবোর্ড, শুধু হাতে চালালে), measure-m5.mjs ও m5.js (M5 Up/Down স্কোরবোর্ড),

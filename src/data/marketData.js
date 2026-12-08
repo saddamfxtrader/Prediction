@@ -8,6 +8,8 @@ import { resolveOrder } from './tradeOrder.js';
 import { parseDepth } from '../analyzers/liquidity.js';
 import { TimeframeEngine } from './timeframeEngine.js';
 import { DayContext } from './dayContext.js';
+import { aggregateBars } from '../session/levels.js';
+import { volumeProfile } from '../session/levelStrength.js';
 import { FuturesFeed, futuresWanted, setFuturesWanted } from './futures.js';
 import { diag } from '../core/diag.js';
 
@@ -33,8 +35,10 @@ export const CLOCK_MIN_GAP_MS = 30_000;
  * rebuilt from the kept seconds, so only the seconds the page missed are downloaded
  * (a reload too: the seconds and books of every page of the last 8 hours are kept).
  *
- * Also shared: the day's levels (DayContext: yesterday / today / sessions, today's VWAP),
- * and the optional perpetual futures flow (FuturesFeed, off unless the dashboard switch is on).
+ * Also shared: the day's levels (DayContext: yesterday / today / sessions, today's VWAP,
+ * the day / week / month opens), what every Levels list scores (levelMembers, levelBars,
+ * levelProfile) and the optional perpetual futures flow (FuturesFeed, off unless the dashboard
+ * switch is on).
  *
  * timeframes: the ids to run (default all four, H8 → M15). exchange: the REST module (tests).
  * onChange: something changed (timer, sync); onData: a live message arrived (main.js draws
@@ -104,6 +108,36 @@ export class MarketDataManager {
     });
   }
   now() { return Date.now() + this.offset; }
+
+  /** Every level the Levels lists score at time t: all timeframes', the day's, week's and month's. */
+  levelMembers(t = this.now()) {
+    return [
+      ...this.list().flatMap((e) => e.ownLevels()),
+      ...this.day.dashboardLevels(t, t),
+      ...this.day.periodLevels(t),
+    ];
+  }
+
+  /**
+   * 5m bars of the last ~2 days for the levels' reactions: the downloaded ones, the newest
+   * (still running when downloaded) rebuilt from the kept 1-second bars up to time t.
+   */
+  levelBars(t = this.now()) {
+    const fives = this.day.fives;
+    const last = fives[fives.length - 1]?.t;
+    if (last == null) return [];
+    const live = aggregateBars(this.seconds.run(last, t).bars, 300_000, last);
+    return live.length ? [...fives.slice(0, -1), ...live] : fives;
+  }
+
+  /** Volume profile of the downloaded 5m bars (the levels' volume part), once per download. */
+  levelProfile() {
+    if (this.profileAt !== this.day.fetchedAt) {
+      this.profileAt = this.day.fetchedAt;
+      this.profile = volumeProfile(this.day.fives);
+    }
+    return this.profile;
+  }
 
   /** Runs heavy background downloads one after another, never in parallel. */
   serial(job) {

@@ -6,6 +6,8 @@ import { icon } from './icons.js';
 import { signed, usd, pct, btc, duration, hhmm, tone, NA } from './format.js';
 import { sectionBias } from '../engine/sectionBias.js';
 import { MasterMeter } from './masterMeter.js'; // MASTER METER
+import { STRENGTH } from '../session/levelStrength.js';
+import { levelSortMode, setLevelSortMode } from './levelSort.js';
 
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -23,14 +25,17 @@ const set = (node, text) => { if (node.textContent !== text) node.textContent = 
  *  market its TimeframeEngine
  * Only the active dashboard draws its cards; every dashboard keeps its price line and
  * Master Meter up to date, so the phone's floating window shows all four.
- * Under the meter: the Levels list (every level by price, with its distance in dollars).
+ * Under the meter: the Levels list (zones of levels by price or by strength 0–100, with the
+ * timeframes that meet there and the distance in dollars).
  * In each section: the cards, then a folded "Details" part (cards that repeat another
  * card's number in another form). Under Order Flow: the optional Binance Futures cards.
  *  feed   the shared MarketDataManager (Futures switch and data), optional
  */
-/** Levels shown above and below the price. */
+/** Levels shown above and below the price (by price), or the strongest (by strength). */
 const LEVELS_EACH_SIDE = 8;
-const KIND_TEXT = { candle: 'candle', prev: 'prev', swing: 'swing', day: 'day', session: 'session', htf: 'larger TF' };
+const LEVELS_STRONGEST = 16;
+const KIND_NAME = { range: 'high/low', swing: 'swing', vwap: 'VWAP', profile: 'volume profile', open: 'open', round: 'round', other: 'other' };
+const signedUsd = (d) => `${d > 0 ? '+' : d < 0 ? '−' : ''}$${Math.abs(Math.round(d)).toLocaleString('en-US')}`;
 const SUMMARY_TIP = 'Bull / Bear of ALL this section\'s factors and gates. The meter\'s row for this section uses only its '
   + 'meter factors and is pulled toward even while data is missing, so the two can differ.';
 export class Dashboard {
@@ -72,14 +77,43 @@ export class Dashboard {
     toggle.setAttribute('aria-controls', body.id);
     toggle.append(el('span', 'title-text', 'Levels'), el('i'));
     title.append(toggle);
-    head.append(title, el('p', 'levels-note', 'Every level by price, with its distance from the price now. Shown only: none moves the meter.'));
-    this.refs.levelRows = el('tbody');
+    head.append(title);
+    // the order switch and the colour key of the five strength categories
+    const bar = el('div', 'lv-bar');
+    const sort = el('div', 'lv-sort');
+    sort.setAttribute('role', 'group');
+    sort.setAttribute('aria-label', 'Sort levels by');
+    this.refs.levelSort = [['price', 'Price'], ['strength', 'Strength']].map(([mode, text]) => {
+      const b = el('button', null, text);
+      b.type = 'button';
+      b.dataset.levelSort = mode;
+      sort.append(b);
+      return b;
+    });
+    const legend = el('div', 'lv-key');
+    for (const c of STRENGTH) {
+      const item = el('span', 'lv-key-i');
+      item.append(el('b', `lv-score s-${c.key}`, c.min ? `${c.min}+` : '<30'), c.name);
+      legend.append(item);
+    }
+    bar.append(sort, legend);
     const table = el('table', 'level-table');
-    table.append(this.refs.levelRows);
-    body.append(table);
+    const thead = el('thead');
+    const hr = el('tr');
+    for (const [c, text, tip] of [['p', 'Price'], ['n', 'Level'], ['t', 'TF', 'Timeframes with a level in this zone (2 or more = multi-timeframe confluence)'],
+      ['s', 'Score', 'Strength 0–100: tap a row for how it is made'], ['d', 'Dist']]) {
+      const th = el('th', c, text);
+      if (tip) th.title = tip;
+      hr.append(th);
+    }
+    thead.append(hr);
+    this.refs.levelRows = el('tbody');
+    table.append(thead, this.refs.levelRows);
+    body.append(bar, table);
     box.append(head, body);
     this.refs.sections.before(box);
     this.levelsKey = '';
+    this.levelOpen = null; // the zone whose details are open (its strongest level's label)
   }
 
   /** Shows or hides this dashboard; the active one also owns the shared title-bar texts. */
@@ -242,6 +276,15 @@ export class Dashboard {
       if (e.target.matches?.('[data-futures]')) this.feedRef?.setFutures(e.target.checked);
     });
     this.root.addEventListener('click', (e) => {
+      // the Levels list: its order, and a row's details
+      const sortBtn = e.target.closest('[data-level-sort]');
+      if (sortBtn) { setLevelSortMode(sortBtn.dataset.levelSort); this.#renderLevels(this.snap); return; }
+      const zoneRow = e.target.closest('tr[data-zone]');
+      if (zoneRow) {
+        this.levelOpen = this.levelOpen === zoneRow.dataset.zone ? null : zoneRow.dataset.zone;
+        this.#renderLevels(this.snap);
+        return;
+      }
       const jump = e.target.closest('[data-jump]');
       if (jump) this.root.querySelector(`#${this.prefix}sec-${jump.dataset.jump}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       // the whole title line opens and closes the section
@@ -326,29 +369,102 @@ export class Dashboard {
     this.#renderLevels(s);
   }
 
-  /** Levels above and below the price (at most LEVELS_EACH_SIDE each), the price row between. */
+  /**
+   * The Levels list (src/session/levelStrength.js). By price: the zones above and below the
+   * price (at most LEVELS_EACH_SIDE each), the price row between. By strength: the
+   * LEVELS_STRONGEST strongest, strongest first. Each row: price, levels, the timeframes that
+   * meet there, the score coloured by its category and the distance; a tap opens how the
+   * score is made.
+   */
   #renderLevels(s) {
     const rows = this.refs.levelRows;
     if (!rows) return;
+    const levelSort = levelSortMode();
+    for (const b of this.refs.levelSort) {
+      const on = String(b.dataset.levelSort === levelSort);
+      if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on);
+    }
+    if (!s) return;
     const all = this.market.levels?.(s) ?? [];
-    const above = all.filter((l) => l.price > s.current).slice(-LEVELS_EACH_SIDE);
-    const below = all.filter((l) => l.price <= s.current).slice(0, LEVELS_EACH_SIDE);
-    const key = JSON.stringify([above, below, Math.round(s.current)]);
+    const byStrength = levelSort === 'strength';
+    let above = [], below = [], strongest = [];
+    if (byStrength) {
+      strongest = [...all].sort((a, b) => b.score - a.score || Math.abs(a.dist) - Math.abs(b.dist)).slice(0, LEVELS_STRONGEST);
+    } else {
+      above = all.filter((l) => l.price > s.current).slice(-LEVELS_EACH_SIDE);
+      below = all.filter((l) => l.price <= s.current).slice(0, LEVELS_EACH_SIDE);
+    }
+    // a zone is known by its strongest level (round numbers by their price: they share a label)
+    const zoneId = (z) => { const m = z.members?.[0]; return !m ? z.label : /^round/.test(m.role ?? '') ? `round@${m.price}` : m.label; };
+    const shown = byStrength ? strongest : [...above, ...below];
+    const key = JSON.stringify([levelSort, this.levelOpen, Math.round(s.current),
+      shown.map((z) => [Math.round(z.price), z.label, z.tfs?.join(), z.score, Math.round(z.dist), z.nearest, z.price > s.current])]);
     if (key === this.levelsKey) return;
     this.levelsKey = key;
-    const tr = (cls, cells) => {
-      const row = el('tr', cls);
-      for (const [c, text] of cells) row.append(el('td', c, text));
-      return row;
+    const now = el('tr', 'now');
+    now.append(el('td', 'p', usd(s.current, 0)), el('td', 'n', 'Price now'), el('td', 't'), el('td', 's'), el('td', 'd', '—'));
+    const out = [];
+    const line = (z) => {
+      const cat = z.strength?.key ?? 'vweak';
+      const row = el('tr', `${z.price > s.current ? 'up' : 'dn'} s-${cat}${z.nearest ? ' nearest' : ''}${z.mtf ? ' mtf' : ''}`);
+      const id = zoneId(z);
+      row.dataset.zone = id;
+      row.setAttribute('aria-expanded', String(this.levelOpen === id));
+      row.title = `${z.label}\n${z.strength?.name ?? ''} ${z.score}/100${z.tfs?.length ? ` · ${z.tfs.join(' + ')}` : ''}`;
+      const score = el('b', `lv-score s-${cat}`, String(z.score ?? '—'));
+      const sc = el('td', 's');
+      sc.append(score);
+      row.append(el('td', 'p', usd(z.price, 0)), el('td', 'n', z.label), el('td', 't', z.tfs?.length ? z.tfs.join('+') : '—'), sc,
+        el('td', 'd', signedUsd(z.dist)));
+      out.push(row);
+      if (this.levelOpen === id) out.push(this.#levelDetail(z));
     };
-    const line = (l, cls) => tr(cls, [['p', usd(l.price, 0)], ['n', l.label], ['k', KIND_TEXT[l.kind] ?? ''],
-      ['d', `${l.dist > 0 ? '+' : l.dist < 0 ? '−' : ''}$${Math.abs(Math.round(l.dist)).toLocaleString('en-US')}`]]);
-    rows.replaceChildren(
-      ...above.map((l) => line(l, `up${l.nearest ? ' nearest' : ''}`)),
-      tr('now', [['p', usd(s.current, 0)], ['n', 'Price now'], ['k', ''], ['d', '—']]),
-      ...below.map((l) => line(l, `dn${l.nearest ? ' nearest' : ''}`)),
-    );
-    if (!all.length) rows.append(tr('empty', [['n', 'No levels yet'], ['p', ''], ['k', ''], ['d', '']]));
+    if (byStrength) {
+      out.push(now);
+      strongest.forEach(line);
+    } else {
+      above.forEach(line);
+      out.push(now);
+      below.forEach(line);
+    }
+    rows.replaceChildren(...out);
+    if (!all.length) {
+      const empty = el('tr', 'empty');
+      const td = el('td', 'n', 'No levels yet');
+      td.colSpan = 5;
+      empty.append(td);
+      rows.append(empty);
+    }
+  }
+
+  /** How a zone's score is made: one row under it. */
+  #levelDetail(z) {
+    const p = z.parts ?? {};
+    const r = z.reactions ?? {};
+    const n = (x) => Math.round(x ?? 0);
+    const row = el('tr', 'lv-detail');
+    const td = el('td');
+    td.colSpan = 5;
+    const head = el('div', 'lv-d-head');
+    head.append(el('b', `lv-score s-${z.strength?.key ?? 'vweak'}`, `${z.score}`), ` ${z.strength?.name ?? ''}`,
+      z.mtf ? el('span', 'lv-mtf', `Multi-timeframe: ${z.tfs.join(' + ')}`) : '',
+      z.hi > z.lo ? el('span', 'lv-d-zone', `zone ${usd(z.lo, 0)}–${usd(z.hi, 0)}`) : '');
+    const parts = el('div', 'lv-d-parts');
+    const ratio = z.volumeRatio;
+    for (const [name, val, max, note] of [
+      ['Importance', p.importance, 35, z.members?.[0]?.label],
+      ['Timeframes', p.timeframes, 20, z.tfs?.length ? `${z.tfs.length}: ${z.tfs.join('+')}` : 'none'],
+      ['Kinds', p.kinds, 10, (z.kinds ?? []).map((k) => KIND_NAME[k] ?? k).join(', ')],
+      ['Reaction', p.reaction, 25, r.heldN || r.brokenN ? `held ${r.heldN}, broken ${r.brokenN}` : 'not tested (2 days)'],
+      ['Volume', p.volume, 10, ratio == null ? 'no data' : `${ratio.toFixed(1)}× average${z.volumeFrom === 'touches' ? ', on the touches' : ''}`],
+    ]) {
+      const item = el('span');
+      item.append(`${name} `, el('b', null, `${n(val)}/${max}`), note ? ` (${note})` : '');
+      parts.append(item);
+    }
+    td.append(head, parts, el('div', 'lv-d-levels', (z.members ?? []).map((m) => m.label).join(' · ')));
+    row.append(td);
+    return row;
   }
 
 

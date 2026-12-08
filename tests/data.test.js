@@ -6,7 +6,7 @@ import { DayContext } from '../src/data/dayContext.js';
 import { FuturesFeed, LIQ_BURST_USD } from '../src/data/futures.js';
 import { RenderLoop } from '../src/ui/renderLoop.js';
 import { diag } from '../src/core/diag.js';
-import { aggregateBars, levelLadder } from '../src/session/levels.js';
+import { aggregateBars } from '../src/session/levels.js';
 
 const H = 3_600_000, M = 60_000, DAY = 86_400_000;
 const T = Date.UTC(2026, 0, 5, 8); // 08:00 UTC
@@ -148,11 +148,15 @@ test('day context: yesterday, today and sessions; today\'s VWAP runs on between 
     const t = T - 600 * 300_000 + i * 300_000;
     return { t, o: 100_000, h: 100_010, l: 99_990, c: 100_000, v: 2, bv: 1 };
   });
-  const ex = exchange({ klines: (iv) => (iv === '1h' ? hours : fives) });
+  const days = Array.from({ length: 40 }, (_, i) => {
+    const o = 90_000 + i * 100;
+    return { t: day - (39 - i) * DAY, o, h: o + 500 + (i % 3) * 10, l: o - 500 - (i % 4) * 10, c: o + 100, v: 1000, bv: 500 };
+  });
+  const ex = exchange({ klines: (iv) => (iv === '1h' ? hours : iv === '1d' ? days : fives) });
   const d = new DayContext(ex);
   await d.refresh(T);
   await d.refresh(T + 1000); // fresh: not again
-  assert.equal(ex.calls.length, 2);
+  assert.equal(ex.calls.length, 3);
   const labels = d.levels(T).map((l) => l.label);
   for (const want of ['Yesterday High', 'Yesterday Low', 'Today High', 'Asia High', 'Yesterday POC']) assert.ok(labels.includes(want), want);
   const before = d.vwap(T);
@@ -160,17 +164,24 @@ test('day context: yesterday, today and sessions; today\'s VWAP runs on between 
   d.trade({ time: T + 1000, price: 101_000, qty: 100 });
   assert.ok(d.vwap(T + 2000) > before + 100, 'live trades move it');
   const ladder = d.dashboardLevels(T + 2000, T);
-  assert.ok(ladder.some((l) => l.label === 'Day VWAP' && l.live));
-});
-
-test('levels ladder: sorted high to low, merged within tolerance, distances and the nearest', () => {
-  const rows = levelLadder([
-    { price: 100_100, label: 'PDH' }, { price: 99_900, label: 'Swing Low' },
-    { price: 100_101, label: 'H4 Open' }, { price: 100_020, label: 'VWAP' }, { price: null, label: 'x' },
-  ], 100_000, 2);
-  assert.deepEqual(rows.map((r) => r.label), ['H4 Open · PDH', 'VWAP', 'Swing Low']);
-  assert.deepEqual(rows.map((r) => r.dist), [101, 20, -100]);
-  assert.equal(rows.find((r) => r.nearest).label, 'VWAP');
+  assert.ok(ladder.some((l) => l.label === 'Day VWAP' && l.live && l.same === `vwap@${day}`));
+  // the day, week and month opens and last week's range (the Levels list only, not the candle's)
+  const period = Object.fromEntries(d.periodLevels(T).map((l) => [l.label, l]));
+  const week = day - ((new Date(day).getUTCDay() + 6) % 7) * DAY;
+  const lastWeek = days.filter((b) => b.t >= week - 7 * DAY && b.t < week);
+  const month = Date.UTC(new Date(day).getUTCFullYear(), new Date(day).getUTCMonth(), 1);
+  assert.equal(period['Daily Open'].price, days[39].o);
+  assert.equal(period['Weekly Open'].price, days.find((b) => b.t === week).o);
+  assert.equal(period['Prev Week High'].price, Math.max(...lastWeek.map((b) => b.h)));
+  assert.equal(period['Prev Week Low'].price, Math.min(...lastWeek.map((b) => b.l)));
+  assert.equal(period['Monthly Open'].price, days.find((b) => b.t === month).o);
+  assert.equal(period['Weekly Open'].same, `open@${week}`);
+  assert.ok(!labels.some((l) => /Open|Week/.test(l)), 'not in the candle\'s own levels');
+  // the daily bars failing does not lose the day's levels
+  const d2 = new DayContext(exchange({ klines: (iv) => { if (iv === '1d') throw new Error('x'); return iv === '1h' ? hours : fives; } }));
+  await d2.refresh(T);
+  assert.ok(d2.levels(T).length > 0);
+  assert.deepEqual(d2.periodLevels(T).map((l) => l.label), ['Daily Open']); // from the hourly bars
 });
 
 test('futures feed: perp delta, liquidations and a burst, shown only when switched on', () => {
