@@ -1,4 +1,4 @@
-import { pipModel, AlignAlert, FlagHold } from './pipModel.js';
+import { pipModel, alignBanner, AlignAlert, AlignAge, FlagHold } from './pipModel.js';
 import { drawPip, CORNER_CSS } from './pipDraw.js';
 import { Chime } from './chime.js';
 
@@ -15,6 +15,9 @@ import { Chime } from './chime.js';
  * when no cell shows a caution, two soft notes (and a yellow outline on the banner) when one
  * does; and a short low double beep when that alignment is really lost (30 s, AlignAlert.lost).
  * Cautions (TURN?, VOL↑) are held on screen for 10 s so they do not blink (FlagHold).
+ * The banner says how long all four have agreed ("▲ ALL 4 · 2:15", AlignAge); that clock
+ * also runs while the window is closed (observe), so opening it on an old alignment does
+ * not make it look new.
  */
 const FPS_MS = 500;
 /** Shape asked for: 16:9, the usual floating-window shape. Phones may give another; the drawing follows. */
@@ -76,9 +79,11 @@ export class VideoPip {
     this.winW = null;
     this.alert = new AlignAlert();
     this.hold = new FlagHold({ holdMs: HOLD_MS });
+    this.age = new AlignAge(); // kept when the window is closed and opened again
     this.alertAt = -Infinity;
     this.alertCaution = false; // the last alignment sound came with a caution on some cell
     this.lastDraw = -Infinity;
+    this.lastRead = -Infinity;
     this.canvas = document.createElement('canvas');
     Object.assign(this.canvas, pictureSize(this.aspect));
     this.ctx = this.canvas.getContext('2d');
@@ -142,9 +147,7 @@ export class VideoPip {
     const t = this.now();
     if (!force && t - this.lastDraw < 200) return;
     this.lastDraw = t;
-    let infos = [];
-    try { infos = this.source() ?? []; } catch { /* draw N/A rather than stop */ }
-    const model = pipModel(infos);
+    const model = this.#read(t);
     this.hold.apply(model.frames, t);
     if (this.active) {
       const side = this.alert.update(model.frames.map((f) => f.side), t, model.live);
@@ -160,6 +163,29 @@ export class VideoPip {
       }
     }
     this.#draw(model, t);
+  }
+
+  /**
+   * While the window is closed: only keeps the alignment's clock (AlignAge) going, so the
+   * banner shows the real age when the window is opened. Called after every dashboard
+   * update (main.js); nothing is drawn and no sound plays.
+   */
+  observe() {
+    if (this.active) { this.refresh(); return; }
+    const t = this.now();
+    if (t - this.lastRead < 200) return;
+    this.#read(t);
+  }
+
+  /** The four timeframes now, with the alignment's age in the banner. */
+  #read(t) {
+    this.lastRead = t;
+    let infos = [];
+    try { infos = this.source() ?? []; } catch { /* draw N/A rather than stop */ }
+    const model = pipModel(infos);
+    const age = this.age.update(model.frames.map((f) => f.side), t, model.live);
+    if (age) model.align = alignBanner(model.frames, age);
+    return model;
   }
 
   #stopped() {

@@ -53,7 +53,7 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { pipModel, frameOf, alignmentOf, alignBanner, AlignAlert, FlagHold, timeLeft, dollars, flagOf, agreeOf, zoneOf, VEL_STRONG, CLOSE_MARGIN, closeMargin } = await import('../src/ui/pipModel.js');
+const { pipModel, frameOf, alignmentOf, alignBanner, AlignAlert, AlignAge, FlagHold, timeLeft, ageText, dollars, flagOf, agreeOf, zoneOf, VEL_STRONG, LATE, CLOSE_MARGIN, closeMargin } = await import('../src/ui/pipModel.js');
 const { drawPip, pipLayout, cornerPad, CORNER_CSS } = await import('../src/ui/pipDraw.js');
 const { Chime, SOUNDS } = await import('../src/ui/chime.js');
 const { VideoPip, pictureSize, windowCssWidth } = await import('../src/ui/videoPip.js');
@@ -813,4 +813,162 @@ test('banner outline after a sound: white, or yellow when the alignment came wit
   assert.equal(strokeColors(true)[0], '#eef1f7');
   assert.equal(strokeColors('caution')[0], '#f5b942');
   assert.notEqual(strokeColors(false)[0], '#f5b942');
+});
+
+// ---------- how long all four have agreed ----------
+test('alignment age: "2:15" below an hour, "1h05m" above, "≥" when the start was not seen', () => {
+  assert.equal(ageText(0), '0:00');
+  assert.equal(ageText(45.9), '0:45');
+  assert.equal(ageText(135), '2:15');
+  assert.equal(ageText(3599), '59:59');
+  assert.equal(ageText(3600), '1h00m');
+  assert.equal(ageText(3900), '1h05m');
+  assert.equal(ageText(135, false), '≥2:15');
+  assert.equal(ageText(null), '');
+  const fr = (side) => ({ side });
+  const bull = ['Bullish', 'Bullish', 'Bullish', 'Bullish'].map(fr);
+  const a = alignBanner(bull, { side: 'Bullish', sec: 135, exact: true });
+  assert.equal(a.text, '▲ ALL 4 BULLISH · 2:15');
+  assert.equal(a.short, '▲ ALL 4 · 2:15');
+  assert.equal(a.tiny, '▲ 2:15');
+  assert.equal(a.since, '2:15');
+  const b = alignBanner(['Bearish', 'Bearish', 'Bearish', 'Bearish'].map(fr), { side: 'Bearish', sec: 40, exact: false });
+  assert.equal(b.short, '▼ ALL 4 · ≥0:40');
+  // an age of another side, or no alignment: no age
+  assert.equal(alignBanner(bull, { side: 'Bearish', sec: 40, exact: true }).text, '▲ ALL 4 BULLISH');
+  assert.equal(alignBanner(['Bullish', 'Bullish', 'Bullish', 'Balanced'].map(fr), { side: 'Bullish', sec: 40, exact: true }).text, 'MIXED ▲3 ▼0 =1');
+  assert.equal(alignBanner(bull).text, '▲ ALL 4 BULLISH');
+});
+
+test('alignment age: timed from the moment all four turned, a flicker does not restart it', () => {
+  const g = new AlignAge();
+  let t = 0;
+  assert.equal(g.update(S('bbre'), t), null);
+  t += 1000;
+  assert.deepEqual(g.update(S('bbbb'), t), { side: 'Bullish', sec: 0, exact: true });
+  t += 135_000;
+  assert.deepEqual(g.update(S('bbbb'), t), { side: 'Bullish', sec: 135, exact: true });
+  // M15 Balanced for 20 s, then back: the same alignment, the clock goes on
+  for (let k = 0; k < 20; k++) { t += 1000; assert.equal(g.update(S('bbbe'), t), null); }
+  t += 1000;
+  assert.equal(g.update(S('bbbb'), t).sec, 156);
+  // a new candle (no reading yet) is not a change, however long it lasts
+  for (let k = 0; k < 60; k++) { t += 1000; g.update(S('bbbn'), t); }
+  t += 1000;
+  assert.equal(g.update(S('bbbb'), t).sec, 217);
+  // a real change for 30 s ends it; the next alignment starts from 0:00
+  for (let k = 0; k < 31; k++) { t += 1000; g.update(S('bbbr'), t); }
+  t += 1000;
+  assert.deepEqual(g.update(S('bbbb'), t), { side: 'Bullish', sec: 0, exact: true });
+  // the opposite alignment starts its own clock at once
+  t += 5000;
+  assert.deepEqual(g.update(S('rrrr'), t), { side: 'Bearish', sec: 0, exact: true });
+});
+
+test('alignment age: "≥" when already aligned when first seen, or after the data was out of sight', () => {
+  const g = new AlignAge();
+  let t = 0;
+  // the page has just opened and all four already agree: it began then or earlier
+  assert.deepEqual(g.update(S('bbbb'), t), { side: 'Bullish', sec: 0, exact: false });
+  t += 90_000;
+  assert.deepEqual(g.update(S('bbbb'), t), { side: 'Bullish', sec: 90, exact: false });
+  // timeframes getting their first reading one by one are not "seen off the side"
+  const h = new AlignAge();
+  h.update(S('nnnn'), 0);
+  h.update(S('bbnn'), 1000);
+  assert.equal(h.update(S('bbbb'), 2000).exact, false);
+  // not live: nothing starts, nothing ends
+  const k = new AlignAge();
+  k.update(S('bbre'), 0);
+  assert.equal(k.update(S('bbbb'), 1000, false), null);
+  assert.equal(k.side, null);
+  // a short pause of the data (M15 resyncing at its new candle) keeps what was seen
+  assert.equal(k.update(S('bbbb'), 3000).exact, true);
+  for (let j = 0; j < 40; j++) k.update(S('rrrr'), 4000 + j * 1000, false);
+  assert.equal(k.side, 'Bullish');
+  // out of sight longer than 30 s: an alignment found after it may have begun unseen
+  const m = new AlignAge();
+  m.update(S('bbre'), 0);
+  assert.equal(m.update(S('bbbb'), 60_000).exact, false);
+});
+
+test('floating window: the age keeps counting while the window is closed, and is drawn in the banner', async () => {
+  let t = 0;
+  let infos = TIMEFRAME_ORDER.map((id, i) => infoOf(i === 3 ? down : up, id));
+  const chime = fakeChime();
+  const pip = new VideoPip({}, () => {}, { source: () => infos, chime, now: () => t });
+  try {
+    const drawn = () => pip.canvas.ctx.calls.length;
+    const before = drawn();
+    t += 1000; pip.observe();
+    infos = TIMEFRAME_ORDER.map((id) => infoOf(up, id)); // all four agree, window closed
+    t += 1000; pip.observe();
+    t += 100; pip.observe(); // throttled like the redraw
+    for (let k = 0; k < 270; k++) { t += 500; pip.observe(); }
+    assert.equal(drawn(), before, 'closed: nothing drawn');
+    assert.deepEqual(chime.played, []);
+    await pip.open();
+    // the sound plays on opening, but the banner shows that this alignment is 2:15 old
+    assert.deepEqual(chime.played, ['Bullish']);
+    const banner = pip.canvas.ctx.texts.filter((x) => x.str.startsWith('▲ ALL 4')).at(-1);
+    assert.match(banner.str, /· 2:15$/);
+    t += 60_000; pip.refresh();
+    assert.match(pip.canvas.ctx.texts.filter((x) => x.str.startsWith('▲ ALL 4')).at(-1).str, /· 3:15$/);
+    // closing and opening again does not restart the clock (the sound does play again)
+    await pip.close();
+    t += 5000; pip.observe();
+    await pip.open();
+    assert.deepEqual(chime.played, ['Bullish', 'Bullish']);
+    assert.match(pip.canvas.ctx.texts.filter((x) => x.str.startsWith('▲ ALL 4')).at(-1).str, /· 3:20$/);
+  } finally {
+    await pip.close();
+  }
+});
+
+test('banner with its age: fits at every shape and never loses the age', () => {
+  const aligned = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)));
+  const long = { ...aligned, align: alignBanner(aligned.frames, { side: 'Bullish', sec: 12 * 3600 + 300, exact: false }) };
+  assert.equal(long.align.text, '▲ ALL 4 BULLISH · ≥12h05m');
+  for (const aspect of SHAPES) {
+    for (const radius of [0, 90]) {
+      const c = checkDrawing(long, aspect, radius, `age ${aspect.toFixed(2)} r${radius}`);
+      const banner = c.texts.find((x) => x.str.startsWith('▲'));
+      assert.ok(banner, `banner at ${aspect.toFixed(2)}`);
+      assert.match(banner.str, /^▲( ALL 4( BULLISH)? ·)? ≥12h05m$/);
+    }
+  }
+  // the usual 16:9 window: the user's example, at a readable size
+  const m = { ...aligned, align: alignBanner(aligned.frames, { side: 'Bullish', sec: 135, exact: true }) };
+  const L = pipLayout(1280, 720, 80);
+  const c = checkDrawing(m, 16 / 9, 80, 'age 16:9');
+  const banner = c.texts.find((x) => x.str.startsWith('▲ ALL 4'));
+  assert.match(banner.str, /^▲ ALL 4( BULLISH)? · 2:15$/);
+  assert.ok(banner.size >= 0.15 * L.unit, `banner ${banner.size.toFixed(1)}px`);
+});
+
+// ---------- the last 10% of the candle ----------
+test('last 10% of the candle: time left and progress bar turn yellow', () => {
+  assert.equal(LATE, 0.9);
+  const at = (progress) => frameOf(infoOf(up, 'H1', { progress, remainingSec: 3600 * (1 - progress) }));
+  assert.equal(at(0.25).late, false);
+  assert.equal(at(0.899).late, false);
+  assert.equal(at(0.9).late, true);
+  assert.equal(at(1).late, true);
+  assert.equal(frameOf(emptyInfo('M15')).late, false);
+  const infos = TIMEFRAME_ORDER.map((id) => infoOf(up, id));
+  infos[3] = { ...infos[3], progress: 0.95, remainingSec: 45 }; // M15: 45 s left
+  const model = pipModel(infos);
+  for (const aspect of [16 / 9, 1]) {
+    const c = recorder();
+    const fills = [];
+    const fill = c.fill;
+    c.fill = () => { fills.push(c.fillStyle); fill(); };
+    drawPip(c, model, { width: pictureSize(aspect).width, height: pictureSize(aspect).height, radius: 80 });
+    const timer = (str) => c.texts.find((x) => x.str === str);
+    assert.equal(timer('00:45').color, '#f5b942', `M15 timer at ${aspect}`);
+    assert.equal(timer(model.frames[2].timer).color, '#eef1f7', `H1 timer at ${aspect}`);
+    // progress bars: three blue, one yellow
+    assert.equal(fills.filter((x) => x === '#5b9dff').length, 3);
+    assert.ok(fills.includes('#f5b942'));
+  }
 });

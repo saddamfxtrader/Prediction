@@ -25,15 +25,34 @@ const LEAN = { bull: 'bull', bear: 'bear', even: 'warn' };
 export const VEL_STRONG = 5;
 
 /**
+ * The last part of a candle: from this share of its length on, the time left and the
+ * progress bar turn yellow, so a candle about to close is seen at a glance (the last
+ * 48 minutes of H8, 24 of H4, 6 of H1, 90 seconds of M15). Display choice.
+ */
+export const LATE = 0.9;
+
+const two = (x) => String(x).padStart(2, '0');
+
+/**
  * Time left in the candle, short enough for a small window:
  * "3h12m" above one hour (H8, H4), "mm:ss" below it (H1, M15 and the last hour of H8/H4).
  */
 export function timeLeft(sec) {
   if (!finite(sec)) return NA;
   const s = Math.max(0, Math.floor(sec));
-  const two = (x) => String(x).padStart(2, '0');
   if (s > 3600) return `${Math.floor(s / 3600)}h${two(Math.floor((s % 3600) / 60))}m`;
   return `${two(Math.floor(s / 60))}:${two(s % 60)}`;
+}
+
+/**
+ * How long all four timeframes have agreed, for the banner: "0:45", "12:40", "1h05m"
+ * (hours as in timeLeft). "≥" in front when the start was not seen (AlignAge.exact).
+ */
+export function ageText(sec, exact = true) {
+  if (!finite(sec)) return '';
+  const s = Math.max(0, Math.floor(sec));
+  const t = s >= 3600 ? `${Math.floor(s / 3600)}h${two(Math.floor((s % 3600) / 60))}m` : `${Math.floor(s / 60)}:${two(s % 60)}`;
+  return `${exact ? '' : '≥'}${t}`;
 }
 
 /** "+$123" / "-$45" / "$0": the dollar change from the open, whole dollars. */
@@ -120,7 +139,7 @@ export function frameOf(info) {
     scoreTone: ready ? zoneOf(net, threshold) : 'na',
     // speed of the score over the last short window: "▼-20"; grey below VEL_STRONG points
     vel: d != null ? { text: velocityText(m.velocity), tone: Math.abs(d) >= VEL_STRONG ? (d > 0 ? 'bull' : 'bear') : 'flat' } : null,
-    // the small triangle on the arc: fast sections + lean + Close Estimate, as in the big meter
+    // the small triangle on the arc: the fast sections' score, as in the big meter
     pointer: ready && m.pointer && finite(m.pointer.net) ? { net: m.pointer.net, tone: TONE[m.pointer.side] ?? 'na' } : null,
     agree: agreeOf(m),
     flag: ready ? flagOf(m, s?.regime) : null,
@@ -134,6 +153,8 @@ export function frameOf(info) {
     changeTone: !finite(diff) ? 'na' : Math.round(diff) > 0 ? 'bull' : Math.round(diff) < 0 ? 'bear' : 'flat',
     timer: timeLeft(info?.remainingSec),
     progress: finite(info?.progress) ? Math.min(1, Math.max(0, info.progress)) : null,
+    // the last 10% of the candle: time left and progress bar in yellow
+    late: finite(info?.progress) && info.progress >= LATE,
     dots: (m?.rows ?? []).map((row) => LEAN[row.lean] ?? 'na'),
   };
 }
@@ -149,15 +170,22 @@ export function alignmentOf(sides) {
 /**
  * The banner at the top: "▲ ALL 4 BULLISH", "▼ ALL 4 BEARISH" or "MIXED ▲2 ▼1 =1"
  * (▲ Bullish, ▼ Bearish, = Balanced, ? no reading yet). `short` is for a narrow window.
+ * age: AlignAge.update() of the same sides; with it the alignment says how long it has
+ * stood, "▲ ALL 4 BULLISH · 2:15" (short "▲ ALL 4 · 2:15"; tiny "▲ 2:15" for a tall narrow
+ * window, where only an alignment fills the banner with its colour), so a fresh one and an
+ * old one look different.
  */
-export function alignBanner(frames) {
+export function alignBanner(frames, age = null) {
   const sides = frames.map((f) => f.side);
   const count = (x) => sides.filter((s) => s === x).length;
   const counts = { bull: count('Bullish'), bear: count('Bearish'), balanced: count('Balanced'), na: count(null) };
   const side = alignmentOf(sides);
   const n = frames.length;
-  if (side === 'Bullish') return { side, counts, tone: 'bull', text: `▲ ALL ${n} BULLISH`, short: `▲ ALL ${n}` };
-  if (side === 'Bearish') return { side, counts, tone: 'bear', text: `▼ ALL ${n} BEARISH`, short: `▼ ALL ${n}` };
+  const since = side && age?.side === side ? ageText(age.sec, age.exact) : '';
+  const tail = since ? ` · ${since}` : '';
+  const tiny = (arrow) => (since ? `${arrow} ${since}` : `${arrow} ALL ${n}`);
+  if (side === 'Bullish') return { side, counts, since, tone: 'bull', text: `▲ ALL ${n} BULLISH${tail}`, short: `▲ ALL ${n}${tail}`, tiny: tiny('▲') };
+  if (side === 'Bearish') return { side, counts, since, tone: 'bear', text: `▼ ALL ${n} BEARISH${tail}`, short: `▼ ALL ${n}${tail}`, tiny: tiny('▼') };
   if (counts.na === n) return { side, counts, tone: 'na', text: 'WAITING FOR DATA', short: 'WAIT' };
   const short = `▲${counts.bull} ▼${counts.bear} =${counts.balanced}${counts.na ? ` ?${counts.na}` : ''}`;
   return { side, counts, tone: 'mixed', text: `MIXED ${short}`, short };
@@ -260,5 +288,54 @@ export class AlignAlert {
     this.breakAt ??= now;
     if (now - this.breakAt >= this.rearmMs) { this.armed = true; this.breakAt = null; this.lost = this.last; }
     return null;
+  }
+}
+
+/**
+ * How long all four timeframes have been on one side, for the banner ("▲ ALL 4 · 2:15").
+ * - Timed from the moment all four turned to that side, by the alert's rules (AlignAlert):
+ *   a timeframe Balanced or on the other side for less than `rearmMs` (30 s) does not end
+ *   it, so a flicker does not restart the clock (nor ring again); a timeframe without a
+ *   reading (N/A, a new candle) never ends it; the opposite alignment starts a new clock.
+ * - It runs whether or not the floating window is open (VideoPip.observe), so an alignment
+ *   that began before the window was opened shows its real age, not 0:00.
+ * - `exact` is false when the alignment was already there when first seen: the page has
+ *   just opened, or the live data was out of sight for more than `gapMs` (offline, or a
+ *   phone that paused the page). It began then or earlier: the banner writes "≥2:15".
+ * - Nothing starts or ends while the data is not live.
+ */
+export class AlignAge {
+  constructor({ rearmMs = 30_000, gapMs = 30_000 } = {}) {
+    this.rearmMs = rearmMs;
+    this.gapMs = gapMs;
+    this.side = null;    // the alignment being timed
+    this.since = null;   // when it began (ms)
+    this.exact = false;  // false: it was already there when first seen
+    this.breakAt = null; // when the current real change began
+    this.seenAt = null;  // last update with live data
+    this.seenOff = { Bullish: false, Bearish: false }; // a timeframe was seen off that side
+  }
+
+  /** sides: one per timeframe; now: ms. Returns { side, sec, exact } while aligned, else null. */
+  update(sides, now, live = true) {
+    const aligned = alignmentOf(sides);
+    if (live) {
+      // out of sight too long: whatever formed meanwhile was not seen forming
+      if (this.seenAt == null || now - this.seenAt > this.gapMs) this.seenOff = { Bullish: false, Bearish: false };
+      this.seenAt = now;
+      if (aligned) {
+        this.breakAt = null;
+        if (aligned !== this.side) Object.assign(this, { side: aligned, since: now, exact: this.seenOff[aligned] });
+      } else if (this.side) {
+        if (!sides.some((x) => x && x !== this.side)) this.breakAt = null;
+        else if (now - (this.breakAt ??= now) >= this.rearmMs) Object.assign(this, { side: null, since: null, breakAt: null });
+      }
+      for (const x of sides) {
+        if (!x) continue;
+        if (x !== 'Bullish') this.seenOff.Bullish = true;
+        if (x !== 'Bearish') this.seenOff.Bearish = true;
+      }
+    }
+    return aligned && aligned === this.side ? { side: aligned, sec: (now - this.since) / 1000, exact: this.exact } : null;
   }
 }
