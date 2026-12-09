@@ -126,9 +126,17 @@ const dirOf = (x) => (x === 1 || x === -1 ? x : 0);
  * timeframe's own finished candles: E = external (large swings, 21-candle fractals), I =
  * internal (small swings, 5-candle fractals), each with the direction of its latest CHoCH and
  * BOS: +1 bullish, −1 bearish, 0 none yet (or no data).
+ * bosOld: the BOS points against the CHoCH, so it came BEFORE it (drawn grey). A CHoCH turns
+ * the trend to its own side, and every later break that way is a BOS, every break the other
+ * way a new CHoCH: so after the latest CHoCH no BOS against it can have happened. The CHoCH is
+ * then the latest event and its arrow the trend now. A BOS the same way as the CHoCH (the
+ * trend went on) or without a CHoCH is current.
  */
 export function smcOf(smc) {
-  const row = (key, x) => ({ key, choch: dirOf(x?.choch), bos: dirOf(x?.bos) });
+  const row = (key, x) => {
+    const choch = dirOf(x?.choch), bos = dirOf(x?.bos);
+    return { key, choch, bos, bosOld: choch !== 0 && bos !== 0 && bos !== choch };
+  };
   return [row('E', smc?.external), row('I', smc?.internal)];
 }
 
