@@ -54,7 +54,7 @@ globalThis.document = {
 };
 
 const { pipModel, frameOf, alignmentOf, alignBanner, AlignAlert, CONFIRM_MS, AlignAge, FlagHold, ageText, dollars, flagOf, agreeOf, zoneOf, VEL_STRONG, LATE, CLOSE_MARGIN, closeMargin, smcOf, srOf, srPosition } = await import('../src/ui/pipModel.js');
-const { drawPip, pipLayout, cornerPad, CORNER_CSS, LEVEL_COLORS, COLORS, SR_TOP, lowestIn } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, cornerPad, CORNER_CSS, LEVEL_COLORS, COLORS, SR_TOP, lowestIn, polyGap, LEVEL_BACK, SCORE_SIZE } = await import('../src/ui/pipDraw.js');
 const { Chime, SOUNDS } = await import('../src/ui/chime.js');
 const { VideoPip, pictureSize, windowCssWidth } = await import('../src/ui/videoPip.js');
 const { Dashboard } = await import('../src/ui/dashboard.js');
@@ -1227,25 +1227,93 @@ function badgeBoxes(c, u, strs = ['100', '8', '72', '41', '—']) {
     .filter((b) => c.texts.some((t) => strs.includes(t.str) && (t.x0 + t.x1) / 2 > b.x0 && (t.x0 + t.x1) / 2 < b.x1 && (t.y0 + t.y1) / 2 > b.y0 && (t.y0 + t.y1) / 2 < b.y1));
 }
 
-test('cyan level triangle inside the arc: its angle, hidden without both levels, never white', () => {
+/** The cyan and white triangles of the first cell, the level at `net` and the white one at `white`. */
+function drawnTriangles(net, white) {
+  const m = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)));
+  for (const f of m.frames) Object.assign(f, { level: { net, toSupport: 1, toResistance: 1 }, pointer: white == null ? null : { net: white, tone: 'bull' } });
+  const c = pathRecorder();
+  const L = drawPip(c, m, { ...pictureSize(16 / 9), radius: 80 });
+  const [, cx, cy, R] = c.calls.find(([n, , , , a]) => n === 'arc' && Math.abs(a - Math.PI) < 1e-9); // the red zone of cell 1
+  const u = L.unit, inner = R - (0.075 * u) / 2;
+  const cyan = c.paths.filter((p) => p.fills.includes(COLORS.level));
+  const whites = c.paths.filter((p) => p.pts.length === 3 && p.fills.includes(COLORS.text) && p.strokes.length); // not the needle
+  return { c, cx, cy, R, u, inner, cyan, white: whites[0] };
+}
+
+test('polyGap: the gap between two convex polygons, 0 when they touch, overlap or cross', () => {
+  const sq = (x, y, k = 1) => [[x, y], [x + k, y], [x + k, y + k], [x, y + k]];
+  assert.equal(polyGap(sq(0, 0), sq(3, 0)), 2);
+  assert.ok(Math.abs(polyGap(sq(0, 0), sq(2, 2)) - Math.SQRT2) < 1e-12, 'corner to corner');
+  assert.equal(polyGap(sq(0, 0), sq(0.5, 0.5)), 0, 'overlap');
+  assert.equal(polyGap(sq(0, 0, 4), sq(1, 1)), 0, 'one inside the other');
+  assert.equal(polyGap(sq(0, 0), [[1, 0.5], [2, 0], [2, 1]]), 0, 'touching');
+  // two triangles crossing with no corner inside the other (a six-pointed star)
+  const up3 = [[0, 0], [6, 0], [3, 5.2]], down3 = [[0, 3.5], [6, 3.5], [3, -1.7]];
+  assert.equal(polyGap(up3, down3), 0, 'crossing');
+  assert.ok(polyGap(up3, sq(10, 10)) > 0, 'apart');
+});
+
+test('cyan level triangle beside the white one: a step back toward the centre, just enough that the two never cover each other', () => {
+  const tipOf = (d) => Math.hypot(d.cyan[0].pts[0][0] - d.cx, d.cyan[0].pts[0][1] - d.cy);
+  let partial = 0;
+  for (const net of [-100, -60, -20, 0, 20, 60, 100]) {
+    for (const off of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 17, 20, 40]) {
+      for (const white of [net + off, net - off].filter((w) => w >= -100 && w <= 100)) {
+        const d = drawnTriangles(net, white);
+        const pad = d.cyan[0].strokes[0].width / 2, wpad = d.white.strokes[0].width * 1.2; // round halo, mitred outline
+        const gap = polyGap(d.cyan[0].pts, d.white.pts), back = (d.inner - tipOf(d)) / d.u, label = `level ${net} white ${white}`;
+        assert.ok(gap >= pad + wpad - 1e-9, `${label}: on the white one`);
+        assert.ok(back >= -1e-9 && back <= LEVEL_BACK + 1e-9, `${label}: back ${back}`);
+        // just enough: one step (0.002 u) closer to the band it would reach the white one
+        if (back > 1e-9 && back < LEVEL_BACK - 1e-9) {
+          partial++;
+          assert.ok(gap < pad + wpad + 0.0025 * d.u, `${label}: further back than needed`);
+        }
+        if (off === 0) assert.ok(back > 0.03, `${label}: tip to tip, a step back`);
+        if (off >= 40) assert.ok(back < 1e-9, `${label}: on the band`);
+      }
+    }
+  }
+  assert.ok(partial > 5, 'the white one near but not on it: part of the step');
+});
+
+test('the score under the gauge: a size smaller than before, in wide rows and 2 × 2 cells alike', () => {
+  assert.ok(SCORE_SIZE.wide < 0.2 && SCORE_SIZE.narrow < 0.17, 'smaller than 0.2 / 0.17 u');
+  assert.ok(SCORE_SIZE.wide >= 0.16 && SCORE_SIZE.narrow >= 0.14, 'only a little: still the largest figure under the gauge');
+  const seen = new Set();
+  for (const aspect of [16 / 9, 1, 1 / 2.39, 2.39]) {
+    const m = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)));
+    const c = recorder();
+    const L = drawPip(c, m, { ...pictureSize(aspect), radius: 80 });
+    const score = c.texts.find((t) => t.str === m.frames[0].score);
+    assert.ok(score, `${aspect}: the score is drawn`);
+    const k = score.size / L.unit, near = (x) => Math.abs(score.size - x * L.unit) <= 0.1; // the font is set to 0.1 px
+    const kind = near(SCORE_SIZE.wide) ? 'wide' : near(SCORE_SIZE.narrow) ? 'narrow' : null;
+    assert.ok(kind, `${aspect.toFixed(2)}: score at ${k.toFixed(4)} u`);
+    seen.add(kind);
+  }
+  assert.deepEqual([...seen].sort(), ['narrow', 'wide'], 'both kinds of cell drawn');
+});
+
+test('cyan level triangle on the arc from inside: its angle, its tip on the band, hidden without both levels, never white', () => {
   assert.notEqual(COLORS.level, COLORS.text);
   for (const net of [-100, -50, 0, 37, 100]) {
-    const m = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)));
-    for (const f of m.frames) f.level = { net, toSupport: 1, toResistance: 1 };
-    const { width, height } = pictureSize(16 / 9);
-    const c = pathRecorder();
-    drawPip(c, m, { width, height, radius: 80 });
-    const cyan = c.paths.filter((p) => p.fills.includes(COLORS.level));
-    assert.equal(cyan.length, 4, 'one per cell');
-    const zone = c.calls.find(([n, , , , a]) => n === 'arc' && Math.abs(a - Math.PI) < 1e-9); // the red zone of cell 1
-    const [, cx, cy, R] = zone;
-    const tri = cyan[0].pts;
-    // its tip points out at the arc, at the angle of `net` (−100 left … +100 right), inside the band
-    const a = Math.PI + ((net + 100) / 200) * Math.PI;
-    const tipR = Math.hypot(tri[0][0] - cx, tri[0][1] - cy);
-    assert.ok(Math.abs(Math.atan2(tri[0][1] - cy, tri[0][0] - cx) - Math.atan2(Math.sin(a), Math.cos(a))) < 1e-9, `${net}`);
-    assert.ok(tipR < R && tri.slice(1).every(([x, y]) => Math.hypot(x - cx, y - cy) < tipR), 'inside the arc, pointing out');
-    assert.deepEqual(cyan[0].strokes.map((s) => s.join), ['round'], 'a dark halo under the fill, round joins');
+    // alone, or with the white triangle far off: the tip right on the band's inner edge, as the
+    // white one sits on the band from outside (it was 0.04 u short of it)
+    for (const white of [null, net > 0 ? -100 : 100]) {
+      const { c, cx, cy, inner, cyan } = drawnTriangles(net, white);
+      assert.equal(cyan.length, 4, 'one per cell');
+      // drawn before the zones: the band stays whole over its halo, the cyan tip right against it
+      assert.ok(c.paths.indexOf(cyan[0]) < c.paths.findIndex((p) => p.strokes.some((x) => x.color === COLORS.bear)), 'under the band');
+      const tri = cyan[0].pts;
+      // its tip points out at the arc, at the angle of `net` (−100 left … +100 right)
+      const a = Math.PI + ((net + 100) / 200) * Math.PI;
+      const tipR = Math.hypot(tri[0][0] - cx, tri[0][1] - cy);
+      assert.ok(Math.abs(Math.atan2(tri[0][1] - cy, tri[0][0] - cx) - Math.atan2(Math.sin(a), Math.cos(a))) < 1e-9, `${net}`);
+      assert.ok(Math.abs(tipR - inner) < 1e-6, `${net} ${white}: on the band's inner edge`);
+      assert.ok(tri.slice(1).every(([x, y]) => Math.hypot(x - cx, y - cy) < tipR), 'inside the arc, pointing out');
+      assert.deepEqual(cyan[0].strokes.map((s) => s.join), ['round'], 'a dark halo under the fill, round joins');
+    }
   }
   // no level on one side: no cyan triangle (the badge shows "—")
   const none = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id, { sr: { support: SR.support, resistance: null } })));
@@ -1292,7 +1360,7 @@ test('R / S badges just under the arc ends, lower only where a triangle reaches,
   }
 });
 
-test('the badges step down while the white triangle is near an end; the level triangle moves them a hair at most', () => {
+test('the badges step down while the white triangle is near an end; the level triangle at an end half as far', () => {
   const tops = (white, level) => {
     const m = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)));
     for (const f of m.frames) Object.assign(f, { pointer: white == null ? null : { net: white, tone: 'bear' }, level: level == null ? null : { net: level } });
@@ -1308,7 +1376,10 @@ test('the badges step down while the white triangle is near an end; the level tr
   const near = (a, b, d) => a.every((y, i) => Math.abs(y - b[i]) <= d * u);
   assert.deepEqual(tops(0, 0), free);
   assert.deepEqual(tops(-80, 60), free);
-  for (const [w, l] of [[-80, 100], [80, -100], [null, 100], [null, -100]]) assert.ok(near(tops(w, l), free, 0.015), `${w} ${l}`);
+  // the level triangle sits on the band now: at an end its corner reaches a little into the
+  // badge's corner (about 0.022 u lower, half of the white one's 0.044 u); short of ±90, not at all
+  for (const [w, l] of [[-80, 100], [80, -100], [null, 100], [null, -100]]) assert.ok(near(tops(w, l), free, 0.025), `${w} ${l}`);
+  for (const l of [-90, -60, 0, 60, 90]) assert.deepEqual(tops(null, l), free, `${l}`);
   // the white triangle at an end: that side's badge moves down (to about where it was before:
   // 0.065 u under the arc end, i.e. 0.035 u lower), the other side's stays
   const left = tops(-100, null), right = tops(100, null);

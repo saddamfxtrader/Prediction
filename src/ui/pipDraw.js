@@ -88,6 +88,8 @@ const FROZEN = 0.55;
  */
 export const SR_TOP = 0.03;
 export const SR_CLEAR = 0.005;
+/** The meter's score under the gauge (u): a size smaller than before (0.2 / 0.17), the gauge reads first. */
+export const SCORE_SIZE = { wide: 0.175, narrow: 0.15 };
 
 /** Margin that keeps a rectangle clear of a rounded corner of radius r (plus 2 px). */
 export function cornerPad(radius) {
@@ -191,18 +193,67 @@ function pointerTriangle(cx, cy, R, sw, u, net) {
   };
 }
 
+/** The most the level triangle steps back from the band (u): there it clears the white one at any angle. */
+export const LEVEL_BACK = 0.04;
+
 /**
  * Corners of the cyan level triangle at score `net`: inside the arc, pointing out at it, its
- * tip just short of the white triangle's, so the two meet tip to tip and never cover each
- * other. pad: its dark halo (round joins).
+ * tip on the band's inner edge, so it sits on the arc from inside as the white one does from
+ * outside. Where the white triangle (`white`: { pts, pad }) is in the way it steps back toward
+ * the centre, in small steps, just far enough that the two never cover each other: at most
+ * LEVEL_BACK, where they meet tip to tip. pad: its dark halo (round joins).
  */
-function levelTriangle(cx, cy, R, sw, u, net) {
-  const a = angleOf(net), tip = R - sw / 2 - 0.04 * u, base = tip - 0.075 * u, half = (0.042 * u) / base;
-  return {
-    pts: [[cx + tip * Math.cos(a), cy + tip * Math.sin(a)], [cx + base * Math.cos(a - half), cy + base * Math.sin(a - half)],
-      [cx + base * Math.cos(a + half), cy + base * Math.sin(a + half)]],
-    pad: Math.max(1, 0.012 * u),
+function levelTriangle(cx, cy, R, sw, u, net, white = null) {
+  const a = angleOf(net), pad = Math.max(1, 0.012 * u);
+  const at = (back) => {
+    const tip = R - sw / 2 - back, base = tip - 0.075 * u, half = (0.042 * u) / base;
+    return {
+      pts: [[cx + tip * Math.cos(a), cy + tip * Math.sin(a)], [cx + base * Math.cos(a - half), cy + base * Math.sin(a - half)],
+        [cx + base * Math.cos(a + half), cy + base * Math.sin(a + half)]],
+      pad,
+    };
   };
+  const step = 0.002 * u, most = LEVEL_BACK * u;
+  for (let back = 0; back < most; back += step) {
+    const t = at(back);
+    if (!white || polyGap(t.pts, white.pts) >= t.pad + white.pad) return t;
+  }
+  return at(most);
+}
+
+const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+
+/** Distance from point p to the segment a–b. */
+function toSegment(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+/** Is p inside (or on) the convex polygon, whichever way it winds? */
+function insideConvex(p, poly) {
+  let sign = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const k = Math.sign(cross(poly[i], poly[(i + 1) % poly.length], p));
+    if (k && sign && k !== sign) return false;
+    if (k) sign = k;
+  }
+  return true;
+}
+
+/** The gap between two convex polygons: 0 when they touch or overlap. */
+export function polyGap(A, B) {
+  if (A.some((p) => insideConvex(p, B)) || B.some((p) => insideConvex(p, A))) return 0;
+  const edges = (P) => P.map((p, i) => [p, P[(i + 1) % P.length]]);
+  let gap = Infinity;
+  for (const [a, b] of edges(A)) {
+    for (const [c, d] of edges(B)) {
+      // crossing edges (two triangles can cross with no corner inside the other)
+      if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) return 0;
+      gap = Math.min(gap, toSegment(a, c, d), toSegment(b, c, d), toSegment(c, a, b), toSegment(d, a, b));
+    }
+  }
+  return gap;
 }
 
 function polygon(c, pts) {
@@ -220,18 +271,14 @@ function polygon(c, pts) {
 function gauge(c, f, cx, cy, R, sw, u) {
   const T = f.threshold;
   const drawn = [];
-  c.lineWidth = sw;
-  c.lineCap = 'butt';
-  for (const [a, b, tone] of [[-100, -T, 'bear'], [-T, T, 'warn'], [T, 100, 'bull']]) {
-    c.strokeStyle = COLORS[tone];
-    c.beginPath();
-    c.arc(cx, cy, R, angleOf(a), angleOf(b));
-    c.stroke();
-  }
-  // the level triangle inside the arc, pointing out: +100 at the support (green end), −100 at the
-  // resistance (red end), the middle halfway; a dark halo under its fill (round joins)
+  // the small triangle on the arc, pointing in: the fast sections' score (where the needle may head)
+  const white = f.pointer ? pointerTriangle(cx, cy, R, sw, u, f.pointer.net) : null;
+  // the level triangle inside the arc, pointing out, its tip on the band's inner edge (a step back
+  // where the white one is): +100 at the support (green end), −100 at the resistance (red end),
+  // the middle halfway; a dark halo under its fill (round joins). Drawn before the zones, so the
+  // band stays whole over the halo and the cyan tip sits right on it.
   if (f.level && Number.isFinite(f.level.net)) {
-    const t = levelTriangle(cx, cy, R, sw, u, f.level.net);
+    const t = levelTriangle(cx, cy, R, sw, u, f.level.net, white);
     c.lineJoin = 'round';
     c.strokeStyle = COLORS.panel;
     c.lineWidth = 2 * t.pad;
@@ -242,16 +289,22 @@ function gauge(c, f, cx, cy, R, sw, u) {
     c.lineJoin = 'miter';
     drawn.push(t);
   }
-  // the small triangle on the arc, pointing in: the fast sections' score (where the needle may head)
-  if (f.pointer) {
-    const t = pointerTriangle(cx, cy, R, sw, u, f.pointer.net);
+  c.lineWidth = sw;
+  c.lineCap = 'butt';
+  for (const [a, b, tone] of [[-100, -T, 'bear'], [-T, T, 'warn'], [T, 100, 'bull']]) {
+    c.strokeStyle = COLORS[tone];
+    c.beginPath();
+    c.arc(cx, cy, R, angleOf(a), angleOf(b));
+    c.stroke();
+  }
+  if (white) {
     c.fillStyle = COLORS.text; // always white: it stands out on every zone, the zone tells the side
     c.strokeStyle = COLORS.panel;
     c.lineWidth = Math.max(1, 0.012 * u);
-    polygon(c, t.pts);
+    polygon(c, white.pts);
     c.fill();
     c.stroke();
-    drawn.push(t);
+    drawn.push(white);
   }
   // needle (always solid; hidden without a score)
   if (f.net != null) {
@@ -501,7 +554,7 @@ function cell(c, f, r, u) {
   const cx = gx + gW / 2;
   const gy = y0 + 0.59 * v, R = 0.27 * u;
   const shapes = gauge(c, f, cx, gy, R, 0.075 * u, u);
-  const scoreW = text(c, f.score, cx, y0 + (wide ? 0.745 : 0.74) * v, (wide ? 0.2 : 0.17) * u,
+  const scoreW = text(c, f.score, cx, y0 + (wide ? 0.745 : 0.74) * v, (wide ? SCORE_SIZE.wide : SCORE_SIZE.narrow) * u,
     { weight: 900, color: toneColor(f.scoreTone ?? f.tone), align: 'center', maxW: gW });
   // nearest resistance under the red end, nearest support under the green end: just under the
   // arc ends (0.03 u; 0.065 u before), lower only while a triangle reaches into that corner (the
