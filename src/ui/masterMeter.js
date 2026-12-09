@@ -3,8 +3,8 @@ import { masterBias } from '../engine/masterBias.js';
 import { MeterState } from '../engine/meterState.js';
 import { timeframe } from '../config.js';
 import { SECTIONS } from './cards.js';
-import { signed, NA, velocityText, velocityTone, VELOCITY_FLAT, upDownPct } from './format.js';
-import { flagOf, closeMargin, CLOSE_MARGIN, dollars, riskText } from './pipModel.js';
+import { signed, usd, NA, velocityText, velocityTone, VELOCITY_FLAT, upDownPct } from './format.js';
+import { flagOf, closeMargin, CLOSE_MARGIN, dollars, riskText, srOf } from './pipModel.js';
 import { POSITION_SECTIONS, GROUPS } from '../engine/consensus.js';
 
 export { velocityText, VELOCITY_FLAT };
@@ -17,6 +17,9 @@ export { velocityText, VELOCITY_FLAT };
  * come; beside the caution word, the market's regime (TREND / RANGE / EXPANSION).
  * Under the sections: the score of each group, position (VWAP, Structure, Price) and
  * participation (the other seven), so "price is up, nobody is pushing" is seen at once.
+ * Under the red end of the arc: S = the score of the nearest support of this timeframe's
+ * Levels list; under the green end: R = the nearest resistance (src/ui/levelView.js), in the
+ * Levels list's strength colours, "—" when there is none on that side.
  * None of these moves the needle.
  */
 const el = (tag, cls, text) => {
@@ -68,8 +71,20 @@ function gaugeSvg(T) {
   const score = `<text class="mm-score" x="100" y="100">${NA}</text><text class="mm-vel" x="116" y="104"></text>`;
   const hub = '<circle class="mm-hub" cx="100" cy="100" r="13"/>';
   const ghost = '<path class="mm-ghost" d="M100 31L94 13h12z"/>';
-  return `<svg viewBox="0 16 200 102" aria-hidden="true">${zones}${ticks}${ghost}<path class="mm-needle" d="M100 30L95.5 100h9z"/>${hub}${score}</svg>`;
+  return `<svg viewBox="0 16 200 102" aria-hidden="true">${zones}${ticks}${ghost}<path class="mm-needle" d="M100 30L95.5 100h9z"/>${hub}${score}${SR_SVG}</svg>`;
 }
+
+/*
+ * Nearest support (S, under the red end at x 22) and resistance (R, under the green end at
+ * x 178): a label outside and a score badge inside, below y 107, out of reach of the small
+ * triangle at ±100 (it reaches y 106.6) and of the ticks; the bias text sits between them.
+ */
+const SR_BADGE = { w: 20, h: 10, y: 107 };
+const srGroup = (side, label, badgeX, labelX) => `<g class="mm-sr" data-side="${side}" data-key="none"><title></title>`
+  + `<text class="mm-sr-k" x="${labelX}" y="${SR_BADGE.y + SR_BADGE.h / 2}">${label}</text>`
+  + `<rect x="${badgeX}" y="${SR_BADGE.y}" width="${SR_BADGE.w}" height="${SR_BADGE.h}" rx="2.5"/>`
+  + `<text class="mm-sr-v" x="${badgeX + SR_BADGE.w / 2}" y="${SR_BADGE.y + SR_BADGE.h / 2}">—</text></g>`;
+const SR_SVG = srGroup('support', 'S', 15.5, 11) + srGroup('resistance', 'R', 164.5, 189);
 
 const TITLE = Object.fromEntries(SECTIONS.map((x) => [x.id, x.title]));
 /** The squares in two groups: where price is | who takes part (dashboard order inside each). */
@@ -96,19 +111,25 @@ export class MasterMeter {
     this.regime = null; // volatility state, for the short caution word (VOL↑)
     this.full = root ? this.#build(root) : null;
     this.model = masterBias(null, null, this.tf.id); // last model shown (the phone's floating window reads it)
+    this.sr = srOf(null); // nearest support / resistance scores shown under the arc's ends
     this.#paint(this.model); // N/A until the first snapshot
   }
 
   /** Last side shown (the hysteresis memory of this.state). */
   get side() { return this.state.side; }
 
-  /** Redraws only when the model changed. */
-  render(snapshot) {
+  /**
+   * Redraws only when the model changed. levels: nearestLevels() of this timeframe's Levels
+   * list at this snapshot ({ support, resistance }), for the scores under the arc's ends.
+   */
+  render(snapshot, levels = null) {
     const model = this.state.update(snapshot);
     this.model = model;
     this.regime = snapshot?.volatility?.regime ?? null; // a change that matters also changes model.caution
     this.change = snapshot ? Math.round(snapshot.current - snapshot.open) : null;
-    const key = JSON.stringify([model, this.change]);
+    this.levels = levels;
+    this.sr = srOf(levels);
+    const key = JSON.stringify([model, this.change, levels]);
     if (key === this.key) return;
     this.key = key;
     this.#paint(model);
@@ -152,6 +173,10 @@ export class MasterMeter {
     r.ghost = r.gauge.querySelector('.mm-ghost');
     r.score = r.gauge.querySelector('.mm-score');
     r.vel = r.gauge.querySelector('.mm-vel');
+    r.sr = Object.fromEntries(['support', 'resistance'].map((side) => {
+      const g = r.gauge.querySelector(`.mm-sr[data-side="${side}"]`);
+      return [side, { g, value: g.querySelector('.mm-sr-v'), tip: g.querySelector('title') }];
+    }));
     const readout = el('div', 'mm-readout');
     r.bias = el('b', 'mm-bias', NA);
     readout.append(r.bias);
@@ -251,6 +276,18 @@ export class MasterMeter {
     set(r.closeRisk, [change, risk ? `${risk} to close` : ''].filter(Boolean).join(' · '));
   }
 
+  /** The nearest support / resistance badges under the arc's ends (category colour, score, tooltip). */
+  #levels(r) {
+    for (const side of ['support', 'resistance']) {
+      const x = r.sr[side], z = this.sr[side], full = this.levels?.[side];
+      set(x.value, z ? String(z.score) : '—');
+      data(x.g, 'key', z?.key ?? 'none');
+      const name = side === 'support' ? 'Nearest support' : 'Nearest resistance';
+      set(x.tip, z ? `${name}: ${usd(full?.price, 0)}${full?.label ? ` · ${full.label}` : ''} · strength ${z.score}/100`
+        : `${name}: none of 30+ in the Levels list`);
+    }
+  }
+
   /** Needle, small triangle and their data attributes. */
   #gauge(node, needle, ghost, m) {
     needle.style.setProperty('--angle', `${angleOf(m.ready, m.net).toFixed(1)}deg`);
@@ -291,6 +328,7 @@ export class MasterMeter {
     const regimeTip = REGIME_TIP[regime] ?? '';
     if (r.regime.title !== regimeTip) r.regime.title = regimeTip;
     this.#close(r, m);
+    this.#levels(r);
     for (const [key, node] of Object.entries(r.groups)) {
       const g = m.groups?.[key];
       set(node, g && finite(g.net) ? sgn(g.net) : NA);
@@ -298,8 +336,9 @@ export class MasterMeter {
     }
     if (r.agree.title !== m.caution) r.agree.title = m.caution;
     const speed = m.velocity ? `, ${sgn(Math.round(m.velocity.delta))} in the last ${m.velocity.windowSec} s` : '';
+    const srText = `, nearest support strength ${this.sr.support?.score ?? 'none'}, nearest resistance strength ${this.sr.resistance?.score ?? 'none'}`;
     const label = (m.ready ? `Market bias: ${m.side}, score ${sgn(m.net)}${speed}${pointerText(m.pointer)}` : 'Market bias: not available yet')
-      + (m.caution ? `. ${m.caution}` : '');
+      + srText + (m.caution ? `. ${m.caution}` : '');
     if (r.gauge.getAttribute('aria-label') !== label) r.gauge.setAttribute('aria-label', label);
 
     this.#dots(r.dots, m);

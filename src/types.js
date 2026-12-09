@@ -132,7 +132,8 @@
  * @property {object} pressure        PressureAnalyzer: buying1m, buying5m, breakoutsHeld, lowSweeps …
  * @property {object} flow            OrderFlowAnalyzer: buyLed, heavyBuy, sellsAbsorbed, buyPush, bullDiv …
  * @property {object} liquidity       LiquidityAnalyzer: nearBid, bidWall, bidStacks, askPulls, topLean, coverage …
- * @property {object} structure       StructureAnalyzer: higherHighs, bosUp, chochUp, swingHigh, bullDiv …
+ * @property {object} structure       StructureAnalyzer: higherHighs, bosUp, chochUp, swingHigh, bullDiv …,
+ *                                    internal / external: { trend, bos, choch } (SMC, display only)
  * @property {object} vwap            VwapAnalyzer: vwap, band, vah, val, poc, position, secAbove …
  * @property {Level[]} levels         the context levels this candle watches
  * @property {object} scales          the pseudo-amounts of sectionBias versus()
@@ -184,11 +185,14 @@
  * @property {boolean} closeRough     few similar candles: "~" and a faded bar
  * @property {string} change          "+$33"
  * @property {string} risk            "±$99" ('' without one)
- * @property {string} timer
- * @property {?number} progress       0–1
+ * @property {?number} progress       0–1 (the bar at the top; no time-left text any more)
  * @property {boolean} late           the last 10% of the candle
  * @property {string[]} dots          section tones, Position group first
  * @property {number} dotSplit        how many dots are in the Position group
+ * @property {{key:('E'|'I'), choch:(-1|0|1), bos:(-1|0|1)}[]} smc  smcOf(): External then Internal
+ *                                    structure, the last CHoCH and BOS of each (1 up, -1 down, 0 none yet)
+ * @property {{support:?{score:number, key:?string}, resistance:?{score:number, key:?string}}} sr
+ *                                    srOf(): the nearest shown support / resistance score (null = "—")
  */
 
 export {};

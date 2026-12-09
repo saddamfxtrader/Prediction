@@ -1,5 +1,72 @@
 import { safeDiv } from '../core/utils.js';
 
+/*
+ * Two levels of market structure in the Smart Money Concepts (SMC) sense, shown in the phone's
+ * floating window (rows E and I). SHOWN ONLY: neither changes a card, the section bias or the
+ * Master Meter (those keep the counts of StructureAnalyzer below: bosUp, chochUp …).
+ *
+ *  Internal structure  the small, short-term swings INSIDE the running candle: the zig-zag of
+ *                      StructureAnalyzer (a leg ends after a counter-move of `rejectDist`, 20%
+ *                      ATR). Its breaks are the held BOS of that zig-zag (a 1-second close
+ *                      beyond the last internal swing high / low by `crossTol`, held for `hold`
+ *                      seconds). It starts again at every candle.
+ *  External structure  the major swings of the timeframe's own chart: fractal swing highs /
+ *                      lows of its FINISHED candles (a high above the EXTERNAL_PIVOT candles on
+ *                      each side, a low below them: the "Swing High H1" levels of the Levels
+ *                      list). A candle CLOSE beyond the latest swing high / low breaks it. Inside
+ *                      the running candle a 1-second close beyond it (by `crossTol`) that holds
+ *                      for `hold` seconds counts too, so a break shows while it happens; going
+ *                      back inside first is a sweep and the swing stays. At the next candle the
+ *                      state is rebuilt from the finished candles' closes, which settle it.
+ *
+ * Every break is labelled as SMC does: a break AGAINST the trend of the previous break is a
+ * CHoCH (Change of Character: the trend turns), a break WITH it, or the very first one, is a
+ * BOS (Break of Structure: the trend goes on). So each break is either a BOS or a CHoCH, and
+ * the window shows the direction of the latest of each (+1 bullish, −1 bearish, 0 none yet).
+ */
+
+/** Candles on each side of an external swing (a 5-candle fractal, as in swingLevels()). */
+export const EXTERNAL_PIVOT = 2;
+
+/** Labels one structure break (dir +1 up, −1 down) as SMC does and updates `state` in place. */
+export function structureBreak(state, dir) {
+  if (state.trend === -dir) state.choch = dir; else state.bos = dir;
+  state.trend = dir;
+  return state;
+}
+
+/**
+ * External structure of finished candles ({ t, h, l, c }, oldest first): the latest swing high
+ * and low ({ price, t, broken }) and the SMC labels of the breaks so far ({ trend, bos, choch }:
+ * +1 / −1, 0 = none yet). A swing at candle j is known once `strength` candles closed after it;
+ * a later close beyond it breaks it (once).
+ */
+export function externalStructure(candles, { strength = EXTERNAL_PIVOT } = {}) {
+  const c = (candles ?? []).filter((b) => Number.isFinite(b?.h) && Number.isFinite(b?.l) && Number.isFinite(b?.c));
+  const st = { high: null, low: null, trend: 0, bos: 0, choch: 0 };
+  const k = Math.max(1, Math.round(strength));
+  for (let i = 0; i < c.length; i++) {
+    const j = i - k;
+    if (j >= k) {
+      const b = c[j];
+      let high = true, low = true;
+      for (let d = 1; d <= k; d++) {
+        if (!(b.h > c[j - d].h && b.h >= c[j + d].h)) high = false;
+        if (!(b.l < c[j - d].l && b.l <= c[j + d].l)) low = false;
+      }
+      if (high) st.high = { price: b.h, t: b.t, broken: false };
+      if (low) st.low = { price: b.l, t: b.t, broken: false };
+    }
+    const close = c[i].c;
+    if (st.high && !st.high.broken && close > st.high.price) { st.high.broken = true; structureBreak(st, 1); }
+    if (st.low && !st.low.broken && close < st.low.price) { st.low.broken = true; structureBreak(st, -1); }
+  }
+  return st;
+}
+
+/** A copy the running candle may change (the context is shared by every rebuild of the candle). */
+const copyExternal = (x) => (x ? { ...x, high: x.high && { ...x.high }, low: x.low && { ...x.low } } : null);
+
 /**
  * Market structure of this candle on two scales, all O(1) per bar:
  *  swings  : zig-zag on 1s closes; a leg ends after a counter-move of `rejectDist`
@@ -15,9 +82,13 @@ import { safeDiv } from '../core/utils.js';
  *            selling is tiring (bullish); a higher swing high with a lower CVD = bearish.
  *  minutes : completed 1-minute blocks of this candle (open of the first bar, close of
  *            the last), compared with the previous completed minute.
+ *  SMC     : the same breaks labelled BOS or CHoCH as SMC does (internal structure), and the
+ *            external structure of the finished candles carried on live (see the top of the
+ *            file). Shown only.
+ * options.external: externalStructure() of this timeframe's finished candles (context), or null.
  */
 export class StructureAnalyzer {
-  constructor(openTime, open, { rejectDist, touchTol, crossTol }, { hold = 60 } = {}) {
+  constructor(openTime, open, { rejectDist, touchTol, crossTol }, { hold = 60, external = null } = {}) {
     this.openTime = openTime;
     this.rev = rejectDist; this.eq = touchTol; this.tol = crossTol;
     this.holdMs = hold * 1000;
@@ -32,6 +103,9 @@ export class StructureAnalyzer {
     this.failedBosUp = 0; this.failedBosDown = 0;
     this.pendingUp = null; this.pendingDown = null; // { level, t }: a break waiting to hold
     this.bullDiv = 0; this.bearDiv = 0;
+    this.int = { trend: 0, bos: 0, choch: 0 }; // SMC labels of the held breaks above (internal)
+    this.ext = copyExternal(external);           // external structure, carried on live
+    this.extUp = null; this.extDown = null;      // { level, t }: an external break waiting to hold
     this.upLegs = { n: 0, sec: 0 }; this.downLegs = { n: 0, sec: 0 };
     this.lastUpSize = null; this.lastDownSize = null;
     this.pull = { n: 0, sum: 0 }; this.bounce = { n: 0, sum: 0 };
@@ -55,6 +129,7 @@ export class StructureAnalyzer {
       this.pendingDown = { level: this.lastLow, t: bar.t };
     }
     this.#settle(p, bar.t);
+    this.#external(p, bar.t);
     const L = this.leg;
     if (L.dir === 0) {
       if (Math.abs(p - L.start) >= this.rev) Object.assign(L, { dir: Math.sign(p - L.start), extreme: p, extremeT: bar.t, extremeCvd: this.cvd });
@@ -76,6 +151,7 @@ export class StructureAnalyzer {
         this.bosUp++;
         if (this.lastBos < 0) this.chochUp++;
         this.lastBos = 1;
+        structureBreak(this.int, 1);
         this.pendingUp = null;
       }
     }
@@ -86,8 +162,30 @@ export class StructureAnalyzer {
         this.bosDown++;
         if (this.lastBos > 0) this.chochDown++;
         this.lastBos = -1;
+        structureBreak(this.int, -1);
         this.pendingDown = null;
       }
+    }
+  }
+
+  /**
+   * External swings inside the running candle: a 1-second close beyond the latest one (by
+   * `crossTol`) that holds for `hold` seconds breaks it; back inside first = a sweep, it stays.
+   */
+  #external(p, t) {
+    const X = this.ext;
+    if (!X) return;
+    if (X.high && !X.high.broken && !this.extUp && p > X.high.price + this.tol) this.extUp = { level: X.high.price, t };
+    if (X.low && !X.low.broken && !this.extDown && p < X.low.price - this.tol) this.extDown = { level: X.low.price, t };
+    const up = this.extUp;
+    if (up) {
+      if (p < up.level) this.extUp = null;
+      else if (t - up.t >= this.holdMs) { X.high.broken = true; structureBreak(X, 1); this.extUp = null; }
+    }
+    const down = this.extDown;
+    if (down) {
+      if (p > down.level) this.extDown = null;
+      else if (t - down.t >= this.holdMs) { X.low.broken = true; structureBreak(X, -1); this.extDown = null; }
     }
   }
 
@@ -174,6 +272,13 @@ export class StructureAnalyzer {
       // before the first pivot the leg would only repeat "Current vs Open"
       activeLeg: this.pivots ? price - this.leg.start : null,
       activeLegSec: this.pivots ? Math.max(0, (this.lastT - this.leg.startT) / 1000) : null,
+      // SMC (shown only): direction of the latest BOS and CHoCH, +1 / −1, 0 = none yet;
+      // external is null without finished candles in the context
+      internal: { trend: this.int.trend, bos: this.int.bos, choch: this.int.choch },
+      external: this.ext ? {
+        trend: this.ext.trend, bos: this.ext.bos, choch: this.ext.choch,
+        high: this.ext.high?.price ?? null, low: this.ext.low?.price ?? null,
+      } : null,
       risingMinutes: minutes(this.rising), fallingMinutes: minutes(this.falling),
       greenMinutes: minutes(this.green), redMinutes: minutes(this.red),
       maxGreenRun: minutes(this.maxGreen), maxRedRun: minutes(this.maxRed),

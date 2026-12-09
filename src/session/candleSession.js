@@ -62,7 +62,7 @@ export class CandleSession {
     });
     this.near = (price) => this.#near(price);
     this.liquidity = new LiquidityAnalyzer(tol.touchTol); // order book: always 60 s (see README)
-    this.structure = new StructureAnalyzer(openTime, open, tol, { hold: w.mid });
+    this.structure = new StructureAnalyzer(openTime, open, tol, { hold: w.mid, external: ctx.external ?? null });
     this.vwap = new VwapAnalyzer(open, tol, w.long);
     this.regime = new RegimeTracker();
   }

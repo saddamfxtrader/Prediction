@@ -46,20 +46,8 @@
     <div class="body" role="tabpanel">
       <div class="warning" data-ref="warning" role="alert" hidden></div>
 
-      <section class="overview">
-        <div class="headline">
-          <div><span class="label">Current vs Open</span><b data-ref="change">N/A</b></div>
-          <span class="pill big" data-ref="direction" data-tone="na">—</span>
-        </div>
-        <div class="ohl">
-          <div><span class="label">Open</span><b data-ref="open">N/A</b></div>
-          <div><span class="label">High</span><b data-ref="high">N/A</b></div>
-          <div><span class="label">Low</span><b data-ref="low">N/A</b></div>
-          <div><span class="label">Candle (local)</span><b data-ref="window">N/A</b></div>
-          <div><span class="label">Progress</span><b data-ref="progress">N/A</b></div>
-        </div>
-        <div class="progress"><i data-ref="bar"></i></div>
-      </section>
+      <!-- trading sessions (clock only): built by src/ui/sessionBar.js -->
+      <section class="sessions" data-ref="sessions" aria-label="Trading sessions"></section>
 
       <section class="section mm sec-master" data-ref="masterFull" aria-label="Market Master Meter"></section>
 
