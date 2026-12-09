@@ -18,6 +18,8 @@ const meter = (weights, rest) => Object.freeze({
  *  interval        Binance kline interval (REST)
  *  ms / sec        candle length
  *  contextCandles  candles of this timeframe loaded for ATR, previous high/low and the day's delta
+ *  structureCandles  candles of this timeframe loaded (in the same request) for the SMC
+ *                  internal / external structure of the floating window (src/analyzers/structure.js)
  *  contextMinutes  1m bars before the open for sigma1s and the median minute volume
  *  windows         rolling windows in seconds: short / mid / long (H1: 30s / 1m / 5m)
  *  rangeInterval   kline interval as long as windows.long (average range of that window)
@@ -26,7 +28,10 @@ const meter = (weights, rest) => Object.freeze({
  *                  `lookback` bars before the candle, `days` of history, cached under `cacheKey`
  *  meter           Master Meter weights, thresholds and hysteresis
  */
+/** Candles of each timeframe for the SMC structure: room for many 21-candle swings (M15 75 h, H8 100 days). */
+const STRUCTURE_CANDLES = 300;
 const tf = (x) => Object.freeze({
+  structureCandles: STRUCTURE_CANDLES,
   ...x,
   sec: x.ms / 1000,
   windows: Object.freeze(x.windows),

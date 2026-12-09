@@ -115,13 +115,14 @@ export class TimeframeEngine {
     const { tf } = this;
     const { rest } = this.feed;
     const cal = tf.calibration;
-    const [candles, minutes, blocks, ranges] = await Promise.all([
-      rest.klines(tf.interval, { limit: tf.contextCandles }),
+    const [all, minutes, blocks, ranges] = await Promise.all([
+      rest.klines(tf.interval, { limit: Math.max(tf.contextCandles, tf.structureCandles) }),
       rest.klines('1m', { endTime: openTime - 1, limit: tf.contextMinutes + 1 }),
       rest.klines(cal.interval, { endTime: openTime - 1, limit: Math.min(1000, cal.lookback + 1) }),
       tf.rangeInterval === cal.interval ? null : rest.klines(tf.rangeInterval, { endTime: openTime - 1, limit: 49 }),
     ]);
-    return { candles, minutes, blocks, ranges: ranges ?? blocks };
+    // the usual context keeps its own candles; the longer list is for the SMC structure only
+    return { candles: all.slice(-tf.contextCandles), structure: all, minutes, blocks, ranges: ranges ?? blocks };
   }
 
   /**
@@ -136,9 +137,10 @@ export class TimeframeEngine {
     const prevOpen = openTime - tf.ms;
     const run = this.feed.seconds.run(prevOpen, openTime);
     if (run.end < openTime) return null;
-    const steps = { candles: tf.ms, minutes: 60_000, blocks: tf.calibration.blockMs, ranges: tf.windows.long * 1000 };
+    const steps = { candles: tf.ms, structure: tf.ms, minutes: 60_000, blocks: tf.calibration.blockMs, ranges: tf.windows.long * 1000 };
     const out = {};
     for (const [name, step] of Object.entries(steps)) {
+      if (!pre.bars[name]) continue; // (no longer list: buildContext reads the usual candles)
       const cut = Math.floor(pre.at / step) * step;
       out[name] = [...pre.bars[name].filter((b) => b.t < cut), ...aggregateBars(run.bars, step, cut)];
     }

@@ -190,12 +190,14 @@
  * @property {string[]} dots          section tones, Position group first
  * @property {number} dotSplit        how many dots are in the Position group
  * @property {{key:('E'|'I'), choch:(-1|0|1), bos:(-1|0|1)}[]} smc  smcOf(): External then Internal
- *                                    micro structure, the last CHoCH and BOS of each (1 up, -1 down, 0 none yet)
+ *                                    structure of the timeframe's own candles (large / small swings), the last
+ *                                    CHoCH and BOS of each (1 up, -1 down, 0 none yet)
  * @property {{support:?{score:number, key:?string}, resistance:?{score:number, key:?string}}} sr
  *                                    srOf(): the nearest shown support / resistance score (null = "—")
  * @property {?{net:number, toSupport:number, toResistance:number}} level  srPosition(): the coloured
  *                                    level triangle, +100 at the support (S end) … −100 at the resistance
- *                                    (R end); null = no level on one side (not drawn)
+ *                                    (R end), as the dashboard's LevelTracker holds and smooths it;
+ *                                    null = no level on one side (not drawn)
  */
 
 export {};

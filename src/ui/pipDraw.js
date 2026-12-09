@@ -22,7 +22,8 @@
  *   │ ▪▪▪ ▪▪▪▪▪▪▪ (the ten sections: position | participation) │
  *   └─────────────────────────────────────────────────────────┘
  * Top right, where the time left used to be: the latest CHoCH (C / CH) and BOS (B / BOS) of the
- * external (E) and internal (I) micro market structure, ▲ green bullish, ▼ red bearish, – grey
+ * external (E, large swings) and internal (I, small swings) market structure of the timeframe's
+ * own candles, ▲ green bullish, ▼ red bearish, – grey
  * none yet ("CH" / "BOS" where they fit, else "C" / "B"). Under the gauge's red end: the score
  * of the nearest resistance of the Levels list, under its green end: the nearest support, in
  * the Levels list's strength colours ("—" when there is none on that side), just under the arc

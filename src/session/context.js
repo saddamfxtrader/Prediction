@@ -1,13 +1,15 @@
 import { timeframe } from '../config.js';
 import { median, mean, rms } from '../core/utils.js';
 import { swingLevels } from './levels.js';
-import { externalStructure } from '../analyzers/structure.js';
+import { fractalStructure, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../analyzers/structure.js';
 
 /**
  * Pre-candle baselines (scales and reference levels only — no old candle data is
  * ever added into the live metrics). Everything is measured on the candle's own
  * timeframe (tf):
  *   candles  finished candles of this timeframe (`hours` for H1)
+ *   structure  more candles of this timeframe (tf.structureCandles), for the SMC structure
+ *            only; defaults to `candles`
  *   minutes  1m bars
  *   blocks   calibration bars (tf.calibration.interval; `bars5m` for H1)
  *   ranges   bars as long as tf.windows.long; defaults to `blocks` (same interval for H1/H4/H8)
@@ -20,13 +22,13 @@ import { externalStructure } from '../analyzers/structure.js';
  *               Close Estimate's seasonal EWMA sigma (src/engine/seasonality.js)
  *   levels      swing and equal highs/lows of this timeframe's candles (src/session/levels.js);
  *               the engine adds the day, session and larger-timeframe levels
- *   external    the external MICRO (SMC) market structure: fractal swings of the calibration
- *               blocks (the micro candles: 5m for H1), the direction of the latest BOS / CHoCH
- *               and the last blocks to go on live (src/analyzers/structure.js)
- *   microAtr    ATR(14) of those blocks: the scale of the internal micro structure
+ *   internal    the internal (SMC) market structure of this timeframe's finished candles:
+ *               5-candle fractal swings (INTERNAL_PIVOT), the direction of the latest BOS /
+ *               CHoCH (src/analyzers/structure.js)
+ *   external    the same with 21-candle fractal swings (EXTERNAL_PIVOT): the large swings
  * H1 also returns the old names (atr1h, sigma5m, avgRange5m), which mean the same.
  */
-export function buildContext({ openTime, hours, candles = hours, minutes, bars5m, blocks = bars5m, ranges = blocks }, tfIn) {
+export function buildContext({ openTime, hours, candles = hours, structure = candles, minutes, bars5m, blocks = bars5m, ranges = blocks }, tfIn) {
   const tf = timeframe(tfIn);
   const cal = tf.calibration;
   const h = candles.filter((b) => b.t < openTime);
@@ -53,9 +55,10 @@ export function buildContext({ openTime, hours, candles = hours, minutes, bars5m
     priorDayDelta: today.length === expectedDayBars
       ? today.reduce((s, b) => s + (2 * b.bv - b.v), 0) : null,
   };
-  // SMC micro structure (shown only): the swings of the micro candles (calibration blocks)
-  ctx.external = f.length ? externalStructure(f) : null;
-  ctx.microAtr = mean(trueRanges(f));
+  // SMC structure (shown only): the swings of this timeframe's own finished candles, small and large
+  const sc = structure.filter((b) => b.t < openTime);
+  ctx.internal = sc.length ? fractalStructure(sc, { strength: INTERNAL_PIVOT }) : null;
+  ctx.external = sc.length ? fractalStructure(sc, { strength: EXTERNAL_PIVOT }) : null;
   ctx.levels = swingLevels(h, openTime, { touchTol: tolerances(m[m.length - 1]?.c ?? h[h.length - 1]?.c ?? 0, ctx.atr, tf).touchTol, label: ` ${tf.label}` });
   if (tf.id === 'H1') Object.assign(ctx, { atr1h: ctx.atr, sigma5m: ctx.sigmaBlock, avgRange5m: ctx.avgRange });
   return ctx;

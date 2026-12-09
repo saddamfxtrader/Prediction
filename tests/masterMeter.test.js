@@ -244,6 +244,13 @@ test('level triangle: the middle when halfway, toward S (right) nearer the suppo
     assert.equal(g.dataset.level, 'na');
     assert.doesNotMatch(g.getAttribute('aria-label'), /above the support/);
   }
+  // the dashboard hands in the place it tracks (held and smoothed: LevelTracker): drawn as given
+  meter.render(snap, lv(100, 300), { net: 20, toSupport: 100, toResistance: 300 });
+  assert.equal(g.dataset.level, 'on');
+  assert.ok(Math.abs(angle() - 18) < 0.06, `${angle()}`);
+  assert.match(tip.textContent, /nearer the support$/);
+  meter.render(snap, lv(100, 300), null);
+  assert.equal(g.dataset.level, 'na');
   for (const t of texts(full)) assert.doesNotMatch(t, BAD, t);
 });
 

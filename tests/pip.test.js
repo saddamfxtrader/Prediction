@@ -86,7 +86,8 @@ const infoOf = (snap, id = 'H1', extra = {}) => ({
   id, label: id, model: masterBias(snap, null, 'H1'),
   snap: { open: snap.open, current: snap.current, changePct: snap.percent.change, regime: snap.volatility?.regime ?? null },
   progress: snap.elapsedSec / 3600,
-  smc: { external: { trend: 1, bos: 1, choch: 1, high: null, low: null }, internal: snap.structure.internal },
+  // the structure of the finished candles (from the context; a replay has none): E up, I turned down
+  smc: { external: { trend: 1, bos: 1, choch: 1, high: null, low: null }, internal: { trend: -1, bos: 1, choch: -1, high: null, low: null } },
   sr: SR,
   live: true, state: 'Live', stateTone: 'bull', ...extra,
 });
@@ -156,7 +157,7 @@ test('one timeframe: what its Master Meter says, from a replayed candle', () => 
   // latest CHoCH / BOS of the external (E) and internal (I) structure: +1 up, -1 down, 0 none
   assert.deepEqual(f.smc.map((r) => r.key), ['E', 'I']);
   assert.deepEqual(f.smc[0], { key: 'E', choch: 1, bos: 1 });
-  assert.deepEqual(f.smc[1], { key: 'I', choch: up.structure.internal.choch, bos: up.structure.internal.bos });
+  assert.deepEqual(f.smc[1], { key: 'I', choch: -1, bos: 1 });
   // nearest support / resistance of the Levels list: score and strength category
   assert.deepEqual(f.sr, { support: { score: 72, key: 'strong' }, resistance: { score: 41, key: 'weak' } });
   assert.ok(f.flag === null || ['TURN?', 'VOL↑', 'EARLY'].includes(f.flag.text));
@@ -669,6 +670,7 @@ test('Dashboard.pipInfo: meter model, change and time left of its own candle', (
     market: { now: () => snap.openTime + 900_000 }, feed: { state: 'Live', stateTone: 'bull', live: true },
   };
   fake.nearest = SR;
+  fake.levelPos = { net: 37, toSupport: 4, toResistance: 9 }; // as the dashboard's LevelTracker left it
   const info = Dashboard.prototype.pipInfo.call(fake);
   assert.equal(info.id, 'H1');
   assert.equal(info.progress, 0.25);
@@ -677,14 +679,21 @@ test('Dashboard.pipInfo: meter model, change and time left of its own candle', (
   assert.equal(info.snap.changePct, snap.percent.change);
   assert.equal('remainingSec' in info, false);
   // the structure and the nearest levels the cell shows come from this dashboard's own candle and Levels list
-  assert.deepEqual(info.smc, { external: null, internal: snap.structure.internal });
+  assert.deepEqual(info.smc, { external: snap.structure.external, internal: snap.structure.internal });
+  assert.deepEqual(info.smc, { external: null, internal: null }); // a replay without finished candles: none
   assert.equal(info.sr, SR);
   assert.deepEqual(frameOf(info).smc, smcOf(info.smc));
   assert.deepEqual(frameOf(info).sr, srOf(SR));
+  // the level triangle: the dashboard's tracked place (held, smoothed), the same as on its meter
+  assert.deepEqual(info.level, fake.levelPos);
+  assert.deepEqual(frameOf(info).level, fake.levelPos);
+  assert.deepEqual(frameOf({ ...info, level: null }).level, null);
   const none = Dashboard.prototype.pipInfo.call({ ...fake, snap: null, feed: { state: 'Connecting', stateTone: 'bear', live: false } });
   assert.equal(none.snap, null);
   assert.equal(none.smc, null);
   assert.equal(none.sr, null);
+  assert.equal(none.level, null);
+  assert.equal(frameOf(none).level, null);
   // no data: grey "–" for every structure mark, "—" under both ends of the gauge
   assert.deepEqual(frameOf(none).smc, [{ key: 'E', choch: 0, bos: 0 }, { key: 'I', choch: 0, bos: 0 }]);
   assert.deepEqual(frameOf(none).sr, { support: null, resistance: null });

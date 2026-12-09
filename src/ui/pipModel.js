@@ -122,9 +122,10 @@ export function riskText(x) {
 const dirOf = (x) => (x === 1 || x === -1 ? x : 0);
 
 /**
- * The two market-structure rows of a cell (src/analyzers/structure.js): E = external (the
- * timeframe's major swings), I = internal (the swings inside the candle), each with the
- * direction of its latest CHoCH and BOS: +1 bullish, −1 bearish, 0 none yet (or no data).
+ * The two market-structure rows of a cell (src/analyzers/structure.js), both from the
+ * timeframe's own finished candles: E = external (large swings, 21-candle fractals), I =
+ * internal (small swings, 5-candle fractals), each with the direction of its latest CHoCH and
+ * BOS: +1 bullish, −1 bearish, 0 none yet (or no data).
  */
 export function smcOf(smc) {
   const row = (key, x) => ({ key, choch: dirOf(x?.choch), bos: dirOf(x?.bos) });
@@ -147,7 +148,8 @@ export function srOf(sr) {
  *   0 = halfway (the middle of the arc); nearer the support = toward S, the green end (+100 at
  *   the support); nearer the resistance = toward R, the red end (−100 at the resistance). The
  *   nearer the level, the nearer the end.
- * null (no triangle) when a side has no level, or without a price.
+ * null (no triangle) when a side has no level, or without a price. The place of the moment: the
+ * dashboard holds a level through a test and smooths the triangle (LevelTracker, levelView.js).
  */
 export function srPosition(sr, price) {
   const s = sr?.support?.price, r = sr?.resistance?.price;
@@ -225,8 +227,9 @@ export function frameOf(info) {
     smc: smcOf(info?.smc),
     // score of the nearest resistance (under the red end) and support (under the green end)
     sr: srOf(info?.sr),
-    // the coloured level triangle: is the price nearer the support (toward S) or the resistance (toward R)?
-    level: srPosition(info?.sr, s?.current),
+    // the coloured level triangle: is the price nearer the support (toward S) or the resistance
+    // (toward R)? As the dashboard tracks it (held, smoothed), else read from the two levels
+    level: info && 'level' in info ? info.level ?? null : srPosition(info?.sr, s?.current),
     dots: grouped.dots,
     dotSplit: grouped.split,
   };
