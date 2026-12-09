@@ -139,18 +139,19 @@ export class MasterMeter {
   get side() { return this.state.side; }
 
   /**
-   * Redraws only when the model changed. levels: nearestLevels() of this timeframe's Levels
-   * list at this snapshot ({ support, resistance }), for the scores under the arc's ends and
-   * the level triangle (where the price sits between the two).
+   * Redraws only when the model changed. levels: the nearest resistance and support of this
+   * timeframe's Levels list at this snapshot ({ support, resistance }: LevelTracker or
+   * nearestLevels, src/ui/levelView.js), for the scores under the arc's ends; level: the level
+   * triangle's place (LevelTracker: held and smoothed), by default srPosition() of `levels`.
    */
-  render(snapshot, levels = null) {
+  render(snapshot, levels = null, level = srPosition(levels, snapshot?.current)) {
     const model = this.state.update(snapshot);
     this.model = model;
     this.regime = snapshot?.volatility?.regime ?? null; // a change that matters also changes model.caution
     this.change = snapshot ? Math.round(snapshot.current - snapshot.open) : null;
     this.levels = levels;
     this.sr = srOf(levels);
-    this.level = srPosition(levels, snapshot?.current);
+    this.level = level ?? null;
     const key = JSON.stringify([model, this.change, levels, this.level && Math.round(this.level.net * 10)]);
     if (key === this.key) return;
     this.key = key;

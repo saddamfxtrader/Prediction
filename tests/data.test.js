@@ -7,6 +7,7 @@ import { FuturesFeed, LIQ_BURST_USD } from '../src/data/futures.js';
 import { RenderLoop } from '../src/ui/renderLoop.js';
 import { diag } from '../src/core/diag.js';
 import { aggregateBars } from '../src/session/levels.js';
+import { fractalStructure, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../src/analyzers/structure.js';
 
 const H = 3_600_000, M = 60_000, DAY = 86_400_000;
 const T = Date.UTC(2026, 0, 5, 8); // 08:00 UTC
@@ -58,10 +59,14 @@ test('a new candle starts without the exchange: context prefetched, completed fr
   // the context bars, downloaded at 08:29:30 (their newest bars were still running)
   const at = next - 30_000;
   const old = (step, n, end) => Array.from({ length: n }, (_, i) => ({ t: end - (n - i) * step, o: 100_000, h: 100_050, l: 99_950, c: 100_000, v: 30, bv: 15, n: 9 }));
+  // the longer list of 15m candles for the SMC structure (with swings), downloaded with them
+  const longer = [...old(15 * M, 299, open0).map((b, i) => ({ ...b, h: b.h + 40 * Math.sin(i / 2), l: b.l + 40 * Math.sin(i / 2), c: b.c + 40 * Math.sin(i / 2) })),
+    { t: open0, o: 100_000, h: 100_001, l: 99_999, c: 100_000, v: 1, bv: 1, n: 1 }];
   m15.pre = {
     openTime: next, at,
     bars: {
       candles: [...old(15 * M, 99, open0), { t: open0, o: 100_000, h: 100_001, l: 99_999, c: 100_000, v: 1, bv: 1, n: 1 }],
+      structure: longer,
       minutes: [...old(M, 59, next - M), { t: next - M, o: 1, h: 1, l: 1, c: 1, v: 0, bv: 0, n: 0 }],
       blocks: old(M, 960, next - M),
       ranges: old(3 * M, 48, next - 3 * M),
@@ -85,6 +90,11 @@ test('a new candle starts without the exchange: context prefetched, completed fr
   assert.equal(s.context.prevHigh, local.h);
   assert.equal(s.context.prevLow, local.l);
   assert.ok(m15.ctx.local);
+  // the SMC structure: the longer list of 15m candles, its running one rebuilt from the kept seconds
+  const finished = [...longer.slice(0, -1), local];
+  assert.deepEqual(s.context.internal, fractalStructure(finished, { strength: INTERNAL_PIVOT }));
+  assert.deepEqual(s.context.external, fractalStructure(finished, { strength: EXTERNAL_PIVOT }));
+  assert.ok(s.context.external.high, 'large swings found');
   // volume base: the same hours on the last days (300 / minute) beat the last hour's 30
   assert.equal(s.context.volumeBase.used, 'sameHour');
   assert.equal(s.context.medianMinuteVol, 300);

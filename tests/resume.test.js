@@ -112,13 +112,14 @@ test('back in the foreground: a silent socket reconnects at once, a live one is 
 });
 
 test('reconnect in the same candle: only the missed seconds are downloaded, the candle is whole', { timeout: 30_000 }, async () => {
-  const calls = { seconds: [], context: 0 };
+  const calls = { seconds: [], context: 0, limits: [] };
   let feed;
   const ms = { '1m': 60_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000, '1h': 3_600_000, '4h': 14_400_000, '8h': 28_800_000, '1d': 86_400_000 };
   const exchange = {
     serverTime: async () => feed.now(),
     klines: async (interval, { startTime, endTime, limit = 500 } = {}) => {
       calls.context++;
+      calls.limits.push(`${interval}:${limit}`);
       const step = ms[interval];
       const last = Math.floor((endTime ?? feed.now()) / step) * step;
       const first = startTime ?? last - (limit - 1) * step;
@@ -160,6 +161,12 @@ test('reconnect in the same candle: only the missed seconds are downloaded, the 
     const seen = new Set();
     for (const [a, b] of calls.seconds) for (let s = a; s < b; s += 1000) { assert.ok(!seen.has(s)); seen.add(s); }
     assert.ok(seen.has(T - 2_400_000) && seen.has(T - 3000), 'H1 from its open');
+    // the timeframe's own candles: 300 of them in one request, for the SMC structure (E / I rows)
+    assert.ok(calls.limits.includes('1h:300') && calls.limits.includes('15m:300'), calls.limits.join());
+    for (const e of feed.list()) {
+      const { internal, external, atr } = e.session.context;
+      assert.ok(internal && external && atr > 0, e.tf.id);
+    }
 
     // Home button: the phone closes the socket; 5 s pass with no trades
     await sleep(300);

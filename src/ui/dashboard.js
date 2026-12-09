@@ -7,7 +7,7 @@ import { signed, usd, btc, duration, tone, NA } from './format.js';
 import { sectionBias } from '../engine/sectionBias.js';
 import { MasterMeter } from './masterMeter.js'; // MASTER METER
 import { levelSortMode, setLevelSortMode } from './levelSort.js';
-import { SHOWN_STRENGTH, levelRows, nearestLevels } from './levelView.js';
+import { SHOWN_STRENGTH, levelRows, nearestLevels, LevelTracker } from './levelView.js';
 import { SessionBar } from './sessionBar.js';
 
 const el = (tag, cls, text) => {
@@ -121,6 +121,9 @@ export class Dashboard {
     this.levelOpen = null; // the zone whose details are open (its strongest level's label)
     this.levelZones = [];  // this timeframe's scored zones at the last draw (all, before the filter)
     this.nearest = nearestLevels([], null); // nearest support / resistance shown under the meter
+    // the meter's R / S and level triangle: a level turns only after a held break, the triangle glides
+    this.levelTrack = new LevelTracker({ holdMs: this.tf.windows.short * 1000 });
+    this.levelPos = null;
   }
 
   /** Shows or hides this dashboard; the active one also owns the shared title-bar texts. */
@@ -352,10 +355,13 @@ export class Dashboard {
     refs.miniChange.dataset.tone = sideTone;
     set(refs.timer, duration(len - elapsed));
 
-    // the Levels list's zones at this price: the list, and the meter's nearest support / resistance
+    // the Levels list's zones at this price: the list, and the meter's nearest resistance / support
+    // and level triangle (held through a test of the level, smoothed: src/ui/levelView.js)
     this.levelZones = this.market.levels?.(s) ?? [];
-    this.nearest = nearestLevels(this.levelZones, s.current);
-    this.master.render(s, this.nearest); // MASTER METER
+    const near = this.levelTrack.update(this.levelZones, s.current, market.now(), session.tol?.touchTol ?? 0);
+    this.nearest = near.sr;
+    this.levelPos = near.level;
+    this.master.render(s, this.nearest, this.levelPos); // MASTER METER
     if (!this.active) return; // hidden dashboard: only its price line and meter are kept live
 
     // the perp flow of this candle, for the Futures cards (never in a total)
@@ -482,6 +488,7 @@ export class Dashboard {
       progress: s ? elapsed / len : null,
       smc: s ? { external: s.structure?.external ?? null, internal: s.structure?.internal ?? null } : null,
       sr: s ? this.nearest ?? null : null,
+      level: s ? this.levelPos ?? null : null,
       ...this.feed,
     };
   }
