@@ -4,7 +4,7 @@ import { MeterState } from '../engine/meterState.js';
 import { timeframe } from '../config.js';
 import { SECTIONS } from './cards.js';
 import { signed, usd, NA, velocityText, velocityTone, VELOCITY_FLAT, upDownPct } from './format.js';
-import { flagOf, closeMargin, CLOSE_MARGIN, dollars, riskText, srOf } from './pipModel.js';
+import { flagOf, closeMargin, CLOSE_MARGIN, dollars, riskText, srOf, srPosition } from './pipModel.js';
 import { POSITION_SECTIONS, GROUPS } from '../engine/consensus.js';
 
 export { velocityText, VELOCITY_FLAT };
@@ -17,9 +17,13 @@ export { velocityText, VELOCITY_FLAT };
  * come; beside the caution word, the market's regime (TREND / RANGE / EXPANSION).
  * Under the sections: the score of each group, position (VWAP, Structure, Price) and
  * participation (the other seven), so "price is up, nobody is pushing" is seen at once.
- * Under the red end of the arc: S = the score of the nearest support of this timeframe's
- * Levels list; under the green end: R = the nearest resistance (src/ui/levelView.js), in the
+ * Under the red end of the arc: R = the score of the nearest resistance of this timeframe's
+ * Levels list; under the green end: S = the nearest support (src/ui/levelView.js), in the
  * Levels list's strength colours, "—" when there is none on that side.
+ * On the inside of the arc, a coloured triangle (the level triangle, srPosition): where the
+ * price sits between that resistance and that support, the middle when it is halfway, toward
+ * S (right) when it is nearer the support, toward R (left) when it is nearer the resistance;
+ * hidden when a side has no level.
  * None of these moves the needle.
  */
 const el = (tag, cls, text) => {
@@ -55,8 +59,9 @@ const arc = (from, to) => {
 /**
  * Static inline SVG (no user data inside): zones, ticks and the score in the hub. No other
  * numbers: the Close Estimate, the points split and the leaning weight move the small triangle
- * instead of being printed. The needle (weighted consensus) and the small triangle on the arc
- * (masterBias().pointer: the fast sections alone) turn with the --angle CSS variable.
+ * instead of being printed. The needle (weighted consensus), the small white triangle on the
+ * arc (masterBias().pointer: the fast sections alone) and the coloured level triangle inside
+ * the arc (srPosition: nearer the support or the resistance) turn with the --angle CSS variable.
  * The viewBox starts at the top of the arc so the gauge sits right under the title line.
  */
 function gaugeSvg(T) {
@@ -70,21 +75,35 @@ function gaugeSvg(T) {
   }
   const score = `<text class="mm-score" x="100" y="100">${NA}</text><text class="mm-vel" x="116" y="104"></text>`;
   const hub = '<circle class="mm-hub" cx="100" cy="100" r="13"/>';
-  const ghost = '<path class="mm-ghost" d="M100 31L94 13h12z"/>';
-  return `<svg viewBox="0 16 200 102" aria-hidden="true">${zones}${ticks}${ghost}<path class="mm-needle" d="M100 30L95.5 100h9z"/>${hub}${score}${SR_SVG}</svg>`;
+  const ghost = `<path class="mm-ghost" d="${GHOST}"/>`;
+  const level = `<g class="mm-lv"><title></title><path class="mm-lv-tri" d="${LEVEL_TRI}"/></g>`;
+  return `<svg viewBox="0 16 200 102" aria-hidden="true">${zones}${ticks}${level}${ghost}<path class="mm-needle" d="M100 30L95.5 100h9z"/>${hub}${score}${SR_SVG}</svg>`;
 }
 
-/*
- * Nearest support (S, under the red end at x 22) and resistance (R, under the green end at
- * x 178): a label outside and a score badge inside, below y 107, out of reach of the small
- * triangle at ±100 (it reaches y 106.6) and of the ticks; the bias text sits between them.
+/** The small white triangle on the rim (at score 0), pointing in: the fast sections. */
+export const GHOST = 'M100 31L94 13h12z';
+/**
+ * The coloured level triangle (at score 0): inside the arc, pointing out at it, across the
+ * ticks, its tip just short of the white triangle's tip, so the two never cover each other;
+ * when they point at the same place they meet tip to tip. A dark halo (a 2.4 stroke painted
+ * under the fill, round joins) hides the ticks it lies on, also their ends beyond its tip.
  */
-const SR_BADGE = { w: 20, h: 10, y: 107 };
+export const LEVEL_TRI = 'M100 33.5L95.5 45.5h9z';
+
+/*
+ * Nearest resistance (R, under the red end) and support (S, under the green end): a label
+ * outside and a score badge inside. Top at y 105, closer to the arc ends than before (107),
+ * and a little toward the middle, so that at every angle neither triangle (the white one's
+ * mitred corners at ±100 reach y 106.5 at x 12–16), no tick and no text reaches it; the bias
+ * text sits between them (tests/masterMeter.test.js checks it at every angle).
+ */
+export const SR_BADGE = { w: 20, h: 10, y: 105, x: 21.5 };
 const srGroup = (side, label, badgeX, labelX) => `<g class="mm-sr" data-side="${side}" data-key="none"><title></title>`
   + `<text class="mm-sr-k" x="${labelX}" y="${SR_BADGE.y + SR_BADGE.h / 2}">${label}</text>`
   + `<rect x="${badgeX}" y="${SR_BADGE.y}" width="${SR_BADGE.w}" height="${SR_BADGE.h}" rx="2.5"/>`
   + `<text class="mm-sr-v" x="${badgeX + SR_BADGE.w / 2}" y="${SR_BADGE.y + SR_BADGE.h / 2}">—</text></g>`;
-const SR_SVG = srGroup('support', 'S', 15.5, 11) + srGroup('resistance', 'R', 164.5, 189);
+const SR_SVG = srGroup('resistance', 'R', SR_BADGE.x, SR_BADGE.x - 4.5)
+  + srGroup('support', 'S', 200 - SR_BADGE.x - SR_BADGE.w, 200 - SR_BADGE.x + 4.5);
 
 const TITLE = Object.fromEntries(SECTIONS.map((x) => [x.id, x.title]));
 /** The squares in two groups: where price is | who takes part (dashboard order inside each). */
@@ -111,7 +130,8 @@ export class MasterMeter {
     this.regime = null; // volatility state, for the short caution word (VOL↑)
     this.full = root ? this.#build(root) : null;
     this.model = masterBias(null, null, this.tf.id); // last model shown (the phone's floating window reads it)
-    this.sr = srOf(null); // nearest support / resistance scores shown under the arc's ends
+    this.sr = srOf(null); // nearest resistance / support scores shown under the arc's ends
+    this.level = null;    // the level triangle: srPosition() of those two levels at the price
     this.#paint(this.model); // N/A until the first snapshot
   }
 
@@ -120,7 +140,8 @@ export class MasterMeter {
 
   /**
    * Redraws only when the model changed. levels: nearestLevels() of this timeframe's Levels
-   * list at this snapshot ({ support, resistance }), for the scores under the arc's ends.
+   * list at this snapshot ({ support, resistance }), for the scores under the arc's ends and
+   * the level triangle (where the price sits between the two).
    */
   render(snapshot, levels = null) {
     const model = this.state.update(snapshot);
@@ -129,7 +150,8 @@ export class MasterMeter {
     this.change = snapshot ? Math.round(snapshot.current - snapshot.open) : null;
     this.levels = levels;
     this.sr = srOf(levels);
-    const key = JSON.stringify([model, this.change, levels]);
+    this.level = srPosition(levels, snapshot?.current);
+    const key = JSON.stringify([model, this.change, levels, this.level && Math.round(this.level.net * 10)]);
     if (key === this.key) return;
     this.key = key;
     this.#paint(model);
@@ -177,6 +199,9 @@ export class MasterMeter {
       const g = r.gauge.querySelector(`.mm-sr[data-side="${side}"]`);
       return [side, { g, value: g.querySelector('.mm-sr-v'), tip: g.querySelector('title') }];
     }));
+    r.gauge.dataset.level = 'na';
+    const lv = r.gauge.querySelector('.mm-lv');
+    r.level = { tri: lv.querySelector('.mm-lv-tri'), tip: lv.querySelector('title') };
     const readout = el('div', 'mm-readout');
     r.bias = el('b', 'mm-bias', NA);
     readout.append(r.bias);
@@ -276,7 +301,10 @@ export class MasterMeter {
     set(r.closeRisk, [change, risk ? `${risk} to close` : ''].filter(Boolean).join(' · '));
   }
 
-  /** The nearest support / resistance badges under the arc's ends (category colour, score, tooltip). */
+  /**
+   * The nearest resistance / support badges under the arc's ends (category colour, score,
+   * tooltip) and the level triangle between them (angle, tooltip; hidden without both levels).
+   */
   #levels(r) {
     for (const side of ['support', 'resistance']) {
       const x = r.sr[side], z = this.sr[side], full = this.levels?.[side];
@@ -286,6 +314,10 @@ export class MasterMeter {
       set(x.tip, z ? `${name}: ${usd(full?.price, 0)}${full?.label ? ` · ${full.label}` : ''} · strength ${z.score}/100`
         : `${name}: none of 30+ in the Levels list`);
     }
+    const p = this.level;
+    data(r.gauge, 'level', p ? 'on' : 'na');
+    r.level.tri.style.setProperty('--angle', `${angleOf(Boolean(p), p?.net).toFixed(1)}deg`);
+    set(r.level.tip, p ? levelText(p) : 'Level triangle: needs a support and a resistance in the Levels list');
   }
 
   /** Needle, small triangle and their data attributes. */
@@ -336,7 +368,8 @@ export class MasterMeter {
     }
     if (r.agree.title !== m.caution) r.agree.title = m.caution;
     const speed = m.velocity ? `, ${sgn(Math.round(m.velocity.delta))} in the last ${m.velocity.windowSec} s` : '';
-    const srText = `, nearest support strength ${this.sr.support?.score ?? 'none'}, nearest resistance strength ${this.sr.resistance?.score ?? 'none'}`;
+    const srText = `, nearest support strength ${this.sr.support?.score ?? 'none'}, nearest resistance strength ${this.sr.resistance?.score ?? 'none'}`
+      + (this.level ? `, ${levelText(this.level)}` : '');
     const label = (m.ready ? `Market bias: ${m.side}, score ${sgn(m.net)}${speed}${pointerText(m.pointer)}` : 'Market bias: not available yet')
       + srText + (m.caution ? `. ${m.caution}` : '');
     if (r.gauge.getAttribute('aria-label') !== label) r.gauge.setAttribute('aria-label', label);
@@ -356,6 +389,15 @@ export class MasterMeter {
       if (x.fill.style.width !== width) x.fill.style.width = width;
     }
   }
+}
+
+/**
+ * The level triangle in words: "price $120 above the support, $360 below the resistance:
+ * nearer the support" (srPosition()).
+ */
+export function levelText(p) {
+  const side = p.toSupport < p.toResistance ? 'nearer the support' : p.toSupport > p.toResistance ? 'nearer the resistance' : 'halfway';
+  return `price ${usd(p.toSupport, 0)} above the support, ${usd(p.toResistance, 0)} below the resistance: ${side}`;
 }
 
 /** ", triangle -10 (fast sections)" for the gauge's label; '' without one. */

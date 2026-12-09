@@ -156,7 +156,7 @@ test('speed arrow text: up, down, flat, none', () => {
   assert.equal(velocityText({ delta: -0.4, windowSec: 30 }), '►0');
 });
 
-test('nearest support under the red end, nearest resistance under the green end: score, colour key, tooltip', async () => {
+test('nearest resistance under the red end, nearest support under the green end: score, colour key, tooltip', async () => {
   const { nearestLevels } = await import('../src/ui/levelView.js');
   const { strengthOf } = await import('../src/session/levelStrength.js');
   const full = new Node('section');
@@ -166,9 +166,15 @@ test('nearest support under the red end, nearest resistance under the green end:
     const node = g.querySelector(`.mm-sr[data-side="${s}"]`);
     return { node, value: node.querySelector('.mm-sr-v'), tip: node.querySelector('title') };
   };
-  // the static parts: S on the left, R on the right, both "—" before any level is known
-  assert.match(g.html, /<g class="mm-sr" data-side="support" data-key="none">.*>S<\/text>.*>—<\/text><\/g>/);
-  assert.match(g.html, /<g class="mm-sr" data-side="resistance" data-key="none">.*>R<\/text>.*>—<\/text><\/g>/);
+  // the static parts: R on the left (the red end), S on the right (the green end), label and badge
+  // together; both "—" before any level is known
+  const groups = [...g.html.matchAll(/<g class="mm-sr" data-side="(\w+)" data-key="none"><title><\/title><text class="mm-sr-k" x="([\d.]+)"[^>]*>(\w)<\/text><rect x="([\d.]+)"[^>]*\/><text class="mm-sr-v" x="([\d.]+)"[^>]*>—<\/text><\/g>/g)]
+    .map(([, s, kx, k, rx, vx]) => ({ side: s, label: k, labelX: +kx, badgeX: +rx, valueX: +vx }));
+  assert.deepEqual(groups.map((x) => [x.side, x.label]), [['resistance', 'R'], ['support', 'S']]);
+  const [R, S] = groups;
+  assert.ok(R.labelX < R.badgeX && R.valueX < 100, 'R and its badge on the left, the label outside');
+  assert.ok(S.badgeX > 100 && S.labelX > S.valueX, 'S and its badge on the right, the label outside');
+  assert.equal(R.badgeX + S.badgeX + 20, 200, 'mirror images');
   assert.equal(side('support').value.textContent, '—');
   assert.match(side('support').tip.textContent, /^Nearest support: none of 30\+/);
 
@@ -194,7 +200,109 @@ test('nearest support under the red end, nearest resistance under the green end:
   for (const t of texts(full)) assert.doesNotMatch(t, BAD, t);
 });
 
-test('the level badges sit below the arc, the ticks and the small triangle, inside the gauge', () => {
+test('level triangle: the middle when halfway, toward S (right) nearer the support, toward R (left) nearer the resistance', async () => {
+  const { srPosition } = await import('../src/ui/pipModel.js');
+  const full = new Node('section');
+  const meter = new MasterMeter(full);
+  const g = full.all().find((n) => n.className === 'mm-gauge');
+  const tri = g.querySelector('.mm-lv').querySelector('.mm-lv-tri');
+  const tip = g.querySelector('.mm-lv').querySelector('title');
+  const angle = () => parseFloat(tri.style.props['--angle']);
+  // in the static markup, inside the arc, drawn before the white triangle and the needle (under them)
+  assert.match(g.html, /<g class="mm-lv"><title><\/title><path class="mm-lv-tri" d="M100 33\.5L95\.5 45\.5h9z"\/><\/g><path class="mm-ghost"/);
+  assert.equal(g.dataset.level, 'na'); // hidden before there is a price and two levels
+  const snap = run(wave, 0.06);
+  const p = snap.current;
+  const lv = (below, above) => ({
+    support: below == null ? null : { score: 60, key: 'strong', price: p - below, label: 'S' },
+    resistance: above == null ? null : { score: 40, key: 'weak', price: p + above, label: 'R' },
+  });
+  meter.render(snap, lv(100, 300)); // nearer the support: three quarters of the way to S
+  assert.equal(g.dataset.level, 'on');
+  assert.ok(Math.abs(angle() - 45) < 0.06, `${angle()}`);
+  assert.equal(tip.textContent, 'price $100 above the support, $300 below the resistance: nearer the support');
+  assert.match(g.getAttribute('aria-label'), /, price \$100 above the support, \$300 below the resistance: nearer the support/);
+  meter.render(snap, lv(300, 100)); // nearer the resistance: toward R
+  assert.ok(Math.abs(angle() + 45) < 0.06);
+  assert.match(tip.textContent, /nearer the resistance$/);
+  meter.render(snap, lv(200, 200)); // halfway: the middle of the arc
+  assert.equal(angle(), 0);
+  assert.match(tip.textContent, /halfway$/);
+  meter.render(snap, lv(0, 250)); // at the support: the S end
+  assert.equal(angle(), 90);
+  meter.render(snap, lv(250, 0.01)); // at the resistance: the R end
+  assert.ok(angle() < -89.9);
+  // the nearer, the further toward that end: the angle follows (dR − dS) / (dR + dS)
+  for (const [below, above] of [[10, 990], [50, 150], [123, 456], [800, 200]]) {
+    meter.render(snap, lv(below, above));
+    assert.ok(Math.abs(angle() - ((above - below) / (above + below)) * 90) < 0.06, `${below}/${above}`);
+    assert.ok(Math.abs(srPosition(lv(below, above), p).net - ((above - below) / (above + below)) * 100) < 1e-9);
+  }
+  // no level on one side: no triangle
+  for (const one of [lv(100, null), lv(null, 100), null]) {
+    meter.render(snap, one);
+    assert.equal(g.dataset.level, 'na');
+    assert.doesNotMatch(g.getAttribute('aria-label'), /above the support/);
+  }
+  for (const t of texts(full)) assert.doesNotMatch(t, BAD, t);
+});
+
+test('the level triangle and the R / S badges are shown only: needle, score and model are the same', () => {
+  const snap = run(wave, 0.06);
+  const plain = new MasterMeter(new Node('section'));
+  const levels = new MasterMeter(new Node('section'));
+  plain.render(snap);
+  const p = snap.current;
+  levels.render(snap, { support: { score: 90, key: 'vstrong', price: p - 5, label: 'a' }, resistance: { score: 35, key: 'weak', price: p + 900, label: 'b' } });
+  assert.deepEqual(levels.model, plain.model);
+  const needle = (m) => m.full.needle.style.props['--angle'];
+  assert.equal(needle(levels), needle(plain));
+  assert.equal(levels.full.score.textContent, plain.full.score.textContent);
+  assert.equal(levels.full.ghost.style.props['--angle'], plain.full.ghost.style.props['--angle']);
+});
+
+/** Corners of a path "Mx yLx yhdxz" (the triangles' markup). */
+const triangleOf = (d) => {
+  const [, x1, y1, x2, y2, dx] = d.match(/^M([\d.]+) ([\d.]+)L([\d.]+) ([\d.]+)h([\d.]+)z$/).map(Number);
+  return [[x1, y1], [x2, y2], [x2 + dx, y2]];
+};
+/** The outline of a stroked convex polygon: each corner moved out along its bisector by the (mitre) join. */
+const outline = (pts, half) => pts.map((p, i) => {
+  const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length];
+  const u = (q) => { const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy); return [dx / l, dy / l]; };
+  const [ux, uy] = u(a), [vx, vy] = u(b);
+  const theta = Math.acos(ux * vx + uy * vy); // interior angle
+  const bx = -(ux + vx), by = -(uy + vy), bl = Math.hypot(bx, by);
+  const m = half / Math.sin(theta / 2);
+  return [p[0] + (bx / bl) * m, p[1] + (by / bl) * m];
+});
+const turn = (pts, deg) => pts.map(([x, y]) => {
+  const a = (deg * Math.PI) / 180, dx = x - 100, dy = y - 100;
+  return [100 + dx * Math.cos(a) - dy * Math.sin(a), 100 + dx * Math.sin(a) + dy * Math.cos(a)];
+});
+/** Do two convex polygons overlap (separating axis test)? */
+const overlaps = (A, B) => {
+  for (const P of [A, B]) {
+    for (let i = 0; i < P.length; i++) {
+      const [x1, y1] = P[i], [x2, y2] = P[(i + 1) % P.length];
+      const nx = y2 - y1, ny = x1 - x2;
+      const span = (Q) => Q.map(([x, y]) => x * nx + y * ny);
+      const a = span(A), b = span(B);
+      if (Math.max(...a) <= Math.min(...b) || Math.max(...b) <= Math.min(...a)) return false;
+    }
+  }
+  return true;
+};
+const box = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+
+test('the R / S badges sit closer to the arc, clear of both triangles at every angle, the ticks and the texts', async () => {
+  const fs = await import('node:fs');
+  const { GHOST, LEVEL_TRI, SR_BADGE } = await import('../src/ui/masterMeter.js');
+  const css = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  // the outlines as styles.css draws them: the white triangle mitred (1.2), the level triangle's halo (2.4)
+  assert.match(css, /\.mm-ghost \{[^}]*stroke-width: 1\.2;/);
+  assert.match(css, /\.mm-lv-tri \{[^}]*stroke-width: 2\.4;[^}]*stroke-linejoin: round;[^}]*paint-order: stroke;/);
+  const white = outline(triangleOf(GHOST), 0.6), level = outline(triangleOf(LEVEL_TRI), 1.2);
   const full = new Node('section');
   new MasterMeter(full);
   const html = full.all().find((n) => n.className === 'mm-gauge').html;
@@ -202,17 +310,39 @@ test('the level badges sit below the arc, the ticks and the small triangle, insi
   const top = 16, bottom = top + vh;
   const rects = [...html.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((m) => m.slice(1).map(Number));
   assert.equal(rects.length, 2);
-  // the small triangle at either end of the arc: its lowest point, turned ±90° about the hub
-  const tri = [[100, 31], [94, 13], [106, 13]];
-  const lowest = Math.max(...[90, -90].flatMap((deg) => tri.map(([x, y]) => {
-    const a = (deg * Math.PI) / 180;
-    return 100 + (x - 100) * Math.sin(a) + (y - 100) * Math.cos(a);
-  })));
+  // closer to the arc ends (y 100) than before (top 107)
+  assert.ok(SR_BADGE.y < 107 && rects.every(([, y]) => y === SR_BADGE.y));
+  // the S / R letters: a box of about 5 × 5 around their centre (7 px bold capitals)
+  const labels = [...html.matchAll(/<text class="mm-sr-k" x="([\d.]+)" y="([\d.]+)">/g)].map(([, x, y]) => box(+x - 2.5, +y - 2.5, 5, 5));
+  const ticks = [...html.matchAll(/<line class="mm-tick( major)?" x1="([\d.-]+)" y1="([\d.-]+)" x2="([\d.-]+)" y2="([\d.-]+)"/g)].map(([, major, ...p]) => {
+    const [x1, y1, x2, y2] = p.map(Number), w = (major ? 2 : 1.2) / 2;
+    const l = Math.hypot(x2 - x1, y2 - y1), nx = (-(y2 - y1) / l) * w, ny = ((x2 - x1) / l) * w;
+    return [[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]];
+  });
+  assert.equal(ticks.length, 21);
+  const things = [...rects.map(([x, y, w, h]) => box(x, y, w, h)), ...labels];
   for (const [x, y, w, h] of rects) {
     assert.ok(x >= 0 && x + w <= vw && y >= top && y + h <= bottom, 'inside the viewBox');
-    assert.ok(y > 100, 'below the arc ends (y 100) and the ticks');
-    assert.ok(y > lowest, `below the small triangle (${lowest.toFixed(1)})`);
+    assert.ok(y > 100, 'below the arc ends (y 100): the zones are all above it');
   }
-  // one badge per side, clear of the hub score in the middle
-  assert.ok(rects[0][0] + rects[0][2] < 100 - 13 && rects[1][0] > 100 + 13);
+  for (const t of things) {
+    for (const tick of ticks) assert.ok(!overlaps(t, tick), 'clear of every tick');
+    for (let s = -100; s <= 100; s += 0.5) {
+      assert.ok(!overlaps(t, turn(white, s * 0.9)), `clear of the white triangle at ${s}`);
+      assert.ok(!overlaps(t, turn(level, s * 0.9)), `clear of the level triangle at ${s}`);
+    }
+  }
+  // the two triangles never cover each other: at the same angle they meet tip to tip, neither's
+  // fill reaching the other's outline (the level triangle's halo is round: 1.2 around its fill)
+  const whiteFill = triangleOf(GHOST), levelFill = triangleOf(LEVEL_TRI);
+  const levelHalo = levelFill.flatMap(([x, y]) => Array.from({ length: 32 }, (_, k) => {
+    const a = (k * Math.PI) / 16, r = 1.2 / Math.cos(Math.PI / 32);
+    return [x + r * Math.cos(a), y + r * Math.sin(a)];
+  }));
+  for (let s = -100; s <= 100; s += 5) {
+    assert.ok(!overlaps(turn(white, s * 0.9), turn(levelFill, s * 0.9)), `${s}`);
+    assert.ok(turn(levelHalo, s * 0.9).every((q) => !overlaps([q, [q[0] + 1e-6, q[1]], [q[0], q[1] + 1e-6]], turn(whiteFill, s * 0.9))), `${s}`);
+  }
+  // one badge per side, clear of the hub, its score and the speed arrow right of it (x 116…136, y 100…108)
+  assert.ok(rects[0][0] + rects[0][2] < 100 - 14 && rects[1][0] > 136);
 });

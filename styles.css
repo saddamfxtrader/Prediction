@@ -367,6 +367,13 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-ghost { fill: #fff; stroke: #0e121a; stroke-width: 1.2; transform-box: view-box; transform-origin: 100px 100px;
   transform: rotate(var(--angle, 0deg)); transition: transform .5s ease; }
 [data-pointer="na"] .mm-ghost { visibility: hidden; }
+/* the level triangle inside the arc, pointing out at it: where the price sits between the nearest
+   resistance (R, left) and support (S, right); cyan, never white, so it is not read as the fast
+   sections; a dark halo (stroke under the fill) hides the ticks it lies on; round joins keep its
+   tip short of the white triangle's (srPosition, shown only) */
+.mm-lv-tri { fill: #22d3ee; stroke: #0e121a; stroke-width: 2.4; stroke-linejoin: round; paint-order: stroke; transform-box: view-box; transform-origin: 100px 100px;
+  transform: rotate(var(--angle, 0deg)); transition: transform .5s ease; }
+[data-level="na"] .mm-lv { visibility: hidden; }
 .mm-agree { display: block; min-height: 1.2em; margin-top: 2px; color: var(--muted); text-align: center; font-size: clamp(9px, 3.4cqi, 12px); font-weight: 700;
   line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* caution word after the agreement (TURN? / VOL↑ / EARLY): dark on yellow, as in the phone's floating window */
@@ -414,7 +421,7 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-gauge .mm-vel { font-size: 6.5px; text-anchor: start; fill: var(--muted); }
 .mm-gauge[data-vel="bull"] .mm-vel { fill: var(--bull); }
 .mm-gauge[data-vel="bear"] .mm-vel { fill: var(--bear); }
-/* nearest support (S, under the red end) and resistance (R, under the green end) of the Levels list:
+/* nearest resistance (R, under the red end) and support (S, under the green end) of the Levels list:
    the score in its strength colours, as the Levels list's .lv-score badges; "—" outlined = none */
 .mm-gauge .mm-sr-k { font-size: 7px; font-weight: 900; fill: var(--muted); }
 .mm-gauge .mm-sr-v { font-size: 7px; font-weight: 900; fill: var(--muted); }

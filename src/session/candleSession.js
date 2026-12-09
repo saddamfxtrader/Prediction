@@ -62,7 +62,12 @@ export class CandleSession {
     });
     this.near = (price) => this.#near(price);
     this.liquidity = new LiquidityAnalyzer(tol.touchTol); // order book: always 60 s (see README)
-    this.structure = new StructureAnalyzer(openTime, open, tol, { hold: w.mid, external: ctx.external ?? null });
+    // SMC micro structure (shown only): the scale of the micro candles (tf.calibration blocks)
+    const micro = tolerances(open, ctx.microAtr, { sec: tf.calibration.blockSec });
+    this.structure = new StructureAnalyzer(openTime, open, tol, {
+      hold: w.mid, external: ctx.external ?? null,
+      micro: { rejectDist: micro.rejectDist, crossTol: micro.crossTol, hold: w.short, blockMs: tf.calibration.blockMs },
+    });
     this.vwap = new VwapAnalyzer(open, tol, w.long);
     this.regime = new RegimeTracker();
   }
