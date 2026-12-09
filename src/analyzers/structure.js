@@ -1,23 +1,29 @@
 import { safeDiv } from '../core/utils.js';
 
 /*
- * Two levels of market structure in the Smart Money Concepts (SMC) sense, shown in the phone's
- * floating window (rows E and I). SHOWN ONLY: neither changes a card, the section bias or the
- * Master Meter (those keep the counts of StructureAnalyzer below: bosUp, chochUp …).
+ * Two levels of MICRO market structure in the Smart Money Concepts (SMC) sense, shown in the
+ * phone's floating window (rows E and I). Both are read from very small swings: the swings of
+ * the timeframe's micro candles (its calibration interval: H8 30m, H4 15m, H1 5m, M15 1m, the
+ * usual lower timeframe of each), not of its own candles. SHOWN ONLY: neither changes a card,
+ * the section bias or the Master Meter (those keep the counts of StructureAnalyzer below:
+ * bosUp, chochUp …, from its own, larger zig-zag).
  *
- *  Internal structure  the small, short-term swings INSIDE the running candle: the zig-zag of
- *                      StructureAnalyzer (a leg ends after a counter-move of `rejectDist`, 20%
- *                      ATR). Its breaks are the held BOS of that zig-zag (a 1-second close
- *                      beyond the last internal swing high / low by `crossTol`, held for `hold`
- *                      seconds). It starts again at every candle.
- *  External structure  the major swings of the timeframe's own chart: fractal swing highs /
- *                      lows of its FINISHED candles (a high above the EXTERNAL_PIVOT candles on
- *                      each side, a low below them: the "Swing High H1" levels of the Levels
- *                      list). A candle CLOSE beyond the latest swing high / low breaks it. Inside
- *                      the running candle a 1-second close beyond it (by `crossTol`) that holds
- *                      for `hold` seconds counts too, so a break shows while it happens; going
- *                      back inside first is a sweep and the swing stays. At the next candle the
- *                      state is rebuilt from the finished candles' closes, which settle it.
+ *  Internal (micro)    the tiny swings INSIDE the running candle: a zig-zag of its own
+ *                      (MicroSwings) whose legs end after a counter-move of `micro.rejectDist`
+ *                      (20% of the micro candles' ATR, about a quarter of the meter's zig-zag).
+ *                      Its breaks are held breaks: a 1-second close beyond the last micro swing
+ *                      high / low by `micro.crossTol`, held for `micro.hold` seconds (the
+ *                      timeframe's short window); back inside first = no break. It starts again
+ *                      at every candle.
+ *  External (micro)    the swings of the micro candles: fractal swing highs / lows of FINISHED
+ *                      micro candles (a high above the EXTERNAL_PIVOT candles on each side, a
+ *                      low below them). A micro candle CLOSE beyond the latest swing high / low
+ *                      breaks it (a wick beyond that closes back inside is a sweep: the swing
+ *                      stays). The day before the candle comes from the context (externalStructure
+ *                      of its micro candles); inside the running candle the micro candles are
+ *                      built from the 1-second bars, so a new swing or break shows at the close
+ *                      of the micro candle that makes it. At the next candle the state is rebuilt
+ *                      from the exchange's micro candles, which are the same candles.
  *
  * Every break is labelled as SMC does: a break AGAINST the trend of the previous break is a
  * CHoCH (Change of Character: the trend turns), a break WITH it, or the very first one, is a
@@ -35,37 +41,93 @@ export function structureBreak(state, dir) {
   return state;
 }
 
+const finiteBar = (b) => Number.isFinite(b?.h) && Number.isFinite(b?.l) && Number.isFinite(b?.c);
+
 /**
- * External structure of finished candles ({ t, h, l, c }, oldest first): the latest swing high
- * and low ({ price, t, broken }) and the SMC labels of the breaks so far ({ trend, bos, choch }:
- * +1 / −1, 0 = none yet). A swing at candle j is known once `strength` candles closed after it;
- * a later close beyond it breaks it (once).
+ * Adds one FINISHED candle ({ t, h, l, c }) to an external structure state (in place): the
+ * candle `strength` back becomes a swing high / low when it is a fractal, then this candle's
+ * close may break the latest swing (once). `st.recent` keeps the last 2·strength + 1 candles,
+ * so the state can go on with the next candle (live, inside the running candle).
+ */
+export function addExternalCandle(st, bar, strength = EXTERNAL_PIVOT) {
+  if (!finiteBar(bar)) return st;
+  const k = Math.max(1, Math.round(strength));
+  const r = st.recent;
+  r.push({ t: bar.t, h: bar.h, l: bar.l, c: bar.c });
+  if (r.length > 2 * k + 1) r.shift();
+  if (r.length === 2 * k + 1) {
+    const b = r[k];
+    let high = true, low = true;
+    for (let d = 1; d <= k; d++) {
+      if (!(b.h > r[k - d].h && b.h >= r[k + d].h)) high = false;
+      if (!(b.l < r[k - d].l && b.l <= r[k + d].l)) low = false;
+    }
+    if (high) st.high = { price: b.h, t: b.t, broken: false };
+    if (low) st.low = { price: b.l, t: b.t, broken: false };
+  }
+  const close = bar.c;
+  if (st.high && !st.high.broken && close > st.high.price) { st.high.broken = true; structureBreak(st, 1); }
+  if (st.low && !st.low.broken && close < st.low.price) { st.low.broken = true; structureBreak(st, -1); }
+  return st;
+}
+
+/**
+ * External structure of finished candles ({ t, h, l, c }, oldest first; the micro candles in
+ * the candle context): the latest swing high and low ({ price, t, broken }), the SMC labels of
+ * the breaks so far ({ trend, bos, choch }: +1 / −1, 0 = none yet) and the last candles
+ * (`recent`, to go on live). A swing at candle j is known once `strength` candles closed after
+ * it; a later close beyond it breaks it (once).
  */
 export function externalStructure(candles, { strength = EXTERNAL_PIVOT } = {}) {
-  const c = (candles ?? []).filter((b) => Number.isFinite(b?.h) && Number.isFinite(b?.l) && Number.isFinite(b?.c));
-  const st = { high: null, low: null, trend: 0, bos: 0, choch: 0 };
-  const k = Math.max(1, Math.round(strength));
-  for (let i = 0; i < c.length; i++) {
-    const j = i - k;
-    if (j >= k) {
-      const b = c[j];
-      let high = true, low = true;
-      for (let d = 1; d <= k; d++) {
-        if (!(b.h > c[j - d].h && b.h >= c[j + d].h)) high = false;
-        if (!(b.l < c[j - d].l && b.l <= c[j + d].l)) low = false;
-      }
-      if (high) st.high = { price: b.h, t: b.t, broken: false };
-      if (low) st.low = { price: b.l, t: b.t, broken: false };
-    }
-    const close = c[i].c;
-    if (st.high && !st.high.broken && close > st.high.price) { st.high.broken = true; structureBreak(st, 1); }
-    if (st.low && !st.low.broken && close < st.low.price) { st.low.broken = true; structureBreak(st, -1); }
-  }
+  const st = { high: null, low: null, trend: 0, bos: 0, choch: 0, recent: [] };
+  for (const b of candles ?? []) addExternalCandle(st, b, strength);
   return st;
 }
 
 /** A copy the running candle may change (the context is shared by every rebuild of the candle). */
-const copyExternal = (x) => (x ? { ...x, high: x.high && { ...x.high }, low: x.low && { ...x.low } } : null);
+const copyExternal = (x) => (x ? {
+  ...x, high: x.high && { ...x.high }, low: x.low && { ...x.low }, recent: (x.recent ?? []).map((b) => ({ ...b })),
+} : null);
+
+/**
+ * The internal micro structure: a zig-zag on 1-second closes of its own (legs end after a
+ * counter-move of `rejectDist`), and its held breaks labelled as SMC does (structureBreak).
+ * Kept apart from StructureAnalyzer's zig-zag, whose swings and counts feed the meter.
+ */
+export class MicroSwings {
+  constructor(open, { rejectDist, crossTol }, holdMs) {
+    this.rev = rejectDist; this.tol = crossTol; this.holdMs = holdMs;
+    this.leg = { dir: 0, start: open, extreme: open };
+    this.high = null; this.low = null; this.highBroken = true; this.lowBroken = true;
+    this.up = null; this.down = null; // { level, t }: a break waiting to hold
+    this.st = { trend: 0, bos: 0, choch: 0 };
+  }
+
+  update(p, t) {
+    if (!this.highBroken && p > this.high + this.tol) { this.highBroken = true; this.up = { level: this.high, t }; }
+    if (!this.lowBroken && p < this.low - this.tol) { this.lowBroken = true; this.down = { level: this.low, t }; }
+    if (this.up) {
+      if (p < this.up.level) this.up = null;
+      else if (t - this.up.t >= this.holdMs) { structureBreak(this.st, 1); this.up = null; }
+    }
+    if (this.down) {
+      if (p > this.down.level) this.down = null;
+      else if (t - this.down.t >= this.holdMs) { structureBreak(this.st, -1); this.down = null; }
+    }
+    const L = this.leg;
+    if (L.dir === 0) {
+      if (Math.abs(p - L.start) >= this.rev) Object.assign(L, { dir: Math.sign(p - L.start), extreme: p });
+    } else if ((p - L.extreme) * L.dir > 0) {
+      L.extreme = p;
+    } else if ((L.extreme - p) * L.dir >= this.rev) {
+      if (L.dir > 0) { this.high = L.extreme; this.highBroken = false; } else { this.low = L.extreme; this.lowBroken = false; }
+      this.leg = { dir: -L.dir, start: L.extreme, extreme: p };
+    }
+  }
+
+  /** { trend, bos, choch }: +1 / −1, 0 = none yet. */
+  state() { return { ...this.st }; }
+}
 
 /**
  * Market structure of this candle on two scales, all O(1) per bar:
@@ -82,13 +144,15 @@ const copyExternal = (x) => (x ? { ...x, high: x.high && { ...x.high }, low: x.l
  *            selling is tiring (bullish); a higher swing high with a lower CVD = bearish.
  *  minutes : completed 1-minute blocks of this candle (open of the first bar, close of
  *            the last), compared with the previous completed minute.
- *  SMC     : the same breaks labelled BOS or CHoCH as SMC does (internal structure), and the
- *            external structure of the finished candles carried on live (see the top of the
- *            file). Shown only.
- * options.external: externalStructure() of this timeframe's finished candles (context), or null.
+ *  SMC     : the micro structure (see the top of the file), internal and external, labelled
+ *            BOS or CHoCH as SMC does. Shown only.
+ * options.external: externalStructure() of this timeframe's finished micro candles (context), or null.
+ * options.micro: the micro scale { rejectDist, crossTol, hold (seconds), blockMs (micro candle
+ *   length) }; without it the internal micro zig-zag uses this analyzer's own scale and the
+ *   external structure is not carried on inside the candle.
  */
 export class StructureAnalyzer {
-  constructor(openTime, open, { rejectDist, touchTol, crossTol }, { hold = 60, external = null } = {}) {
+  constructor(openTime, open, { rejectDist, touchTol, crossTol }, { hold = 60, external = null, micro = null } = {}) {
     this.openTime = openTime;
     this.rev = rejectDist; this.eq = touchTol; this.tol = crossTol;
     this.holdMs = hold * 1000;
@@ -103,9 +167,12 @@ export class StructureAnalyzer {
     this.failedBosUp = 0; this.failedBosDown = 0;
     this.pendingUp = null; this.pendingDown = null; // { level, t }: a break waiting to hold
     this.bullDiv = 0; this.bearDiv = 0;
-    this.int = { trend: 0, bos: 0, choch: 0 }; // SMC labels of the held breaks above (internal)
-    this.ext = copyExternal(external);           // external structure, carried on live
-    this.extUp = null; this.extDown = null;      // { level, t }: an external break waiting to hold
+    // SMC, shown only: the internal micro zig-zag and the external structure of the micro candles
+    const m = micro ?? {};
+    this.int = new MicroSwings(open, { rejectDist: m.rejectDist ?? rejectDist, crossTol: m.crossTol ?? crossTol }, (m.hold ?? hold) * 1000);
+    this.ext = copyExternal(external);           // external micro structure, carried on live
+    this.blockMs = m.blockMs > 0 ? m.blockMs : null;
+    this.block = null;                           // the running micro candle { t, h, l, c, last }
     this.upLegs = { n: 0, sec: 0 }; this.downLegs = { n: 0, sec: 0 };
     this.lastUpSize = null; this.lastDownSize = null;
     this.pull = { n: 0, sum: 0 }; this.bounce = { n: 0, sum: 0 };
@@ -129,7 +196,8 @@ export class StructureAnalyzer {
       this.pendingDown = { level: this.lastLow, t: bar.t };
     }
     this.#settle(p, bar.t);
-    this.#external(p, bar.t);
+    this.int.update(p, bar.t);
+    this.#external(bar);
     const L = this.leg;
     if (L.dir === 0) {
       if (Math.abs(p - L.start) >= this.rev) Object.assign(L, { dir: Math.sign(p - L.start), extreme: p, extremeT: bar.t, extremeCvd: this.cvd });
@@ -151,7 +219,6 @@ export class StructureAnalyzer {
         this.bosUp++;
         if (this.lastBos < 0) this.chochUp++;
         this.lastBos = 1;
-        structureBreak(this.int, 1);
         this.pendingUp = null;
       }
     }
@@ -162,31 +229,29 @@ export class StructureAnalyzer {
         this.bosDown++;
         if (this.lastBos > 0) this.chochDown++;
         this.lastBos = -1;
-        structureBreak(this.int, -1);
         this.pendingDown = null;
       }
     }
   }
 
   /**
-   * External swings inside the running candle: a 1-second close beyond the latest one (by
-   * `crossTol`) that holds for `hold` seconds breaks it; back inside first = a sweep, it stays.
+   * The micro candles of the running candle, built from its 1-second bars: one is finished at
+   * its last second, or when a bar of a later micro candle arrives (a second without trades),
+   * and is then added to the external micro structure (new swing, close beyond a swing).
    */
-  #external(p, t) {
-    const X = this.ext;
-    if (!X) return;
-    if (X.high && !X.high.broken && !this.extUp && p > X.high.price + this.tol) this.extUp = { level: X.high.price, t };
-    if (X.low && !X.low.broken && !this.extDown && p < X.low.price - this.tol) this.extDown = { level: X.low.price, t };
-    const up = this.extUp;
-    if (up) {
-      if (p < up.level) this.extUp = null;
-      else if (t - up.t >= this.holdMs) { X.high.broken = true; structureBreak(X, 1); this.extUp = null; }
-    }
-    const down = this.extDown;
-    if (down) {
-      if (p > down.level) this.extDown = null;
-      else if (t - down.t >= this.holdMs) { X.low.broken = true; structureBreak(X, -1); this.extDown = null; }
-    }
+  #external(bar) {
+    if (!this.ext || !this.blockMs) return;
+    const start = Math.floor(bar.t / this.blockMs) * this.blockMs;
+    if (this.block && this.block.t !== start) this.#closeBlock();
+    if (!this.block) this.block = { t: start, h: bar.h, l: bar.l, c: bar.c };
+    const b = this.block;
+    b.h = Math.max(b.h, bar.h); b.l = Math.min(b.l, bar.l); b.c = bar.c;
+    if (bar.t + 1000 >= start + this.blockMs) this.#closeBlock();
+  }
+
+  #closeBlock() {
+    addExternalCandle(this.ext, this.block);
+    this.block = null;
   }
 
   #pivot(L) {
@@ -272,9 +337,9 @@ export class StructureAnalyzer {
       // before the first pivot the leg would only repeat "Current vs Open"
       activeLeg: this.pivots ? price - this.leg.start : null,
       activeLegSec: this.pivots ? Math.max(0, (this.lastT - this.leg.startT) / 1000) : null,
-      // SMC (shown only): direction of the latest BOS and CHoCH, +1 / −1, 0 = none yet;
-      // external is null without finished candles in the context
-      internal: { trend: this.int.trend, bos: this.int.bos, choch: this.int.choch },
+      // SMC micro structure (shown only): direction of the latest BOS and CHoCH, +1 / −1,
+      // 0 = none yet; external is null without finished micro candles in the context
+      internal: this.int.state(),
       external: this.ext ? {
         trend: this.ext.trend, bos: this.ext.bos, choch: this.ext.choch,
         high: this.ext.high?.price ?? null, low: this.ext.low?.price ?? null,

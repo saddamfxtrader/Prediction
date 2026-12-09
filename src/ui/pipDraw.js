@@ -22,10 +22,13 @@
  *   │ ▪▪▪ ▪▪▪▪▪▪▪ (the ten sections: position | participation) │
  *   └─────────────────────────────────────────────────────────┘
  * Top right, where the time left used to be: the latest CHoCH (C / CH) and BOS (B / BOS) of the
- * external (E) and internal (I) market structure, ▲ green bullish, ▼ red bearish, – grey none
- * yet ("CH" / "BOS" where they fit, else "C" / "B"). Under the gauge's red end: the score of
- * the nearest support of the Levels list, under its green end: the nearest resistance, in the
- * Levels list's strength colours ("—" when there is none on that side).
+ * external (E) and internal (I) micro market structure, ▲ green bullish, ▼ red bearish, – grey
+ * none yet ("CH" / "BOS" where they fit, else "C" / "B"). Under the gauge's red end: the score
+ * of the nearest resistance of the Levels list, under its green end: the nearest support, in
+ * the Levels list's strength colours ("—" when there is none on that side), just under the arc
+ * ends (a badge steps down only while a triangle reaches into its corner). Inside the arc, the
+ * cyan level triangle: the price nearer the support (toward the green end) or the resistance
+ * (toward the red end).
  * Each value is drawn once: the speed arrow and the caution sit in the text column, where
  * there is room for them at every window shape, and the ten squares always stay.
  * In the last 10% of a candle its progress bar turns yellow and the Close Estimate is drawn
@@ -36,6 +39,7 @@
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', warn: '#f5b942', flat: '#f5b942', info: '#5b9dff', na: '#8a93a6',
   text: '#eef1f7', muted: '#aab2c3', bg: '#05070b', panel: '#0f141d', line: '#263042', ink: '#05070b',
+  level: '#22d3ee', // the level triangle (as .mm-lv-tri in styles.css): never white, not a zone colour
 };
 const toneColor = (tone) => COLORS[tone] ?? COLORS.text;
 
@@ -76,6 +80,12 @@ const DIM = 0.45;
 const ROUGH = 0.45;
 /** Opacity of a cell whose data is not live (offline, stale, syncing). */
 const FROZEN = 0.55;
+/**
+ * The R / S badges' top under the arc ends, in units below the gauge's centre line (the arc
+ * ends' level), and their least gap to a triangle reaching into that corner.
+ */
+export const SR_TOP = 0.03;
+export const SR_CLEAR = 0.005;
 
 /** Margin that keeps a rectangle clear of a rounded corner of radius r (plus 2 px). */
 export function cornerPad(radius) {
@@ -166,9 +176,48 @@ function roundRect(c, x, y, w, h, r) {
 /** Canvas angle of a score: −100 = left, 0 = top, +100 = right (upper half circle). */
 const angleOf = (score) => Math.PI + ((Math.max(-100, Math.min(100, score)) + 100) / 200) * Math.PI;
 
-/** The Master Meter gauge: red | yellow | green zones, needle = score, triangle = the fast sections' score. */
+/**
+ * Corners of the small white triangle at score `net`: outside the arc, pointing in, across the band.
+ * pad: how far its (mitred) outline reaches beyond them.
+ */
+function pointerTriangle(cx, cy, R, sw, u, net) {
+  const a = angleOf(net), out = R + sw / 2 + 0.03 * u, tip = R - sw / 2 - 0.012 * u, half = (0.055 * u) / out;
+  return {
+    pts: [[cx + out * Math.cos(a - half), cy + out * Math.sin(a - half)], [cx + out * Math.cos(a + half), cy + out * Math.sin(a + half)],
+      [cx + tip * Math.cos(a), cy + tip * Math.sin(a)]],
+    pad: Math.max(1, 0.012 * u) * 1.2,
+  };
+}
+
+/**
+ * Corners of the cyan level triangle at score `net`: inside the arc, pointing out at it, its
+ * tip just short of the white triangle's, so the two meet tip to tip and never cover each
+ * other. pad: its dark halo (round joins).
+ */
+function levelTriangle(cx, cy, R, sw, u, net) {
+  const a = angleOf(net), tip = R - sw / 2 - 0.04 * u, base = tip - 0.075 * u, half = (0.042 * u) / base;
+  return {
+    pts: [[cx + tip * Math.cos(a), cy + tip * Math.sin(a)], [cx + base * Math.cos(a - half), cy + base * Math.sin(a - half)],
+      [cx + base * Math.cos(a + half), cy + base * Math.sin(a + half)]],
+    pad: Math.max(1, 0.012 * u),
+  };
+}
+
+function polygon(c, pts) {
+  c.beginPath();
+  c.moveTo(pts[0][0], pts[0][1]);
+  for (const [x, y] of pts.slice(1)) c.lineTo(x, y);
+  c.closePath();
+}
+
+/**
+ * The Master Meter gauge: red | yellow | green zones, needle = score, white triangle = the fast
+ * sections' score, cyan triangle = the price between the nearest resistance and support.
+ * Returns the two triangles as drawn ({ pts, pad }), so the level badges can keep clear of them.
+ */
 function gauge(c, f, cx, cy, R, sw, u) {
   const T = f.threshold;
+  const drawn = [];
   c.lineWidth = sw;
   c.lineCap = 'butt';
   for (const [a, b, tone] of [[-100, -T, 'bear'], [-T, T, 'warn'], [T, 100, 'bull']]) {
@@ -177,19 +226,30 @@ function gauge(c, f, cx, cy, R, sw, u) {
     c.arc(cx, cy, R, angleOf(a), angleOf(b));
     c.stroke();
   }
+  // the level triangle inside the arc, pointing out: +100 at the support (green end), −100 at the
+  // resistance (red end), the middle halfway; a dark halo under its fill (round joins)
+  if (f.level && Number.isFinite(f.level.net)) {
+    const t = levelTriangle(cx, cy, R, sw, u, f.level.net);
+    c.lineJoin = 'round';
+    c.strokeStyle = COLORS.panel;
+    c.lineWidth = 2 * t.pad;
+    polygon(c, t.pts);
+    c.stroke();
+    c.fillStyle = COLORS.level;
+    c.fill();
+    c.lineJoin = 'miter';
+    drawn.push(t);
+  }
   // the small triangle on the arc, pointing in: the fast sections' score (where the needle may head)
   if (f.pointer) {
-    const a = angleOf(f.pointer.net), out = R + sw / 2 + 0.03 * u, tip = R - sw / 2 - 0.012 * u, half = (0.055 * u) / out;
+    const t = pointerTriangle(cx, cy, R, sw, u, f.pointer.net);
     c.fillStyle = COLORS.text; // always white: it stands out on every zone, the zone tells the side
     c.strokeStyle = COLORS.panel;
     c.lineWidth = Math.max(1, 0.012 * u);
-    c.beginPath();
-    c.moveTo(cx + out * Math.cos(a - half), cy + out * Math.sin(a - half));
-    c.lineTo(cx + out * Math.cos(a + half), cy + out * Math.sin(a + half));
-    c.lineTo(cx + tip * Math.cos(a), cy + tip * Math.sin(a));
-    c.closePath();
+    polygon(c, t.pts);
     c.fill();
     c.stroke();
+    drawn.push(t);
   }
   // needle (always solid; hidden without a score)
   if (f.net != null) {
@@ -209,6 +269,27 @@ function gauge(c, f, cx, cy, R, sw, u) {
   c.arc(cx, cy, 0.045 * u, 0, Math.PI * 2);
   c.fill();
   c.stroke();
+  return drawn;
+}
+
+/**
+ * The lowest point (largest y) that any of the shapes ({ pts, pad }: convex polygons and how far
+ * their outline reaches) has between x0 and x1; -Infinity when none is there.
+ */
+export function lowestIn(shapes, x0, x1) {
+  let low = -Infinity;
+  for (const { pts, pad } of shapes) {
+    const a = x0 - pad, b = x1 + pad;
+    const ys = pts.filter(([x]) => x >= a && x <= b).map(([, y]) => y);
+    pts.forEach(([px, py], i) => {
+      const [qx, qy] = pts[(i + 1) % pts.length];
+      for (const x of [a, b]) {
+        if ((x - px) * (x - qx) <= 0 && px !== qx) ys.push(py + ((x - px) / (qx - px)) * (qy - py));
+      }
+    });
+    if (ys.length) low = Math.max(low, Math.max(...ys) + pad);
+  }
+  return low;
 }
 
 /**
@@ -329,12 +410,13 @@ function smcBlock(c, f, right, y1, y2, size, maxW) {
 }
 
 /**
- * The score of the nearest support or resistance (pipModel srOf) as a small badge in the
+ * The score of the nearest resistance or support (pipModel srOf) as a small badge in the
  * Levels list's strength colours ("—" outlined when there is none on that side), its top at
  * `top`, centred on ax where it fits between lo and hi (shrunk when the room is smaller: a
- * wide score such as -100 leaves less room beside it).
+ * wide score such as -100 leaves less room beside it). Where a triangle (`shapes`, as drawn)
+ * reaches lower than `top` over the badge's width, the badge sits `clear` under it instead.
  */
-function srBadge(c, z, ax, top, size, lo, hi) {
+function srBadge(c, z, ax, top, size, lo, hi, shapes = [], clear = 0) {
   const str = z ? String(z.score) : '—';
   const pal = LEVEL_COLORS[z ? z.key ?? 'none' : 'none'] ?? LEVEL_COLORS.none;
   const room = hi - lo, pad = 0.25;
@@ -345,8 +427,10 @@ function srBadge(c, z, ax, top, size, lo, hi) {
     s = Math.floor(((size * room) / (tw + 2 * pad * size)) * 10) / 10;
     tw = measure(c, str, s, 900);
   }
-  const bw = tw + 2 * pad * s, bh = 1.2 * s, y = top + bh / 2;
+  const bw = tw + 2 * pad * s, bh = 1.2 * s;
   const left = Math.max(lo, Math.min(ax - bw / 2, hi - bw));
+  top = Math.max(top, lowestIn(shapes, left, left + bw) + clear);
+  const y = top + bh / 2;
   roundRect(c, left, top, bw, bh, 0.25 * s);
   if (pal.fill) {
     c.fillStyle = pal.fill;
@@ -411,15 +495,16 @@ function cell(c, f, r, u) {
   text(c, f.label, gx, top, (wide ? 0.2 : 0.19) * u, { weight: 900, color: COLORS.info, maxW: gW });
   const cx = gx + gW / 2;
   const gy = y0 + 0.59 * v, R = 0.27 * u;
-  gauge(c, f, cx, gy, R, 0.075 * u, u);
+  const shapes = gauge(c, f, cx, gy, R, 0.075 * u, u);
   const scoreW = text(c, f.score, cx, y0 + (wide ? 0.745 : 0.74) * v, (wide ? 0.2 : 0.17) * u,
     { weight: 900, color: toneColor(f.scoreTone ?? f.tone), align: 'center', maxW: gW });
-  // nearest support under the red end, nearest resistance under the green end: below the
-  // reach of the small triangle at ±100, beside the score, inside the cell's edge and the text column
+  // nearest resistance under the red end, nearest support under the green end: just under the
+  // arc ends (0.03 u; 0.065 u before), lower only while a triangle reaches into that corner (the
+  // white one beyond about ±93), beside the score, inside the cell's edge and the text column
   if (f.sr) {
-    const bs = 0.11 * u, top = gy + 0.065 * u, clear = 0.02 * u;
-    srBadge(c, f.sr.support, cx - R, top, bs, x + clear, cx - scoreW / 2 - clear);
-    srBadge(c, f.sr.resistance, cx + R, top, bs, cx + scoreW / 2 + clear, tx - clear);
+    const bs = 0.11 * u, top = gy + SR_TOP * u, clear = 0.02 * u;
+    srBadge(c, f.sr.resistance, cx - R, top, bs, x + clear, cx - scoreW / 2 - clear, shapes, SR_CLEAR * u);
+    srBadge(c, f.sr.support, cx + R, top, bs, cx + scoreW / 2 + clear, tx - clear, shapes, SR_CLEAR * u);
   }
   if (f.dots.length) dots(c, f, cx, y0 + (wide ? 0.915 : 0.9) * v, gW * 0.92, u);
   const barEnd = py + ph + 0.015 * u; // the structure block starts under the progress bar

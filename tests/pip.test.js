@@ -53,8 +53,8 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { pipModel, frameOf, alignmentOf, alignBanner, AlignAlert, CONFIRM_MS, AlignAge, FlagHold, ageText, dollars, flagOf, agreeOf, zoneOf, VEL_STRONG, LATE, CLOSE_MARGIN, closeMargin, smcOf, srOf } = await import('../src/ui/pipModel.js');
-const { drawPip, pipLayout, cornerPad, CORNER_CSS, LEVEL_COLORS } = await import('../src/ui/pipDraw.js');
+const { pipModel, frameOf, alignmentOf, alignBanner, AlignAlert, CONFIRM_MS, AlignAge, FlagHold, ageText, dollars, flagOf, agreeOf, zoneOf, VEL_STRONG, LATE, CLOSE_MARGIN, closeMargin, smcOf, srOf, srPosition } = await import('../src/ui/pipModel.js');
+const { drawPip, pipLayout, cornerPad, CORNER_CSS, LEVEL_COLORS, COLORS, SR_TOP, lowestIn } = await import('../src/ui/pipDraw.js');
 const { Chime, SOUNDS } = await import('../src/ui/chime.js');
 const { VideoPip, pictureSize, windowCssWidth } = await import('../src/ui/videoPip.js');
 const { Dashboard } = await import('../src/ui/dashboard.js');
@@ -1055,7 +1055,7 @@ test('last 10% of the candle: the progress bar turns yellow (no countdown is dra
 });
 
 // ---------- market structure (E / I) and the nearest support / resistance ----------
-test('structure block where the time left was, nearest support / resistance under the gauge ends', () => {
+test('structure block where the time left was, nearest resistance / support under the gauge ends', () => {
   const infos = TIMEFRAME_ORDER.map((id, i) => infoOf(i % 2 ? down : up, id, {
     smc: { external: { bos: 1, choch: -1 }, internal: { bos: -1, choch: 0 } },
   }));
@@ -1085,10 +1085,10 @@ test('structure block where the time left was, nearest support / resistance unde
     assert.match(ich.str, /^CH?–$/); assert.equal(ich.color, '#8a93a6');
     assert.match(ibos.str, /^B(OS)?▼$/); assert.equal(ibos.color, '#ff5367');
     assert.ok(Math.abs(ech.x0 - ich.x0) < 1e-6 && Math.abs(ebos.x0 - ibos.x0) < 1e-6, 'columns line up');
-    // the nearest support (72, Strong) left of the score, the resistance (41, Weak) right of it, under the arc
+    // the nearest resistance (41, Weak) left of the score (red end), the support (72, Strong) right of it (green end), under the arc
     const score = mine.find((t) => t.str === model.frames[0].score);
     const s = mine.find((t) => t.str === '72'), r = mine.find((t) => t.str === '41');
-    assert.ok(s.x1 < score.x0 && r.x0 > score.x1, 'beside the score, never on it');
+    assert.ok(r.x1 < score.x0 && s.x0 > score.x1, 'beside the score, never on it: R left, S right');
     assert.ok(s.y0 > mine.find((t) => t.str === 'H8').y1 && s.y0 < score.y1, 'under the gauge, level with the score');
     assert.equal(s.color, LEVEL_COLORS.strong.ink);
     assert.equal(r.color, LEVEL_COLORS.weak.ink);
@@ -1121,4 +1121,147 @@ test('structure block and level badges never overlap or leave the window, whatev
   const none = checkDrawing(models[1], 16 / 9, 80, 'none');
   assert.equal(none.texts.filter((t) => t.str === '—').length, 8); // support and resistance of four cells
   assert.ok(none.texts.filter((t) => /[▲▼]/.test(t.str) && /^(CH?|B(OS)?)/.test(t.str)).length === 0);
+});
+
+// ---------- the level triangle and the R / S badges closer to the arc ----------
+test('level triangle model: where the price sits between the nearest resistance and support', () => {
+  const lv = (s, r) => ({ support: s == null ? null : { score: 50, key: 'medium', price: s }, resistance: r == null ? null : { score: 50, key: 'medium', price: r } });
+  assert.deepEqual(srPosition(lv(99_800, 100_200), 100_000), { net: 0, toSupport: 200, toResistance: 200 }); // halfway: the middle
+  assert.equal(srPosition(lv(99_900, 100_300), 100_000).net, 50);   // nearer the support: toward S
+  assert.equal(srPosition(lv(99_700, 100_100), 100_000).net, -50);  // nearer the resistance: toward R
+  assert.equal(srPosition(lv(100_000, 100_300), 100_000).net, 100); // at the support: the S end
+  assert.ok(srPosition(lv(99_000, 100_000.5), 100_000).net < -99.8); // at the resistance: the R end
+  // the nearer the level, the nearer the end
+  const nets = [400, 300, 200, 100, 10].map((d) => srPosition(lv(100_000 - d, 100_500), 100_000).net);
+  assert.ok(nets.every((x, i) => !i || x > nets[i - 1]), nets.join());
+  // no level on a side, or no price: no triangle
+  assert.equal(srPosition(lv(99_900, null), 100_000), null);
+  assert.equal(srPosition(lv(null, 100_100), 100_000), null);
+  assert.equal(srPosition(lv(99_900, 100_100), null), null);
+  assert.equal(srPosition(null, 100_000), null);
+  // in the cell: from the same two levels as the badges and the snapshot's price
+  const p = up.current;
+  const f = frameOf(infoOf(up, 'H1', { sr: { support: { score: 72, key: 'strong', price: p - 100 }, resistance: { score: 41, key: 'weak', price: p + 300 } } }));
+  assert.ok(Math.abs(f.level.net - 50) < 1e-9);
+  assert.equal(frameOf(infoOf(up, 'H1', { sr: { support: SR.support, resistance: null } })).level, null);
+  assert.equal(frameOf(emptyInfo('H1')).level, null);
+  // shown only: the model of the meter is the same with or without it
+  const a = frameOf(infoOf(up, 'H1', { sr: null })), b = frameOf(infoOf(up, 'H1'));
+  for (const k of ['net', 'score', 'bias', 'pointer', 'agree', 'flag', 'close', 'dots']) assert.deepEqual(b[k], a[k], k);
+});
+
+/** A recording context that also keeps each drawn path: its points, fill colours and strokes. */
+function pathRecorder() {
+  const c = recorder();
+  const paths = [];
+  let cur = null;
+  const begin = c.beginPath, move = c.moveTo, line = c.lineTo, arcTo = c.arcTo, fill = c.fill, stroke = c.stroke;
+  c.beginPath = () => { cur = { pts: [], fills: [], strokes: [] }; paths.push(cur); begin(); };
+  c.moveTo = (x, y) => { cur.pts.push([x, y]); move(x, y); };
+  c.lineTo = (x, y) => { cur.pts.push([x, y]); line(x, y); };
+  c.arcTo = (x1, y1, x2, y2, r) => { cur.pts.push([x1, y1]); cur.round = true; arcTo(x1, y1, x2, y2, r); };
+  c.fill = () => { cur.fills.push(c.fillStyle); fill(); };
+  c.stroke = () => { cur.strokes.push({ color: c.strokeStyle, width: c.lineWidth, join: c.lineJoin ?? 'miter' }); stroke(); };
+  c.paths = paths;
+  return c;
+}
+
+/** The R / S badges drawn: small rounded boxes around a badge's text, as { x0, x1, y0, y1 }. */
+function badgeBoxes(c, u, strs = ['100', '8', '72', '41', '—']) {
+  const box = (pts) => {
+    const xs = pts.map(([x]) => x), ys = pts.map(([, y]) => y);
+    return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  };
+  return c.paths.filter((p) => p.round && p.pts.length === 5).map((p) => box(p.pts))
+    .filter((b) => b.x1 - b.x0 < 0.3 * u && b.y1 - b.y0 < 0.2 * u)
+    .filter((b) => c.texts.some((t) => strs.includes(t.str) && (t.x0 + t.x1) / 2 > b.x0 && (t.x0 + t.x1) / 2 < b.x1 && (t.y0 + t.y1) / 2 > b.y0 && (t.y0 + t.y1) / 2 < b.y1));
+}
+
+test('cyan level triangle inside the arc: its angle, hidden without both levels, never white', () => {
+  assert.notEqual(COLORS.level, COLORS.text);
+  for (const net of [-100, -50, 0, 37, 100]) {
+    const m = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)));
+    for (const f of m.frames) f.level = { net, toSupport: 1, toResistance: 1 };
+    const { width, height } = pictureSize(16 / 9);
+    const c = pathRecorder();
+    drawPip(c, m, { width, height, radius: 80 });
+    const cyan = c.paths.filter((p) => p.fills.includes(COLORS.level));
+    assert.equal(cyan.length, 4, 'one per cell');
+    const zone = c.calls.find(([n, , , , a]) => n === 'arc' && Math.abs(a - Math.PI) < 1e-9); // the red zone of cell 1
+    const [, cx, cy, R] = zone;
+    const tri = cyan[0].pts;
+    // its tip points out at the arc, at the angle of `net` (−100 left … +100 right), inside the band
+    const a = Math.PI + ((net + 100) / 200) * Math.PI;
+    const tipR = Math.hypot(tri[0][0] - cx, tri[0][1] - cy);
+    assert.ok(Math.abs(Math.atan2(tri[0][1] - cy, tri[0][0] - cx) - Math.atan2(Math.sin(a), Math.cos(a))) < 1e-9, `${net}`);
+    assert.ok(tipR < R && tri.slice(1).every(([x, y]) => Math.hypot(x - cx, y - cy) < tipR), 'inside the arc, pointing out');
+    assert.deepEqual(cyan[0].strokes.map((s) => s.join), ['round'], 'a dark halo under the fill, round joins');
+  }
+  // no level on one side: no cyan triangle (the badge shows "—")
+  const none = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id, { sr: { support: SR.support, resistance: null } })));
+  const c = pathRecorder();
+  drawPip(c, none, { ...pictureSize(16 / 9), radius: 80 });
+  assert.equal(c.paths.filter((p) => p.fills.includes(COLORS.level)).length, 0);
+});
+
+test('R / S badges just under the arc ends, lower only where a triangle reaches, never on a triangle', () => {
+  const nets = [-100, -97, -94, -90, -60, 0, 60, 90, 94, 97, 100];
+  for (const aspect of [16 / 9, 1, 1 / 2.39]) {
+    for (const white of [...nets, null]) {
+      for (const level of [...nets, null]) {
+        const m = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id, { sr: { support: { score: 100, key: 'vstrong' }, resistance: { score: 8, key: 'vweak' } } })));
+        for (const f of m.frames) Object.assign(f, { pointer: white == null ? null : { net: white, tone: 'bull' }, level: level == null ? null : { net: level } });
+        const c = pathRecorder();
+        const L = drawPip(c, m, { ...pictureSize(aspect), radius: 80 });
+        const u = L.unit;
+        const zones = c.calls.filter(([n, , , , a]) => n === 'arc' && Math.abs(a - Math.PI) < 1e-9);
+        // triangles as drawn, each with how far its outline reaches (white: mitred, cyan: its halo)
+        const tris = c.paths.filter((p) => p.pts.length === 3 && p.strokes.length && (p.fills.includes(COLORS.text) || p.fills.includes(COLORS.level)))
+          .map((p) => ({ pts: p.pts, pad: p.fills.includes(COLORS.level) ? p.strokes[0].width / 2 : p.strokes[0].width * 1.2 }));
+        assert.equal(tris.length, 4 * ((white != null) + (level != null)));
+        const badges = badgeBoxes(c, u, ['100', '8']);
+        assert.equal(badges.length, 8, 'R and S in each cell');
+        zones.forEach(([, cx, gy]) => {
+          const mine = badges.filter((b) => b.x1 > cx - 0.45 * u && b.x0 < cx + 0.45 * u && b.y0 > gy - 0.1 * u && b.y0 < gy + 0.2 * u);
+          assert.equal(mine.length, 2);
+          const own = tris.filter((t) => t.pts.every(([x, y]) => Math.abs(x - cx) < 0.5 * u && Math.abs(y - gy) < 0.5 * u));
+          assert.equal(own.length, (white != null) + (level != null));
+          for (const b of mine) {
+            const label = `${aspect.toFixed(2)} white ${white} level ${level}`;
+            // never on a triangle: everything a triangle reaches over the badge's width is above it
+            assert.ok(lowestIn(own, b.x0, b.x1) <= b.y0 + 1e-6, `${label}: badge on a triangle`);
+            // closer to the arc than before (0.065 u), unless a triangle reaches into the corner
+            const pushed = lowestIn(own, b.x0, b.x1) > gy + SR_TOP * u - 0.01 * u;
+            if (!pushed) assert.ok(Math.abs(b.y0 - (gy + SR_TOP * u)) < 1e-6 && SR_TOP < 0.065, `${label}: just under the arc end`);
+            if (white == null || Math.abs(white) < 90) assert.ok(b.y0 < gy + 0.065 * u - 1e-6, `${label}: closer than before`);
+            assert.ok(b.y0 > gy, `${label}: below the arc end`);
+          }
+        });
+      }
+    }
+  }
+});
+
+test('the badges step down while the white triangle is near an end; the level triangle moves them a hair at most', () => {
+  const tops = (white, level) => {
+    const m = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)));
+    for (const f of m.frames) Object.assign(f, { pointer: white == null ? null : { net: white, tone: 'bear' }, level: level == null ? null : { net: level } });
+    const c = pathRecorder();
+    const L = drawPip(c, m, { ...pictureSize(16 / 9), radius: 80 });
+    u = L.unit;
+    const b = badgeBoxes(c, L.unit);
+    assert.equal(b.length, 8);
+    return b.map((x) => x.y0);
+  };
+  let u = 0;
+  const free = tops(null, null);
+  const near = (a, b, d) => a.every((y, i) => Math.abs(y - b[i]) <= d * u);
+  assert.deepEqual(tops(0, 0), free);
+  assert.deepEqual(tops(-80, 60), free);
+  for (const [w, l] of [[-80, 100], [80, -100], [null, 100], [null, -100]]) assert.ok(near(tops(w, l), free, 0.015), `${w} ${l}`);
+  // the white triangle at an end: that side's badge moves down (to about where it was before:
+  // 0.065 u under the arc end, i.e. 0.035 u lower), the other side's stays
+  const left = tops(-100, null), right = tops(100, null);
+  assert.ok(left.filter((y, i) => y > free[i] + 0.02 * u).length === 4 && right.filter((y, i) => y > free[i] + 0.02 * u).length === 4);
+  assert.notDeepEqual(left, right);
 });

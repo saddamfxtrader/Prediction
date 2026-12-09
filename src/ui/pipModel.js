@@ -13,8 +13,10 @@ import { signed, usd, num, NA, velocityText, VELOCITY_FLAT, upDownPct } from './
  * the caution flag, the Close Estimate as Binance Up/Down (UP = the candle closes above its
  * open), the change from the open and the normal move still to come (±$), the latest
  * CHoCH / BOS of the external and internal market structure (where the time left used to be:
- * the progress bar along the top already shows how far the candle is), and the score of the
- * nearest support and resistance of the Levels list (under the gauge's red and green ends).
+ * the progress bar along the top already shows how far the candle is), the score of the
+ * nearest resistance and support of the Levels list (under the gauge's red and green ends) and
+ * the coloured level triangle on the arc: whether the price is nearer that support or that
+ * resistance (srPosition).
  * Every number is shown once: the change from the open in dollars only (its % says the
  * same), the agreement as the share of the weight only (the ten squares already show the
  * count).
@@ -130,12 +132,30 @@ export function smcOf(smc) {
 }
 
 /**
- * The nearest support and resistance of the Levels list, as drawn under the gauge's red and
- * green ends: { score, key } (key = strength category of the Levels list), null = none on that side.
+ * The nearest support and resistance of the Levels list, as drawn under the gauge's green and
+ * red ends: { score, key } (key = strength category of the Levels list), null = none on that side.
  */
 export function srOf(sr) {
   const one = (z) => (z && finite(z.score) ? { score: Math.round(z.score), key: z.key ?? null } : null);
   return { support: one(sr?.support), resistance: one(sr?.resistance) };
+}
+
+/**
+ * Where the price sits between the nearest resistance and support (the same two levels as the
+ * R and S badges): the coloured level triangle on the arc of both meters. Shown only.
+ *   net = (dR − dS) / (dR + dS) × 100, dS = price − support, dR = resistance − price:
+ *   0 = halfway (the middle of the arc); nearer the support = toward S, the green end (+100 at
+ *   the support); nearer the resistance = toward R, the red end (−100 at the resistance). The
+ *   nearer the level, the nearer the end.
+ * null (no triangle) when a side has no level, or without a price.
+ */
+export function srPosition(sr, price) {
+  const s = sr?.support?.price, r = sr?.resistance?.price;
+  if (!finite(s) || !finite(r) || !finite(price)) return null;
+  const toSupport = Math.max(0, price - s), toResistance = Math.max(0, r - price);
+  const gap = toSupport + toResistance;
+  if (!(gap > 0)) return null;
+  return { net: ((toResistance - toSupport) / gap) * 100, toSupport, toResistance };
 }
 
 /** Zone of the gauge a score is in: 'bull' / 'bear' beyond the threshold, else 'warn' (yellow). */
@@ -203,8 +223,10 @@ export function frameOf(info) {
     late,
     // latest CHoCH / BOS of the external (E) and internal (I) structure
     smc: smcOf(info?.smc),
-    // score of the nearest support (under the red end) and resistance (under the green end)
+    // score of the nearest resistance (under the red end) and support (under the green end)
     sr: srOf(info?.sr),
+    // the coloured level triangle: is the price nearer the support (toward S) or the resistance (toward R)?
+    level: srPosition(info?.sr, s?.current),
     dots: grouped.dots,
     dotSplit: grouped.split,
   };
