@@ -155,3 +155,64 @@ test('speed arrow text: up, down, flat, none', () => {
   assert.equal(velocityText({ delta: 0.6, windowSec: 30 }), '►0');
   assert.equal(velocityText({ delta: -0.4, windowSec: 30 }), '►0');
 });
+
+test('nearest support under the red end, nearest resistance under the green end: score, colour key, tooltip', async () => {
+  const { nearestLevels } = await import('../src/ui/levelView.js');
+  const { strengthOf } = await import('../src/session/levelStrength.js');
+  const full = new Node('section');
+  const meter = new MasterMeter(full);
+  const g = full.all().find((n) => n.className === 'mm-gauge');
+  const side = (s) => {
+    const node = g.querySelector(`.mm-sr[data-side="${s}"]`);
+    return { node, value: node.querySelector('.mm-sr-v'), tip: node.querySelector('title') };
+  };
+  // the static parts: S on the left, R on the right, both "—" before any level is known
+  assert.match(g.html, /<g class="mm-sr" data-side="support" data-key="none">.*>S<\/text>.*>—<\/text><\/g>/);
+  assert.match(g.html, /<g class="mm-sr" data-side="resistance" data-key="none">.*>R<\/text>.*>—<\/text><\/g>/);
+  assert.equal(side('support').value.textContent, '—');
+  assert.match(side('support').tip.textContent, /^Nearest support: none of 30\+/);
+
+  const snap = run(wave, 0.06);
+  const zone = (price, score, label) => ({ price, score, label, strength: strengthOf(score) });
+  const zones = [zone(100_900, 91, 'Prev H4 High'), zone(100_700, 12, 'Round number'), zone(99_000, 57, 'H1 VWAP')];
+  const near = nearestLevels(zones, 100_500);
+  meter.render(snap, near);
+  assert.equal(side('resistance').value.textContent, '91');
+  assert.equal(side('resistance').node.dataset.key, 'vstrong');
+  assert.equal(side('support').value.textContent, '57');
+  assert.equal(side('support').node.dataset.key, 'medium');
+  assert.equal(side('resistance').tip.textContent, 'Nearest resistance: $100,900 · Prev H4 High · strength 91/100');
+  assert.match(g.getAttribute('aria-label'), /nearest support strength 57, nearest resistance strength 91/);
+  for (const t of texts(full)) assert.doesNotMatch(t, BAD, t);
+
+  // price crosses the resistance: it becomes the support, nothing left above
+  meter.render(snap, nearestLevels(zones, 101_000));
+  assert.equal(side('support').value.textContent, '91');
+  assert.equal(side('resistance').value.textContent, '—');
+  assert.equal(side('resistance').node.dataset.key, 'none');
+  assert.match(g.getAttribute('aria-label'), /nearest resistance strength none/);
+  for (const t of texts(full)) assert.doesNotMatch(t, BAD, t);
+});
+
+test('the level badges sit below the arc, the ticks and the small triangle, inside the gauge', () => {
+  const full = new Node('section');
+  new MasterMeter(full);
+  const html = full.all().find((n) => n.className === 'mm-gauge').html;
+  const [, , vw, vh] = html.match(/viewBox="([\d. ]+)"/)[1].split(' ').map(Number);
+  const top = 16, bottom = top + vh;
+  const rects = [...html.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)].map((m) => m.slice(1).map(Number));
+  assert.equal(rects.length, 2);
+  // the small triangle at either end of the arc: its lowest point, turned ±90° about the hub
+  const tri = [[100, 31], [94, 13], [106, 13]];
+  const lowest = Math.max(...[90, -90].flatMap((deg) => tri.map(([x, y]) => {
+    const a = (deg * Math.PI) / 180;
+    return 100 + (x - 100) * Math.sin(a) + (y - 100) * Math.cos(a);
+  })));
+  for (const [x, y, w, h] of rects) {
+    assert.ok(x >= 0 && x + w <= vw && y >= top && y + h <= bottom, 'inside the viewBox');
+    assert.ok(y > 100, 'below the arc ends (y 100) and the ticks');
+    assert.ok(y > lowest, `below the small triangle (${lowest.toFixed(1)})`);
+  }
+  // one badge per side, clear of the hub score in the middle
+  assert.ok(rects[0][0] + rects[0][2] < 100 - 13 && rects[1][0] > 100 + 13);
+});

@@ -14,16 +14,22 @@
  * One 2 × 2 cell (unit u = cell height, about 2.1 u wide; a wider cell, i.e. one of four
  * full-width rows, spreads the same texts over its width and draws them larger):
  *   ┌ progress of the candle ─────────────────────────────────┐
- *   │ H8         BULLISH                              3h12m │
- *   │  ╭─────╮   72% agree                             ▼-20 │
- *   │ │  ╲   │   +$123 ±$310                        [TURN?] │
+ *   │ H8         BULLISH                          E C▲ B▲ │
+ *   │  ╭─────╮                                    I C▼ B▲ │
+ *   │ │  ╲   │   72% agree                             ▼-20 │
+ *   │ [64] [58]  +$123 ±$310                        [TURN?] │
  *   │    +42     DN 21% ▕█████▏▕██████████████████▏ UP 79%     │
  *   │ ▪▪▪ ▪▪▪▪▪▪▪ (the ten sections: position | participation) │
  *   └─────────────────────────────────────────────────────────┘
+ * Top right, where the time left used to be: the latest CHoCH (C / CH) and BOS (B / BOS) of the
+ * external (E) and internal (I) market structure, ▲ green bullish, ▼ red bearish, – grey none
+ * yet ("CH" / "BOS" where they fit, else "C" / "B"). Under the gauge's red end: the score of
+ * the nearest support of the Levels list, under its green end: the nearest resistance, in the
+ * Levels list's strength colours ("—" when there is none on that side).
  * Each value is drawn once: the speed arrow and the caution sit in the text column, where
  * there is room for them at every window shape, and the ten squares always stay.
- * In the last 10% of a candle its time left and progress bar turn yellow and the Close
- * Estimate is drawn larger (pipModel LATE).
+ * In the last 10% of a candle its progress bar turns yellow and the Close Estimate is drawn
+ * larger (pipModel LATE).
  * Text widths are measured once per font and text (a small cache), and VideoPip skips a
  * drawing whose picture would not change.
  */
@@ -32,6 +38,22 @@ export const COLORS = {
   text: '#eef1f7', muted: '#aab2c3', bg: '#05070b', panel: '#0f141d', line: '#263042', ink: '#05070b',
 };
 const toneColor = (tone) => COLORS[tone] ?? COLORS.text;
+
+/**
+ * The strength categories of the Levels list (styles.css .lv-score): fill and text of a score
+ * badge; Weak is an outline. `none`: no level on that side ("—").
+ */
+export const LEVEL_COLORS = {
+  vstrong: { fill: '#c084fc', ink: '#1a0b2e' },
+  strong: { fill: '#9333ea', ink: '#ffffff' },
+  medium: { fill: '#5b2a86', ink: '#e9d5ff' },
+  weak: { line: '#7c5aa6', ink: '#c9b8e3' },
+  vweak: { line: COLORS.line, ink: COLORS.na },
+  none: { line: COLORS.line, ink: COLORS.na },
+};
+/** A structure direction as drawn: ▲ bullish, ▼ bearish, – none yet. */
+const MARK = { 1: { arrow: '▲', tone: 'bull' }, '-1': { arrow: '▼', tone: 'bear' }, 0: { arrow: '–', tone: 'na' } };
+const ARROWS = ['▲', '▼', '–'];
 const velColor = (tone) => (tone === 'bull' || tone === 'bear' ? COLORS[tone] : COLORS.muted);
 
 /**
@@ -269,11 +291,91 @@ function dots(c, f, cx, y, width, u) {
 }
 
 /**
- * One timeframe. A 2 × 2 cell keeps its texts in one column beside the gauge: bias and time
- * left, agreement and speed arrow, change from the open and caution, Close Estimate. A wide
- * row (four full-width rows, in a square or tall window) spreads them over the width and
- * draws them larger: bias, caution and speed arrow on the first line, agreement left and
- * change right on the second, the Close Estimate across the third.
+ * Measures the structure block at text size s: row key column ("E" / "I"), then the CHoCH and
+ * BOS columns, each as wide as its widest form ("CH▲", "CH▼", "CH–"), so the rows line up.
+ */
+function smcLayout(c, rows, s, long) {
+  const names = long ? ['CH', 'BOS'] : ['C', 'B'];
+  const keyW = Math.max(...rows.map((r) => measure(c, r.key, s, 800)));
+  const colW = names.map((n) => Math.max(...ARROWS.map((a) => measure(c, n + a, s, 800))));
+  const gap = 0.35 * s;
+  return { s, names, keyW, colW, gap, w: keyW + colW[0] + colW[1] + 2 * gap };
+}
+
+/**
+ * The market-structure block (pipModel smcOf): two rows, E (external) and I (internal), each
+ * the latest CHoCH and BOS, right-aligned at `right` and centred on y1 and y2. "CH" / "BOS"
+ * where they fit in maxW at `size`, else "C" / "B", shrunk together if still too wide.
+ * Returns the width used.
+ */
+function smcBlock(c, f, right, y1, y2, size, maxW) {
+  const rows = f.smc ?? [];
+  if (!rows.length || !(maxW > 0) || !(size > 0)) return 0;
+  let L = smcLayout(c, rows, size, true);
+  if (L.w > maxW) L = smcLayout(c, rows, size, false);
+  if (L.w > maxW) L = smcLayout(c, rows, Math.floor(((size * maxW) / L.w) * 10) / 10, false);
+  const x0 = right - L.w;
+  rows.forEach((r, i) => {
+    const y = i ? y2 : y1;
+    text(c, r.key, x0, y, L.s, { weight: 800, color: COLORS.muted, maxW: L.keyW });
+    let x = x0 + L.keyW + L.gap;
+    [r.choch, r.bos].forEach((d, k) => {
+      const m = MARK[d] ?? MARK[0];
+      text(c, `${L.names[k]}${m.arrow}`, x, y, L.s, { weight: 800, color: toneColor(m.tone), maxW: L.colW[k] });
+      x += L.colW[k] + L.gap;
+    });
+  });
+  return L.w;
+}
+
+/**
+ * The score of the nearest support or resistance (pipModel srOf) as a small badge in the
+ * Levels list's strength colours ("—" outlined when there is none on that side), its top at
+ * `top`, centred on ax where it fits between lo and hi (shrunk when the room is smaller: a
+ * wide score such as -100 leaves less room beside it).
+ */
+function srBadge(c, z, ax, top, size, lo, hi) {
+  const str = z ? String(z.score) : '—';
+  const pal = LEVEL_COLORS[z ? z.key ?? 'none' : 'none'] ?? LEVEL_COLORS.none;
+  const room = hi - lo, pad = 0.25;
+  if (!(room > 0)) return;
+  let s = size;
+  let tw = measure(c, str, s, 900);
+  if (tw + 2 * pad * s > room) {
+    s = Math.floor(((size * room) / (tw + 2 * pad * size)) * 10) / 10;
+    tw = measure(c, str, s, 900);
+  }
+  const bw = tw + 2 * pad * s, bh = 1.2 * s, y = top + bh / 2;
+  const left = Math.max(lo, Math.min(ax - bw / 2, hi - bw));
+  roundRect(c, left, top, bw, bh, 0.25 * s);
+  if (pal.fill) {
+    c.fillStyle = pal.fill;
+    c.fill();
+  } else {
+    c.lineWidth = Math.max(1, 0.09 * s);
+    c.strokeStyle = pal.line;
+    c.stroke();
+  }
+  text(c, str, left + bw / 2, y, s, { weight: 900, color: pal.ink, align: 'center', maxW: tw });
+}
+
+/**
+ * The structure block's rows, centred in the band between the progress bar (top) and the
+ * second line of text (bottom), at most `target` large. Returns { size, y1, y2 }.
+ */
+function smcRows(top, bottom, target) {
+  const size = Math.max(0, Math.min(target, (bottom - top) / 2.2));
+  const mid = (top + bottom) / 2;
+  return { size, y1: mid - 0.55 * size, y2: mid + 0.55 * size };
+}
+
+/**
+ * One timeframe. A 2 × 2 cell keeps its texts in one column beside the gauge: bias and the
+ * market-structure block, agreement and speed arrow, change from the open and caution, Close
+ * Estimate. A wide row (four full-width rows, in a square or tall window) spreads them over
+ * the width and draws them larger: bias, caution and speed arrow on the first line with the
+ * structure block at its right, agreement left and change right on the second, the Close
+ * Estimate across the third.
  */
 function cell(c, f, r, u) {
   // sizes follow u; rows spread over v when the cell is taller than its text
@@ -287,9 +389,8 @@ function cell(c, f, r, u) {
   c.lineWidth = Math.max(1.5, 0.02 * u);
   c.stroke();
 
-  // progress of the candle: a thin bar along the top, yellow in its last 10% (with the time left)
+  // progress of the candle: a thin bar along the top, yellow in its last 10%
   const px = x + ip, pw = w - 2 * ip, ph = 0.03 * u, py = y0 + 0.025 * v;
-  const timeColor = f.late ? COLORS.warn : COLORS.text;
   c.fillStyle = COLORS.line;
   roundRect(c, px, py, pw, ph, ph / 2);
   c.fill();
@@ -309,21 +410,31 @@ function cell(c, f, r, u) {
   // gauge column: timeframe, meter, score (coloured by the zone of its needle), ten section squares
   text(c, f.label, gx, top, (wide ? 0.2 : 0.19) * u, { weight: 900, color: COLORS.info, maxW: gW });
   const cx = gx + gW / 2;
-  const gy = y0 + 0.59 * v;
-  gauge(c, f, cx, gy, 0.27 * u, 0.075 * u, u);
-  text(c, f.score, cx, y0 + (wide ? 0.745 : 0.74) * v, (wide ? 0.2 : 0.17) * u,
+  const gy = y0 + 0.59 * v, R = 0.27 * u;
+  gauge(c, f, cx, gy, R, 0.075 * u, u);
+  const scoreW = text(c, f.score, cx, y0 + (wide ? 0.745 : 0.74) * v, (wide ? 0.2 : 0.17) * u,
     { weight: 900, color: toneColor(f.scoreTone ?? f.tone), align: 'center', maxW: gW });
+  // nearest support under the red end, nearest resistance under the green end: below the
+  // reach of the small triangle at ±100, beside the score, inside the cell's edge and the text column
+  if (f.sr) {
+    const bs = 0.11 * u, top = gy + 0.065 * u, clear = 0.02 * u;
+    srBadge(c, f.sr.support, cx - R, top, bs, x + clear, cx - scoreW / 2 - clear);
+    srBadge(c, f.sr.resistance, cx + R, top, bs, cx + scoreW / 2 + clear, tx - clear);
+  }
   if (f.dots.length) dots(c, f, cx, y0 + (wide ? 0.915 : 0.9) * v, gW * 0.92, u);
+  const barEnd = py + ph + 0.015 * u; // the structure block starts under the progress bar
 
   if (!wide) {
     // A cell with width to spare (the rows of a portrait window) draws its texts up to 25 % larger.
     const g = Math.min(1.25, Math.max(1, tw / (1.6 * u)));
     const right = x + w - ip, gap = 0.08 * u;
-    // line 1: bias ........ time left
-    const timerW = text(c, f.timer, right, top, 0.16 * g * u, { weight: 800, color: timeColor, align: 'right', maxW: tw * 0.45 });
-    text(c, f.bias, tx, top, Math.min(0.19 * g, 0.22) * u, { weight: 900, color: toneColor(f.tone), maxW: tw - timerW - 0.06 * u });
-    // line 2: agreement ........ speed arrow (both shrink together if they would meet)
+    // line 2's position first: the structure block must end above it
     const y2 = y0 + 0.4 * v, s2 = 0.14 * g * u;
+    // line 1: bias ........ structure block (two rows: E and I)
+    const rows = smcRows(barEnd, y2 - s2 / 2 - 0.015 * u, 0.11 * g * u);
+    const smcW = smcBlock(c, f, right, rows.y1, rows.y2, rows.size, tw * 0.45);
+    text(c, f.bias, tx, top, Math.min(0.19 * g, 0.22) * u, { weight: 900, color: toneColor(f.tone), maxW: tw - smcW - 0.06 * u });
+    // line 2: agreement ........ speed arrow (both shrink together if they would meet)
     const aw = agree ? measure(c, agree, s2, 700) : 0, vw = f.vel?.text ? measure(c, f.vel.text, s2, 800) : 0;
     const k = Math.min(1, (tw - (aw && vw ? gap : 0)) / Math.max(1, aw + vw));
     if (agree) text(c, agree, tx, y2, s2, { weight: 700, color: COLORS.muted, maxW: aw * k });
@@ -345,17 +456,18 @@ function cell(c, f, r, u) {
     return;
   }
 
-  // wide row, line 1: bias [caution] ........ time left
-  const timerW = text(c, f.timer, x + w - ip, top, 0.23 * u, { weight: 800, color: timeColor, align: 'right', maxW: tw * 0.3 });
+  // wide row, line 1: bias [caution] ........ structure block (two rows: E and I), above line 2
+  const line2 = y0 + 0.505 * v, gap = 0.12 * u;
+  const rows = smcRows(barEnd, line2 - 0.115 * u - 0.015 * u, 0.14 * u);
+  const smcW = smcBlock(c, f, x + w - ip, rows.y1, rows.y2, rows.size, tw * 0.3);
   const flagSize = 0.15 * u;
   const flagW = f.flag ? pillWidth(c, f.flag, flagSize, tw * 0.3) : 0;
-  const biasRoom = tw - timerW - flagW - (f.flag ? 0.24 : 0.12) * u;
+  const biasRoom = tw - smcW - flagW - (f.flag ? 0.24 : 0.12) * u;
   const biasW = text(c, f.bias, tx, top, 0.25 * u, { weight: 900, color: toneColor(f.tone), maxW: biasRoom });
   if (f.flag) pill(c, f.flag, tx + biasW + 0.1 * u, top, flagSize, flagW, 'left');
   const flagEnd = tx + biasW + (f.flag ? 0.1 * u + flagW : 0);
-  velAfter(c, f, flagEnd, top, tx + tw - timerW - 0.12 * u - flagEnd, 0.17 * u, u);
+  velAfter(c, f, flagEnd, top, tx + tw - smcW - 0.12 * u - flagEnd, 0.17 * u, u);
   // line 2: agreement ........ move still to come, change from the open (all shrink together if they would meet)
-  const line2 = y0 + 0.505 * v, gap = 0.12 * u;
   const aw = measure(c, agree, 0.2 * u, 700), cw = measure(c, f.change, 0.23 * u, 800);
   const rw = f.risk ? measure(c, f.risk, 0.17 * u, 700) : 0;
   const k = Math.min(1, (tw - gap - (rw ? 0.08 * u : 0)) / Math.max(1, aw + cw + rw));
@@ -367,8 +479,8 @@ function cell(c, f, r, u) {
 }
 
 /**
- * The speed arrow ("▼-20") after the bias, only where it fits: the bias and the timer keep
- * their size, the arrow may shrink to 70% and is left out below that.
+ * The speed arrow ("▼-20") after the bias, only where it fits: the bias and the structure
+ * block keep their size, the arrow may shrink to 70% and is left out below that.
  */
 function velAfter(c, f, x, y, room, size, u) {
   if (!f.vel?.text) return;

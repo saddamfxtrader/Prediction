@@ -30,7 +30,7 @@ button:hover, button:focus-visible { border-color: var(--info); }
 
 .body { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 8px; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; scroll-padding-top: 48px; }
 .body > * { flex-shrink: 0; }
-.is-stale .overview, .is-stale .section { opacity: .6; }
+.is-stale .section { opacity: .6; }
 .grip { position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; cursor: nwse-resize; touch-action: none;
   background: linear-gradient(135deg, transparent 55%, var(--muted) 55% 62%, transparent 62% 72%, var(--muted) 72% 79%, transparent 79%); }
 
@@ -38,18 +38,76 @@ button:hover, button:focus-visible { border-color: var(--info); }
 .muted, .label { color: var(--muted); }
 .label { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
 .pill { padding: 2px 8px; border-radius: 99px; background: var(--card); font-size: 11px; font-weight: 700; }
-.pill.big { font-size: 15px; padding: 6px 14px; }
 b[data-tone="bull"], span[data-tone="bull"] { color: var(--bull); }
 b[data-tone="bear"], span[data-tone="bear"] { color: var(--bear); }
 b[data-tone="warn"], span[data-tone="warn"] { color: var(--warn); }
 b[data-tone="na"], span[data-tone="na"] { color: var(--na); }
 
-.overview { background: var(--card); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-.headline { display: flex; justify-content: space-between; align-items: center; }
-.headline b { font-size: 19px; }
-.ohl { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 6px; }
-.progress, .prob-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; display: flex; }
-.progress i { background: var(--info); transition: width .4s linear; }
+/* Trading sessions (src/ui/sessionBar.js), where the Current vs Open card was. Clock only: not dimmed when the data is stale. */
+.sessions { --c: var(--na); background: var(--card); border-radius: 10px; padding: 7px 10px 6px; display: flex; flex-direction: column; gap: 5px; }
+.sessions[data-id="asia"], .ss-lane[data-id="asia"] { --c: #a78bfa; }
+.sessions[data-id="london"], .ss-lane[data-id="london"] { --c: #5b9dff; }
+.sessions[data-id="ny"], .ss-lane[data-id="ny"] { --c: #2dd4bf; }
+.sessions[data-id="overlap"] { --c: #f5b942; }
+.sessions [data-level="1"] { --h: #60a5fa; } .sessions [data-level="2"] { --h: #facc15; } .sessions [data-level="3"] { --h: #fb923c; } .sessions [data-level="4"] { --h: #ff6a3d; }
+
+.ss-head { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 16px; }
+.ss-live { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; font-size: 9px; font-weight: 800; letter-spacing: .06em; color: var(--c); }
+.ss-live::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--c); animation: ss-pulse 1.6s ease-out infinite; }
+@keyframes ss-pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c) 70%, transparent); } to { box-shadow: 0 0 0 4px transparent; } }
+@media (prefers-reduced-motion: reduce) { .ss-live::before { animation: none; } }
+.ss-icon { display: inline-flex; width: 14px; height: 14px; flex-shrink: 0; color: var(--c); }
+.ss-icon svg { width: 100%; height: 100%; }
+.ss-name { font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+.ss-act { flex: 1; min-width: 0; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ss-left { margin-left: auto; flex-shrink: 0; font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+.ss-prog { display: flex; align-items: center; gap: 6px; line-height: 11px; }
+.ss-time { font-size: 10px; font-weight: 600; color: var(--muted); }
+.ss-bar { flex: 1; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.ss-bar i { display: block; height: 100%; border-radius: inherit; background: var(--c); transition: width .4s linear; }
+.ss-heat { display: inline-flex; align-items: flex-end; gap: 1.5px; height: 10px; margin-left: 4px; flex-shrink: 0; }
+.ss-heat i { width: 3px; border-radius: 1px; background: var(--line); }
+.ss-heat i:nth-child(1) { height: 4px; } .ss-heat i:nth-child(2) { height: 6px; } .ss-heat i:nth-child(3) { height: 8px; } .ss-heat i:nth-child(4) { height: 10px; }
+.ss-heat[data-level="1"] i:nth-child(-n+1), .ss-heat[data-level="2"] i:nth-child(-n+2),
+.ss-heat[data-level="3"] i:nth-child(-n+3), .ss-heat[data-level="4"] i:nth-child(-n+4) { background: var(--h); }
+.ss-vol { margin-left: 4px; font-style: normal; font-size: 10px; font-weight: 700; line-height: 10px; white-space: nowrap; color: var(--h); }
+
+/* the local day: name | track | hours | volatility per session, then the hours axis; the overlap band and the now line lie over the tracks */
+.ss-day { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; column-gap: 7px; row-gap: 2px; align-items: center; font-size: 10px; line-height: 11px; }
+.ss-lane { display: contents; }
+.ss-lname { grid-column: 1; color: var(--muted); white-space: nowrap; }
+.ss-lname::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--c); vertical-align: 0; }
+.ss-track { grid-column: 2; position: relative; height: 6px; border-radius: 3px; background: rgba(255,255,255,.04); }
+.ss-track i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--c); opacity: .42; }
+.ss-hours { grid-column: 3; color: var(--muted); white-space: nowrap; }
+.ss-lvol { grid-column: 4; font-weight: 700; white-space: nowrap; color: var(--h); opacity: .75; }
+.ss-lane[data-id="asia"] > * { grid-row: 1; } .ss-lane[data-id="london"] > * { grid-row: 2; } .ss-lane[data-id="ny"] > * { grid-row: 3; }
+.ss-lane[data-live="1"] .ss-lname { color: var(--text); font-weight: 700; }
+.ss-lane[data-live="1"] .ss-hours { color: var(--text); }
+.ss-lane[data-live="1"] .ss-lvol { opacity: 1; }
+.ss-lane[data-live="1"] .ss-track i { opacity: 1; box-shadow: 0 0 6px color-mix(in srgb, var(--c) 65%, transparent); }
+.ss-ovl { grid-column: 2; grid-row: 2 / 4; align-self: stretch; position: relative; pointer-events: none; }
+.ss-ovl i { position: absolute; top: -1px; bottom: -1px; border-radius: 2px; pointer-events: auto;
+  background: rgba(245,185,66,.14); border: 1px dashed rgba(245,185,66,.6); border-width: 0 1px; }
+.ss-ovl[data-live="1"] i { background: rgba(245,185,66,.3); border-style: solid; }
+.ss-nowl { grid-column: 2; grid-row: 1 / 4; align-self: stretch; position: relative; pointer-events: none; }
+.ss-now { position: absolute; top: -1px; bottom: -1px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 3px rgba(0,0,0,.9); }
+.ss-now::before { content: ''; position: absolute; top: -4px; left: 50%; transform: translateX(-50%); border: 3.5px solid transparent; border-top-color: var(--text); }
+.ss-axis { grid-column: 2; grid-row: 4; position: relative; height: 9px; }
+.ss-axis span { position: absolute; top: 0; transform: translateX(-50%); font-size: 8px; line-height: 9px; color: var(--na); }
+.ss-axis span[data-edge="start"] { transform: none; } .ss-axis span[data-edge="end"] { transform: translateX(-100%); }
+.ss-ovkey { grid-column: 3 / 5; grid-row: 4; font-size: 9px; line-height: 9px; color: #f5b942; white-space: nowrap; }
+
+@container win (min-width: 640px) {
+  .sessions { padding: 8px 12px 7px; gap: 6px; }
+  .ss-name { font-size: 14px; } .ss-act { font-size: 12px; } .ss-left { font-size: 13px; }
+  .ss-time, .ss-vol { font-size: 11px; }
+  .ss-day { font-size: 11px; line-height: 13px; column-gap: 10px; }
+  .ss-track { height: 7px; }
+  .ss-axis { height: 10px; } .ss-axis span { font-size: 9px; line-height: 10px; } .ss-ovkey { font-size: 10px; line-height: 10px; }
+}
+.prob-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; display: flex; }
 
 [data-ref="sections"] { display: flex; flex-direction: column; gap: 14px; }
 .chips { position: sticky; top: -8px; z-index: 2; display: flex; gap: 4px; overflow-x: auto; padding: 6px 0; background: var(--panel); scrollbar-width: none; }
@@ -158,32 +216,6 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 
 
 
-/* Mobile: 5 OHLC stats on one line, as compact as possible */
-@container win (max-width: 639px) {
-  .ohl {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 2px;
-  }
-  .ohl > div { min-width: 0; }
-  .ohl .label {
-    font-size: 6.5px;
-    line-height: 8px;
-    letter-spacing: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block;
-  }
-  .ohl b {
-    font-size: 8px;
-    line-height: 10px;
-    font-weight: 700;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    display: block;
-  }
-}
 
 
 
@@ -382,6 +414,15 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-gauge .mm-vel { font-size: 6.5px; text-anchor: start; fill: var(--muted); }
 .mm-gauge[data-vel="bull"] .mm-vel { fill: var(--bull); }
 .mm-gauge[data-vel="bear"] .mm-vel { fill: var(--bear); }
+/* nearest support (S, under the red end) and resistance (R, under the green end) of the Levels list:
+   the score in its strength colours, as the Levels list's .lv-score badges; "—" outlined = none */
+.mm-gauge .mm-sr-k { font-size: 7px; font-weight: 900; fill: var(--muted); }
+.mm-gauge .mm-sr-v { font-size: 7px; font-weight: 900; fill: var(--muted); }
+.mm-sr rect { fill: none; stroke: var(--line); stroke-width: 1; }
+.mm-sr[data-key="vstrong"] rect { fill: #c084fc; stroke: none; } .mm-gauge .mm-sr[data-key="vstrong"] .mm-sr-v { fill: #1a0b2e; }
+.mm-sr[data-key="strong"] rect { fill: #9333ea; stroke: none; } .mm-gauge .mm-sr[data-key="strong"] .mm-sr-v { fill: #fff; }
+.mm-sr[data-key="medium"] rect { fill: #5b2a86; stroke: none; } .mm-gauge .mm-sr[data-key="medium"] .mm-sr-v { fill: #e9d5ff; }
+.mm-sr[data-key="weak"] rect { stroke: #7c5aa6; } .mm-gauge .mm-sr[data-key="weak"] .mm-sr-v { fill: #c9b8e3; }
 
 /* Bias sits right under the hub */
 .mm-readout { display: flex; justify-content: center; margin-top: -2cqi; }

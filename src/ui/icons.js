@@ -41,6 +41,10 @@ const PATHS = {
   stairsUp: '<path d="M3 20h5v-5h5v-5h5V5h3"/>',
   stairsDown: '<path d="M3 4h3v5h5v5h5v5h5"/>',
   droplet: '<path d="M12 3c4.5 5 6.5 8.2 6.5 11.2a6.5 6.5 0 0 1-13 0C5.5 11.2 7.5 8 12 3z"/>',
+  // trading sessions: the London–NY overlap, off-session (quiet) and the weekend
+  flame: '<path d="M12 21a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-3 4-3 6-1-1-1.5-2-1.5-3C7 10 6 12.5 6 15a6 6 0 0 0 6 6z"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
 };
 
 export const ICON_NAMES = Object.keys(PATHS);

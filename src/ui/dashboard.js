@@ -3,11 +3,12 @@ import { timeframe } from '../config.js';
 import { futuresWanted } from '../data/futures.js';
 import { segmentMinutes } from '../analyzers/volume.js';
 import { icon } from './icons.js';
-import { signed, usd, pct, btc, duration, hhmm, tone, NA } from './format.js';
+import { signed, usd, btc, duration, tone, NA } from './format.js';
 import { sectionBias } from '../engine/sectionBias.js';
 import { MasterMeter } from './masterMeter.js'; // MASTER METER
-import { STRENGTH } from '../session/levelStrength.js';
 import { levelSortMode, setLevelSortMode } from './levelSort.js';
+import { SHOWN_STRENGTH, levelRows, nearestLevels } from './levelView.js';
+import { SessionBar } from './sessionBar.js';
 
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -25,15 +26,17 @@ const set = (node, text) => { if (node.textContent !== text) node.textContent = 
  *  market its TimeframeEngine
  * Only the active dashboard draws its cards; every dashboard keeps its price line and
  * Master Meter up to date, so the phone's floating window shows all four.
+ * At the top: the Trading Sessions bar (src/ui/sessionBar.js; clock only, the same in every
+ * timeframe), where the "Current vs Open" card was: the candle's price, change and time left
+ * stay in the price line under the tabs; the snapshot behind them is unchanged.
  * Under the meter: the Levels list (zones of levels by price or by strength 0–100, with the
- * timeframes that meet there and the distance in dollars).
+ * timeframes that meet there and the distance in dollars; zones under 30, Very Weak, are not
+ * shown). Every dashboard reads its Levels list at every draw, hidden ones too: the meter shows
+ * the score of the nearest support and resistance under its arc (also in the floating window).
  * In each section: the cards, then a folded "Details" part (cards that repeat another
  * card's number in another form). Under Order Flow: the optional Binance Futures cards.
  *  feed   the shared MarketDataManager (Futures switch and data), optional
  */
-/** Levels shown above and below the price (by price), or the strongest (by strength). */
-const LEVELS_EACH_SIDE = 8;
-const LEVELS_STRONGEST = 16;
 const KIND_NAME = { range: 'high/low', swing: 'swing', vwap: 'VWAP', profile: 'volume profile', open: 'open', round: 'round', other: 'other' };
 const signedUsd = (d) => `${d > 0 ? '+' : d < 0 ? '−' : ''}$${Math.abs(Math.round(d)).toLocaleString('en-US')}`;
 const SUMMARY_TIP = 'Bull / Bear of ALL this section\'s factors and gates. The meter\'s row for this section uses only its '
@@ -58,6 +61,8 @@ export class Dashboard {
     this.#buildLevels();
     this.#buildSections();
     this.master = new MasterMeter(this.refs.masterFull, { tf: this.tf, idPrefix: this.prefix }); // MASTER METER
+    // the trading sessions at the top (clock only); drawn while this dashboard is shown
+    this.sessions = this.refs.sessions ? new SessionBar(this.refs.sessions) : null;
     this.#bind();
   }
 
@@ -78,7 +83,7 @@ export class Dashboard {
     toggle.append(el('span', 'title-text', 'Levels'), el('i'));
     title.append(toggle);
     head.append(title);
-    // the order switch and the colour key of the five strength categories
+    // the order switch and the colour key of the strength categories shown (30 and more)
     const bar = el('div', 'lv-bar');
     const sort = el('div', 'lv-sort');
     sort.setAttribute('role', 'group');
@@ -91,9 +96,9 @@ export class Dashboard {
       return b;
     });
     const legend = el('div', 'lv-key');
-    for (const c of STRENGTH) {
+    for (const c of SHOWN_STRENGTH) {
       const item = el('span', 'lv-key-i');
-      item.append(el('b', `lv-score s-${c.key}`, c.min ? `${c.min}+` : '<30'), c.name);
+      item.append(el('b', `lv-score s-${c.key}`, `${c.min}+`), c.name);
       legend.append(item);
     }
     bar.append(sort, legend);
@@ -114,6 +119,8 @@ export class Dashboard {
     this.refs.sections.before(box);
     this.levelsKey = '';
     this.levelOpen = null; // the zone whose details are open (its strongest level's label)
+    this.levelZones = [];  // this timeframe's scored zones at the last draw (all, before the filter)
+    this.nearest = nearestLevels([], null); // nearest support / resistance shown under the meter
   }
 
   /** Shows or hides this dashboard; the active one also owns the shared title-bar texts. */
@@ -327,6 +334,7 @@ export class Dashboard {
     this.mini?.classList.toggle('is-stale', stale || !status.synced);
     // small ⚠ beside the price when the data is not live
     refs.miniWarn.hidden = !(stale || !status.synced);
+    if (this.active) this.sessions?.render(market.now());
 
     if (!session) { this.snap = null; return; }
 
@@ -342,21 +350,12 @@ export class Dashboard {
     refs.price.dataset.tone = sideTone;
     set(refs.miniChange, `${signed(s.current - s.open, 0)} (${signed(s.percent.change, 2, '%')})`);
     refs.miniChange.dataset.tone = sideTone;
-    
-    set(refs.change, `${signed(s.current - s.open)} (${signed(s.percent.change, 3, '%')})`);
-    refs.change.dataset.tone = tone(s.current - s.open);
-    // the side Binance Up/Down would settle now: UP = above the open, DOWN = below
-    set(refs.direction, s.current > s.open ? 'UP' : s.current < s.open ? 'DOWN' : 'EVEN');
-    refs.direction.dataset.tone = s.current === s.open ? 'warn' : tone(s.current - s.open);
-    set(refs.open, usd(s.open));
-    set(refs.high, usd(s.high));
-    set(refs.low, usd(s.low));
     set(refs.timer, duration(len - elapsed));
-    set(refs.progress, pct((elapsed / len) * 100));
-    refs.bar.style.width = `${(elapsed / len) * 100}%`;
-    set(refs.window, `${hhmm(s.openTime)} – ${hhmm(s.closeTime + 1)}`);
 
-    this.master.render(s); // MASTER METER
+    // the Levels list's zones at this price: the list, and the meter's nearest support / resistance
+    this.levelZones = this.market.levels?.(s) ?? [];
+    this.nearest = nearestLevels(this.levelZones, s.current);
+    this.master.render(s, this.nearest); // MASTER METER
     if (!this.active) return; // hidden dashboard: only its price line and meter are kept live
 
     // the perp flow of this candle, for the Futures cards (never in a total)
@@ -370,11 +369,12 @@ export class Dashboard {
   }
 
   /**
-   * The Levels list (src/session/levelStrength.js). By price: the zones above and below the
-   * price (at most LEVELS_EACH_SIDE each), the price row between. By strength: the
-   * LEVELS_STRONGEST strongest, strongest first. Each row: price, levels, the timeframes that
+   * The Levels list (src/session/levelStrength.js). Only zones scoring 30 or more (Weak and
+   * up) in both orders, chosen by levelRows() (src/ui/levelView.js). By price: the zones above
+   * and below the price (at most LEVELS_EACH_SIDE each), the price row between. By strength:
+   * the LEVELS_STRONGEST strongest, strongest first. Each row: price, levels, the timeframes that
    * meet there, the score coloured by its category and the distance; a tap opens how the
-   * score is made.
+   * score is made. The nearest row is the nearest of those shown.
    */
   #renderLevels(s) {
     const rows = this.refs.levelRows;
@@ -385,20 +385,14 @@ export class Dashboard {
       if (b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on);
     }
     if (!s) return;
-    const all = this.market.levels?.(s) ?? [];
+    const scored = this.levelZones ?? [];
     const byStrength = levelSort === 'strength';
-    let above = [], below = [], strongest = [];
-    if (byStrength) {
-      strongest = [...all].sort((a, b) => b.score - a.score || Math.abs(a.dist) - Math.abs(b.dist)).slice(0, LEVELS_STRONGEST);
-    } else {
-      above = all.filter((l) => l.price > s.current).slice(-LEVELS_EACH_SIDE);
-      below = all.filter((l) => l.price <= s.current).slice(0, LEVELS_EACH_SIDE);
-    }
+    const { all, above, below, strongest, nearest } = levelRows(scored, s.current, levelSort);
     // a zone is known by its strongest level (round numbers by their price: they share a label)
     const zoneId = (z) => { const m = z.members?.[0]; return !m ? z.label : /^round/.test(m.role ?? '') ? `round@${m.price}` : m.label; };
     const shown = byStrength ? strongest : [...above, ...below];
     const key = JSON.stringify([levelSort, this.levelOpen, Math.round(s.current),
-      shown.map((z) => [Math.round(z.price), z.label, z.tfs?.join(), z.score, Math.round(z.dist), z.nearest, z.price > s.current])]);
+      shown.map((z) => [Math.round(z.price), z.label, z.tfs?.join(), z.score, Math.round(z.dist), z === nearest, z.price > s.current])]);
     if (key === this.levelsKey) return;
     this.levelsKey = key;
     const now = el('tr', 'now');
@@ -406,7 +400,7 @@ export class Dashboard {
     const out = [];
     const line = (z) => {
       const cat = z.strength?.key ?? 'vweak';
-      const row = el('tr', `${z.price > s.current ? 'up' : 'dn'} s-${cat}${z.nearest ? ' nearest' : ''}${z.mtf ? ' mtf' : ''}`);
+      const row = el('tr', `${z.price > s.current ? 'up' : 'dn'} s-${cat}${z === nearest ? ' nearest' : ''}${z.mtf ? ' mtf' : ''}`);
       const id = zoneId(z);
       row.dataset.zone = id;
       row.setAttribute('aria-expanded', String(this.levelOpen === id));
@@ -430,7 +424,7 @@ export class Dashboard {
     rows.replaceChildren(...out);
     if (!all.length) {
       const empty = el('tr', 'empty');
-      const td = el('td', 'n', 'No levels yet');
+      const td = el('td', 'n', scored.length ? 'No levels scoring 30 or more nearby' : 'No levels yet');
       td.colSpan = 5;
       empty.append(td);
       rows.append(empty);
@@ -471,8 +465,10 @@ export class Dashboard {
 
   /**
    * What the phone's floating window shows for this timeframe (src/ui/pipModel.js): the
-   * Master Meter model, the change from the open, time left and whether the data is live.
-   * Time left is worked out now, so the countdown keeps moving between renders.
+   * Master Meter model, the change from the open, how far the candle is, the latest CHoCH /
+   * BOS of the external and internal structure, the nearest support / resistance of the
+   * Levels list (as under the Master Meter) and whether the data is live. The progress is
+   * worked out now, so the bar keeps moving between renders.
    */
   pipInfo() {
     const s = this.snap, len = this.tf.sec;
@@ -483,8 +479,9 @@ export class Dashboard {
       label: this.tf.label,
       model: this.master.model,
       snap: s ? { open: s.open, current: s.current, changePct: s.percent?.change ?? null, regime: s.volatility?.regime ?? null } : null,
-      remainingSec: s ? len - elapsed : null,
       progress: s ? elapsed / len : null,
+      smc: s ? { external: s.structure?.external ?? null, internal: s.structure?.internal ?? null } : null,
+      sr: s ? this.nearest ?? null : null,
       ...this.feed,
     };
   }

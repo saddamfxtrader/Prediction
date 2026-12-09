@@ -1,6 +1,7 @@
 import { timeframe } from '../config.js';
 import { median, mean, rms } from '../core/utils.js';
 import { swingLevels } from './levels.js';
+import { externalStructure } from '../analyzers/structure.js';
 
 /**
  * Pre-candle baselines (scales and reference levels only — no old candle data is
@@ -19,6 +20,8 @@ import { swingLevels } from './levels.js';
  *               Close Estimate's seasonal EWMA sigma (src/engine/seasonality.js)
  *   levels      swing and equal highs/lows of this timeframe's candles (src/session/levels.js);
  *               the engine adds the day, session and larger-timeframe levels
+ *   external    the external (SMC) market structure of those candles: latest major swing
+ *               high / low and the direction of the latest BOS / CHoCH (src/analyzers/structure.js)
  * H1 also returns the old names (atr1h, sigma5m, avgRange5m), which mean the same.
  */
 export function buildContext({ openTime, hours, candles = hours, minutes, bars5m, blocks = bars5m, ranges = blocks }, tfIn) {
@@ -47,6 +50,7 @@ export function buildContext({ openTime, hours, candles = hours, minutes, bars5m
     priorDayDelta: today.length === expectedDayBars
       ? today.reduce((s, b) => s + (2 * b.bv - b.v), 0) : null,
   };
+  ctx.external = h.length ? externalStructure(h) : null;
   ctx.levels = swingLevels(h, openTime, { touchTol: tolerances(m[m.length - 1]?.c ?? h[h.length - 1]?.c ?? 0, ctx.atr, tf).touchTol, label: ` ${tf.label}` });
   if (tf.id === 'H1') Object.assign(ctx, { atr1h: ctx.atr, sigma5m: ctx.sigmaBlock, avgRange5m: ctx.avgRange });
   return ctx;

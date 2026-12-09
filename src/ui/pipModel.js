@@ -11,7 +11,10 @@ import { signed, usd, num, NA, velocityText, VELOCITY_FLAT, upDownPct } from './
  * Per timeframe it keeps what the Master Meter says and what qualifies it, so the window
  * can be read without opening a dashboard: bias, score, gauge, how much of the weight agrees,
  * the caution flag, the Close Estimate as Binance Up/Down (UP = the candle closes above its
- * open), time left, the change from the open and the normal move still to come (±$).
+ * open), the change from the open and the normal move still to come (±$), the latest
+ * CHoCH / BOS of the external and internal market structure (where the time left used to be:
+ * the progress bar along the top already shows how far the candle is), and the score of the
+ * nearest support and resistance of the Levels list (under the gauge's red and green ends).
  * Every number is shown once: the change from the open in dollars only (its % says the
  * same), the agreement as the share of the weight only (the ten squares already show the
  * count).
@@ -29,28 +32,17 @@ const LEAN = { bull: 'bull', bear: 'bear', even: 'warn' };
 export const VEL_STRONG = VELOCITY_FLAT;
 
 /**
- * The last part of a candle: from this share of its length on, the time left and the
- * progress bar turn yellow, so a candle about to close is seen at a glance (the last
- * 48 minutes of H8, 24 of H4, 6 of H1, 90 seconds of M15). Display choice.
+ * The last part of a candle: from this share of its length on, the progress bar turns
+ * yellow, so a candle about to close is seen at a glance (the last 48 minutes of H8, 24 of
+ * H4, 6 of H1, 90 seconds of M15). Display choice.
  */
 export const LATE = 0.9;
 
 const two = (x) => String(x).padStart(2, '0');
 
 /**
- * Time left in the candle, short enough for a small window:
- * "3h12m" above one hour (H8, H4), "mm:ss" below it (H1, M15 and the last hour of H8/H4).
- */
-export function timeLeft(sec) {
-  if (!finite(sec)) return NA;
-  const s = Math.max(0, Math.floor(sec));
-  if (s > 3600) return `${Math.floor(s / 3600)}h${two(Math.floor((s % 3600) / 60))}m`;
-  return `${two(Math.floor(s / 60))}:${two(s % 60)}`;
-}
-
-/**
- * How long all four timeframes have agreed, for the banner: "0:45", "12:40", "1h05m"
- * (hours as in timeLeft). "≥" in front when the start was not seen (AlignAge.exact).
+ * How long all four timeframes have agreed, for the banner: "0:45", "12:40", "1h05m".
+ * "≥" in front when the start was not seen (AlignAge.exact).
  */
 export function ageText(sec, exact = true) {
   if (!finite(sec)) return '';
@@ -124,6 +116,28 @@ export function riskText(x) {
   return finite(x) && x > 0 ? `±$${num(Math.round(x), 0)}` : '';
 }
 
+/** +1 / −1 / 0 from a structure direction (anything else = 0: no event yet). */
+const dirOf = (x) => (x === 1 || x === -1 ? x : 0);
+
+/**
+ * The two market-structure rows of a cell (src/analyzers/structure.js): E = external (the
+ * timeframe's major swings), I = internal (the swings inside the candle), each with the
+ * direction of its latest CHoCH and BOS: +1 bullish, −1 bearish, 0 none yet (or no data).
+ */
+export function smcOf(smc) {
+  const row = (key, x) => ({ key, choch: dirOf(x?.choch), bos: dirOf(x?.bos) });
+  return [row('E', smc?.external), row('I', smc?.internal)];
+}
+
+/**
+ * The nearest support and resistance of the Levels list, as drawn under the gauge's red and
+ * green ends: { score, key } (key = strength category of the Levels list), null = none on that side.
+ */
+export function srOf(sr) {
+  const one = (z) => (z && finite(z.score) ? { score: Math.round(z.score), key: z.key ?? null } : null);
+  return { support: one(sr?.support), resistance: one(sr?.resistance) };
+}
+
 /** Zone of the gauge a score is in: 'bull' / 'bear' beyond the threshold, else 'warn' (yellow). */
 export const zoneOf = (net, threshold) => (!finite(net) ? 'na' : net >= threshold ? 'bull' : net <= -threshold ? 'bear' : 'warn');
 
@@ -183,11 +197,14 @@ export function frameOf(info) {
     changeTone: !finite(diff) ? 'na' : Math.round(diff) > 0 ? 'bull' : Math.round(diff) < 0 ? 'bear' : 'flat',
     // the normal move still to come: is the change from the open a real cushion?
     risk: ready ? riskText(m.closeRange) : '',
-    timer: timeLeft(info?.remainingSec),
     progress: finite(info?.progress) ? Math.min(1, Math.max(0, info.progress)) : null,
-    // the last 10% of the candle: time left and progress bar in yellow, and the Close
-    // Estimate drawn larger (near the close it says more than the meter)
+    // the last 10% of the candle: progress bar in yellow, and the Close Estimate drawn
+    // larger (near the close it says more than the meter)
     late,
+    // latest CHoCH / BOS of the external (E) and internal (I) structure
+    smc: smcOf(info?.smc),
+    // score of the nearest support (under the red end) and resistance (under the green end)
+    sr: srOf(info?.sr),
     dots: grouped.dots,
     dotSplit: grouped.split,
   };
