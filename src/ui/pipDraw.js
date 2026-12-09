@@ -23,7 +23,8 @@
  *   └─────────────────────────────────────────────────────────┘
  * Top right, where the time left used to be: the latest CHoCH (C / CH) and BOS (B / BOS) of the
  * external (E, large swings) and internal (I, small swings) market structure of the timeframe's
- * own candles, ▲ green bullish, ▼ red bearish, – grey
+ * own candles, ▲ green bullish, ▼ red bearish, a grey arrow = a BOS from before the latest
+ * CHoCH (against it: the CHoCH is the state now), – grey
  * none yet ("CH" / "BOS" where they fit, else "C" / "B"). Under the gauge's red end: the score
  * of the nearest resistance of the Levels list, under its green end: the nearest support, in
  * the Levels list's strength colours ("—" when there is none on that side), just under the arc
@@ -386,7 +387,8 @@ function smcLayout(c, rows, s, long) {
 
 /**
  * The market-structure block (pipModel smcOf): two rows, E (external) and I (internal), each
- * the latest CHoCH and BOS, right-aligned at `right` and centred on y1 and y2. "CH" / "BOS"
+ * the latest CHoCH and BOS (a BOS against the CHoCH, older than it, in grey), right-aligned at
+ * `right` and centred on y1 and y2. "CH" / "BOS"
  * where they fit in maxW at `size`, else "C" / "B", shrunk together if still too wide.
  * Returns the width used.
  */
@@ -403,7 +405,9 @@ function smcBlock(c, f, right, y1, y2, size, maxW) {
     let x = x0 + L.keyW + L.gap;
     [r.choch, r.bos].forEach((d, k) => {
       const m = MARK[d] ?? MARK[0];
-      text(c, `${L.names[k]}${m.arrow}`, x, y, L.s, { weight: 800, color: toneColor(m.tone), maxW: L.colW[k] });
+      // a BOS from before the latest CHoCH (against it) is grey: the CHoCH is the state now
+      const tone = k === 1 && r.bosOld ? 'na' : m.tone;
+      text(c, `${L.names[k]}${m.arrow}`, x, y, L.s, { weight: 800, color: toneColor(tone), maxW: L.colW[k] });
       x += L.colW[k] + L.gap;
     });
   });

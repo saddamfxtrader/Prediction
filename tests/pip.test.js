@@ -156,8 +156,8 @@ test('one timeframe: what its Master Meter says, from a replayed candle', () => 
   assert.equal('timer' in f, false); // no countdown: the progress bar shows how far the candle is
   // latest CHoCH / BOS of the external (E) and internal (I) structure: +1 up, -1 down, 0 none
   assert.deepEqual(f.smc.map((r) => r.key), ['E', 'I']);
-  assert.deepEqual(f.smc[0], { key: 'E', choch: 1, bos: 1 });
-  assert.deepEqual(f.smc[1], { key: 'I', choch: -1, bos: 1 });
+  assert.deepEqual(f.smc[0], { key: 'E', choch: 1, bos: 1, bosOld: false });
+  assert.deepEqual(f.smc[1], { key: 'I', choch: -1, bos: 1, bosOld: true }); // the BOS up came before the CHoCH down
   // nearest support / resistance of the Levels list: score and strength category
   assert.deepEqual(f.sr, { support: { score: 72, key: 'strong' }, resistance: { score: 41, key: 'weak' } });
   assert.ok(f.flag === null || ['TURN?', 'VOL↑', 'EARLY'].includes(f.flag.text));
@@ -695,7 +695,7 @@ test('Dashboard.pipInfo: meter model, change and time left of its own candle', (
   assert.equal(none.level, null);
   assert.equal(frameOf(none).level, null);
   // no data: grey "–" for every structure mark, "—" under both ends of the gauge
-  assert.deepEqual(frameOf(none).smc, [{ key: 'E', choch: 0, bos: 0 }, { key: 'I', choch: 0, bos: 0 }]);
+  assert.deepEqual(frameOf(none).smc, [{ key: 'E', choch: 0, bos: 0, bosOld: false }, { key: 'I', choch: 0, bos: 0, bosOld: false }]);
   assert.deepEqual(frameOf(none).sr, { support: null, resistance: null });
 });
 
@@ -1069,7 +1069,7 @@ test('structure block where the time left was, nearest resistance / support unde
     smc: { external: { bos: 1, choch: -1 }, internal: { bos: -1, choch: 0 } },
   }));
   const model = pipModel(infos);
-  assert.deepEqual(model.frames[0].smc, [{ key: 'E', choch: -1, bos: 1 }, { key: 'I', choch: 0, bos: -1 }]);
+  assert.deepEqual(model.frames[0].smc, [{ key: 'E', choch: -1, bos: 1, bosOld: true }, { key: 'I', choch: 0, bos: -1, bosOld: false }]);
   for (const aspect of [16 / 9, 1]) {
     const { width, height } = pictureSize(aspect);
     const c = recorder();
@@ -1086,11 +1086,12 @@ test('structure block where the time left was, nearest resistance / support unde
     const bias = mine.find((t) => t.str === model.frames[0].bias);
     assert.ok(E.x0 >= bias.x1, 'right of the bias');
     assert.ok(cell.x + cell.w - Math.max(...mine.filter((t) => Math.abs(t.y0 - E.y0) < 1).map((t) => t.x1)) < 0.1 * L.unit, 'at the right edge');
-    // ▲ green = bullish, ▼ red = bearish, – grey = none yet; CHoCH first, then BOS
+    // ▲ green = bullish, ▼ red = bearish, – grey = none yet; CHoCH first, then BOS; a BOS
+    // against the CHoCH (older than it) keeps its arrow in grey
     const row = (y) => mine.filter((t) => Math.abs(t.y0 - y) < 1 && t.str !== 'E' && t.str !== 'I').sort((a, b) => a.x0 - b.x0);
     const [ech, ebos] = row(E.y0), [ich, ibos] = row(I.y0);
     assert.match(ech.str, /^CH?▼$/); assert.equal(ech.color, '#ff5367');
-    assert.match(ebos.str, /^B(OS)?▲$/); assert.equal(ebos.color, '#22c58b');
+    assert.match(ebos.str, /^B(OS)?▲$/); assert.equal(ebos.color, '#8a93a6');
     assert.match(ich.str, /^CH?–$/); assert.equal(ich.color, '#8a93a6');
     assert.match(ibos.str, /^B(OS)?▼$/); assert.equal(ibos.color, '#ff5367');
     assert.ok(Math.abs(ech.x0 - ich.x0) < 1e-6 && Math.abs(ebos.x0 - ibos.x0) < 1e-6, 'columns line up');
@@ -1105,6 +1106,46 @@ test('structure block where the time left was, nearest resistance / support unde
     // the countdown is gone
     assert.ok(!mine.some((t) => /^\d+:\d\d$|^\d+h\d\dm$/.test(t.str)));
   }
+});
+
+test('structure rows: a BOS against the CHoCH is older than it, so it is grey and the CHoCH is the state now', async () => {
+  const { structureBreak } = await import('../src/analyzers/structure.js');
+  // every pair: only a BOS pointing against a CHoCH is old
+  for (const choch of [-1, 0, 1]) for (const bos of [-1, 0, 1]) {
+    const [r] = smcOf({ external: { choch, bos } });
+    assert.equal(r.bosOld, choch !== 0 && bos !== 0 && bos !== choch, `CH ${choch} BOS ${bos}`);
+  }
+  // why: on any run of breaks labelled as SMC does, a BOS against the latest CHoCH always came
+  // before it, and the CHoCH's arrow is the trend now
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let run = 0; run < 300; run++) {
+    const st = { trend: 0, bos: 0, choch: 0 };
+    let lastBos = -1, lastChoch = -1;
+    for (let i = 0; i < 40; i++) {
+      const dir = rnd() < 0.5 ? 1 : -1;
+      const before = { ...st };
+      structureBreak(st, dir);
+      if (st.choch !== before.choch || before.trend === -dir) lastChoch = i; else lastBos = i;
+      const [r] = smcOf({ external: st });
+      if (r.bosOld) assert.ok(lastBos < lastChoch, 'the grey BOS is older than the CHoCH');
+      if (st.choch) assert.equal(st.trend, st.choch, 'the CHoCH arrow is the trend');
+      else assert.equal(st.trend, st.bos);
+    }
+  }
+  // drawn: E CH▲ BOS▼ (the case on the phone) = CH▲ green, BOS▼ grey; I CH▲ BOS▲ = both green
+  const model = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id, {
+    smc: { external: { trend: 1, choch: 1, bos: -1 }, internal: { trend: 1, choch: 1, bos: 1 } },
+  })));
+  const c = recorder();
+  const L = drawPip(c, model, { ...pictureSize(16 / 9), radius: 80 });
+  const cell = L.cells[0];
+  const mine = c.texts.filter((t) => t.x0 >= cell.x && t.x1 <= cell.x + cell.w && t.y0 >= cell.y && t.y1 <= cell.y + cell.h);
+  const E = mine.find((t) => t.str === 'E'), I = mine.find((t) => t.str === 'I');
+  const row = (y) => mine.filter((t) => Math.abs(t.y0 - y) < 1 && t.str !== 'E' && t.str !== 'I').sort((a, b) => a.x0 - b.x0);
+  const [ech, ebos] = row(E.y0), [ich, ibos] = row(I.y0);
+  assert.deepEqual([ech.str.slice(-1), ech.color, ebos.str.slice(-1), ebos.color], ['▲', '#22c58b', '▼', '#8a93a6']);
+  assert.deepEqual([ich.str.slice(-1), ich.color, ibos.str.slice(-1), ibos.color], ['▲', '#22c58b', '▲', '#22c58b']);
 });
 
 test('structure block and level badges never overlap or leave the window, whatever their text', () => {

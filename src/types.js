@@ -189,7 +189,7 @@
  * @property {boolean} late           the last 10% of the candle
  * @property {string[]} dots          section tones, Position group first
  * @property {number} dotSplit        how many dots are in the Position group
- * @property {{key:('E'|'I'), choch:(-1|0|1), bos:(-1|0|1)}[]} smc  smcOf(): External then Internal
+ * @property {{key:('E'|'I'), choch:(-1|0|1), bos:(-1|0|1), bosOld:boolean}[]} smc  smcOf(): External then Internal
  *                                    structure of the timeframe's own candles (large / small swings), the last
  *                                    CHoCH and BOS of each (1 up, -1 down, 0 none yet)
  * @property {{support:?{score:number, key:?string}, resistance:?{score:number, key:?string}}} sr
