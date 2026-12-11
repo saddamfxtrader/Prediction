@@ -12,11 +12,13 @@
  *   edge   = win rate − average fair price paid (in cents per 1-dollar share); > 0 means the
  *            signal knew something the price did not
  *   ev     = average return of 1 USDT bought at the fair price + SPREAD (after the spread)
- * Signals are what the floating window (PiP) shows: each timeframe's side, "ALL 3", and the
- * M5 signal (src/engine/m5Signal.js: the moment it sounds); "price" (buy the side the price
- * is on) is the reference, which by construction has an edge of about 0.
- * The M5 signal also gets its own numbers (signalSummary): how often it sounds, how often it
- * was right, Up and Down apart, against the simple rule and the fair price.
+ * Signals are what the floating window (PiP) shows: each timeframe's side and "ALL 3"; "price"
+ * (buy the side the price is on) is the reference, which by construction has an edge of about 0.
+ * The M5 signal (src/engine/m5Signal.js, rule 2) tells during one M5 candle how the NEXT one
+ * will close, so it is not priced on the running candle: it gets its own numbers
+ * (signalSummary): how often it sounds, how often the next candle closed its way (strong and
+ * quota signals apart, Up and Down apart), against the simple reversal rule and the fair
+ * price of a candle that has not opened (50¢).
  * Nothing here changes the app.
  */
 import { fitLogistic, blockBootstrapCI } from './sectionStats.js';
@@ -54,7 +56,6 @@ export const allOf = (sides) => (sides.length && sides.every((x) => x === 1) ? 1
 export const SIGNALS = [
   { id: 'price', label: 'দাম যেদিকে (তুলনা)', side: (r) => Math.sign(r.z) },
   { id: 'all3', label: 'ALL 3 একমত', side: (r) => allOf(r.sides) },
-  { id: 'signal', label: 'M5 সিগনাল (সাউন্ডের মুহূর্তে)', side: (r) => r.signal ?? 0, anyOffset: true },
   ...FRAMES.map((id, i) => ({ id, label: `${id} মিটার`, side: (r) => r.sides[i] ?? 0 })),
 ];
 
@@ -192,43 +193,47 @@ export function wilson(k, n, z = 1.96) {
 }
 
 /**
- * The M5 signal's own numbers. list: the signals as measure-m5 records them:
- *   [{ t, m5, off, side (1 Up, −1 Down), y (1 Up, 0 Down, null tie), z,
- *      fairSide: the scoreboard's fair price of its side (walk-forward, fitted only on
- *        earlier candles: m5Report adds it; null in the first fold),
- *      ruleFairSide: the rule's own fair-price table (SIGNAL.fair) at that moment }]
- * The edge is measured against the scoreboard's fair price (the prompt's "scoreboard
- * model"): it follows the market of the period measured. Against the rule's own table
- * (fitted once, on the research's training days) it is shown apart, because that table
- * can drift: on the validation days it priced the side of the price about 3¢ too low.
+ * The M5 signal's own numbers (rule 2: each signal tells how the NEXT M5 candle closes).
+ * list: the signals as measure-m5 records them:
+ *   [{ t (the moment it sounded), m5 (the running candle), target (the candle it is about),
+ *      off (seconds of the running candle), side (1 Up, −1 Down), prob, tier ('strong' |
+ *      'quota'), forced, run (price − open of the running candle at the signal),
+ *      y (the target: 1 Up, 0 Down, null tie), fairSide (default 0.5) }]
+ * The fair price of a candle that has not opened is 50¢ either side (nothing of it is known
+ * yet), so the edge is the win rate − 50%; a list item may carry its own fairSide.
  * hoursByHour: replayed hours per UTC hour of the day (24 numbers); days: the UTC days
- * replayed in full (ms of their start). A tie counts as Down (the project's rule): a Down
- * signal wins it, an Up signal loses it; ties are also counted apart.
+ * replayed in full (ms of their start): their clock hours are counted for the hour quota
+ * (hoursUnderMin: the share of them with fewer than SIGNAL.quota.minPerHour signals). A tie
+ * counts as Down (the project's rule): a Down signal wins it, an Up signal loses it; ties are
+ * also counted apart.
  */
 export function signalSummary(list, { hoursByHour = null, days = [], reps, seed } = {}) {
   const hours = hoursByHour ? hoursByHour.reduce((a, b) => a + b, 0) : null;
   const won = (s) => (s.y == null ? (s.side === -1 ? 1 : 0) : s.side === 1 ? s.y : 1 - s.y);
   const n = list.length, k = list.reduce((a, s) => a + won(s), 0);
   const [lo, hi] = wilson(k, n);
-  const part = (dir) => {
-    const x = list.filter((s) => s.side === dir), w = x.reduce((a, s) => a + won(s), 0), [l, h] = wilson(w, x.length);
+  const part = (x) => {
+    const w = x.reduce((a, s) => a + won(s), 0), [l, h] = wilson(w, x.length);
     return { n: x.length, win: x.length ? w / x.length : null, lo: l, hi: h };
   };
-  // the simple rule at the same moments: the side the price is on (z > 0 = Up; exactly at the open = no call)
-  const simple = list.filter((s) => s.z !== 0 && finite(s.z));
-  const simpleWon = simple.reduce((a, s) => a + won({ ...s, side: s.z > 0 ? 1 : -1 }), 0);
-  const edgeOn = (key) => {
-    const priced = list.filter((s) => finite(s[key]));
-    const ci = priced.length >= 2 ? blockBootstrapCI(priced.map((s) => won(s) - s[key]), { reps, seed }) : null;
-    return { n: priced.length, win: priced.length ? priced.reduce((a, s) => a + won(s), 0) / priced.length : null, paid: priced.length ? priced.reduce((a, s) => a + s[key], 0) / priced.length : null, edge: ci?.mean ?? null, lo: ci?.lo ?? null, hi: ci?.hi ?? null };
-  };
+  // the simple rule at the same moments: the next candle the opposite of the running candle's colour so far
+  const guess = (s) => (s.run > 0 ? -1 : 1);
+  const simple = list.filter((s) => finite(s.run) && s.run !== 0);
+  const simpleWon = simple.reduce((a, s) => a + won({ ...s, side: guess(s) }), 0);
+  const priced = list.map((s) => ({ ...s, pay: finite(s.fairSide) ? s.fairSide : 0.5 }));
+  const ci = priced.length >= 2 ? blockBootstrapCI(priced.map((s) => won(s) - s.pay), { reps, seed }) : null;
   const perDay = new Map(days.map((d) => [d, 0]));
+  const perHour = new Map();
+  for (const d of days) for (let h = 0; h < 24; h++) perHour.set(d + h * 3_600_000, 0);
   for (const s of list) {
     const d = Math.floor(s.m5 / 86_400_000) * 86_400_000;
     if (perDay.has(d)) perDay.set(d, perDay.get(d) + 1);
+    const h = Math.floor((s.target ?? s.m5 + M5_MS) / 3_600_000) * 3_600_000;
+    if (perHour.has(h)) perHour.set(h, perHour.get(h) + 1);
   }
   const counts = Array(24).fill(0);
   for (const s of list) counts[new Date(s.t).getUTCHours()]++;
+  const hourCounts = [...perHour.values()];
   return {
     ruleVersion: SIGNAL.ruleVersion,
     n,
@@ -237,19 +242,24 @@ export function signalSummary(list, { hoursByHour = null, days = [], reps, seed 
     byHourUtc: hoursByHour ? counts.map((c, h) => (hoursByHour[h] ? c / hoursByHour[h] : null)) : null,
     perDay: { min: perDay.size ? Math.min(...perDay.values()) : null, max: perDay.size ? Math.max(...perDay.values()) : null, days: perDay.size },
     daysWithout: [...perDay.values()].filter((c) => c === 0).length,
+    clockHours: hourCounts.length,
+    hoursUnderMin: hourCounts.length ? hourCounts.filter((c) => c < SIGNAL.quota.minPerHour).length / hourCounts.length : null,
+    mostInHour: hourCounts.length ? Math.max(...hourCounts) : null,
     win: n ? k / n : null, lo, hi,
-    up: part(1), down: part(-1),
+    up: part(list.filter((s) => s.side === 1)), down: part(list.filter((s) => s.side === -1)),
+    strong: part(list.filter((s) => s.tier === 'strong')), quota: part(list.filter((s) => s.tier === 'quota')),
+    forced: part(list.filter((s) => s.forced)),
     ties: list.filter((s) => s.y == null).length,
-    simple: { n: simple.length, win: simple.length ? simpleWon / simple.length : null, agree: simple.length ? simple.filter((s) => (s.z > 0 ? 1 : -1) === s.side).length / simple.length : null },
-    fair: edgeOn('fairSide'),         // against the scoreboard's fair price (walk-forward)
-    ruleFair: edgeOn('ruleFairSide'), // against the rule's own table (SIGNAL.fair)
+    simple: { n: simple.length, win: simple.length ? simpleWon / simple.length : null, agree: simple.length ? simple.filter((s) => guess(s) === s.side).length / simple.length : null },
+    fair: { n: priced.length, win: n ? k / n : null, paid: n ? priced.reduce((a, s) => a + s.pay, 0) / n : null, edge: ci?.mean ?? null, lo: ci?.lo ?? null, hi: ci?.hi ?? null },
     meanSecond: n ? list.reduce((a, s) => a + s.off, 0) / n : null,
+    meanLeadSec: n ? list.reduce((a, s) => a + ((s.target ?? s.m5 + M5_MS) - s.t) / 1000, 0) / n : null,
   };
 }
 
 /**
  * The whole report from the measured rows.
- * rows: [{ t, m5, off, z, y, sides: [M15, M5, M1] codes, signal: 1 | −1 | null }].
+ * rows: [{ t, m5, off, z, y, sides: [M15, M5, M1] codes }].
  * meta: { days, candles, ties, sigmaUsd, period, … } from measure-m5.
  * signal: { list, hoursByHour, days } (measure-m5): the M5 signal's own numbers, for the whole
  * period and, apart, from the forward test's start on.
@@ -258,15 +268,10 @@ export function m5Report(rows, meta = {}, { forwardFrom = Date.parse(FORWARD.fro
   const on = finite(forwardFrom);
   const fair = withFair(rows, { forwardFrom: on ? forwardFrom : null });
   const after = on ? fair.filter((r) => r.t >= forwardFrom) : [];
-  // each signal at the scoreboard's fair price of its moment (walk-forward; forward test: fairF)
-  const at = new Map(fair.filter((r) => r.signal).map((r) => [r.t, r]));
-  const priced = (list, key) => list.map((s) => {
-    const p = at.get(s.t)?.[key];
-    return { ...s, fairSide: finite(p) ? (s.side === 1 ? p : 1 - p) : null };
-  });
+  // the M5 signal is about a candle that has not opened: its fair price is 50¢ (signalSummary)
   const sig = signal ? {
-    whole: signalSummary(priced(signal.list, 'fair'), { hoursByHour: signal.hoursByHour, days: signal.days, ...opts }),
-    forward: on ? signalSummary(priced(signal.list.filter((s) => s.t >= forwardFrom), 'fairF'), {
+    whole: signalSummary(signal.list, { hoursByHour: signal.hoursByHour, days: signal.days, ...opts }),
+    forward: on ? signalSummary(signal.list.filter((s) => s.t >= forwardFrom), {
       hoursByHour: signal.forwardHoursByHour ?? null, days: (signal.days ?? []).filter((d) => d >= forwardFrom), ...opts,
     }) : null,
   } : null;
@@ -330,18 +335,20 @@ function m5SignalMarkdown(x, title) {
   const out = [title, ''];
   if (!x?.n) return [...out, 'এই সময়ে কোনো সিগনাল আসেনি।', ''].join('\n');
   const hours = finite(x.hours) ? `, চালু থাকা ${x.hours.toFixed(1)} ঘণ্টায়` : '';
+  const tier = (t) => `${t.n}টি, ${pct(t.win)}${range(t.lo, t.hi)}`;
   out.push(
     `| মাপ | মান |`, '|---|---|',
-    `| সিগনাল | ${x.n}টি${hours} |`,
-    `| প্রতি ঘণ্টায় | ${finite(x.perHour) ? x.perHour.toFixed(2) : '—'} |`,
+    `| সিগনাল (প্রতিটি পরের M5 ক্যান্ডেল নিয়ে) | ${x.n}টি${hours} |`,
+    `| প্রতি ঘণ্টায় | ${finite(x.perHour) ? x.perHour.toFixed(2) : '—'} · ${SIGNAL.quota.minPerHour}টির কম পাওয়া ঘণ্টা: ${pct(x.hoursUnderMin)} · এক ঘণ্টায় সবচেয়ে বেশি: ${x.mostInHour ?? '—'} |`,
     `| দিনে (কম–বেশি) | ${x.perDay.days ? `${x.perDay.min}–${x.perDay.max}` : '—'} · সিগনাল ছাড়া দিন: ${x.daysWithout} |`,
-    `| জেতার হার [95% সীমা] | ${pct(x.win)}${range(x.lo, x.hi)} |`,
-    `| Up (সবুজ) সিগনাল | ${x.up.n}টি, ${pct(x.up.win)}${range(x.up.lo, x.up.hi)} |`,
-    `| Down (লাল) সিগনাল | ${x.down.n}টি, ${pct(x.down.win)}${range(x.down.lo, x.down.hi)} |`,
-    `| সরল নিয়ম একই মুহূর্তে (দাম Open-এর উপরে = Up) | ${pct(x.simple.win)} (সিগনালের সাথে একমত ${pct(x.simple.agree)}) |`,
-    `| **এজ** = জেতার হার − ন্যায্য দাম, স্কোরবোর্ডের ন্যায্য দামে (শুধু আগের ক্যান্ডেলে শেখা) [95% সীমা] | **${cents(x.fair.edge)}${range(x.fair.lo, x.fair.hi, cents)}** (${x.fair.n}টি সিগনালে: জেতা ${pct(x.fair.win)}, গড় ন্যায্য দাম ${finite(x.fair.paid) ? `${(x.fair.paid * 100).toFixed(1)}¢` : '—'}) |`,
-    `| এজ, নিয়মের নিজের ন্যায্য-দামের টেবিলে (SIGNAL.fair, একবার শেখা; সময়ের সাথে সরে যেতে পারে) | ${cents(x.ruleFair.edge)}${range(x.ruleFair.lo, x.ruleFair.hi, cents)} (গড় ন্যায্য দাম ${finite(x.ruleFair.paid) ? `${(x.ruleFair.paid * 100).toFixed(1)}¢` : '—'}) |`,
-    `| গড়ে ক্যান্ডেলের কত সেকেন্ডে | ${finite(x.meanSecond) ? x.meanSecond.toFixed(0) : '—'} s |`,
+    `| **জেতার হার** [95% সীমা] | **${pct(x.win)}${range(x.lo, x.hi)}** |`,
+    `| শক্তিশালী (strong) সিগনাল | ${tier(x.strong)} |`,
+    `| কোটার (quota: ঘণ্টায় ${SIGNAL.quota.minPerHour}টি রাখতে, তুলনামূলক দুর্বল) সিগনাল | ${tier(x.quota)} · এর মধ্যে বাধ্যতামূলক (শেষ ক্যান্ডেলগুলোয়): ${tier(x.forced)} |`,
+    `| Up (সবুজ) সিগনাল | ${tier(x.up)} |`,
+    `| Down (লাল) সিগনাল | ${tier(x.down)} |`,
+    `| সরল নিয়ম একই মুহূর্তে (চলমান ক্যান্ডেলের উল্টো রং) | ${pct(x.simple.win)} (সিগনালের সাথে একমত ${pct(x.simple.agree)}) |`,
+    `| **এজ** = জেতার হার − ন্যায্য দাম (পরের ক্যান্ডেল খোলার আগে ৫০¢) [95% সীমা] | **${cents(x.fair.edge)}${range(x.fair.lo, x.fair.hi, cents)}** |`,
+    `| গড়ে চলমান ক্যান্ডেলের কত সেকেন্ডে · পরের ক্যান্ডেল খোলার কত আগে | ${finite(x.meanSecond) ? x.meanSecond.toFixed(0) : '—'} s · ${finite(x.meanLeadSec) ? x.meanLeadSec.toFixed(0) : '—'} s |`,
     `| দাম হুবহু Open-এ বন্ধ (সমান) | ${x.ties}টি: প্রকল্পের নিয়মে Down (Down সিগনাল জেতে, Up হারে) |`,
     '',
   );
@@ -360,7 +367,7 @@ export function m5Markdown(r) {
   out.push(
     'প্রশ্ন একটাই: **PiP যা দেখায় আর M5 সিগনাল যা বলে, তা দেখে Binance-এর দামে কিনলে কি লাভ হতো?**',
     '',
-    '- **কীভাবে মাপা:** M15, M5, M1 তিনটি ড্যাশবোর্ড পেজের নিজের কোড দিয়েই (tools/replay.js: Close Estimate-সহ) অতীতের প্রতিটি সেকেন্ডে আবার চালানো হয়েছে। প্রতি ৫ সেকেন্ডে PiP যা দেখাত (প্রতিটির দিক, ALL 3) আর M5 সিগনালের নিয়ম (src/engine/m5Signal.js, প্রতি ক্যান্ডেলে প্রথম সিগনালটি, যখন সাউন্ড বাজত), আর সেই মুহূর্তের ৫ মিনিটের ক্যান্ডেল রেকর্ড করা হয়েছে। (Order book-এর ইতিহাস নেই, তাই Liquidity সেকশন বাদে; সিগনালের নিয়মও Liquidity পড়ে না।)',
+    '- **কীভাবে মাপা:** M15, M5, M1 তিনটি ড্যাশবোর্ড পেজের নিজের কোড দিয়েই (tools/replay.js: Close Estimate-সহ) অতীতের প্রতিটি সেকেন্ডে আবার চালানো হয়েছে। প্রতি ৫ সেকেন্ডে PiP যা দেখাত (প্রতিটির দিক, ALL 3) আর সেই মুহূর্তের ৫ মিনিটের ক্যান্ডেল রেকর্ড করা হয়েছে; M5 সিগনালের নিয়ম (src/engine/m5Signal.js, নিয়ম ২) পেজের মতোই চলমান ক্যান্ডেলে চলেছে, প্রতিটি পরের ক্যান্ডেলের জন্য প্রথম সিগনালটি (যখন সাউন্ড বাজত) সেই পরের ক্যান্ডেলের Close দিয়ে মাপা। (Order book-এর ইতিহাস নেই, তাই Liquidity সেকশন বাদে; সিগনালের নিয়মও Liquidity পড়ে না।)',
     '- **ন্যায্য দাম:** দাম Open থেকে কত দূরে আর কত সময় বাকি, শুধু এ থেকে Up-এর সম্ভাবনা। Binance-এর share-এর দাম মোটামুটি এভাবেই চলে (যেমন ২:০১ বাকি, Open থেকে +$79 উপরে: Up 93%)। মডেল শেখে শুধু আগের ক্যান্ডেল থেকে।',
     '- **এজ (¢)** = জেতার হার − যে দামে কেনা হতো। **ধনাত্মক হলেই কেবল লাভ সম্ভব**, তাও Binance-এর স্প্রেড (screenshot অনুযায়ী প্রায় ০.৫–২.৫¢) বাদ দেওয়ার পরে। জেতার হার বেশি দেখালেই ভালো নয়: দাম যেদিকে, সেদিকে কিনলে প্রায়ই জেতা যায়, কিন্তু দামও ততটাই বেশি।',
     '- **রায়:** ✅ 95% সীমা পুরোটাই শূন্যের উপরে (ন্যায্য দামের চেয়ে বেশি জিতেছে) · ❌ পুরোটাই নিচে · ➖ ভাগ্য থেকে আলাদা করা যায় না। বন্ধনীতে ট্রেডের সংখ্যা। অনেক ঘর একসাথে মাপা হয়, তাই একটি ✅ একা প্রমাণ নয়: **ভরসা শুধু ফরওয়ার্ড টেস্টের ✅-এ** (নিচে)।',
@@ -370,7 +377,7 @@ export function m5Markdown(r) {
   const ms = r.m5Signal;
   out.push(m5SignalMarkdown(ms?.whole, `## ১. M5 সিগনাল${ms?.whole ? ` (নিয়ম ${ms.whole.ruleVersion})` : ''}: পুরো সময়`));
   if (ms?.forward) out.push(m5SignalMarkdown(ms.forward, `### M5 সিগনাল: ফরওয়ার্ড টেস্ট${r.forward ? ` (${day(r.forward.from)} থেকে, আসল প্রমাণ)` : ''}`));
-  out.push('জেতার হার বেশি হলেই লাভ নয়: সিগনাল যেদিকে বলে, Binance-এ সেদিকের share-এর দামও তত বেশি। **এজ ধনাত্মক** (95% সীমা শূন্যের উপরে) হলেই তবে সিগনাল দামের চেয়ে বেশি জানে।', '');
+  out.push('সিগনাল বাজে পরের ক্যান্ডেল খোলার আগেই, তখন সেই ক্যান্ডেলের ন্যায্য দাম ৫০¢: তাই এখানে জেতার হার ৫০%-এর যত ওপরে, এজ তত। ক্যান্ডেল খোলার পর দাম সরে গেলে Binance-এর দামও সরে যায়: সিগনালের পর যত তাড়াতাড়ি কেনা যায়, তত ভালো। **এজ ধনাত্মক** (95% সীমা শূন্যের উপরে) হলেই তবে সিগনাল কয়েন-টসের চেয়ে বেশি জানে।', '');
 
   const d = r.dollars;
   if (d) {

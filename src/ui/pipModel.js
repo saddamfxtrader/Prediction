@@ -264,25 +264,33 @@ export function chartOf(info) {
 }
 
 /**
- * The M5 signal as the floating window shows it in its header, from SignalFeed.shown(): the
- * direction, the M5 candle it is for ("14:35"), the seconds since it sounded and, after that
- * candle closed, its result. No recent signal: "waiting".
+ * The M5 signal as the floating window shows it in its header. `shown` is SignalFeed.shown()
+ * (the newest signal: about the NEXT M5 candle) or, while there is none, SignalFeed.waiting()
+ * (how near the rule is to one).
+ *   a signal, before its candle opens: "▲ UP 14:40" … "in 0:25" (the seconds until it opens)
+ *   while its candle runs: "▲ UP 14:40" … "0:40 ago" (since it sounded), filled in its colour
+ *   after its candle closed: "▲ UP 14:40" … "✓ FOR" (or ✗ AGAINST, = TIE)
+ *   no signal yet: "M5 ▲62%" … "→14:40": the rule leans Up for the 14:40 candle and is 62% of
+ *     the way from a coin flip to a signal (100% = it sounds); `progress` (0 … 1) also fills
+ *     the pill; "M5 SKIP" once the decision about that candle passed without a signal;
+ *     "M5 MAX" … "5/h" when the clock hour already had its most signals; "M5 --%" without data
  * One text for a header too narrow for both parts (a portrait window): `short`, the direction
- * and candle while there is no result ("▲ UP 14:35"), then the direction and ✓ / ✗
+ * and candle while there is no result ("▲ UP 14:40"), then the direction and ✓ / ✗
  * ("▲ UP ✓"); `tiny` for the narrowest, the direction alone ("▲ UP"), then the arrow and
- * ✓ / ✗ ("▲ ✓"). The fill and outline still say whether its candle runs.
+ * ✓ / ✗ ("▲ ✓"); while waiting "M5 ▲62%" and "▲62%".
  */
 export function signalOf(shown) {
-  if (!shown) return { tone: 'na', text: 'M5 SIGNAL', sub: 'waiting', short: 'M5 SIGNAL', tiny: 'M5', running: false, ageSec: null };
+  if (!shown || shown.waiting) return waitingOf(shown);
   const up = shown.direction === 'Up';
   const result = shown.outcome === 'for' ? '✓ FOR' : shown.outcome === 'against' ? '✗ AGAINST' : shown.outcome === 'tie' ? (shown.won ? '= TIE ✓' : '= TIE ✗') : '';
   const side = up ? '▲ UP' : '▼ DOWN';
   const text = `${side} ${shown.candle}`;
   const mark = result.includes('✓') ? '✓' : '✗';
+  const ahead = shown.ahead && finite(shown.startsInSec);
   return {
     tone: up ? 'bull' : 'bear',
     text,
-    sub: result || `${ageText(shown.ageSec)} ago`,
+    sub: result || (ahead ? `in ${ageText(shown.startsInSec)}` : `${ageText(shown.ageSec)} ago`),
     short: result ? `${side} ${mark}` : text,
     tiny: result ? `${up ? '▲' : '▼'} ${mark}` : side,
     running: Boolean(shown.running),
@@ -291,11 +299,28 @@ export function signalOf(shown) {
   };
 }
 
+/** The header while no signal is shown: how near the next one is (see signalOf). */
+function waitingOf(w) {
+  const base = { tone: 'na', running: false, ageSec: null, lean: null, progress: null };
+  if (!w) return { ...base, text: 'M5 --%', sub: '', short: 'M5 --%', tiny: '--%' };
+  const to = `→${w.candle}`;
+  if (w.capped) return { ...base, text: 'M5 MAX', sub: '5/h', short: 'M5 MAX', tiny: 'MAX' };
+  if (w.skipped) return { ...base, text: 'M5 SKIP', sub: to, short: 'M5 SKIP', tiny: 'SKIP' };
+  if (!finite(w.pct)) return { ...base, text: 'M5 --%', sub: to, short: 'M5 --%', tiny: '--%' };
+  const arrow = w.lean === 'Up' ? '▲' : w.lean === 'Down' ? '▼' : '';
+  const pct = `${arrow}${Math.max(0, Math.min(99, Math.floor(w.pct)))}%`;
+  return {
+    ...base, text: `M5 ${pct}`, sub: to, short: `M5 ${pct}`, tiny: pct,
+    lean: w.lean ?? null, progress: Math.max(0, Math.min(1, w.pct / 100)),
+  };
+}
+
 /**
  * Everything the floating window shows. infos: Dashboard.pipInfo() of M15, M5, M1 (none =
- * three empty cells); shown: SignalFeed.shown(), drawn in the header between the price and the
- * connection state. The feed is shared, so the header shows the worst connection state of the
- * three; each cell is dimmed on its own when its data is not live.
+ * three empty cells); shown: SignalFeed.shown() or, without a signal, SignalFeed.waiting(),
+ * drawn in the header between the price and the connection state. The feed is shared, so the
+ * header shows the worst connection state of the three; each cell is dimmed on its own when
+ * its data is not live.
  */
 export function pipModel(infos = [], shown = null) {
   const list = infos.length ? infos : TIMEFRAME_ORDER.map((id) => ({ id, label: id }));

@@ -89,7 +89,8 @@ export function longestLosingStreak(signals) {
   return best;
 }
 
-const PARTS = [[0, 59, '20–59 s'], [60, 119, '60–119 s'], [120, 179, '120–179 s'], [180, 300, '180–240 s']];
+/** The minute of the running candle a signal sounded in (rule 2: of the candle before its target). */
+const PARTS = [[0, 59, '0–59 s'], [60, 119, '60–119 s'], [120, 179, '120–179 s'], [180, 239, '180–239 s'], [240, 300, '240–299 s']];
 const partOf = (sec) => PARTS.find(([a, b]) => sec >= a && sec <= b)?.[2] ?? null;
 
 function groupBy(signals, key) {
@@ -118,12 +119,15 @@ export function summarize({ signals = [], candles = [], uptime = [], lastReset =
   const hours = liveMs / 3_600_000;
   const times = [...signals.map((s) => s.id), ...candles.map((c) => c.id), ...uptime.map((u) => u.start)].filter(finite);
   const ends = [...signals.map((s) => s.id + 300_000), ...candles.map((c) => c.id + 300_000), ...uptime.map((u) => u.end)].filter(finite);
-  const simple = done.filter((s) => finite(s.distanceUsd) && s.distanceUsd !== 0);
-  const simpleWon = simple.filter((s) => {
-    const guess = s.distanceUsd > 0 ? 'Up' : 'Down';
-    const c = s.result.usd > 0 ? 'Up' : 'Down'; // a tie is Down
-    return guess === c;
-  }).length;
+  // the simple rule at the same moment: rule 2 (next candle) the opposite of the running
+  // candle's colour so far; rule 1's old records (the running candle) its colour so far
+  const simpleGuess = (s) => {
+    const run = s.running?.moveUsd;
+    if (finite(run)) return run > 0 ? 'Down' : run < 0 ? 'Up' : null;
+    return finite(s.distanceUsd) && s.distanceUsd !== 0 ? (s.distanceUsd > 0 ? 'Up' : 'Down') : null;
+  };
+  const simple = done.filter((s) => simpleGuess(s) && finite(s.result.usd));
+  const simpleWon = simple.filter((s) => simpleGuess(s) === (s.result.usd > 0 ? 'Up' : 'Down')).length; // a tie is Down
   const fair = done.filter((s) => finite(s.fairSide));
   const fairMean = fair.length ? fair.reduce((t, s) => t + s.fairSide, 0) / fair.length : null;
   const winRate = n ? won / n : null;
@@ -149,6 +153,7 @@ export function summarize({ signals = [], candles = [], uptime = [], lastReset =
       signalsPerHour: hours > 0 ? Math.round((signals.length / hours) * 100) / 100 : null,
       categories,
       byDirection: groupBy(done, (s) => s.direction),
+      byTier: groupBy(done, (s) => s.tier ?? null),
       bySession: groupBy(done, (s) => s.session),
       byHourUtc: groupBy(done, (s) => s.hourUtc),
       byWeekdayUtc: groupBy(done, (s) => s.weekdayUtc),

@@ -7,10 +7,11 @@ import { SIGNAL_FIELDS, CANDLE_FIELDS, CONDITIONS, CATEGORIES, MOMENTS, shaped, 
 
 /**
  * Records built to the schema (src/records/schema.js): pure functions of what the signal
- * runtime (src/signal/signalFeed.js) saw. A "moment" is one look at the market:
- *   { t, off, price, open, sigma, m5, m15, m1 (meter models), snap (M5 snapshot), atr,
- *     sr: { support, resistance } ({ price, score } each), level (cyan triangle −100…+100),
- *     rule (evaluateSignal result) }
+ * runtime (src/signal/signalFeed.js) saw. A "moment" is one look at the market during the
+ * running (decision) M5 candle:
+ *   { t, off (its seconds), price, open (its open), sigma, m5, m15, m1 (meter models), snap
+ *     (M5 snapshot), atr, sr: { support, resistance } ({ price, score } each), level (cyan
+ *     triangle −100…+100), rule (evaluateSignal result: about the NEXT candle) }
  */
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -127,18 +128,20 @@ export function strategyValues(p, m) {
   }
   const rule = m?.rule;
   for (const k of FEATURES) v[`${p}.rule.features.${k}`] = r(rule?.features?.[k], 4);
-  v[`${p}.rule.z`] = r(rule?.z, 4);
-  v[`${p}.rule.fairUp`] = r(rule?.fair, 4);
   v[`${p}.rule.pUp`] = r(rule?.p, 4);
+  v[`${p}.rule.threshold`] = r(rule?.threshold, 4);
+  v[`${p}.rule.progress`] = r(rule?.progress, 4);
   return v;
 }
 
 /**
- * A new signal record (its result still null). m: the moment it fired; info: { live, ranIn,
- * dataGap, missingSeconds, tab }.
+ * A new signal record (its result still null), keyed by its target: the candle whose close
+ * it tells (openTime), opening after the running candle of the moment m it fired in.
+ * info: { live, ranIn, dataGap, missingSeconds, tab }.
  */
 export function signalRecord(openTime, m, info = {}) {
   const rule = m.rule;
+  const q = rule.quota ?? {};
   const v = {
     ...timeValues(openTime, m.sigma, m.price, m.atr, m.snap, m.m5?.regime),
     signalAtUtc: new Date(m.t).toISOString(),
@@ -146,15 +149,25 @@ export function signalRecord(openTime, m, info = {}) {
     timeZone: timeZone(),
     utcOffsetMin: -new Date(m.t).getTimezoneOffset(),
     second: m.off,
+    leadSec: Math.round((openTime - m.t) / 1000),
     direction: rule.side,
+    tier: rule.tier,
     price: m.price,
-    open: m.open,
-    distanceUsd: r(m.price - m.open),
-    distanceSigma: r(rule.z, 4),
-    fairUp: r(rule.fair, 4),
+    open: null, // the target opens later: written with the result
+    'running.open': m.open,
+    'running.moveUsd': r(finite(m.price) && finite(m.open) ? m.price - m.open : null),
+    'running.moveSigma': r(rule.features?.pr, 4),
+    fairUp: 0.5,
     fairSide: r(rule.fairSide, 4),
+    modelUp: r(rule.p, 4),
     modelProb: r(rule.prob, 4),
     expectedEdge: r(rule.edge, 4),
+    threshold: r(rule.threshold, 4),
+    'quota.count': q.count ?? null,
+    'quota.slot': q.slot ?? null,
+    'quota.first': q.first ?? null,
+    'quota.need': q.need ?? null,
+    'quota.forced': q.forced ?? null,
     ...strategyValues('atSignal', m),
     'rule.bucket': rule.bucket,
     atCloseNote: 'শুধু ব্যর্থ সিগনালে (Live ক্যান্ডেল বন্ধে) atClose-এ মান থাকে',
@@ -174,18 +187,22 @@ export function signalRecord(openTime, m, info = {}) {
 }
 
 /**
- * The signal's result, once its candle closed. res: { close, source ('live' | 'filledLater'),
- * favorable, adverse (USD after the signal; null when not measured), atClose (a moment at the
- * close, only for a live failed signal) }. Returns a new record.
+ * The signal's result, once its target candle closed. res: { open, close (the target's),
+ * source ('live' | 'filledLater'), favorable, adverse (USD from the target's open; null when
+ * not measured), atClose (a moment at the close, only for a live failed signal) }. Returns a
+ * new record.
  */
 export function finishSignal(rec, res) {
   const out = structuredClone(rec);
-  const { outcome, won } = outcomeOf(rec.direction, rec.open, res.close);
-  const cat = categoryOf(rec.direction, rec.open, res.close, finite(rec.volatility.sigma1mPct) ? rec.volatility.sigma1mPct / 100 : null);
+  const open = finite(res.open) ? res.open : rec.open;
+  const sigma = finite(rec.volatility?.sigma1mPct) ? rec.volatility.sigma1mPct / 100 : null;
+  const { outcome, won } = outcomeOf(rec.direction, open, res.close);
+  const cat = categoryOf(rec.direction, open, res.close, sigma);
   const set = (k, x) => setPath(out, k, x);
+  set('open', open ?? null);
   set('result.close', res.close);
-  set('result.usd', r(res.close - rec.open));
-  set('result.sigma', r(resultSigma(rec.open, res.close, rec.volatility.sigma1mPct / 100), 4));
+  set('result.usd', r(finite(open) ? res.close - open : null));
+  set('result.sigma', r(resultSigma(open, res.close, sigma), 4));
   set('result.afterSignalUsd', r(res.close - rec.price));
   set('result.maxFavorableUsd', r(res.favorable));
   set('result.maxAdverseUsd', r(res.adverse));
@@ -201,7 +218,9 @@ export function finishSignal(rec, res) {
 
 /**
  * The small record of a candle without a signal. c: { openTime, ohlc: { open, high, low,
- * close }, sigma, atr, snap, regime, moments: { 60: moment, … }, coveragePct, live, source }.
+ * close }, sigma, atr, snap, regime, moments: { 210: moment, … } (looks of the candle before,
+ * the decision candle, at its seconds MOMENTS), decided (the rule decided about this candle
+ * live and gave no signal), coveragePct, live, source }.
  */
 export function candleRecord(c) {
   const v = {
@@ -211,15 +230,16 @@ export function candleRecord(c) {
     'result.sigma': r(resultSigma(c.ohlc?.open, c.ohlc?.close, c.sigma), 4),
     'result.direction': colorOf(c.ohlc?.open, c.ohlc?.close),
     'result.source': c.ohlc ? (c.source ?? 'live') : null, // null: the close is asked later
+    decided: !!c.decided,
     coveragePct: r(c.coveragePct, 1),
     ...techValues(c.live),
   };
   for (const s of MOMENTS) {
     const m = c.moments?.[s];
-    v[`moments.s${s}.distanceUsd`] = r(m ? m.price - m.open : null);
-    v[`moments.s${s}.z`] = r(m?.rule?.z, 4);
-    v[`moments.s${s}.fairUp`] = r(m?.rule?.fair, 4);
+    v[`moments.s${s}.runningMoveUsd`] = r(m ? m.price - m.open : null);
     v[`moments.s${s}.pUp`] = r(m?.rule?.p, 4);
+    v[`moments.s${s}.threshold`] = r(m?.rule?.threshold, 4);
+    v[`moments.s${s}.progress`] = r(m?.rule?.progress, 4);
     v[`moments.s${s}.score`] = r(m?.m5?.ready ? m.m5.net : null);
     v[`moments.s${s}.m1Side`] = m?.m1?.side ?? null;
     v[`moments.s${s}.m15Side`] = m?.m15?.side ?? null;

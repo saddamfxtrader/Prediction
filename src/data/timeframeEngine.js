@@ -221,8 +221,8 @@ export class TimeframeEngine {
     if (context.priorDayDelta == null) context.priorDayDelta = this.#dayDelta(openTime);
     addBaseline(context, tf, this.calBars, openTime);
     context.levels = [...context.levels, ...this.feed.day.levels(openTime), ...this.#largerOpens()];
-    // the newest finished candles, for the floating window's small chart (no extra request)
-    const recent = bars.candles.filter((b) => b.t < openTime).slice(-CHART_CANDLES).map(({ t, o, h, l, c }) => ({ t, o, h, l, c }));
+    // the newest finished candles, for the floating window's small chart and the M5 signal (no extra request)
+    const recent = bars.candles.filter((b) => b.t < openTime).slice(-CHART_CANDLES).map(({ t, o, h, l, c, v, bv }) => ({ t, o, h, l, c, v, bv }));
     const ctx = { openTime, context, open: official?.t === openTime ? official.o : null, local: !!local, recent };
     if (ctx.open != null || ctx.local) this.ctx = ctx;
     if (local) this.pre = null;

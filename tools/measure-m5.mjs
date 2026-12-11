@@ -12,9 +12,11 @@
  * with its hysteresis). Every 5 seconds one row is kept: the 5-minute candle the moment falls
  * in, how far into it (off), where the price stands against its open in sigmas of the time
  * left (z: sigma from the 60 one-minute bars before the 5-minute open, nothing later), each
- * timeframe's side (the ALL 3 banner), the M5 signal (src/engine/m5Signal.js, evaluated as
- * the page does, the first one of each candle: the moment its sound plays) and the close by
- * the Binance rule (y: above the open 1, below 0, exactly equal null). tools/m5.js turns the
+ * timeframe's side (the ALL 3 banner) and the close by the Binance rule (y: above the open 1,
+ * below 0, exactly equal null). Beside the rows, the M5 signal (src/engine/m5Signal.js, rule 2:
+ * during one M5 candle it tells how the NEXT one closes) is evaluated as the page does, every
+ * SIGNAL.gridSec seconds with the hour's quota (HourCount), the first one for each next candle
+ * (the moment its sound plays), and scored on that next candle's close. tools/m5.js turns the
  * rows into the report; tools/scoreboard-summary.mjs into the run page.
  *
  * Downloads (each once, kept in --cache): 1s klines of the replayed days and of the 2 days
@@ -34,7 +36,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as api from '../src/data/rest.js';
 import { SIGNAL } from '../src/config.js';
-import { evaluateSignal, SignalState, sigmaOf } from '../src/engine/m5Signal.js';
+import { evaluateSignal, SignalState, HourCount, sigmaOf, targetOf } from '../src/engine/m5Signal.js';
 import { History, Replayer, readDayZip, upTo, DAY, KLINE_OF_MS } from './replay.js';
 import { FORWARD, outcomeOf } from './scoreboard.js';
 import { m5Report, sideCode, FRAMES, M5_MS, OFFSETS, SPREAD } from './m5.js';
@@ -65,18 +67,27 @@ async function secondsOf({ source, zips, cacheDir }, from, to) {
   return bars;
 }
 
+/** The finished M5 candles the page hands the signal (its context's, src/main.js look()). */
+export const SIGNAL_CANDLES = 60;
+
 /**
- * The inputs of the M5 signal at one replayed moment (what src/main.js hands the live rule).
- * at: Replayer sample; sigma: σ of the 1-minute bars before the M5 open.
+ * The inputs of the M5 signal at one replayed moment (what src/main.js look() hands the live
+ * rule). at: Replayer sample; sigma: σ of the 1-minute bars before the M5 open; candles: the
+ * finished M5 bars before it, oldest first ({ t, o, h, l, c, v, bv }); quota: HourCount.quota().
  */
-export function signalInput(at, open, sigma) {
+export function signalInput(at, open, sigma, candles = [], quota = undefined) {
   const f5 = at.frames.M5, f15 = at.frames.M15, f1 = at.frames.M1;
   const ctx = f5.session?.context ?? {};
+  const s = f5.snap;
+  const hour = Math.floor(at.m5 / 3_600_000) * 3_600_000;
   return {
-    off: at.off, price: at.price, open, sigma, live: true,
+    off: at.off, price: at.price, open, sigma, live: true, quota,
+    high: s?.high ?? null, low: s?.low ?? null, volume: s?.volume?.total ?? null, buyVolume: s?.volume?.buy ?? null,
+    candles, h1Open: at.m5 === hour ? open : candles.find((b) => b.t === hour)?.o ?? null,
+    levels: s?.levels ?? [], structure: { internal: s?.structure?.internal ?? null, external: s?.structure?.external ?? null },
     m5: f5.model, m15: f15?.model ?? null, m1: f1?.model ?? null,
     atr: ctx.atr ?? null, prevHigh: ctx.prevHigh ?? null, prevLow: ctx.prevLow ?? null,
-    m15Open: f15?.session?.open ?? null, m15Off: f15?.session ? (at.tau - f15.session.openTime) / 1000 : null,
+    m15Open: f15?.session?.open ?? null,
   };
 }
 
@@ -115,6 +126,7 @@ export async function measureM5({
 
   const rows = [], list = [];
   const state = new SignalState();
+  const hour = new HourCount();
   const sigmas = new Map();
   const sigmaAt = (m5) => {
     if (!sigmas.has(m5)) sigmas.set(m5, sigmaOf(upTo(hist.m1, m5, SIGNAL.sigmaMinutes + 1)));
@@ -128,19 +140,24 @@ export async function measureM5({
     if (!five || !finite(at.price) || !finite(sigma) || sigma <= 0) return;
     const y = outcomeOf(five.o, five.c);
     const sides = FRAMES.map((id) => sideCode(at.frames[id]?.model?.side ?? null));
-    let fired = null;
-    if (at.frames.M5?.session) {
-      const res = evaluateSignal(signalInput(at, five.o, sigma));
-      const hit = state.step(at.m5, res);
+    // the M5 signal about the next candle: on its grid, as the page looks (every look is live here)
+    const target = targetOf(at.m5);
+    if (at.frames.M5?.session && at.off % SIGNAL.gridSec === 0) {
+      if (at.off >= SIGNAL.window.fromSec && at.off <= SIGNAL.window.toSec) hour.decided(target);
+      const res = evaluateSignal(signalInput(at, five.o, sigma, upTo(hist.m5, at.m5, SIGNAL_CANDLES), hour.quota(target)));
+      const hit = state.step(target, res);
       if (hit) {
-        fired = hit.side === 'Up' ? 1 : -1;
-        list.push({ t: at.tau, m5: at.m5, off: at.off, side: fired, ruleFairSide: hit.fairSide, prob: hit.prob, z: hit.z, y });
+        hour.add(target);
+        list.push({
+          t: at.tau, m5: at.m5, target, off: at.off, side: hit.side === 'Up' ? 1 : -1, prob: hit.prob, tier: hit.tier,
+          forced: !!hit.quota?.forced, run: at.price - five.o, y: null,
+        });
       }
     }
     rows.push({
       t: at.tau, m5: at.m5, off: at.off,
       z: Math.log(at.price / five.o) / (sigma * Math.sqrt((300 - at.off) / 60)),
-      y, sides, signal: fired,
+      y, sides,
     });
   };
   for (let d = first; d < end; d += DAY) {
@@ -152,6 +169,14 @@ export async function measureM5({
     log(`… ${new Date(stop).toISOString()} (${rows.length} moments, ${list.length} signals)`);
   }
 
+  // each signal's result: how its target candle closed (a target past the end is left out)
+  const closes = new Map(upTo(hist.m5, end, Math.ceil((end - first) / M5_MS) + 2).map((b) => [b.t, b]));
+  const scored = [];
+  for (const x of list) {
+    const b = closes.get(x.target);
+    if (!b || x.target + M5_MS > end) continue;
+    scored.push({ ...x, y: outcomeOf(b.o, b.c) });
+  }
   // replayed hours per UTC hour of the day (signals per hour), and the whole days replayed
   const hoursByHour = (from) => {
     const h = Array(24).fill(0);
@@ -174,9 +199,9 @@ export async function measureM5({
     sigmaUsd: recent.length ? recent[Math.floor(recent.length / 2)] : null,
   }, {
     forwardFrom: forward, reps,
-    signal: { list, hoursByHour: hoursByHour(first), forwardHoursByHour: forward != null ? hoursByHour(forward) : null, days: wholeDays },
+    signal: { list: scored, hoursByHour: hoursByHour(first), forwardHoursByHour: forward != null ? hoursByHour(forward) : null, days: wholeDays },
   });
-  return keepRows ? { report, rows, signals: list } : report;
+  return keepRows ? { report, rows, signals: scored } : report;
 }
 
 async function main() {
@@ -195,7 +220,7 @@ async function main() {
   await writeFile(out, JSON.stringify(report, null, 2));
   const p = (x) => (x == null ? '   —  ' : `${(x * 100).toFixed(1)}`.padStart(6));
   const s = report.m5Signal?.whole;
-  if (s) console.log(`\nM5 signal: ${s.n} signals, ${s.perHour?.toFixed(2)} per hour, win ${p(s.win)}% [${p(s.lo)},${p(s.hi)}], edge at the scoreboard's fair price ${p(s.fair.edge)}¢ [${p(s.fair.lo)},${p(s.fair.hi)}], days without: ${s.daysWithout}`);
+  if (s) console.log(`\nM5 signal (next candle): ${s.n} signals, ${s.perHour?.toFixed(2)} per hour, win ${p(s.win)}% [${p(s.lo)},${p(s.hi)}] (strong ${s.strong.n}: ${p(s.strong.win)}%, quota ${s.quota.n}: ${p(s.quota.win)}%), simple reversal ${p(s.simple.win)}%, hours under ${SIGNAL.quota.minPerHour}: ${p(s.hoursUnderMin)}%`);
   console.log(`\nM5: ${report.candles} candles, ${report.moments} moments. Edge in cents (win rate − fair price), 95% interval:`);
   for (const x of report.signals) {
     const cells = Object.entries(x.cells).map(([k, c]) => `${k === 'any' ? 'any' : `${k}s`} ${c.verdict ? `${p(c.edge)} [${p(c.lo)},${p(c.hi)}] n=${c.n}` : `n=${c.n}`}`);

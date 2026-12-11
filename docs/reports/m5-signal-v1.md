@@ -149,7 +149,7 @@
 - জেতার হার আর সিগনালের সংখ্যা যাচাইয়ে টিকেছে: **৮৯.৫%, ঘণ্টায় ৩.৬৭টি**, সিগনাল ছাড়া কোনো দিন নেই।
 - কিন্তু **দামের অবস্থানের বাইরে বাড়তি জ্ঞান (ধনাত্মক এজ) যাচাইয়ে প্রমাণিত হয়নি।** নিচের ৮.১ দেখুন।
 
-নিয়মটি ঠিক `src/config.js`-এর গোল করা সংখ্যায়, JS-এ (`tools/signal-eval.mjs`; Python-এর সাথে মিলেছে):
+নিয়মটি ঠিক `src/config.js`-এর গোল করা সংখ্যায়, JS-এ (`tools/signal-eval.mjs`, নিয়ম ২-এ সরানো হয়েছে; Python-এর সাথে মিলেছে):
 
 | মাপ | train (in-sample, ৭০ দিন) | **যাচাই (৩০ দিন)** |
 |---|---|---|
@@ -267,7 +267,7 @@ python3 dist.py && python3 final.py                                             
 python3 validate.py && python3 baselines.py                                      # একবারের যাচাই
 python3 calib_check.py && python3 calib_train.py                                 # ৮.১: টেবিলের সরে যাওয়া, নিয়ন্ত্রণ দল
 # ৩. অ্যাপের গোল করা সংখ্যায় JS দিয়ে একই মাপ
-node tools/signal-eval.mjs --dir .research --from 2026-11-10 --to 2026-12-09
+node tools/signal-eval.mjs --dir .research --from 2026-11-10 --to 2026-12-09   # নিয়ম ২-এ টুলটি সরানো হয়েছে: নিয়ম ১-এর commit থেকে চালান
 # ৪. অ্যাপের replay-পথে (স্কোরবোর্ডের মতো)
 node tools/measure-m5.mjs --days 30 --zips <zips> --forward-from off
 ```

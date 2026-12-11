@@ -2,89 +2,186 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 /*
- * The M5 signal (README "M5 সিগনাল"): the rule (src/engine/m5Signal.js, every number in
- * SIGNAL of src/config.js) and its run time (src/signal/signalFeed.js): at most one signal per
- * M5 candle, none when the data is not Live, a sound once over the page, the floating window
- * and every other tab, the result of each signal, the records of candles without one, the
+ * The M5 signal, rule 2 (README "M5 সিগনাল"): during the running M5 candle it tells how the
+ * NEXT one will close. The rule (src/engine/m5Signal.js, every number in SIGNAL of
+ * src/config.js) and its run time (src/signal/signalFeed.js): at most one signal per next
+ * candle, strong at any look of the window and quota-filled at the last one (3–5 an hour),
+ * none when the data is not Live, a sound once over the page, the floating window and every
+ * other tab, the result on the next candle's close, the records of candles without one, the
  * uptime log, a reload, and what the dashboard shows (src/ui/signalPanel.js).
  */
 const { SIGNAL } = await import('../src/config.js');
-const { evaluateSignal, featuresOf, fairUp, zOf, modelRow, sigmaOf, SignalState, FEATURES, SIGNAL_SECTIONS } = await import('../src/engine/m5Signal.js');
-const { SignalFeed, SOUND_MAX_AGE_MS, PAUSE_GAP_MS, SHOW_MS, FILL_RETRY_MS } = await import('../src/signal/signalFeed.js');
+const {
+  evaluateSignal, featuresOf, probUp, modelRow, sigmaOf, quotaOf, thresholdForShare, targetOf, hourOf, slotOf,
+  SignalState, HourCount, FEATURES, SIGNAL_SECTIONS,
+} = await import('../src/engine/m5Signal.js');
+const { SignalFeed, SOUND_MAX_AGE_MS, PAUSE_GAP_MS, SHOW_MS, RESULT_MS, FILL_RETRY_MS } = await import('../src/signal/signalFeed.js');
 const { RecordStore, MemoryRecords } = await import('../src/records/recordStore.js');
 const { signalLine, sinceText, soundState } = await import('../src/ui/signalPanel.js');
 const { candleLabel } = await import('../src/records/recordOf.js');
+const { MOMENTS } = await import('../src/records/schema.js');
 
 const M5 = 300_000;
 const T0 = Date.UTC(2026, 11, 10, 14, 35);
+const sig = (v) => 1 / (1 + Math.exp(-v));
+/**
+ * The rule's numbers for these tests: the real window, grid and clips, and a one-input model
+ * (the next candle turns back against the running one: P(Up) = σ(−1.5 × pr)), so a test does
+ * not depend on the fitted weights. No hourly minimum unless a test asks for one.
+ */
+const RULE = Object.freeze({
+  ...SIGNAL, strong: 0.6,
+  quota: Object.freeze({ minPerHour: 0, maxPerHour: 5, table: [[0.1, 0.7], [0.5, 0.55], [0.9, 0.51]] }),
+  model: [{ toSec: 300, intercept: 0, weights: { pr: -1.5 } }],
+});
+const QUOTA = Object.freeze({ ...RULE, quota: Object.freeze({ ...RULE.quota, minPerHour: 3 }) });
+const { fromSec, toSec } = SIGNAL.window;
 const meter = (bull = 100, close = 0.5) => ({ ready: true, net: 50, side: 'Bullish', rows: SIGNAL_SECTIONS.map((id) => ({ id, bull })), bull: { close }, pointer: { net: 40 } });
-/** Inputs that fire: the price $100 above the open, every section fully Bullish. */
-const strong = (off, extra = {}) => ({ off, price: 100_100, open: 100_000, sigma: 0.0005, live: true, m5: meter(), m15: meter(), m1: meter(), atr: 100, prevHigh: 100_050, prevLow: 99_950, m15Open: 100_000, m15Off: 400, ...extra });
+/** The running candle $100 above its open (σ 0.05% a minute): the test model says the next one is Down. */
+const up = (off, extra = {}) => ({ off, price: 100_100, open: 100_000, sigma: 0.0005, live: true, m5: meter(), m15: meter(), m1: meter(), atr: 100, prevHigh: 100_050, prevLow: 99_950, m15Open: 100_000, ...extra });
 
 // ---------- the rule ----------
 test('the rule: every condition with its value, threshold and margin; it fires only when all pass', () => {
-  const r = evaluateSignal(strong(30));
+  const r = evaluateSignal(up(fromSec), RULE);
   assert.equal(r.fire, true);
-  assert.equal(r.side, 'Up');
-  assert.deepEqual(r.conditions.map((c) => c.name), ['live', 'fromSec', 'toSec', 'grid', 'sigma', 'minProb', 'minEdge']);
+  assert.equal(r.side, 'Down', 'the next candle against the running one (the test model)');
+  assert.equal(r.tier, 'strong');
+  assert.deepEqual(r.conditions.map((c) => c.name), ['live', 'fromSec', 'toSec', 'grid', 'sigma', 'cap', 'minProb']);
   for (const c of r.conditions) assert.equal(c.ok, true, c.name);
-  const minProb = r.conditions.find((c) => c.name === 'minProb'), minEdge = r.conditions.find((c) => c.name === 'minEdge');
-  assert.equal(minProb.threshold, SIGNAL.minProb);
-  assert.ok(Math.abs(minProb.margin - (r.prob - SIGNAL.minProb)) < 1e-12);
-  assert.ok(Math.abs(minEdge.value - (r.prob - r.fairSide)) < 1e-12);
+  const minProb = r.conditions.find((c) => c.name === 'minProb');
+  assert.equal(minProb.threshold, RULE.strong);
+  assert.ok(Math.abs(minProb.margin - (r.prob - RULE.strong)) < 1e-12);
+  assert.equal(r.fairSide, 0.5, 'a candle that has not opened: a coin flip');
+  assert.ok(Math.abs(r.edge - (r.prob - 0.5)) < 1e-12);
+  assert.ok(Math.abs(r.p - sig(-1.5 * r.features.pr)) < 1e-12);
   assert.equal(r.ruleVersion, SIGNAL.ruleVersion);
   // each condition alone stops it
-  const no = (x, name) => {
-    const e = evaluateSignal(x);
+  const no = (x, name, cfg = RULE) => {
+    const e = evaluateSignal(x, cfg);
     assert.equal(e.fire, false, name);
     assert.equal(e.conditions.find((c) => c.name === name).ok, false, name);
   };
-  no(strong(30, { live: false }), 'live');                       // data not Live
-  no(strong(SIGNAL.window.fromSec - 5), 'fromSec');              // too early: no reading yet
-  no(strong(SIGNAL.window.toSec + 5), 'toSec');                  // too late to trade
-  no(strong(31), 'grid');                                        // between two looks
-  no(strong(30, { sigma: null }), 'sigma');                      // no volatility
-  no(strong(30, { m5: meter(50), m15: meter(50), m1: meter(50) }), 'minProb'); // the strategies not sure enough
-  // the window and the grid as configured
-  assert.deepEqual([SIGNAL.window.fromSec, SIGNAL.window.toSec, SIGNAL.gridSec], [20, 240, 5]);
-  // a mirror image: the same strength downward gives a Down signal
-  const down = evaluateSignal(strong(30, { price: 99_900, prevHigh: 100_050, prevLow: 99_950, m5: meter(0), m15: meter(0), m1: meter(0) }));
-  assert.equal(down.side, 'Down');
-  assert.equal(down.fire, true);
+  no(up(fromSec, { live: false }), 'live');                     // data not Live
+  no(up(fromSec - SIGNAL.gridSec), 'fromSec');                  // too early: the running candle is not far enough
+  no(up(toSec + SIGNAL.gridSec), 'toSec');                      // too late to trade the next candle
+  no(up(fromSec + 1), 'grid');                                  // between two looks
+  no(up(fromSec, { sigma: null }), 'sigma');                    // no volatility
+  no(up(fromSec, { quota: { count: 5, slot: 6, first: 0 } }), 'cap'); // the hour had its most signals
+  no(up(fromSec, { price: 100_010 }), 'minProb');               // not sure enough
+  // the window, the grid and the hour's quota as configured
+  assert.deepEqual([SIGNAL.ruleVersion, SIGNAL.gridSec, SIGNAL.quota.minPerHour, SIGNAL.quota.maxPerHour], [2, 15, 3, 5]);
+  assert.ok(fromSec >= 120 && toSec <= 270 && fromSec % SIGNAL.gridSec === 0 && toSec % SIGNAL.gridSec === 0, 'inside the running candle, 30 s left to trade');
+  assert.ok(SIGNAL.strong > 0.5 && SIGNAL.strong < 1);
+  // a mirror image: the running candle as far down gives an Up signal
+  const down = evaluateSignal(up(fromSec, { price: 99_900 }), RULE);
+  assert.deepEqual([down.side, down.fire], ['Up', true]);
+  assert.ok(Math.abs(down.prob - r.prob) < 1e-3);
 });
 
-test('the rule\'s parts: z, the fair price, the model rows and the features (0 without data, clipped)', () => {
-  assert.equal(zOf(100, 100, 0.001, 60), 0);
-  assert.ok(Math.abs(zOf(100 * Math.exp(0.002), 100, 0.001, 60) - 2 / Math.sqrt(4)) < 1e-12);
-  assert.equal(zOf(100, 100, 0, 60), null);
-  assert.equal(fairUp(0, 60) > 0.49 && fairUp(0, 60) < 0.52, true);
-  assert.ok(fairUp(1, 60) > fairUp(0.5, 60) && fairUp(-1, 60) < 0.5);
-  // between two rows of the table, linear in its two numbers
-  const [x0, a0, b0] = SIGNAL.fair[1], [x1, a1, b1] = SIGNAL.fair[2];
-  const mid = (x0 + x1) / 2, sig = (v) => 1 / (1 + Math.exp(-v));
-  assert.ok(Math.abs(fairUp(1, mid) - sig((a0 + a1) / 2 + (b0 + b1) / 2)) < 1e-12);
-  assert.equal(modelRow(20).toSec, SIGNAL.model[0].toSec);
-  assert.equal(modelRow(240).toSec, SIGNAL.model.at(-1).toSec);
-  for (const row of SIGNAL.model) assert.deepEqual(Object.keys(row.weights).sort(), [...FEATURES].sort());
-  const f = featuresOf(strong(30));
-  assert.equal(f.price, 1);
-  assert.equal(f.m5Up, 0);
-  const none = featuresOf({ off: 30 });
+test('the hour\'s quota: 3 to 5 a clock hour; weaker signals only at the last look, when the hour needs them', () => {
+  // the share of the remaining candles still needed sets the bar of the last look (the table)
+  assert.equal(thresholdForShare(0.1, RULE.quota.table), 0.7);
+  assert.ok(Math.abs(thresholdForShare(0.3, RULE.quota.table) - 0.625) < 1e-12);
+  assert.equal(thresholdForShare(1, RULE.quota.table), 0.5, 'every remaining candle needed: any side');
+  assert.equal(thresholdForShare(0.01, RULE.quota.table), 0.7);
+  for (let s = 0.05; s < 1; s += 0.05) assert.ok(thresholdForShare(s) >= thresholdForShare(s + 0.05) - 1e-12, 'the more needed, the lower the bar');
+  const q = quotaOf({ count: 0, slot: 0, first: 0 }, QUOTA);
+  assert.deepEqual([q.min, q.need, q.left, q.capped, q.forced], [3, 3, 12, false, false]);
+  assert.ok(Math.abs(q.threshold - Math.min(QUOTA.strong, thresholdForShare(3 / 12, QUOTA.quota.table))) < 1e-12, 'never above the strong bar');
+  assert.deepEqual([quotaOf({ count: 1, slot: 10, first: 0 }, QUOTA).forced, quotaOf({ count: 1, slot: 10, first: 0 }, QUOTA).threshold], [true, 0.5]);
+  assert.equal(quotaOf({ count: 3, slot: 5, first: 0 }, QUOTA).threshold, QUOTA.strong, 'the minimum is met: strong signals only');
+  assert.equal(quotaOf({ count: 5, slot: 5, first: 0 }, QUOTA).capped, true);
+  assert.equal(quotaOf({ count: 0, slot: 6, first: 6 }, QUOTA).min, 1, 'the app opened mid-hour: that much less');
+  assert.equal(quotaOf({ count: 0, slot: 11, first: 11 }, QUOTA).min, 0);
+  // a weak lean: no signal before the last look, a quota signal at it when the hour needs one
+  const weak = (off, quota) => evaluateSignal(up(off, { price: 100_020, quota }), QUOTA);
+  const need = { count: 1, slot: 10, first: 0 };
+  assert.equal(weak(fromSec, need).fire, false);
+  assert.equal(weak(toSec - SIGNAL.gridSec, need).fire, false);
+  const last = weak(toSec, need);
+  assert.deepEqual([last.fire, last.tier, last.lastLook, last.quota.forced, last.threshold], [true, 'quota', true, true, 0.5]);
+  assert.equal(weak(toSec, { count: 3, slot: 10, first: 0 }).fire, false, 'not needed: no weak signal');
+  // the progress toward a signal: 0 at a coin flip, 1 at the bar of the last look
+  const flat = evaluateSignal(up(fromSec, { price: 100_000 }), RULE);
+  assert.equal(flat.progress, 0);
+  assert.equal(evaluateSignal(up(fromSec), RULE).progress, 1);
+  const mid = evaluateSignal(up(fromSec, { price: 100_030 }), RULE);
+  assert.ok(Math.abs(mid.progress - (mid.prob - 0.5) / (RULE.strong - 0.5)) < 1e-12);
+  assert.equal(evaluateSignal(up(fromSec, { quota: { count: 5, slot: 6, first: 0 } }), RULE).progress, null, 'capped: no progress');
+  // the target, its clock hour and its place in it
+  assert.equal(targetOf(T0), T0 + M5);
+  assert.equal(hourOf(T0 + M5), Date.UTC(2026, 11, 10, 14));
+  assert.equal(slotOf(T0 + M5), 8);
+  const hc = new HourCount();
+  for (const k of [7, 8, 9]) hc.decided(Date.UTC(2026, 11, 10, 14, 5 * k));
+  hc.add(Date.UTC(2026, 11, 10, 14, 35)); hc.add(Date.UTC(2026, 11, 10, 13, 55));
+  assert.deepEqual(hc.quota(Date.UTC(2026, 11, 10, 14, 45)), { count: 1, slot: 9, first: 7 });
+  assert.deepEqual(hc.quota(Date.UTC(2026, 11, 10, 15, 0)), { count: 0, slot: 0, first: 0 });
+});
+
+test('the rule\'s inputs: the running candle, the candles before it, the meters, structure and levels (0 without data, clipped)', () => {
+  const s5 = 0.0005 * Math.sqrt(5);
+  const candles = Array.from({ length: 12 }, (_, i) => ({ t: T0 - (12 - i) * M5, o: 100_000, h: 100_080, l: 99_900, c: i === 11 ? 100_050 : 100_000, v: 10, bv: i === 11 ? 7 : 5 }));
+  const x = up(90, {
+    high: 100_150, low: 99_980, volume: 6, buyVolume: 4.5, candles, h1Open: 99_950, m15Open: 100_020,
+    levels: [{ price: 100_300 }, { price: 99_800 }, { price: 100_100 }], structure: { internal: { trend: 1, bos: 1, choch: 0 }, external: { trend: -1, bos: 0, choch: -1 } },
+  });
+  const f = featuresOf(x, RULE);
+  const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs ${b}`);
+  near(f.pr, Math.log(100_100 / 100_000) / s5, 'pr');
+  near(f.uw, (100_150 - 100_100) / (100_000 * s5), 'uw');
+  near(f.lw, (100_000 - 99_980) / (100_000 * s5), 'lw');
+  near(f.imb, (2 * 4.5 - 6) / 6, 'imb');
+  near(f.vr, Math.log(6 / (90 / 300) / 10), 'vr: volume pace against the last 12 candles');
+  near(f.r1, Math.log(100_050 / 100_000) / s5, 'r1');
+  assert.equal(f.r2, 0);
+  near(f.r12, Math.log(100_050 / 100_000) / (s5 * Math.sqrt(12)), 'r12');
+  near(f.imb1, (2 * 7 - 10) / 10, 'imb1');
+  near(f.range1, 180 / (100_000 * s5), 'range1');
+  near(f.pos12, (100_100 - 99_900) / (100_150 - 99_900) - 0.5, 'pos12');
+  near(f.m15pos, Math.log(100_100 / 100_020) / s5, 'm15pos');
+  near(f.h1pos, Math.log(100_100 / 99_950) / s5, 'h1pos');
+  near(f.m5_net, 0.5, 'm5_net'); near(f.m5_fast, 0.4, 'm5_fast'); assert.equal(f.m5_up, 0);
+  for (const id of SIGNAL_SECTIONS) assert.equal(f[`s_${id}`], 1, id);
+  assert.deepEqual([f.iTrend, f.iBos, f.iChoch, f.eTrend, f.eBos, f.eChoch], [1, 1, 0, -1, 0, -1]);
+  near(f.lvl, ((100_100 - 99_800) - (100_300 - 100_100)) / 100, 'lvl: room below − room above, in ATR (a level at the price is neither)');
+  near(f.prev, (2 * 100_100 - 100_050 - 99_950) / 100, 'prev');
+  // no level on a side: as far as clip.levelAtr ATRs; every move within its clip
+  near(featuresOf(up(90, { levels: [{ price: 100_200 }] }), RULE).lvl, (SIGNAL.clip.levelAtr * 100 - 100) / 100, 'one side');
+  assert.equal(featuresOf(up(90, { price: 1e6 }), RULE).pr, SIGNAL.clip.move);
+  assert.equal(featuresOf(up(90, { price: 1e6 }), RULE).prev, SIGNAL.clip.prev);
+  const none = featuresOf({ off: 30 }, RULE);
   for (const k of FEATURES) assert.equal(none[k], 0, k);
-  assert.equal(featuresOf(strong(30, { price: 1e6 })).prevPos, SIGNAL.clip.prevPos);
+  assert.deepEqual(Object.keys(f).sort(), [...FEATURES].sort());
+  // the model: the row of the look, every weight an input of the rule
+  assert.ok(Math.abs(probUp(f, 90, RULE) - sig(-1.5 * f.pr)) < 1e-12);
+  assert.equal(modelRow(fromSec).toSec, SIGNAL.model.find((r) => fromSec <= r.toSec).toSec);
+  assert.equal(modelRow(299).toSec, SIGNAL.model.at(-1).toSec);
+  for (const row of SIGNAL.model) for (const k of Object.keys(row.weights)) assert.ok(FEATURES.includes(k), k);
+  // the fitted model (SIGNAL): one row for every look of the window, and what it learned on the
+  // training days: after a running candle far up the next one leans Down, and the other way
+  const looks = [];
+  for (let s = fromSec; s <= toSec; s += SIGNAL.gridSec) looks.push(s);
+  assert.deepEqual(SIGNAL.model.map((r) => r.toSec), looks);
+  for (const s of looks) {
+    const far = (price) => probUp(featuresOf(up(s, { price }), SIGNAL), s, SIGNAL);
+    assert.ok(far(100_300) < 0.5 && far(99_700) > 0.5 && far(100_300) < far(99_700), `look ${s}`);
+  }
+  const table = SIGNAL.quota.table;
+  for (let i = 1; i < table.length; i++) assert.ok(table[i][0] > table[i - 1][0] && table[i][1] <= table[i - 1][1] && table[i][1] > 0.5);
   assert.ok(!SIGNAL_SECTIONS.includes('liquidity'), 'the order book is left out: it has no history to check it on');
   assert.equal(sigmaOf(Array.from({ length: 10 }, () => ({ c: 1 }))), null);
 });
 
-test('at most one signal per M5 candle (SignalState)', () => {
+test('at most one signal for each next candle (SignalState)', () => {
   const st = new SignalState();
-  const fire = evaluateSignal(strong(30));
-  assert.equal(st.step(T0, fire), fire);
-  assert.equal(st.step(T0, evaluateSignal(strong(35))), null);
-  assert.equal(st.step(T0, evaluateSignal(strong(40))), null);
-  assert.ok(st.step(T0 + M5, evaluateSignal(strong(30))), 'the next candle may fire again');
-  st.markFired(T0 + 2 * M5);
-  assert.equal(st.step(T0 + 2 * M5, evaluateSignal(strong(30))), null, 'another tab already signalled it');
+  const fire = evaluateSignal(up(fromSec), RULE);
+  const target = targetOf(T0);
+  assert.equal(st.step(target, fire), fire);
+  assert.equal(st.step(target, evaluateSignal(up(fromSec + SIGNAL.gridSec), RULE)), null);
+  assert.ok(st.step(target + M5, evaluateSignal(up(fromSec), RULE)), 'the candle after may get one again');
+  st.markFired(target + 2 * M5);
+  assert.equal(st.step(target + 2 * M5, evaluateSignal(up(fromSec), RULE)), null, 'another tab already signalled it');
 });
 
 // ---------- the run time ----------
@@ -109,14 +206,14 @@ function browser() {
 const chimeOf = (ready = true) => ({ played: [], muted: !ready, get ready() { return !this.muted; }, play(d) { this.played.push(d); return true; } });
 const settle = async (n = 8) => { for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r)); };
 
-/** A market the feed looks at: M5 candles opening every 5 minutes from T0, the price set by the test. */
+/** A market the feed looks at: M5 candles opening every 5 minutes from T0, each at $100,000, the price set by the test. */
 function market(over = {}) {
   const mk = {
     t: T0, price: 100_000, live: true, state: 'live',
     look() {
       const openTime = Math.floor(mk.t / M5) * M5;
       return {
-        state: mk.state, live: mk.live, openTime, open: 100_000, price: mk.price, sigma: 0.0005,
+        state: mk.state, live: mk.live, openTime, open: 100_000, price: mk.price, high: Math.max(100_000, mk.price), low: Math.min(100_000, mk.price), sigma: 0.0005,
         snap: { openTime, high: Math.max(100_000, mk.price), low: Math.min(100_000, mk.price), structure: {}, volatility: { regime: 'Normal' } },
         atr: 100, prevHigh: 100_050, prevLow: 99_950, m5: mk.model, m15: mk.model, m1: mk.model,
         m15Open: 100_000, m15OpenTime: Math.floor(mk.t / 900_000) * 900_000, sr: null, level: null, missingSeconds: 0, ...over,
@@ -126,9 +223,9 @@ function market(over = {}) {
   };
   return mk;
 }
-function feedOf(mk, b, { chime = chimeOf(), rest = null, tab = 'a' } = {}) {
+function feedOf(mk, b, { chime = chimeOf(), rest = null, tab = 'a', rule = RULE } = {}) {
   const store = new RecordStore(b.backend, { storage: null });
-  const f = new SignalFeed({ look: () => mk.look(), store, chime, rest, now: () => mk.t, channel: b.channel(), tab });
+  const f = new SignalFeed({ look: () => mk.look(), store, chime, rest, now: () => mk.t, channel: b.channel(), tab, rule });
   return { f, store, chime };
 }
 /** Runs the clock from `from` to `to` (ms) in steps, ticking every feed. */
@@ -140,144 +237,205 @@ async function run(mk, feeds, from, to, step = 500) {
   mk.t = to;
 }
 
-test('feed: one signal per candle on the 5 s grid inside its window, with its sound; none while the data is not Live', async () => {
+test('feed: during the running candle, one signal about the next one, inside its window, with its sound; none while the data is not Live', async () => {
   const b = browser(), mk = market();
-  mk.price = 100_100;
+  mk.price = 100_100; // the running candle up: the test model says the next one closes Down
   const { f, store, chime } = feedOf(mk, b);
   await run(mk, [f], T0, T0 + 299_000);
   const sigs = await store.signals();
   assert.equal(sigs.length, 1);
-  assert.equal(sigs[0].id, T0);
-  assert.ok(sigs[0].second >= SIGNAL.window.fromSec && sigs[0].second % SIGNAL.gridSec === 0);
-  assert.equal(sigs[0].direction, 'Up');
-  assert.deepEqual(chime.played, ['Up'], 'one sound, rising for Up');
-  // shown: its direction, its candle, the seconds since it sounded
-  const shown = f.shown(T0 + sigs[0].second * 1000 + 12_000);
-  assert.deepEqual([shown.direction, shown.candle, shown.ageSec, shown.running], ['Up', candleLabel(T0), 12, true]);
-  // the next candle, data stale: no signal, no sound
+  assert.equal(sigs[0].id, T0 + M5, 'the record is the next candle\'s');
+  assert.deepEqual([sigs[0].second, sigs[0].leadSec, sigs[0].direction, sigs[0].tier], [fromSec, 300 - fromSec, 'Down', 'strong']);
+  assert.equal(sigs[0].open, null, 'the next candle has not opened');
+  assert.deepEqual([sigs[0].running.open, sigs[0].running.moveUsd], [100_000, 100]);
+  assert.deepEqual(chime.played, ['Down'], 'one sound, falling for Down');
+  // shown from the moment it sounds: its candle, the seconds until it opens, then while it runs
+  const at = T0 + fromSec * 1000;
+  const ahead = f.shown(at + 12_000);
+  assert.deepEqual([ahead.direction, ahead.candle, ahead.ageSec, ahead.ahead, ahead.running, ahead.startsInSec], ['Down', candleLabel(T0 + M5), 12, true, false, 300 - fromSec - 12]);
+  const running = f.shown(T0 + M5 + 40_000);
+  assert.deepEqual([running.ahead, running.running, running.startsInSec], [false, true, null]);
+  assert.equal(f.shown(T0 + M5 + SHOW_MS), null, 'gone RESULT_MS after its candle closed');
+  assert.equal(SHOW_MS, M5 + RESULT_MS);
+  // the next decision, data stale: no signal, no sound
   mk.live = false; mk.state = 'stale';
   await run(mk, [f], T0 + M5, T0 + 2 * M5 - 1000);
   assert.equal((await store.signals()).length, 1);
-  assert.deepEqual(chime.played, ['Up']);
-  // Live again: a Down signal sounds the falling tones
-  mk.live = true; mk.state = 'live'; mk.price = 99_900; mk.model = meter(0);
+  assert.deepEqual(chime.played, ['Down']);
+  // Live again, the running candle down: an Up signal for the candle after it
+  mk.live = true; mk.state = 'live'; mk.price = 99_900;
   await run(mk, [f], T0 + 2 * M5, T0 + 3 * M5 - 1000);
-  assert.deepEqual((await store.signals()).map((s) => s.direction), ['Up', 'Down']);
-  assert.deepEqual(chime.played, ['Up', 'Down']);
+  assert.deepEqual((await store.signals()).map((s) => [s.id, s.direction]), [[T0 + M5, 'Down'], [T0 + 3 * M5, 'Up']]);
+  assert.deepEqual(chime.played, ['Down', 'Up']);
 });
 
 test('feed: several tabs (and the floating window, part of its tab) record a signal once and sound it once', async () => {
   const b = browser(), mk = market();
   mk.price = 100_100;
   const tabs = ['a', 'b', 'c'].map((tab) => feedOf(mk, b, { tab }));
-  await run(mk, tabs.map((x) => x.f), T0, T0 + 120_000);
+  await run(mk, tabs.map((x) => x.f), T0, T0 + fromSec * 1000 + 20_000);
   assert.equal((await tabs[0].store.signals()).length, 1, 'one record');
   assert.equal(tabs.reduce((n, x) => n + x.chime.played.length, 0), 1, 'one sound over every tab');
-  // every tab shows the same signal
-  const ids = tabs.map((x) => x.f.shown()?.id);
-  assert.deepEqual(ids, [T0, T0, T0]);
+  assert.deepEqual(tabs.map((x) => x.f.shown()?.id), [T0 + M5, T0 + M5, T0 + M5], 'every tab shows the same signal');
   // a tab whose sound is off does not take the sound: a tab with sound on plays it
   const b2 = browser(), mk2 = market();
   mk2.price = 100_100;
   const quiet = feedOf(mk2, b2, { tab: 'q', chime: chimeOf(false) });
   const loud = feedOf(mk2, b2, { tab: 'l' });
-  await run(mk2, [quiet.f], T0, T0 + 60_000); // only the quiet tab sees the moment
+  await run(mk2, [quiet.f], T0 + fromSec * 1000 - 5000, T0 + fromSec * 1000 + 5000); // only the quiet tab sees the moment
   await settle(10);
-  assert.deepEqual([quiet.chime.played, loud.chime.played], [[], ['Up']], 'heard from the other tab, played there');
+  assert.deepEqual([quiet.chime.played, loud.chime.played], [[], ['Down']], 'heard from the other tab, played there');
   // a signal heard long after it sounded does not sound
   const late = feedOf(mk2, b2, { tab: 'z' });
-  mk2.t = T0 + 60_000 + SOUND_MAX_AGE_MS + 5000;
+  mk2.t = T0 + fromSec * 1000 + SOUND_MAX_AGE_MS + 5000;
   quiet.f.channel.postMessage({ type: 'signal', rec: (await quiet.store.signals())[0] });
   await settle(10);
   assert.deepEqual(late.chime.played, []);
 });
 
-test('feed: the result at the close: from continuous live trades (best and worst move), else filled later from one 5m request', async () => {
+test('feed: the result on the next candle\'s close: from its open, from continuous live trades (best and worst move), else filled later', async () => {
   const b = browser(), mk = market();
-  mk.price = 100_100;
   let asked = 0;
-  const rest = { klines: async (interval, { startTime }) => { asked++; assert.equal(interval, '5m'); return [{ t: startTime, o: 100_000, h: 100_300, l: 99_800, c: 99_950 }, { t: startTime + M5, o: 1, h: 1, l: 1, c: 1 }]; } };
+  const rest = { klines: async (interval, { startTime }) => { asked++; assert.equal(interval, '5m'); return [{ t: startTime, o: 100_000, h: 100_300, l: 99_800, c: 100_050 }]; } };
   const { f, store } = feedOf(mk, b, { rest });
   let id = 1;
   const trade = (price, at, jump = 0) => { id += 1 + jump; f.trade({ price, time: at }, id); };
-  for (let s = 0; s < 300; s += 10) {
-    mk.t = T0 + s * 1000;
-    f.tick();
-    trade(s < 150 ? 100_100 + s : 100_050, mk.t);
-    await settle(2);
-  }
-  trade(100_400, T0 + 200_000); // best after the signal: +$300
-  trade(99_980, T0 + 299_500);  // the last trade of the candle: the close, $120 under the signal's price
-  trade(100_010, T0 + M5 + 100); // the next one, no trade missed between them: the close is exact
-  mk.t = T0 + M5 + 500; f.tick(); await settle(10);
-  const rec = (await store.signals())[0];
-  assert.equal(rec.result.source, 'live');
-  assert.equal(rec.result.close, 99_980);
-  assert.equal(rec.result.outcome, 'against');
-  assert.equal(rec.result.maxFavorableUsd, 400 - (rec.price - 100_000));
-  assert.ok(rec.result.maxAdverseUsd >= rec.price - 99_980 - 1e-9);
-  assert.equal(rec.atClose.score, 50, 'a failed signal keeps the strategies at the close');
-  assert.equal(asked, 0, 'no request needed');
-  // the next candle: a trade missed at the close (the ids jump) = not exact: one 5m request fills it
+  // the decision candle: up, a Down signal for the next one
   mk.price = 100_100;
-  for (let s = 0; s < 300; s += 10) { mk.t = T0 + M5 + s * 1000; f.tick(); trade(100_100, mk.t); await settle(2); }
-  trade(100_200, T0 + 2 * M5 + 50, 5);
-  mk.t = T0 + 2 * M5 + 3000; f.tick(); await settle(10);
-  const second = (await store.signals())[1];
+  for (let s = 0; s < 300; s += 5) { mk.t = T0 + s * 1000; trade(100_100, mk.t); f.tick(); await settle(2); }
+  assert.equal((await store.signals())[0].direction, 'Down');
+  // the next candle: opens at 100,000, best 99,700 (+$300 for Down), worst 100,150 (−$150), closes 99,900
+  mk.price = 100_000;
+  const path = [[100, 100_000], [60_000, 99_700], [120_000, 100_150], [299_500, 99_900]];
+  for (const [ms, p] of path) { mk.t = T0 + M5 + ms; trade(p, mk.t); f.tick(); await settle(2); }
+  trade(99_910, T0 + 2 * M5 + 100); // the candle after: no trade missed between them, the close is exact
+  mk.t = T0 + 2 * M5 + 500; f.tick(); await settle(10);
+  const rec = (await store.signals())[0];
+  assert.deepEqual([rec.result.source, rec.open, rec.result.close, rec.result.outcome, rec.result.won], ['live', 100_000, 99_900, 'for', true]);
+  assert.deepEqual([rec.result.usd, rec.result.maxFavorableUsd, rec.result.maxAdverseUsd], [-100, 300, 150]);
+  assert.equal(rec.result.afterSignalUsd, 99_900 - 100_100, 'from the price at the signal');
+  assert.equal(asked, 0, 'no request needed');
+  // a failed signal keeps the strategies at the close; a trade missed at the close: one 5m request fills it
+  mk.price = 100_100;
+  for (let s = 0; s < 300; s += 5) { mk.t = T0 + 2 * M5 + s * 1000; trade(100_100, mk.t); f.tick(); await settle(2); }
+  mk.price = 100_000;
+  for (let s = 0; s < 300; s += 5) { mk.t = T0 + 3 * M5 + s * 1000; trade(100_000, mk.t); f.tick(); await settle(2); }
+  trade(100_200, T0 + 4 * M5 + 50, 5);
+  mk.t = T0 + 4 * M5 + 3000; f.tick(); await settle(10);
+  const second = (await store.signals()).find((x) => x.id === T0 + 3 * M5);
   assert.equal(asked, 1);
-  assert.deepEqual([second.result.source, second.result.close, second.result.maxFavorableUsd, second.atClose.score], ['filledLater', 99_950, null, null]);
+  assert.deepEqual([second.result.source, second.open, second.result.close, second.result.won, second.result.maxFavorableUsd], ['filledLater', 100_000, 100_050, false, null]);
 });
 
-test('feed: a reload finds the candle\'s signal (no second one, no second sound) and fills what closed while it was away', async () => {
+test('feed: a failed signal keeps the strategies at its candle\'s close', async () => {
+  const b = browser(), mk = market();
+  const { f, store } = feedOf(mk, b);
+  let id = 1;
+  mk.price = 100_100;
+  for (let s = 0; s < 300; s += 5) { mk.t = T0 + s * 1000; f.trade({ price: 100_100, time: mk.t }, id++); f.tick(); await settle(2); }
+  mk.price = 100_000;
+  for (let s = 0; s < 300; s += 5) { mk.t = T0 + M5 + s * 1000; f.trade({ price: s < 290 ? 100_000 : 100_040, time: mk.t + 100 }, id++); f.tick(); await settle(2); }
+  f.trade({ price: 100_050, time: T0 + 2 * M5 + 100 }, id++);
+  mk.t = T0 + 2 * M5 + 500; f.tick(); await settle(10);
+  const rec = (await store.signals())[0];
+  assert.deepEqual([rec.direction, rec.result.close, rec.result.won], ['Down', 100_040, false]);
+  assert.equal(rec.atClose.score, 50);
+});
+
+test('feed: a reload finds the signal (no second one, no second sound) and fills what closed while it was away', async () => {
   const b = browser(), mk = market();
   mk.price = 100_100;
   const first = feedOf(mk, b, { tab: 'a' });
-  await run(mk, [first.f], T0, T0 + 40_000);
+  await run(mk, [first.f], T0 + (fromSec - 10) * 1000, T0 + (fromSec + 10) * 1000);
   assert.equal(first.chime.played.length, 1);
-  // the page is closed before the candle ends, and opened again two candles later
-  mk.t = T0 + 2 * M5 + 30_000;
+  // the page is closed, and opened again after the next candle closed
+  mk.t = T0 + 3 * M5 + 30_000;
   let asked = 0;
-  const rest = { klines: async (_, { startTime }) => { asked++; return [{ t: startTime, o: 100_000, h: 100_200, l: 99_990, c: 100_150 }]; } };
+  const rest = { klines: async (_, { startTime }) => { asked++; return [{ t: startTime, o: 100_000, h: 100_200, l: 99_800, c: 99_850 }]; } };
   const again = feedOf(mk, b, { tab: 'b', rest });
   await again.f.start();
   const rec = (await again.store.signals())[0];
-  assert.deepEqual([rec.result.source, rec.result.outcome, rec.result.maxFavorableUsd], ['filledLater', 'for', null]);
+  assert.deepEqual([rec.id, rec.result.source, rec.open, rec.result.outcome, rec.result.maxFavorableUsd], [T0 + M5, 'filledLater', 100_000, 'for', null]);
   assert.equal(asked, 1);
-  // the same candle after a reload: the signal is known, nothing new fires or sounds
+  // a reload in the same candle: the signal is known, nothing new fires or sounds
   const c = browser(), mk3 = market();
   mk3.price = 100_100;
   const one = feedOf(mk3, c, { tab: 'a' });
-  await run(mk3, [one.f], T0, T0 + 60_000);
+  await run(mk3, [one.f], T0 + (fromSec - 10) * 1000, T0 + (fromSec + 10) * 1000);
   const two = feedOf(mk3, c, { tab: 'b' });
   await two.f.start();
-  assert.equal(two.f.shown().id, T0, 'shown again after the reload');
-  await run(mk3, [two.f], T0 + 60_000, T0 + 200_000);
+  assert.equal(two.f.shown().id, T0 + M5, 'shown again after the reload');
+  await run(mk3, [two.f], mk3.t, T0 + 299_000);
   assert.equal((await two.store.signals()).length, 1);
   assert.deepEqual(two.chime.played, []);
 });
 
-test('feed: a candle without a signal leaves one small record (once over the tabs) with its values at 60 / 120 / 180 / 240 s', async () => {
+test('feed: a candle without a signal leaves one small record (once over the tabs) with what the rule saw during the candle before', async () => {
   const b = browser(), mk = market();
-  mk.price = 100_010; mk.model = meter(55); // nothing sure enough: no signal
+  mk.price = 100_010; // nothing sure enough: no signal
   const tabs = ['a', 'b'].map((tab) => feedOf(mk, b, { tab }));
   let id = 1;
-  for (let s = 0; s < 300; s += 5) {
+  for (let s = 0; s < 600; s += 5) {
     mk.t = T0 + s * 1000;
     for (const x of tabs) { x.f.trade({ price: 100_010, time: mk.t }, id); x.f.tick(); }
     id++;
     await settle(2);
   }
-  for (const x of tabs) x.f.trade({ price: 100_020, time: T0 + M5 + 10 }, id);
-  mk.t = T0 + M5 + 500;
+  for (const x of tabs) x.f.trade({ price: 100_020, time: T0 + 2 * M5 + 10 }, id);
+  mk.t = T0 + 2 * M5 + 500;
   for (const x of tabs) x.f.tick();
   await settle(10);
-  const cs = await tabs[0].store.candles();
-  assert.equal(cs.length, 1);
+  const cs = (await tabs[0].store.candles()).sort((x, y) => x.id - y.id);
   assert.equal((await tabs[0].store.signals()).length, 0);
-  const c = cs[0];
-  assert.deepEqual([c.id, c.result.direction, c.ohlc.close, c.result.source], [T0, 'Up', 100_010, 'live']);
-  for (const s of [60, 120, 180, 240]) assert.equal(c.moments[`s${s}`].distanceUsd, 10, `${s}`);
+  assert.deepEqual(cs.map((c) => [c.id, c.decided]), [[T0, false], [T0 + M5, true]], 'the first candle had no decision before it: the app opened in it');
+  const c = cs[1];
+  assert.deepEqual([c.result.direction, c.ohlc.close, c.result.source], ['Up', 100_010, 'live']);
+  for (const sec of MOMENTS) {
+    assert.equal(c.moments[`s${sec}`].runningMoveUsd, 10, `${sec}`);
+    assert.ok(c.moments[`s${sec}`].pUp < 0.5 && c.moments[`s${sec}`].progress > 0, `${sec}`);
+  }
   assert.ok(c.coveragePct > 95);
+});
+
+test('feed: the hour\'s quota: at least 3 signals a clock hour (weaker ones at the last look), at most 5', async () => {
+  const hour = Date.UTC(2026, 11, 10, 15);
+  // a quiet hour: nothing is strong; the hour still gets its 3, at the last look of the latest candles
+  const b = browser(), mk = market();
+  mk.price = 100_010;
+  const { f, store } = feedOf(mk, b, { rule: QUOTA });
+  await run(mk, [f], hour - M5, hour + 11 * M5 + 299_000, 5000);
+  const quiet = (await store.signals()).filter((x) => x.id >= hour && x.id < hour + 3_600_000);
+  assert.equal(quiet.length, 3);
+  assert.ok(quiet.every((x) => x.tier === 'quota' && x.second === toSec), 'weaker: only at the last look');
+  assert.ok(quiet.some((x) => x.quota.forced), 'the last candles of the hour had to give one');
+  // a busy hour: a strong lean every candle; the hour stops at 5
+  const b2 = browser(), mk2 = market();
+  mk2.price = 100_100;
+  const busy = feedOf(mk2, b2, { rule: QUOTA });
+  await run(mk2, [busy.f], hour - M5, hour + 6 * M5 + 100_000, 5000);
+  assert.equal(busy.f.waiting()?.capped, true, 'the floating window shows MAX');
+  await run(mk2, [busy.f], mk2.t, hour + 11 * M5 + 299_000, 5000);
+  const strong = (await busy.store.signals()).filter((x) => x.id >= hour && x.id < hour + 3_600_000);
+  assert.equal(strong.length, 5);
+  assert.ok(strong.every((x) => x.tier === 'strong' && x.second === fromSec));
+  assert.deepEqual(strong.map((x) => x.id), [0, 1, 2, 3, 4].map((k) => hour + k * M5), 'the first five candles');
+  assert.equal(busy.f.waiting()?.capped, false, 'a new hour');
+});
+
+test('feed: waiting(): how near the next signal is, for the floating window and the dashboard', async () => {
+  const b = browser(), mk = market();
+  mk.price = 100_030;
+  const { f } = feedOf(mk, b);
+  assert.equal(f.waiting(), null, 'no look at the market yet');
+  await run(mk, [f], T0, T0 + 100_000);
+  const w = f.waiting();
+  const p = sig(-1.5 * Math.log(100_030 / 100_000) / (0.0005 * Math.sqrt(5)));
+  assert.deepEqual([w.waiting, w.target, w.candle, w.lean, w.capped, w.skipped, w.inWindow], [true, T0 + M5, candleLabel(T0 + M5), 'Down', false, false, false]);
+  assert.equal(w.pct, Math.floor(((1 - p - 0.5) / (RULE.strong - 0.5)) * 100));
+  assert.equal(f.shown(), null);
+  await run(mk, [f], T0 + 100_000, T0 + (toSec + 10) * 1000);
+  assert.equal(f.waiting().skipped, true, 'the decision about that candle passed without a signal');
+  assert.equal(f.waiting(mk.t + 6000), null, 'an old look is not shown');
 });
 
 test('feed: the uptime log: one part per state, a pause when the page stood still; per tab', async () => {
@@ -305,7 +463,7 @@ test('feed: a result that is not over yet is asked for again later, at most ever
   const asked = [];
   const rest = { klines: async (_, { startTime }) => { asked.push(startTime); return []; } };
   const { f, store } = feedOf(mk, b, { rest });
-  const rec = (await import('../src/records/recordOf.js')).signalRecord(T0, { t: T0 + 60_000, off: 60, price: 100_100, open: 100_000, sigma: 0.0005, rule: evaluateSignal(strong(60)) });
+  const rec = (await import('../src/records/recordOf.js')).signalRecord(T0 + M5, { t: T0 + fromSec * 1000, off: fromSec, price: 100_100, open: 100_000, sigma: 0.0005, rule: evaluateSignal(up(fromSec), RULE) });
   await store.addSignal(rec);
   const r = await f.fillLater();
   assert.deepEqual(r, { filled: 0, left: 0 }, 'the exchange has no bar for it: left alone');
@@ -316,11 +474,24 @@ test('feed: a result that is not over yet is asked for again later, at most ever
 });
 
 // ---------- what the dashboard shows ----------
-test('dashboard signal line: waiting, direction and candle, seconds since, the result after the close; the sound button', () => {
-  assert.equal(signalLine(null).dir, 'waiting');
-  assert.match(signalLine(null).meta, /20–240 s/);
-  const up = signalLine({ direction: 'Up', candle: '14:35', ageSec: 12, outcome: null });
-  assert.deepEqual([up.dir, up.tone, up.meta], ['▲ UP', 'bull', '14:35 candle · 12 s ago']);
+test('dashboard signal line: how near the next signal is, the direction and its candle, until it opens, since, the result; the sound button', () => {
+  assert.deepEqual([signalLine(null).dir, signalLine(null).tone], ['--%', 'na']);
+  assert.match(signalLine(null).meta, new RegExp(`${fromSec}–${toSec} s`));
+  const w = (x) => signalLine({ waiting: true, candle: '14:40', lean: 'Up', pct: 62, capped: false, skipped: false, inWindow: false, ...x });
+  assert.deepEqual([w().dir, w().tone], ['▲ 62%', 'na']);
+  assert.match(w().meta, /14:40 candle/);
+  assert.match(w({ inWindow: true }).meta, /deciding now/);
+  assert.equal(w({ lean: 'Down', pct: 5 }).dir, '▼ 5%');
+  assert.equal(w({ skipped: true }).dir, 'SKIP');
+  assert.equal(w({ capped: true }).dir, 'MAX');
+  assert.equal(w({ pct: null }).dir, '--%');
+  const ahead = signalLine({ direction: 'Down', candle: '14:40', ageSec: 5, startsInSec: 25, ahead: true, running: false, outcome: null });
+  assert.deepEqual([ahead.dir, ahead.tone, ahead.meta], ['▼ DOWN', 'bear', 'for the 14:40 candle · opens in 25 s']);
+  const up1 = signalLine({ direction: 'Up', candle: '14:35', ageSec: 12, ahead: false, running: true, outcome: null });
+  assert.deepEqual([up1.dir, up1.tone, up1.meta], ['▲ UP', 'bull', '14:35 candle · 12 s ago']);
+  // which kind: strong, or a weaker one that keeps the hour at its minimum
+  assert.equal(signalLine({ direction: 'Up', candle: '14:40', ageSec: 5, startsInSec: 25, ahead: true, tier: 'strong' }).meta, 'for the 14:40 candle · strong · opens in 25 s');
+  assert.equal(signalLine({ direction: 'Up', candle: '14:40', ageSec: 40, tier: 'quota', outcome: 'for' }).meta, '14:40 candle · weaker (hourly minimum) · 40 s ago · ✓ for');
   const done = signalLine({ direction: 'Down', candle: '14:40', ageSec: 200, outcome: 'tie', won: true });
   assert.equal(done.meta, '14:40 candle · 3 min 20 s ago · = tie (won)');
   assert.equal(signalLine({ direction: 'Up', candle: '1', ageSec: 1, outcome: 'against' }).meta.endsWith('✗ against'), true);
@@ -329,5 +500,4 @@ test('dashboard signal line: waiting, direction and candle, seconds since, the r
   assert.equal(soundState({ muted: true, ready: false }), 'off');
   assert.equal(soundState({ muted: false, ready: false }), 'tap');
   assert.equal(soundState({ muted: false, ready: true }), 'on');
-  assert.equal(SHOW_MS, 2 * M5);
 });
