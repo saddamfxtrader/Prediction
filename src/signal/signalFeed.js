@@ -1,28 +1,34 @@
 import { SIGNAL } from '../config.js';
-import { evaluateSignal, SignalState } from '../engine/m5Signal.js';
+import { evaluateSignal, SignalState, HourCount, targetOf } from '../engine/m5Signal.js';
 import { signalRecord, finishSignal, candleRecord, fillCandle, candleLabel, M5_MS } from '../records/recordOf.js';
 import { MOMENTS } from '../records/schema.js';
 import { diag } from '../core/diag.js';
 
 /**
- * The M5 signal at run time (README "M5 সিগনাল"). Each look at the market (every render,
- * about twice a second, and a 1 s timer) it:
- *   - evaluates the rule (src/engine/m5Signal.js) once per SIGNAL.gridSec second of the
- *     running M5 candle, and keeps the first firing of the candle (SignalState);
- *   - writes the signal once for all tabs (RecordStore.addSignal: the first tab wins) and
- *     plays its sound once for all tabs (RecordStore.claim('sound:<id>'), only a tab whose
- *     sound is on asks), and tells the other tabs (BroadcastChannel);
- *   - follows the price after the signal from the trades (trade()), and at the close writes
+ * The M5 signal at run time (README "M5 সিগনাল"), rule 2: while one M5 candle runs (the
+ * decision candle) it tells how the NEXT one (the target) will close. Each look at the market
+ * (every render, about twice a second, and a 1 s timer) it:
+ *   - evaluates the rule (src/engine/m5Signal.js) for the target: every look for the progress
+ *     the floating window shows, and once per SIGNAL.gridSec second inside the window, where
+ *     the first firing for the target is kept (SignalState); the hour's quota (HourCount) sets
+ *     the bar of the last look;
+ *   - writes the signal once for all tabs (RecordStore.addSignal: the first tab wins; the key
+ *     is the target's open) and plays its sound once for all tabs (RecordStore.claim('sound:<id>'),
+ *     only a tab whose sound is on asks), and tells the other tabs (BroadcastChannel);
+ *   - follows the price of the target candle from its open (trade()), and at its close writes
  *     the result: from the live trades when they were continuous up to the close (aggregate
  *     trade ids without a gap), else from one 5m kline request ("filledLater");
- *   - writes a small record of every M5 candle it watched without a signal;
+ *   - writes a small record of every M5 candle it watched without a signal, with what the
+ *     rule said about it during the candle before;
  *   - keeps the uptime log (live / syncing / stale / offline, and "paused" for a gap of the
  *     page's own clock).
- * Nothing here draws: the dashboard and the floating window read `shown()`.
+ * Nothing here draws: the dashboard and the floating window read `shown()` and `waiting()`.
  *
  * look(): the market now, or null before the M5 candle exists:
- *   { openTime, open, price, sigma, atr, prevHigh, prevLow, m15Open, m15OpenTime,
- *     m5, m15, m1 (meter models), snap (M5 snapshot), sr, level, live, state, missingSeconds }
+ *   { openTime, open, price, high, low, volume, buyVolume, sigma, atr, prevHigh, prevLow,
+ *     candles (finished M5 candles, oldest first), m15Open, m15OpenTime, h1Open, levels,
+ *     structure, m5, m15, m1 (meter models), snap (M5 snapshot), sr, level, live, state,
+ *     missingSeconds }
  */
 
 /** A signal older than this does not sound any more (a tab that hears of it late, a reload). */
@@ -33,8 +39,10 @@ export const PAUSE_GAP_MS = 15_000;
 export const UPTIME_WRITE_MS = 10_000;
 /** No new M5 candle this long after the close: the result is asked from the exchange. */
 export const CLOSE_WAIT_MS = 10_000;
-/** How long the last signal stays on screen: from its candle's open to the next candle's close. */
-export const SHOW_MS = 2 * M5_MS;
+/** How long a result stays on screen after its candle closed; then the progress toward the next signal. */
+export const RESULT_MS = 120_000;
+/** How long the last signal stays on screen, from its target candle's open (it is shown from the moment it sounds). */
+export const SHOW_MS = M5_MS + RESULT_MS;
 /** While a result is still to be filled from the exchange, it is asked again at most this often. */
 export const FILL_RETRY_MS = 15_000;
 /** Two live looks further apart than this: the time between them is not counted as seen. */
@@ -47,14 +55,17 @@ export class SignalFeed {
   /**
    * store: RecordStore. chime: { ready, play(direction) }. rest: { klines(interval, opts) }.
    * ranIn(): 'pip' | 'dashboard' | 'both'. onChange(): something shown changed.
-   * channel: a BroadcastChannel (or a stand-in); now(): the market clock (ms).
+   * channel: a BroadcastChannel (or a stand-in); now(): the market clock (ms). rule: the
+   * rule's numbers (SIGNAL of src/config.js; tests hand their own).
    */
   constructor({ look, store, chime = null, rest = null, now = () => Date.now(), ranIn = () => 'dashboard',
-    onChange = () => {}, channel = SignalFeed.channel(), tab = randomTab() }) {
-    Object.assign(this, { look, store, chime, rest, now, ranIn, onChange, channel, tab });
-    this.state = new SignalState();
-    this.cur = null;        // the running M5 candle: { openTime, lastGrid, moments, liveMs, signal, last, gapBefore, … }
+    onChange = () => {}, channel = SignalFeed.channel(), tab = randomTab(), rule = SIGNAL }) {
+    Object.assign(this, { look, store, chime, rest, now, ranIn, onChange, channel, tab, rule });
+    this.state = new SignalState(); // one signal per target candle
+    this.hour = new HourCount();    // the signals of each clock hour (the quota)
+    this.cur = null;        // the running M5 candle: { openTime, open, plan (what the rule said about it), next (the decision for the next one), … }
     this.lastSignal = null; // the newest signal record (mine or another tab's)
+    this.progress = null;   // the rule's latest look at the next candle (waiting())
     this.paths = new Map(); // M5 open → { last, closeExact, signal: { price, dir, fav, adv, broken } }
     this.lastId = null;
     this.uptimeSeg = null;
@@ -71,16 +82,22 @@ export class SignalFeed {
     try { return typeof BroadcastChannel === 'function' ? new BroadcastChannel('btc-m5-signal') : null; } catch { return null; }
   }
 
-  /** Reads what the records already hold: this candle's signal (a reload) and results to fill. */
+  /**
+   * Reads what the records already hold: the signal for the next candle (a reload), this
+   * hour's signals and decided candles (the quota), and results to fill.
+   */
   async start() {
     try {
       const t = this.now();
       const open = Math.floor(t / M5_MS) * M5_MS;
-      const signals = await this.store.signals();
+      const [signals, candles] = await Promise.all([this.store.signals(), this.store.candles()]);
       const newest = signals[signals.length - 1] ?? null;
       if (newest && t - newest.id < SHOW_MS) this.lastSignal = newest;
-      const mine = signals.find((s) => s.id === open);
-      if (mine) this.state.markFired(open, mine);
+      const mine = signals.find((s) => s.id === targetOf(open));
+      if (mine) this.state.markFired(mine.id, mine);
+      // the quota: this hour's signals and the candles decided in it (a record exists for each)
+      for (const s of signals) if (s.id >= open - 2 * 3_600_000) { this.hour.add(s.id); this.hour.decided(s.id); }
+      for (const c of candles) if (c.id >= open - 2 * 3_600_000 && c.decided) this.hour.decided(c.id);
       this.onChange();
       await this.fillLater();
     } catch (e) { diag.log('warn', `signal start: ${e.message}`); }
@@ -88,8 +105,8 @@ export class SignalFeed {
 
   /**
    * A live trade (from the feed, after duplicates were dropped): its id tells whether the
-   * trades are continuous. Keeps each M5 candle's last price, and the best and worst price
-   * after its signal.
+   * trades are continuous. Keeps each M5 candle's last price, and for a signal's target
+   * candle the best and worst price from its open on.
    */
   trade({ price, time }, id = null) {
     const cont = id != null && this.lastId != null && id === this.lastId + 1;
@@ -107,14 +124,15 @@ export class SignalFeed {
     if (price < p.low) p.low = price;
     const s = p.signal;
     if (s) {
-      if (!cont) s.broken = true;
+      if (s.price == null) s.price = price; // the target's first trade: its open
+      else if (!cont) s.broken = true;
       const move = s.dir === 'Up' ? price - s.price : s.price - price;
       s.fav = Math.max(s.fav, move);
       s.adv = Math.max(s.adv, -move);
     }
   }
 
-  /** One look at the market: the uptime log, the candle's close, and the rule on the grid. */
+  /** One look at the market: the uptime log, the candle's close, the progress and the rule on the grid. */
   tick() {
     const t = this.now();
     let m = null;
@@ -123,17 +141,19 @@ export class SignalFeed {
     if (this.pendingFill && t - this.lastFill >= FILL_RETRY_MS) this.fillLater().catch((e) => diag.log('warn', `fill later: ${e.message}`));
     const cur = this.cur;
     // the candle closed: a new M5 candle, or none long after the close
+    let plan = null;
     if (cur && ((m && m.openTime !== cur.openTime) || t >= cur.openTime + M5_MS + CLOSE_WAIT_MS)) {
       this.cur = null;
+      if (cur.next && m && cur.next.id === m.openTime) plan = cur.next;
       this.#close(cur).catch((e) => diag.log('warn', `signal close: ${e.message}`));
     }
-    if (!m || !finite(m.openTime) || t >= m.openTime + M5_MS) return;
-    if (!this.cur) this.cur = this.#candle(m);
+    if (!m || !finite(m.openTime) || t >= m.openTime + M5_MS) { this.progress = null; return; }
+    if (!this.cur) this.cur = this.#candle(m, plan);
     const c = this.cur;
     const sec = Math.floor((t - m.openTime) / 1000);
     c.snap = m.snap ?? c.snap;
-    if (finite(m.snap?.high)) c.high = Math.max(c.high, m.snap.high);
-    if (finite(m.snap?.low)) c.low = Math.min(c.low, m.snap.low);
+    if (finite(m.high)) c.high = Math.max(c.high, m.high);
+    if (finite(m.low)) c.low = Math.min(c.low, m.low);
     // how much of the candle was seen with Live data: the time between two live looks (up to LIVE_GAP_MS)
     if (m.live) {
       if (c.liveAt != null && t - c.liveAt <= LIVE_GAP_MS) c.liveMs += t - c.liveAt;
@@ -141,33 +161,48 @@ export class SignalFeed {
       c.seenLive = true;
     } else {
       c.liveAt = null;
-      if (!c.signal) c.gapBefore = c.gapBefore || c.seenLive;
+      if (!c.next.signal) c.next.gapBefore = c.next.gapBefore || c.seenLive;
     }
-    if (c.signal) c.last = this.#moment(m, t, sec); // the values at the close, for a failed signal
-    const g = Math.floor(sec / SIGNAL.gridSec) * SIGNAL.gridSec;
-    if (g <= c.lastGrid || g < SIGNAL.gridSec || g >= 300) return;
+    // the rule's look at the next candle now: the progress shown while no signal is
+    const now = this.#moment(m, t, sec);
+    this.progress = { target: c.next.id, at: t, rule: now.rule };
+    if (this.hour.signals.has(c.openTime)) c.last = now; // this candle is a signal's target: the values at its close
+    const { gridSec, window } = this.rule;
+    const g = Math.floor(sec / gridSec) * gridSec;
+    if (g <= c.lastGrid || g < gridSec || g >= 300) return;
     c.lastGrid = g;
     const moment = this.#moment(m, t, g);
-    for (const s of MOMENTS) if (g >= s && g < s + 3 * SIGNAL.gridSec && !c.moments[s]) c.moments[s] = moment;
-    const hit = this.state.step(m.openTime, moment.rule);
-    if (hit && !c.signal) this.#fire(c, moment, m).catch((e) => diag.log('warn', `signal: ${e.message}`));
+    for (const s of MOMENTS) if (g >= s && g < s + gridSec && !c.next.moments[s]) c.next.moments[s] = moment;
+    if (m.live && g >= window.fromSec && g <= window.toSec) {
+      c.next.decided = true;
+      this.hour.decided(c.next.id);
+    }
+    const hit = this.state.step(c.next.id, moment.rule);
+    if (hit && !c.next.signal) this.#fire(c, moment, m).catch((e) => diag.log('warn', `signal: ${e.message}`));
   }
 
-  /** A new M5 candle; its signal is already known after a reload or from another tab. */
-  #candle(m) {
-    const c = { openTime: m.openTime, open: m.open, lastGrid: -1, moments: {}, liveMs: 0, liveAt: null, seenLive: false, signal: null, last: null, snap: null, high: -Infinity, low: Infinity, gapBefore: false };
-    const known = this.state.openTime === m.openTime && this.state.fired?.id === m.openTime ? this.state.fired : null;
+  /**
+   * A new M5 candle: what the rule said about it during the candle before (plan), and its
+   * own decision about the next one (already signalled after a reload or by another tab).
+   */
+  #candle(m, plan) {
+    const target = targetOf(m.openTime);
+    const c = {
+      openTime: m.openTime, open: m.open, sigma: m.sigma ?? null, atr: m.atr ?? null,
+      lastGrid: -1, liveMs: 0, liveAt: null, seenLive: false, last: null, snap: null, high: -Infinity, low: Infinity, plan,
+      next: { id: target, moments: {}, signal: null, gapBefore: false, decided: false },
+    };
+    const known = this.state.target === target && this.state.fired?.id === target ? this.state.fired : null;
     if (known) {
-      c.signal = known;
-      // the trades since the signal were not all seen here: no best / worst move
-      this.#follow(known, true);
+      c.next.signal = known;
+      this.#follow(known);
     }
     return c;
   }
 
-  /** Follows the price after a signal (broken: some trades after it were not seen here). */
-  #follow(rec, broken = false) {
-    this.#path(rec.id).signal ??= { price: rec.price, dir: rec.direction, fav: 0, adv: 0, broken };
+  /** Follows the target candle of a signal from its open (its first trade). */
+  #follow(rec) {
+    this.#path(rec.id).signal ??= { price: null, dir: rec.direction, fav: 0, adv: 0, broken: false };
   }
 
   /** The trade path of the M5 candle opening at k: its last price, extremes and signal. */
@@ -178,24 +213,29 @@ export class SignalFeed {
   }
 
   #moment(m, t, off) {
+    const target = targetOf(m.openTime);
     const rule = evaluateSignal({
-      off, price: m.price, open: m.open, sigma: m.sigma, live: !!m.live,
-      m5: m.m5, m15: m.m15, m1: m.m1, prevHigh: m.prevHigh, prevLow: m.prevLow, atr: m.atr,
-      m15Open: m.m15Open, m15Off: finite(m.m15OpenTime) ? (t - m.m15OpenTime) / 1000 : null,
-    });
-    return { t, off, price: m.price, open: m.open, sigma: m.sigma, m5: m.m5, m15: m.m15, m1: m.m1, snap: m.snap, atr: m.atr, sr: m.sr, level: m.level, rule };
+      off, live: !!m.live, quota: this.hour.quota(target),
+      price: m.price, open: m.open, high: m.high, low: m.low, volume: m.volume, buyVolume: m.buyVolume,
+      sigma: m.sigma, candles: m.candles, m15Open: m.m15Open, h1Open: m.h1Open,
+      atr: m.atr, prevHigh: m.prevHigh, prevLow: m.prevLow, levels: m.levels, structure: m.structure,
+      m5: m.m5, m15: m.m15, m1: m.m1,
+    }, this.rule);
+    return { t, off, target, price: m.price, open: m.open, sigma: m.sigma, m5: m.m5, m15: m.m15, m1: m.m1, snap: m.snap, atr: m.atr, sr: m.sr, level: m.level, rule };
   }
 
   async #fire(c, moment, m) {
-    c.signal = { pending: true };
-    const rec = signalRecord(c.openTime, moment, {
-      live: !!m.live, ranIn: this.ranIn(), dataGap: c.gapBefore || (m.missingSeconds ?? 0) > 0,
+    const next = c.next;
+    next.signal = { pending: true };
+    const rec = signalRecord(next.id, moment, {
+      live: !!m.live, ranIn: this.ranIn(), dataGap: next.gapBefore || (m.missingSeconds ?? 0) > 0,
       missingSeconds: m.missingSeconds ?? 0, tab: this.tab,
     });
+    this.hour.add(next.id);
     const added = await this.store.addSignal(rec);
     const kept = added ? rec : (await this.store.getSignal(rec.id)) ?? rec;
-    c.signal = kept;
-    this.#follow(kept, !added);
+    next.signal = kept;
+    this.#follow(kept);
     this.lastSignal = kept;
     if (added) this.channel?.postMessage?.({ type: 'signal', rec: kept });
     this.onChange();
@@ -215,51 +255,51 @@ export class SignalFeed {
     if (msg?.type === 'signal' && msg.rec) {
       const rec = msg.rec;
       this.state.markFired(rec.id, rec);
-      if (this.cur?.openTime === rec.id && (!this.cur.signal || this.cur.signal.pending)) {
-        this.cur.signal = rec;
-        this.#follow(rec, this.now() - Date.parse(rec.signalAtUtc) > 2000);
-      }
+      this.hour.add(rec.id);
+      this.hour.decided(rec.id);
+      if (this.cur?.next.id === rec.id && (!this.cur.next.signal || this.cur.next.signal.pending)) this.cur.next.signal = rec;
+      this.#follow(rec);
       if (!this.lastSignal || rec.id >= this.lastSignal.id) this.lastSignal = rec;
       this.onChange();
       this.#sound(rec).catch(() => {});
     } else if (msg?.type === 'records') {
-      if (msg.reset) this.lastSignal = null;
+      if (msg.reset) { this.lastSignal = null; this.hour = new HourCount(); }
       this.onChange(true);
     }
   }
 
-  /** The candle closed: its signal's result, or its record without a signal. */
+  /** The candle closed: the result of its signal, or its own record without a signal. */
   async #close(c) {
     const p = this.paths.get(c.openTime);
     const close = p?.closeExact ? p.last : null;
-    const s = c.signal && !c.signal.pending ? c.signal : null;
-    if (s) {
-      const own = await this.store.getSignal(c.openTime);
-      if (!own || own.result?.source) return; // another tab already wrote the result
-      if (close == null) { this.pendingFill = true; await this.fillLater(); return; }
-      const path = p?.signal && !p.signal.broken ? p.signal : null;
-      const done = finishSignal(own, { close, source: 'live', favorable: path?.fav ?? null, adverse: path?.adv ?? null, atClose: c.last });
+    const own = await this.store.getSignal(c.openTime);
+    if (own) {
+      if (own.result?.source) return; // another tab already wrote the result
+      if (close == null || !finite(c.open)) { this.pendingFill = true; await this.fillLater(); return; }
+      const path = p?.signal && !p.signal.broken && p.signal.price != null ? p.signal : null;
+      const done = finishSignal(own, { open: c.open, close, source: 'live', favorable: path?.fav ?? null, adverse: path?.adv ?? null, atClose: c.last });
       await this.store.putSignal(done);
       if (this.lastSignal?.id === done.id) this.lastSignal = done;
       this.#told();
       return;
     }
-    if (c.signal?.pending || !c.seenLive) return;
-    // no signal in any tab: the candle's own small record (once, whichever tab is first)
-    if (await this.store.getSignal(c.openTime)) return;
-    const seen = Object.values(c.moments);
+    if (!c.seenLive) return;
+    // no signal for it in any tab: the candle's own small record (once, whichever tab is first)
     const hi = Math.max(c.high, p?.high ?? -Infinity), lo = Math.min(c.low, p?.low ?? Infinity);
+    const seen = Object.values(c.plan?.moments ?? {});
     const rec = candleRecord({
       openTime: c.openTime,
-      ohlc: close != null ? { open: c.open, high: finite(hi) ? Math.max(hi, close) : null, low: finite(lo) ? Math.min(lo, close) : null, close } : null,
-      sigma: seen[0]?.sigma ?? null,
-      atr: seen[0]?.atr ?? null,
+      ohlc: close != null && finite(c.open) ? { open: c.open, high: finite(hi) ? Math.max(hi, close) : null, low: finite(lo) ? Math.min(lo, close) : null, close } : null,
+      sigma: c.sigma ?? seen[0]?.sigma ?? null,
+      atr: c.atr ?? seen[0]?.atr ?? null,
       snap: c.snap, regime: seen[seen.length - 1]?.m5?.regime ?? null,
-      moments: c.moments,
+      moments: c.plan?.moments ?? {},
+      decided: !!c.plan?.decided,
       coveragePct: Math.min(100, (c.liveMs / M5_MS) * 100),
       live: c.seenLive,
       source: close != null ? 'live' : null,
     });
+    if (await this.store.getSignal(c.openTime)) return; // a signal arrived meanwhile
     if (await this.store.addCandle(rec)) this.#told();
     if (close == null) { this.pendingFill = true; await this.fillLater(); }
   }
@@ -267,10 +307,10 @@ export class SignalFeed {
   /**
    * Results the app could not see (it was closed, or the trades were not continuous at the
    * close): one light request for the 5m klines from the oldest open record on, then each
-   * record gets its close ("filledLater"); what cannot be measured afterwards (the best and
-   * worst move after the signal, the values at the close) stays null. A candle not over yet
-   * waits; while any is left it is asked again at most every FILL_RETRY_MS (tick). A record
-   * inside the answer's span without a bar of its own is not asked for again this session.
+   * record gets its open and close ("filledLater"); what cannot be measured afterwards (the
+   * best and worst move, the values at the close) stays null. A candle not over yet waits;
+   * while any is left it is asked again at most every FILL_RETRY_MS (tick). A record inside
+   * the answer's span without a bar of its own is not asked for again this session.
    * Returns { filled, left }.
    */
   async fillLater() {
@@ -304,7 +344,7 @@ export class SignalFeed {
         if (sig.includes(r)) {
           const now = await this.store.getSignal(r.id);
           if (!now || now.result?.source) continue;
-          await this.store.putSignal(finishSignal(now, { close: b.c, source: 'filledLater', favorable: null, adverse: null, atClose: null }));
+          await this.store.putSignal(finishSignal(now, { open: b.o, close: b.c, source: 'filledLater', favorable: null, adverse: null, atClose: null }));
           if (this.lastSignal?.id === r.id) this.lastSignal = await this.store.getSignal(r.id);
         } else await this.store.putCandle(fillCandle(r, b));
         n++;
@@ -327,6 +367,7 @@ export class SignalFeed {
     await this.store.reset(this.now());
     this.lastSignal = null;
     this.uptimeSeg = null;
+    this.hour = new HourCount();
     this.channel?.postMessage?.({ type: 'records', reset: true });
     this.onChange(true);
   }
@@ -364,9 +405,11 @@ export class SignalFeed {
   }
 
   /**
-   * What the dashboard and the floating window show (5.6): the newest signal while it is
-   * recent: its direction, its candle ("14:35"), the seconds since it sounded, and its result
-   * once the candle closed. null: no recent signal.
+   * What the dashboard and the floating window show: the newest signal from the moment it
+   * sounded until RESULT_MS after its target candle closed: its direction, its target candle
+   * ("14:40"), the seconds until that candle opens (`startsInSec`, while it has not), the
+   * seconds since it sounded, whether the target runs, and its result once it closed.
+   * null: no recent signal (then waiting() tells how near the next one is).
    */
   shown(t = this.now()) {
     const s = this.lastSignal;
@@ -375,8 +418,32 @@ export class SignalFeed {
     return {
       id: s.id, direction: s.direction, candle: candleLabel(s.id), second: s.second,
       ageSec: Math.max(0, Math.floor((t - at) / 1000)),
-      running: t < s.id + M5_MS,
+      startsInSec: t < s.id ? Math.ceil((s.id - t) / 1000) : null,
+      ahead: t < s.id,
+      running: t >= s.id && t < s.id + M5_MS,
+      tier: s.tier ?? null,
       outcome: s.result?.outcome ?? null, won: s.result?.won ?? null,
+    };
+  }
+
+  /**
+   * While no signal is shown: how near the rule is to a signal for the next candle, for the
+   * floating window and the dashboard. { waiting: true, target, candle ("14:40"), lean ('Up' /
+   * 'Down' / null), pct (0 … 99: the share of the way from a coin flip to the bar of the last
+   * look; 100 only once it fired), capped (the hour already had its maximum), skipped (the
+   * last look passed without a signal for it), inWindow, prob }. null without a look at the
+   * market (no data yet).
+   */
+  waiting(t = this.now()) {
+    const p = this.progress;
+    if (!p || t - p.at > 5_000 || !p.rule) return null;
+    const r = p.rule;
+    const pct = r.progress == null ? null : Math.min(99, Math.floor(r.progress * 100));
+    return {
+      waiting: true, target: p.target, candle: candleLabel(p.target), lean: r.side, pct,
+      capped: !!r.quota?.capped, skipped: r.off > this.rule.window.toSec,
+      inWindow: r.off >= this.rule.window.fromSec && r.off <= this.rule.window.toSec,
+      prob: r.prob,
     };
   }
 }

@@ -22,7 +22,7 @@ export const MIN_RATE_HOURS = 1;
 const fmt = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
-/** "12 s" / "3 min 05 s": the time since the signal sounded. */
+/** "12 s" / "3 min 05 s": the time since the signal sounded (or until its candle opens). */
 export function sinceText(sec) {
   if (!Number.isFinite(sec) || sec < 0) return '';
   if (sec < 60) return `${Math.floor(sec)} s`;
@@ -30,19 +30,31 @@ export function sinceText(sec) {
 }
 
 /**
- * The signal line's texts from SignalFeed.shown(): { dir, tone, meta } (no signal: waiting).
- * dir: "▲ UP" / "▼ DOWN"; meta: "14:35 candle · 12 s ago" and, after the close, "✓ for" /
- * "✗ against" / "= tie".
+ * The signal line's texts from SignalFeed.shown() or, without a signal, SignalFeed.waiting():
+ * { dir, tone, meta }. A signal is about the NEXT M5 candle: dir "▲ UP" / "▼ DOWN"; meta
+ * "for the 14:40 candle · opens in 25 s", then "14:40 candle · 40 s ago" while it runs and,
+ * after the close, "✓ for" / "✗ against" / "= tie". Without a signal: dir "▲ 62%" (the rule
+ * leans Up and is 62% of the way from a coin flip to a signal), "SKIP" (no signal for that
+ * candle), "MAX" (the hour had its most signals) or "--%" (no data yet).
  */
 export function signalLine(shown) {
-  if (!shown) return { dir: 'waiting', tone: 'na', meta: `checks ${SIGNAL.window.fromSec}–${SIGNAL.window.toSec} s into each M5 candle` };
+  const when = `decides ${SIGNAL.window.fromSec}–${SIGNAL.window.toSec} s into each M5 candle`;
+  if (!shown) return { dir: '--%', tone: 'na', meta: `next-candle signal · ${when}` };
+  if (shown.waiting) {
+    if (shown.capped) return { dir: 'MAX', tone: 'na', meta: `${SIGNAL.quota.maxPerHour} signals this hour (the most) · more from the next hour` };
+    if (shown.skipped) return { dir: 'SKIP', tone: 'na', meta: `no signal for the ${shown.candle} candle` };
+    if (!Number.isFinite(shown.pct)) return { dir: '--%', tone: 'na', meta: `next: ${shown.candle} candle · ${when}` };
+    const arrow = shown.lean === 'Up' ? '▲ ' : shown.lean === 'Down' ? '▼ ' : '';
+    return { dir: `${arrow}${shown.pct}%`, tone: 'na', meta: `toward a signal for the ${shown.candle} candle · ${shown.inWindow ? 'deciding now' : when}` };
+  }
   const up = shown.direction === 'Up';
   const res = shown.outcome === 'for' ? ' · ✓ for' : shown.outcome === 'against' ? ' · ✗ against' : shown.outcome === 'tie' ? ` · = tie (${shown.won ? 'won' : 'lost'})` : '';
-  return {
-    dir: up ? '▲ UP' : '▼ DOWN',
-    tone: up ? 'bull' : 'bear',
-    meta: `${shown.candle} candle · ${sinceText(shown.ageSec)} ago${res}`,
-  };
+  // strong: sure enough by itself; quota: a weaker one that keeps the hour at its minimum
+  const tier = shown.tier === 'strong' ? ' · strong' : shown.tier === 'quota' ? ' · weaker (hourly minimum)' : '';
+  const meta = shown.ahead && Number.isFinite(shown.startsInSec)
+    ? `for the ${shown.candle} candle${tier} · opens in ${sinceText(shown.startsInSec)}`
+    : `${shown.candle} candle${tier} · ${sinceText(shown.ageSec)} ago${res}`;
+  return { dir: up ? '▲ UP' : '▼ DOWN', tone: up ? 'bull' : 'bear', meta };
 }
 
 /** The sound button's state: 'on', 'off' (turned off here) or 'tap' (on, waiting for a tap). */
@@ -182,7 +194,7 @@ export class SignalPanel {
 
   /** Redraws the signal line (every render) and the panel when it is open. */
   render(recordsChanged = false) {
-    const l = signalLine(this.feed.shown());
+    const l = signalLine(this.feed.shown() ?? this.feed.waiting?.() ?? null);
     this.dir.textContent = l.dir;
     this.dir.dataset.tone = l.tone;
     this.meta.textContent = l.meta;

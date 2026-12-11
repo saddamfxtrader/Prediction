@@ -32,7 +32,7 @@ const model = (bull = 90) => ({
 });
 function moment(open, off = 60, price = 100_100) {
   const m5 = model();
-  const rule = evaluateSignal({ off, price, open: 100_000, sigma: 0.0005, live: true, m5, m15: m5, m1: m5, atr: 120, prevHigh: 100_050, prevLow: 99_950, m15Open: 100_000, m15Off: 400 });
+  const rule = evaluateSignal({ off, price, open: 100_000, sigma: 0.0005, live: true, m5, m15: m5, m1: m5, atr: 120, prevHigh: 100_050, prevLow: 99_950, m15Open: 100_000 });
   return {
     t: open + off * 1000, off, price, open: 100_000, sigma: 0.0005, m5, m15: model(70), m1: model(30),
     snap: { structure: { internal: { trend: 1, bos: 1, choch: -1 }, external: { trend: 'down', bos: -1, choch: 0 } }, volatility: { regime: 'Normal' } },
@@ -42,7 +42,7 @@ function moment(open, off = 60, price = 100_100) {
 const info = { live: true, ranIn: 'both', dataGap: false, missingSeconds: 0, tab: 'ab12cd' };
 const sig = (i, done = true) => {
   const r = signalRecord(T0 + i * M5_MS, moment(T0 + i * M5_MS), info);
-  return done ? finishSignal(r, { close: 100_200, source: 'live', favorable: 210, adverse: 15, atClose: null }) : r;
+  return done ? finishSignal(r, { open: 100_000, close: 100_200, source: 'live', favorable: 210, adverse: 15, atClose: null }) : r;
 };
 const can = (i) => candleRecord({ openTime: T0 + i * M5_MS, ohlc: { open: 1, high: 2, low: 0.5, close: 1.5 }, sigma: 0.0005, moments: {}, coveragePct: 100, live: true, source: 'live' });
 const seg = (tab, start, end, state = 'live') => ({ key: `${tab}:${start}`, tab, start, end, state });
@@ -243,8 +243,8 @@ test('Export round trip: Export → wipe → read the file back → the same rec
   v1.file.schemaVersion = 1;
   assert.equal(fromExport(v1).signals.length, 4);
   assert.deepEqual(fromExport(v1).events, []);
-  assert.equal(FILE_SCHEMA_VERSION, 2);
-  assert.equal(INSTRUCTIONS_VERSION, 2);
+  assert.equal(FILE_SCHEMA_VERSION, 3);
+  assert.equal(INSTRUCTIONS_VERSION, 3);
   // anything else is not a records file
   assert.throws(() => fromExport({ hello: 1 }), /not a records file/);
   await assert.rejects(readRecordsFile({ name: 'notes.md', text: async () => '# my notes' }), { name: 'NotRecordsError' });

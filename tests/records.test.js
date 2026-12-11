@@ -28,10 +28,10 @@ const model = (bull = 90, extra = {}) => ({
   pointer: { net: 30 }, bull: { close: 0.7 }, closeN: 300, velocity: { delta: 4, windowSec: 15 },
   agree: { weight: 80, n: 8 }, sectionsTotal: 10, turning: false, conflict: false, volUp: false, early: false, regime: 'TREND', ...extra,
 });
-/** One look at the market (the moment a record is made of). */
-function moment(off = 60, price = 100_100, extra = {}) {
+/** One look at the market during the running candle (the moment a record is made of; its rule is about the next candle). */
+function moment(off = 240, price = 100_100, extra = {}) {
   const m5 = model();
-  const rule = evaluateSignal({ off, price, open: 100_000, sigma: 0.0005, live: true, m5, m15: m5, m1: m5, atr: 120, prevHigh: 100_050, prevLow: 99_950, m15Open: 100_000, m15Off: 400 });
+  const rule = evaluateSignal({ off, price, open: 100_000, sigma: 0.0005, live: true, m5, m15: m5, m1: m5, atr: 120, prevHigh: 100_050, prevLow: 99_950, m15Open: 100_000 });
   return {
     t: T0 + off * 1000, off, price, open: 100_000, sigma: 0.0005, m5, m15: model(70), m1: model(30, { side: 'Bearish' }),
     snap: { structure: { internal: { trend: 1, bos: 1, choch: -1 }, external: { trend: 'down', bos: -1, choch: 0 } }, volatility: { regime: 'Normal' } },
@@ -39,7 +39,9 @@ function moment(off = 60, price = 100_100, extra = {}) {
   };
 }
 const info = { live: true, ranIn: 'both', dataGap: false, missingSeconds: 0, tab: 'ab12cd' };
-const sigRec = (open = T0, m = moment()) => signalRecord(open, m, info);
+const M5 = 300_000;
+/** A signal record keyed by its target (the next candle), made at a moment of the candle before it. */
+const sigRec = (target = T0, m = { ...moment(), t: target - M5 + 240_000 }) => signalRecord(target, m, info);
 
 // ---------- the schema: one description for everything ----------
 test('schema: every key of every record is described once (meaning and unit), and every described key is in the records', () => {
@@ -51,10 +53,10 @@ test('schema: every key of every record is described once (meaning and unit), an
   // a signal record, before and after its close: exactly the schema's keys, missing values null (never left out)
   const rec = sigRec();
   assert.deepEqual(leafKeys(rec).sort(), keys(SIGNAL_FIELDS));
-  const done = finishSignal(rec, { close: 99_900, source: 'live', favorable: 120, adverse: 230, atClose: moment(299, 99_900) });
+  const done = finishSignal(rec, { open: 100_000, close: 99_900, source: 'live', favorable: 120, adverse: 230, atClose: moment(299, 99_900) });
   assert.deepEqual(leafKeys(done).sort(), keys(SIGNAL_FIELDS));
   // a candle without a signal, and the same filled from the exchange later
-  const c = candleRecord({ openTime: T0, ohlc: { open: 100_000, high: 100_200, low: 99_800, close: 100_050 }, sigma: 0.0005, atr: 120, snap: moment().snap, regime: 'TREND', moments: { 60: moment(60), 180: moment(180) }, coveragePct: 99.3, live: true, source: 'live' });
+  const c = candleRecord({ openTime: T0, ohlc: { open: 100_000, high: 100_200, low: 99_800, close: 100_050 }, sigma: 0.0005, atr: 120, snap: moment().snap, regime: 'TREND', moments: { [MOMENTS[0]]: moment(MOMENTS[0]) }, decided: true, coveragePct: 99.3, live: true, source: 'live' });
   assert.deepEqual(leafKeys(c).sort(), keys(CANDLE_FIELDS));
   const open = candleRecord({ openTime: T0, ohlc: null, moments: {}, coveragePct: 40, live: true, source: null });
   assert.equal(open.result.source, null);
@@ -63,26 +65,34 @@ test('schema: every key of every record is described once (meaning and unit), an
   assert.deepEqual(Object.keys(summarize({}).summary).map((k) => `summary.${k}`).sort(), keys(SUMMARY_FIELDS));
   // a value outside the schema cannot get into a record
   assert.throws(() => shaped(SIGNAL_FIELDS, { 'not.listed': 1 }), /not in the schema/);
-  assert.equal(CONDITIONS.length, 7);
-  assert.deepEqual(MOMENTS, [60, 120, 180, 240]);
+  assert.deepEqual(CONDITIONS, ['live', 'fromSec', 'toSec', 'grid', 'sigma', 'cap', 'minProb']);
+  // the moments a candle record keeps: looks of the signal window, in the candle before it
+  assert.ok(MOMENTS.every((x, i) => x >= SIGNAL.window.fromSec && x <= SIGNAL.window.toSec && x % SIGNAL.gridSec === 0 && (!i || x > MOMENTS[i - 1])));
+  assert.equal(MOMENTS.at(-1), SIGNAL.window.toSec, 'the last look, where the hour\'s quota decides');
 });
 
-test('signal record: time and context, the signal, every strategy and every rule condition, technical facts', () => {
-  const m = moment(75);
-  const r = signalRecord(T0, m, info);
-  assert.equal(r.id, T0);
-  assert.equal(r.candle, candleLabel(T0));
-  assert.equal(r.candleOpenUtc, new Date(T0).toISOString());
+test('signal record: the next candle it is about, the moment in the candle before, every strategy and every rule condition, technical facts', () => {
+  const m = { ...moment(225), t: T0 + 225_000 }; // the running candle opened at T0: the signal is about T0 + 5 min
+  const r = signalRecord(T0 + M5, m, info);
+  assert.equal(r.id, T0 + M5);
+  assert.equal(r.candle, candleLabel(T0 + M5));
+  assert.equal(r.candleOpenUtc, new Date(T0 + M5).toISOString());
   assert.match(r.signalAtLocal, ISO);
-  assert.equal(r.signalAtUtc, new Date(T0 + 75_000).toISOString());
+  assert.equal(r.signalAtUtc, new Date(T0 + 225_000).toISOString());
   assert.equal(r.utcOffsetMin, -new Date(T0).getTimezoneOffset());
   assert.equal(r.weekdayUtc, 'Thu');
   assert.equal(r.hourUtc, 14);
-  assert.equal(r.second, 75);
+  assert.deepEqual([r.second, r.leadSec], [225, 75]);
   assert.equal(r.direction, m.rule.side);
-  assert.equal(r.distanceUsd, 100);
-  assert.ok(Math.abs(r.distanceSigma - m.rule.z) < 1e-4);
-  assert.ok(Math.abs(r.fairSide - m.rule.fairSide) < 1e-4 && Math.abs(r.modelProb - m.rule.prob) < 1e-4);
+  assert.equal(r.tier, m.rule.tier);
+  assert.equal(r.open, null, 'the next candle has not opened: its open comes with the result');
+  assert.deepEqual([r.running.open, r.running.moveUsd], [100_000, 100]);
+  assert.ok(Math.abs(r.running.moveSigma - m.rule.features.pr) < 1e-4);
+  assert.deepEqual([r.fairUp, r.fairSide], [0.5, 0.5]);
+  assert.ok(Math.abs(r.modelProb - m.rule.prob) < 1e-4 && Math.abs(r.modelUp - m.rule.p) < 1e-4);
+  assert.ok(Math.abs(r.expectedEdge - (m.rule.prob - 0.5)) < 1e-4);
+  assert.ok(Math.abs(r.threshold - m.rule.threshold) < 1e-4);
+  assert.deepEqual([r.quota.count, r.quota.slot, r.quota.need], [m.rule.quota.count, m.rule.quota.slot, m.rule.quota.need]);
   assert.equal(typeof r.volatility.sigma1mUsd, 'number');
   // the strategies at the signal
   for (const id of SECTION_ORDER) assert.equal(r.atSignal.sections[id], 90);
@@ -98,8 +108,10 @@ test('signal record: time and context, the signal, every strategy and every rule
   assert.equal(r.atSignal.cautions.turn, false);
   // each condition: its value, threshold and margin
   for (const c of CONDITIONS) assert.equal(typeof r.rule.conditions[c].ok, 'boolean', c);
-  assert.equal(r.rule.conditions.minProb.threshold, SIGNAL.minProb);
-  assert.ok(Math.abs(r.rule.conditions.minProb.margin - (r.rule.conditions.minProb.value - SIGNAL.minProb)) < 1e-3);
+  assert.equal(r.rule.conditions.minProb.threshold, Math.round(SIGNAL.strong * 1e4) / 1e4, 'before the last look: the strong bar');
+  assert.ok(Math.abs(r.rule.conditions.minProb.margin - (r.rule.conditions.minProb.value - SIGNAL.strong)) < 1e-3);
+  assert.equal(typeof r.atSignal.rule.pUp, 'number');
+  assert.equal(typeof r.atSignal.rule.features.pr, 'number');
   // not failed yet: nothing at the close
   assert.equal(r.atClose.score, null);
   assert.equal(r.result.outcome, null);
@@ -126,31 +138,33 @@ test('results: green / red / tie (a tie counts as Down), the four groups by σ, 
   assert.equal(categoryOf('Up', 100_000, 100_000, sig), 'slightlyAgainst');
   assert.deepEqual(Object.values(CATEGORIES), ['খুব ভালোভাবে পক্ষে', 'সামান্য পক্ষে', 'সামান্য বিপক্ষে', 'একদমই পক্ষে নয়']);
   // a live result of a failed signal keeps the strategies again at the close; a won one does not
-  const r = sigRec();
-  const lost = finishSignal(r, { close: r.open - 50, source: 'live', favorable: 20, adverse: 90, atClose: moment(299, 99_950) });
-  assert.deepEqual([lost.result.outcome, lost.result.won, lost.result.source, lost.result.maxAdverseUsd], ['against', false, 'live', 90]);
+  const r = { ...sigRec(), direction: 'Up' };
+  const lost = finishSignal(r, { open: 100_000, close: 100_000 - 50, source: 'live', favorable: 20, adverse: 90, atClose: moment(299, 99_950) });
+  assert.deepEqual([lost.open, lost.result.usd, lost.result.outcome, lost.result.won, lost.result.source, lost.result.maxAdverseUsd], [100_000, -50, 'against', false, 'live', 90]);
+  assert.equal(lost.result.afterSignalUsd, 99_950 - r.price);
   assert.equal(lost.result.categoryBn, CATEGORIES[lost.result.category]);
   assert.equal(lost.atClose.score, 40);
   assert.equal(lost.result.closedAtUtc, new Date(T0 + 300_000).toISOString());
-  const won = finishSignal(r, { close: r.open + 50, source: 'live', favorable: 60, adverse: 10, atClose: moment(299) });
+  const won = finishSignal(r, { open: 100_000, close: 100_000 + 50, source: 'live', favorable: 60, adverse: 10, atClose: moment(299) });
   assert.equal(won.atClose.score, null);
-  // filled later: the close from the exchange, what cannot be measured afterwards stays null
-  const later = finishSignal(r, { close: r.open + 5, source: 'filledLater', favorable: null, adverse: null, atClose: null });
+  // filled later: the open and close from the exchange, what cannot be measured afterwards stays null
+  const later = finishSignal(r, { open: 100_000, close: 100_000 + 5, source: 'filledLater', favorable: null, adverse: null, atClose: null });
   assert.deepEqual([later.result.source, later.result.maxFavorableUsd, later.result.maxAdverseUsd, later.atClose.score], ['filledLater', null, null, null]);
   assert.equal(r.result.outcome, null, 'a new record each time: the original is left as it was');
 });
 
-test('candle record without a signal: OHLC, result, the values at 60 / 120 / 180 / 240 s, filled from the exchange later', () => {
-  const c = candleRecord({ openTime: T0, ohlc: { open: 100_000, high: 100_200, low: 99_800, close: 99_900 }, sigma: 0.0005, atr: 120, snap: moment().snap, regime: 'TREND', moments: { 60: moment(60), 240: moment(240, 99_950) }, coveragePct: 98.33, live: true, source: 'live' });
-  assert.deepEqual([c.result.direction, c.result.usd, c.result.source, c.coveragePct], ['Down', -100, 'live', 98.3]);
-  assert.equal(c.moments.s60.distanceUsd, 100);
-  assert.equal(c.moments.s240.distanceUsd, -50);
-  assert.equal(c.moments.s120.distanceUsd, null); // not seen: null, never left out
-  assert.equal(typeof c.moments.s60.pUp, 'number');
-  const pending = candleRecord({ openTime: T0, ohlc: null, sigma: 0.0005, moments: { 60: moment(60) }, coveragePct: 30, live: true, source: null });
-  assert.deepEqual([pending.ohlc.close, pending.result.direction, pending.result.source], [null, null, null]);
+test('candle record without a signal: OHLC, result, what the rule saw about it during the candle before, filled from the exchange later', () => {
+  const [a, b] = [MOMENTS[0], MOMENTS.at(-1)];
+  const c = candleRecord({ openTime: T0, ohlc: { open: 100_000, high: 100_200, low: 99_800, close: 99_900 }, sigma: 0.0005, atr: 120, snap: moment().snap, regime: 'TREND', moments: { [a]: moment(a), [b]: moment(b, 99_950) }, decided: true, coveragePct: 98.33, live: true, source: 'live' });
+  assert.deepEqual([c.result.direction, c.result.usd, c.result.source, c.coveragePct, c.decided], ['Down', -100, 'live', 98.3, true]);
+  assert.equal(c.moments[`s${a}`].runningMoveUsd, 100);
+  assert.equal(c.moments[`s${b}`].runningMoveUsd, -50);
+  if (MOMENTS.length > 2) assert.equal(c.moments[`s${MOMENTS[1]}`].runningMoveUsd, null); // not seen: null, never left out
+  for (const k of ['pUp', 'threshold', 'progress']) assert.equal(typeof c.moments[`s${a}`][k], 'number', k);
+  const pending = candleRecord({ openTime: T0, ohlc: null, sigma: 0.0005, moments: { [a]: moment(a) }, coveragePct: 30, live: true, source: null });
+  assert.deepEqual([pending.ohlc.close, pending.result.direction, pending.result.source, pending.decided], [null, null, null, false]);
   const filled = fillCandle(pending, { o: 100_000, h: 100_100, l: 99_990, c: 100_000 });
-  assert.deepEqual([filled.ohlc.close, filled.result.direction, filled.result.source, filled.moments.s60.distanceUsd], [100_000, 'tie', 'filledLater', 100]);
+  assert.deepEqual([filled.ohlc.close, filled.result.direction, filled.result.source, filled.moments[`s${a}`].runningMoveUsd], [100_000, 'tie', 'filledLater', 100]);
 });
 
 // ---------- the store ----------
@@ -201,12 +215,13 @@ test('store: asks for persistent storage; near the quota only old candle records
 test('summary: totals, for / against / tie, win rate with its range, uptime and signals per hour (live hours only), the four groups', () => {
   const H = 3_600_000;
   const mk = (i, dir, close, extra = {}) => {
-    const r = signalRecord(T0 + i * 300_000, moment(60), info);
+    const r = signalRecord(T0 + i * 300_000, { ...moment(), t: T0 + i * 300_000 - 60_000 }, info);
     r.direction = dir;
-    return finishSignal(r, { close, source: i % 2 ? 'filledLater' : 'live', favorable: null, adverse: null, atClose: moment(299, close), ...extra });
+    r.tier = i < 3 ? 'strong' : 'quota';
+    return finishSignal(r, { open: 100_000, close, source: i % 2 ? 'filledLater' : 'live', favorable: null, adverse: null, atClose: moment(299, close), ...extra });
   };
   const signals = [mk(0, 'Up', 100_300), mk(1, 'Up', 99_700), mk(2, 'Down', 100_000), mk(3, 'Down', 99_990), mk(4, 'Up', 99_000)];
-  const pending = signalRecord(T0 + 50 * 300_000, moment(60), info);
+  const pending = signalRecord(T0 + 50 * 300_000, { ...moment(), t: T0 + 50 * 300_000 - 60_000 }, info);
   const uptime = [
     { start: T0, end: T0 + 2 * H, state: 'live', key: 'a', tab: 'a' },
     { start: T0 + H, end: T0 + 3 * H, state: 'live', key: 'b', tab: 'b' }, // another tab at the same time: not counted twice
@@ -223,6 +238,10 @@ test('summary: totals, for / against / tie, win rate with its range, uptime and 
   assert.equal(Object.values(s.categories).reduce((a, b) => a + b, 0), 5);
   assert.equal(s.byDirection.Up.signals, 3);
   assert.equal(s.byDirection.Down.winRatePct, 100); // the tie is a Down win
+  assert.deepEqual([s.byTier.strong.signals, s.byTier.strong.won, s.byTier.quota.signals, s.byTier.quota.won], [3, 2, 2, 1]);
+  // the simple rule at the same moments: the running candle was up ($100), so it says Down
+  assert.equal(s.simpleRulePct, 80); // four of the five closed Down (the tie counts as Down)
+  assert.deepEqual(Object.keys(s.byCandlePart), ['240–299 s']);
   assert.equal(s.lastReset, new Date(T0 - H).toISOString());
   assert.deepEqual([s.nonSignalCandles, s.trimmedCandles, s.tieRule], [1, 2, TIE_RULE]);
   assert.equal(s.longestLosingStreak, 1);
@@ -244,7 +263,7 @@ test('summary: totals, for / against / tie, win rate with its range, uptime and 
 
 // ---------- Export ----------
 function sampleData() {
-  const signals = [finishSignal(sigRec(T0), { close: 100_200, source: 'live', favorable: 210, adverse: 15, atClose: null }), sigRec(T0 + 300_000)];
+  const signals = [finishSignal(sigRec(T0), { open: 100_000, close: 100_200, source: 'live', favorable: 210, adverse: 15, atClose: null }), sigRec(T0 + 300_000)];
   const candles = [candleRecord({ openTime: T0 + 600_000, ohlc: { open: 1, high: 2, low: 0.5, close: 1.5 }, sigma: 0.0005, moments: {}, coveragePct: 100, live: true, source: 'live' })];
   const uptime = [{ key: 'a:1', tab: 'a', start: T0 - 60_000, end: T0 + 900_000, state: 'live' }, { key: 'a:2', tab: 'a', start: T0 + 960_000, end: T0 + 990_000, state: 'paused' }];
   return { signals, candles, uptime, lastReset: T0 - 86_400_000, trimmed: 0 };
@@ -311,7 +330,7 @@ test('fillInstructions: facts in order, "নেই" for a missing one', () => {
   delete values.lastReset;
   const out = fillInstructions(values, 'LIST');
   const facts = out.slice(0, out.indexOf('## ২.'));
-  const seen = [...facts.matchAll(/v(\d+)/g)].map((m) => Number(m[1]));
+  const seen = [...facts.matchAll(/: v(\d+)/g)].map((m) => Number(m[1]));
   assert.deepEqual(seen, FILE_FACTS.map((k, i) => i).filter((i) => FILE_FACTS[i] !== 'lastReset'));
   assert.match(facts, /শেষ Reset: নেই/);
   assert.ok(out.includes('LIST') && !out.includes(VALUE_LIST_LINE));

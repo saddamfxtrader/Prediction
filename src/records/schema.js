@@ -11,8 +11,12 @@ import { FEATURES } from '../engine/m5Signal.js';
 
 const f = (key, meaning, unit = '—') => Object.freeze({ key, meaning, unit });
 
-export const CONDITIONS = Object.freeze(['live', 'fromSec', 'toSec', 'grid', 'sigma', 'minProb', 'minEdge']);
-export const MOMENTS = Object.freeze([60, 120, 180, 240]);
+export const CONDITIONS = Object.freeze(['live', 'fromSec', 'toSec', 'grid', 'sigma', 'cap', 'minProb']);
+/**
+ * Seconds of the decision candle (the one before) at which a candle record keeps what the rule
+ * said about the candle: the looks of the signal window (SIGNAL.window, every 30 s).
+ */
+export const MOMENTS = Object.freeze([180, 210, 240, 270]);
 export const CATEGORIES = Object.freeze({
   veryFor: 'খুব ভালোভাবে পক্ষে',
   slightlyFor: 'সামান্য পক্ষে',
@@ -54,15 +58,23 @@ function strategyFields(p) {
       f(`${p}.${k}.fast`, `${k.toUpperCase()} সাদা ত্রিভুজ`, '−100…+100'),
       f(`${p}.${k}.up`, `${k.toUpperCase()} Close Estimate: Up-এর সম্ভাবনা`, '0–1'),
     ]),
-    ...FEATURES.map((k) => f(`${p}.rule.features.${k}`, `সিগনাল নিয়মের ইনপুট "${k}" (README: M5 সিগনাল)`, k.endsWith('Up') ? 'সম্ভাবনা − 0.5' : k === 'prevPos' ? 'ATR' : k === 'm15Pos' ? 'σ' : '−1…+1')),
-    f(`${p}.rule.z`, 'দাম Open থেকে কত σ দূরে (বাকি সময়ের σ-তে)', 'σ'),
-    f(`${p}.rule.fairUp`, 'ন্যায্য সম্ভাবনা: শুধু দামের অবস্থান থেকে Up', '0–1'),
-    f(`${p}.rule.pUp`, 'নিয়মের মডেলে Up-এর সম্ভাবনা', '0–1'),
+    ...FEATURES.map((k) => f(`${p}.rule.features.${k}`, `সিগনাল নিয়মের ইনপুট "${k}" (README: M5 সিগনাল, "নিয়মটি কী")`, FEATURE_UNITS[k] ?? '−1…+1')),
+    f(`${p}.rule.pUp`, 'নিয়মের মডেলে পরের ক্যান্ডেল Up-এর সম্ভাবনা', '0–1'),
+    f(`${p}.rule.threshold`, 'এই মুহূর্তে সিগনালের জন্য দরকারি সম্ভাবনা (শেষ দেখায় ঘণ্টার কোটা অনুযায়ী কম হতে পারে)', '0.5–1'),
+    f(`${p}.rule.progress`, 'সিগনাল কতটা কাছে: ০ = কয়েন-টস, ১ = শেষ দেখার সীমা (PiP-এর %)', '0–1'),
   ];
 }
 
+/** The unit of each input of the rule (src/engine/m5Signal.js featuresOf). */
+const σ5 = 'σ (৫ মিনিটের: σ₁ₘ × √5)';
+const FEATURE_UNITS = Object.freeze({
+  pr: σ5, uw: σ5, lw: σ5, imb: '−1…+1', vr: 'ln(অনুপাত)', r1: σ5, r2: σ5, r3: σ5, r12: 'σ (১ ঘণ্টার)', imb1: '−1…+1',
+  range1: σ5, pos12: '−0.5…+0.5', m15pos: σ5, h1pos: σ5, m5_up: 'সম্ভাবনা − 0.5', m15_up: 'সম্ভাবনা − 0.5', m1_up: 'সম্ভাবনা − 0.5',
+  lvl: 'ATR', prev: 'ATR', iTrend: '+1 / 0 / −1', eTrend: '+1 / 0 / −1', iBos: '+1 / 0 / −1', iChoch: '+1 / 0 / −1', eBos: '+1 / 0 / −1', eChoch: '+1 / 0 / −1',
+});
+
 const time = (p = '') => [
-  f(`${p}id`, 'M5 ক্যান্ডেলের Open সময় (রেকর্ডের চাবি)', 'ms, UTC epoch'),
+  f(`${p}id`, 'M5 ক্যান্ডেলের Open সময় (রেকর্ডের চাবি): সিগনালের রেকর্ডে সেই ক্যান্ডেল, যার দিক সিগনাল বলেছে (সিগনাল বাজে তার আগের ক্যান্ডেলে)', 'ms, UTC epoch'),
   f(`${p}candle`, 'ক্যান্ডেল, স্থানীয় সময়ে', 'HH:MM'),
   f(`${p}candleOpenUtc`, 'ক্যান্ডেলের Open', 'ISO 8601 UTC'),
   f(`${p}weekdayUtc`, 'সপ্তাহের দিন (UTC)', 'Mon…Sun'),
@@ -90,22 +102,32 @@ export const SIGNAL_FIELDS = Object.freeze([
   f('signalAtLocal', 'সিগনালের মুহূর্ত, স্থানীয় সময়', 'ISO 8601 + offset'),
   f('timeZone', 'স্থানীয় সময় অঞ্চল', 'IANA নাম'),
   f('utcOffsetMin', 'UTC থেকে স্থানীয় সময়ের পার্থক্য', 'মিনিট'),
-  f('second', 'ক্যান্ডেলের কত সেকেন্ডে সিগনাল', 's'),
-  f('direction', 'সিগনালের দিক', 'Up (সবুজ) / Down (লাল)'),
+  f('second', 'আগের (চলমান) ক্যান্ডেলের কত সেকেন্ডে সিগনাল বাজল', 's'),
+  f('leadSec', 'সিগনালের কত সেকেন্ড পরে এই ক্যান্ডেল খুলল', 's'),
+  f('direction', 'সিগনালের দিক: এই ক্যান্ডেল কোন রঙে বন্ধ হবে', 'Up (সবুজ) / Down (লাল)'),
+  f('tier', 'সিগনালের ধরন: strong (শক্তিশালী: সম্ভাবনা SIGNAL.strong বা বেশি) / quota (ঘণ্টায় ৩–৫টি রাখতে, তুলনামূলক দুর্বল)', 'strong / quota'),
   f('price', 'সিগনালের মুহূর্তে দাম', 'USD'),
-  f('open', 'ক্যান্ডেলের Open', 'USD'),
-  f('distanceUsd', 'দাম − Open', 'USD'),
-  f('distanceSigma', 'দাম Open থেকে কত σ দূরে (বাকি সময়ের σ-তে, = rule.z)', 'σ'),
-  f('fairUp', 'ন্যায্য সম্ভাবনা: শুধু দামের অবস্থান থেকে Up', '0–1'),
-  f('fairSide', 'সিগনালের দিকের ন্যায্য সম্ভাবনা (বাজার যত দাম চায়)', '0–1'),
+  f('open', 'এই ক্যান্ডেলের Open (ফলের সাথে লেখা হয়: সিগনালের সময় ক্যান্ডেল খোলেনি)', 'USD'),
+  f('running.open', 'সিগনালের সময়ের চলমান ক্যান্ডেলের Open', 'USD'),
+  f('running.moveUsd', 'সিগনালের মুহূর্তে চলমান ক্যান্ডেল: দাম − তার Open', 'USD'),
+  f('running.moveSigma', 'একই, ৫ মিনিটের σ-তে (= rule.features.pr)', σ5),
+  f('fairUp', 'ন্যায্য সম্ভাবনা: পরের ক্যান্ডেল খোলার আগে দামের অবস্থান কিছু বলে না, তাই ০.৫', '0–1'),
+  f('fairSide', 'সিগনালের দিকের ন্যায্য সম্ভাবনা (খোলার মুহূর্তে বাজার যত দাম চায়: ০.৫)', '0–1'),
+  f('modelUp', 'নিয়মের মডেলে এই ক্যান্ডেল Up-এর সম্ভাবনা', '0–1'),
   f('modelProb', 'নিয়মের মডেলে সিগনালের দিকের সম্ভাবনা', '0–1'),
   f('expectedEdge', 'modelProb − fairSide', '0–1'),
+  f('threshold', 'সিগনালের মুহূর্তে দরকারি সম্ভাবনা (শক্তিশালী সীমা, বা শেষ দেখায় ঘণ্টার কোটার সীমা)', '0.5–1'),
+  f('quota.count', 'এই ঘণ্টায় (UTC) আগের ক্যান্ডেলগুলোর জন্য আগেই কতটি সিগনাল', 'সংখ্যা'),
+  f('quota.slot', 'ঘণ্টার কোন ক্যান্ডেল (০ = :00, ১১ = :55)', '0–11'),
+  f('quota.first', 'এই ঘণ্টার প্রথম যে ক্যান্ডেলের সিদ্ধান্ত অ্যাপ Live নিয়েছিল', '0–11'),
+  f('quota.need', 'ঘণ্টার ন্যূনতম পূরণে আরও কতটি দরকার ছিল', 'সংখ্যা'),
+  f('quota.forced', 'বাকি ক্যান্ডেলে ন্যূনতম পূরণ করতে এটি দিতেই হতো (সবচেয়ে দুর্বল ধরন)', 'true / false'),
   f('result.close', 'ক্যান্ডেলের Close', 'USD'),
   f('result.usd', 'Close − Open', 'USD'),
   f('result.sigma', 'ln(Close / Open) ÷ (σ × √5)', 'σ (৫ মিনিটের)'),
-  f('result.afterSignalUsd', 'Close − সিগনালের দাম', 'USD'),
-  f('result.maxFavorableUsd', 'সিগনালের পর সিগনালের দিকে সবচেয়ে বেশি নড়াচড়া', 'USD'),
-  f('result.maxAdverseUsd', 'সিগনালের পর উল্টো দিকে সবচেয়ে বেশি নড়াচড়া', 'USD'),
+  f('result.afterSignalUsd', 'Close − সিগনালের মুহূর্তের দাম', 'USD'),
+  f('result.maxFavorableUsd', 'ক্যান্ডেলের Open থেকে সিগনালের দিকে সবচেয়ে বেশি নড়াচড়া', 'USD'),
+  f('result.maxAdverseUsd', 'ক্যান্ডেলের Open থেকে উল্টো দিকে সবচেয়ে বেশি নড়াচড়া', 'USD'),
   f('result.outcome', 'ফল: পক্ষে / বিপক্ষে / সমান (Close = Open)', 'for / against / tie'),
   f('result.won', 'জিতেছে কি না (প্রজেক্টের নিয়মে সমান = Down)', 'true / false'),
   f('result.category', 'ফলের ভাগ (σ দিয়ে): veryFor ≥ +0.5σ, slightlyFor > 0, slightlyAgainst > −0.5σ, notAtAll', 'veryFor / slightlyFor / slightlyAgainst / notAtAll'),
@@ -124,7 +146,7 @@ export const SIGNAL_FIELDS = Object.freeze([
   f('atCloseNote', 'atClose কখন থাকে: শুধু ব্যর্থ সিগনালে, Live ক্যান্ডেল বন্ধে; অন্যথায় সব null', 'টেক্সট'),
   ...tech,
   f('tech.ranIn', 'সিগনাল কোথায় চলছিল', 'pip / dashboard / both'),
-  f('tech.dataGap', 'সিগনালের আগে এই ক্যান্ডেলে সেকেন্ড বাদ পড়েছিল কি না', 'true / false'),
+  f('tech.dataGap', 'সিগনালের আগে চলমান ক্যান্ডেলে সেকেন্ড বাদ পড়েছিল কি না', 'true / false'),
   f('tech.missingSeconds', 'বাদ পড়া সেকেন্ড', 's'),
   f('tech.tab', 'কোন ট্যাব রেকর্ড করেছে', 'id'),
 ]);
@@ -139,15 +161,16 @@ export const CANDLE_FIELDS = Object.freeze([
   f('result.sigma', 'ln(Close / Open) ÷ (σ × √5)', 'σ (৫ মিনিটের)'),
   f('result.direction', 'ক্যান্ডেলের রং', 'Up / Down / tie'),
   f('result.source', 'ফল কোথা থেকে', 'live / filledLater'),
+  f('decided', 'আগের ক্যান্ডেলে নিয়ম এই ক্যান্ডেল নিয়ে Live সিদ্ধান্ত নিয়েছিল কি না (সিগনাল দেয়নি)', 'true / false'),
   ...MOMENTS.flatMap((s) => [
-    f(`moments.s${s}.distanceUsd`, `${s} সেকেন্ডে: দাম − Open`, 'USD'),
-    f(`moments.s${s}.z`, `${s} সেকেন্ডে: দাম Open থেকে কত σ দূরে`, 'σ'),
-    f(`moments.s${s}.fairUp`, `${s} সেকেন্ডে: ন্যায্য সম্ভাবনা (Up)`, '0–1'),
-    f(`moments.s${s}.pUp`, `${s} সেকেন্ডে: নিয়মের মডেলে Up`, '0–1'),
-    f(`moments.s${s}.score`, `${s} সেকেন্ডে: M5 মিটারের স্কোর`, '−100…+100'),
-    f(`moments.s${s}.m1Side`, `${s} সেকেন্ডে: M1-এর দিক`, 'Bullish / Bearish / Balanced'),
-    f(`moments.s${s}.m15Side`, `${s} সেকেন্ডে: M15-এর দিক`, 'Bullish / Bearish / Balanced'),
-    f(`moments.s${s}.nearest`, `${s} সেকেন্ডে: নিয়ম কতটা কাছে ছিল (minProb-এর margin)`, '0–1'),
+    f(`moments.s${s}.runningMoveUsd`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: দাম − সেই ক্যান্ডেলের Open`, 'USD'),
+    f(`moments.s${s}.pUp`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: নিয়মের মডেলে এই ক্যান্ডেল Up`, '0–1'),
+    f(`moments.s${s}.threshold`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: দরকারি সম্ভাবনা`, '0.5–1'),
+    f(`moments.s${s}.progress`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: সিগনাল কতটা কাছে (০–১, PiP-এর %)`, '0–1'),
+    f(`moments.s${s}.score`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: M5 মিটারের স্কোর`, '−100…+100'),
+    f(`moments.s${s}.m1Side`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: M1-এর দিক`, 'Bullish / Bearish / Balanced'),
+    f(`moments.s${s}.m15Side`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: M15-এর দিক`, 'Bullish / Bearish / Balanced'),
+    f(`moments.s${s}.nearest`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: নিয়ম কতটা কাছে ছিল (minProb-এর margin)`, '0–1'),
   ]),
   f('coveragePct', 'ক্যান্ডেলের কত অংশ Live দেখা গেছে', '%'),
   ...tech,
@@ -176,16 +199,17 @@ export const SUMMARY_FIELDS = Object.freeze([
   f('summary.winRatePct', 'জয়ের হার', '%'),
   f('summary.winRateLowPct', 'জয়ের হারের ৯৫% পরিসর: নিচ (Wilson)', '%'),
   f('summary.winRateHighPct', 'জয়ের হারের ৯৫% পরিসর: ওপর (Wilson)', '%'),
-  f('summary.fairPct', 'গড় ন্যায্য সম্ভাবনা (সিগনালের দিকের)', '%'),
+  f('summary.fairPct', 'গড় ন্যায্য সম্ভাবনা (সিগনালের দিকের; নিয়ম ২-এ পরের ক্যান্ডেল খোলার আগে ৫০)', '%'),
   f('summary.edgePct', 'এজ = জয়ের হার − গড় ন্যায্য সম্ভাবনা', '% পয়েন্ট'),
-  f('summary.simpleRulePct', 'সরল নিয়ম একই মুহূর্তে (দাম Open-এর ওপরে = সবুজ): জয়ের হার', '%'),
+  f('summary.simpleRulePct', 'সরল নিয়ম (উল্টো দিক): সিগনালের মুহূর্তে চলমান ক্যান্ডেল যে রঙে, পরের ক্যান্ডেল তার উল্টো রঙে বন্ধ হবে: জয়ের হার (নিয়ম ১-এর পুরোনো রেকর্ডে: দাম Open-এর ওপরে = সবুজ)', '%'),
   f('summary.signalsPerHour', 'ঘণ্টায় সিগনাল (শুধু চালু সময়)', 'সংখ্যা'),
   f('summary.categories', 'ফলের ভাগ: { veryFor, slightlyFor, slightlyAgainst, notAtAll }', 'সংখ্যা'),
   breakdown('summary.byDirection', 'দিক অনুযায়ী'),
+  breakdown('summary.byTier', 'ধরন অনুযায়ী: strong (শক্তিশালী) / quota (ঘণ্টার সংখ্যা রাখতে)'),
   breakdown('summary.bySession', 'সেশন অনুযায়ী'),
   breakdown('summary.byHourUtc', 'দিনের ঘণ্টা (UTC) অনুযায়ী'),
   breakdown('summary.byWeekdayUtc', 'সপ্তাহের দিন অনুযায়ী'),
-  breakdown('summary.byCandlePart', 'ক্যান্ডেলের কোন অংশে সিগনাল (সেকেন্ড)'),
+  breakdown('summary.byCandlePart', 'আগের (চলমান) ক্যান্ডেলের কোন অংশে সিগনাল বাজল (সেকেন্ড)'),
   breakdown('summary.byAppVersion', 'অ্যাপ ও নিয়মের সংস্করণ অনুযায়ী'),
   breakdown('summary.bySource', 'Live ফল বনাম পরে পূরণ করা ফল'),
   f('summary.mostFlipped', 'ব্যর্থ সিগনালে সবচেয়ে বেশিবার উল্টে যাওয়া কৌশল: { strategy, times, failures }', 'নাম, সংখ্যা'),

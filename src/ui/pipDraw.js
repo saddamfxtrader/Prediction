@@ -624,16 +624,17 @@ function header(c, m, h, u, { sound, flash }) {
 }
 
 /**
- * The M5 signal in the middle of the header: "▲ UP 14:35 ...... 0:12 ago" on green (▼ DOWN on
- * red) while its candle runs, outlined in its colour after the close with the result
- * ("✓ FOR"), else "M5 SIGNAL ...... waiting" in grey; a thick white outline for a few seconds
- * after it sounded (flash). It is as wide as the widest usual texts (SIGNAL_REF), so it does
+ * The M5 signal in the middle of the header (signalOf, src/ui/pipModel.js): "▲ UP 14:40 ......
+ * in 0:25" outlined in green (▼ DOWN in red) before its candle opens, filled while it runs
+ * ("0:12 ago"), outlined again after the close with the result ("✓ FOR"); without a signal
+ * "M5 ▲62% ...... →14:40" in grey, the pill filled faintly to 62% in the colour it leans to;
+ * a thick white outline for a few seconds after it sounded (flash). It is as wide as the widest usual texts (SIGNAL_REF), so it does
  * not change size as the seconds count. A header too narrow for both parts at 75% of their
  * size (a portrait window) shows one text: signalOf `short` ("▲ UP 14:35", then "▲ UP ✓")
  * where it fits at 75%, else `tiny` ("▲ UP", then "▲ ✓"), shrunk if it must be.
  */
 function signalPill(c, sig, h, u, leftEnd, rightStart, flash) {
-  const s = sig ?? { tone: 'na', text: 'M5 SIGNAL', sub: 'waiting', short: 'M5 SIGNAL', tiny: 'M5', running: false };
+  const s = sig ?? { tone: 'na', text: 'M5 --%', sub: '', short: 'M5 --%', tiny: '--%', running: false };
   const on = s.tone === 'bull' || s.tone === 'bear', filled = on && s.running;
   const y = h.y + h.h / 2, ph = Math.min(h.h, 0.25 * u);
   const size = 0.155 * u, subSize = 0.82 * size, padX = 0.1 * u, inner = 0.2 * u;
@@ -653,6 +654,16 @@ function signalPill(c, sig, h, u, leftEnd, rightStart, flash) {
   roundRect(c, left, y - ph / 2, bw, ph, ph / 2);
   c.fillStyle = filled ? toneColor(s.tone) : COLORS.panel;
   c.fill();
+  // waiting: the share of the way to a signal, a faint fill in the colour the rule leans to
+  if (!on && Number.isFinite(s.progress) && s.progress > 0 && s.lean) {
+    c.save();
+    c.clip();
+    c.globalAlpha = 0.28;
+    c.fillStyle = toneColor(s.lean === 'Up' ? 'bull' : 'bear');
+    c.fillRect(left, y - ph / 2, bw * s.progress, ph);
+    c.restore();
+    roundRect(c, left, y - ph / 2, bw, ph, ph / 2);
+  }
   c.lineWidth = Math.max(1.5, (flash ? 0.035 : 0.015) * u);
   c.strokeStyle = flash ? COLORS.text : on ? toneColor(s.tone) : COLORS.line;
   c.stroke();

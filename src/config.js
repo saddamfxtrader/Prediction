@@ -125,43 +125,60 @@ export const LEVEL_SOURCES = Object.freeze({
 });
 
 /*
- * The M5 signal: one rule, all of it in src/engine/m5Signal.js, every number here.
- * Chosen by replaying 100 days of Binance 1-second klines (docs/reports/m5-signal-v1.md): the
- * candidates were compared on the older 70 days only, the chosen one checked once on the
- * newer 30 days.
+ * The M5 signal, rule 2: during the running M5 candle it tells how the NEXT M5 candle (the one
+ * that opens when this one closes) will close, Up or Down, with a sound. One rule, all of it in
+ * src/engine/m5Signal.js, every number here. Chosen by replaying 193 days of Binance 1-second
+ * klines with the app's own code (docs/reports/m5-signal-v2.md): the candidates were compared
+ * on the older 136 days only, the chosen rule checked once on the newer 57 days (52.1% won,
+ * 95% 50.7–53.5; strong 54.2%; 3.3 an hour). The next candle is hard to call: expect 52–55%.
  *
- * Every `gridSec` seconds of the M5 candle, between `window.fromSec` and `window.toSec`:
- *   z     = ln(price / open) / (σ × √(minutes left)), σ: the typical 1-minute move of the last
- *           `sigmaMinutes` minutes before the candle (RMS of the 1-minute log returns)
- *   fair  = P(Up) from z alone: 1 / (1 + e^−(a + b·z)), a and b from `fair` (second of the
- *           candle, a, b), linear in between: what the market charges for Up
- *   P     = 1 / (1 + e^−(logit(fair) + intercept + Σ weight × feature)), the weights of the
- *           first `model` row whose toSec is at or after the second
- *   side  = Up when P > 0.5, else Down; P(side) and fair(side) the same for that side
- *   fires when P(side) ≥ minProb AND P(side) − fair(side) ≥ minEdge, at most once per candle,
- *   only with Live data.
- * The features (0 when there is no data, as in the replay):
- *   vwap … momentum  the M5 meter's section rows: (bull − 50) / 50, from −1 (all bearish) to +1
- *                    (Liquidity is left out: the 1-second history has no order book)
- *   prevPos          (2 × price − previous M5 high − previous M5 low) / M5 ATR, within ±clip.prevPos
- *   m15Pos           ln(price / M15 open) / (σ × √(minutes left in M15, at least 1)), within ±clip.m15Pos
- *   m5Up, m15Up, m1Up  the Close Estimate (P(Up)) of M5, M15 and M1, minus 0.5
+ * At every `gridSec` second of the running candle between `window.fromSec` and `window.toSec`
+ * (the looks):
+ *   features  the running candle, the M5 candles before it, the M5 / M15 / M1 meters, the M5
+ *             meter's sections, SMC structure, the levels and the previous candle
+ *             (featuresOf in src/engine/m5Signal.js; price moves in σ of one 5-minute candle,
+ *             σ = the typical 1-minute move of the last `sigmaMinutes` minutes before the
+ *             running candle, RMS of the 1-minute log returns; within ±`clip`)
+ *   P         = 1 / (1 + e^−(intercept + Σ weight × feature)): P(next candle Up), the `model`
+ *             row of that look (the first whose toSec is at or after the second). The fitted
+ *             model weighs the price features only (the running candle and the candles before
+ *             it): with the meters, sections, structure and levels added it did worse on the
+ *             training days; they are still computed and kept in every record
+ *   side      = Up when P ≥ 0.5, else Down; prob = P of that side
+ *   fires     at most once for each next candle, only with Live data, and not once the clock
+ *             hour (UTC, of the next candle) has `quota.maxPerHour` signals:
+ *               strong: prob ≥ `strong`, at any look
+ *               quota:  at the last look (window.toSec) only, when the hour still needs
+ *                       signals to reach `quota.minPerHour`: prob ≥ the threshold that, on the
+ *                       training days, the needed share of the hour's remaining candles passed
+ *                       (`quota.table`: [share, prob]); 0.5 (any side) once every remaining
+ *                       candle is needed. An app opened mid-hour needs that much less.
+ * The fair price of a candle that has not opened is 50%: edge = prob − 0.5.
  * ruleVersion: raised whenever any of this changes (every record keeps the version it was made with).
  */
 export const SIGNAL = Object.freeze({
-  ruleVersion: 1,
+  ruleVersion: 2,
   timeframe: 'M5',
-  window: Object.freeze({ fromSec: 20, toSec: 240 }), // M5's meter starts at 20 s; at least 60 s left to trade
-  gridSec: 5,
-  minProb: 0.867,
-  minEdge: 0.02,
+  window: Object.freeze({ fromSec: 180, toSec: 270 }), // the first look leaves 120 s before the next candle opens, the last 30 s
+  gridSec: 15,
   sigmaMinutes: 60,
-  clip: Object.freeze({ prevPos: 10, m15Pos: 6 }),
-  fair: Object.freeze([[5, 0.0028, 1.6681], [30, 0.0052, 1.6495], [60, 0.0078, 1.6322], [90, 0.0044, 1.6185], [120, 0.0018, 1.6460], [150, 0.0002, 1.6906], [180, 0.0144, 1.7004], [210, 0.0079, 1.7268], [240, 0.0187, 1.7082], [270, 0.0111, 1.6131], [295, 0.0026, 0.9589]].map(Object.freeze)),
+  strong: 0.54,
+  quota: Object.freeze({
+    minPerHour: 3,
+    maxPerHour: 5,
+    table: Object.freeze([[0.02, 0.5526], [0.05, 0.543], [0.1, 0.5349], [0.15, 0.53], [0.2, 0.5265], [0.25, 0.5236], [0.3, 0.5211], [0.4, 0.517], [0.5, 0.5135], [0.6, 0.5104], [0.7, 0.5077], [0.8, 0.5051], [0.9, 0.5026]].map(Object.freeze)),
+  }),
+  clip: Object.freeze({ move: 6, range: 8, volume: 3, levelAtr: 5, prev: 10 }),
+  // fitted on the 136 training days (2026-06-01 … 10-14), one row per look; weights per unit of
+  // each feature (FEATURES; the ones not listed weigh 0)
   model: Object.freeze([
-    { toSec: 90, intercept: -0.0012, weights: { vwap: 0.0819, structure: 0.2308, flow: 0.1117, volume: 0.0082, price: 0.2933, levels: 0.0865, pressure: 0.0722, wick: 0.1181, momentum: -0.1224, prevPos: -0.0816, m15Pos: -0.0429, m5Up: -0.5400, m15Up: 0.0456, m1Up: 0.0058 } },
-    { toSec: 165, intercept: -0.0026, weights: { vwap: -0.2309, structure: 0.1805, flow: 0.0510, volume: -0.0094, price: 0.7034, levels: 0.0214, pressure: 0.0727, wick: 0.1261, momentum: -0.2257, prevPos: -0.1037, m15Pos: -0.0437, m5Up: -0.1389, m15Up: 0.1337, m1Up: 0.0805 } },
-    { toSec: 300, intercept: 0.0084, weights: { vwap: -0.1970, structure: 0.1993, flow: -0.6000, volume: 0.0203, price: 0.7523, levels: 0.1805, pressure: 0.1612, wick: 0.1332, momentum: -0.2653, prevPos: -0.1491, m15Pos: -0.0141, m5Up: 0.1448, m15Up: 0.2312, m1Up: 0.2782 } },
+    { toSec: 180, intercept: -0.03172, weights: { pr: -0.03798, uw: -0.01544, lw: -0.03422, imb: 0.00528, vr: 0.01361, r1: 0.00436, r2: 0.01402, r3: 0.0011, r12: -0.0351, imb1: -0.02719, range1: 0.01773, pos12: 0.01505, m15pos: 0.00855, h1pos: -0.01845 } },
+    { toSec: 195, intercept: -0.04036, weights: { pr: -0.03927, uw: 0.01095, lw: -0.01399, imb: 0.01397, vr: 0.00702, r1: 0.00462, r2: 0.01448, r3: 0.00152, r12: -0.03315, imb1: -0.02789, range1: 0.01609, pos12: 0.00045, m15pos: 0.00878, h1pos: -0.01786 } },
+    { toSec: 210, intercept: -0.03734, weights: { pr: -0.03955, uw: 0.01802, lw: -0.03068, imb: 0.01353, vr: 0.01026, r1: 0.00603, r2: 0.01551, r3: 0.00208, r12: -0.03097, imb1: -0.0274, range1: 0.01613, pos12: -0.01501, m15pos: 0.00752, h1pos: -0.01766 } },
+    { toSec: 225, intercept: -0.04455, weights: { pr: -0.04446, uw: 0.0247, lw: -0.01219, imb: 0.03006, vr: 0.00234, r1: 0.00524, r2: 0.01462, r3: 0.00147, r12: -0.03316, imb1: -0.02972, range1: 0.01594, pos12: -0.00006, m15pos: 0.00747, h1pos: -0.01786 } },
+    { toSec: 240, intercept: -0.04961, weights: { pr: -0.04054, uw: 0.02566, lw: -0.00328, imb: 0.00749, vr: -0.00343, r1: 0.00479, r2: 0.01448, r3: 0.0013, r12: -0.0339, imb1: -0.02657, range1: 0.01658, pos12: 0.00544, m15pos: 0.00748, h1pos: -0.01792 } },
+    { toSec: 255, intercept: -0.04938, weights: { pr: -0.0452, uw: 0.02662, lw: -0.00631, imb: 0.02122, vr: -0.00296, r1: 0.00476, r2: 0.01428, r3: 0.00106, r12: -0.03473, imb1: -0.02836, range1: 0.01678, pos12: 0.00821, m15pos: 0.00725, h1pos: -0.01785 } },
+    { toSec: 270, intercept: -0.04721, weights: { pr: -0.04712, uw: 0.03383, lw: -0.01787, imb: 0.01335, vr: 0.00059, r1: 0.00445, r2: 0.01453, r3: 0.0011, r12: -0.03467, imb1: -0.0269, range1: 0.01639, pos12: 0.00808, m15pos: 0.00701, h1pos: -0.01797 } },
   ].map((r) => Object.freeze({ ...r, weights: Object.freeze(r.weights) }))),
 });
 

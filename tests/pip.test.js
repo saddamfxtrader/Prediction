@@ -102,8 +102,10 @@ const infoOf = (snap, id = 'M15', extra = {}) => ({
   live: true, state: 'Live', stateTone: 'bull', ...extra,
 });
 const emptyInfo = (id) => ({ id, label: id, model: masterBias(null, null, id), snap: null, progress: null, smc: null, sr: null, chart: null, live: false, state: 'Connecting', stateTone: 'bear' });
-/** SignalFeed.shown(): an Up signal for the 14:35 candle that sounded `ageSec` ago. */
-const shownOf = (extra = {}) => ({ id: 0, direction: 'Up', candle: '14:35', second: 75, ageSec: 12, running: true, outcome: null, won: null, ...extra });
+/** SignalFeed.shown(): an Up signal for the 14:35 candle (running now) that sounded `ageSec` ago. */
+const shownOf = (extra = {}) => ({ id: 0, direction: 'Up', candle: '14:35', second: 240, ageSec: 12, startsInSec: null, ahead: false, running: true, outcome: null, won: null, ...extra });
+/** SignalFeed.waiting(): no signal yet; the rule leans to one side for the 14:40 candle, `pct` of the way to a signal. */
+const waitingOf = (extra = {}) => ({ waiting: true, target: 0, candle: '14:40', lean: 'Up', pct: 62, capped: false, skipped: false, inWindow: false, prob: 0.55, ...extra });
 const strings = (x) => (typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(strings) : []);
 
 // ---------- model ----------
@@ -231,7 +233,7 @@ test('no data: every text is N/A, never undefined or NaN', () => {
   assert.deepEqual(none.frames.map((f) => f.label), TIMEFRAME_ORDER); // always the three cells
   assert.deepEqual(TIMEFRAME_ORDER, ['M15', 'M5', 'M1']);
   assert.deepEqual(none.charts.map((x) => [x.label, x.candles.length]), [['M15', 0], ['M5', 0], ['M1', 0]]); // three empty charts
-  assert.equal(none.signal.sub, 'waiting');
+  assert.equal(none.signal.text, 'M5 --%');
   assert.equal(none.state, 'Connecting');
 });
 
@@ -251,7 +253,8 @@ test('whole model: three frames M15, M5, M1, their charts, the M5 signal, live p
   assert.equal(stale.state, 'Stale');
   assert.equal(stale.live, false);
   assert.equal(stale.charts[2].live, false); // the M1 chart is dimmed like its cell
-  assert.equal(stale.signal.sub, 'waiting'); // no signal: waiting
+  assert.equal(stale.signal.text, 'M5 --%'); // no signal and no look yet
+  assert.equal(pipModel(infos, waitingOf()).signal.text, 'M5 ▲62%'); // no signal: how near the next one is
 });
 
 test('chart data: finished candles kept with the context, then the running one; at most CHART_MAX; empty without data', () => {
@@ -278,8 +281,20 @@ test('chart data: finished candles kept with the context, then the running one; 
   }
 });
 
-test('signal in the floating window: direction and candle, seconds since it sounded, its result after the close', () => {
-  assert.deepEqual(signalOf(null), { tone: 'na', text: 'M5 SIGNAL', sub: 'waiting', short: 'M5 SIGNAL', tiny: 'M5', running: false, ageSec: null });
+test('signal in the floating window: how near the next one is, its direction and candle, until it opens, since it sounded, its result', () => {
+  // no signal: a short number instead of "waiting": the lean and the share of the way to a signal, and its candle
+  assert.deepEqual(signalOf(null), { tone: 'na', running: false, ageSec: null, lean: null, progress: null, text: 'M5 --%', sub: '', short: 'M5 --%', tiny: '--%' });
+  const w = signalOf(waitingOf());
+  assert.deepEqual([w.tone, w.text, w.sub, w.short, w.tiny, w.lean, w.progress, w.running], ['na', 'M5 ▲62%', '→14:40', 'M5 ▲62%', '▲62%', 'Up', 0.62, false]);
+  assert.equal(signalOf(waitingOf({ lean: 'Down', pct: 7 })).text, 'M5 ▼7%');
+  assert.equal(signalOf(waitingOf({ pct: 140 })).tiny, '▲99%', 'never 100% before it sounds');
+  assert.deepEqual([signalOf(waitingOf({ skipped: true })).text, signalOf(waitingOf({ skipped: true })).sub], ['M5 SKIP', '→14:40']);
+  assert.deepEqual([signalOf(waitingOf({ capped: true })).text, signalOf(waitingOf({ capped: true })).sub], ['M5 MAX', '5/h']);
+  assert.equal(signalOf(waitingOf({ pct: null })).text, 'M5 --%');
+  for (const t of strings(signalOf(waitingOf()))) assert.doesNotMatch(t, BAD, t);
+  // a signal before its candle opens: the seconds until it does
+  const ahead = signalOf(shownOf({ candle: '14:40', ahead: true, running: false, startsInSec: 25, ageSec: 5 }));
+  assert.deepEqual([ahead.tone, ahead.text, ahead.sub, ahead.running], ['bull', '▲ UP 14:40', 'in 0:25', false]);
   const upSig = signalOf(shownOf());
   assert.deepEqual([upSig.tone, upSig.text, upSig.sub, upSig.running], ['bull', '▲ UP 14:35', '0:12 ago', true]);
   const dn = signalOf(shownOf({ direction: 'Down', candle: '09:05', ageSec: 75 }));
@@ -608,7 +623,7 @@ test('floating window: the tap unlocks the app\'s one sound; the window plays no
   pip.signal = () => { throw new Error('boom'); };
   t += 1000;
   pip.refresh();
-  assert.ok(pip.canvas.ctx.texts.some((x) => x.str === 'M5 SIGNAL'));
+  assert.ok(pip.canvas.ctx.texts.some((x) => x.str === 'M5 --%'));
   assert.ok(pip.canvas.ctx.texts.some((x) => x.str === 'N/A'));
 
   await pip.close();
@@ -883,12 +898,34 @@ test('signal outline in the header: thick and white for FLASH_MS after the signa
   assert.deepEqual(on.cells, off.cells);
 });
 
+test('header without a signal: the pill filled faintly to the share of the way to the next one, in the colour it leans to', () => {
+  const infos = TIMEFRAME_ORDER.map((id) => infoOf(up, id));
+  const bars = (shown) => {
+    const c = recorder();
+    const seen = [];
+    c.fillRect = (x, y, w, h) => { seen.push({ x, y, w, h, color: c.fillStyle, alpha: c.globalAlpha }); c.calls.push(['fillRect', x, y, w, h]); };
+    const L = drawPip(c, pipModel(infos, shown), { width: 1280, height: 720, radius: 80 });
+    return seen.filter((r) => r.y >= L.head.y - 1 && r.y + r.h <= L.head.y + L.head.h + 1 && r.alpha < 1);
+  };
+  const half = bars(waitingOf({ pct: 50 })), most = bars(waitingOf({ pct: 90, lean: 'Down' }));
+  assert.equal(half.length, 1);
+  assert.equal(half[0].color, COLORS.bull);
+  assert.equal(most[0].color, COLORS.bear);
+  assert.ok(Math.abs(most[0].w / half[0].w - 90 / 50) < 1e-9, 'its length follows the share');
+  assert.deepEqual(bars(waitingOf({ pct: 0 })), []);
+  assert.deepEqual(bars(waitingOf({ capped: true })), []);
+  assert.deepEqual(bars(shownOf()), [], 'a signal is filled in its colour instead');
+});
+
 test('header: the M5 signal where the ALL 3 / MIXED banner was, between the price and the state, at every shape', () => {
   const signals = [
     shownOf(), // running: "▲ UP 14:35 … 0:12 ago"
     shownOf({ direction: 'Down', candle: '23:55', ageSec: 599, running: false, outcome: 'against', won: false }),
     shownOf({ running: false, outcome: 'tie', won: false, ageSec: 400 }),
-    null, // "M5 SIGNAL … waiting"
+    null, // "M5 --%": no look at the market yet
+    waitingOf(), // "M5 ▲62% … →14:40"
+    waitingOf({ lean: 'Down', pct: 99 }),
+    shownOf({ candle: '14:40', ahead: true, running: false, startsInSec: 285, ageSec: 0 }), // "▲ UP 14:40 … in 4:45"
   ];
   for (const shown of signals) {
     const model = pipModel(TIMEFRAME_ORDER.map((id, i) => infoOf(i % 2 ? down : up, id)), shown);
