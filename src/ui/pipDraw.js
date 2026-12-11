@@ -748,17 +748,26 @@ function candleChart(c, ch, r, u) {
   const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
   text(c, priceText(hi), r.x + r.w - 0.03 * u, r.y + head / 2, ps, { weight: 700, color: COLORS.muted, align: 'right', maxW: Math.max(0, r.w - labelW - 0.1 * u) });
   text(c, priceText(lo), r.x + r.w - 0.03 * u, area.y + area.h + (ps * 1.15) / 2, ps, { weight: 700, color: COLORS.muted, align: 'right', maxW: r.w * 0.9 });
-  // newest candle at the right edge
+  // newest candle at the right edge; one path and one fill per colour (not a fill per bar):
+  // the chart adds as little as possible to the half-second drawing
   const right = area.x + area.w - 0.01 * u;
   const body = Math.max(1, slot * 0.66), wick = Math.max(1, Math.min(body / 3, 0.006 * u));
+  const bars = { bull: [], bear: [], na: [] };
   list.forEach((b, i) => {
     const mid = right - (list.length - 1 - i) * slot - slot / 2;
-    const tone = b.c > b.o ? 'bull' : b.c < b.o ? 'bear' : 'na';
-    c.fillStyle = toneColor(tone);
-    c.fillRect(mid - wick / 2, py(b.h), wick, Math.max(1, py(b.l) - py(b.h)));
     const top = py(Math.max(b.o, b.c)), bot = py(Math.min(b.o, b.c));
-    c.fillRect(mid - body / 2, top, body, Math.max(1, bot - top));
+    bars[b.c > b.o ? 'bull' : b.c < b.o ? 'bear' : 'na'].push(
+      [mid - wick / 2, py(b.h), wick, Math.max(1, py(b.l) - py(b.h))],
+      [mid - body / 2, top, body, Math.max(1, bot - top)],
+    );
   });
+  for (const [tone, rects] of Object.entries(bars)) {
+    if (!rects.length) continue;
+    c.fillStyle = toneColor(tone);
+    c.beginPath();
+    for (const [x, y, w, h] of rects) c.rect(x, y, w, h);
+    c.fill();
+  }
   // the price now: a faint line across the chart
   if (Number.isFinite(ch.price) && ch.running) {
     const was = c.globalAlpha;

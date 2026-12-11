@@ -32,6 +32,8 @@ function recorder() {
   for (const name of ['fillRect', 'beginPath', 'moveTo', 'lineTo', 'arc', 'arcTo', 'closePath', 'fill', 'stroke', 'save', 'restore', 'clip', 'setTransform']) {
     ctx[name] = (...args) => { calls.push([name, ...args]); };
   }
+  // a rectangle added to the path, with the colour it will be filled in (the charts' candles)
+  ctx.rect = (...args) => { calls.push(['rect', ...args, ctx.fillStyle, ctx.globalAlpha]); };
   return ctx;
 }
 
@@ -487,9 +489,9 @@ test('drawing: texts stay clear of the rounded corners and never overlap, at eve
   assert.ok(banner.includes('▼ DOWN 23:55') && banner.includes('✗ AGAINST'), 'the signal beside the ALL 3 banner, not instead of it');
 });
 
-/** The chart cell's candles as drawn: fillRect calls inside the chart cell, grouped by colour. */
+/** The chart cell's candles as drawn: the rectangles of their paths inside the chart cell. */
 function chartRects(c, cell) {
-  return c.calls.filter(([n, x, y]) => n === 'fillRect' && x >= cell.x && x <= cell.x + cell.w && y >= cell.y && y <= cell.y + cell.h);
+  return c.calls.filter(([n, x, y]) => n === 'rect' && x >= cell.x && x <= cell.x + cell.w && y >= cell.y && y <= cell.y + cell.h);
 }
 
 test('chart cell: on top, three charts M15 | M5 | M1 from the left, labels in the corner, own price scale, candles that fit', () => {
@@ -537,24 +539,27 @@ test('chart cell: Japanese candles in the window green and red, the running one 
   };
   const { c, L } = draw(info);
   // colours of the bars drawn in the first chart: up green, down red, a faint white line at the price now
-  const colors = [];
   const c2 = recorder();
-  const fillRect = c2.fillRect;
-  c2.fillRect = (...a) => { colors.push([c2.fillStyle, c2.globalAlpha, ...a]); fillRect(...a); };
   const L2 = drawPip(c2, pipModel([info, emptyInfo('M5'), emptyInfo('M1')]), { width: 1280, height: 720, radius: 80 });
-  const inFirst = colors.filter(([, , x, y]) => x >= L2.chart.x && x <= L2.chart.x + L2.chart.w / 3 && y >= L2.chart.y + CHART.strip * L2.unit);
-  assert.equal(inFirst.filter(([col]) => col === COLORS.bull).length, 4, 'two green candles: wick and body each');
-  assert.equal(inFirst.filter(([col]) => col === COLORS.bear).length, 2, 'one red candle');
-  const line = inFirst.find(([col, alpha]) => col === COLORS.text && alpha < 0.5);
-  assert.ok(line, 'a faint line at the price now');
+  const inFirst = c2.calls.filter(([n, x, y]) => (n === 'rect' || n === 'fillRect') && x >= L2.chart.x && x <= L2.chart.x + L2.chart.w / 3 && y >= L2.chart.y + CHART.strip * L2.unit);
+  const rects = inFirst.filter(([n]) => n === 'rect');
+  assert.equal(rects.filter((r) => r[5] === COLORS.bull).length, 4, 'two green candles: wick and body each');
+  assert.equal(rects.filter((r) => r[5] === COLORS.bear).length, 2, 'one red candle');
+  // one fill per colour, not one per bar: the chart adds little to the half-second drawing
+  const fills = c2.calls.filter(([n]) => n === 'fill').length, rectsAll = c2.calls.filter(([n]) => n === 'rect').length;
+  assert.ok(rectsAll >= 6 && fills < 40, `${fills} fills for ${rectsAll} bars`);
+  // the faint price line (a fillRect at low opacity)
+  const fr2 = recorder();
+  const lines = [];
+  const fillRect = fr2.fillRect;
+  fr2.fillRect = (...a) => { lines.push([fr2.fillStyle, fr2.globalAlpha, ...a]); fillRect(...a); };
+  drawPip(fr2, pipModel([info, emptyInfo('M5'), emptyInfo('M1')]), { width: 1280, height: 720, radius: 80 });
+  assert.ok(lines.find(([col, alpha, x]) => col === COLORS.text && alpha < 0.5 && x >= L2.chart.x && x <= L2.chart.x + L2.chart.w / 3), 'a faint line at the price now');
   // the running candle moves: a new price redraws its body at another height
   const moved = recorder();
-  const bodies = [];
-  const fr = moved.fillRect;
-  moved.fillRect = (...a) => { if (moved.fillStyle === COLORS.bull) bodies.push(a); fr(...a); };
   drawPip(moved, pipModel([{ ...info, chart: { ...info.chart, live: { t: 0, o: 101, h: 109, l: 100, c: 109 } } }, emptyInfo('M5'), emptyInfo('M1')]), { width: 1280, height: 720, radius: 80 });
-  const before = inFirst.filter(([col]) => col === COLORS.bull).map(([, , ...a]) => a);
-  assert.notDeepEqual(bodies.slice(-2), before.slice(-2));
+  const greens = (cc) => cc.calls.filter(([n, x], i, a) => n === 'rect' && a[i][5] === COLORS.bull && x < L2.chart.x + L2.chart.w / 3).map((r) => r.slice(1, 5));
+  assert.notDeepEqual(greens(moved).slice(-2), greens(c2).slice(-2));
   // the charts without data: "no data yet", centred, no candles, nothing cut
   const empty = c.texts.filter((t) => t.str === 'no data yet');
   assert.equal(empty.length, 2);

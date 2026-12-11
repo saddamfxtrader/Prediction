@@ -454,7 +454,7 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mini i { font-style: normal; color: var(--warn); font-weight: 800; }
 
 
-/* ---------- timeframes: tabs (H8 · H4 · H1 · M15); only the active timeframe's price line shows ---------- */
+/* ---------- timeframes: tabs (M15 · M5 · M1); only the active timeframe's price line shows ---------- */
 .tf-tabs { display: flex; gap: 4px; margin: 3px 0 2px; }
 .tf-tabs button { flex: 1; max-width: 76px; min-height: 26px; padding: 2px 8px; color: var(--muted); font-weight: 800; letter-spacing: .03em; }
 .tf-tabs button[aria-selected="true"] { color: var(--text); border-color: var(--info); background: rgba(91,157,255,.16); }
