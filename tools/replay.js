@@ -78,9 +78,22 @@ export class History {
     }
   }
 
+  /**
+   * Appends bars of `ms` length that are already built (the exchange's klines of the warm-up
+   * days, so no 1-second bars are needed there): time order, each after the last one kept.
+   */
+  addBars(ms, bars) {
+    const list = this.of(ms);
+    if (!list) throw new Error(`no history of ${ms} ms bars`);
+    for (const b of bars) if (!list.length || b.t > list[list.length - 1].t) list.push(b);
+  }
+
   /** Bars of `ms` length (a key of STEPS). */
   of(ms) { return this[KEY_OF_MS[ms]]; }
 }
+
+/** The exchange's interval name of each bar length History keeps that is a kline (1 minute and up). */
+export const KLINE_OF_MS = Object.freeze({ 60_000: '1m', 180_000: '3m', 300_000: '5m', 900_000: '15m', 3_600_000: '1h', 14_400_000: '4h', 28_800_000: '8h' });
 
 /** The bars the page downloads (or builds from the kept seconds) for a candle of tf opening at openTime. */
 export function contextFor(tf, openTime, hist, calBars) {

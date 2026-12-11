@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readDayZip, History, Replayer, DAY, upTo } from './replay.js';
 import { SECTION_ORDER } from '../src/engine/sectionBias.js';
-import { sigmaOf } from './m5.js';
+import { sigmaOf } from '../src/engine/m5Signal.js';
 
 const finite = (x) => x != null && Number.isFinite(x);
 const REGIMES = ['TREND', 'RANGE', 'EXPANSION'];

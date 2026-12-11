@@ -182,19 +182,24 @@ test('scoreboard page: timeframes in order, old reports handled, no undefined / 
     sections: { vwap: { walkForward: { '15m': null, '30m': skill }, forward: { '15m': null, '30m': skill } } },
     scoreboard: scoreboard(candles, [900, 1800, 2700], 3600, { forwardFrom }),
   });
-  const old = { timeframe: 'H8', days: 60, candles: 180 };
-  const md = scoreboardMarkdown([report('M15'), report('H1'), old, report('H4')]);
-  const order = ['## H8', '## H4', '## H1', '## M15'].map((h) => md.indexOf(h));
+  const old = { timeframe: 'M5', days: 60, candles: 180 };
+  const md = scoreboardMarkdown([report('M1'), old, report('M15')]);
+  const order = ['## M15:', '## M5:', '## M1:'].map((h) => md.indexOf(h));
   assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), String(order));
   assert.match(md, /পুরোনো রিপোর্ট/);
+  // a report of a timeframe the app no longer has (an old H8 / H4 / H1 artifact) is only named
+  const removed = scoreboardMarkdown([report('M15'), { ...report('M15'), timeframe: 'H8' }, { timeframe: 'H1', days: 60, candles: 10 }]);
+  assert.match(removed, /H8, H1: এই টাইমফ্রেম অ্যাপে আর নেই/);
+  assert.doesNotMatch(removed, /## H8|## H1/);
+  assert.doesNotMatch(removed, /undefined|NaN|null|Infinity/);
   assert.match(md, /ফরওয়ার্ড টেস্ট: 1970-01-09 থেকে/);
   assert.match(md, /100টি নতুন ক্যান্ডেল/);
   assert.match(md, /সেকশন, ফরওয়ার্ড টেস্ট/);
   assert.doesNotMatch(md, /ওজন বদলেছে/);
   assert.doesNotMatch(md, /undefined|NaN|null|Infinity/);
   // a report from before this version, a forward test not started yet, one switched off, changed weights
-  const before = { ...report('H1'), scoreboard: { ...report('H1').scoreboard, ties: undefined } };
-  const more = scoreboardMarkdown([before, report('H4', 400 * H), report('M15', null), report('H8', 200 * H, { vwap: 1 })]);
+  const before = { ...report('M5'), scoreboard: { ...report('M5').scoreboard, ties: undefined } };
+  const more = scoreboardMarkdown([before, report('M1', 400 * H), report('M15', null), report('M1', 200 * H, { vwap: 1 })]);
   assert.match(more, /আগের সংস্করণের/);
   assert.match(more, /শুরু হবে 1970-01-17 থেকে/);
   assert.match(more, /বন্ধ ছিল/);

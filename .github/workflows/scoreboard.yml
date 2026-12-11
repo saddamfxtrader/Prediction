@@ -1,9 +1,11 @@
 # The Master Meter scoreboard: REPORT ONLY, and only when started by hand.
 # It no longer runs on a schedule (the weekly run took 3-4 hours and is not wanted).
 # M5 (tools/measure-m5.mjs, tools/m5.js): BTC Up or Down 5m measured the way it is traded
-# with the floating window: would buying what the PiP showed (each timeframe's side, ALL 4,
-# the sound) at the market's fair price have won more often than it cost? Plus a fair-price
-# table in dollars and One-Tap "Win" for using on Binance.
+# with the floating window: would buying what the PiP showed (each timeframe's side, ALL 3,
+# the M5 signal with its sound) at the market's fair price have won more often than it cost?
+# Plus the M5 signal's own numbers (signals per hour, win rate with its 95% range, Up and
+# Down apart, against the simple rule and the fair price), a fair-price table in dollars and
+# One-Tap "Win" for using on Binance.
 #
 # Replays past Binance candles with the same code the page uses (tools/measure-sections.mjs)
 # and shows on the run's page (Actions → this workflow → the run → Summary) whether the
@@ -13,8 +15,8 @@
 #
 # Forward test: candles from FORWARD.from (tools/scoreboard.js) on are scored with models
 # fitted only on the candles before it. Each run also keeps the --days before that date,
-# so the window grows with every week that passes (H1: about 75 minutes now, about 2 hours after
-# six more months; the 330-minute limit leaves room for about a year).
+# so the window grows with every week that passes (the 330-minute limit leaves room for many
+# months).
 #
 # It never changes src/config.js, never pushes and never opens a pull request: weights
 # change only by hand, and only after the FORWARD TEST has shown a proven result (the
@@ -29,8 +31,8 @@ on:
   workflow_dispatch:
     inputs:
       timeframes:
-        description: 'What to measure (comma separated: M5 = the Up/Down 5m study)'
-        default: 'M5,H8,H4,H1,M15'
+        description: 'What to measure (comma separated: M15, M5, M1 = each Master Meter; SIGNAL = the M5 Up/Down study and the M5 signal)'
+        default: 'SIGNAL,M15,M5,M1'
 
 permissions:
   contents: read
@@ -48,17 +50,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # About a thousand or more candles each, so the 95% intervals are narrow enough
-          # to tell a real edge from luck (H1: 180 days ≈ 4300 candles, about 75 minutes)
-          - { tf: H8, days: 365, step: 60 }
-          - { tf: H4, days: 365, step: 30 }
-          - { tf: H1, days: 180, step: 15 }
+          # Thousands of candles each, so the 95% intervals are narrow enough to tell a real
+          # edge from luck (the same spans as the tools' own examples). M5 here is its Master
+          # Meter; the Up/Down study of M5 is the measure-m5 job below.
           - { tf: M15, days: 60, step: 10 }
+          - { tf: M5, days: 30, step: 5 }
+          - { tf: M1, days: 7, step: 2 }
     steps:
       - name: Skip if not selected
         id: pick
         env:
-          LIST: ${{ github.event.inputs.timeframes || 'M5,H8,H4,H1,M15' }}
+          LIST: ${{ github.event.inputs.timeframes || 'SIGNAL,M15,M5,M1' }}
           TF: ${{ matrix.tf }}
         run: |
           if echo ",${LIST// /}," | grep -q ",${TF},"; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
@@ -88,21 +90,21 @@ jobs:
       - name: Skip if not selected
         id: pick
         env:
-          LIST: ${{ github.event.inputs.timeframes || 'M5,H8,H4,H1,M15' }}
+          LIST: ${{ github.event.inputs.timeframes || 'SIGNAL,M15,M5,M1' }}
         run: |
-          if echo ",${LIST// /}," | grep -q ",M5,"; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+          if echo ",${LIST// /}," | grep -q ",SIGNAL,"; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v5
         if: steps.pick.outputs.run == 'true'
       - uses: actions/setup-node@v5
         if: steps.pick.outputs.run == 'true'
         with:
           node-version: 22
-      - name: Replay the four dashboards on past 5-minute candles
+      - name: Replay the three dashboards and the M5 signal on past 5-minute candles
         if: steps.pick.outputs.run == 'true'
         env:
           NODE_OPTIONS: --max-old-space-size=5120
-        # 60 days ≈ 17 000 five-minute candles (about 30–60 minutes, mostly downloading 1s bars)
-        run: node tools/measure-m5.mjs --days 60 --out report-M5.json --cache .measure-cache
+        # 30 days ≈ 8 600 five-minute candles, a look every 5 s (mostly downloading 1s bars)
+        run: node tools/measure-m5.mjs --days 30 --out report-M5.json --cache .measure-cache
       - uses: actions/upload-artifact@v6
         if: steps.pick.outputs.run == 'true'
         with:
