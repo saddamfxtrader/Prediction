@@ -15,6 +15,8 @@ import { diag } from '../core/diag.js';
  */
 
 const SOUND_KEY = 'btc-m5-sound';
+/** Live uptime (hours) before the panel shows signals per hour (the Export always has it). */
+export const MIN_RATE_HOURS = 1;
 const fmt = (x, d = 1) => (Number.isFinite(x) ? x.toFixed(d) : '—');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -142,7 +144,8 @@ export class SignalPanel {
       stat('Win rate (95%)', win == null ? '—' : `${fmt(win)}% (${fmt(s.winRateLowPct)}–${fmt(s.winRateHighPct)})`, win == null ? 'na' : win >= 50 ? 'bull' : 'bear'),
       stat('Fair price · edge', s.fairPct == null ? '—' : `${fmt(s.fairPct)}% · ${s.edgePct >= 0 ? '+' : ''}${fmt(s.edgePct)} pt`),
       stat('Uptime (Live)', `${fmt(s.uptimeHours, 2)} h`),
-      stat('Signals / hour', s.signalsPerHour == null ? '—' : fmt(s.signalsPerHour, 2)),
+      // per hour only after an hour of Live uptime: earlier one signal reads as dozens an hour
+      stat('Signals / hour', s.signalsPerHour == null || s.uptimeHours < MIN_RATE_HOURS ? `— (after ${MIN_RATE_HOURS} h)` : fmt(s.signalsPerHour, 2)),
     );
     const cats = el('div', 'rec-cats');
     for (const [k, label] of Object.entries(CATEGORIES)) {
