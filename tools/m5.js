@@ -41,6 +41,14 @@ export function phi(z) {
   return z > 0 ? 1 - p : p;
 }
 
+/** Realized sigma of 1-minute log returns (close to close) of the bars, or null. */
+export function sigmaOf(bars) {
+  const r = [];
+  for (let i = 1; i < bars.length; i++) r.push(Math.log(bars[i].c / bars[i - 1].c));
+  if (r.length < 20) return null;
+  return Math.sqrt(r.reduce((a, x) => a + x * x, 0) / r.length);
+}
+
 /** 1 Bullish, −1 Bearish, 0 Balanced, null no reading yet (the PiP's side of one timeframe). */
 export const sideCode = (side) => (side === 'Bullish' ? 1 : side === 'Bearish' ? -1 : side === 'Balanced' ? 0 : null);
 /** "ALL 4" banner: 1 / −1 when every timeframe shows that side, else 0. */

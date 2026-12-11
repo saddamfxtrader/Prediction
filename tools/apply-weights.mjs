@@ -19,7 +19,7 @@
  *     needle never changes character from one week to the next; a real difference gets
  *     there over a few weeks, a one-week fluke does not
  *   - whole weights, at least MIN_WEIGHT, adding to exactly 100
- *   - H1 weights are written heaviest first: H1's order is the dashboard's section order
+ *   - weights are written in the dashboard's section order (SECTION_ORDER)
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
@@ -28,7 +28,8 @@ import { SECTION_ORDER } from '../src/engine/sectionBias.js';
 
 export const MAX_STEP = 0.3;
 export const MIN_WEIGHT = 1;
-export const MIN_CANDLES = { H8: 120, H4: 180, H1: 300, M15: 500 };
+/** Fewer candles than this in a report: skipped. Shorter candles are noisier, so they need more. */
+export const MIN_CANDLES = { M15: 500, M5: 1000, M1: 2000 };
 /** Unseen candles a section's skill must be scored on (the last 30% of the measured ones). */
 export const MIN_TEST = 100;
 const FIXED = ['liquidity'];
@@ -118,9 +119,9 @@ export function plan(report, tfs = TIMEFRAMES) {
   return { tf: tf.id, status: changed ? 'applied' : 'skipped', reason: changed ? '' : 'no change', current, suggested, next, rows, report };
 }
 
-/** Weights as written in src/config.js; H1 heaviest first (ties keep the current order). */
-export function formatWeights(w, tfId, order = SECTION_ORDER) {
-  const ids = tfId === 'H1' ? [...order].sort((a, b) => w[b] - w[a] || order.indexOf(a) - order.indexOf(b)) : [...order];
+/** Weights as written in src/config.js, in the dashboard's section order. */
+export function formatWeights(w, order = SECTION_ORDER) {
+  const ids = [...order];
   const parts = ids.map((id) => `${id}: ${w[id]}`);
   const half = Math.ceil(parts.length / 2);
   return `\n      ${parts.slice(0, half).join(', ')},\n      ${parts.slice(half).join(', ')},\n    `;
@@ -134,7 +135,7 @@ export function rewriteConfig(text, tfId, weights) {
   const close = text.indexOf('}, {', open);
   if (open < 0 || close < 0) throw new Error(`${tfId}: meter weights not found in config.js`);
   const body = open + 'meter: meter({'.length;
-  return text.slice(0, body) + formatWeights(weights, tfId) + text.slice(close);
+  return text.slice(0, body) + formatWeights(weights) + text.slice(close);
 }
 
 const pct = (x, d = 4) => (finite(x) ? x.toFixed(d) : '—');

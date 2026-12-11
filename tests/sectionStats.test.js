@@ -78,7 +78,8 @@ test('suggested weights: skill × persistence × uniqueness, whole numbers to 10
 test('measure(): full pipeline on a deterministic stub exchange', { timeout: 120_000 }, async () => {
   const S = 1000, H = 3_600_000;
   const now = Date.UTC(2026, 0, 10, 0, 30);
-  // smooth deterministic price path with hourly trends of varying sign
+  const Q = 900_000; // one M15 candle (measure() defaults to M15)
+  // smooth deterministic price path with trends of varying sign
   const p = (sec) => 100_000 + 400 * Math.sin(sec / 2900) + 150 * Math.sin(sec / 410) + 25 * Math.sin(sec * 1.7) + 12 * Math.sin(sec * 0.37);
   const source = {
     serverTime: async () => now,
@@ -96,7 +97,8 @@ test('measure(): full pipeline on a deterministic stub exchange', { timeout: 120
       return out;
     },
   };
-  const r = await measure({ source, days: 4, step: 60 });
+  const r = await measure({ source, days: 1, step: 30 });
+  assert.equal(r.timeframe, 'M15');
   assert.equal(r.candles, 96);
   assert.deepEqual(Object.keys(r.sections), SECTION_ORDER);
   assert.equal(Object.values(r.suggestedWeights).reduce((a, b) => a + b, 0), 100);
@@ -108,8 +110,8 @@ test('measure(): full pipeline on a deterministic stub exchange', { timeout: 120
   }
   assert.equal(r.sections.liquidity.persistence, null); // no book history
   // walk-forward skill per section and the scoreboard at the three checkpoints
-  assert.deepEqual(Object.keys(r.sections.vwap.walkForward), ['15m', '30m', '45m']);
-  assert.deepEqual(r.scoreboard.checkpoints.map((c) => c.minute), [15, 30, 45]);
+  assert.deepEqual(Object.keys(r.sections.vwap.walkForward), ['4m', '8m', '11m']);
+  assert.deepEqual(r.scoreboard.checkpoints.map((c) => c.minute), [4, 8, 11]);
   for (const c of r.scoreboard.checkpoints) {
     for (const key of ['meter', 'strength']) {
       const x = c[key];
@@ -120,19 +122,19 @@ test('measure(): full pipeline on a deterministic stub exchange', { timeout: 120
   }
   // the forward test (FORWARD.from) has not started at this stub's time: nothing in it yet
   assert.equal(r.scoreboard.forward.candles, 0);
-  assert.equal(r.period.from, new Date(now - 30 * 60_000 - 96 * H).toISOString());
+  assert.equal(r.period.from, new Date(now - 96 * Q).toISOString());
 
   // once it has started, the window also keeps the --days before it (the fixed training candles)
-  const from = Date.UTC(2026, 0, 8);
-  const f = await measure({ source, days: 1, step: 60, forwardFrom: from });
-  assert.equal(f.candles, 72); // 24 before the date + 48 since
-  assert.equal(f.period.from, new Date(from - 24 * H).toISOString());
+  const from = Date.UTC(2026, 0, 9, 12);
+  const f = await measure({ source, days: 0.25, step: 30, forwardFrom: from });
+  assert.equal(f.candles, 74); // 24 before the date + 50 since (12:00 … the last finished, 00:15)
+  assert.equal(f.period.from, new Date(from - 24 * Q).toISOString());
   assert.equal(f.forwardFrom, new Date(from).toISOString());
   assert.equal(f.scoreboard.ties, 0); // no candle of the smooth stub closes exactly at its open
-  assert.equal(f.scoreboard.forward.candles, 48);
-  assert.deepEqual(Object.keys(f.sections.vwap.forward), ['15m', '30m', '45m']);
+  assert.equal(f.scoreboard.forward.candles, 50);
+  assert.deepEqual(Object.keys(f.sections.vwap.forward), ['4m', '8m', '11m']);
   // switched off: only the last --days
-  const off = await measure({ source, days: 1, step: 60, forwardFrom: null });
+  const off = await measure({ source, days: 0.25, step: 30, forwardFrom: null });
   assert.equal(off.candles, 24);
   assert.equal(off.scoreboard.forward, null);
 });

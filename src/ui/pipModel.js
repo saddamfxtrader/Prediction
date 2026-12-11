@@ -1,12 +1,16 @@
-import { TIMEFRAMES, TIMEFRAME_ORDER } from '../config.js';
+import { TIMEFRAMES, TIMEFRAME_ORDER, CHART_CANDLES } from '../config.js';
 import { POSITION_SECTIONS } from '../engine/consensus.js';
 import { signed, usd, num, NA, velocityText, VELOCITY_FLAT, upDownPct } from './format.js';
 
 /*
  * Data for the mobile floating window (video Picture-in-Picture). No DOM. The functions are
- * pure; the classes at the end (FlagHold, AlignAlert, AlignAge) keep a few seconds of display
- * memory for the window only (how long a flag or an alignment has stood). The dashboards hand in what they already computed (Dashboard.pipInfo()), this file turns
- * it into short texts and numbers, and src/ui/pipDraw.js paints them.
+ * pure; the classes at the end (FlagHold, AlignAge) keep a few seconds of display memory for
+ * the window only (how long a flag or an alignment has stood). The dashboards hand in what
+ * they already computed (Dashboard.pipInfo()), the M5 signal what it shows (SignalFeed.shown()),
+ * this file turns them into short texts and numbers, and src/ui/pipDraw.js paints them.
+ *
+ * The window holds the three timeframes M15, M5, M1 and one cell of three small live candle
+ * charts (chartOf), under the M5 signal (signalOf).
  *
  * Per timeframe it keeps what the Master Meter says and what qualifies it, so the window
  * can be read without opening a dashboard: bias, score, gauge, how much of the weight agrees,
@@ -35,15 +39,15 @@ export const VEL_STRONG = VELOCITY_FLAT;
 
 /**
  * The last part of a candle: from this share of its length on, the progress bar turns
- * yellow, so a candle about to close is seen at a glance (the last 48 minutes of H8, 24 of
- * H4, 6 of H1, 90 seconds of M15). Display choice.
+ * yellow, so a candle about to close is seen at a glance (the last 90 seconds of M15, 30 of
+ * M5, 6 of M1: the same share of every candle). Display choice.
  */
 export const LATE = 0.9;
 
 const two = (x) => String(x).padStart(2, '0');
 
 /**
- * How long all four timeframes have agreed, for the banner: "0:45", "12:40", "1h05m".
+ * How long all three timeframes have agreed, for the banner: "0:45", "12:40", "1h05m".
  * "≥" in front when the start was not seen (AlignAge.exact).
  */
 export function ageText(sec, exact = true) {
@@ -65,7 +69,7 @@ export function dollars(x) {
  * caution line (masterBias): no data yet, a turn may be starting, the meter against the Close
  * Estimate (CONFLICT), volatility expanding against the side or both ways, early in the candle.
  * null when the reading has no caution: no filled pill = a clean reading.
- * EARLY is `soft`: it lasts the whole first part of a candle (80 minutes on H8), so the
+ * EARLY is `soft`: it lasts the whole first part of a candle (its first 30%), so the
  * floating window draws it as an outline and keeps the filled yellow for TURN?, CONFLICT and VOL↑.
  * regime: only for a model without `volUp` (older callers): then any expansion is VOL↑.
  */
@@ -178,7 +182,7 @@ export const zoneOf = (net, threshold) => (!finite(net) ? 'na' : net >= threshol
 export function frameOf(info) {
   const m = info?.model ?? null;
   const s = info?.snap ?? null;
-  const id = info?.id ?? 'H1';
+  const id = info?.id ?? 'M15';
   const threshold = TIMEFRAMES[id]?.meter.sideEnter ?? 15;
   const ready = Boolean(m?.ready);
   const side = ready ? m.side : null;
@@ -252,12 +256,12 @@ export function alignmentOf(sides) {
 }
 
 /**
- * The banner at the top: "▲ ALL 4 BULLISH", "▼ ALL 4 BEARISH" or "MIXED ▲2 ▼1 =1"
+ * The banner at the top: "▲ ALL 3 BULLISH", "▼ ALL 3 BEARISH" or "MIXED ▲2 ▼1 =0"
  * (▲ Bullish, ▼ Bearish, = Balanced, ? no reading yet). `short` is for a narrow window.
  * age: AlignAge.update() of the same sides; with it the alignment says how long it has
- * stood, "▲ ALL 4 BULLISH · 2:15" (short "▲ ALL 4 · 2:15"; tiny "▲ 2:15" for a tall narrow
+ * stood, "▲ ALL 3 BULLISH · 2:15" (short "▲ ALL 3 · 2:15"; tiny "▲ 2:15" for a tall narrow
  * window, where only an alignment fills the banner with its colour), so a fresh one and an
- * old one look different.
+ * old one look different. Shown only: no sound (the sound belongs to the M5 signal).
  */
 export function alignBanner(frames, age = null) {
   const sides = frames.map((f) => f.side);
@@ -277,18 +281,56 @@ export function alignBanner(frames, age = null) {
 
 const STATE_RANK = { Offline: 4, Connecting: 3, Stale: 2, Syncing: 1, Live: 0 };
 
+/** Most candles a chart keeps (it draws as many of the newest as fit clearly: pipDraw). */
+export const CHART_MAX = CHART_CANDLES;
+
 /**
- * Everything the floating window shows. infos: Dashboard.pipInfo() of H8, H4, H1, M15
- * (none = four empty cells). The feed is shared, so the header shows the worst connection
- * state of the four; each cell is dimmed on its own when its data is not live.
+ * One small candle chart (pipDraw chartCell): the timeframe's finished candles kept from its
+ * context download (no extra request) and the running candle, newest last: { t, o, h, l, c }.
+ * candles: [] = no data yet (the chart says so).
  */
-export function pipModel(infos = []) {
-  const frames = (infos.length ? infos : TIMEFRAME_ORDER.map((id) => ({ id, label: id }))).map(frameOf);
+export function chartOf(info) {
+  const id = info?.id ?? 'M15';
+  const ch = info?.chart ?? null;
+  const ok = (b) => b && [b.o, b.h, b.l, b.c].every(finite);
+  const live = ok(ch?.live) ? { t: ch.live.t, o: ch.live.o, h: Math.max(ch.live.h, ch.live.o, ch.live.c), l: Math.min(ch.live.l, ch.live.o, ch.live.c), c: ch.live.c } : null;
+  const closed = (ch?.candles ?? []).filter((b) => ok(b) && (!live || b.t < live.t)).map((b) => ({ t: b.t, o: b.o, h: b.h, l: b.l, c: b.c }));
+  const candles = [...closed, ...(live ? [live] : [])].slice(-CHART_MAX);
+  return { id, label: info?.label ?? id, live: Boolean(info?.live), running: Boolean(live), candles, price: live?.c ?? null };
+}
+
+/**
+ * The M5 signal as the floating window shows it, from SignalFeed.shown(): the direction, the
+ * M5 candle it is for ("14:35"), the seconds since it sounded and, after that candle closed,
+ * its result. No recent signal: "waiting".
+ */
+export function signalOf(shown) {
+  if (!shown) return { tone: 'na', text: 'M5 SIGNAL', sub: 'waiting', running: false, ageSec: null };
+  const up = shown.direction === 'Up';
+  const result = shown.outcome === 'for' ? '✓ FOR' : shown.outcome === 'against' ? '✗ AGAINST' : shown.outcome === 'tie' ? (shown.won ? '= TIE ✓' : '= TIE ✗') : '';
+  return {
+    tone: up ? 'bull' : 'bear',
+    text: `${up ? '▲ UP' : '▼ DOWN'} ${shown.candle}`,
+    sub: result || `${ageText(shown.ageSec)} ago`,
+    running: Boolean(shown.running),
+    ageSec: shown.ageSec,
+    result,
+  };
+}
+
+/**
+ * Everything the floating window shows. infos: Dashboard.pipInfo() of M15, M5, M1 (none =
+ * three empty cells); shown: SignalFeed.shown(). The feed is shared, so the header shows the
+ * worst connection state of the three; each cell is dimmed on its own when its data is not live.
+ */
+export function pipModel(infos = [], shown = null) {
+  const list = infos.length ? infos : TIMEFRAME_ORDER.map((id) => ({ id, label: id }));
+  const frames = list.map(frameOf);
   let state = infos.length ? 'Live' : 'Connecting', stateTone = infos.length ? 'bull' : 'bear';
   for (const i of infos) {
     if ((STATE_RANK[i?.state] ?? 3) > (STATE_RANK[state] ?? 0)) { state = i?.state ?? 'Connecting'; stateTone = i?.stateTone ?? 'bear'; }
   }
-  // the price of a timeframe whose data is live, if any (a resyncing H8 must not dim it)
+  // the price of a timeframe whose data is live, if any (a resyncing M15 must not dim it)
   const has = (i) => finite(i?.snap?.current);
   const src = infos.find((i) => i?.live && has(i)) ?? infos.find(has);
   return {
@@ -299,6 +341,8 @@ export function pipModel(infos = []) {
     live: frames.length > 0 && frames.every((f) => f.live),
     align: alignBanner(frames),
     frames,
+    charts: list.map(chartOf),
+    signal: signalOf(shown),
   };
 }
 
@@ -333,70 +377,11 @@ export class FlagHold {
 }
 
 /**
- * How long all four must agree before the entry sound plays (গ৫): a "rang, broke, rang
- * again" cycle in a choppy market is mostly shorter than this. The banner's age still counts
- * from the first moment (AlignAge). Display choice.
- */
-export const CONFIRM_MS = 12_000;
-
-/**
- * When to sound the "all four timeframes agree" alert.
- * - Rings once when all four have been Bullish (or all four Bearish) for `confirmMs`
- *   (default CONFIRM_MS, 12 s), never again while they stay so. heldMs (optional): how long
- *   the alignment has already stood (AlignAge), so opening the window on an old one rings at once.
- * - The opposite alignment (all Bullish → all Bearish) rings straight away.
- * - The same alignment rings again only after a real change in between: some timeframe was
- *   Balanced or on the other side for at least `rearmMs` (default 30 s), so a one-second
- *   flicker does not ring twice. A timeframe without a reading yet (N/A, e.g. the first
- *   seconds of a new candle) is not a change.
- * - That moment, when the alignment that rang is really lost, is reported in `lost` (the side
- *   that was lost) for one update, so the window can play a short "it broke" sound: the exit
- *   cue that goes with the entry cue. update() still returns only the alignment sound.
- * - Nothing rings, and nothing re-arms, while the data is not live (offline, stale, syncing).
- */
-export class AlignAlert {
-  constructor({ rearmMs = 30_000, confirmMs = CONFIRM_MS } = {}) {
-    this.rearmMs = rearmMs;
-    this.confirmMs = confirmMs;
-    this.last = null;     // side of the last alert
-    this.armed = true;
-    this.breakAt = null;  // when the current real change began
-    this.lost = null;     // side whose alignment was just lost (this update only)
-    this.pending = null;  // an alignment waiting for confirmMs: { side, at }
-  }
-
-  /** sides: one per timeframe. Returns 'Bullish' | 'Bearish' when the sound should play now. */
-  update(sides, now, live = true, heldMs = null) {
-    this.lost = null;
-    if (!live) return null;
-    const aligned = alignmentOf(sides);
-    if (aligned) {
-      this.breakAt = null;
-      if (!this.armed && aligned === this.last) return null;
-      if (this.pending?.side !== aligned) this.pending = { side: aligned, at: now };
-      if (Number.isFinite(heldMs)) this.pending.at = Math.min(this.pending.at, now - heldMs);
-      if (now - this.pending.at < this.confirmMs) return null;
-      this.pending = null;
-      this.armed = false;
-      this.last = aligned;
-      return aligned;
-    }
-    this.pending = null; // broke before it was confirmed: no sound
-    if (this.armed) return null;
-    const changed = sides.some((x) => x && x !== this.last);
-    if (!changed) { this.breakAt = null; return null; }
-    this.breakAt ??= now;
-    if (now - this.breakAt >= this.rearmMs) { this.armed = true; this.breakAt = null; this.lost = this.last; }
-    return null;
-  }
-}
-
-/**
- * How long all four timeframes have been on one side, for the banner ("▲ ALL 4 · 2:15").
- * - Timed from the moment all four turned to that side, by the alert's rules (AlignAlert):
- *   a timeframe Balanced or on the other side for less than `rearmMs` (30 s) does not end
- *   it, so a flicker does not restart the clock (nor ring again); a timeframe without a
- *   reading (N/A, a new candle) never ends it; the opposite alignment starts a new clock.
+ * How long all three timeframes have been on one side, for the banner ("▲ ALL 3 · 2:15").
+ * - Timed from the moment all three turned to that side: a timeframe Balanced or on the
+ *   other side for less than `rearmMs` (30 s) does not end it, so a flicker does not restart
+ *   the clock; a timeframe without a reading (N/A, a new candle) never ends it; the
+ *   opposite alignment starts a new clock.
  * - It runs whether or not the floating window is open (VideoPip.observe), so an alignment
  *   that began before the window was opened shows its real age, not 0:00.
  * - `exact` is false when the alignment was already there when first seen: the page has

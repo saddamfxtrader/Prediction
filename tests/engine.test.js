@@ -8,7 +8,7 @@ import { candleStrength, FAMILIES } from '../src/engine/strength.js';
 import { parseKline } from '../src/core/utils.js';
 
 const T0 = Date.UTC(2026, 0, 5, 10);
-const ctx = { atr1h: 400, sigma1s: 0.00006, sigma5m: 0.001, avgRange5m: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
+const ctx = { atr: 400, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
 const bar = (i, c, o = c, extra = {}) => ({ t: T0 + i * 1000, o, h: Math.max(o, c), l: Math.min(o, c), c, v: 0.1, bv: 0.06, n: 2, ...extra });
 const run = (prices) => {
   const s = new CandleSession(T0, 100_000, ctx);
@@ -106,7 +106,7 @@ test('strength is symmetric, bounded and uses weights summing to 100', () => {
   assert.ok(a.bull <= 100 && a.bear >= 0);
   const down = run(up.map((p) => 200_000 - p)).snapshot().strength;
   assert.ok(down.net < 0);
-  assert.equal(candleStrength(new CandleSession(T0, 100_000, { ...ctx, sigma1s: null, sigma5m: null, atr1h: null }).snapshot()).side, 'Insufficient data');
+  assert.equal(candleStrength(new CandleSession(T0, 100_000, { ...ctx, sigma1s: null, sigmaBlock: null, atr: null }).snapshot()).side, 'Insufficient data');
 });
 
 test('second-bar builder aggregates trades and fills quiet seconds', () => {
@@ -129,23 +129,25 @@ test('kline parser reads taker-buy volume', () => {
 });
 
 test('context uses only bars before the candle', () => {
-  const hours = Array.from({ length: 20 }, (_, i) => ({ t: T0 - (19 - i) * 3_600_000, o: 100, h: 110, l: 90, c: 100, v: 10, bv: 6 }));
-  const c = buildContext({ openTime: T0, hours, minutes: [], bars5m: [] });
+  // M15 candles: the 40 of today before 10:00 UTC and a few of yesterday; one after the open is ignored
+  const candles = Array.from({ length: 50 }, (_, i) => ({ t: T0 - (49 - i) * 900_000, o: 100, h: 110, l: 90, c: 100, v: 10, bv: 6 }));
+  candles.push({ t: T0, o: 100, h: 500, l: 1, c: 100, v: 10, bv: 6 });
+  const c = buildContext({ openTime: T0, candles, minutes: [], blocks: [] });
   assert.equal(c.prevHigh, 110);
-  assert.equal(c.atr1h, 20);
+  assert.equal(c.atr, 20);
   assert.equal(c.sigma1s, null);
-  assert.equal(c.priorDayDelta, 20); // 10 earlier hours today × (2×6−10)
+  assert.equal(c.priorDayDelta, 80); // 40 earlier M15 candles today × (2×6−10)
 });
 
 // Synthetic random walk: the estimator must be calibrated and beat the base rate.
-function randomWalk(hours, seed = 7) {
+function randomWalk(candles, seed = 7) {
   let x = seed, price = 100_000;
   const rand = () => (x = (x * 48271) % 2147483647) / 2147483647;
   const normal = () => Math.sqrt(-2 * Math.log(rand())) * Math.cos(2 * Math.PI * rand());
-  return Array.from({ length: hours * 12 }, (_, i) => {
+  return Array.from({ length: candles * 15 }, (_, i) => { // M15: fifteen 1m blocks per candle
     const o = price;
     price = o * Math.exp(0.001 * normal());
-    return { t: T0 + i * 300_000, o, c: price };
+    return { t: T0 + i * 60_000, o, c: price };
   });
 }
 
@@ -155,14 +157,14 @@ test('probability: no look-ahead, sums to 1, rises with distance, beats no-skill
   const changed = bars.map((b) => ({ ...b }));
   changed[changed.length - 1].c *= 1.5;
   assert.deepEqual(buildSamples(changed).slice(0, -1), samples.slice(0, -1));
-  const lo = estimate(samples, 1800, -1), mid = estimate(samples, 1800, 0), hi = estimate(samples, 1800, 1);
+  const lo = estimate(samples, 450, -1), mid = estimate(samples, 450, 0), hi = estimate(samples, 450, 1);
   assert.ok(lo.bull < mid.bull && mid.bull < hi.bull);
   assert.ok(Math.abs(hi.bull + hi.bear + hi.neutral - 1) < 1e-9);
   // Binance Up/Down: two sides only, adding to 1, Up rising with the distance above the open
   assert.ok(Math.abs(hi.up + hi.down - 1) < 1e-12);
   assert.ok(lo.up < mid.up && mid.up < hi.up);
   assert.ok(hi.up >= hi.bull, 'Up also counts the closes inside the neutral band');
-  assert.equal(estimate(samples, 1800, 50).ok, false);
+  assert.equal(estimate(samples, 450, 50).ok, false);
   for (const r of backtest(samples)) assert.ok(r.brier < r.baseline, `${r.minute}m ${r.brier} ${r.baseline}`);
   assert.equal(liveZ(100, 100, null, 10), null);
 });
@@ -196,21 +198,21 @@ test('seasonal sigma: busy hours widen the remaining move, quiet ones narrow it,
   assert.equal(ewmaSigma(rets.slice(0, 5), p, 72), null);
 });
 
-test('full hour replay: the whole candle is read, the meter follows the trend, the next candle starts empty', () => {
-  const wave = Array.from({ length: 3600 }, (_, i) => 100_000 + 300 * Math.sin(i / 200) + 40 * Math.sin(i / 7));
+test('full candle replay: the whole candle is read, the meter follows the trend, the next candle starts empty', () => {
+  const wave = Array.from({ length: 900 }, (_, i) => 100_000 + 300 * Math.sin(i / 50) + 40 * Math.sin(i / 7));
   const session = run(wave);
   const s = session.snapshot();
   assert.equal(s.coverage, 100);
-  assert.equal(s.elapsedSec, 3600);
-  assert.ok(s.price.secAbove + s.price.secBelow <= 3600);
-  const up = run(Array.from({ length: 3600 }, (_, i) => 100_000 + i / 6 + 20 * Math.sin(i / 15))).snapshot();
+  assert.equal(s.elapsedSec, 900);
+  assert.ok(s.price.secAbove + s.price.secBelow <= 900);
+  const up = run(Array.from({ length: 900 }, (_, i) => 100_000 + i / 1.5 + 20 * Math.sin(i / 15))).snapshot();
   assert.ok(Number.isFinite(up.consensus.net));
   assert.equal(up.consensus.side, 'Bullish');
   assert.ok(up.strength); // the old score, still read by the scoreboard tools
   // finished candles are not kept: nothing of the old record or its events is left
   for (const gone of ['finalize', 'fillCheckpoints', 'timeline', 'checkpoints']) assert.equal(session[gone], undefined, gone);
   // a new session starts empty
-  const next = new CandleSession(T0 + 3_600_000, 100_200, ctx).snapshot();
+  const next = new CandleSession(T0 + 900_000, 100_200, ctx).snapshot();
   assert.equal(next.volume.total, 0);
   assert.equal(next.price.crossCount, 0);
 });

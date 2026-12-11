@@ -1,4 +1,4 @@
-import { pipModel, alignBanner, AlignAlert, AlignAge, FlagHold } from './pipModel.js';
+import { pipModel, alignBanner, AlignAge, FlagHold } from './pipModel.js';
 import { drawPip, CORNER_CSS } from './pipDraw.js';
 import { Chime } from './chime.js';
 import { diag } from '../core/diag.js';
@@ -9,18 +9,18 @@ import { diag } from '../core/diag.js';
  * the canvas into a hidden video and put that video in Picture-in-Picture.
  * The floating window is a live picture (it cannot be tapped into); closing it returns.
  *
- * A page can float only ONE video, so all four timeframes (H8, H4, H1, M15) are drawn in it,
- * each with what its Master Meter says and what qualifies it (src/ui/pipModel.js), painted
- * edge to edge and clear of the rounded corners (src/ui/pipDraw.js). When all four have been
- * Bullish (or all four Bearish) for 12 s a short sound plays once (AlignAlert + Chime): three
- * notes when no cell shows a data caution, two soft notes (and a yellow outline on the banner)
- * when one shows TURN?, CONFLICT or VOL↑ (EARLY is only seen: it comes from the clock, not
- * the data); and a short low double beep when that alignment is really lost (30 s,
- * AlignAlert.lost). Cautions (TURN?, CONFLICT, VOL↑) are held on screen for 10 s so they do
- * not blink (FlagHold).
- * The banner says how long all four have agreed ("▲ ALL 4 · 2:15", AlignAge); that clock
+ * A page can float only ONE video, so the three timeframes (M15, M5, M1) and their small
+ * candle charts are drawn in it, each timeframe with what its Master Meter says and what
+ * qualifies it (src/ui/pipModel.js), painted edge to edge and clear of the rounded corners
+ * (src/ui/pipDraw.js), and the M5 signal on the chart cell's strip (direction, candle,
+ * seconds since it sounded; a thick outline for FLASH_MS after it sounded).
+ * The sound is the M5 signal's (src/signal/signalFeed.js plays it once over the page, the
+ * floating window and every other tab); this window only unlocks it in the Pop out tap and
+ * shows whether it is on. Cautions (TURN?, CONFLICT, VOL↑) are held on screen for 10 s so
+ * they do not blink (FlagHold).
+ * The banner says how long all three have agreed ("▲ ALL 3 · 2:15", AlignAge); that clock
  * also runs while the window is closed (observe), so opening it on an old alignment does
- * not make it look new.
+ * not make it look new. Shown only: no sound.
  */
 const FPS_MS = 500;
 /** Shape asked for: 16:9, the usual floating-window shape. Phones may give another; the drawing follows. */
@@ -31,8 +31,8 @@ const PIXELS = 1280 * 720;
 const ASSUMED_CSS_W = 260;
 /** Android's limits for a floating window's shape. */
 const MIN_ASPECT = 1 / 2.39, MAX_ASPECT = 2.39;
-/** How long the banner stays outlined after a sound. */
-const FLASH_MS = 8000;
+/** How long the signal strip stays outlined after the signal sounded. */
+export const FLASH_MS = 8000;
 /** How long a caution stays on screen after it cleared (FlagHold). */
 const HOLD_MS = 10_000;
 
@@ -68,23 +68,21 @@ export function pictureSize(aspect) {
 export class VideoPip {
   /**
    * win: the app window. onChange(open): called when the floating window opens or closes.
-   * source(): the four timeframes' Dashboard.pipInfo(), H8 → M15.
-   * chime / now: the sound and the clock (replaceable in tests).
+   * source(): the three timeframes' Dashboard.pipInfo(), M15 → M1. signal(): SignalFeed.shown().
+   * chime / now: the app's sound and the clock (replaceable in tests).
    */
-  constructor(win, onChange, { source = () => [], chime = new Chime(), now = () => Date.now() } = {}) {
+  constructor(win, onChange, { source = () => [], signal = () => null, chime = new Chime(), now = () => Date.now() } = {}) {
     this.win = win;
     this.onChange = onChange;
     this.source = source;
+    this.signal = signal;
     this.chime = chime;
     this.now = now;
     this.active = false;
     this.aspect = ASPECT;
     this.winW = null;
-    this.alert = new AlignAlert();
     this.hold = new FlagHold({ holdMs: HOLD_MS });
     this.age = new AlignAge(); // kept when the window is closed and opened again
-    this.alertAt = -Infinity;
-    this.alertCaution = false; // the last alignment sound came with a caution on some cell
     this.lastDraw = -Infinity;
     this.lastRead = -Infinity;
     this.canvas = document.createElement('canvas');
@@ -110,10 +108,9 @@ export class VideoPip {
 
   /** Must be called straight from a click: browsers only allow PiP (and sound) after a user gesture. */
   async open() {
-    this.chime.unlock(); // before any await, so it still counts as part of the tap
-    this.alert = new AlignAlert();
+    // the signal's sound: unlocked in the tap, before any await (unless turned off on the dashboard)
+    if (!this.chime.muted) this.chime.unlock();
     this.hold = new FlagHold({ holdMs: HOLD_MS });
-    this.alertAt = -Infinity;
     this.refresh(true);
     this.timer ??= setInterval(() => this.refresh(), FPS_MS);
     try {
@@ -131,7 +128,7 @@ export class VideoPip {
     }
     this.active = true;
     this.onChange(true);
-    this.refresh(true); // all four already on one side: the sound plays now
+    this.refresh(true);
   }
 
   async close() {
@@ -141,10 +138,9 @@ export class VideoPip {
   }
 
   /**
-   * Redraws the floating window and plays the sound when all four timeframes have just
-   * lined up, or when the alignment that sounded is really lost. Runs every half second and
-   * after every dashboard update (main.js), so it keeps going even if a phone slows down
-   * timers while another app is in front.
+   * Redraws the floating window. Runs every half second and after every dashboard update
+   * (main.js), so it keeps going even if a phone slows down timers while another app is in
+   * front. No sound here: the M5 signal plays its own (src/signal/signalFeed.js).
    */
   refresh(force = false) {
     const t = this.now();
@@ -152,21 +148,6 @@ export class VideoPip {
     this.lastDraw = t;
     const model = this.#read(t);
     this.hold.apply(model.frames, t);
-    if (this.active) {
-      const held = model.alignAge ? model.alignAge.sec * 1000 : null;
-      const side = this.alert.update(model.frames.map((f) => f.side), t, model.live, held);
-      if (side) {
-        // a data caution on screen (held ones included): TURN?, CONFLICT or VOL↑ on any cell;
-        // EARLY (soft, from the clock) does not soften the sound
-        this.alertCaution = model.frames.some((f) => f.flag && !f.flag.soft && f.flag.tone === 'warn');
-        this.chime.play(this.alertCaution ? `${side}Caution` : side);
-        this.alertAt = t;
-      } else if (this.alert.lost) {
-        this.alertCaution = false;
-        this.chime.play('Lost');
-        this.alertAt = t;
-      }
-    }
     this.#draw(model, t, force);
   }
 
@@ -182,12 +163,13 @@ export class VideoPip {
     this.#read(t);
   }
 
-  /** The four timeframes now, with the alignment's age in the banner. */
+  /** The three timeframes and the M5 signal now, with the alignment's age in the banner. */
   #read(t) {
     this.lastRead = t;
-    let infos = [];
+    let infos = [], shown = null;
     try { infos = this.source() ?? []; } catch (e) { diag.log('warn', `floating window: ${e.message}`); /* draw N/A rather than stop */ }
-    const model = pipModel(infos);
+    try { shown = this.signal() ?? null; } catch (e) { diag.log('warn', `floating window signal: ${e.message}`); }
+    const model = pipModel(infos, shown);
     const age = this.age.update(model.frames.map((f) => f.side), t, model.live);
     if (age) model.align = alignBanner(model.frames, age);
     model.alignAge = age;
@@ -221,11 +203,13 @@ export class VideoPip {
   /** Paints the picture, unless it would be exactly the last one (nothing on it changed) and not forced. */
   #draw(model, t, force = false) {
     const { width, height } = pictureSize(this.aspect);
+    const age = model.signal?.ageSec;
     const opts = {
       width, height,
       radius: (CORNER_CSS * width) / (this.winW || ASSUMED_CSS_W),
       sound: this.chime.ready ? 'on' : 'off',
-      flash: t - this.alertAt < FLASH_MS ? (this.alertCaution ? 'caution' : true) : false,
+      // the signal strip is outlined for a few seconds after the signal sounded
+      flash: Number.isFinite(age) && age * 1000 < FLASH_MS,
     };
     const { alignAge, ...shown } = model;
     const sig = JSON.stringify([shown, opts]);

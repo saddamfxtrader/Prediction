@@ -62,7 +62,7 @@ export function pointerOf({ fast = null } = {}, m = meterOf(null)) {
   return { net, side: sideOf(net, null, m) };
 }
 
-function emptyModel(rows = [], label = 'H1') {
+function emptyModel(rows = [], label = 'M15') {
   return {
     ready: false, early: false, side: null, net: null, grade: null, share: null,
     coverage: 0, lean: null, rows,

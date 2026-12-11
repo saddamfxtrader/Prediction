@@ -1,14 +1,17 @@
+import { TIMEFRAMES } from '../config.js';
+
 /**
  * Every live order-book update (one per second, already reduced by parseDepth())
- * is kept for 8 hours: the length of the longest candle (H8), so a reload can always
- * replay the running candle of every timeframe, and nothing older is kept. When the
+ * is kept as long as the longest shown candle (M15, 15 minutes), so a reload can always
+ * replay the running candle of every timeframe, and nothing older is kept (the level
+ * sources H1 / H4 / H8 read no books). When the
  * page is reloaded, or a candle is replayed, the book of every second the page was
  * open is fed back, so Book Coverage does not restart at zero. Seconds when no page
  * was open stay missing: the exchange offers no order-book history, and nothing is
  * invented for them.
  */
-export const BOOK_RETAIN_MS = 8 * 3_600_000;
-const RECENT_MS = 2 * 3_600_000;
+export const BOOK_RETAIN_MS = Math.max(...Object.values(TIMEFRAMES).map((tf) => tf.ms));
+const RECENT_MS = BOOK_RETAIN_MS;
 
 /** parseDepth() result -> flat record (about 15 numbers). */
 export function packBook(t, b) {

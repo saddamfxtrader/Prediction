@@ -23,18 +23,18 @@ import { TIMEFRAME_ORDER } from '../src/config.js';
 import { blockBootstrapCI, walkForwardSkill, forwardSkill, verdictOf } from './sectionStats.js';
 
 /**
- * The forward test starts at `from` (the day after the first scoreboard, 6 December 2026).
+ * The forward test starts at `from`: the day after the timeframes became M15, M5 and M1
+ * (11 December 2026; the earlier one, from 7 December, measured H8 / H4 / H1 / M15).
  * `weights` are the meter weights it tests. They must not change during the test: a test
  * fails if src/config.js no longer matches, so a change is always a conscious decision
  * (then set a new `from` and these weights together, and the forward test starts over).
  */
 export const FORWARD = Object.freeze({
-  from: '2026-12-07T00:00:00Z',
+  from: '2026-12-11T00:00:00Z',
   weights: Object.freeze({
-    H8: { vwap: 17, flow: 15, structure: 15, volume: 15, price: 12, levels: 8, wick: 7, pressure: 5, momentum: 5, liquidity: 1 },
-    H4: { vwap: 16, flow: 14, structure: 15, volume: 15, price: 11, levels: 8, wick: 7, pressure: 6, momentum: 6, liquidity: 2 },
-    H1: { vwap: 17, structure: 15, flow: 14, volume: 14, price: 11, levels: 8, pressure: 7, wick: 5, momentum: 5, liquidity: 4 },
     M15: { vwap: 14, flow: 15, structure: 10, volume: 15, price: 11, levels: 4, wick: 7, pressure: 7, momentum: 11, liquidity: 6 },
+    M5: { vwap: 12, flow: 15, structure: 8, volume: 15, price: 11, levels: 3, wick: 7, pressure: 8, momentum: 13, liquidity: 8 },
+    M1: { vwap: 10, flow: 15, structure: 6, volume: 15, price: 11, levels: 2, wick: 7, pressure: 9, momentum: 15, liquidity: 10 },
   }),
 });
 
@@ -218,7 +218,7 @@ function timeframeMarkdown(r) {
   return out.join('\n');
 }
 
-/** The whole run page: how to read it, then one block per timeframe (H8, H4, H1, M15). */
+/** The whole run page: how to read it, then one block per timeframe (M15, M5, M1). */
 export function scoreboardMarkdown(reports) {
   const sorted = [...reports].sort((a, b) => TIMEFRAME_ORDER.indexOf(a.timeframe) - TIMEFRAME_ORDER.indexOf(b.timeframe));
   return [

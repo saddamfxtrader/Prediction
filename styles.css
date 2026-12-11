@@ -367,11 +367,12 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .mm-ghost { fill: #fff; stroke: #0e121a; stroke-width: 1.2; transform-box: view-box; transform-origin: 100px 100px;
   transform: rotate(var(--angle, 0deg)); transition: transform .5s ease; }
 [data-pointer="na"] .mm-ghost { visibility: hidden; }
-/* the level triangle inside the arc, pointing out at it: where the price sits between the nearest
-   resistance (R, left) and support (S, right); cyan, never white, so it is not read as the fast
-   sections; a dark halo (stroke under the fill) hides the ticks it lies on; round joins keep its
-   tip short of the white triangle's (srPosition, shown only) */
-.mm-lv-tri { fill: #22d3ee; stroke: #0e121a; stroke-width: 2.4; stroke-linejoin: round; paint-order: stroke; transform-box: view-box; transform-origin: 100px 100px;
+/* the level triangle on the arc from inside, pointing out at it: where the price sits between the
+   nearest resistance (R, left) and support (S, right); cyan, never white, so it is not read as the
+   fast sections. The white triangle mirrored across the band: the same shape, size and dark
+   outline drawn on top at the same width (1.2, mitred), so the two differ only in colour
+   (srPosition, shown only) */
+.mm-lv-tri { fill: #22d3ee; stroke: #0e121a; stroke-width: 1.2; transform-box: view-box; transform-origin: 100px 100px;
   transform: rotate(var(--angle, 0deg)); transition: transform .5s ease; }
 [data-level="na"] .mm-lv { visibility: hidden; }
 .mm-agree { display: block; min-height: 1.2em; margin-top: 2px; color: var(--muted); text-align: center; font-size: clamp(9px, 3.4cqi, 12px); font-weight: 700;
@@ -532,3 +533,24 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .futures-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; margin-top: 6px; }
 .futures-switch { display: inline-flex; align-items: center; gap: 5px; text-transform: none; font-weight: 700; color: #c9d1e0; cursor: pointer; }
 .futures-switch input { width: 16px; height: 16px; accent-color: var(--info); }
+
+/* M5 signal line under the tabs, and the records panel (src/ui/signalPanel.js) */
+.sig-row { display: flex; align-items: center; gap: 7px; min-width: 0; margin-top: 3px; font-size: 12px; line-height: 16px; }
+.sig-name { color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.sig-dir { font-size: 13px; white-space: nowrap; }
+.sig-dir[data-tone="bull"] { color: var(--bull); } .sig-dir[data-tone="bear"] { color: var(--bear); } .sig-dir[data-tone="na"] { color: var(--na); font-weight: 600; }
+.sig-meta { flex: 1; min-width: 0; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sig-row button { min-height: 26px; padding: 2px 8px; font-size: 11px; white-space: nowrap; }
+.sig-sound[data-state="on"] { border-color: var(--bull); color: var(--bull); }
+.sig-sound[data-state="off"], .sig-sound[data-state="tap"] { border-color: var(--warn); color: var(--warn); font-weight: 700; }
+.rec-panel { flex-shrink: 0; max-height: 62%; overflow-y: auto; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; gap: 8px; }
+.rec-head { display: flex; align-items: center; gap: 8px; }
+.rec-buttons { display: flex; gap: 4px; margin-left: auto; }
+.rec-reset { border-color: var(--bear); color: var(--bear); }
+.rec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 5px; }
+.rec-stat { background: var(--card); border-radius: 8px; padding: 5px 8px; }
+.rec-stat b { font-size: 14px; }
+.rec-cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 4px; }
+.rec-cat { display: flex; justify-content: space-between; gap: 6px; background: var(--card); border-radius: 8px; padding: 4px 8px; font-size: 12px; }
+.rec-cat[data-cat="veryFor"] b, .rec-cat[data-cat="slightlyFor"] b { color: var(--bull); }
+.rec-cat[data-cat="slightlyAgainst"] b, .rec-cat[data-cat="notAtAll"] b { color: var(--bear); }

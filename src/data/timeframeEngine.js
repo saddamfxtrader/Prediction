@@ -1,12 +1,13 @@
 import { SecondBarBuilder } from './barBuilder.js';
 import { CandleSession, replay } from '../session/candleSession.js';
-import { buildContext, tolerances } from '../session/context.js';
-import { sameHourVolume, aggregateBars } from '../session/levels.js';
+import { LevelSession } from '../session/levelSession.js';
+import { buildContext, levelContext, tolerances, addBaseline } from '../session/context.js';
+import { aggregateBars } from '../session/levels.js';
 import { scoreZones, roundLevels, shownFor } from '../session/levelStrength.js';
 import * as calCache from '../store/calibrationCache.js';
 import { buildSamples, backtest, samplesBefore } from '../engine/probability.js';
 import { candleStart, secondStart } from '../core/utils.js';
-import { TIMEFRAME_ORDER } from '../config.js';
+import { TIMEFRAME_ORDER, CHART_CANDLES } from '../config.js';
 import { diag } from '../core/diag.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -14,9 +15,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const PREFETCH_MS = 60_000;
 /** The Levels list reaches this many ATRs of this timeframe above and below the price. */
 export const LEVEL_REACH_ATR = 4;
+/** M1's calibration from 1s klines: one request of 1000 seconds, then this pause (about 3 requests a second at most). */
+const SOURCE_PAGE_MS = 1_000_000;
+const SOURCE_PAUSE_MS = 300;
 
 /**
- * Keeps one correct CandleSession of ONE timeframe alive (H8, H4, H1 or M15).
+ * Keeps one correct CandleSession of ONE timeframe alive (M15, M5 or M1), or, for a level
+ * source (H8, H4, H1: tf.levelsOnly), one LevelSession: its open, high / low and value area
+ * from the same 1-second bars, its previous candle and swings from one request of 48
+ * candles per candle; no calibration, no high/low order check, no books, no prefetch.
  * The shared feed (MarketDataManager) owns the single WebSocket, the clock, the book
  * cache and the trade de-duplication; it hands every trade and book to each engine.
  *  sync()  = rebuild the running candle from the kept 1-second bars (exchange 1s
@@ -110,19 +117,58 @@ export class TimeframeEngine {
   /** A live depth20 book (parsed), received at time t. */
   book(depth, t) { if (!this.syncing) this.session?.addBook(depth, t); }
 
-  /** Context bars for a candle opening at openTime. */
+  /**
+   * Context bars for a candle opening at openTime. One request per kind of bar, and none twice:
+   * the 1m bars before the open serve the minutes and the 1m calibration blocks (M15, M5) and
+   * M1's own candles are its minutes. Bars shorter than a minute (M1's 5 s blocks and 15 s
+   * ranges) are built from the kept 1-second bars of the last hour (downloaded only if missing).
+   */
   async #contextBars(openTime) {
     const { tf } = this;
     const { rest } = this.feed;
+    if (tf.levelsOnly) {
+      const candles = await rest.klines(tf.interval, { limit: tf.contextCandles });
+      return { candles, structure: candles };
+    }
     const cal = tf.calibration;
+    const before = (interval, limit) => rest.klines(interval, { endTime: openTime - 1, limit });
+    const local = (ms) => !(ms % 60_000) ? null : this.#localBars(openTime, ms);
+    const blockLimit = Math.min(1000, cal.lookback + 1);
+    const ownMinutes = tf.interval === '1m';
     const [all, minutes, blocks, ranges] = await Promise.all([
       rest.klines(tf.interval, { limit: Math.max(tf.contextCandles, tf.structureCandles) }),
-      rest.klines('1m', { endTime: openTime - 1, limit: tf.contextMinutes + 1 }),
-      rest.klines(cal.interval, { endTime: openTime - 1, limit: Math.min(1000, cal.lookback + 1) }),
-      tf.rangeInterval === cal.interval ? null : rest.klines(tf.rangeInterval, { endTime: openTime - 1, limit: 49 }),
+      ownMinutes || cal.interval === '1m' ? null : before('1m', tf.contextMinutes + 1),
+      local(cal.blockMs) ?? before(cal.interval, cal.interval === '1m' ? Math.max(blockLimit, tf.contextMinutes + 1) : blockLimit),
+      tf.rangeInterval === cal.interval ? null : local(tf.windows.long * 1000) ?? before(tf.rangeInterval, 49),
     ]);
     // the usual context keeps its own candles; the longer list is for the SMC structure only
-    return { candles: all.slice(-tf.contextCandles), structure: all, minutes, blocks, ranges: ranges ?? blocks };
+    return { candles: all.slice(-tf.contextCandles), structure: all,
+      minutes: ownMinutes ? all : (minutes ?? blocks).slice(-(tf.contextMinutes + 1)),
+      blocks: blocks.slice(-blockLimit), ranges: ranges ?? blocks };
+  }
+
+  /**
+   * Calibration bars of [from, to). M1's 5-second blocks are built from the exchange's 1s
+   * klines (`source`), a page at a time with a pause between pages, so the first download
+   * (2 days: about 173 requests) stays far below Binance's limit.
+   */
+  async #calibrationBars(from, to) {
+    const cal = this.tf.calibration;
+    if (!cal.source) return this.feed.rest.klineRange(cal.interval, cal.blockMs, from, to);
+    const out = [];
+    for (let t = from; t < to; t += SOURCE_PAGE_MS) {
+      const page = await this.feed.rest.klineRange(cal.source, 1000, t, Math.min(to, t + SOURCE_PAGE_MS));
+      out.push(...aggregateBars(page, cal.blockMs, t));
+      if (t + SOURCE_PAGE_MS < to) await sleep(SOURCE_PAUSE_MS);
+    }
+    return out;
+  }
+
+  /** Bars of `ms` (under a minute) over the last hour before openTime, from the kept 1-second bars. */
+  async #localBars(openTime, ms) {
+    const from = openTime - 3_600_000;
+    await this.feed.seconds.fill(from, openTime, () => this.now());
+    return aggregateBars(this.feed.seconds.run(from, openTime).bars, ms, from);
   }
 
   /**
@@ -166,27 +212,36 @@ export class TimeframeEngine {
     const bars = local ?? await this.#contextBars(openTime);
     let official = bars.candles.find((b) => b.t === openTime);
     if (!official && !local) official = (await this.feed.rest.klines(tf.interval, { startTime: openTime, limit: 1 }))[0];
+    if (tf.levelsOnly) {
+      const ctx = { openTime, context: levelContext({ openTime, ...bars }, tf), open: official?.t === openTime ? official.o : null, local: false };
+      if (ctx.open != null) this.ctx = ctx;
+      return ctx;
+    }
     const context = buildContext({ openTime, ...bars }, tf);
-    this.#addBaseline(context, openTime);
+    if (context.priorDayDelta == null) context.priorDayDelta = this.#dayDelta(openTime);
+    addBaseline(context, tf, this.calBars, openTime);
     context.levels = [...context.levels, ...this.feed.day.levels(openTime), ...this.#largerOpens()];
-    const ctx = { openTime, context, open: official?.t === openTime ? official.o : null, local: !!local };
+    // the newest finished candles, for the floating window's small chart (no extra request)
+    const recent = bars.candles.filter((b) => b.t < openTime).slice(-CHART_CANDLES).map(({ t, o, h, l, c }) => ({ t, o, h, l, c }));
+    const ctx = { openTime, context, open: official?.t === openTime ? official.o : null, local: !!local, recent };
     if (ctx.open != null || ctx.local) this.ctx = ctx;
     if (local) this.pre = null;
     return ctx;
   }
 
   /**
-   * The volume the "heavy", "spike" and "pace" cards compare with: the median minute volume
-   * of the last minutes before the open, or of the same hours on the last 14 days when that
-   * is larger (the New York open is not "all heavy" after a quiet Asian hour).
+   * The UTC day's delta before openTime when this timeframe's own candles do not cover the
+   * day (M1: 1440 a day, 300 downloaded): the day's finished 5m bars (DayContext) and the kept
+   * 1-second bars after them. null when the seconds do not reach back that far.
    */
-  #addBaseline(context, openTime) {
-    const { tf } = this;
-    const recent = context.medianMinuteVol;
-    const sameHour = sameHourVolume(this.calBars, openTime, { sec: tf.sec, blockMs: tf.calibration.blockMs });
-    const useSame = sameHour != null && !(recent >= sameHour);
-    context.volumeBase = { recent, sameHour, minutes: tf.contextMinutes, used: useSame ? 'sameHour' : 'recent' };
-    if (useSame) context.medianMinuteVol = sameHour;
+  #dayDelta(openTime) {
+    const dayStart = Math.floor(openTime / 86_400_000) * 86_400_000;
+    const fives = (this.feed.day.fives ?? []).filter((b) => b.t >= dayStart && b.t + 300_000 <= Math.min(openTime, this.feed.day.fetchedAt));
+    const from = fives.length ? fives[fives.length - 1].t + 300_000 : dayStart;
+    if (!fives.length && from < openTime && openTime - dayStart > 3_600_000) return null;
+    const run = this.feed.seconds.run(from, openTime);
+    if (run.end < openTime || (run.bars[0]?.t ?? from) > from) return from >= openTime ? fives.reduce((s, b) => s + (2 * b.bv - b.v), 0) : null;
+    return [...fives, ...run.bars].reduce((s, b) => s + (2 * b.bv - b.v), 0);
   }
 
   /** The running opens of the larger timeframes: levels for this one. */
@@ -216,9 +271,9 @@ export class TimeframeEngine {
     const open = official ?? seconds[0]?.o ?? firstTrade?.price;
     if (open == null) throw new Error('Waiting for the first trade of the new candle');
 
-    await feed.resolve(seconds, open, tolerances(open, context.atr, tf), 30);
+    if (!tf.levelsOnly) await feed.resolve(seconds, open, tolerances(open, context.atr, tf), 30);
     // every book this page or an earlier one saw in this candle, in time order
-    const books = await feed.books.between(openTime, endTime);
+    const books = tf.levelsOnly ? [] : await feed.books.between(openTime, endTime);
     // live seconds kept meanwhile count too; then a hole before the buffer would invent seconds
     const run = feed.seconds.run(openTime, endTime);
     if (run.end < Math.min(this.bufStart, endTime)) {
@@ -232,7 +287,8 @@ export class TimeframeEngine {
 
   /** Starts the session from the prepared data and continues with the buffered trades. */
   #begin(openTime, { context, open, seconds, books, runEnd }) {
-    const session = new CandleSession(openTime, open, context, this.#samplesFor(openTime), this.tf);
+    const session = this.tf.levelsOnly ? new LevelSession(openTime, open, context, this.tf)
+      : new CandleSession(openTime, open, context, this.#samplesFor(openTime), this.tf);
     replay(session, seconds, books);
     this.session = session;
     const last = seconds[seconds.length - 1];
@@ -289,6 +345,7 @@ export class TimeframeEngine {
 
   /** Cached calibration bars, used at once (they lack at most the last 24 h). */
   async warmCalibration() {
+    if (this.tf.levelsOnly) return;
     const log = diag.caught(`${this.tf.id} calibration cache`);
     const cached = await calCache.readCache(await this.feed.db, this.tf.calibration.cacheKey, log);
     if (cached?.bars.length) this.#useCalibration(cached.bars);
@@ -296,6 +353,7 @@ export class TimeframeEngine {
 
   /** New bars only; the last 3 days again once a day; everything once a week. */
   async loadCalibration() {
+    if (this.tf.levelsOnly) return;
     const cal = this.tf.calibration;
     try {
       const now = this.now();
@@ -305,7 +363,7 @@ export class TimeframeEngine {
       const log = diag.caught(`${this.tf.id} calibration cache`);
       const cached = await calCache.readCache(db, cal.cacheKey, log);
       const p = calCache.plan(cached, now, from, end, { step: cal.blockMs, lookback: cal.lookback });
-      const fresh = p.start < p.end ? await this.feed.rest.klineRange(cal.interval, cal.blockMs, p.start, p.end) : [];
+      const fresh = p.start < p.end ? await this.#calibrationBars(p.start, p.end) : [];
       const rows = calCache.merge(p.full ? [] : cached.bars, fresh, from, end);
       const recentAt = p.full || p.recent ? now : cached.recentAt ?? cached.fullAt;
       await calCache.writeCache(db, { fullAt: p.full ? now : cached.fullAt, recentAt, bars: rows }, cal.cacheKey, log);
@@ -356,7 +414,8 @@ export class TimeframeEngine {
     const now = this.now();
     const { tol, context } = session;
     const reach = LEVEL_REACH_ATR * (context.atr || s.current * 0.004);
-    const members = [...(this.feed.levelMembers?.(now) ?? this.ownLevels()), ...roundLevels(s.current, reach)];
+    // its own and the larger timeframes' levels: a smaller timeframe never changes this list
+    const members = [...(this.feed.levelMembers?.(now, this.tf.ms) ?? this.ownLevels()), ...roundLevels(s.current, reach)];
     return scoreZones(members, {
       price: s.current, half: tol.leaveDist / 2, rejectDist: tol.rejectDist, now, reach,
       bars: this.feed.levelBars?.(now) ?? [], profile: this.feed.levelProfile?.() ?? null,
@@ -371,7 +430,9 @@ export class TimeframeEngine {
     if (this.start(now - 2000) > this.session.openTime) { this.sync(); return; }
     this.builder.flush(now);
     const next = this.session.openTime + this.tf.ms;
-    const lead = PREFETCH_MS - 5000 * Math.max(0, TIMEFRAME_ORDER.indexOf(this.tf.id));
+    if (this.tf.levelsOnly) return; // one request at the new candle: nothing to prepare
+    // staggered per timeframe; a short candle (M1) fetches in its last quarter
+    const lead = Math.min(PREFETCH_MS - 5000 * Math.max(0, TIMEFRAME_ORDER.indexOf(this.tf.id)), this.tf.ms / 4);
     if (next - now <= lead && next - now > 3000 && this.pre?.openTime !== next) this.#prefetch(next);
   }
 }

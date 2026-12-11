@@ -3,18 +3,25 @@
  * Only canvas calls: no DOM, so tests can run it on a recording fake context.
  *
  * Layout rules
- * - The picture is filled edge to edge at whatever shape the phone gives the window:
- *   2 × 2 (H8 H4 / H1 M15) when that leaves the cells wide enough, else 4 rows.
+ * - The picture is filled edge to edge at whatever shape the phone gives the window: four
+ *   cells, the chart cell first, then M15, M5, M1. 2 × 2 (charts M15 / M5 M1) when that
+ *   leaves the cells wide enough (16:9), else 4 rows (charts on top, then M15, M5, M1).
+ *   Every cell has the size a timeframe cell had before, so no text got smaller.
  *   Font sizes follow the cell size (`unit`), so a bigger window means bigger text.
+ * - The chart cell (chartCell): the M5 signal on a strip along its top (direction, the M5
+ *   candle it is for, seconds since it sounded; a thick outline for a few seconds after the
+ *   sound), and under it three small live candle charts side by side, M15, M5, M1 from the
+ *   left, each with its own price scale (highest and lowest price above and below it) and a
+ *   faint line at the price now.
  * - Phones round the window's corners. Every text and meter stays inside a margin that
  *   the rounding cannot reach: for a corner of radius r, a margin of r·(1 − 1/√2) keeps
  *   the content rectangle's own corner on the arc, so nothing is cut.
  * - Every text is measured and shrunk to its own box, so nothing overlaps or runs off.
  *
- * One 2 × 2 cell (unit u = cell height, about 2.1 u wide; a wider cell, i.e. one of four
- * full-width rows, spreads the same texts over its width and draws them larger):
+ * One 2 × 2 timeframe cell (unit u = cell height, about 2.1 u wide; a wider cell, i.e. one
+ * of four full-width rows, spreads the same texts over its width and draws them larger):
  *   ┌ progress of the candle ─────────────────────────────────┐
- *   │ H8         BULLISH                          E C▲ B▲ │
+ *   │ M15        BULLISH                          E C▲ B▲ │
  *   │  ╭─────╮                                    I C▼ B▲ │
  *   │ │  ╲   │   72% agree                             ▼-20 │
  *   │ [64] [58]  +$123 ±$310                        [TURN?] │
@@ -28,9 +35,10 @@
  * none yet ("CH" / "BOS" where they fit, else "C" / "B"). Under the gauge's red end: the score
  * of the nearest resistance of the Levels list, under its green end: the nearest support, in
  * the Levels list's strength colours ("—" when there is none on that side), just under the arc
- * ends (a badge steps down only while a triangle reaches into its corner). Inside the arc, the
- * cyan level triangle: the price nearer the support (toward the green end) or the resistance
- * (toward the red end).
+ * ends (a badge steps down exactly as far as a triangle reaches into its corner). On the arc
+ * from inside, the cyan level triangle (the white one's mirror image, the same size and
+ * outline): the price nearer the support (toward the green end) or the resistance (toward
+ * the red end).
  * Each value is drawn once: the speed arrow and the caution sit in the text column, where
  * there is room for them at every window shape, and the ten squares always stay.
  * In the last 10% of a candle its progress bar turns yellow and the Close Estimate is drawn
@@ -38,6 +46,8 @@
  * Text widths are measured once per font and text (a small cache), and VideoPip skips a
  * drawing whose picture would not change.
  */
+import { lowestIn } from './triangles.js';
+
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', warn: '#f5b942', flat: '#f5b942', info: '#5b9dff', na: '#8a93a6',
   text: '#eef1f7', muted: '#aab2c3', bg: '#05070b', panel: '#0f141d', line: '#263042', ink: '#05070b',
@@ -180,80 +190,39 @@ function roundRect(c, x, y, w, h, r) {
 /** Canvas angle of a score: −100 = left, 0 = top, +100 = right (upper half circle). */
 const angleOf = (score) => Math.PI + ((Math.max(-100, Math.min(100, score)) + 100) / 200) * Math.PI;
 
+/** The triangles' size (u): from base to tip, half the base, and how far the base sits off the band. */
+export const TRI = { length: 0.117, half: 0.055, off: 0.03 };
+/** The triangles' dark outline (u), drawn on top of the fill, mitred: the same for both. */
+export const TRI_LINE = 0.012;
+
 /**
- * Corners of the small white triangle at score `net`: outside the arc, pointing in, across the band.
- * pad: how far its (mitred) outline reaches beyond them.
+ * Corners of a meter triangle at score `net`. 'white' (the fast sections): its base TRI.off
+ * outside the band, pointing in, its tip across the band. 'level' (cyan): the white one
+ * mirrored across the band's middle line: its base TRI.off inside the band, pointing out, its
+ * tip across the band to the other side, so it sits on the arc from inside as the white one
+ * does from outside, at the same size. pad: how far its (mitred) outline reaches beyond the
+ * corners (at most 1.2 × the line width, at the sharp tip).
  */
-function pointerTriangle(cx, cy, R, sw, u, net) {
-  const a = angleOf(net), out = R + sw / 2 + 0.03 * u, tip = R - sw / 2 - 0.012 * u, half = (0.055 * u) / out;
+export function meterTriangle(kind, cx, cy, R, sw, u, net) {
+  const a = angleOf(net), sign = kind === 'level' ? -1 : 1;
+  const base = R + sign * (sw / 2 + TRI.off * u), tip = base - sign * TRI.length * u, half = TRI.half * u;
+  // a straight base across the radius (as the dashboard's triangles): both exactly the same shape
+  const ca = Math.cos(a), sa = Math.sin(a), bx = cx + base * ca, by = cy + base * sa;
   return {
-    pts: [[cx + out * Math.cos(a - half), cy + out * Math.sin(a - half)], [cx + out * Math.cos(a + half), cy + out * Math.sin(a + half)],
-      [cx + tip * Math.cos(a), cy + tip * Math.sin(a)]],
-    pad: Math.max(1, 0.012 * u) * 1.2,
+    pts: [[bx + half * sa, by - half * ca], [bx - half * sa, by + half * ca], [cx + tip * ca, cy + tip * sa]],
+    pad: Math.max(1, TRI_LINE * u) * 1.2,
   };
 }
 
-/** The most the level triangle steps back from the band (u): there it clears the white one at any angle. */
-export const LEVEL_BACK = 0.04;
-
-/**
- * Corners of the cyan level triangle at score `net`: inside the arc, pointing out at it, its
- * tip on the band's inner edge, so it sits on the arc from inside as the white one does from
- * outside. Where the white triangle (`white`: { pts, pad }) is in the way it steps back toward
- * the centre, in small steps, just far enough that the two never cover each other: at most
- * LEVEL_BACK, where they meet tip to tip. pad: its dark halo (round joins).
- */
-function levelTriangle(cx, cy, R, sw, u, net, white = null) {
-  const a = angleOf(net), pad = Math.max(1, 0.012 * u);
-  const at = (back) => {
-    const tip = R - sw / 2 - back, base = tip - 0.075 * u, half = (0.042 * u) / base;
-    return {
-      pts: [[cx + tip * Math.cos(a), cy + tip * Math.sin(a)], [cx + base * Math.cos(a - half), cy + base * Math.sin(a - half)],
-        [cx + base * Math.cos(a + half), cy + base * Math.sin(a + half)]],
-      pad,
-    };
-  };
-  const step = 0.002 * u, most = LEVEL_BACK * u;
-  for (let back = 0; back < most; back += step) {
-    const t = at(back);
-    if (!white || polyGap(t.pts, white.pts) >= t.pad + white.pad) return t;
-  }
-  return at(most);
-}
-
-const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-
-/** Distance from point p to the segment a–b. */
-function toSegment(p, a, b) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
-  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
-  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
-}
-
-/** Is p inside (or on) the convex polygon, whichever way it winds? */
-function insideConvex(p, poly) {
-  let sign = 0;
-  for (let i = 0; i < poly.length; i++) {
-    const k = Math.sign(cross(poly[i], poly[(i + 1) % poly.length], p));
-    if (k && sign && k !== sign) return false;
-    if (k) sign = k;
-  }
-  return true;
-}
-
-/** The gap between two convex polygons: 0 when they touch or overlap. */
-export function polyGap(A, B) {
-  if (A.some((p) => insideConvex(p, B)) || B.some((p) => insideConvex(p, A))) return 0;
-  const edges = (P) => P.map((p, i) => [p, P[(i + 1) % P.length]]);
-  let gap = Infinity;
-  for (const [a, b] of edges(A)) {
-    for (const [c, d] of edges(B)) {
-      // crossing edges (two triangles can cross with no corner inside the other)
-      if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) return 0;
-      gap = Math.min(gap, toSegment(a, c, d), toSegment(b, c, d), toSegment(c, a, b), toSegment(d, a, b));
-    }
-  }
-  return gap;
+/** Fills a triangle and draws its dark outline over the fill (the same for both triangles). */
+function triangle(c, t, fill, u) {
+  c.lineJoin = 'miter';
+  c.fillStyle = fill;
+  c.strokeStyle = COLORS.panel;
+  c.lineWidth = Math.max(1, TRI_LINE * u);
+  polygon(c, t.pts);
+  c.fill();
+  c.stroke();
 }
 
 function polygon(c, pts) {
@@ -271,24 +240,6 @@ function polygon(c, pts) {
 function gauge(c, f, cx, cy, R, sw, u) {
   const T = f.threshold;
   const drawn = [];
-  // the small triangle on the arc, pointing in: the fast sections' score (where the needle may head)
-  const white = f.pointer ? pointerTriangle(cx, cy, R, sw, u, f.pointer.net) : null;
-  // the level triangle inside the arc, pointing out, its tip on the band's inner edge (a step back
-  // where the white one is): +100 at the support (green end), −100 at the resistance (red end),
-  // the middle halfway; a dark halo under its fill (round joins). Drawn before the zones, so the
-  // band stays whole over the halo and the cyan tip sits right on it.
-  if (f.level && Number.isFinite(f.level.net)) {
-    const t = levelTriangle(cx, cy, R, sw, u, f.level.net, white);
-    c.lineJoin = 'round';
-    c.strokeStyle = COLORS.panel;
-    c.lineWidth = 2 * t.pad;
-    polygon(c, t.pts);
-    c.stroke();
-    c.fillStyle = COLORS.level;
-    c.fill();
-    c.lineJoin = 'miter';
-    drawn.push(t);
-  }
   c.lineWidth = sw;
   c.lineCap = 'butt';
   for (const [a, b, tone] of [[-100, -T, 'bear'], [-T, T, 'warn'], [T, 100, 'bull']]) {
@@ -297,14 +248,20 @@ function gauge(c, f, cx, cy, R, sw, u) {
     c.arc(cx, cy, R, angleOf(a), angleOf(b));
     c.stroke();
   }
-  if (white) {
-    c.fillStyle = COLORS.text; // always white: it stands out on every zone, the zone tells the side
-    c.strokeStyle = COLORS.panel;
-    c.lineWidth = Math.max(1, 0.012 * u);
-    polygon(c, white.pts);
-    c.fill();
-    c.stroke();
-    drawn.push(white);
+  // the level triangle on the arc from inside, over the band (its head reaches into it, no gap):
+  // +100 at the support (green end), −100 at the resistance (red end), the middle halfway
+  if (f.level && Number.isFinite(f.level.net)) {
+    const t = meterTriangle('level', cx, cy, R, sw, u, f.level.net);
+    triangle(c, t, COLORS.level, u);
+    drawn.push(t);
+  }
+  // the small white triangle on the arc from outside, pointing in: the fast sections' score
+  // (where the needle may head); always white, the zone under it tells the side. Drawn last
+  // of the two: where they meet it lies over the cyan one, and both stay recognisable.
+  if (f.pointer) {
+    const t = meterTriangle('white', cx, cy, R, sw, u, f.pointer.net);
+    triangle(c, t, COLORS.text, u);
+    drawn.push(t);
   }
   // needle (always solid; hidden without a score)
   if (f.net != null) {
@@ -325,26 +282,6 @@ function gauge(c, f, cx, cy, R, sw, u) {
   c.fill();
   c.stroke();
   return drawn;
-}
-
-/**
- * The lowest point (largest y) that any of the shapes ({ pts, pad }: convex polygons and how far
- * their outline reaches) has between x0 and x1; -Infinity when none is there.
- */
-export function lowestIn(shapes, x0, x1) {
-  let low = -Infinity;
-  for (const { pts, pad } of shapes) {
-    const a = x0 - pad, b = x1 + pad;
-    const ys = pts.filter(([x]) => x >= a && x <= b).map(([, y]) => y);
-    pts.forEach(([px, py], i) => {
-      const [qx, qy] = pts[(i + 1) % pts.length];
-      for (const x of [a, b]) {
-        if ((x - px) * (x - qx) <= 0 && px !== qx) ys.push(py + ((x - px) / (qx - px)) * (qy - py));
-      }
-    });
-    if (ys.length) low = Math.max(low, Math.max(...ys) + pad);
-  }
-  return low;
 }
 
 /**
@@ -557,8 +494,8 @@ function cell(c, f, r, u) {
   const scoreW = text(c, f.score, cx, y0 + (wide ? 0.745 : 0.74) * v, (wide ? SCORE_SIZE.wide : SCORE_SIZE.narrow) * u,
     { weight: 900, color: toneColor(f.scoreTone ?? f.tone), align: 'center', maxW: gW });
   // nearest resistance under the red end, nearest support under the green end: just under the
-  // arc ends (0.03 u; 0.065 u before), lower only while a triangle reaches into that corner (the
-  // white one beyond about ±93), beside the score, inside the cell's edge and the text column
+  // arc ends (0.03 u), lower only while a triangle reaches into that corner (exactly as far as it
+  // reaches), beside the score, inside the cell's edge and the text column
   if (f.sr) {
     const bs = 0.11 * u, top = gy + SR_TOP * u, clear = 0.02 * u;
     srBadge(c, f.sr.resistance, cx - R, top, bs, x + clear, cx - scoreW / 2 - clear, shapes, SR_CLEAR * u);
@@ -661,12 +598,12 @@ function speaker(c, x, y, s, on) {
 }
 
 /**
- * Header: BTC price · the four-timeframe banner · connection state and sound.
- * The banner keeps how long all four have agreed ("· 2:15") in every form: a narrow window
- * drops the word BULLISH / BEARISH ("▲ ALL 4 · 2:15"), a tall narrow one also "ALL 4"
- * ("▲ 2:15": the filled colour already says all four), never the age.
+ * Header: BTC price · the three-timeframe banner · connection state and sound.
+ * The banner keeps how long all three have agreed ("· 2:15") in every form: a narrow window
+ * drops the word BULLISH / BEARISH ("▲ ALL 3 · 2:15"), a tall narrow one also "ALL 3"
+ * ("▲ 2:15": the filled colour already says all three), never the age.
  */
-function header(c, m, h, u, { sound, flash }) {
+function header(c, m, h, u, { sound }) {
   const y = h.y + h.h / 2;
   const left = h.x, right = h.x + h.w;
   const iconW = sound ? 0.2 * u : 0;
@@ -680,11 +617,11 @@ function header(c, m, h, u, { sound, flash }) {
   // a price that is not live (offline, stale) is grey, like the cells it belongs to
   const priceW = text(c, m.price, left + symW + 0.05 * u, y, 0.19 * u, { weight: 900, color: m.priceLive === false ? COLORS.na : COLORS.text, maxW: h.w * 0.25 });
   const leftEnd = left + symW + 0.05 * u + priceW;
-  // centre: are all four timeframes on one side?
+  // centre: are all three timeframes on one side?
   const a = m.align, room = rightStart - leftEnd - 0.16 * u;
   if (room <= 0) return;
   const size = 0.155 * u, padX = 0.1 * u, ph = Math.min(h.h, 0.25 * u);
-  // a narrow window gets a shorter banner ("▲ ALL 4 · 2:15", "▲ 2:15", "▲2 ▼1 =1") rather than tiny text
+  // a narrow window gets a shorter banner ("▲ ALL 3 · 2:15", "▲ 2:15", "▲2 ▼1 =0") rather than tiny text
   const fits = (str) => measure(c, str, size, 900) * 0.75 <= room - 2 * padX;
   const label = [a.text, a.short].find(fits) ?? a.tiny ?? a.short;
   const tw = Math.min(measure(c, label, size, 900), room - 2 * padX);
@@ -694,31 +631,140 @@ function header(c, m, h, u, { sound, flash }) {
   roundRect(c, mid - bw / 2, y - ph / 2, bw, ph, ph / 2);
   c.fillStyle = filled ? toneColor(a.tone) : COLORS.panel;
   c.fill();
-  // after a sound: a thick outline, yellow when the alignment came with a caution
-  c.lineWidth = Math.max(1.5, (flash ? 0.035 : 0.015) * u);
-  c.strokeStyle = flash === 'caution' ? COLORS.warn : flash ? COLORS.text : filled ? toneColor(a.tone) : COLORS.line;
+  c.lineWidth = Math.max(1.5, 0.015 * u);
+  c.strokeStyle = filled ? toneColor(a.tone) : COLORS.line;
   c.stroke();
   text(c, label, mid, y, size, { weight: 900, color: filled ? COLORS.ink : a.tone === 'na' ? COLORS.na : COLORS.text, align: 'center', maxW: tw });
 }
 
 /**
  * Paints the whole floating window. model: pipModel(). opts: width, height (picture px),
- * radius (window corner radius in picture px), sound ('on' | 'off' | null) and flash (a
- * sound just played: true, or 'caution' for the soft alignment sound). Returns the layout used.
+ * radius (window corner radius in picture px), sound ('on' | 'off' | null) and flash (the
+ * M5 signal just sounded: its strip gets a thick outline). Returns the layout used, with
+ * `chart`: the chart cell's rectangle and `frames`: the timeframe cells'.
  */
 export function drawPip(c, model, { width, height, radius = 0, sound = null, flash = false } = {}) {
-  const L = pipLayout(width, height, radius, Math.max(1, model.frames.length));
+  const L = pipLayout(width, height, radius, Math.max(1, model.frames.length) + 1);
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha = 1;
   c.fillStyle = COLORS.bg;
   c.fillRect(0, 0, width, height);
-  header(c, model, L.head, L.unit, { sound, flash });
+  header(c, model, L.head, L.unit, { sound });
+  const [chart, ...frames] = L.cells;
+  chartCell(c, model, chart, L.unit, flash);
   // a cell whose data is frozen is dimmed on its own (the header says why); a resyncing
-  // M15 at its new candle no longer dims the three live cells
+  // M15 at its new candle does not dim the two live cells
   model.frames.forEach((f, i) => {
     c.globalAlpha = f.live ? 1 : FROZEN;
-    cell(c, f, L.cells[i], L.unit);
+    cell(c, f, frames[i], L.unit);
   });
   c.globalAlpha = 1;
-  return L;
+  return { ...L, chart, frames };
+}
+
+/** The signal strip's height and the charts' label row, price row and least candle slot (u). */
+export const CHART = { strip: 0.24, label: 0.1, price: 0.085, slot: 0.03, minSlotPx: 5 };
+
+/**
+ * The chart cell: the M5 signal strip along the top, three small candle charts under it
+ * (M15, M5, M1 from the left). flash: the signal just sounded (thick white outline).
+ */
+function chartCell(c, model, r, u, flash) {
+  const ip = 0.06 * u;
+  roundRect(c, r.x, r.y, r.w, r.h, 0.07 * u);
+  c.fillStyle = COLORS.panel;
+  c.fill();
+  c.strokeStyle = COLORS.line;
+  c.lineWidth = Math.max(1.5, 0.02 * u);
+  c.stroke();
+  const sh = CHART.strip * u;
+  signalStrip(c, model.signal, { x: r.x + ip, y: r.y + ip, w: r.w - 2 * ip, h: sh - ip }, u, flash);
+  const charts = model.charts ?? [];
+  const n = Math.max(1, charts.length || 3), gap = 0.05 * u;
+  const top = r.y + sh + 0.03 * u, bottom = r.y + r.h - ip;
+  const cw = (r.w - 2 * ip - (n - 1) * gap) / n;
+  for (let i = 0; i < n; i++) {
+    const box = { x: r.x + ip + i * (cw + gap), y: top, w: cw, h: bottom - top };
+    const ch = charts[i] ?? { label: ['M15', 'M5', 'M1'][i] ?? '', candles: [], live: false };
+    c.globalAlpha = ch.live ? 1 : FROZEN;
+    candleChart(c, ch, box, u);
+  }
+  c.globalAlpha = 1;
+}
+
+/**
+ * The M5 signal: "▲ UP 14:35" on green (▼ DOWN on red) while its candle runs, outlined in its
+ * colour after the close with the result ("✓ FOR"), else "M5 SIGNAL waiting" in grey; on the
+ * right the time since it sounded.
+ */
+function signalStrip(c, sig, r, u, flash) {
+  const s = sig ?? { tone: 'na', text: 'M5 SIGNAL', sub: 'waiting', running: false };
+  const on = s.tone === 'bull' || s.tone === 'bear';
+  const y = r.y + r.h / 2, size = Math.min(0.16 * u, r.h * 0.62), padX = 0.08 * u;
+  roundRect(c, r.x, r.y, r.w, r.h, Math.min(r.h / 2, 0.06 * u));
+  if (on && s.running) {
+    c.fillStyle = toneColor(s.tone);
+    c.fill();
+  }
+  c.lineWidth = Math.max(1.5, (flash ? 0.035 : 0.015) * u);
+  c.strokeStyle = flash ? COLORS.text : on ? toneColor(s.tone) : COLORS.line;
+  c.stroke();
+  const ink = on && s.running ? COLORS.ink : on ? toneColor(s.tone) : COLORS.na;
+  const subW = measure(c, s.sub, size * 0.82, 800);
+  const room = r.w - 2 * padX;
+  const k = Math.min(1, (room - 0.12 * u) / Math.max(1, measure(c, s.text, size, 900) + subW));
+  text(c, s.text, r.x + padX, y, size, { weight: 900, color: ink, maxW: measure(c, s.text, size, 900) * k });
+  text(c, s.sub, r.x + r.w - padX, y, size * 0.82, { weight: 800, color: on && s.running ? COLORS.ink : COLORS.muted, align: 'right', maxW: subW * k });
+}
+
+/** Whole-dollar price for a chart's scale: "97,512". */
+const priceText = (x) => (Number.isFinite(x) ? Math.round(x).toLocaleString('en-US') : '');
+
+/**
+ * One small candle chart: its label (top left), the highest price of the candles shown (top
+ * right) and the lowest (bottom right), the candles in between (Japanese candles: body open →
+ * close, wick high → low; green up, red down, grey unchanged), the newest on the right moving
+ * with the price, and a faint line at the price now. As many of the newest candles as fit at
+ * CHART.slot u each (never under CHART.minSlotPx). No candles: "no data yet".
+ */
+function candleChart(c, ch, r, u) {
+  const ls = CHART.label * u, ps = CHART.price * u;
+  const head = Math.max(ls, ps) * 1.15;
+  const area = { x: r.x, y: r.y + head, w: r.w, h: r.h - head - ps * 1.15 };
+  roundRect(c, r.x, r.y, r.w, r.h, 0.04 * u);
+  c.fillStyle = COLORS.bg;
+  c.fill();
+  const labelW = text(c, ch.label, r.x + 0.03 * u, r.y + head / 2, ls, { weight: 900, color: COLORS.info, maxW: r.w * 0.4 });
+  const slot = Math.max(CHART.minSlotPx, CHART.slot * u);
+  const fit = Math.max(1, Math.floor((area.w - 0.02 * u) / slot));
+  const list = (ch.candles ?? []).slice(-fit);
+  if (!list.length || !(area.h > 0)) {
+    text(c, 'no data yet', r.x + r.w / 2, area.y + area.h / 2, ps, { weight: 700, color: COLORS.na, align: 'center', maxW: r.w * 0.9 });
+    return;
+  }
+  let hi = -Infinity, lo = Infinity;
+  for (const b of list) { if (b.h > hi) hi = b.h; if (b.l < lo) lo = b.l; }
+  if (!(hi > lo)) { hi += 1; lo -= 1; }
+  const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
+  text(c, priceText(hi), r.x + r.w - 0.03 * u, r.y + head / 2, ps, { weight: 700, color: COLORS.muted, align: 'right', maxW: Math.max(0, r.w - labelW - 0.1 * u) });
+  text(c, priceText(lo), r.x + r.w - 0.03 * u, area.y + area.h + (ps * 1.15) / 2, ps, { weight: 700, color: COLORS.muted, align: 'right', maxW: r.w * 0.9 });
+  // newest candle at the right edge
+  const right = area.x + area.w - 0.01 * u;
+  const body = Math.max(1, slot * 0.66), wick = Math.max(1, Math.min(body / 3, 0.006 * u));
+  list.forEach((b, i) => {
+    const mid = right - (list.length - 1 - i) * slot - slot / 2;
+    const tone = b.c > b.o ? 'bull' : b.c < b.o ? 'bear' : 'na';
+    c.fillStyle = toneColor(tone);
+    c.fillRect(mid - wick / 2, py(b.h), wick, Math.max(1, py(b.l) - py(b.h)));
+    const top = py(Math.max(b.o, b.c)), bot = py(Math.min(b.o, b.c));
+    c.fillRect(mid - body / 2, top, body, Math.max(1, bot - top));
+  });
+  // the price now: a faint line across the chart
+  if (Number.isFinite(ch.price) && ch.running) {
+    const was = c.globalAlpha;
+    c.globalAlpha = was * 0.35;
+    c.fillStyle = COLORS.text;
+    c.fillRect(area.x, py(ch.price) - 0.5, area.w, 1);
+    c.globalAlpha = was;
+  }
 }

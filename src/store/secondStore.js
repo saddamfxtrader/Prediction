@@ -1,9 +1,12 @@
 import { secondStart } from '../core/utils.js';
 import { SecondBarBuilder } from '../data/barBuilder.js';
-import { BOOK_RETAIN_MS } from './bookStore.js';
+import { LEVEL_SOURCES, TIMEFRAMES } from '../config.js';
 
-/** Kept as long as the books: 8 hours, the longest candle (H8). */
-export const SECOND_RETAIN_MS = BOOK_RETAIN_MS;
+/**
+ * Kept 8 hours: the longest running candle that is read second by second (the H8 level
+ * source: its high, low and VWAP so far are levels), so a reload can replay it.
+ */
+export const SECOND_RETAIN_MS = Math.max(...[...Object.values(LEVEL_SOURCES), ...Object.values(TIMEFRAMES)].map((tf) => tf.ms));
 /** An exchange 1s kline is taken as final this long after its second ended. */
 export const FINAL_MS = 2000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -1,4 +1,4 @@
-import { CONFIG, TIMEFRAMES } from '../config.js';
+import { timeframe } from '../config.js';
 import { sectionBias, sectionConfidence, SECTION_ORDER, FAST_FACTORS } from './sectionBias.js';
 
 /**
@@ -17,17 +17,16 @@ import { sectionBias, sectionConfidence, SECTION_ORDER, FAST_FACTORS } from './s
  * - c = 1 for every section except Liquidity, whose weight ramps with the book coverage
  *   (sectionConfidence), instead of switching on at once when the gate opens.
  * - `coverage` says how much of the total weight has data (Liquidity counted by c);
- *   below CONFIG.meter.minCoverage there is no score.
+ *   below the timeframe's meter.minCoverage there is no score.
  * - The Close Estimate (z) and candleStrength() are NOT mixed in: they would count
  *   the same price, flow and book evidence a second time.
  * - Weights, thresholds and hysteresis belong to the snapshot's timeframe
- *   (s.timeframe → TIMEFRAMES[id].meter); a snapshot without one uses H1 (CONFIG.meter).
+ *   (s.timeframe → TIMEFRAMES[id].meter); a snapshot without one uses M15's (timeframe()).
  */
 const finite = (x) => x != null && Number.isFinite(x);
-const M = CONFIG.meter;
 
 /** Meter settings of a snapshot's timeframe (or of a timeframe id). */
-export const meterOf = (x) => TIMEFRAMES[typeof x === 'string' ? x : x?.timeframe]?.meter ?? M;
+export const meterOf = (x) => timeframe(typeof x === 'string' ? x : x?.timeframe).meter;
 const totalWeight = (m) => SECTION_ORDER.reduce((a, id) => a + m.weights[id], 0);
 
 /**
@@ -51,8 +50,8 @@ export function sectionLean(bias) {
  * regime 'RANGE' (src/engine/regime.js): a side starts only at |score| ≥ rangeEnter (20; M15 22),
  * so a chop does not flip the label; keeping a side still needs only sideExit.
  */
-export const enterOf = (m = M, regime = null) => (regime === 'RANGE' && finite(m.rangeEnter) ? m.rangeEnter : m.sideEnter);
-export function sideOf(net, prev = null, m = M, regime = null) {
+export const enterOf = (m = meterOf(null), regime = null) => (regime === 'RANGE' && finite(m.rangeEnter) ? m.rangeEnter : m.sideEnter);
+export function sideOf(net, prev = null, m = meterOf(null), regime = null) {
   if (!finite(net)) return null;
   const enter = enterOf(m, regime);
   if (net >= enter) return 'Bullish';
@@ -133,7 +132,7 @@ export const GROUPS = Object.freeze({
  * the score is divided by the weight of the fast sections that HAVE data, so opening the page
  * mid-candle (no book yet) does not make a turn harder to show.
  */
-export function fastScore(s, m = M) {
+export function fastScore(s, m = meterOf(null)) {
   if (!s) return null;
   let sum = 0, weight = 0;
   for (const id of m.fast) {

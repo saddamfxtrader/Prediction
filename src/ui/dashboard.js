@@ -473,7 +473,8 @@ export class Dashboard {
    * What the phone's floating window shows for this timeframe (src/ui/pipModel.js): the
    * Master Meter model, the change from the open, how far the candle is, the latest CHoCH /
    * BOS of the external and internal structure, the nearest support / resistance of the
-   * Levels list (as under the Master Meter) and whether the data is live. The progress is
+   * Levels list (as under the Master Meter), the candles of its small chart and whether the
+   * data is live. The progress is
    * worked out now, so the bar keeps moving between renders.
    */
   pipInfo() {
@@ -489,6 +490,11 @@ export class Dashboard {
       smc: s ? { external: s.structure?.external ?? null, internal: s.structure?.internal ?? null } : null,
       sr: s ? this.nearest ?? null : null,
       level: s ? this.levelPos ?? null : null,
+      // the small candle chart: the finished candles kept with the context, and this one
+      chart: s ? {
+        candles: this.market?.ctx?.openTime === s.openTime ? this.market.ctx.recent ?? [] : [],
+        live: { t: s.openTime, o: s.open, h: s.high, l: s.low, c: s.current },
+      } : null,
       ...this.feed,
     };
   }

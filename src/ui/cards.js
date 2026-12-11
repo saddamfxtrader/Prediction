@@ -513,7 +513,7 @@ const allSections = (w) => [
 ];
 
 /**
- * Dashboard order = H1 Master Meter weight order (CONFIG.meter.weights, heaviest first),
+ * Dashboard order = SECTION_ORDER (src/engine/sectionBias.js, the same on every timeframe),
  * so the sections that move the needle most are at the top. Every timeframe uses the
  * same order (same layout on every dashboard); only the window names in the texts change.
  */
@@ -528,4 +528,4 @@ export function sectionsFor(tfIn) {
 }
 
 /** H1 sections (the texts the H1-only version had). */
-export const SECTIONS = sectionsFor('H1');
+export const SECTIONS = sectionsFor('M15');

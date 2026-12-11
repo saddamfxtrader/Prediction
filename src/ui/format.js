@@ -19,7 +19,7 @@ export const upDownPct = (up) => {
   return { up: u, down: 100 - u };
 };
 export const btc = (x, d = 1) => (ok(x) ? `${f(x, d)} ₿` : NA);
-/** mm:ss up to one hour (so H1 never changes, 60:00 included); h:mm:ss above it (H4, H8). */
+/** mm:ss up to one hour (60:00 included); h:mm:ss above it (long spans such as the app's uptime). */
 export const duration = (sec) => {
   if (!ok(sec)) return NA;
   const s = Math.max(0, Math.floor(sec));

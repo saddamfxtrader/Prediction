@@ -6,6 +6,9 @@ import {
 } from '../src/session/levelStrength.js';
 import { MarketDataManager } from '../src/data/marketData.js';
 import { CandleSession } from '../src/session/candleSession.js';
+import { LevelSession } from '../src/session/levelSession.js';
+import { LEVEL_SOURCES } from '../src/config.js';
+import { fixedFeed, plainZones } from './helpers/fixedMarket.js';
 
 const H = 3_600_000, M = 60_000, FIVE = 300_000;
 const T = Date.UTC(2026, 0, 6, 8); // Tuesday 08:00 UTC
@@ -201,14 +204,16 @@ test('the list: by price, within reach, nearest marked among the shown; each tim
 
 test('engines: the levels of every timeframe meet in one list, and none goes into the candle\'s own levels', () => {
   const ex = { klines: async () => [], klineRange: async () => [], aggTrades: async () => [], serverTime: async () => Date.now() };
-  const feed = new MarketDataManager({ timeframes: ['H1', 'M15'], onChange: () => {}, exchange: ex, futures: { prune() {}, checkAlive() {}, wake() {} } });
+  const feed = new MarketDataManager({ onChange: () => {}, exchange: ex, futures: { prune() {}, checkAlive() {}, wake() {} } });
   const ctx = { atr: 400, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 10, priorDayDelta: 50 };
-  const h1 = feed.engines.H1, m15 = feed.engines.M15;
-  // H1 and M15 opened together at 08:00: one open, H1's
-  h1.session = new CandleSession(T, 100_000, { ...ctx, prevHigh: 100_400, prevLow: 99_600,
-    levels: [{ price: 99_805, label: 'Swing Low H1', kind: 'swing' }] }, () => null, 'H1');
+  const h1 = feed.engines.H1, m15 = feed.engines.M15, m5 = feed.engines.M5;
+  assert.ok(h1.tf.levelsOnly);
+  // H1, M15 and M5 opened together at 08:00: one open, H1's
+  h1.session = new LevelSession(T, 100_000, { atr: 400, prevHigh: 100_400, prevLow: 99_600,
+    levels: [{ price: 99_805, label: 'Swing Low H1', kind: 'swing' }] }, LEVEL_SOURCES.H1);
   m15.session = new CandleSession(T, 100_000, { ...ctx, prevHigh: 100_120, prevLow: 99_800, levels: [] }, () => null, 'M15');
-  h1.synced = m15.synced = true;
+  m5.session = new CandleSession(T, 100_000, { ...ctx, atr: 150, prevHigh: 100_045, prevLow: 99_960, levels: [] }, () => null, 'M5');
+  h1.synced = m15.synced = m5.synced = true;
   const before = m15.session.levels.map((l) => l.label);
   feed.day.days = [{ t: Date.UTC(2026, 0, 1), o: 97_000, h: 98_000, l: 96_000, c: 97_500, v: 1 }, { t: Date.UTC(2026, 0, 5), o: 98_000, h: 101_000, l: 97_000, c: 100_000, v: 1 },
     { t: Date.UTC(2026, 0, 6), o: 99_000, h: 100_500, l: 98_500, c: 100_000, v: 1 }];
@@ -216,12 +221,16 @@ test('engines: the levels of every timeframe meet in one list, and none goes int
   feed.day.fetchedAt = NOW;
   feed.now = () => NOW;
   const labels = feed.levelMembers(NOW).map((l) => l.label);
-  for (const want of ['H1 Open', 'M15 Open', 'Prev H1 High', 'Prev M15 Low', 'Swing Low H1', 'Daily Open', 'Weekly Open', 'Monthly Open']) assert.ok(labels.includes(want), want);
+  for (const want of ['H1 Open', 'M15 Open', 'M5 Open', 'Prev H1 High', 'Prev M15 Low', 'Prev M5 High', 'Swing Low H1', 'Daily Open', 'Weekly Open', 'Monthly Open']) assert.ok(labels.includes(want), want);
+  // a list holds its own timeframe and the larger ones only: M15 never sees an M5 level
+  const m15Members = feed.levelMembers(NOW, m15.tf.ms).map((l) => l.label);
+  assert.ok(m15Members.includes('M15 Open') && !m15Members.some((l) => /\bM5\b|\bM1\b/.test(l)));
   const list = m15.levels({ current: 100_000 });
   assert.ok(list.length > 0);
   for (const z of list) {
     assert.ok(z.score >= 0 && z.score <= 100 && z.strength);
     assert.ok(Math.abs(z.dist) <= 4 * 400);
+    assert.ok(!z.tfs.includes('M5') && !z.tfs.includes('M1'));
   }
   // Prev M15 Low (99,800) and the H1 swing low (99,805) are one zone: M15 + H1 confluence
   const low = list.find((z) => z.label.includes('Prev M15 Low'));
@@ -229,14 +238,80 @@ test('engines: the levels of every timeframe meet in one list, and none goes int
   assert.deepEqual(low.tfs, ['M15', 'H1']);
   assert.ok(low.mtf);
   assert.ok(low.reactions.heldN >= 1, 'price turned up from it');
-  // the open: H1's only (the M15 candle opened at the same moment)
+  // the open: H1's only (the M15 and M5 candles opened at the same moment)
   const open = list.find((z) => z.label.includes('H1 Open'));
   assert.ok(!open.label.includes('M15 Open'));
-  // the H1 list does not show the M15-only Prev M15 High unless it is strong
-  const h1List = h1.levels({ current: 100_000 });
-  const m15High = h1List.find((z) => z.members.every((m) => m.tf === 'M15'));
-  assert.ok(!m15High || m15High.score >= 50);
+  // M5: its own levels and every larger one, by the same rules, within its own reach
+  const m5List = m5.levels({ current: 100_000 });
+  assert.ok(m5List.some((z) => z.members.some((m) => m.label === 'Prev M5 High')));
+  assert.ok(m5List.some((z) => z.tfs.includes('H1')) && m5List.some((z) => z.tfs.includes('M15')));
+  assert.ok(!m5List.some((z) => z.tfs.includes('M1')));
+  for (const z of m5List) assert.ok(Math.abs(z.dist) <= 4 * 150 && shownFor(z, 'M5'));
   // the candle's own levels (the meter's) did not change
   assert.deepEqual(m15.session.levels.map((l) => l.label), before);
   assert.ok(!m15.session.levels.some((l) => /Round|Weekly|Monthly/.test(l.label)));
+});
+
+test('M5 and M1 levels follow the M15 rules, one importance step (0.15) down each', () => {
+  const prev = (tf) => importanceOf({ label: `Prev ${tf} High`, tf, role: 'prev' });
+  // H8 30 → H4 25.5 → H1 21 → M15 16.5 → M5 12 → M1 7.5: the same 0.15 step of H8's importance
+  const ladder = ['H8', 'H4', 'H1', 'M15', 'M5', 'M1'].map(prev);
+  ladder.forEach((x, i) => assert.ok(Math.abs(x - 30 * (1 - 0.15 * i)) < 1e-9, String(x)));
+  assert.ok(importanceOf({ label: 'M5 VWAP', tf: 'M5', role: 'vwap' }) > importanceOf({ label: 'M1 VWAP', tf: 'M1', role: 'vwap' }));
+  // the list rule: a zone with only smaller timeframes is hidden unless it scores 50 or more
+  const only = (tf, score) => ({ score, members: [{ label: `${tf} VWAP`, tf, role: 'vwap' }] });
+  assert.ok(!shownFor(only('M1', 49), 'M5') && shownFor(only('M1', 50), 'M5'));
+  assert.ok(!shownFor(only('M5', 40), 'M15') && shownFor(only('M5', 40), 'M5') && shownFor(only('M5', 40), 'M1'));
+  assert.ok(shownFor(only('H8', 5), 'M1'));
+  // confluence shows the timeframes from the smallest up
+  const zones = buildZones([
+    { price: 100_000, label: 'H1 VWAP', tf: 'H1', role: 'vwap' },
+    { price: 100_003, label: 'M1 VWAP', tf: 'M1', role: 'vwap' },
+    { price: 100_002, label: 'M5 POC', tf: 'M5', role: 'poc' },
+  ], 10);
+  assert.deepEqual(zones[0].tfs, ['M1', 'M5', 'H1']);
+});
+
+test('M15 Levels unchanged: the same list as the code before M5 and M1, with or without them', { timeout: 120_000 }, async () => {
+  const { readFile } = await import('node:fs/promises');
+  const want = JSON.parse(await readFile(new URL('./fixtures/m15-levels.json', import.meta.url), 'utf8'));
+  const listOf = async (options) => {
+    const feed = await fixedFeed(MarketDataManager, options);
+    try {
+      const m15 = feed.engines.M15;
+      return { current: m15.session.current, zones: plainZones(m15.levels({ current: m15.session.current })), feed };
+    } finally { feed.stop(); }
+  };
+  const all = await listOf({});
+  assert.deepEqual(Object.keys(all.feed.engines), ['H8', 'H4', 'H1', 'M15', 'M5', 'M1']);
+  assert.equal(all.current, want.current);
+  assert.ok(want.zones.length >= 10);
+  assert.deepEqual(all.zones, want.zones);
+  // M5 and M1 running or not: M15's list is the same
+  const alone = await listOf({ timeframes: ['M15'] });
+  assert.deepEqual(Object.keys(alone.feed.engines), ['H8', 'H4', 'H1', 'M15']);
+  assert.deepEqual(alone.zones, want.zones);
+  // M5 and M1 have lists of their own, built the same way
+  for (const id of ['M5', 'M1']) {
+    const e = all.feed.engines[id];
+    const list = e.levels({ current: e.session.current });
+    assert.ok(list.length > 0, id);
+    for (const z of list) assert.ok(z.score >= 0 && z.score <= 100 && z.strength && shownFor(z, id), id);
+  }
+});
+
+test('M15 meter unchanged: the same score, rows and context as the code before M5 and M1', { timeout: 120_000 }, async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { masterBias } = await import('../src/engine/masterBias.js');
+  const want = JSON.parse(await readFile(new URL('./fixtures/m15-meter.json', import.meta.url), 'utf8'));
+  const feed = await fixedFeed(MarketDataManager);
+  try {
+    const m15 = feed.engines.M15;
+    const m = masterBias(m15.session.snapshot(), null, 'M15');
+    const c = m15.session.context;
+    const got = JSON.parse(JSON.stringify({ net: m.net, side: m.side, pointer: m.pointer, agree: m.agree, fast: m.fast, rows: m.rows,
+      context: { atr: c.atr, prevHigh: c.prevHigh, levels: c.levels } }));
+    const { note, ...rest } = want;
+    assert.deepEqual(got, rest);
+  } finally { feed.stop(); }
 });

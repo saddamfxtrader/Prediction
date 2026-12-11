@@ -6,6 +6,7 @@ import { SECTIONS } from './cards.js';
 import { signed, usd, NA, velocityText, velocityTone, VELOCITY_FLAT, upDownPct } from './format.js';
 import { flagOf, closeMargin, CLOSE_MARGIN, dollars, riskText, srOf, srPosition } from './pipModel.js';
 import { POSITION_SECTIONS, GROUPS } from '../engine/consensus.js';
+import { pathPoints, mitreOutline, rotateAbout, lowestIn } from './triangles.js';
 
 export { velocityText, VELOCITY_FLAT };
 
@@ -80,24 +81,66 @@ function gaugeSvg(T) {
   return `<svg viewBox="0 16 200 102" aria-hidden="true">${zones}${ticks}${level}${ghost}<path class="mm-needle" d="M100 30L95.5 100h9z"/>${hub}${score}${SR_SVG}</svg>`;
 }
 
-/** The small white triangle on the rim (at score 0), pointing in: the fast sections. */
+/**
+ * The small white triangle on the rim (at score 0), pointing in: the fast sections. Its base
+ * 3 outside the band (outer edge y 16), its tip across the band, 3 past its inner edge (y 28).
+ */
 export const GHOST = 'M100 31L94 13h12z';
 /**
- * The coloured level triangle (at score 0): inside the arc, pointing out at it, across the
- * ticks, its tip just short of the white triangle's tip, so the two never cover each other;
- * when they point at the same place they meet tip to tip. A dark halo (a 2.4 stroke painted
- * under the fill, round joins) hides the ticks it lies on, also their ends beyond its tip.
+ * The cyan level triangle (at score 0): the white one mirrored across the band's middle line
+ * (y 22, radius 78): its base 3 inside the band's inner edge, its tip across the band, 3 past
+ * its outer edge. Same shape and size (18 long, 12 wide) and the same dark outline drawn on
+ * top at the same width (styles.css), so the two look alike on either side of the arc and
+ * differ only in colour. It stays on the arc at every angle; the white one is drawn over it
+ * where they meet (both stay recognisable), and it lies outside the ticks (radius 67 and in).
  */
-export const LEVEL_TRI = 'M100 33.5L95.5 45.5h9z';
+export const LEVEL_TRI = 'M100 13L94 31h12z';
+/** Half the outline width of both triangles (stroke-width 1.2 in styles.css). */
+export const TRI_HALF_STROKE = 0.6;
 
 /*
  * Nearest resistance (R, under the red end) and support (S, under the green end): a label
- * outside and a score badge inside. Top at y 105, closer to the arc ends than before (107),
- * and a little toward the middle, so that at every angle neither triangle (the white one's
- * mitred corners at ±100 reach y 106.5 at x 12–16), no tick and no text reaches it; the bias
- * text sits between them (tests/masterMeter.test.js checks it at every angle).
+ * outside and a score badge inside. Top at y 105, just under the arc ends, a little toward the
+ * middle, clear of every tick and text. A triangle near an end (the cyan one at about ±90 and
+ * beyond) reaches into a badge's corner: then the badge and its label step down exactly as far
+ * as the triangle reaches, plus SR_CLEAR, and no further (badgeShifts); the bias text sits
+ * between them (tests/masterMeter.test.js checks it at every angle).
  */
 export const SR_BADGE = { w: 20, h: 10, y: 105, x: 21.5 };
+/** Least gap between a badge (or its label) and a triangle above it. */
+export const SR_CLEAR = 0.5;
+/** What a badge group holds: its label (about 5 × 5) and its score box: x range and top. */
+export const SR_PARTS = {
+  resistance: [{ x0: SR_BADGE.x - 7, x1: SR_BADGE.x - 2, top: SR_BADGE.y + SR_BADGE.h / 2 - 2.5 }, { x0: SR_BADGE.x, x1: SR_BADGE.x + SR_BADGE.w, top: SR_BADGE.y }],
+  support: [{ x0: 200 - SR_BADGE.x - SR_BADGE.w, x1: 200 - SR_BADGE.x, top: SR_BADGE.y }, { x0: 200 - SR_BADGE.x + 2, x1: 200 - SR_BADGE.x + 7, top: SR_BADGE.y + SR_BADGE.h / 2 - 2.5 }],
+};
+const WHITE_PTS = pathPoints(GHOST), LEVEL_PTS = pathPoints(LEVEL_TRI);
+
+/** The triangle as drawn (outline included) at `deg` degrees: 'white' or 'level'. */
+export function triangleAt(kind, deg) {
+  return mitreOutline(rotateAbout(kind === 'white' ? WHITE_PTS : LEVEL_PTS, deg, 100, 100), TRI_HALF_STROKE);
+}
+
+/**
+ * How far each badge group steps down (SVG units, 0 = its place) so that none of the shapes
+ * (triangles as drawn: triangleAt) is on it: exactly as far as the lowest of them reaches
+ * into the group's width, plus SR_CLEAR. { resistance, support }.
+ */
+export function badgeShifts(shapes) {
+  const out = {};
+  for (const [side, parts] of Object.entries(SR_PARTS)) {
+    let dy = 0;
+    for (const { x0, x1, top } of parts) dy = Math.max(dy, lowestIn(shapes.map((pts) => ({ pts })), x0, x1) + SR_CLEAR - top);
+    out[side] = dy;
+  }
+  return out;
+}
+
+/** Angles (degrees) from a to b in steps of at most `step`, both ends included. */
+const sweep = (a, b, step = 1) => {
+  const n = Math.max(1, Math.ceil(Math.abs(b - a) / step));
+  return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+};
 const srGroup = (side, label, badgeX, labelX) => `<g class="mm-sr" data-side="${side}" data-key="none"><title></title>`
   + `<text class="mm-sr-k" x="${labelX}" y="${SR_BADGE.y + SR_BADGE.h / 2}">${label}</text>`
   + `<rect x="${badgeX}" y="${SR_BADGE.y}" width="${SR_BADGE.w}" height="${SR_BADGE.h}" rx="2.5"/>`
@@ -132,6 +175,7 @@ export class MasterMeter {
     this.model = masterBias(null, null, this.tf.id); // last model shown (the phone's floating window reads it)
     this.sr = srOf(null); // nearest resistance / support scores shown under the arc's ends
     this.level = null;    // the level triangle: srPosition() of those two levels at the price
+    this.angles = [];     // the triangles' angles of the last paints ({ white, level }), for the badges
     this.#paint(this.model); // N/A until the first snapshot
   }
 
@@ -305,6 +349,9 @@ export class MasterMeter {
   /**
    * The nearest resistance / support badges under the arc's ends (category colour, score,
    * tooltip) and the level triangle between them (angle, tooltip; hidden without both levels).
+   * The badges step down where a triangle reaches into their corner (badgeShifts): over the
+   * whole turn the triangles may still be making (they glide for 0.5 s: from the angles of
+   * the last two paints to the new one), and exactly that far once they rest.
    */
   #levels(r) {
     for (const side of ['support', 'resistance']) {
@@ -317,8 +364,24 @@ export class MasterMeter {
     }
     const p = this.level;
     data(r.gauge, 'level', p ? 'on' : 'na');
-    r.level.tri.style.setProperty('--angle', `${angleOf(Boolean(p), p?.net).toFixed(1)}deg`);
+    const levelDeg = Number(angleOf(Boolean(p), p?.net).toFixed(1));
+    r.level.tri.style.setProperty('--angle', `${levelDeg}deg`);
     set(r.level.tip, p ? levelText(p) : 'Level triangle: needs a support and a resistance in the Levels list');
+    // the badges keep clear of both triangles, wherever they are or are still gliding
+    const m = this.model;
+    const now = { white: m?.pointer ? Number(angleOf(true, m.pointer.net).toFixed(1)) : null, level: p ? levelDeg : null };
+    const shapes = [];
+    for (const kind of ['white', 'level']) {
+      const seen = [...this.angles.map((x) => x[kind]), now[kind]].filter((x) => x != null);
+      if (now[kind] == null || !seen.length) continue;
+      for (const deg of sweep(Math.min(...seen), Math.max(...seen))) shapes.push(triangleAt(kind, deg));
+    }
+    this.angles = [this.angles[this.angles.length - 1], now].filter(Boolean);
+    const shift = badgeShifts(shapes);
+    for (const side of ['support', 'resistance']) {
+      const tr = `translate(0 ${shift[side].toFixed(2)})`;
+      if (r.sr[side].g.getAttribute('transform') !== tr) r.sr[side].g.setAttribute('transform', tr);
+    }
   }
 
   /** Needle, small triangle and their data attributes. */

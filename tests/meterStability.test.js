@@ -15,9 +15,9 @@ import { CandleSession } from '../src/session/candleSession.js';
  *  - fast factors have a soft dead-zone around zero
  *  - the score's change over the last short window (speed arrow)
  */
-const ctx = { atr1h: 400, sigma1s: 0.00006, sigma5m: 0.001, avgRange5m: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
+const ctx = { atr: 400, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
 const factor = (id) => Object.values(BIAS_FACTORS).flat().find((f) => f.id === id);
-const H1 = TIMEFRAMES.H1;
+const M15 = TIMEFRAMES.M15; // sessions built without a timeframe are M15
 const scales = amountScales({ open: 100_000, sigma1s: 0.00006, medianMinuteVol: 10, short: 30, candleSec: 3600 });
 
 test('scales: one short window of evidence per unit', () => {
@@ -90,9 +90,9 @@ test('Liquidity weight ramps with the book coverage instead of switching on at t
   assert.equal(sectionConfidence('vwap', {}), 1);
 });
 
-// a rising candle with a book from the start, and the same candle with the book from minute 10
+// a rising M15 candle with a book from the start, and the same candle with the book from minute 4
 const book = (mid, k) => ({ bestBid: mid - 0.5, bestAsk: mid + 0.5, bestBidQty: 3 * k, bestAskQty: 3, bid5: 10 * k, ask5: 10, bid20: 40 * k, ask20: 40, bidWall: null, askWall: null, bidSpan: 19, askSpan: 19 });
-function candle(bookFrom, n = 1500) {
+function candle(bookFrom, n = 900) {
   const s = new CandleSession(0, 100_000, ctx);
   let o = 100_000;
   const trail = [];
@@ -107,18 +107,18 @@ function candle(bookFrom, n = 1500) {
 }
 
 test('all ten sections in the meter; no jump when the book gate opens', () => {
-  const snaps = candle(600);
-  // the gate (50% of elapsed seconds) opens at second 1200
+  const snaps = candle(240);
+  // the gate (50% of elapsed seconds) opens at second 480
   const gate = snaps.findIndex((x) => x.liquidity.coverage >= MIN_BOOK_COVERAGE);
-  assert.ok(gate > 1100 && gate < 1300, String(gate));
+  assert.ok(gate > 430 && gate < 530, String(gate));
   const step = Math.abs(snaps[gate].consensus.net - snaps[gate - 1].consensus.net);
   assert.ok(step < 0.5, `step at the gate ${step}`);
   const liq = (k) => snaps[k].consensus.rows.find((r) => r.id === 'liquidity');
-  assert.ok(liq(gate - 100).confidence > 0.8 && liq(gate - 100).confidence < 1);
+  assert.ok(liq(gate - 40).confidence > 0.8 && liq(gate - 40).confidence < 1);
   assert.equal(liq(gate + 10).confidence, 1);
-  assert.equal(masterBias(snaps[gate - 100]).sectionsTotal, 10);
+  assert.equal(masterBias(snaps[gate - 40]).sectionsTotal, 10);
   // points always add up to the score
-  for (const k of [300, gate - 1, gate, 1499]) {
+  for (const k of [200, gate - 1, gate, 899]) {
     const c = snaps[k].consensus;
     const sum = c.rows.reduce((a, r) => a + (r.points ?? 0), 0);
     assert.ok(Math.abs(sum - c.net) < 1e-9);
@@ -135,12 +135,12 @@ test('score velocity: change over the last short window, from one point per seco
 
   const snaps = candle(0, 400);
   const v = snaps[399].consensus.velocity;
-  assert.equal(v.windowSec, H1.windows.short);
-  assert.ok(Math.abs(v.delta - (snaps[399].consensus.net - snaps[399 - H1.windows.short].consensus.net)) < 1e-9);
+  assert.equal(v.windowSec, M15.windows.short);
+  assert.ok(Math.abs(v.delta - (snaps[399].consensus.net - snaps[399 - M15.windows.short].consensus.net)) < 1e-9);
   // calling snapshot() twice in one second changes nothing
   assert.equal(snaps.length, 400);
   const m = masterBias(snaps[399]);
-  assert.deepEqual(m.velocity, { delta: v.delta, windowSec: 30 });
+  assert.deepEqual(m.velocity, { delta: v.delta, windowSec: 15 });
   assert.equal(masterBias(null).velocity, null);
 });
 

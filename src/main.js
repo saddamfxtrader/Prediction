@@ -1,16 +1,20 @@
-import { TIMEFRAMES, TIMEFRAME_ORDER, DEFAULT_TIMEFRAME } from './config.js';
+import { TIMEFRAMES, TIMEFRAME_ORDER } from './config.js';
+import { savedTab, TAB_KEY } from './core/savedTab.js';
 import { MarketDataManager } from './data/marketData.js';
 import { Dashboard } from './ui/dashboard.js';
 import { FloatingWindow } from './ui/floatingWindow.js';
 import { RenderLoop } from './ui/renderLoop.js';
 import { diag } from './core/diag.js';
 import { DebugPanel } from './ui/debugPanel.js';
+import { Chime } from './ui/chime.js';
+import { RecordStore } from './records/recordStore.js';
+import { SignalFeed } from './signal/signalFeed.js';
+import { SignalPanel } from './ui/signalPanel.js';
 
 /*
- * One window, four dashboards (H8, H4, H1, M15) on one shared market feed.
+ * One window, three dashboards (M15, M5, M1) on one shared market feed.
  * The tabs choose the dashboard shown, and its price line under the tabs.
  */
-const TAB_KEY = 'btc-candle-tab-v1';
 const win = document.getElementById('app-window');
 const tabs = win.querySelector('[data-ref="tabs"]');
 const minis = win.querySelector('[data-ref="minis"]');
@@ -18,26 +22,25 @@ const chrome = win.querySelector('.title-row');
 const grip = win.querySelector('.grip');
 const clone = (id) => document.getElementById(id).content.firstElementChild.cloneNode(true);
 
-// Finished candles are no longer kept (Candle History was removed): delete what older
-// versions saved in this browser.
-for (const key of ['btc-h8-history-v1', 'btc-h4-history-v1', 'btc-h1-history-v1', 'btc-m15-history-v1']) {
-  try { localStorage.removeItem(key); } catch { /* storage unavailable */ }
-}
-
 // Draw about twice a second: on live messages when the last drawing is 500 ms old, and
 // within 400 ms of any other change (the timer is the backup). The floating window follows.
 let floating = null;
+let signal = null, panel = null;
 const dashboards = {};
 const loop = new RenderLoop(() => {
   if (!Object.keys(dashboards).length) return;
   for (const d of Object.values(dashboards)) d.render();
+  signal?.tick();
+  panel?.render();
   floating?.refreshPip();
 });
 
-const market = new MarketDataManager({ onChange: () => loop.change(), onData: () => loop.data() });
+const market = new MarketDataManager({
+  onChange: () => loop.change(), onData: () => loop.data(), onTrade: (trade, id) => signal?.trade(trade, id),
+});
 
-let active = localStorage.getItem(TAB_KEY);
-if (!TIMEFRAMES[active]) active = DEFAULT_TIMEFRAME;
+// the saved tab; a removed timeframe (H8, H4, H1) or an unknown one opens M15
+let active = savedTab();
 
 for (const id of TIMEFRAME_ORDER) {
   const tf = TIMEFRAMES[id];
@@ -78,8 +81,52 @@ tabs.addEventListener('click', (e) => {
 });
 
 show(active);
-// The phone's floating window reads all four dashboards, H8 → M15.
-floating = new FloatingWindow(win, { pipSource: () => TIMEFRAME_ORDER.map((id) => dashboards[id].pipInfo()) });
+
+/*
+ * The M5 signal (src/signal/signalFeed.js): it reads the M5 dashboard's meter, levels and
+ * snapshot, and the M15 and M1 meters, as they were just drawn. One sound for the whole app
+ * (the dashboard's sound button and Pop out unlock the same one).
+ */
+const chime = new Chime();
+const store = new RecordStore();
+store.persist();
+function look() {
+  const e5 = market.engines.M5, d5 = dashboards.M5, d15 = dashboards.M15, d1 = dashboards.M1;
+  const st = e5.status;
+  const state = st.connection !== 'live' ? 'offline' : !st.synced ? 'syncing' : e5.isStale() ? 'stale' : 'live';
+  const ses = e5.session, s = d5.snap;
+  if (!ses || !s) return { state, openTime: null };
+  const ctx = ses.context ?? {};
+  const seen = Math.floor((ses.lastBarT - ses.openTime) / 1000) + 1;
+  return {
+    state, live: state === 'live' && Boolean(d5.feed?.live),
+    openTime: s.openTime, open: s.open, price: s.current, snap: s,
+    sigma: ctx.sigmaMinute ?? null, atr: ctx.atr ?? null, prevHigh: ctx.prevHigh ?? null, prevLow: ctx.prevLow ?? null,
+    m5: d5.master.model, m15: d15.master.model, m1: d1.master.model,
+    m15Open: d15.snap?.open ?? null, m15OpenTime: d15.snap?.openTime ?? null,
+    sr: d5.nearest ?? null, level: d5.levelPos?.net ?? null,
+    missingSeconds: Math.max(0, seen - ses.bars),
+  };
+}
+// where the app is seen: the floating window (phone video or computer pop-out), the page, or both
+function ranIn() {
+  const pip = Boolean(floating?.videoPip?.active || floating?.pip);
+  const page = document.visibilityState === 'visible' && !floating?.pip;
+  return pip && page ? 'both' : pip ? 'pip' : 'dashboard';
+}
+signal = new SignalFeed({
+  look, store, chime, rest: market.rest, now: () => market.now(), ranIn,
+  onChange: (records) => { panel?.render(records); loop.change(); },
+});
+panel = new SignalPanel(win, { feed: signal, store, chime });
+signal.start();
+
+// The phone's floating window reads the three dashboards, M15 → M1, and the M5 signal.
+floating = new FloatingWindow(win, {
+  pipSource: () => TIMEFRAME_ORDER.map((id) => dashboards[id].pipInfo()),
+  signalSource: () => signal.shown(),
+  chime,
+});
 market.start();
 // ?debug in the address: the diagnostics panel (src/core/diag.js), with a JSON export
 if (new URLSearchParams(location.search).has('debug')) new DebugPanel(document.body, { market }).start();

@@ -20,8 +20,7 @@ import { candleLevels } from './levels.js';
 
 /**
  * One candle of one timeframe = one session. Nothing is carried over to the next one.
- * tf: a TIMEFRAMES entry or id (default H1). The context may use the generic names
- * (atr, sigmaBlock, avgRange) or the old H1 names (atr1h, sigma5m, avgRange5m).
+ * tf: a TIMEFRAMES entry or id (default M15). Context: atr, sigmaBlock, avgRange, … (buildContext).
  */
 export class CandleSession {
   constructor(openTime, open, context, getSamples = () => null, tfIn = null) {

@@ -6,7 +6,7 @@
  *
  * One database for all timeframes:
  *  - books: the BTCUSDT depth stream is one stream, so a book second is the same for
- *    H8, H4, H1 and M15; it is stored once (keyed by time) and every timeframe reads it.
+ *    every timeframe; it is stored once (keyed by time) and every timeframe reads it.
  *  - seconds: the 1-second bars, likewise one trade stream for all (see secondStore.js).
  *  - kv: calibration bars, one key per timeframe (TIMEFRAMES[id].calibration.cacheKey).
  * The name is kept from the H1-only version so an existing cache survives the update.
@@ -31,6 +31,7 @@ export class MemoryBackend {
   async deleteSecondsBefore(t) { for (const k of this.seconds.keys()) if (k < t) this.seconds.delete(k); }
   async getKV(key) { return this.kv.get(key) ?? null; }
   async setKV(key, value) { this.kv.set(key, value); }
+  async deleteKV(key) { this.kv.delete(key); }
 }
 
 const done = (req) => new Promise((resolve, reject) => {
@@ -85,6 +86,12 @@ class IdbBackend {
   async setKV(key, value) {
     const tx = this.db.transaction(KV, 'readwrite');
     tx.objectStore(KV).put(value, key);
+    await finished(tx);
+  }
+
+  async deleteKV(key) {
+    const tx = this.db.transaction(KV, 'readwrite');
+    tx.objectStore(KV).delete(key);
     await finished(tx);
   }
 }
