@@ -248,7 +248,7 @@ export class SignalPanel {
       stat('Signals', String(s.signals + s.pending)),
       stat('For · against · tie', `${s.for} · ${s.against} · ${s.tie}`),
       stat('Win rate (95%)', win == null ? '—' : `${fmt(win)}% (${fmt(s.winRateLowPct)}–${fmt(s.winRateHighPct)})`, win == null ? 'na' : win >= 50 ? 'bull' : 'bear'),
-      stat('Fair price · edge', s.fairPct == null ? '—' : `${fmt(s.fairPct)}% · ${s.edgePct >= 0 ? '+' : ''}${fmt(s.edgePct)} pt`),
+      stat('Fair chance · edge', s.fairPct == null ? '—' : `${fmt(s.fairPct)}% · ${s.edgePct >= 0 ? '+' : ''}${fmt(s.edgePct)} pt`),
       stat('Uptime (Live)', `${fmt(s.uptimeHours, 2)} h`),
       // per hour only after an hour of Live uptime: earlier one signal reads as dozens an hour
       stat('Signals / hour', s.signalsPerHour == null || s.uptimeHours < MIN_RATE_HOURS ? `— (after ${MIN_RATE_HOURS} h)` : fmt(s.signalsPerHour, 2)),
