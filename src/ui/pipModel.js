@@ -4,13 +4,13 @@ import { signed, usd, num, NA, velocityText, VELOCITY_FLAT, upDownPct } from './
 
 /*
  * Data for the mobile floating window (video Picture-in-Picture). No DOM. The functions are
- * pure; the classes at the end (FlagHold, AlignAge) keep a few seconds of display memory for
- * the window only (how long a flag or an alignment has stood). The dashboards hand in what
- * they already computed (Dashboard.pipInfo()), the M5 signal what it shows (SignalFeed.shown()),
- * this file turns them into short texts and numbers, and src/ui/pipDraw.js paints them.
+ * pure; the class at the end (FlagHold) keeps a few seconds of display memory for the window
+ * only (how long a flag has stood). The dashboards hand in what they already computed
+ * (Dashboard.pipInfo()), the M5 signal what it shows (SignalFeed.shown()), this file turns
+ * them into short texts and numbers, and src/ui/pipDraw.js paints them.
  *
- * The window holds the three timeframes M15, M5, M1 and one cell of three small live candle
- * charts (chartOf), under the M5 signal (signalOf).
+ * The window holds the M5 signal in the header (signalOf), the three timeframes M15, M5, M1
+ * and one cell of three small live candle charts (chartOf).
  *
  * Per timeframe it keeps what the Master Meter says and what qualifies it, so the window
  * can be read without opening a dashboard: bias, score, gauge, how much of the weight agrees,
@@ -46,15 +46,11 @@ export const LATE = 0.9;
 
 const two = (x) => String(x).padStart(2, '0');
 
-/**
- * How long all three timeframes have agreed, for the banner: "0:45", "12:40", "1h05m".
- * "≥" in front when the start was not seen (AlignAge.exact).
- */
-export function ageText(sec, exact = true) {
+/** A time in seconds, for the M5 signal ("0:12 ago"): "0:45", "12:40", "1h05m". */
+export function ageText(sec) {
   if (!finite(sec)) return '';
   const s = Math.max(0, Math.floor(sec));
-  const t = s >= 3600 ? `${Math.floor(s / 3600)}h${two(Math.floor((s % 3600) / 60))}m` : `${Math.floor(s / 60)}:${two(s % 60)}`;
-  return `${exact ? '' : '≥'}${t}`;
+  return s >= 3600 ? `${Math.floor(s / 3600)}h${two(Math.floor((s % 3600) / 60))}m` : `${Math.floor(s / 60)}:${two(s % 60)}`;
 }
 
 /** "+$123" / "-$45" / "$0": the dollar change from the open, whole dollars. */
@@ -247,38 +243,6 @@ export function frameOf(info) {
   };
 }
 
-/** 'Bullish' or 'Bearish' when every timeframe shows that side, else null. */
-export function alignmentOf(sides) {
-  if (!sides.length) return null;
-  if (sides.every((x) => x === 'Bullish')) return 'Bullish';
-  if (sides.every((x) => x === 'Bearish')) return 'Bearish';
-  return null;
-}
-
-/**
- * The banner at the top: "▲ ALL 3 BULLISH", "▼ ALL 3 BEARISH" or "MIXED ▲2 ▼1 =0"
- * (▲ Bullish, ▼ Bearish, = Balanced, ? no reading yet). `short` is for a narrow window.
- * age: AlignAge.update() of the same sides; with it the alignment says how long it has
- * stood, "▲ ALL 3 BULLISH · 2:15" (short "▲ ALL 3 · 2:15"; tiny "▲ 2:15" for a tall narrow
- * window, where only an alignment fills the banner with its colour), so a fresh one and an
- * old one look different. Shown only: no sound (the sound belongs to the M5 signal).
- */
-export function alignBanner(frames, age = null) {
-  const sides = frames.map((f) => f.side);
-  const count = (x) => sides.filter((s) => s === x).length;
-  const counts = { bull: count('Bullish'), bear: count('Bearish'), balanced: count('Balanced'), na: count(null) };
-  const side = alignmentOf(sides);
-  const n = frames.length;
-  const since = side && age?.side === side ? ageText(age.sec, age.exact) : '';
-  const tail = since ? ` · ${since}` : '';
-  const tiny = (arrow) => (since ? `${arrow} ${since}` : `${arrow} ALL ${n}`);
-  if (side === 'Bullish') return { side, counts, since, tone: 'bull', text: `▲ ALL ${n} BULLISH${tail}`, short: `▲ ALL ${n}${tail}`, tiny: tiny('▲') };
-  if (side === 'Bearish') return { side, counts, since, tone: 'bear', text: `▼ ALL ${n} BEARISH${tail}`, short: `▼ ALL ${n}${tail}`, tiny: tiny('▼') };
-  if (counts.na === n) return { side, counts, tone: 'na', text: 'WAITING FOR DATA', short: 'WAIT' };
-  const short = `▲${counts.bull} ▼${counts.bear} =${counts.balanced}${counts.na ? ` ?${counts.na}` : ''}`;
-  return { side, counts, tone: 'mixed', text: `MIXED ${short}`, short };
-}
-
 const STATE_RANK = { Offline: 4, Connecting: 3, Stale: 2, Syncing: 1, Live: 0 };
 
 /** Most candles a chart keeps (it draws as many of the newest as fit clearly: pipDraw). */
@@ -300,18 +264,27 @@ export function chartOf(info) {
 }
 
 /**
- * The M5 signal as the floating window shows it, from SignalFeed.shown(): the direction, the
- * M5 candle it is for ("14:35"), the seconds since it sounded and, after that candle closed,
- * its result. No recent signal: "waiting".
+ * The M5 signal as the floating window shows it in its header, from SignalFeed.shown(): the
+ * direction, the M5 candle it is for ("14:35"), the seconds since it sounded and, after that
+ * candle closed, its result. No recent signal: "waiting".
+ * One text for a header too narrow for both parts (a portrait window): `short`, the direction
+ * and candle while there is no result ("▲ UP 14:35"), then the direction and ✓ / ✗
+ * ("▲ UP ✓"); `tiny` for the narrowest, the direction alone ("▲ UP"), then the arrow and
+ * ✓ / ✗ ("▲ ✓"). The fill and outline still say whether its candle runs.
  */
 export function signalOf(shown) {
-  if (!shown) return { tone: 'na', text: 'M5 SIGNAL', sub: 'waiting', running: false, ageSec: null };
+  if (!shown) return { tone: 'na', text: 'M5 SIGNAL', sub: 'waiting', short: 'M5 SIGNAL', tiny: 'M5', running: false, ageSec: null };
   const up = shown.direction === 'Up';
   const result = shown.outcome === 'for' ? '✓ FOR' : shown.outcome === 'against' ? '✗ AGAINST' : shown.outcome === 'tie' ? (shown.won ? '= TIE ✓' : '= TIE ✗') : '';
+  const side = up ? '▲ UP' : '▼ DOWN';
+  const text = `${side} ${shown.candle}`;
+  const mark = result.includes('✓') ? '✓' : '✗';
   return {
     tone: up ? 'bull' : 'bear',
-    text: `${up ? '▲ UP' : '▼ DOWN'} ${shown.candle}`,
+    text,
     sub: result || `${ageText(shown.ageSec)} ago`,
+    short: result ? `${side} ${mark}` : text,
+    tiny: result ? `${up ? '▲' : '▼'} ${mark}` : side,
     running: Boolean(shown.running),
     ageSec: shown.ageSec,
     result,
@@ -320,8 +293,9 @@ export function signalOf(shown) {
 
 /**
  * Everything the floating window shows. infos: Dashboard.pipInfo() of M15, M5, M1 (none =
- * three empty cells); shown: SignalFeed.shown(). The feed is shared, so the header shows the
- * worst connection state of the three; each cell is dimmed on its own when its data is not live.
+ * three empty cells); shown: SignalFeed.shown(), drawn in the header between the price and the
+ * connection state. The feed is shared, so the header shows the worst connection state of the
+ * three; each cell is dimmed on its own when its data is not live.
  */
 export function pipModel(infos = [], shown = null) {
   const list = infos.length ? infos : TIMEFRAME_ORDER.map((id) => ({ id, label: id }));
@@ -339,7 +313,6 @@ export function pipModel(infos = [], shown = null) {
     state,
     stateTone,
     live: frames.length > 0 && frames.every((f) => f.live),
-    align: alignBanner(frames),
     frames,
     charts: list.map(chartOf),
     signal: signalOf(shown),
@@ -373,54 +346,5 @@ export class FlagHold {
       else this.kept.delete(f.id);
     }
     return frames;
-  }
-}
-
-/**
- * How long all three timeframes have been on one side, for the banner ("▲ ALL 3 · 2:15").
- * - Timed from the moment all three turned to that side: a timeframe Balanced or on the
- *   other side for less than `rearmMs` (30 s) does not end it, so a flicker does not restart
- *   the clock; a timeframe without a reading (N/A, a new candle) never ends it; the
- *   opposite alignment starts a new clock.
- * - It runs whether or not the floating window is open (VideoPip.observe), so an alignment
- *   that began before the window was opened shows its real age, not 0:00.
- * - `exact` is false when the alignment was already there when first seen: the page has
- *   just opened, or the live data was out of sight for more than `gapMs` (offline, or a
- *   phone that paused the page). It began then or earlier: the banner writes "≥2:15".
- * - Nothing starts or ends while the data is not live.
- */
-export class AlignAge {
-  constructor({ rearmMs = 30_000, gapMs = 30_000 } = {}) {
-    this.rearmMs = rearmMs;
-    this.gapMs = gapMs;
-    this.side = null;    // the alignment being timed
-    this.since = null;   // when it began (ms)
-    this.exact = false;  // false: it was already there when first seen
-    this.breakAt = null; // when the current real change began
-    this.seenAt = null;  // last update with live data
-    this.seenOff = { Bullish: false, Bearish: false }; // a timeframe was seen off that side
-  }
-
-  /** sides: one per timeframe; now: ms. Returns { side, sec, exact } while aligned, else null. */
-  update(sides, now, live = true) {
-    const aligned = alignmentOf(sides);
-    if (live) {
-      // out of sight too long: whatever formed meanwhile was not seen forming
-      if (this.seenAt == null || now - this.seenAt > this.gapMs) this.seenOff = { Bullish: false, Bearish: false };
-      this.seenAt = now;
-      if (aligned) {
-        this.breakAt = null;
-        if (aligned !== this.side) Object.assign(this, { side: aligned, since: now, exact: this.seenOff[aligned] });
-      } else if (this.side) {
-        if (!sides.some((x) => x && x !== this.side)) this.breakAt = null;
-        else if (now - (this.breakAt ??= now) >= this.rearmMs) Object.assign(this, { side: null, since: null, breakAt: null });
-      }
-      for (const x of sides) {
-        if (!x) continue;
-        if (x !== 'Bullish') this.seenOff.Bullish = true;
-        if (x !== 'Bearish') this.seenOff.Bearish = true;
-      }
-    }
-    return aligned && aligned === this.side ? { side: aligned, sec: (now - this.since) / 1000, exact: this.exact } : null;
   }
 }
