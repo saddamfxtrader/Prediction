@@ -5,7 +5,7 @@ import { SECTIONS } from '../src/ui/cards.js';
 import { CandleSession } from '../src/session/candleSession.js';
 import { parseDepth } from '../src/analyzers/liquidity.js';
 
-const ctx = { atr1h: 400, sigma1s: 0.00006, sigma5m: 0.001, avgRange5m: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
+const ctx = { atr: 400, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
 // book: the top-of-book side that is heavier (bid when the candle rises, ask when it falls)
 const book = (mid, heavy) => {
   const level = (i, side) => [String(mid + side * (0.005 + i)), String(heavy === side ? 3 : 1)];

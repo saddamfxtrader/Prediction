@@ -5,7 +5,7 @@ import { safeDiv } from '../core/utils.js';
  * Time is counted on each second's closing price.
  */
 export class PriceBehaviorAnalyzer {
-  /** mid: the timeframe's mid window in seconds (60 on H1) for speed and acceleration. */
+  /** mid: the timeframe's mid window in seconds (30 on M15) for speed and acceleration. */
   constructor(open, tol, mid = 60) {
     this.open = open;
     this.mid = mid;

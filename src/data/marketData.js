@@ -1,4 +1,4 @@
-import { CONFIG, TIMEFRAMES, TIMEFRAME_ORDER, DEFAULT_TIMEFRAME } from '../config.js';
+import { CONFIG, TIMEFRAMES, TIMEFRAME_ORDER, DEFAULT_TIMEFRAME, LEVEL_SOURCES } from '../config.js';
 import * as rest from './rest.js';
 import { MarketSocket } from './socket.js';
 import { openCache } from '../store/db.js';
@@ -12,6 +12,7 @@ import { aggregateBars } from '../session/levels.js';
 import { volumeProfile } from '../session/levelStrength.js';
 import { FuturesFeed, futuresWanted, setFuturesWanted } from './futures.js';
 import { diag } from '../core/diag.js';
+import { removeStale } from '../store/calibrationCache.js';
 
 /** A trade whose exchange time is this far ahead of our clock (ms) means the clock is behind. */
 export const CLOCK_AHEAD_MS = 500;
@@ -22,9 +23,10 @@ export const CLOCK_BAD_MS = 5000;
 export const CLOCK_MIN_GAP_MS = 30_000;
 
 /**
- * The shared market feed for every timeframe (H8, H4, H1, M15) of one symbol.
+ * The shared market feed for every timeframe (M15, M5, M1, and H8 / H4 / H1 as level sources only)
+ * of one symbol.
  * It owns what is the same for all of them, exactly once:
- *  - ONE combined WebSocket: aggTrade + depth20 (not four connections),
+ *  - ONE combined WebSocket: aggTrade + depth20 (not one per timeframe),
  *  - the server clock offset, trade de-duplication and gap detection,
  *  - the 8-hour book cache and 1-second bar cache (IndexedDB) and the high/low order cache,
  *  - a queue that runs the heavy background downloads (calibration) one at a time.
@@ -33,21 +35,24 @@ export const CLOCK_MIN_GAP_MS = 30_000;
  *
  * Coming back to the app: the socket reconnects at once, and the running candles are
  * rebuilt from the kept seconds, so only the seconds the page missed are downloaded
- * (a reload too: the seconds and books of every page of the last 8 hours are kept).
+ * (a reload too: the seconds of the last 8 hours and the books of the last 15 minutes are kept).
  *
  * Also shared: the day's levels (DayContext: yesterday / today / sessions, today's VWAP,
  * the day / week / month opens), what every Levels list scores (levelMembers, levelBars,
  * levelProfile) and the optional perpetual futures flow (FuturesFeed, off unless the dashboard
  * switch is on).
  *
- * timeframes: the ids to run (default all four, H8 → M15). exchange: the REST module (tests).
+ * timeframes: the shown ids to run (default M15, M5, M1); levelSources: the level-only ids
+ * (default H8, H4, H1). exchange: the REST module (tests).
  * onChange: something changed (timer, sync); onData: a live message arrived (main.js draws
- * at once when the last drawing is old enough, so a phone that slows timers still updates).
+ * at once when the last drawing is old enough, so a phone that slows timers still updates);
+ * onTrade(trade, aggregateId): every new live trade (the M5 signal follows the price).
  */
 export class MarketDataManager {
-  constructor({ timeframes = TIMEFRAME_ORDER, onChange, onData = () => {}, exchange = rest, futures = null }) {
+  constructor({ timeframes = TIMEFRAME_ORDER, levelSources = Object.keys(LEVEL_SOURCES), onChange, onData = () => {}, onTrade = () => {}, exchange = rest, futures = null }) {
     this.onChange = onChange;
     this.onData = onData;
+    this.onTrade = onTrade;
     this.rest = exchange;
     this.day = new DayContext(exchange);
     this.futures = futures ?? new FuturesFeed({ onChange: () => this.onChange() });
@@ -64,8 +69,10 @@ export class MarketDataManager {
     this.ready = Promise.resolve(); // start(): server clock and kept seconds loaded
     this.orderCache = new Map(); // second -> high first? (checked with aggTrades)
     this.queue = Promise.resolve();
-    const ids = TIMEFRAME_ORDER.filter((id) => timeframes.includes(id));
-    this.engines = Object.fromEntries(ids.map((id) => [id, new TimeframeEngine(this, TIMEFRAMES[id])]));
+    // longest first (H8 … M1): the order the levels of a list are read in
+    const tfs = [...Object.values(LEVEL_SOURCES).filter((t) => levelSources.includes(t.id)),
+      ...TIMEFRAME_ORDER.filter((id) => timeframes.includes(id)).map((id) => TIMEFRAMES[id])].sort((a, b) => b.ms - a.ms);
+    this.engines = Object.fromEntries(tfs.map((tf) => [tf.id, new TimeframeEngine(this, tf)]));
     this.socket = new MarketSocket({
       onOpen: () => {
         this.status.connection = 'live';
@@ -109,10 +116,14 @@ export class MarketDataManager {
   }
   now() { return Date.now() + this.offset; }
 
-  /** Every level the Levels lists score at time t: all timeframes', the day's, week's and month's. */
-  levelMembers(t = this.now()) {
+  /**
+   * Every level a Levels list scores at time t: the timeframes' at least minMs long (a list
+   * reads its own timeframe and the larger ones, never a smaller one), the day's, week's and
+   * month's.
+   */
+  levelMembers(t = this.now(), minMs = 0) {
     return [
-      ...this.list().flatMap((e) => e.ownLevels()),
+      ...this.list().filter((e) => e.tf.ms >= minMs).flatMap((e) => e.ownLevels()),
       ...this.day.dashboardLevels(t, t),
       ...this.day.periodLevels(t),
     ];
@@ -151,12 +162,15 @@ export class MarketDataManager {
     // (and the day's levels, so the first candle watches them from its start)
     this.ready = Promise.all([this.#syncClock(), this.seconds.load(Date.now() - SECOND_RETAIN_MS)])
       .then(() => this.#refreshDay(true));
+    // the Close Estimate caches of the removed H8 / H4 / H1 are deleted
+    this.db.then((db) => removeStale(db)).catch(diag.caught('old caches'));
     this.socket.connect();
     if (futuresWanted()) this.futures.start();
     // cached bars: Close Estimate without waiting; then the new bars,
-    // the default timeframe (H1) first, so its Close Estimate is ready as soon as before
-    const warm = Promise.all(this.list().map((e) => e.warmCalibration().catch(diag.caught(`${e.tf.id} warm calibration`))));
-    const first = [...this.list()].sort((x, y) => (y.tf.id === DEFAULT_TIMEFRAME) - (x.tf.id === DEFAULT_TIMEFRAME));
+    // the default timeframe (M15) first, so its Close Estimate is ready as soon as before
+    const calibrated = this.list().filter((e) => !e.tf.levelsOnly);
+    const warm = Promise.all(calibrated.map((e) => e.warmCalibration().catch(diag.caught(`${e.tf.id} warm calibration`))));
+    const first = [...calibrated].sort((x, y) => (y.tf.id === DEFAULT_TIMEFRAME) - (x.tf.id === DEFAULT_TIMEFRAME));
     warm.then(() => { for (const e of first) this.serial(() => e.loadCalibration()); });
     await this.ready;
     const prune = () => { this.books.prune(this.now()); this.seconds.prune(this.now()); this.futures.prune(this.now()); };
@@ -167,7 +181,7 @@ export class MarketDataManager {
     setInterval(() => this.#tick(), 1000);
     setInterval(save, 5000);
     setInterval(prune, 3_600_000);
-    setInterval(() => { for (const e of this.list()) this.serial(() => e.loadCalibration()); }, 6 * 3_600_000);
+    setInterval(() => { for (const e of calibrated) this.serial(() => e.loadCalibration()); }, 6 * 3_600_000);
     setInterval(() => this.#syncClock(), 600_000);
     globalThis.addEventListener?.('pagehide', save);
     globalThis.addEventListener?.('pageshow', wake);
@@ -230,6 +244,7 @@ export class MarketDataManager {
       this.status.latency = Math.max(0, Math.round(raw));
       this.#checkClock(raw);
       for (const e of this.list()) e.ingest(trade);
+      this.onTrade(trade, d.a); // the M5 signal follows the price (src/signal/signalFeed.js)
     } else if (stream === 'depth20') {
       const t = this.now();
       const depth = parseDepth(d);
@@ -237,7 +252,7 @@ export class MarketDataManager {
       // the same book again (same lastUpdateId) is not a new book
       if (depth.id != null && depth.id === this.depth?.id) return;
       this.depth = depth;
-      this.books.add(t, this.depth); // kept 8 h, replayed after a reload — stored once for all timeframes
+      this.books.add(t, this.depth); // kept 15 min (M15), replayed after a reload — stored once for all timeframes
       for (const e of this.list()) e.book(this.depth, t);
     }
   }

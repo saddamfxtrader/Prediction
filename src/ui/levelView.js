@@ -59,7 +59,7 @@ export const LEVEL_SMOOTH_SEC = 3;
  *     to the R end; back above it, it jumps back, again and again while the price tests the
  *     level. Here it turns only as a break does on the chart: once the price is beyond it by
  *     more than `tol` (the timeframe's touch tolerance) and STAYS beyond it for `holdMs` (the
- *     timeframe's short window: M15 15 s, H1 30 s, H4 1 min, H8 2 min). Until then it is the
+ *     timeframe's short window: M15 15 s, M5 10 s, M1 5 s). Until then it is the
  *     level being tested: still the support (or resistance), the price AT it (the triangle at
  *     its end). Back on its side first = no break. A move through the next level too is a
  *     break at once (no level in between is skipped).

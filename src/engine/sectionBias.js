@@ -1,4 +1,3 @@
-import { CONFIG } from '../config.js';
 
 /**
  * Bull/Bear split of what each card section shows RIGHT NOW. Not a probability.
@@ -27,7 +26,7 @@ const versus = (bull, bear, prior = null) => {
 
 /**
  * Size of the pseudo-amount of versus(), as a multiple of one short window's worth of
- * evidence (tf.windows.short: 30 s on H1, 15 s on M15). 1 = one short window per side.
+ * evidence (tf.windows.short: 15 s on M15, 10 s on M5, 5 s on M1). 1 = one short window per side.
  */
 export const AMOUNT_PRIOR = 1;
 /**
@@ -180,9 +179,9 @@ const FACTORS = {
 };
 
 /**
- * The quick factors of the fast sections (CONFIG meter.fast): what the small triangle and
+ * The quick factors of the fast sections (meter.fast in config.js): what the small triangle and
  * TURN? read (consensus.js fastScore). Not added to the needle a second time: the needle uses
- * FACTORS above. Taker share over the mid window (1m on H1) is a fast-only factor.
+ * FACTORS above. Taker share over the mid window (30 s on M15) is a fast-only factor.
  */
 export const FAST_FACTORS = Object.freeze({
   pressure: [
@@ -199,8 +198,11 @@ export const FAST_FACTORS = Object.freeze({
   ],
 });
 
-/** Section ids in dashboard order: the meter weight order (heaviest first). */
-export const SECTION_ORDER = Object.keys(CONFIG.meter.weights);
+/**
+ * Section ids in dashboard order (top to bottom), the same on every timeframe: the order the
+ * dashboard has always shown (the weight order of the first, one-hour version, heaviest first).
+ */
+export const SECTION_ORDER = Object.freeze(['vwap', 'structure', 'flow', 'volume', 'price', 'levels', 'pressure', 'wick', 'momentum', 'liquidity']);
 
 /** Factors per section, in dashboard order. */
 export const BIAS_FACTORS = Object.freeze(Object.fromEntries(SECTION_ORDER.map((id) => [id, FACTORS[id]])));

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MarketDataManager } from '../src/data/marketData.js';
 import { CandleSession } from '../src/session/candleSession.js';
+import { LevelSession } from '../src/session/levelSession.js';
+import { LEVEL_SOURCES } from '../src/config.js';
 import { DayContext } from '../src/data/dayContext.js';
 import { FuturesFeed, LIQ_BURST_USD } from '../src/data/futures.js';
 import { RenderLoop } from '../src/ui/renderLoop.js';
@@ -43,11 +45,11 @@ function seconds(from, to, p = 100_000) {
 
 test('a new candle starts without the exchange: context prefetched, completed from kept seconds', async () => {
   const ex = exchange();
-  const feed = new MarketDataManager({ timeframes: ['H1', 'M15'], onChange: () => {}, exchange: ex, futures: { prune() {}, checkAlive() {}, wake() {} } });
+  const feed = new MarketDataManager({ timeframes: ['M15'], levelSources: ['H1'], onChange: () => {}, exchange: ex, futures: { prune() {}, checkAlive() {}, wake() {} } });
   const m15 = feed.engines.M15, h1 = feed.engines.H1;
   const open0 = T + 15 * M, next = T + 30 * M;
-  // the H1 candle runs (its open is a level for M15), the M15 candle 08:15 runs
-  h1.session = new CandleSession(T, 100_030, ctx, () => null, 'H1');
+  // the H1 candle runs (a level source: its open is a level for M15), the M15 candle 08:15 runs
+  h1.session = new LevelSession(T, 100_030, { atr: ctx.atr, levels: [] }, LEVEL_SOURCES.H1);
   h1.synced = true;
   h1.builder.reset(next, 100_000);
   m15.session = new CandleSession(open0, 100_000, ctx, () => null, 'M15');
@@ -121,8 +123,8 @@ test('without kept seconds the rollover asks the exchange as before', async () =
 test('the clock is checked again when trades come from the future, at most every 30 s', async () => {
   let shift = 0; // the exchange clock runs `shift` ms ahead of ours
   const ex = exchange({ serverTime: () => Date.now() + shift });
-  const feed = new MarketDataManager({ timeframes: ['H1'], onChange: () => {}, exchange: ex, futures: { prune() {}, checkAlive() {}, wake() {} } });
-  feed.engines.H1.ingest = () => {};
+  const feed = new MarketDataManager({ timeframes: ['M15'], levelSources: [], onChange: () => {}, exchange: ex, futures: { prune() {}, checkAlive() {}, wake() {} } });
+  feed.engines.M15.ingest = () => {};
   let a = 1;
   const trade = (E) => feed.socket.onMessage('aggTrade', { a: a++, p: '100000', q: '1', T: E, E, m: false, f: 1, l: 1 });
   trade(Date.now() - 100); // a normal delay
@@ -136,7 +138,7 @@ test('the clock is checked again when trades come from the future, at most every
 });
 
 test('the same book (same lastUpdateId) is used once', () => {
-  const feed = new MarketDataManager({ timeframes: ['H1'], onChange: () => {}, exchange: exchange(), futures: { prune() {}, checkAlive() {}, wake() {} } });
+  const feed = new MarketDataManager({ timeframes: ['M15'], onChange: () => {}, exchange: exchange(), futures: { prune() {}, checkAlive() {}, wake() {} } });
   const level = (p) => [String(p), '1'];
   const book = (id) => ({ lastUpdateId: id, bids: Array.from({ length: 20 }, (_, i) => level(99_999 - i)), asks: Array.from({ length: 20 }, (_, i) => level(100_001 + i)) });
   feed.now = () => T + 1000;

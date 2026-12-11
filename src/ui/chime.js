@@ -1,30 +1,27 @@
 /**
- * The "all four timeframes agree" sound, made with Web Audio (no sound file to download).
- * Rising three notes = all Bullish, falling three notes = all Bearish, so the direction is
- * clear without looking at the screen. Two short low beeps on one note = the alignment that
- * sounded is lost (AlignAlert.lost), so it cannot be mistaken for either side.
- * All four agree but some timeframe shows a caution (TURN?, VOL↑ or EARLY): the same
- * direction in two soft notes (BullishCaution / BearishCaution), quieter and rounder, so a
- * clean alignment and one with a caution sound different without looking.
+ * The sound of the M5 signal (src/signal/signalFeed.js), made with Web Audio (no sound file
+ * to download). One kind of signal, two tones only: three rising notes = Up (the M5 candle
+ * should close green), three falling notes = Down (red), so the direction is clear without
+ * looking at the screen. No other sound.
  *
- * Browsers only let a page start audio after a tap, so unlock() must be called from the
- * Pop out click. After that the sound can play by itself, also while the floating window is
- * open over another app (it uses the phone's media volume).
+ * Browsers only let a page start audio after a tap, so unlock() must be called from a click
+ * (the dashboard's sound button, or Pop out). After that the sound can play by itself, also
+ * while the floating window is open over another app (it uses the phone's media volume).
+ * muted: the user turned the sound off on the dashboard; `ready` is then false, so another
+ * tab whose sound is on plays it instead.
  */
 const C5 = 523.25, E5 = 659.25, G5 = 783.99;
-/** notes (Hz), wave and peak volume of each sound. */
-export const SOUNDS = {
-  Bullish: { notes: [C5, E5, G5], wave: 'triangle', peak: 0.5 },
-  Bearish: { notes: [G5, E5, C5], wave: 'triangle', peak: 0.5 },
-  BullishCaution: { notes: [C5, E5], wave: 'sine', peak: 0.25 },
-  BearishCaution: { notes: [E5, C5], wave: 'sine', peak: 0.25 },
-  Lost: { notes: [392, 392], wave: 'triangle', peak: 0.5 },
-};
+/** notes (Hz), wave and peak volume of each sound: Up rises, Down falls. */
+export const SOUNDS = Object.freeze({
+  Up: Object.freeze({ notes: [C5, E5, G5], wave: 'triangle', peak: 0.5 }),
+  Down: Object.freeze({ notes: [G5, E5, C5], wave: 'triangle', peak: 0.5 }),
+});
 
 export class Chime {
   constructor(AudioCtx = globalThis.AudioContext ?? globalThis.webkitAudioContext) {
     this.AudioCtx = AudioCtx;
     this.ctx = null;
+    this.muted = false;
   }
 
   /** Call straight from a click. Returns false when this browser has no Web Audio. */
@@ -45,13 +42,13 @@ export class Chime {
     }
   }
 
-  /** True when a sound can play now. */
-  get ready() { return this.ctx?.state === 'running'; }
+  /** True when a sound can play now (unlocked, running and not turned off). */
+  get ready() { return !this.muted && this.ctx?.state === 'running'; }
 
-  /** side: a key of SOUNDS ('Bullish', 'BearishCaution', 'Lost' …). Returns true when the sound was scheduled. */
-  play(side) {
-    const c = this.ctx, sound = SOUNDS[side];
-    if (!c || !sound) return false;
+  /** direction: 'Up' or 'Down'. Returns true when the sound was scheduled. */
+  play(direction) {
+    const c = this.ctx, sound = SOUNDS[direction];
+    if (!c || !sound || this.muted) return false;
     const { notes, wave, peak } = sound;
     if (c.state !== 'running') c.resume?.()?.catch?.(() => {});
     const t0 = c.currentTime + 0.03;

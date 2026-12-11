@@ -1,0 +1,245 @@
+import { SECTION_ORDER } from '../engine/sectionBias.js';
+import { FEATURES } from '../engine/m5Signal.js';
+import { sessionState } from '../session/tradingSessions.js';
+import { APP_VERSION, APP_COMMIT, FILE_SCHEMA_VERSION } from '../core/version.js';
+import { SIGNAL } from '../config.js';
+import { SIGNAL_FIELDS, CANDLE_FIELDS, CONDITIONS, CATEGORIES, MOMENTS, shaped, setPath } from './schema.js';
+
+/**
+ * Records built to the schema (src/records/schema.js): pure functions of what the signal
+ * runtime (src/signal/signalFeed.js) saw. A "moment" is one look at the market:
+ *   { t, off, price, open, sigma, m5, m15, m1 (meter models), snap (M5 snapshot), atr,
+ *     sr: { support, resistance } ({ price, score } each), level (cyan triangle −100…+100),
+ *     rule (evaluateSignal result) }
+ */
+
+const finite = (x) => typeof x === 'number' && Number.isFinite(x);
+const r = (x, d = 2) => (finite(x) ? Math.round(x * 10 ** d) / 10 ** d : null);
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+export const M5_MS = 300_000;
+
+const pad = (n) => String(n).padStart(2, '0');
+/** "HH:MM" of t in the device's time zone. */
+export const candleLabel = (t) => { const d = new Date(t); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+/** ISO 8601 in the device's local time with its offset, e.g. 2026-12-10T20:35:25+06:00. */
+export function localIso(t) {
+  const d = new Date(t);
+  const off = -d.getTimezoneOffset();
+  const sign = off >= 0 ? '+' : '-', a = Math.abs(off);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${sign}${pad(Math.floor(a / 60))}:${pad(a % 60)}`;
+}
+export const timeZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone ?? null; } catch { return null; } };
+
+/** Up / Down / tie of a candle (close equal to the open = tie; the project counts it as Down). */
+export const colorOf = (open, close) => (!finite(open) || !finite(close) ? null : close > open ? 'Up' : close < open ? 'Down' : 'tie');
+
+/** for / against / tie, and won (a tie = Down), of a signal's direction. */
+export function outcomeOf(direction, open, close) {
+  const c = colorOf(open, close);
+  if (!c || !direction) return { outcome: null, won: null };
+  if (c === 'tie') return { outcome: 'tie', won: direction === 'Down' };
+  return { outcome: c === direction ? 'for' : 'against', won: c === direction };
+}
+
+/** The result in σ of the whole candle: ln(close / open) ÷ (σ × √5). */
+export const resultSigma = (open, close, sigma) => (finite(open) && finite(close) && finite(sigma) && sigma > 0 && open > 0 && close > 0
+  ? Math.log(close / open) / (sigma * Math.sqrt(5)) : null);
+
+/**
+ * The four result groups by σ of the candle, signed toward the signal: ≥ +0.5σ "veryFor",
+ * above 0 "slightlyFor", above −0.5σ "slightlyAgainst", else "notAtAll". A tie (0) follows
+ * the project rule: for a Down signal "slightlyFor", for an Up signal "slightlyAgainst".
+ */
+export function categoryOf(direction, open, close, sigma) {
+  const s = resultSigma(open, close, sigma);
+  if (s == null || !direction) return null;
+  const v = direction === 'Up' ? s : -s;
+  if (v === 0) return direction === 'Down' ? 'slightlyFor' : 'slightlyAgainst';
+  return v >= 0.5 ? 'veryFor' : v > 0 ? 'slightlyFor' : v > -0.5 ? 'slightlyAgainst' : 'notAtAll';
+}
+
+/** Time, session and volatility of a candle (the same keys in signal and candle records). */
+function timeValues(openTime, sigma, price, atr, snap, regime) {
+  const d = new Date(openTime);
+  const ses = sessionState(openTime + M5_MS / 2);
+  return {
+    id: openTime,
+    candle: candleLabel(openTime),
+    candleOpenUtc: d.toISOString(),
+    weekdayUtc: WEEKDAYS[d.getUTCDay()],
+    hourUtc: d.getUTCHours(),
+    session: ses?.info?.name ?? null,
+    sessionId: ses?.info?.id ?? null,
+    'volatility.sigma1mPct': r(finite(sigma) ? sigma * 100 : null, 4),
+    'volatility.sigma1mUsd': r(finite(sigma) && finite(price) ? sigma * price : null),
+    'volatility.atrUsd': r(atr),
+    'volatility.state': snap?.volatility?.regime ?? null,
+    regime: regime ?? null,
+  };
+}
+
+const techValues = (live, extra = {}) => ({
+  'tech.appVersion': APP_VERSION, 'tech.commit': APP_COMMIT, 'tech.ruleVersion': SIGNAL.ruleVersion,
+  'tech.schemaVersion': FILE_SCHEMA_VERSION, 'tech.live': !!live, ...extra,
+});
+
+const trendOf = (t) => (t === 'up' || t === 'Uptrend' || t === 1 ? 'up' : t === 'down' || t === 'Downtrend' || t === -1 ? 'down' : null);
+const dirOf = (x) => (x == null ? null : finite(x) ? Math.sign(x) : x === 'up' || x === 'bull' ? 1 : x === 'down' || x === 'bear' ? -1 : null);
+
+/** The strategies at one moment, under `p` (atSignal / atClose). */
+export function strategyValues(p, m) {
+  const v = {};
+  const m5 = m?.m5 ?? null;
+  const rows = new Map((m5?.rows ?? []).map((x) => [x.id, x]));
+  for (const id of SECTION_ORDER) v[`${p}.sections.${id}`] = r(rows.get(id)?.bull, 1);
+  v[`${p}.score`] = r(m5?.ready ? m5.net : null);
+  v[`${p}.side`] = m5?.side ?? null;
+  v[`${p}.velocity`] = r(m5?.velocity?.delta);
+  v[`${p}.velocityWindowSec`] = m5?.velocity?.windowSec ?? null;
+  v[`${p}.agreePct`] = r(m5?.agree?.weight, 1);
+  v[`${p}.agreeN`] = m5?.agree?.n ?? null;
+  v[`${p}.sectionsTotal`] = m5?.sectionsTotal ?? null;
+  const st = m?.snap?.structure ?? {};
+  for (const k of ['internal', 'external']) {
+    v[`${p}.smc.${k}.trend`] = trendOf(st[k]?.trend);
+    v[`${p}.smc.${k}.bos`] = dirOf(st[k]?.bos?.dir ?? st[k]?.bos);
+    v[`${p}.smc.${k}.choch`] = dirOf(st[k]?.choch?.dir ?? st[k]?.choch);
+  }
+  for (const k of ['resistance', 'support']) {
+    const lv = m?.sr?.[k];
+    v[`${p}.sr.${k}.distUsd`] = r(lv && finite(m?.price) ? lv.price - m.price : null);
+    v[`${p}.sr.${k}.score`] = lv?.score ?? null;
+  }
+  v[`${p}.triangles.white`] = r(m5?.pointer?.net);
+  v[`${p}.triangles.cyan`] = r(m?.level);
+  v[`${p}.closeEstimate.up`] = r(m5?.bull?.close, 4);
+  v[`${p}.closeEstimate.n`] = m5?.closeN ?? null;
+  v[`${p}.cautions.turn`] = m5 ? !!m5.turning : null;
+  v[`${p}.cautions.conflict`] = m5 ? !!m5.conflict : null;
+  v[`${p}.cautions.volUp`] = m5 ? !!m5.volUp : null;
+  v[`${p}.cautions.early`] = m5 ? !!m5.early : null;
+  for (const k of ['m1', 'm15']) {
+    const x = m?.[k];
+    v[`${p}.${k}.side`] = x?.side ?? null;
+    v[`${p}.${k}.score`] = r(x?.ready ? x.net : null);
+    v[`${p}.${k}.fast`] = r(x?.pointer?.net);
+    v[`${p}.${k}.up`] = r(x?.bull?.close, 4);
+  }
+  const rule = m?.rule;
+  for (const k of FEATURES) v[`${p}.rule.features.${k}`] = r(rule?.features?.[k], 4);
+  v[`${p}.rule.z`] = r(rule?.z, 4);
+  v[`${p}.rule.fairUp`] = r(rule?.fair, 4);
+  v[`${p}.rule.pUp`] = r(rule?.p, 4);
+  return v;
+}
+
+/**
+ * A new signal record (its result still null). m: the moment it fired; info: { live, ranIn,
+ * dataGap, missingSeconds, tab }.
+ */
+export function signalRecord(openTime, m, info = {}) {
+  const rule = m.rule;
+  const v = {
+    ...timeValues(openTime, m.sigma, m.price, m.atr, m.snap, m.m5?.regime),
+    signalAtUtc: new Date(m.t).toISOString(),
+    signalAtLocal: localIso(m.t),
+    timeZone: timeZone(),
+    utcOffsetMin: -new Date(m.t).getTimezoneOffset(),
+    second: m.off,
+    direction: rule.side,
+    price: m.price,
+    open: m.open,
+    distanceUsd: r(m.price - m.open),
+    distanceSigma: r(rule.z, 4),
+    fairUp: r(rule.fair, 4),
+    fairSide: r(rule.fairSide, 4),
+    modelProb: r(rule.prob, 4),
+    expectedEdge: r(rule.edge, 4),
+    ...strategyValues('atSignal', m),
+    'rule.bucket': rule.bucket,
+    atCloseNote: 'শুধু ব্যর্থ সিগনালে (Live ক্যান্ডেল বন্ধে) atClose-এ মান থাকে',
+    ...techValues(info.live, {
+      'tech.ranIn': info.ranIn ?? null, 'tech.dataGap': !!info.dataGap,
+      'tech.missingSeconds': info.missingSeconds ?? 0, 'tech.tab': info.tab ?? null,
+    }),
+  };
+  for (const c of CONDITIONS) {
+    const x = rule.conditions.find((y) => y.name === c);
+    v[`rule.conditions.${c}.value`] = r(x?.value, 4);
+    v[`rule.conditions.${c}.threshold`] = r(x?.threshold, 4);
+    v[`rule.conditions.${c}.margin`] = r(x?.margin, 4);
+    v[`rule.conditions.${c}.ok`] = x ? x.ok : null;
+  }
+  return shaped(SIGNAL_FIELDS, v);
+}
+
+/**
+ * The signal's result, once its candle closed. res: { close, source ('live' | 'filledLater'),
+ * favorable, adverse (USD after the signal; null when not measured), atClose (a moment at the
+ * close, only for a live failed signal) }. Returns a new record.
+ */
+export function finishSignal(rec, res) {
+  const out = structuredClone(rec);
+  const { outcome, won } = outcomeOf(rec.direction, rec.open, res.close);
+  const cat = categoryOf(rec.direction, rec.open, res.close, finite(rec.volatility.sigma1mPct) ? rec.volatility.sigma1mPct / 100 : null);
+  const set = (k, x) => setPath(out, k, x);
+  set('result.close', res.close);
+  set('result.usd', r(res.close - rec.open));
+  set('result.sigma', r(resultSigma(rec.open, res.close, rec.volatility.sigma1mPct / 100), 4));
+  set('result.afterSignalUsd', r(res.close - rec.price));
+  set('result.maxFavorableUsd', r(res.favorable));
+  set('result.maxAdverseUsd', r(res.adverse));
+  set('result.outcome', outcome);
+  set('result.won', won);
+  set('result.category', cat);
+  set('result.categoryBn', cat ? CATEGORIES[cat] : null);
+  set('result.source', res.source);
+  set('result.closedAtUtc', new Date(rec.id + M5_MS).toISOString());
+  if (won === false && res.atClose) for (const [k, x] of Object.entries(strategyValues('atClose', res.atClose))) set(k, x);
+  return out;
+}
+
+/**
+ * The small record of a candle without a signal. c: { openTime, ohlc: { open, high, low,
+ * close }, sigma, atr, snap, regime, moments: { 60: moment, … }, coveragePct, live, source }.
+ */
+export function candleRecord(c) {
+  const v = {
+    ...timeValues(c.openTime, c.sigma, c.ohlc?.close, c.atr, c.snap, c.regime),
+    'ohlc.open': c.ohlc?.open ?? null, 'ohlc.high': c.ohlc?.high ?? null, 'ohlc.low': c.ohlc?.low ?? null, 'ohlc.close': c.ohlc?.close ?? null,
+    'result.usd': r(c.ohlc ? c.ohlc.close - c.ohlc.open : null),
+    'result.sigma': r(resultSigma(c.ohlc?.open, c.ohlc?.close, c.sigma), 4),
+    'result.direction': colorOf(c.ohlc?.open, c.ohlc?.close),
+    'result.source': c.ohlc ? (c.source ?? 'live') : null, // null: the close is asked later
+    coveragePct: r(c.coveragePct, 1),
+    ...techValues(c.live),
+  };
+  for (const s of MOMENTS) {
+    const m = c.moments?.[s];
+    v[`moments.s${s}.distanceUsd`] = r(m ? m.price - m.open : null);
+    v[`moments.s${s}.z`] = r(m?.rule?.z, 4);
+    v[`moments.s${s}.fairUp`] = r(m?.rule?.fair, 4);
+    v[`moments.s${s}.pUp`] = r(m?.rule?.p, 4);
+    v[`moments.s${s}.score`] = r(m?.m5?.ready ? m.m5.net : null);
+    v[`moments.s${s}.m1Side`] = m?.m1?.side ?? null;
+    v[`moments.s${s}.m15Side`] = m?.m15?.side ?? null;
+    v[`moments.s${s}.nearest`] = r(m?.rule?.conditions?.find((x) => x.name === 'minProb')?.margin, 4);
+  }
+  return shaped(CANDLE_FIELDS, v);
+}
+
+/**
+ * A candle record whose close the app did not see, completed from the exchange's 5m kline
+ * bar { o, h, l, c } ("filledLater"). Returns a new record.
+ */
+export function fillCandle(rec, bar) {
+  const out = structuredClone(rec);
+  const sigma = finite(rec.volatility?.sigma1mPct) ? rec.volatility.sigma1mPct / 100 : null;
+  const set = (k, x) => setPath(out, k, x);
+  set('ohlc.open', bar.o); set('ohlc.high', bar.h); set('ohlc.low', bar.l); set('ohlc.close', bar.c);
+  set('result.usd', r(bar.c - bar.o));
+  set('result.sigma', r(resultSigma(bar.o, bar.c, sigma), 4));
+  set('result.direction', colorOf(bar.o, bar.c));
+  set('result.source', 'filledLater');
+  return out;
+}

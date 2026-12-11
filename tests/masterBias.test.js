@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { masterBias, gradeOf, pointerOf } from '../src/engine/masterBias.js';
-import { CONFIG } from '../src/config.js';
+import { TIMEFRAMES } from '../src/config.js';
 import { CandleSession } from '../src/session/candleSession.js';
 
-const M = CONFIG.meter;
-const ctx = { atr1h: 400, sigma1s: 0.00006, sigma5m: 0.001, avgRange5m: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
+const M = TIMEFRAMES.M15.meter; // the default meter (sessions built without a timeframe are M15)
+const ctx = { atr: 400, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
 const run = (prices, bv = 0.06) => {
   const s = new CandleSession(0, 100_000, ctx);
   let o = 100_000;
@@ -123,7 +123,7 @@ test('caution and early flag', () => {
   // low coverage says so instead of "waiting"
   const empty = new CandleSession(0, 100_000, ctx).snapshot();
   const one = masterBias({ ...empty, consensus: undefined, elapsedSec: 900, volume: { ...empty.volume, buyPct: 70 } });
-  assert.match(one.caution, new RegExp(`Only ${CONFIG.meter.weights.volume}% of the meter weight has data`));
+  assert.match(one.caution, new RegExp(`Only ${M.weights.volume}% of the meter weight has data`));
 });
 
 test('the small triangle: the fast sections alone, where the needle may be heading', () => {
@@ -180,19 +180,20 @@ test('Close Estimate as Up/Down (Binance rule), and CONFLICT when it clearly dis
 
 test('MeterState: the side and TURN? memory live in the engine; TURN? needs one short window', async () => {
   const { MeterState } = await import('../src/engine/meterState.js');
-  const st = new MeterState('H1');
+  const st = new MeterState('M15');
   const turned = (elapsedSec) => ({ ...rise, elapsedSec, consensus: { ...rise.consensus, fast: { net: -40, side: 'Bearish' } } });
   assert.equal(st.update(rise).side, 'Bullish');
   assert.equal(st.side, 'Bullish');
-  // the fast sections turn: no TURN? for the first 30 s (H1 short window), then it shows
-  assert.equal(st.update(turned(900)).turning, false);
-  assert.equal(st.update(turned(910)).turning, false);
-  assert.equal(st.update(turned(930)).turning, true);
+  // the fast sections turn: no TURN? for the first 15 s (M15 short window), then it shows
+  assert.equal(TIMEFRAMES.M15.windows.short, 15);
+  assert.equal(st.update(turned(880)).turning, false);
+  assert.equal(st.update(turned(890)).turning, false);
+  assert.equal(st.update(turned(895)).turning, true);
   // a gap in the condition starts the wait again
-  assert.equal(st.update({ ...rise, elapsedSec: 931 }).turning, false);
-  assert.equal(st.update(turned(932)).turning, false);
+  assert.equal(st.update({ ...rise, elapsedSec: 896 }).turning, false);
+  assert.equal(st.update(turned(897)).turning, false);
   // a new candle forgets the side
-  st.update({ ...rise, openTime: 3_600_000, elapsedSec: 5, consensus: { ...rise.consensus, ready: false, net: null } });
+  st.update({ ...rise, openTime: 900_000, elapsedSec: 5, consensus: { ...rise.consensus, ready: false, net: null } });
   assert.equal(st.side, null);
   // masterBias alone (no memory) keeps the immediate rule
   assert.equal(masterBias(turned(900), 'Bullish').turning, true);
@@ -200,12 +201,13 @@ test('MeterState: the side and TURN? memory live in the engine; TURN? needs one 
 
 test('RANGE regime: a side needs a larger score to start, but keeps the usual exit', async () => {
   const { sideOf } = await import('../src/engine/consensus.js');
-  assert.equal(sideOf(17, null, M), 'Bullish');
-  assert.equal(sideOf(17, null, M, 'RANGE'), 'Balanced');
+  const x = M.sideEnter + 1; // 19: enough in a normal regime, not in a RANGE
+  assert.equal(sideOf(x, null, M), 'Bullish');
+  assert.equal(sideOf(x, null, M, 'RANGE'), 'Balanced');
   assert.equal(sideOf(M.rangeEnter, null, M, 'RANGE'), 'Bullish');
-  assert.equal(sideOf(-17, 'Bearish', M, 'RANGE'), 'Bearish'); // kept until |score| < 10
-  assert.equal(sideOf(17, null, M, 'TREND'), 'Bullish');
-  assert.equal(CONFIG.timeframes.M15.meter.rangeEnter, 22);
+  assert.equal(sideOf(-x, 'Bearish', M, 'RANGE'), 'Bearish'); // kept until |score| < 10
+  assert.equal(sideOf(x, null, M, 'TREND'), 'Bullish');
+  assert.equal(TIMEFRAMES.M15.meter.rangeEnter, 22);
 });
 
 test('position and participation groups, each on its own scale; the needle is unchanged', async () => {

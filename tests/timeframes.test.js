@@ -1,18 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG, TIMEFRAMES, TIMEFRAME_ORDER, timeframe } from '../src/config.js';
+import { CONFIG, TIMEFRAMES, TIMEFRAME_ORDER, LEVEL_SOURCES, timeframe } from '../src/config.js';
 import { CandleSession, replay } from '../src/session/candleSession.js';
-import { buildContext, tolerances } from '../src/session/context.js';
+import { buildContext, levelContext, tolerances } from '../src/session/context.js';
 import { buildSamples, backtest, estimate, liveZ } from '../src/engine/probability.js';
 import { consensus } from '../src/engine/consensus.js';
 import { masterBias } from '../src/engine/masterBias.js';
 import { SECTION_ORDER } from '../src/engine/sectionBias.js';
 import { MemoryBackend } from '../src/store/db.js';
-import { plan, readCache, writeCache, CALIBRATION_KEY } from '../src/store/calibrationCache.js';
+import { plan, readCache, writeCache, removeStale, CALIBRATION_KEY, STALE_KEYS } from '../src/store/calibrationCache.js';
 import { streamPath } from '../src/data/socket.js';
 import { sectionsFor, SECTIONS, windowText } from '../src/ui/cards.js';
 import { candleStart } from '../src/core/utils.js';
 import { measure, spans } from '../tools/measure-sections.mjs';
+import { savedTab, TAB_KEY } from '../src/core/savedTab.js';
+import { segmentMinutes } from '../src/analyzers/volume.js';
 
 const H = 3_600_000;
 const T = Date.UTC(2026, 0, 5, 8); // 08:00 UTC: an open time of every timeframe
@@ -31,9 +33,10 @@ function bars(tf, open = 100_000, drift = 0.05) {
   });
 }
 
-test('config: four timeframes, H8 → M15, with consistent settings', () => {
-  assert.deepEqual(TIMEFRAME_ORDER, ['H8', 'H4', 'H1', 'M15']);
-  assert.deepEqual(TIMEFRAME_ORDER.map((id) => TIMEFRAMES[id].interval), ['8h', '4h', '1h', '15m']);
+test('config: three timeframes, M15 → M1, with consistent settings', () => {
+  assert.deepEqual(TIMEFRAME_ORDER, ['M15', 'M5', 'M1']);
+  assert.deepEqual(TIMEFRAME_ORDER.map((id) => TIMEFRAMES[id].interval), ['15m', '5m', '1m']);
+  assert.deepEqual(Object.keys(TIMEFRAMES), ['M15', 'M5', 'M1'], 'no H8 / H4 / H1 meter, tab or cell');
   const caches = new Set();
   for (const id of TIMEFRAME_ORDER) {
     const tf = TIMEFRAMES[id];
@@ -42,33 +45,82 @@ test('config: four timeframes, H8 → M15, with consistent settings', () => {
     // the meter: same sections as the dashboard, whole weights adding to 100
     assert.deepEqual(Object.keys(tf.meter.weights).sort(), [...SECTION_ORDER].sort(), id);
     assert.equal(Object.values(tf.meter.weights).reduce((a, b) => a + b, 0), 100, id);
-    assert.ok(tf.meter.sideExit < tf.meter.sideEnter, id);
-    assert.ok(tf.meter.minElapsedSec < tf.meter.earlySec && tf.meter.earlySec < tf.sec, id);
-    // windows grow and fit inside the candle; checkpoints are inside the candle
+    assert.ok(tf.meter.sideExit < tf.meter.sideEnter && tf.meter.sideEnter < tf.meter.rangeEnter, id);
+    assert.ok(tf.meter.minElapsedSec <= tf.meter.earlySec && tf.meter.earlySec < tf.sec, id);
+    // EARLY = the first sixth of the candle (H8 … M15 already); no score in the first two short windows
+    assert.equal(tf.meter.earlySec, tf.sec / 6, id);
+    if (id !== 'M15') assert.equal(tf.meter.minElapsedSec, 2 * tf.windows.short, id);
+    // windows grow and fit inside the candle; the range bars are as long as the long window
     const { short, mid, long } = tf.windows;
-    assert.ok(short < mid && mid < long && long < tf.sec / 4, id);
+    assert.ok(short < mid && mid < long && long <= tf.sec / 4, id);
     assert.ok(tf.checkpoints.every((m, i, a) => m * 60 < tf.sec && (i === 0 || m > a[i - 1])), id);
-    // calibration blocks tile the candle exactly
+    // checkpoints sit on whole calibration blocks
+    for (const m of tf.checkpoints) assert.equal((m * 60) % tf.calibration.blockSec, 0, `${id} ${m}`);
+    // calibration blocks tile the candle exactly, at least two per candle
     assert.equal(tf.calibration.blocks * tf.calibration.blockMs, tf.ms, id);
-    assert.ok(tf.calibration.lookback + 1 <= 1000, id); // one REST request at sync
+    assert.ok(tf.calibration.blocks >= 2, id);
+    assert.ok(tf.calibration.lookback + 1 <= 1000, id); // one REST request (or the kept seconds) at sync
     caches.add(tf.calibration.cacheKey);
     // finished candles are not kept any more (Candle History was removed)
-    for (const gone of ['historyKey', 'historyLimit', 'savedEvents', 'backfill']) assert.equal(tf[gone], undefined, `${id} ${gone}`);
+    for (const gone of ['historyKey', 'historyLimit', 'savedEvents', 'backfill', 'levelsOnly']) assert.equal(tf[gone], undefined, `${id} ${gone}`);
   }
-  assert.equal(caches.size, 4, 'every timeframe has its own calibration key');
+  // M5 reads M15's 1-minute calibration (the same cache, no extra download); M1 its own 5 s blocks
+  assert.equal(TIMEFRAMES.M5.calibration.cacheKey, TIMEFRAMES.M15.calibration.cacheKey);
+  assert.equal(caches.size, 2);
+  assert.equal(TIMEFRAMES.M1.calibration.source, '1s');
+  assert.equal(TIMEFRAMES.M1.rangeInterval, '15s');
   assert.equal(CONFIG.historyLimit, undefined);
-  assert.equal(CONFIG.eventLimit, undefined);
-  // H1 kept every old value and key
-  const h1 = TIMEFRAMES.H1;
-  assert.equal(h1.calibration.cacheKey, CALIBRATION_KEY);
-  assert.deepEqual(h1.checkpoints, [15, 30, 45]);
-  assert.deepEqual({ ...h1.windows }, { short: 30, mid: 60, long: 300 });
-  assert.equal(CONFIG.meter, h1.meter);
-  assert.equal(timeframe(null), h1);
-  assert.equal(timeframe('nope'), h1);
-  // the weights themselves change only by hand, after the weekly scoreboard
-  // (tools/apply-weights.mjs); only their shape is fixed: whole numbers, at least 1, adding to 100
+  assert.equal(CONFIG.meter, undefined, 'no H1 values under old names');
+  // M15 kept every old value and key
+  const m15 = TIMEFRAMES.M15;
+  assert.equal(m15.calibration.cacheKey, CALIBRATION_KEY);
+  assert.deepEqual(m15.checkpoints, [4, 8, 11]);
+  assert.deepEqual({ ...m15.windows }, { short: 15, mid: 30, long: 180 });
+  assert.deepEqual({ ...m15.meter.weights }, { vwap: 14, flow: 15, structure: 10, volume: 15, price: 11, levels: 4, wick: 7, pressure: 7, momentum: 11, liquidity: 6 });
+  // an unknown or removed timeframe is M15
+  for (const x of [null, undefined, 'nope', 'H1', 'H4', 'H8']) assert.equal(timeframe(x), m15, String(x));
+  // H8 / H4 / H1 are level sources only: no meter, windows, calibration
+  assert.deepEqual(Object.keys(LEVEL_SOURCES), ['H1', 'H4', 'H8']);
+  for (const src of Object.values(LEVEL_SOURCES)) {
+    assert.equal(src.levelsOnly, true);
+    for (const gone of ['meter', 'windows', 'calibration', 'checkpoints']) assert.equal(src[gone], undefined, `${src.id} ${gone}`);
+  }
+  // the shorter the candle, the more the fast sections weigh (README: 24 / 29 / 34), the wider
+  // the side's hysteresis (enter +2 a step, the same exit) and RANGE asks 4 more than enter
+  const fastOf = (id) => TIMEFRAMES[id].meter.fast.reduce((a, k) => a + TIMEFRAMES[id].meter.weights[k], 0);
+  assert.deepEqual(TIMEFRAME_ORDER.map(fastOf), [24, 29, 34]);
+  assert.deepEqual(TIMEFRAME_ORDER.map((id) => [TIMEFRAMES[id].meter.sideEnter, TIMEFRAMES[id].meter.sideExit, TIMEFRAMES[id].meter.rangeEnter]), [[18, 10, 22], [20, 10, 24], [22, 10, 26]]);
+  // the weights themselves change only by hand (tools/apply-weights.mjs); only their shape is
+  // fixed: whole numbers, at least 1, adding to 100
   for (const id of TIMEFRAME_ORDER) for (const x of Object.values(TIMEFRAMES[id].meter.weights)) assert.ok(Number.isInteger(x) && x >= 1, id);
+});
+
+test('a saved tab of a removed timeframe (H8) opens M15, and old keys are deleted', () => {
+  const store = (init) => {
+    const m = new Map(Object.entries(init));
+    return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m };
+  };
+  for (const old of ['H8', 'H4', 'H1', 'D1', '']) {
+    const s = store({ [TAB_KEY]: old, 'btc-h8-history-v1': '[]', 'btc-levels-sort-v1': 'strength' });
+    assert.equal(savedTab(s), 'M15', old);
+    assert.equal(s.m.get(TAB_KEY), 'M15', 'replaced in storage too');
+    assert.equal(s.m.has('btc-h8-history-v1'), false);
+    assert.equal(s.m.get('btc-levels-sort-v1'), 'strength', 'other settings are kept');
+  }
+  for (const id of TIMEFRAME_ORDER) assert.equal(savedTab(store({ [TAB_KEY]: id })), id);
+  assert.equal(savedTab(store({})), 'M15');
+  assert.equal(savedTab(null), 'M15');
+  assert.equal(savedTab({ getItem() { throw new Error('private mode'); }, setItem() { throw new Error('x'); }, removeItem() {} }), 'M15');
+});
+
+test('the Close Estimate caches of H8 / H4 / H1 are deleted; M15 / M5 / M1 keep theirs', async () => {
+  const db = new MemoryBackend();
+  for (const key of [...STALE_KEYS, CALIBRATION_KEY, TIMEFRAMES.M1.calibration.cacheKey]) await db.setKV(key, { fullAt: T, bars: [[T, 1, 1, 1]] });
+  await removeStale(db);
+  for (const key of STALE_KEYS) assert.equal(await db.getKV(key), null, key);
+  assert.ok(await readCache(db, CALIBRATION_KEY));
+  assert.ok(await readCache(db, TIMEFRAMES.M1.calibration.cacheKey));
+  assert.deepEqual(STALE_KEYS, ['calibration-5m', 'calibration-H4-15m', 'calibration-H8-30m']);
 });
 
 test('one WebSocket carries every timeframe: one trade stream and one book', () => {
@@ -82,17 +134,19 @@ test('one WebSocket carries every timeframe: one trade stream and one book', () 
 test('the shared feed routes trades and books to all timeframes', async () => {
   const { MarketDataManager } = await import('../src/data/marketData.js');
   const feed = new MarketDataManager({ onChange: () => {} });
-  assert.deepEqual(Object.keys(feed.engines), TIMEFRAME_ORDER);
+  // the three shown timeframes, and H8 / H4 / H1 as level sources only (longest first)
+  assert.deepEqual(Object.keys(feed.engines), ['H8', 'H4', 'H1', 'M15', 'M5', 'M1']);
+  assert.deepEqual(feed.list().filter((e) => !e.tf.levelsOnly).map((e) => e.tf.id), TIMEFRAME_ORDER);
   assert.doesNotMatch(feed.socket.path, /kline/);
   for (const e of feed.list()) assert.equal(e.history, undefined, e.tf.id);
-  assert.deepEqual(Object.keys(new MarketDataManager({ timeframes: ['H1'], onChange: () => {} }).engines), ['H1']);
+  assert.deepEqual(Object.keys(new MarketDataManager({ timeframes: ['M5'], levelSources: [], onChange: () => {} }).engines), ['M5']);
 
   // not synced yet: every engine buffers the same trade once
   feed.socket.onMessage('aggTrade', { a: 10, p: '100000', q: '0.5', T, E: T, m: false, f: 1, l: 2 });
   feed.socket.onMessage('aggTrade', { a: 10, p: '100000', q: '0.5', T, E: T, m: false, f: 1, l: 2 }); // duplicate
   for (const e of feed.list()) assert.equal(e.buffer.length, 1);
 
-  for (const e of feed.list()) e.session = new CandleSession(e.start(T), 100_000, ctx, () => null, e.tf);
+  for (const e of feed.list()) e.session = e.tf.levelsOnly ? null : new CandleSession(e.start(T), 100_000, ctx, () => null, e.tf);
 
   // the book is stored once, and every running candle gets it
   const level = (p, q) => [String(p), String(q)];
@@ -103,7 +157,7 @@ test('the shared feed routes trades and books to all timeframes', async () => {
     asks: Array.from({ length: 20 }, (_, i) => level(100_001 + i, 1)),
   });
   assert.equal(feed.books.recent.length, 1);
-  for (const e of feed.list()) assert.equal(e.session.bookT, T + 5000, e.tf.id);
+  for (const e of feed.list()) if (!e.tf.levelsOnly) assert.equal(e.session.bookT, T + 5000, e.tf.id);
 });
 
 for (const id of TIMEFRAME_ORDER) {
@@ -120,7 +174,7 @@ for (const id of TIMEFRAME_ORDER) {
     assert.equal(snap.candleSec, tf.sec);
     assert.equal(snap.elapsedSec, tf.sec);
     assert.equal(snap.coverage, 100);
-    assert.equal(snap.volume.segments.length, id === 'M15' ? 15 : 12);
+    assert.equal(snap.volume.segments.length, Math.ceil(tf.sec / 60 / segmentMinutes(tf.sec / 60)));
     // momentum windows follow the timeframe
     assert.ok(Number.isFinite(snap.momentum.m30) && Number.isFinite(snap.momentum.m300));
     // the meter uses this timeframe's weights
@@ -136,37 +190,47 @@ for (const id of TIMEFRAME_ORDER) {
   });
 }
 
-test('card texts name each timeframe\'s windows; H1 texts are unchanged', () => {
-  assert.equal(sectionsFor('H1'), SECTIONS);
+test('card texts name each timeframe\'s windows; M15 texts are unchanged', () => {
+  assert.equal(sectionsFor('M15'), SECTIONS);
+  assert.equal(sectionsFor('H1'), SECTIONS, 'a removed timeframe reads as M15');
   const labels = (id) => sectionsFor(id).flatMap((s) => s.rows.flat().map((c) => c.label));
-  assert.ok(labels('H1').includes('30s Momentum') && labels('H1').includes('Buying 5m'));
   assert.ok(labels('M15').includes('15s Momentum') && labels('M15').includes('30s Momentum') && labels('M15').includes('3m Momentum'));
-  assert.ok(labels('H4').includes('Buying 3m') && labels('H4').includes('15m Range'));
-  assert.ok(labels('H8').includes('30m Volatility') && labels('H8').includes('Selling 5m'));
-  assert.deepEqual(windowText('H1'), {
-    short: '30s', mid: '1m', long: '5m', midS: '60s',
-    shortWords: '30 seconds', midWords: '1 minute', longWords: '5 minutes', base: '60m',
+  assert.ok(labels('M5').includes('10s Momentum') && labels('M5').includes('Buying 20s') && labels('M5').includes('1m Range'));
+  assert.ok(labels('M1').includes('5s Momentum') && labels('M1').includes('Selling 15s') && labels('M1').includes('15s Volatility'));
+  assert.deepEqual(windowText('M15'), {
+    short: '15s', mid: '30s', long: '3m', midS: '30s',
+    shortWords: '15 seconds', midWords: '30 seconds', longWords: '3 minutes', base: '60m',
   });
   // the order-book cards keep their fixed 60-second window
   const liq = (id) => sectionsFor(id).find((s) => s.id === 'liquidity').rows.flat();
-  const snap = new CandleSession(T, 100_000, ctx, () => null, 'H8').snapshot();
-  assert.equal(liq('H8').find((c) => c.label === 'Bid Depth Change').get(snap)[2], 'top 20 vs 60s ago');
+  const snap = new CandleSession(T, 100_000, ctx, () => null, 'M1').snapshot();
+  assert.equal(liq('M1').find((c) => c.label === 'Bid Depth Change').get(snap)[2], 'top 20 vs 60s ago');
 });
 
 test('context and tolerances are measured on the timeframe\'s own candles', () => {
-  const tf = TIMEFRAMES.H4;
+  const tf = TIMEFRAMES.M5;
   const candles = Array.from({ length: 20 }, (_, i) => ({ t: T - (19 - i) * tf.ms, o: 100, h: 140, l: 60, c: 100, v: 10, bv: 6 }));
   const c = buildContext({ openTime: T, candles, minutes: [], blocks: [] }, tf);
   assert.equal(c.atr, 80);
   assert.equal(c.prevHigh, 140);
-  assert.equal(c.atr1h, undefined); // H1-only alias
-  assert.equal(c.priorDayDelta, 4); // two 4h candles before 08:00 UTC × (2×6−10)
-  assert.ok(tolerances(100_000, null, 'H8').touchTol > tolerances(100_000, null, 'M15').touchTol);
-  assert.deepEqual(tolerances(100_000, 400, 'H4'), tolerances(100_000, 400));
+  assert.equal(c.atr1h, undefined); // no H1 alias any more
+  assert.equal(c.priorDayDelta, null, 'only 20 of the day\'s 96 five-minute candles: unknown, not guessed');
+  assert.ok(tolerances(100_000, null, 'M15').touchTol > tolerances(100_000, null, 'M1').touchTol);
+  assert.deepEqual(tolerances(100_000, 400, 'M5'), tolerances(100_000, 400));
+  // a level source (H4): the same ATR, previous candle and swings, nothing else
+  const h4 = LEVEL_SOURCES.H4;
+  const big = Array.from({ length: 48 }, (_, i) => ({ t: T - (47 - i) * h4.ms, o: 100, h: 140 + (i % 7) * 5, l: 60 - (i % 5) * 4, c: 100, v: 10, bv: 6 }));
+  const lc = levelContext({ openTime: T, candles: big }, h4);
+  const full = buildContext({ openTime: T, candles: big, minutes: [], blocks: [] }, { ...TIMEFRAMES.M15, ...h4, id: 'H4' });
+  assert.deepEqual(Object.keys(lc).sort(), ['atr', 'levels', 'prevHigh', 'prevLow']);
+  assert.equal(lc.atr, full.atr);
+  assert.equal(lc.prevHigh, full.prevHigh);
+  assert.deepEqual(lc.levels, full.levels);
+  assert.ok(lc.levels.length > 0 && lc.levels.every((l) => l.label.endsWith(' H4')));
 });
 
 test('Close Estimate calibrates on each timeframe\'s own blocks and beats no-skill', () => {
-  for (const id of ['H4', 'M15']) {
+  for (const id of ['M15', 'M5', 'M1']) {
     const tf = TIMEFRAMES[id];
     const { blockMs, blocks } = tf.calibration;
     let x = 7, price = 100_000;
@@ -190,31 +254,27 @@ test('Close Estimate calibrates on each timeframe\'s own blocks and beats no-ski
   }
 });
 
-test('calibration caches are separate per timeframe', async () => {
+test('calibration caches: M15 and M5 share one, M1 has its own', async () => {
   const db = new MemoryBackend();
-  for (const id of TIMEFRAME_ORDER) {
-    const { cacheKey, blockMs } = TIMEFRAMES[id].calibration;
-    await writeCache(db, { fullAt: T, bars: [[T, 1, TIMEFRAME_ORDER.indexOf(id), 1]] }, cacheKey);
-    assert.equal(blockMs > 0, true);
-  }
-  for (const id of TIMEFRAME_ORDER) {
-    const c = await readCache(db, TIMEFRAMES[id].calibration.cacheKey);
-    assert.equal(c.bars[0][2], TIMEFRAME_ORDER.indexOf(id), id);
-  }
-  assert.equal((await readCache(db)).bars[0][2], TIMEFRAME_ORDER.indexOf('H1')); // default key = H1
+  const keys = [...new Set(TIMEFRAME_ORDER.map((id) => TIMEFRAMES[id].calibration.cacheKey))];
+  for (const [i, key] of keys.entries()) await writeCache(db, { fullAt: T, bars: [[T, 1, i, 1]] }, key);
+  for (const [i, key] of keys.entries()) assert.equal((await readCache(db, key)).bars[0][2], i, key);
+  assert.equal((await readCache(db)).bars[0][2], keys.indexOf(TIMEFRAMES.M15.calibration.cacheKey)); // default key = M15's
   // incremental plan uses the timeframe's bar length
-  const { blockMs, lookback } = TIMEFRAMES.H4.calibration;
+  const { blockMs, lookback } = TIMEFRAMES.M1.calibration;
   const cached = { fullAt: T, bars: [[T - 10 * blockMs, 1, 1, 1], [T - blockMs, 1, 1, 1]] };
   assert.deepEqual(plan(cached, T + 1000, T - 10 * blockMs, T + blockMs, { step: blockMs, lookback }), { full: false, start: T, end: T + blockMs });
 });
 
 test('measure-sections runs per timeframe with spans scaled to the candle', { timeout: 120_000 }, async () => {
-  const h1 = spans('H1');
-  assert.deepEqual(h1.buckets, [[60, 600], [600, 1200], [1200, 2400], [2400, 3600]]);
-  assert.deepEqual(h1.checkpoints, [900, 1800, 2700]);
-  assert.equal(h1.persistLag, 600);
-  assert.equal(h1.noiseLag, 60);
-  assert.deepEqual(spans('H8').checkpoints, [7200, 14_400, 21_600]);
+  const m15 = spans('M15');
+  assert.deepEqual(m15.buckets, [[30, 150], [150, 300], [300, 600], [600, 900]]);
+  assert.deepEqual(m15.checkpoints, [240, 480, 660]);
+  assert.equal(m15.persistLag, 150);
+  assert.equal(m15.noiseLag, 15);
+  assert.deepEqual(spans('M5').checkpoints, [60, 180, 240]);
+  assert.deepEqual(spans('M1').checkpoints, [15, 30, 45]);
+  assert.deepEqual(spans('M1').buckets, [[10, 20], [20, 40], [40, 60]], 'no empty bucket');
 
   const S = 1000;
   const now = Date.UTC(2026, 0, 10, 0, 7);
@@ -242,10 +302,9 @@ test('measure-sections runs per timeframe with spans scaled to the candle', { ti
   assert.equal(Object.values(r.suggestedWeights).reduce((a, b) => a + b, 0), 100);
 });
 
-test('durations: mm:ss up to one hour (H1 unchanged), h:mm:ss for H4/H8 candles', async () => {
+test('durations: mm:ss for every candle', async () => {
   const { duration } = await import('../src/ui/format.js');
-  assert.equal(duration(3600), '60:00');
+  assert.equal(duration(TIMEFRAMES.M15.sec), '15:00');
   assert.equal(duration(65), '01:05');
-  assert.equal(duration(3601), '1:00:01');
-  assert.equal(duration(TIMEFRAMES.H8.sec - 1), '7:59:59');
+  assert.equal(duration(TIMEFRAMES.M1.sec - 1), '00:59');
 });

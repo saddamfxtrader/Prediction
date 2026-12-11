@@ -6,7 +6,7 @@
  * Levels closer than one zone width become one zone. Its score adds five parts:
  *   importance  0–35  its strongest level: what kind (previous high/low, VWAP, value area,
  *                     swing, open …) and of which timeframe (an H8 level outweighs an M15 one)
- *   timeframes  0–20  how many timeframes have a level in the zone (M15, H1, H4, H8, and the
+ *   timeframes  0–20  how many timeframes have a level in the zone (M1 … H8, and the
  *                     day D, week W and month MN): 2 = +8, 3 = +14, 4 = +18, 5 or more = +20
  *   kinds       0–10  how many different kinds of level meet there (swing + VWAP + open …)
  *   reaction    0–25  how price behaved there in the last ~2 days of 5m bars: each time it came
@@ -42,9 +42,13 @@ export function strengthOf(score) {
   return STRENGTH.find((c) => score >= c.min) ?? STRENGTH[STRENGTH.length - 1];
 }
 
-/** Timeframes in order, smallest first: the four candles, then day, week and month. */
-export const LEVEL_TFS = Object.freeze(['M15', 'H1', 'H4', 'H8', 'D', 'W', 'MN']);
-const TF_FACTOR = { M15: 0.55, H1: 0.7, H4: 0.85, H8: 1 };
+/**
+ * Timeframes in order, smallest first: the candles (M1, M5, M15 shown; H1, H4, H8 level
+ * sources only), then day, week and month.
+ */
+export const LEVEL_TFS = Object.freeze(['M1', 'M5', 'M15', 'H1', 'H4', 'H8', 'D', 'W', 'MN']);
+/** 0.15 less for each step down the ladder (H8 1 → M1 0.25): a smaller candle's level is weaker. */
+const TF_FACTOR = { M1: 0.25, M5: 0.4, M15: 0.55, H1: 0.7, H4: 0.85, H8: 1 };
 
 /** Importance of the levels a candle timeframe owns, for H8; smaller timeframes × TF_FACTOR. */
 const TF_ROLE = { equal: 32, prev: 30, vwap: 28, swing: 26, open: 26, poc: 24, va: 22, extreme: 20 };
@@ -236,10 +240,10 @@ export function volumeScore(r) {
 }
 
 /**
- * Is a zone shown in the list of timeframe `tf` (M15 … H8)? When it has a level of that
+ * Is a zone shown in the list of timeframe `tf` (M1, M5, M15)? When it has a level of that
  * timeframe or a larger one (the day, week and month included) or a session high / low, or
- * scores 50 or more; a zone of round numbers only from 30 (Weak) on. So H8 is not filled
- * with M15 levels, and M15 sees every larger level near it.
+ * scores 50 or more; a zone of round numbers only from 30 (Weak) on. So M15 is not filled
+ * with M1 levels, and M1 sees every larger level near it.
  */
 export function shownFor(zone, tf) {
   if (zone.score >= 50) return true;

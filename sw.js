@@ -1,5 +1,5 @@
 // App shell only. Market data is never cached. Network first, cache as offline fallback.
-const CACHE = 'btc-candle-v35';
+const CACHE = 'btc-candle-v36';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
   './src/analyzers/highLow.js',
@@ -15,7 +15,9 @@ const SHELL = [
   './src/analyzers/wick.js',
   './src/config.js',
   './src/core/diag.js',
+  './src/core/savedTab.js',
   './src/core/utils.js',
+  './src/core/version.js',
   './src/data/barBuilder.js',
   './src/data/dayContext.js',
   './src/data/futures.js',
@@ -32,12 +34,21 @@ const SHELL = [
   './src/engine/seasonality.js',
   './src/engine/sectionBias.js',
   './src/engine/strength.js',
+  './src/engine/m5Signal.js',
   './src/main.js',
+  './src/records/exportFile.js',
+  './src/records/instructions.js',
+  './src/records/recordOf.js',
+  './src/records/recordStore.js',
+  './src/records/schema.js',
+  './src/records/summary.js',
   './src/session/candleSession.js',
   './src/session/context.js',
   './src/session/levels.js',
+  './src/session/levelSession.js',
   './src/session/levelStrength.js',
   './src/session/tradingSessions.js',
+  './src/signal/signalFeed.js',
   './src/store/bookStore.js',
   './src/store/calibrationCache.js',
   './src/store/db.js',
@@ -58,6 +69,8 @@ const SHELL = [
   './src/ui/pipDraw.js',
   './src/ui/pipModel.js',
   './src/ui/renderLoop.js',
+  './src/ui/triangles.js',
+  './src/ui/signalPanel.js',
 ];
 
 self.addEventListener('install', (e) => {

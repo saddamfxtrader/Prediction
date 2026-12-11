@@ -1,6 +1,6 @@
 import { VideoPip, videoPipSupported } from './videoPip.js';
 
-// Window position, size and mode; one window holds all four timeframes (the active tab is saved in main.js).
+// Window position, size and mode; one window holds all three timeframes (the active tab is saved in main.js).
 const KEY = 'btc-candle-window-v2';
 const MIN_W = 300, MIN_H = 360;
 /** Narrower screens (phones) always use the whole screen. */
@@ -10,10 +10,11 @@ const SMALL = 640;
  * Draggable, resizable in-page window + OS-level pop-out where supported.
  * Modes: normal (a window), max (whole screen: phones, or a double click on the title bar
  * on a computer), pip (inside the pop-out window).
- * pipSource(): the four timeframes' Dashboard.pipInfo(), for the phone's floating window.
+ * pipSource(): the three timeframes' Dashboard.pipInfo(), for the phone's floating window;
+ * signalSource(): the M5 signal shown (SignalFeed.shown()); chime: the app's one sound.
  */
 export class FloatingWindow {
-  constructor(win, { pipSource = () => [] } = {}) {
+  constructor(win, { pipSource = () => [], signalSource = () => null, chime } = {}) {
     this.win = win;
     this.pip = null;
     this.state = this.#load();
@@ -28,8 +29,8 @@ export class FloatingWindow {
     if (!('documentPictureInPicture' in window) && videoPipSupported()) {
       this.videoPip = new VideoPip(win, (on) => {
         this.pipButton.textContent = on ? 'Close mini' : 'Pop out';
-      }, { source: pipSource });
-      this.pipButton.title = 'Floating mini window over other apps: H8, H4, H1 and M15 together, with a sound when all four agree';
+      }, { source: pipSource, signal: signalSource, ...(chime ? { chime } : {}) });
+      this.pipButton.title = 'Floating mini window over other apps: M15, M5 and M1 with their charts, and the M5 signal with its sound';
     }
     addEventListener('resize', () => this.apply());
     this.apply();
@@ -37,7 +38,7 @@ export class FloatingWindow {
 
   /**
    * New data arrived: redraw the phone's floating window if it is open; if not, keep the
-   * clock of how long all four timeframes have agreed, for when it is opened.
+   * clock of how long all three timeframes have agreed, for when it is opened.
    */
   refreshPip() {
     if (!this.videoPip) return;

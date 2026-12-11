@@ -1,0 +1,142 @@
+{
+ "note": "M15 meter on tests/helpers/fixedMarket.js, from the code before M5/M1 (commit 2377387)",
+ "net": 17.200000000000003,
+ "side": "Balanced",
+ "pointer": {
+  "net": 34.78697547609277,
+  "side": "Bullish"
+ },
+ "agree": null,
+ "fast": {
+  "net": 34.78697547609277,
+  "side": "Bullish"
+ },
+ "rows": [
+  {
+   "id": "vwap",
+   "weight": 14,
+   "fast": false,
+   "confidence": 1,
+   "bull": 40,
+   "lean": "bear",
+   "points": -2.7999999999999994
+  },
+  {
+   "id": "structure",
+   "weight": 10,
+   "fast": false,
+   "confidence": 1,
+   "bull": 49,
+   "lean": "even",
+   "points": -0.20000000000000018
+  },
+  {
+   "id": "flow",
+   "weight": 15,
+   "fast": false,
+   "confidence": 1,
+   "bull": 74,
+   "lean": "bull",
+   "points": 7.199999999999999
+  },
+  {
+   "id": "volume",
+   "weight": 15,
+   "fast": false,
+   "confidence": 1,
+   "bull": 55,
+   "lean": "bull",
+   "points": 1.5000000000000013
+  },
+  {
+   "id": "price",
+   "weight": 11,
+   "fast": false,
+   "confidence": 1,
+   "bull": 50,
+   "lean": "even",
+   "points": 0
+  },
+  {
+   "id": "levels",
+   "weight": 4,
+   "fast": false,
+   "confidence": 1,
+   "bull": 55,
+   "lean": "bull",
+   "points": 0.40000000000000036
+  },
+  {
+   "id": "pressure",
+   "weight": 7,
+   "fast": true,
+   "confidence": 1,
+   "bull": 55,
+   "lean": "bull",
+   "points": 0.7000000000000006
+  },
+  {
+   "id": "wick",
+   "weight": 7,
+   "fast": false,
+   "confidence": 1,
+   "bull": 85,
+   "lean": "bull",
+   "points": 4.8999999999999995
+  },
+  {
+   "id": "momentum",
+   "weight": 11,
+   "fast": true,
+   "confidence": 1,
+   "bull": 75,
+   "lean": "bull",
+   "points": 5.5
+  },
+  {
+   "id": "liquidity",
+   "weight": 6,
+   "fast": true,
+   "confidence": 0,
+   "bull": null,
+   "lean": null,
+   "points": null
+  }
+ ],
+ "context": {
+  "atr": 112.37000000000158,
+  "prevHigh": 100964.77,
+  "levels": [
+   {
+    "price": 101059.28,
+    "label": "Swing High M15",
+    "kind": "swing"
+   },
+   {
+    "price": 100504.15,
+    "label": "Swing High M15",
+    "kind": "swing"
+   },
+   {
+    "price": 100070.01,
+    "label": "Swing High M15",
+    "kind": "swing"
+   },
+   {
+    "price": 100355.51,
+    "label": "Swing Low M15",
+    "kind": "swing"
+   },
+   {
+    "price": 99814.39,
+    "label": "Swing Low M15",
+    "kind": "swing"
+   },
+   {
+    "price": 99667.94,
+    "label": "Swing Low M15",
+    "kind": "swing"
+   }
+  ]
+ }
+}

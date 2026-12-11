@@ -1,60 +1,59 @@
 #!/usr/bin/env node
 /**
  * Measures BTC Up or Down 5m (Binance Prediction) the way it is traded with the floating
- * window: what the PiP showed at every moment, and how the 5-minute candle closed.
+ * window: what the PiP showed at every moment, when the M5 signal sounded, and how the
+ * 5-minute candle closed.
  *
- *   node tools/measure-m5.mjs [--days 30] [--out tools/measure-report-m5.json] [--cache .measure-cache]
- *                             [--forward-from 2026-12-07T00:00:00Z | off]
+ *   node tools/measure-m5.mjs [--days 30] [--out tools/measure-report-signal.json] [--cache .measure-cache]
+ *                             [--forward-from 2026-12-12T00:00:00Z | off] [--zips DIR]
  *
- * The four dashboards (H8, H4, H1, M15) are replayed second by second on Binance 1s klines
- * with the same code the page uses (CandleSession, MeterState: masterBias with its hysteresis, the PiP's
- * ALL 4 banner and AlignAlert, the "all four agree" sound). Every 30 seconds one row is kept:
- * the 5-minute candle the moment falls in, how far into it (off), where the price stands
- * against its open in sigmas of the time left (z: sigma from the 60 one-minute bars before
- * the 5-minute open, nothing later), each timeframe's side, the sound, and the close by the
- * Binance rule (y: above the open 1, below 0, exactly equal null). tools/m5.js turns the rows
- * into the report; tools/scoreboard-summary.mjs into the run page.
+ * The three dashboards (M15, M5, M1) are replayed second by second on Binance 1s klines with
+ * the same code the page uses (tools/replay.js: CandleSession, the Close Estimate, MeterState
+ * with its hysteresis). Every 5 seconds one row is kept: the 5-minute candle the moment falls
+ * in, how far into it (off), where the price stands against its open in sigmas of the time
+ * left (z: sigma from the 60 one-minute bars before the 5-minute open, nothing later), each
+ * timeframe's side (the ALL 3 banner), the M5 signal (src/engine/m5Signal.js, evaluated as
+ * the page does, the first one of each candle: the moment its sound plays) and the close by
+ * the Binance rule (y: above the open 1, below 0, exactly equal null). tools/m5.js turns the
+ * rows into the report; tools/scoreboard-summary.mjs into the run page.
+ *
+ * Downloads (each once, kept in --cache): 1s klines of the replayed days and of the 2 days
+ * before them (M1's 5-second calibration blocks), and 1-minute and longer klines of the 30
+ * days before (contexts and the 30-day Close Estimate history). --zips: a folder of
+ * data.binance.vision daily 1s zips (BTCUSDT-1s-YYYY-MM-DD.zip) for every day instead.
  *
  * Forward test: as in measure-sections, once FORWARD.from has passed the window also keeps
  * the --days before it, so the fair-price model is always fitted on the same earlier candles.
  *
  * Order Book Liquidity cannot be replayed (no past order books on REST), so that section has
- * no reading here, as in measure-sections. Nothing in the app changes.
+ * no reading here; the M5 signal does not read it. Nothing in the app changes.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { TIMEFRAMES, timeframe } from '../src/config.js';
 import * as api from '../src/data/rest.js';
-import { CandleSession } from '../src/session/candleSession.js';
-import { buildContext } from '../src/session/context.js';
-import { MeterState } from '../src/engine/meterState.js';
-import { AlignAlert } from '../src/ui/pipModel.js';
+import { SIGNAL } from '../src/config.js';
+import { evaluateSignal, SignalState, sigmaOf } from '../src/engine/m5Signal.js';
+import { History, Replayer, readDayZip, upTo, DAY, KLINE_OF_MS } from './replay.js';
 import { FORWARD, outcomeOf } from './scoreboard.js';
 import { m5Report, sideCode, FRAMES, M5_MS, OFFSETS, SPREAD } from './m5.js';
 
-const MIN = 60_000, SAMPLE = 30_000, DAY = 86_400_000;
-const INTERVAL_MS = { '1m': 60_000, '3m': 180_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000, '1h': 3_600_000, '4h': 14_400_000, '8h': 28_800_000 };
-const SIGMA_MINUTES = 60;
+/** Days of history before the replay: contexts and the 30-day Close Estimate (M15, M5). */
+export const WARM_DAYS = 30;
+/** Of those, the days replayed from 1s bars (M1's 5 s calibration blocks and 15 s ranges: 2 days). */
+export const WARM_SECOND_DAYS = 2;
 const finite = (x) => x != null && Number.isFinite(x);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const isoDay = (t) => new Date(t).toISOString().slice(0, 10);
 
-/** Bars with t < time (sorted by t), the last `keep` of them. */
-function upTo(bars, time, keep) {
-  let lo = 0, hi = bars.length;
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (bars[mid].t < time) lo = mid + 1; else hi = mid; }
-  return bars.slice(Math.max(0, lo - keep), lo);
-}
-
-/** Realized sigma of 1-minute log returns (close to close) of the bars, or null. */
-export function sigmaOf(bars) {
-  const r = [];
-  for (let i = 1; i < bars.length; i++) r.push(Math.log(bars[i].c / bars[i - 1].c));
-  if (r.length < 20) return null;
-  return Math.sqrt(r.reduce((a, x) => a + x * x, 0) / r.length);
-}
-
-async function secondsOf(source, from, to, cacheDir) {
+/** One stretch of 1s klines, from --zips, from the cache or from the exchange (then cached). */
+async function secondsOf({ source, zips, cacheDir }, from, to) {
+  if (zips) {
+    const file = join(zips, `BTCUSDT-1s-${isoDay(from)}.zip`);
+    if (!existsSync(file)) throw new Error(`missing ${file}`);
+    return readDayZip(file).filter((b) => b.t >= from && b.t < to);
+  }
   const file = cacheDir ? join(cacheDir, `S1-${from}-${to}.json`) : null;
   if (file) try { return JSON.parse(await readFile(file, 'utf8')); } catch { /* not cached */ }
   const bars = await source.klineRange('1s', 1000, from, to);
@@ -67,125 +66,104 @@ async function secondsOf(source, from, to, cacheDir) {
 }
 
 /**
+ * The inputs of the M5 signal at one replayed moment (what src/main.js hands the live rule).
+ * at: Replayer sample; sigma: σ of the 1-minute bars before the M5 open.
+ */
+export function signalInput(at, open, sigma) {
+  const f5 = at.frames.M5, f15 = at.frames.M15, f1 = at.frames.M1;
+  const ctx = f5.session?.context ?? {};
+  return {
+    off: at.off, price: at.price, open, sigma, live: true,
+    m5: f5.model, m15: f15?.model ?? null, m1: f1?.model ?? null,
+    atr: ctx.atr ?? null, prevHigh: ctx.prevHigh ?? null, prevLow: ctx.prevLow ?? null,
+    m15Open: f15?.session?.open ?? null, m15Off: f15?.session ? (at.tau - f15.session.openTime) / 1000 : null,
+  };
+}
+
+/**
  * Runs the replay and returns the report (m5Report of the rows).
  * source: { serverTime, klineRange } (src/data/rest.js, or a stub in tests).
  * forwardFrom: ms where the forward test starts (default FORWARD.from; null = none).
- * keepRows: also return the raw rows (tests, or --rows).
+ * zips: a folder of daily 1s zips (no download). keepRows: also return the raw rows and signals.
  */
 export async function measureM5({
-  source = api, days = 30, cacheDir = null, forwardFrom = Date.parse(FORWARD.from), keepRows = false, log = () => {}, reps,
+  source = api, days = 30, cacheDir = null, zips = null, forwardFrom = Date.parse(FORWARD.from), keepRows = false, log = () => {}, reps,
 } = {}) {
-  const tfs = FRAMES.map((id) => timeframe(id));
-  const H8 = TIMEFRAMES.H8.ms;
   const now = await source.serverTime();
   const end = Math.floor(now / M5_MS) * M5_MS; // close of the newest finished 5-minute candle
   const span = Math.round((days * DAY) / M5_MS) * M5_MS;
   const forward = finite(forwardFrom) ? forwardFrom : null;
-  let first = Math.floor((end - span) / H8) * H8; // all four candles start together
-  if (forward != null && forward < end) first = Math.min(first, Math.floor((forward - span) / H8) * H8);
+  let first = Math.floor((end - span) / DAY) * DAY; // a UTC day: every timeframe's candle starts there
+  if (forward != null && forward < end) first = Math.min(first, Math.floor((forward - span) / DAY) * DAY);
   log(`Replaying ${new Date(first).toISOString()} … ${new Date(end).toISOString()} (${Math.round((end - first) / M5_MS)} five-minute candles)`);
+  const io = { source, zips, cacheDir };
 
-  // context bars, each interval fetched once from the earliest time any timeframe needs
-  const need = new Map();
-  const want = (interval, from) => need.set(interval, Math.min(need.get(interval) ?? Infinity, from));
-  want('1m', first - (Math.max(SIGMA_MINUTES, ...tfs.map((tf) => tf.contextMinutes)) + 1) * MIN);
-  want('5m', first);
-  for (const tf of tfs) {
-    const cal = tf.calibration;
-    want(tf.interval, first - (tf.contextCandles + 1) * tf.ms);
-    want(cal.interval, first - (cal.lookback + 2) * cal.blockMs);
-    want(tf.rangeInterval, first - 50 * INTERVAL_MS[tf.rangeInterval]);
+  // history: 1-minute and longer klines of the warm-up days (or the zips), then 1s bars
+  const hist = new History();
+  const warmFrom = first - WARM_DAYS * DAY, secondsFrom = first - WARM_SECOND_DAYS * DAY;
+  if (zips) {
+    for (let d = warmFrom; d < secondsFrom; d += DAY) hist.addDay(await secondsOf(io, d, d + DAY));
+  } else {
+    for (const [ms, interval] of Object.entries(KLINE_OF_MS)) hist.addBars(Number(ms), await source.klineRange(interval, Number(ms), warmFrom, secondsFrom));
   }
-  const bars = {};
-  for (const [interval, from] of need) bars[interval] = await source.klineRange(interval, INTERVAL_MS[interval], from, end);
-  const index = (list) => new Map(list.map((b) => [b.t, b]));
-  const official = Object.fromEntries(tfs.map((tf) => [tf.id, index(bars[tf.interval])]));
-  const fives = index(bars['5m'].filter((b) => b.t + M5_MS <= end));
+  const rp = new Replayer({ hist, everySec: 5 });
+  for (let d = secondsFrom; d < first; d += DAY) {
+    const secs = await secondsOf(io, d, d + DAY);
+    hist.addDay(secs);
+    rp.day(secs, () => {}, Infinity); // the sessions run, nothing is sampled
+  }
 
-  const contextOf = (tf, openTime) => {
-    const cal = tf.calibration;
-    const perDay = Math.ceil(DAY / tf.ms);
-    return buildContext({
-      openTime,
-      candles: upTo(bars[tf.interval], openTime, Math.max(tf.contextCandles, perDay) + 2),
-      minutes: upTo(bars['1m'], openTime, tf.contextMinutes),
-      blocks: upTo(bars[cal.interval], openTime, cal.lookback),
-      ranges: upTo(bars[tf.rangeInterval], openTime, 48),
-    }, tf);
-  };
-  const sigmaCache = new Map();
+  const rows = [], list = [];
+  const state = new SignalState();
+  const sigmas = new Map();
   const sigmaAt = (m5) => {
-    if (!sigmaCache.has(m5)) sigmaCache.set(m5, sigmaOf(upTo(bars['1m'], m5, SIGMA_MINUTES + 1)));
-    return sigmaCache.get(m5);
+    if (!sigmas.has(m5)) sigmas.set(m5, sigmaOf(upTo(hist.m1, m5, SIGNAL.sigmaMinutes + 1)));
+    return sigmas.get(m5);
   };
-
-  const state = Object.fromEntries(tfs.map((tf) => [tf.id, { end: -Infinity, session: null, side: null, net: null }]));
-  const alert = new AlignAlert();
-  const rows = [];
-  let price = null;
-
-  const sample = (tau) => {
-    const sides = [], nets = [];
-    for (const tf of tfs) {
-      const st = state[tf.id];
-      if (tau >= st.end) { // a new candle of this timeframe starts: a new session, no reading yet
-        const open = Math.floor(tau / tf.ms) * tf.ms;
-        const bar = official[tf.id].get(open);
-        st.end = open + tf.ms;
-        st.session = bar ? new CandleSession(open, bar.o, contextOf(tf, open), () => null, tf) : null;
-        st.meter = new MeterState(tf.id); // the same side / TURN? memory the page keeps
-        st.side = null;
+  let fives = new Map();
+  const onSample = (at) => {
+    if (at.off < 5 || at.off >= 300 || at.tau > end) return;
+    const five = fives.get(at.m5);
+    const sigma = sigmaAt(at.m5);
+    if (!five || !finite(at.price) || !finite(sigma) || sigma <= 0) return;
+    const y = outcomeOf(five.o, five.c);
+    const sides = FRAMES.map((id) => sideCode(at.frames[id]?.model?.side ?? null));
+    let fired = null;
+    if (at.frames.M5?.session) {
+      const res = evaluateSignal(signalInput(at, five.o, sigma));
+      const hit = state.step(at.m5, res);
+      if (hit) {
+        fired = hit.side === 'Up' ? 1 : -1;
+        list.push({ t: at.tau, m5: at.m5, off: at.off, side: fired, ruleFairSide: hit.fairSide, prob: hit.prob, z: hit.z, y });
       }
-      const elapsed = st.session ? (tau - st.session.openTime) / 1000 : 0;
-      if (st.session && elapsed >= tf.meter.minElapsedSec) {
-        const model = st.meter.update(st.session.snapshot());
-        st.side = model.side;
-        st.net = model.ready ? model.net : null;
-      } else {
-        st.side = null;
-        st.net = null;
-      }
-      sides.push(sideCode(st.side));
-      nets.push(finite(st.net) ? Math.round(st.net) : null);
     }
-    // the sound, exactly as the page decides it (live = data was flowing)
-    const ring = alert.update(sides.map((c) => (c === 1 ? 'Bullish' : c === -1 ? 'Bearish' : c === 0 ? 'Balanced' : null)), tau, price != null);
-    const m5 = Math.floor(tau / M5_MS) * M5_MS;
-    const five = fives.get(m5);
-    const sigma = sigmaAt(m5);
-    if (!five || !finite(price) || !finite(sigma) || sigma <= 0) return;
-    const left = (m5 + M5_MS - tau) / MIN;
     rows.push({
-      t: tau, m5, off: (tau - m5) / 1000,
-      z: Math.log(price / five.o) / (sigma * Math.sqrt(left)),
-      y: outcomeOf(five.o, five.c),
-      sides, nets,
-      chime: ring === 'Bullish' ? 1 : ring === 'Bearish' ? -1 : null,
+      t: at.tau, m5: at.m5, off: at.off,
+      z: Math.log(at.price / five.o) / (sigma * Math.sqrt((300 - at.off) / 60)),
+      y, sides, signal: fired,
     });
   };
-
-  let tau = first;
-  for (let w = first; w < end; w += H8) {
-    const stop = Math.min(w + H8, end);
-    const secs = await secondsOf(source, w, stop, cacheDir);
-    let i = 0;
-    for (;;) {
-      while (i < secs.length && secs[i].t < tau) {
-        for (const tf of tfs) state[tf.id].session?.addBar(secs[i]);
-        price = secs[i].c;
-        i++;
-      }
-      if (tau >= stop) break;
-      sample(tau);
-      tau += SAMPLE;
-    }
-    log(`… ${new Date(stop).toISOString()} (${rows.length} moments)`);
+  for (let d = first; d < end; d += DAY) {
+    const stop = Math.min(d + DAY, end);
+    const secs = await secondsOf(io, d, stop);
+    hist.addDay(secs);
+    fives = new Map(upTo(hist.m5, stop, Math.ceil((stop - d) / M5_MS) + 1).filter((b) => b.t >= d && b.t + M5_MS <= end).map((b) => [b.t, b]));
+    rp.day(secs, onSample, d);
+    log(`… ${new Date(stop).toISOString()} (${rows.length} moments, ${list.length} signals)`);
   }
 
+  // replayed hours per UTC hour of the day (signals per hour), and the whole days replayed
+  const hoursByHour = (from) => {
+    const h = Array(24).fill(0);
+    for (let t = Math.max(first, from); t < end; t += M5_MS) h[new Date(t).getUTCHours()] += M5_MS / 3_600_000;
+    return h;
+  };
+  const wholeDays = [];
+  for (let d = first; d + DAY <= end; d += DAY) wholeDays.push(d);
   // typical 1-minute move in dollars over the last 7 days (for the fair-price table)
-  const recent = [...fives.values()].filter((b) => b.t >= end - 7 * DAY)
+  const m5s = upTo(hist.m5, end, Math.ceil((end - first) / M5_MS) + 1).filter((b) => b.t >= first);
+  const recent = m5s.filter((b) => b.t >= end - 7 * DAY)
     .map((b) => { const s = sigmaAt(b.t); return finite(s) ? s * b.o : null; }).filter(finite).sort((a, b) => a - b);
-  const m5s = [...fives.values()].filter((b) => b.t >= first);
   const report = m5Report(rows, {
     days,
     generated: new Date().toISOString(),
@@ -194,8 +172,11 @@ export async function measureM5({
     ties: m5s.filter((b) => outcomeOf(b.o, b.c) == null).length,
     moments: rows.length,
     sigmaUsd: recent.length ? recent[Math.floor(recent.length / 2)] : null,
-  }, { forwardFrom: forward, reps });
-  return keepRows ? { report, rows } : report;
+  }, {
+    forwardFrom: forward, reps,
+    signal: { list, hoursByHour: hoursByHour(first), forwardHoursByHour: forward != null ? hoursByHour(forward) : null, days: wholeDays },
+  });
+  return keepRows ? { report, rows, signals: list } : report;
 }
 
 async function main() {
@@ -204,19 +185,21 @@ async function main() {
     return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
   };
   const days = Number(arg('days', 30));
-  const out = arg('out', 'tools/measure-report-m5.json');
+  const out = arg('out', 'tools/measure-report-signal.json');
   const from = String(arg('forward-from', FORWARD.from));
   const forwardFrom = from === 'off' ? null : Date.parse(from);
-  if (Number.isNaN(forwardFrom)) throw new Error('--forward-from must be an ISO date (2026-12-07T00:00:00Z) or off');
+  if (Number.isNaN(forwardFrom)) throw new Error('--forward-from must be an ISO date (2026-12-12T00:00:00Z) or off');
   const report = await measureM5({
-    days, cacheDir: arg('cache', '.measure-cache'), forwardFrom, log: (...a) => process.stderr.write(`${a.join(' ')}\n`),
+    days, cacheDir: arg('cache', '.measure-cache'), zips: arg('zips', null), forwardFrom, log: (...a) => process.stderr.write(`${a.join(' ')}\n`),
   });
   await writeFile(out, JSON.stringify(report, null, 2));
   const p = (x) => (x == null ? '   —  ' : `${(x * 100).toFixed(1)}`.padStart(6));
+  const s = report.m5Signal?.whole;
+  if (s) console.log(`\nM5 signal: ${s.n} signals, ${s.perHour?.toFixed(2)} per hour, win ${p(s.win)}% [${p(s.lo)},${p(s.hi)}], edge at the scoreboard's fair price ${p(s.fair.edge)}¢ [${p(s.fair.lo)},${p(s.fair.hi)}], days without: ${s.daysWithout}`);
   console.log(`\nM5: ${report.candles} candles, ${report.moments} moments. Edge in cents (win rate − fair price), 95% interval:`);
-  for (const s of report.signals) {
-    const cells = Object.entries(s.cells).map(([k, c]) => `${k === 'any' ? 'any' : `${k}s`} ${c.verdict ? `${p(c.edge)} [${p(c.lo)},${p(c.hi)}] n=${c.n}` : `n=${c.n}`}`);
-    console.log(`${s.id.padEnd(6)} ${cells.join('  ')}`);
+  for (const x of report.signals) {
+    const cells = Object.entries(x.cells).map(([k, c]) => `${k === 'any' ? 'any' : `${k}s`} ${c.verdict ? `${p(c.edge)} [${p(c.lo)},${p(c.hi)}] n=${c.n}` : `n=${c.n}`}`);
+    console.log(`${x.id.padEnd(6)} ${cells.join('  ')}`);
   }
   console.log(`\nFull report: ${out} (offsets ${OFFSETS.join(', ')} s, spread ${SPREAD * 100}¢).`);
   console.log(`Readable page: node tools/scoreboard-summary.mjs ${out} --out scoreboard.md`);

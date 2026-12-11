@@ -19,13 +19,13 @@ const el = (tag, cls, text) => {
 const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 /**
- * One dashboard = one timeframe (H8, H4, H1 or M15). Four of them run side by side.
+ * One dashboard = one timeframe (M15, M5 or M1). Three of them run side by side.
  *  root   the timeframe's dashboard body (cloned from the template in index.html)
  *  mini   its price line in the title bar (price, change, timer)
  *  chrome shared title-bar nodes (connection state, latency), written only while active
  *  market its TimeframeEngine
  * Only the active dashboard draws its cards; every dashboard keeps its price line and
- * Master Meter up to date, so the phone's floating window shows all four.
+ * Master Meter up to date, so the phone's floating window shows all three.
  * At the top: the Trading Sessions bar (src/ui/sessionBar.js; clock only, the same in every
  * timeframe), where the "Current vs Open" card was: the candle's price, change and time left
  * stay in the price line under the tabs; the snapshot behind them is unchanged.
@@ -473,7 +473,8 @@ export class Dashboard {
    * What the phone's floating window shows for this timeframe (src/ui/pipModel.js): the
    * Master Meter model, the change from the open, how far the candle is, the latest CHoCH /
    * BOS of the external and internal structure, the nearest support / resistance of the
-   * Levels list (as under the Master Meter) and whether the data is live. The progress is
+   * Levels list (as under the Master Meter), the candles of its small chart and whether the
+   * data is live. The progress is
    * worked out now, so the bar keeps moving between renders.
    */
   pipInfo() {
@@ -489,6 +490,11 @@ export class Dashboard {
       smc: s ? { external: s.structure?.external ?? null, internal: s.structure?.internal ?? null } : null,
       sr: s ? this.nearest ?? null : null,
       level: s ? this.levelPos ?? null : null,
+      // the small candle chart: the finished candles kept with the context, and this one
+      chart: s ? {
+        candles: this.market?.ctx?.openTime === s.openTime ? this.market.ctx.recent ?? [] : [],
+        live: { t: s.openTime, o: s.open, h: s.high, l: s.low, c: s.current },
+      } : null,
       ...this.feed,
     };
   }

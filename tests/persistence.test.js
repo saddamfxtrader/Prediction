@@ -16,15 +16,15 @@ import { SECTIONS } from '../src/ui/cards.js';
 
 const H = 3_600_000;
 const T = Date.UTC(2026, 0, 5, 10);
-const ctx = { atr1h: 400, sigma1s: 0.00006, sigma5m: 0.001, avgRange5m: 100, medianMinuteVol: 6, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
+const ctx = { atr: 400, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 6, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
 const tol = { touchTol: 12, leaveDist: 40, rejectDist: 80, crossTol: 4, priceBin: 50 };
 const bar = (t, o, c, v = 0.1, bv = 0.06) => ({ t, o, h: Math.max(o, c), l: Math.min(o, c), c, v, bv, n: 2 });
 const depth = (mid, bidQ = 1, askQ = 1) => parseDepth({
   bids: Array.from({ length: 20 }, (_, i) => [String(mid - 0.01 - i), String(i === 3 ? bidQ * 4 : bidQ)]),
   asks: Array.from({ length: 20 }, (_, i) => [String(mid + 0.01 + i), String(askQ)]),
 });
-/** A deterministic hour of 1s bars and books (books every second). */
-function hour(openTime, seconds = 1800) {
+/** A deterministic M15 candle of 1s bars and books (books every second). */
+function hour(openTime, seconds = 900) {
   const bars = [], books = [];
   let o = 100_000, seed = 7;
   const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -51,9 +51,9 @@ test('book record packs and unpacks to the exact parseDepth() shape', () => {
   assert.deepEqual(unpackBook(packBook(5, b)), { t: 5, book: b });
 });
 
-test('BookStore: merges stored and recent books, flushes, keeps 8 h only', async () => {
-  // 8 hours: enough to replay the longest running candle (H8) after a reload, nothing older
-  assert.equal(BOOK_RETAIN_MS, 8 * H);
+test('BookStore: merges stored and recent books, flushes, keeps 15 min only', async () => {
+  // 15 minutes: enough to replay the longest running candle (M15) after a reload, nothing older
+  assert.equal(BOOK_RETAIN_MS, 15 * 60_000);
   assert.equal(BOOK_RETAIN_MS, Math.max(...Object.values(TIMEFRAMES).map((tf) => tf.ms)));
   const backend = new MemoryBackend();
   const a = new BookStore(backend);
@@ -90,7 +90,7 @@ test('reload mid-candle: replaying stored books gives the same Liquidity as a pa
 
 test('Liquidity votes only with enough book coverage; its cards still show values', () => {
   const { bars, books } = hour(T);
-  const late = liveRun(T, bars, books, 1500); // page opened at minute 25 of 30
+  const late = liveRun(T, bars, books, 750); // page opened at 12.5 minutes of 15
   const s = late.snapshot();
   assert.ok(s.liquidity.coverage < MIN_BOOK_COVERAGE);
   assert.equal(sectionBias('liquidity', s), null); // the section header still waits for the gate
@@ -121,10 +121,10 @@ test('a stale book (page was closed) is not used as the current Book Imbalance',
 
 test('the Close Estimate appears as soon as the calibration arrives', () => {
   const samples = Array.from({ length: 400 }, (_, i) => ({
-    t: T - (i + 1) * H, z: Array(11).fill((i % 7 - 3) / 10), outcome: i % 3 ? 1 : -1,
+    t: T - (i + 1) * H, z: Array(14).fill((i % 7 - 3) / 10), outcome: i % 3 ? 1 : -1,
   }));
   let ready = null;
-  const { bars } = hour(T, 900); // a quarter of the way in (the first H1 checkpoint)
+  const { bars } = hour(T, 240); // 4 minutes in (the first M15 checkpoint)
   const s = replay(new CandleSession(T, 100_000, ctx, () => ready), bars);
   assert.equal(s.snapshot().probability.ok, false);
   ready = samples;
@@ -134,23 +134,24 @@ test('the Close Estimate appears as soon as the calibration arrives', () => {
 test('the Close Estimate uses only candles before this one (no look-ahead)', () => {
   // before the candle every case closed red; after it every case closed green
   const samples = [
-    ...Array.from({ length: 200 }, (_, i) => ({ t: T - (i + 1) * H, z: Array(11).fill(0), outcome: -1 })),
-    ...Array.from({ length: 200 }, (_, i) => ({ t: T + i * H, z: Array(11).fill(0), outcome: 1 })),
+    ...Array.from({ length: 200 }, (_, i) => ({ t: T - (i + 1) * H, z: Array(14).fill(0), outcome: -1 })),
+    ...Array.from({ length: 200 }, (_, i) => ({ t: T + i * H, z: Array(14).fill(0), outcome: 1 })),
   ];
   const before = samplesBefore(samples, T);
   assert.equal(before.length, 200);
   assert.ok(before.every((x) => x.t < T));
-  assert.equal(estimate(before, 900, 0).bull, 0);
+  assert.equal(estimate(before, 600, 0).bull, 0);
   assert.equal(samplesBefore(null, T), null);
 });
 
 test('calibration cache: increments within 24 h, the last days again daily, everything weekly', async () => {
   const from = T - 10 * 86_400_000, end = T;
   assert.equal(plan(null, T, from, end).full, true);
-  const rows = Array.from({ length: 2880 }, (_, i) => [from + i * 300_000, 1, 2, 5]);
-  const cached = { fullAt: T - 3 * H, bars: rows.slice(0, 2800) };
+  // M15 calibrates on 1-minute bars: 10 days = 14 400 rows
+  const rows = Array.from({ length: 14_400 }, (_, i) => [from + i * 60_000, 1, 2, 5]);
+  const cached = { fullAt: T - 3 * H, bars: rows.slice(0, 14_000) };
   const p = plan(cached, T, from, end);
-  assert.deepEqual(p, { full: false, start: from + 2800 * 300_000, end });
+  assert.deepEqual(p, { full: false, start: from + 14_000 * 60_000, end });
   // a day later: only the last RECENT_DAYS days again, not everything
   const day = plan({ ...cached, fullAt: T - RECENT_REFRESH_MS }, T, from, end);
   assert.deepEqual(day, { full: false, recent: true, start: end - RECENT_DAYS * 86_400_000, end });
@@ -158,14 +159,14 @@ test('calibration cache: increments within 24 h, the last days again daily, ever
   assert.equal(plan({ ...cached, fullAt: T - FULL_REFRESH_MS }, T, from, end).full, true);
   assert.equal(plan({ fullAt: T, bars: [[1, 'x', 2, 3]] }, T, from, end).full, true); // corrupt = full
   assert.equal(plan({ fullAt: T, bars: [[from, 1, 2]] }, T, from, end).full, true);    // the old rows without volume = full once
-  const fresh = Array.from({ length: 80 }, (_, i) => ({ t: from + (2800 + i) * 300_000, o: 1, c: 3, v: 7 }));
-  const merged = merge([[from - 300_000, 1, 1, 1], ...cached.bars, cached.bars[5]], fresh, from, end);
-  assert.equal(merged.length, 2880);
+  const fresh = Array.from({ length: 400 }, (_, i) => ({ t: from + (14_000 + i) * 60_000, o: 1, c: 3, v: 7 }));
+  const merged = merge([[from - 60_000, 1, 1, 1], ...cached.bars, cached.bars[5]], fresh, from, end);
+  assert.equal(merged.length, 14_400);
   assert.equal(merged[0][0], from);
-  assert.deepEqual(unpackBars([merged.at(-1)]), [{ t: end - 300_000, o: 1, c: 3, v: 7 }]);
+  assert.deepEqual(unpackBars([merged.at(-1)]), [{ t: end - 60_000, o: 1, c: 3, v: 7 }]);
   const db = new MemoryBackend();
   await writeCache(db, { fullAt: T, bars: merged });
-  assert.equal((await readCache(db)).bars.length, 2880);
+  assert.equal((await readCache(db)).bars.length, 14_400);
 });
 
 test('live bars record whether the high or the low came first', () => {

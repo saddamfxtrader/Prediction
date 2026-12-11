@@ -13,7 +13,7 @@ const VALUE_SHARE = 0.7;
  * kept sorted as they appear, never re-sorted).
  */
 export class VwapAnalyzer {
-  /** long: the timeframe's long window in seconds (300 on H1) for the VWAP slope. */
+  /** long: the timeframe's long window in seconds (180 on M15) for the VWAP slope. */
   constructor(open, { crossTol, touchTol, rejectDist, priceBin }, long = 300) {
     this.long = long;
     this.open = open;
@@ -134,7 +134,7 @@ export class VwapAnalyzer {
     return {
       vwap: w, band: sd,
       position: live && sd > 0 ? (price - w) / sd : null,
-      slope: live && past != null ? (w - past) / (L / 60) : null, // $/min over the long window (5 minutes on H1)
+      slope: live && past != null ? (w - past) / (L / 60) : null, // $/min over the long window (3 minutes on M15)
       secAbove: seen(this.secAbove), secBelow: seen(this.secBelow),
       aboveBand: warm(this.aboveBand), belowBand: warm(this.belowBand),
       maxAbove: warm(this.maxAbove), maxBelow: warm(this.maxBelow),

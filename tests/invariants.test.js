@@ -19,7 +19,7 @@ import { RenderLoop } from '../src/ui/renderLoop.js';
 const OPEN = 100_000;
 const SIG = 0.00006;
 const ctx = (mirror = false) => ({
-  atr1h: 420, sigma1s: SIG, sigma5m: SIG * Math.sqrt(300), avgRange5m: 120, medianMinuteVol: 14,
+  atr: 420, sigma1s: SIG, sigmaBlock: SIG * Math.sqrt(300), avgRange: 120, medianMinuteVol: 14,
   // the previous candle's range, mirrored with the candle
   prevHigh: mirror ? 2 * OPEN - 99_880 : 100_150, prevLow: mirror ? 2 * OPEN - 100_150 : 99_880,
   priorDayDelta: mirror ? 300 : -300,

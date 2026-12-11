@@ -1,0 +1,382 @@
+import { SIGNAL } from '../config.js';
+import { evaluateSignal, SignalState } from '../engine/m5Signal.js';
+import { signalRecord, finishSignal, candleRecord, fillCandle, candleLabel, M5_MS } from '../records/recordOf.js';
+import { MOMENTS } from '../records/schema.js';
+import { diag } from '../core/diag.js';
+
+/**
+ * The M5 signal at run time (README "M5 সিগনাল"). Each look at the market (every render,
+ * about twice a second, and a 1 s timer) it:
+ *   - evaluates the rule (src/engine/m5Signal.js) once per SIGNAL.gridSec second of the
+ *     running M5 candle, and keeps the first firing of the candle (SignalState);
+ *   - writes the signal once for all tabs (RecordStore.addSignal: the first tab wins) and
+ *     plays its sound once for all tabs (RecordStore.claim('sound:<id>'), only a tab whose
+ *     sound is on asks), and tells the other tabs (BroadcastChannel);
+ *   - follows the price after the signal from the trades (trade()), and at the close writes
+ *     the result: from the live trades when they were continuous up to the close (aggregate
+ *     trade ids without a gap), else from one 5m kline request ("filledLater");
+ *   - writes a small record of every M5 candle it watched without a signal;
+ *   - keeps the uptime log (live / syncing / stale / offline, and "paused" for a gap of the
+ *     page's own clock).
+ * Nothing here draws: the dashboard and the floating window read `shown()`.
+ *
+ * look(): the market now, or null before the M5 candle exists:
+ *   { openTime, open, price, sigma, atr, prevHigh, prevLow, m15Open, m15OpenTime,
+ *     m5, m15, m1 (meter models), snap (M5 snapshot), sr, level, live, state, missingSeconds }
+ */
+
+/** A signal older than this does not sound any more (a tab that hears of it late, a reload). */
+export const SOUND_MAX_AGE_MS = 20_000;
+/** The page's clock stood still this long: the page was paused (frozen or asleep). */
+export const PAUSE_GAP_MS = 15_000;
+/** The uptime log is written at most this often (and at every change of state). */
+export const UPTIME_WRITE_MS = 10_000;
+/** No new M5 candle this long after the close: the result is asked from the exchange. */
+export const CLOSE_WAIT_MS = 10_000;
+/** How long the last signal stays on screen: from its candle's open to the next candle's close. */
+export const SHOW_MS = 2 * M5_MS;
+/** While a result is still to be filled from the exchange, it is asked again at most this often. */
+export const FILL_RETRY_MS = 15_000;
+/** Two live looks further apart than this: the time between them is not counted as seen. */
+export const LIVE_GAP_MS = 5_000;
+
+const finite = (x) => typeof x === 'number' && Number.isFinite(x);
+const randomTab = () => Math.random().toString(36).slice(2, 8);
+
+export class SignalFeed {
+  /**
+   * store: RecordStore. chime: { ready, play(direction) }. rest: { klines(interval, opts) }.
+   * ranIn(): 'pip' | 'dashboard' | 'both'. onChange(): something shown changed.
+   * channel: a BroadcastChannel (or a stand-in); now(): the market clock (ms).
+   */
+  constructor({ look, store, chime = null, rest = null, now = () => Date.now(), ranIn = () => 'dashboard',
+    onChange = () => {}, channel = SignalFeed.channel(), tab = randomTab() }) {
+    Object.assign(this, { look, store, chime, rest, now, ranIn, onChange, channel, tab });
+    this.state = new SignalState();
+    this.cur = null;        // the running M5 candle: { openTime, lastGrid, moments, liveMs, signal, last, gapBefore, … }
+    this.lastSignal = null; // the newest signal record (mine or another tab's)
+    this.paths = new Map(); // M5 open → { last, closeExact, signal: { price, dir, fav, adv, broken } }
+    this.lastId = null;
+    this.uptimeSeg = null;
+    this.lastBeat = null;
+    this.lastWrite = -Infinity;
+    this.filling = null;
+    this.pendingFill = false;  // a result is still to be filled from the exchange
+    this.lastFill = -Infinity;
+    this.unfillable = new Set(); // records the exchange had no bar for (this session): not asked again
+    this.channel?.addEventListener?.('message', (e) => this.#heard(e.data));
+  }
+
+  static channel() {
+    try { return typeof BroadcastChannel === 'function' ? new BroadcastChannel('btc-m5-signal') : null; } catch { return null; }
+  }
+
+  /** Reads what the records already hold: this candle's signal (a reload) and results to fill. */
+  async start() {
+    try {
+      const t = this.now();
+      const open = Math.floor(t / M5_MS) * M5_MS;
+      const signals = await this.store.signals();
+      const newest = signals[signals.length - 1] ?? null;
+      if (newest && t - newest.id < SHOW_MS) this.lastSignal = newest;
+      const mine = signals.find((s) => s.id === open);
+      if (mine) this.state.markFired(open, mine);
+      this.onChange();
+      await this.fillLater();
+    } catch (e) { diag.log('warn', `signal start: ${e.message}`); }
+  }
+
+  /**
+   * A live trade (from the feed, after duplicates were dropped): its id tells whether the
+   * trades are continuous. Keeps each M5 candle's last price, and the best and worst price
+   * after its signal.
+   */
+  trade({ price, time }, id = null) {
+    const cont = id != null && this.lastId != null && id === this.lastId + 1;
+    if (id != null) this.lastId = id;
+    const k = Math.floor(time / M5_MS) * M5_MS;
+    const p = this.#path(k);
+    if (p.last == null) {
+      // the first trade of a candle: the last one's close is exact when no trade came between
+      const prev = this.paths.get(k - M5_MS);
+      if (prev) prev.closeExact = cont && prev.last != null;
+      for (const key of this.paths.keys()) if (key < k - 2 * M5_MS) this.paths.delete(key);
+    }
+    p.last = price;
+    if (price > p.high) p.high = price;
+    if (price < p.low) p.low = price;
+    const s = p.signal;
+    if (s) {
+      if (!cont) s.broken = true;
+      const move = s.dir === 'Up' ? price - s.price : s.price - price;
+      s.fav = Math.max(s.fav, move);
+      s.adv = Math.max(s.adv, -move);
+    }
+  }
+
+  /** One look at the market: the uptime log, the candle's close, and the rule on the grid. */
+  tick() {
+    const t = this.now();
+    let m = null;
+    try { m = this.look(); } catch (e) { diag.log('warn', `signal look: ${e.message}`); }
+    this.#uptime(t, m?.state ?? 'offline');
+    if (this.pendingFill && t - this.lastFill >= FILL_RETRY_MS) this.fillLater().catch((e) => diag.log('warn', `fill later: ${e.message}`));
+    const cur = this.cur;
+    // the candle closed: a new M5 candle, or none long after the close
+    if (cur && ((m && m.openTime !== cur.openTime) || t >= cur.openTime + M5_MS + CLOSE_WAIT_MS)) {
+      this.cur = null;
+      this.#close(cur).catch((e) => diag.log('warn', `signal close: ${e.message}`));
+    }
+    if (!m || !finite(m.openTime) || t >= m.openTime + M5_MS) return;
+    if (!this.cur) this.cur = this.#candle(m);
+    const c = this.cur;
+    const sec = Math.floor((t - m.openTime) / 1000);
+    c.snap = m.snap ?? c.snap;
+    if (finite(m.snap?.high)) c.high = Math.max(c.high, m.snap.high);
+    if (finite(m.snap?.low)) c.low = Math.min(c.low, m.snap.low);
+    // how much of the candle was seen with Live data: the time between two live looks (up to LIVE_GAP_MS)
+    if (m.live) {
+      if (c.liveAt != null && t - c.liveAt <= LIVE_GAP_MS) c.liveMs += t - c.liveAt;
+      c.liveAt = t;
+      c.seenLive = true;
+    } else {
+      c.liveAt = null;
+      if (!c.signal) c.gapBefore = c.gapBefore || c.seenLive;
+    }
+    if (c.signal) c.last = this.#moment(m, t, sec); // the values at the close, for a failed signal
+    const g = Math.floor(sec / SIGNAL.gridSec) * SIGNAL.gridSec;
+    if (g <= c.lastGrid || g < SIGNAL.gridSec || g >= 300) return;
+    c.lastGrid = g;
+    const moment = this.#moment(m, t, g);
+    for (const s of MOMENTS) if (g >= s && g < s + 3 * SIGNAL.gridSec && !c.moments[s]) c.moments[s] = moment;
+    const hit = this.state.step(m.openTime, moment.rule);
+    if (hit && !c.signal) this.#fire(c, moment, m).catch((e) => diag.log('warn', `signal: ${e.message}`));
+  }
+
+  /** A new M5 candle; its signal is already known after a reload or from another tab. */
+  #candle(m) {
+    const c = { openTime: m.openTime, open: m.open, lastGrid: -1, moments: {}, liveMs: 0, liveAt: null, seenLive: false, signal: null, last: null, snap: null, high: -Infinity, low: Infinity, gapBefore: false };
+    const known = this.state.openTime === m.openTime && this.state.fired?.id === m.openTime ? this.state.fired : null;
+    if (known) {
+      c.signal = known;
+      // the trades since the signal were not all seen here: no best / worst move
+      this.#follow(known, true);
+    }
+    return c;
+  }
+
+  /** Follows the price after a signal (broken: some trades after it were not seen here). */
+  #follow(rec, broken = false) {
+    this.#path(rec.id).signal ??= { price: rec.price, dir: rec.direction, fav: 0, adv: 0, broken };
+  }
+
+  /** The trade path of the M5 candle opening at k: its last price, extremes and signal. */
+  #path(k) {
+    let p = this.paths.get(k);
+    if (!p) { p = { last: null, closeExact: false, signal: null, high: -Infinity, low: Infinity }; this.paths.set(k, p); }
+    return p;
+  }
+
+  #moment(m, t, off) {
+    const rule = evaluateSignal({
+      off, price: m.price, open: m.open, sigma: m.sigma, live: !!m.live,
+      m5: m.m5, m15: m.m15, m1: m.m1, prevHigh: m.prevHigh, prevLow: m.prevLow, atr: m.atr,
+      m15Open: m.m15Open, m15Off: finite(m.m15OpenTime) ? (t - m.m15OpenTime) / 1000 : null,
+    });
+    return { t, off, price: m.price, open: m.open, sigma: m.sigma, m5: m.m5, m15: m.m15, m1: m.m1, snap: m.snap, atr: m.atr, sr: m.sr, level: m.level, rule };
+  }
+
+  async #fire(c, moment, m) {
+    c.signal = { pending: true };
+    const rec = signalRecord(c.openTime, moment, {
+      live: !!m.live, ranIn: this.ranIn(), dataGap: c.gapBefore || (m.missingSeconds ?? 0) > 0,
+      missingSeconds: m.missingSeconds ?? 0, tab: this.tab,
+    });
+    const added = await this.store.addSignal(rec);
+    const kept = added ? rec : (await this.store.getSignal(rec.id)) ?? rec;
+    c.signal = kept;
+    this.#follow(kept, !added);
+    this.lastSignal = kept;
+    if (added) this.channel?.postMessage?.({ type: 'signal', rec: kept });
+    this.onChange();
+    await this.#sound(kept);
+  }
+
+  /** The sound of a signal: once over every tab and the floating window, only while it is new. */
+  async #sound(rec) {
+    if (!this.chime?.ready) return false;
+    if (this.now() - Date.parse(rec.signalAtUtc) > SOUND_MAX_AGE_MS) return false;
+    if (!(await this.store.claim(`sound:${rec.id}`))) return false;
+    return this.chime.play(rec.direction);
+  }
+
+  /** A message from another tab. */
+  #heard(msg) {
+    if (msg?.type === 'signal' && msg.rec) {
+      const rec = msg.rec;
+      this.state.markFired(rec.id, rec);
+      if (this.cur?.openTime === rec.id && (!this.cur.signal || this.cur.signal.pending)) {
+        this.cur.signal = rec;
+        this.#follow(rec, this.now() - Date.parse(rec.signalAtUtc) > 2000);
+      }
+      if (!this.lastSignal || rec.id >= this.lastSignal.id) this.lastSignal = rec;
+      this.onChange();
+      this.#sound(rec).catch(() => {});
+    } else if (msg?.type === 'records') {
+      if (msg.reset) this.lastSignal = null;
+      this.onChange(true);
+    }
+  }
+
+  /** The candle closed: its signal's result, or its record without a signal. */
+  async #close(c) {
+    const p = this.paths.get(c.openTime);
+    const close = p?.closeExact ? p.last : null;
+    const s = c.signal && !c.signal.pending ? c.signal : null;
+    if (s) {
+      const own = await this.store.getSignal(c.openTime);
+      if (!own || own.result?.source) return; // another tab already wrote the result
+      if (close == null) { this.pendingFill = true; await this.fillLater(); return; }
+      const path = p?.signal && !p.signal.broken ? p.signal : null;
+      const done = finishSignal(own, { close, source: 'live', favorable: path?.fav ?? null, adverse: path?.adv ?? null, atClose: c.last });
+      await this.store.putSignal(done);
+      if (this.lastSignal?.id === done.id) this.lastSignal = done;
+      this.#told();
+      return;
+    }
+    if (c.signal?.pending || !c.seenLive) return;
+    // no signal in any tab: the candle's own small record (once, whichever tab is first)
+    if (await this.store.getSignal(c.openTime)) return;
+    const seen = Object.values(c.moments);
+    const hi = Math.max(c.high, p?.high ?? -Infinity), lo = Math.min(c.low, p?.low ?? Infinity);
+    const rec = candleRecord({
+      openTime: c.openTime,
+      ohlc: close != null ? { open: c.open, high: finite(hi) ? Math.max(hi, close) : null, low: finite(lo) ? Math.min(lo, close) : null, close } : null,
+      sigma: seen[0]?.sigma ?? null,
+      atr: seen[0]?.atr ?? null,
+      snap: c.snap, regime: seen[seen.length - 1]?.m5?.regime ?? null,
+      moments: c.moments,
+      coveragePct: Math.min(100, (c.liveMs / M5_MS) * 100),
+      live: c.seenLive,
+      source: close != null ? 'live' : null,
+    });
+    if (await this.store.addCandle(rec)) this.#told();
+    if (close == null) { this.pendingFill = true; await this.fillLater(); }
+  }
+
+  /**
+   * Results the app could not see (it was closed, or the trades were not continuous at the
+   * close): one light request for the 5m klines from the oldest open record on, then each
+   * record gets its close ("filledLater"); what cannot be measured afterwards (the best and
+   * worst move after the signal, the values at the close) stays null. A candle not over yet
+   * waits; while any is left it is asked again at most every FILL_RETRY_MS (tick). A record
+   * inside the answer's span without a bar of its own is not asked for again this session.
+   * Returns { filled, left }.
+   */
+  async fillLater() {
+    if (this.filling) return this.filling;
+    if (!this.rest) return { filled: 0, left: 0 };
+    this.lastFill = this.now();
+    this.filling = (async () => {
+      const t = this.now();
+      const open = (r) => !r.result?.source && !this.unfillable.has(r.id);
+      const ended = (r) => r.id + M5_MS <= t - 2000;
+      const sig = (await this.store.signals()).filter(open), can = (await this.store.candles()).filter(open);
+      const due = [...sig, ...can].filter(ended);
+      if (!due.length) {
+        this.pendingFill = sig.length + can.length > 0;
+        return { filled: 0, left: sig.length + can.length };
+      }
+      const from = Math.min(...due.map((r) => r.id));
+      let bars;
+      try { bars = await this.rest.klines('5m', { startTime: from, limit: 1000 }); } catch (e) {
+        diag.log('warn', `fill later: ${e.message}`);
+        this.pendingFill = true;
+        return { filled: 0, left: sig.length + can.length };
+      }
+      const byT = new Map(bars.filter((b) => b.t + M5_MS <= t).map((b) => [b.t, b]));
+      const last = bars.length ? bars[bars.length - 1].t : -Infinity;
+      let n = 0;
+      for (const r of due) {
+        const b = byT.get(r.id);
+        // no bar for it in a whole answer (not cut at the limit): the exchange has none
+        if (!b) { if (r.id <= last || bars.length < 1000) this.unfillable.add(r.id); continue; }
+        if (sig.includes(r)) {
+          const now = await this.store.getSignal(r.id);
+          if (!now || now.result?.source) continue;
+          await this.store.putSignal(finishSignal(now, { close: b.c, source: 'filledLater', favorable: null, adverse: null, atClose: null }));
+          if (this.lastSignal?.id === r.id) this.lastSignal = await this.store.getSignal(r.id);
+        } else await this.store.putCandle(fillCandle(r, b));
+        n++;
+      }
+      if (n) this.#told();
+      const left = sig.length + can.length - n - due.filter((r) => this.unfillable.has(r.id)).length;
+      this.pendingFill = left > 0;
+      return { filled: n, left };
+    })().finally(() => { this.filling = null; });
+    return this.filling;
+  }
+
+  #told() {
+    this.channel?.postMessage?.({ type: 'records' });
+    this.onChange(true);
+  }
+
+  /** Reset (src/ui/signalPanel.js): the records are gone; the other tabs are told. */
+  async reset() {
+    await this.store.reset(this.now());
+    this.lastSignal = null;
+    this.uptimeSeg = null;
+    this.channel?.postMessage?.({ type: 'records', reset: true });
+    this.onChange(true);
+  }
+
+  /** Writes this tab's uptime segment now (the page is being hidden or closed). */
+  flush() {
+    if (!this.uptimeSeg) return;
+    this.uptimeSeg.end = this.now();
+    this.lastWrite = this.uptimeSeg.end;
+    this.store.putUptime({ ...this.uptimeSeg }).catch((e) => diag.log('warn', `uptime: ${e.message}`));
+  }
+
+  /**
+   * The uptime log: one segment per state of this tab ({ key: tab:start, tab, start, end,
+   * state }); a gap of the page's own clock longer than PAUSE_GAP_MS is a "paused" segment.
+   */
+  #uptime(t, state) {
+    const last = this.lastBeat;
+    this.lastBeat = t;
+    let seg = this.uptimeSeg;
+    const write = (s) => this.store.putUptime({ ...s }).catch((e) => diag.log('warn', `uptime: ${e.message}`));
+    if (seg && last != null && t - last > PAUSE_GAP_MS) {
+      seg.end = last; write(seg);
+      write({ key: `${this.tab}:${last}`, tab: this.tab, start: last, end: t, state: 'paused' });
+      seg = null;
+    }
+    if (seg && seg.state !== state) { seg.end = t; write(seg); seg = null; }
+    if (!seg) {
+      seg = { key: `${this.tab}:${t}`, tab: this.tab, start: t, end: t, state };
+      this.lastWrite = -Infinity;
+    }
+    seg.end = t;
+    this.uptimeSeg = seg;
+    if (t - this.lastWrite >= UPTIME_WRITE_MS) { this.lastWrite = t; write(seg); }
+  }
+
+  /**
+   * What the dashboard and the floating window show (5.6): the newest signal while it is
+   * recent: its direction, its candle ("14:35"), the seconds since it sounded, and its result
+   * once the candle closed. null: no recent signal.
+   */
+  shown(t = this.now()) {
+    const s = this.lastSignal;
+    if (!s || t - s.id >= SHOW_MS) return null;
+    const at = Date.parse(s.signalAtUtc);
+    return {
+      id: s.id, direction: s.direction, candle: candleLabel(s.id), second: s.second,
+      ageSec: Math.max(0, Math.floor((t - at) / 1000)),
+      running: t < s.id + M5_MS,
+      outcome: s.result?.outcome ?? null, won: s.result?.won ?? null,
+    };
+  }
+}

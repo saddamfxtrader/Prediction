@@ -9,9 +9,9 @@ import { masterBias } from '../src/engine/masterBias.js';
 import { sectionBias } from '../src/engine/sectionBias.js';
 import { candleStrength } from '../src/engine/strength.js';
 import { SECTIONS } from '../src/ui/cards.js';
-import { CONFIG } from '../src/config.js';
+import { TIMEFRAMES } from '../src/config.js';
 
-const ctx = { atr1h: 400, sigma1s: 0.00006, sigma5m: 0.001, avgRange5m: 100, medianMinuteVol: 6, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
+const ctx = { atr: 400, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 6, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
 const tol = { touchTol: 12, leaveDist: 40, rejectDist: 80, crossTol: 4, priceBin: 50 };
 const bar = (i, o, c, v = 0.1, bv = v / 2, n = 2) => ({ t: i * 1000, o, h: Math.max(o, c), l: Math.min(o, c), c, v, bv, n });
 const NEW = ['flow', 'liquidity', 'structure', 'vwap'];
@@ -226,7 +226,7 @@ test('Master Meter counts the sections with data and the strength score is uncha
   assert.equal(m.sections.bull + m.sections.bear + m.sections.even, 9);
   assert.equal(m.rows.find((r) => r.id === 'wick').bull, null);
   assert.equal(m.rows.find((r) => r.id === 'liquidity').bull != null, true);
-  assert.equal(m.coverage, 100 - CONFIG.meter.weights.wick);
+  assert.equal(m.coverage, 100 - TIMEFRAMES.M15.meter.weights.wick);
   // strength.js reads none of the new keys: removing them gives the same score
   const { flow, liquidity, structure, vwap, ...old } = snap;
   assert.deepEqual(candleStrength(old), snap.strength);
@@ -237,7 +237,7 @@ test('Master Meter counts the sections with data and the strength score is uncha
   const nb = masterBias(noBook.snapshot());
   assert.equal(nb.sectionsTotal, 8);
   // wick and liquidity have no data: they count as even, and the coverage says so
-  assert.equal(nb.coverage, 100 - CONFIG.meter.weights.wick - CONFIG.meter.weights.liquidity);
+  assert.equal(nb.coverage, 100 - TIMEFRAMES.M15.meter.weights.wick - TIMEFRAMES.M15.meter.weights.liquidity);
   assert.equal(nb.rows.find((r) => r.id === 'liquidity').points, null);
 });
 

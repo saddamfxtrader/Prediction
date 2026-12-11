@@ -108,8 +108,8 @@ const TREND_TONE = { Uptrend: 'bull', Downtrend: 'bear' };
 const VALUE_TONE = { 'Above value': 'bull', 'Below value': 'bear' };
 
 /**
- * Window names of a timeframe for the card texts. H1: short 30s, mid 1m (written "60s"
- * in subtitles), long 5m, base 60m (the minutes before the open used as "normal").
+ * Window names of a timeframe for the card texts. M15: short 15s, mid 30s, long 3m, base
+ * 60m (the minutes before the open used as "normal").
  * Order book cards always say 60s: the liquidity windows do not change with the timeframe.
  */
 export function windowText(tfIn) {
@@ -513,7 +513,7 @@ const allSections = (w) => [
 ];
 
 /**
- * Dashboard order = H1 Master Meter weight order (CONFIG.meter.weights, heaviest first),
+ * Dashboard order = SECTION_ORDER (src/engine/sectionBias.js, the same on every timeframe),
  * so the sections that move the needle most are at the top. Every timeframe uses the
  * same order (same layout on every dashboard); only the window names in the texts change.
  */
@@ -527,5 +527,5 @@ export function sectionsFor(tfIn) {
   return cache.get(tf.id);
 }
 
-/** H1 sections (the texts the H1-only version had). */
-export const SECTIONS = sectionsFor('H1');
+/** The sections with M15's window names (the default timeframe; each dashboard builds its own: sectionsFor). */
+export const SECTIONS = sectionsFor('M15');

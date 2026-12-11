@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CONFIG } from '../src/config.js';
+import { TIMEFRAMES } from '../src/config.js';
 import { consensus, sideOf, weightedScore, wholeShares, sectionLean, LEAN_BAND } from '../src/engine/consensus.js';
 import { SECTION_ORDER } from '../src/engine/sectionBias.js';
 import { SECTIONS } from '../src/ui/cards.js';
 import { CandleSession } from '../src/session/candleSession.js';
 
-const M = CONFIG.meter;
-const ctx = { atr1h: 400, sigma1s: 0.00006, sigma5m: 0.001, avgRange5m: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
+const M = TIMEFRAMES.M15.meter; // a snapshot without a timeframe uses M15's meter
+const ctx = { atr: 400, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
 const run = (prices, bv) => {
   const s = new CandleSession(0, 100_000, ctx);
   let o = 100_000;
@@ -22,12 +22,11 @@ const wave = Array.from({ length: 900 }, (_, i) => 100_000 + Math.round(30 * Mat
 const rise = run(wave, 0.06);
 const fall = run(wave.map((p) => 200_000 - p), 0.04);
 
-test('weights: ten sections, total 100, dashboard order = heaviest first', () => {
+test('weights: ten sections, total 100, the same dashboard order on every timeframe', () => {
   const w = Object.values(M.weights);
   assert.equal(w.length, 10);
   assert.equal(w.reduce((a, b) => a + b, 0), 100);
-  for (let i = 1; i < w.length; i++) assert.ok(w[i] <= w[i - 1], 'weights descend');
-  assert.deepEqual(SECTION_ORDER, Object.keys(M.weights));
+  for (const tf of Object.values(TIMEFRAMES)) assert.deepEqual(Object.keys(tf.meter.weights).sort(), [...SECTION_ORDER].sort(), tf.id);
   assert.deepEqual(SECTIONS.map((s) => s.id), SECTION_ORDER);
   for (const id of M.fast) assert.ok(id in M.weights, id);
   assert.ok(M.sideExit < M.sideEnter);

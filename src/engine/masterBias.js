@@ -32,7 +32,7 @@ export const TWO_SIDED = 30;
 const finite = (x) => x != null && Number.isFinite(x);
 const orNull = (x) => (finite(x) ? x : null);
 
-/** Descriptive label for how far the score is from zero (not a forecast). m: meter settings (default H1). */
+/** Descriptive label for how far the score is from zero (not a forecast). m: meter settings (default M15). */
 export function gradeOf(net, m = meterOf(null)) {
   if (!finite(net)) return null;
   const n = Math.abs(net);
@@ -62,7 +62,7 @@ export function pointerOf({ fast = null } = {}, m = meterOf(null)) {
   return { net, side: sideOf(net, null, m) };
 }
 
-function emptyModel(rows = [], label = 'H1') {
+function emptyModel(rows = [], label = 'M15') {
   return {
     ready: false, early: false, side: null, net: null, grade: null, share: null,
     coverage: 0, lean: null, rows,
@@ -80,8 +80,8 @@ function emptyModel(rows = [], label = 'H1') {
  * s: CandleSession snapshot or null.
  * prev: what was shown last time. A side ('Bullish' / 'Bearish' / 'Balanced' / null) for the
  *   hysteresis alone, or the memory of a MeterState ({ side, turnSince }): then TURN? needs the
- *   fast sections against the side for one short window (30 s on H1) before it shows.
- * tf: timeframe id, used when s is null (otherwise s.timeframe; H1 when neither is set).
+ *   fast sections against the side for one short window (15 s on M15) before it shows.
+ * tf: timeframe id, used when s is null (otherwise s.timeframe; M15 when neither is set).
  * @param {?import('../types.js').Snapshot} s
  * @returns {import('../types.js').MeterModel}
  */

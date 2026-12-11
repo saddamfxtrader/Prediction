@@ -13,7 +13,7 @@ export const LATE_VOLUME = 5;
 
 /**
  * Live wick/body geometry and how fast it is changing (wicks can also shrink).
- * Late rejection: from LATE_SHARE of the candle on (the last 12 minutes of H1), price goes
+ * Late rejection: from LATE_SHARE of the candle on (the last 3 minutes of M15), price goes
  * beyond the range the candle had when that part began (by more than `tol`), with volume
  * (LATE_VOLUME typical seconds traded out there), and closes back inside it: the late
  * attempt was rejected. Lower = bullish, upper = bearish. A wick made in the first minute
@@ -21,7 +21,7 @@ export const LATE_VOLUME = 5;
  */
 export class WickAnalyzer {
   /**
-   * mid: the timeframe's mid window in seconds (60 on H1) for growth and acceleration.
+   * mid: the timeframe's mid window in seconds (30 on M15) for growth and acceleration.
    * late: { openTime, sec (candle length), typical (1s volume), tol } for late rejections.
    */
   constructor(open, atr, mid = 60, late = null) {

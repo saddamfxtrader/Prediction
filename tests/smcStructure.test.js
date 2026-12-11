@@ -163,7 +163,7 @@ test('inside the candle the structure stays as the finished candles left it; the
 });
 
 test('the structure levels are shown only: cards, section bias and meter are the same with or without them', () => {
-  const ctx = { atr1h: 400, sigma1s: 0.00006, sigma5m: 0.001, avgRange5m: 100, medianMinuteVol: 6, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
+  const ctx = { atr: 400, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 6, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
   const near = CANDLES.map((b) => ({ ...b, h: b.h + 99_900, l: b.l + 99_900, c: b.c + 99_900 }));
   const internal = fractalStructure(near, { strength: INTERNAL_PIVOT });
   const external = fractalStructure(waves(300, H), { strength: EXTERNAL_PIVOT });

@@ -25,7 +25,7 @@ class SlidingExtreme {
 
 /** Realised volatility and range behaviour, relative to the pre-candle baseline. */
 /**
- * short / medium = the timeframe's mid / long windows (60s / 5m on H1); range5m is the
+ * short / medium = the timeframe's mid / long windows (30 s / 3 min on M15); range5m is the
  * range of the long window, compared with avgRange5m (the average range of bars that long).
  */
 export class VolatilityAnalyzer {

@@ -1,11 +1,11 @@
 import { safeDiv, sum } from '../core/utils.js';
 
-/** Minutes per bar of the volume chart: about 12 bars per candle (H1: 5-minute blocks). */
+/** Minutes per bar of the volume chart: about 12 bars per candle (M15: 1-minute blocks). */
 export const segmentMinutes = (candleMinutes) => Math.max(1, Math.round(candleMinutes / 12));
 
 /** Exchange-reported taker buy/sell flow (not estimated from candle colour). */
 export class VolumeAnalyzer {
-  /** candleMinutes: length of the candle (60 = H1); mid: the timeframe's mid window in seconds. */
+  /** candleMinutes: length of the candle (15 = M15); mid: the timeframe's mid window in seconds. */
   constructor(openTime, open, { medianMinuteVol, priceBin, candleMinutes = 60, mid = 60 }) {
     this.openTime = openTime;
     this.base = medianMinuteVol;

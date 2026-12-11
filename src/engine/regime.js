@@ -11,7 +11,7 @@
  *  RANGE      a back-and-forth path: consistency ≤ 25% while price is inside the value area,
  *             the swings are mixed (Range) or price crossed the VWAP at least 3 times
  * In between the last label is kept (hysteresis), so the chip does not blink; null until the
- * long window has filled (5 minutes on H1).
+ * long window has filled (3 minutes on M15).
  */
 export const REGIME = Object.freeze({ trend: 55, trendWithSwings: 40, range: 25, rangeCrosses: 3 });
 const finite = (x) => x != null && Number.isFinite(x);

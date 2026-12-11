@@ -1,11 +1,11 @@
 import { MarketSocket } from './socket.js';
-import { CONFIG } from '../config.js';
+import { CONFIG, TIMEFRAMES } from '../config.js';
 
 /** localStorage key of the dashboard's Futures switch ('1' = on). Off by default. */
 export const FUTURES_KEY = 'btc-futures-feed-v1';
 export const FUTURES_HOSTS = ['wss://fstream.binance.com'];
-/** Kept as long as the longest candle (H8). */
-export const FUTURES_RETAIN_MS = 8 * 3_600_000;
+/** Kept as long as the longest shown candle (M15). */
+export const FUTURES_RETAIN_MS = Math.max(...Object.values(TIMEFRAMES).map((tf) => tf.ms));
 /** Liquidations in the last minute at least this large (USD) = a "burst". */
 export const LIQ_BURST_USD = 1_000_000;
 

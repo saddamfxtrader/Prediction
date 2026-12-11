@@ -3,8 +3,8 @@ import { rms } from '../core/utils.js';
 import { SeasonProfile, ewmaSigma, remainingVar } from './seasonality.js';
 
 /**
- * Empirical close-outcome probability, per timeframe (tf, default H1).
- * The candle is split into `blocks` calibration bars (H1: twelve 5m bars). For every
+ * Empirical close-outcome probability, per timeframe (tf, default M15).
+ * The candle is split into `blocks` calibration bars (M15: fifteen 1m bars). For every
  * historical candle and block checkpoint we store
  *   z = ln(price/open) / (sigma of the move still to come)
  * and how that candle actually closed. The live estimate is a Gaussian-kernel weighted
@@ -25,7 +25,7 @@ import { SeasonProfile, ewmaSigma, remainingVar } from './seasonality.js';
  * for the historical cases and for the live candle (liveZ with the same profile).
  */
 
-/** EWMA half-life of the base sigma, in blocks: a quarter of the lookback (6 h on H1/H4/H8, 4 h on M15). */
+/** EWMA half-life of the base sigma, in blocks: a quarter of the lookback (4 h on M15 and M5, 15 min on M1). */
 export const halfLifeOf = (tf) => Math.max(1, Math.round(tf.calibration.lookback / 4));
 
 export function buildSamples(bars, band = CONFIG.neutralBandSigma, tfIn) {

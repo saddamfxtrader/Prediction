@@ -4,22 +4,21 @@
  * timeframe's Master Meter weights (TIMEFRAMES[id].meter.weights in src/config.js) can be
  * set from data instead of from how the code looks.
  *
- *   node tools/measure-sections.mjs [--tf H1] [--days 30] [--step 10] [--out tools/measure-report.json] [--cache .measure-cache]
- *                                   [--forward-from 2026-12-07T00:00:00Z | off]
+ *   node tools/measure-sections.mjs [--tf M15] [--days 30] [--step 10] [--out tools/measure-report-m15.json] [--cache .measure-cache]
+ *                                   [--forward-from 2026-12-11T00:00:00Z | off]
  *
- *   --tf  H8 | H4 | H1 | M15 (default H1). Run it once per timeframe:
- *           node tools/measure-sections.mjs --tf H8 --days 60 --step 60
- *           node tools/measure-sections.mjs --tf H4 --days 45 --step 30
- *           node tools/measure-sections.mjs --tf H1
- *           node tools/measure-sections.mjs --tf M15 --days 10 --step 5
- *         The default report file is tools/measure-report.json for H1 and
- *         tools/measure-report-<tf>.json for the others; cached seconds are kept apart too.
+ *   --tf  M15 | M5 | M1 (default M15). Run it once per timeframe:
+ *           node tools/measure-sections.mjs --tf M15 --days 60 --step 10
+ *           node tools/measure-sections.mjs --tf M5 --days 30 --step 5
+ *           node tools/measure-sections.mjs --tf M1 --days 7 --step 2
+ *         The default report file is tools/measure-report-<tf>.json; cached seconds are kept
+ *         apart per timeframe.
  *
  * Each past candle is rebuilt from Binance 1s klines with the same CandleSession the page
  * uses (like the backfill), sampled every --step seconds. All time spans scale with the
- * candle (H1 values shown): buckets of 1-10, 10-20, 20-40 and 40-60 minutes, persistence
- * lag = 1/6 of the candle (10 min), noise lag = 1/60 (1 min), skill at the timeframe's
- * checkpoints (15/30/45 min). For every section:
+ * candle (M15 values shown): buckets of 0.5-2.5, 2.5-5, 5-10 and 10-15 minutes, persistence
+ * lag = 1/6 of the candle (2.5 min), noise lag = 1/60 (15 s), skill at the timeframe's
+ * checkpoints (4/8/11 min). For every section:
  *   flip rate    bull ↔ bear switches per 10 minutes (the "speed")
  *   persistence  P(same lean one lag later | it leaned bull or bear)
  *   noise        Var(change over the noise lag) ÷ (2 × Var) — 0 = still, ≈1 = pure noise
@@ -53,6 +52,7 @@ import { CONFIG, TIMEFRAMES, timeframe } from '../src/config.js';
 import * as api from '../src/data/rest.js';
 import { CandleSession } from '../src/session/candleSession.js';
 import { buildContext } from '../src/session/context.js';
+import { aggregateBars } from '../src/session/levels.js';
 import { SECTION_ORDER } from '../src/engine/sectionBias.js';
 import {
   flipRate, persistenceCounts, noiseSums, noiseRatio, spearman, incrementalSkill, suggestWeights, walkForwardSkill, forwardSkill,
@@ -63,20 +63,21 @@ const arg = (name, fallback) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
 };
-const TF = String(arg('tf', 'H1')).toUpperCase();
+const TF = String(arg('tf', 'M15')).toUpperCase();
 const DAYS = Number(arg('days', 30));
 const STEP = Number(arg('step', 10));
-const OUT = arg('out', TF === 'H1' ? 'tools/measure-report.json' : `tools/measure-report-${TF.toLowerCase()}.json`);
+const OUT = arg('out', `tools/measure-report-${TF.toLowerCase()}.json`);
 const CACHE = arg('cache', '.measure-cache');
 const FORWARD_FROM = String(arg('forward-from', FORWARD.from));
-const INTERVAL_MS = { '1m': 60_000, '3m': 180_000, '5m': 300_000, '15m': 900_000, '30m': 1_800_000 };
+const INTERVAL_MS = { '1m': 60_000, '3m': 180_000, '5m': 300_000, '15m': 900_000 };
 
-/** Time spans of one timeframe, in seconds (H1: buckets 1-10/10-20/20-40/40-60 min, lags 600 and 60, checkpoints 900/1800/2700). */
+/** Time spans of one timeframe, in seconds (M15: buckets 0.5-2.5/2.5-5/5-10/10-15 min, lags 150 and 15, checkpoints 240/480/660). */
 export function spans(tfIn) {
   const tf = timeframe(tfIn);
   const L = tf.sec;
   return {
-    buckets: [[tf.meter.minElapsedSec, L / 6], [L / 6, L / 3], [L / 3, (2 * L) / 3], [(2 * L) / 3, L]],
+    // (M1's score starts at 1/6 of the candle: its first bucket is empty and left out)
+    buckets: [[tf.meter.minElapsedSec, L / 6], [L / 6, L / 3], [L / 3, (2 * L) / 3], [(2 * L) / 3, L]].filter(([a, b]) => b > a),
     checkpoints: tf.checkpoints.map((m) => m * 60),
     persistLag: L / 6,
     noiseLag: L / 60,
@@ -87,8 +88,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => process.stderr.write(`${a.join(' ')}\n`);
 
 async function secondsOf(source, openTime, cacheDir, tf) {
-  // H1 keeps the old file names, so an existing cache is reused
-  const file = cacheDir ? join(cacheDir, tf.id === 'H1' ? `${openTime}.json` : `${tf.id}-${openTime}.json`) : null;
+  const file = cacheDir ? join(cacheDir, `${tf.id}-${openTime}.json`) : null;
   if (file) try { return JSON.parse(await readFile(file, 'utf8')); } catch { /* not cached */ }
   const bars = await source.klineRange('1s', 1000, openTime, openTime + tf.ms);
   if (file) {
@@ -127,11 +127,11 @@ function measureHour(openTime, official, context, bars, STEP, tf) {
 /**
  * Runs the whole measurement for one timeframe and returns the report object.
  * source: { serverTime, klineRange } (src/data/rest.js, or a stub in tests).
- * tf: 'H8' | 'H4' | 'H1' | 'M15' (default H1).
+ * tf: 'M15' | 'M5' | 'M1' (default M15).
  * forwardFrom: ms where the forward test starts (default FORWARD.from; null = no forward test).
  */
 export async function measure({
-  source = api, days = 30, step = 10, cacheDir = null, tf: tfIn = 'H1', forwardFrom = Date.parse(FORWARD.from),
+  source = api, days = 30, step = 10, cacheDir = null, tf: tfIn = 'M15', forwardFrom = Date.parse(FORWARD.from),
 } = {}) {
   const tf = timeframe(tfIn);
   const cal = tf.calibration;
@@ -146,22 +146,30 @@ export async function measure({
   const first = Math.min(last - (count - 1) * tf.ms, started ? Math.floor(forward / tf.ms) * tf.ms - count * tf.ms : Infinity);
   log(`Measuring ${(last - first) / tf.ms + 1} ${tf.label} candles, ${new Date(first).toISOString()} … ${new Date(last + tf.ms).toISOString()}`);
 
-  const rangeMs = INTERVAL_MS[tf.rangeInterval];
+  const rangeMs = tf.windows.long * 1000;
+  // bars under a minute (M1's 5 s blocks and 15 s ranges) are built from the candles' own
+  // seconds as the replay goes, as the page builds them from the kept seconds
+  const local = (ms) => ms < 60_000;
   const [candleBars, minutes, blocks, ranges] = await Promise.all([
     source.klineRange(tf.interval, tf.ms, first - (tf.contextCandles + 1) * tf.ms, last + tf.ms),
     source.klineRange('1m', 60_000, first - (tf.contextMinutes + 1) * 60_000, last),
-    source.klineRange(cal.interval, cal.blockMs, first - (cal.lookback + 2) * cal.blockMs, last),
-    tf.rangeInterval === cal.interval ? null : source.klineRange(tf.rangeInterval, rangeMs, first - 50 * rangeMs, last),
+    local(cal.blockMs) ? [] : source.klineRange(cal.interval, cal.blockMs, first - (cal.lookback + 2) * cal.blockMs, last),
+    tf.rangeInterval === cal.interval ? null
+      : local(rangeMs) ? [] : source.klineRange(tf.rangeInterval, INTERVAL_MS[tf.rangeInterval], first - 50 * rangeMs, last),
   ]);
 
   const candles = [];
-  const minBars = Math.round(tf.sec * (5 / 6)); // H1: 3000
+  const minBars = Math.round(tf.sec * (5 / 6)); // M15: 750
   for (let t = first; t <= last; t += tf.ms) {
     const official = candleBars.find((b) => b.t === t);
     if (!official) continue;
     const bars = await secondsOf(source, t, cacheDir, tf);
     if (bars.length < minBars) { log(`skip ${new Date(t).toISOString()}: ${bars.length} bars`); continue; }
-    const context = buildContext({ openTime: t, candles: candleBars, minutes, blocks, ranges: ranges ?? blocks }, tf);
+    const recent = (list, ms) => (local(ms) ? list.slice(-1001) : list); // only bars before t are in a local list
+    const context = buildContext({ openTime: t, candles: candleBars, minutes, blocks: recent(blocks, cal.blockMs),
+      ranges: ranges ? recent(ranges, rangeMs) : recent(blocks, cal.blockMs) }, tf);
+    if (local(cal.blockMs)) blocks.push(...aggregateBars(bars, cal.blockMs));
+    if (ranges && local(rangeMs)) ranges.push(...aggregateBars(bars, rangeMs));
     candles.push(measureHour(t, official, context, bars, STEP, tf));
     if (candles.length % 24 === 0) log(`… ${candles.length} candles`);
   }
