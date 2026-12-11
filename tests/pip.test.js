@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 
 /*
  * The phone's floating window (video Picture-in-Picture): data model, the three timeframes,
- * the small candle charts, the M5 signal strip, the sound (two tones only), the layout and the
- * drawing. The drawing runs on a fake 2D context that
+ * the small candle charts, the M5 signal in the header, the sound (two tones only), the layout
+ * and the drawing. The drawing runs on a fake 2D context that
  * records every call, so the tests can check that each text stays inside the area the rounded
  * corners cannot reach, that no two texts overlap, and that nothing prints undefined / NaN.
  * (How it looks still needs a real phone; a headless-browser render was checked by eye.)
@@ -56,8 +56,8 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { pipModel, frameOf, chartOf, signalOf, CHART_MAX, alignmentOf, alignBanner, AlignAge, FlagHold, ageText, dollars, flagOf, agreeOf, zoneOf, VEL_STRONG, LATE, CLOSE_MARGIN, closeMargin, smcOf, srOf, srPosition } = await import('../src/ui/pipModel.js');
-const { drawPip, pipLayout, cornerPad, CORNER_CSS, LEVEL_COLORS, COLORS, SR_TOP, SR_CLEAR, SCORE_SIZE, TRI, TRI_LINE, CHART, meterTriangle } = await import('../src/ui/pipDraw.js');
+const { pipModel, frameOf, chartOf, signalOf, CHART_MAX, FlagHold, ageText, dollars, flagOf, agreeOf, zoneOf, VEL_STRONG, LATE, CLOSE_MARGIN, closeMargin, smcOf, srOf, srPosition } = await import('../src/ui/pipModel.js');
+const { drawPip, pipLayout, cornerPad, CORNER_CSS, LEVEL_COLORS, COLORS, SR_TOP, SR_CLEAR, SCORE_SIZE, TRI, TRI_LINE, CHART, SIGNAL_REF, meterTriangle } = await import('../src/ui/pipDraw.js');
 const { lowestIn } = await import('../src/ui/triangles.js');
 const { Chime, SOUNDS } = await import('../src/ui/chime.js');
 const { VideoPip, pictureSize, windowCssWidth, FLASH_MS } = await import('../src/ui/videoPip.js');
@@ -225,7 +225,6 @@ test('no data: every text is N/A, never undefined or NaN', () => {
   const m = pipModel(TIMEFRAME_ORDER.map(emptyInfo));
   assert.equal(m.price, 'N/A');
   assert.equal(m.state, 'Connecting');
-  assert.equal(m.align.text, 'WAITING FOR DATA');
   assert.equal(m.live, false);
   for (const t of strings({ ...m, frames: null })) assert.doesNotMatch(t, BAD, t);
   const none = pipModel([]);
@@ -233,24 +232,7 @@ test('no data: every text is N/A, never undefined or NaN', () => {
   assert.deepEqual(TIMEFRAME_ORDER, ['M15', 'M5', 'M1']);
   assert.deepEqual(none.charts.map((x) => [x.label, x.candles.length]), [['M15', 0], ['M5', 0], ['M1', 0]]); // three empty charts
   assert.equal(none.signal.sub, 'waiting');
-  assert.equal(none.align.text, 'WAITING FOR DATA');
   assert.equal(none.state, 'Connecting');
-});
-
-test('banner: all three on one side ("ALL 3"), or how they split', () => {
-  const fr = (side) => ({ side });
-  assert.equal(alignmentOf(['Bullish', 'Bullish', 'Bullish']), 'Bullish');
-  assert.equal(alignmentOf(['Bearish', 'Bearish', 'Bearish']), 'Bearish');
-  assert.equal(alignmentOf(['Bullish', 'Bullish', 'Balanced']), null);
-  assert.equal(alignmentOf(['Bullish', 'Bullish', null]), null);
-  assert.equal(alignmentOf([]), null);
-  assert.equal(alignBanner(['Bullish', 'Bullish', 'Bullish'].map(fr)).text, '▲ ALL 3 BULLISH');
-  assert.equal(alignBanner(['Bearish', 'Bearish', 'Bearish'].map(fr)).text, '▼ ALL 3 BEARISH');
-  const mixed = alignBanner(['Bullish', 'Bearish', null].map(fr));
-  assert.equal(mixed.text, 'MIXED ▲1 ▼1 =0 ?1');
-  assert.equal(mixed.short, '▲1 ▼1 =0 ?1');
-  assert.deepEqual(mixed.counts, { bull: 1, bear: 1, balanced: 0, na: 1 });
-  assert.equal(alignBanner(['Bullish', 'Balanced', 'Bullish'].map(fr)).text, 'MIXED ▲2 ▼0 =1');
 });
 
 test('whole model: three frames M15, M5, M1, their charts, the M5 signal, live price, worst connection state', () => {
@@ -260,8 +242,8 @@ test('whole model: three frames M15, M5, M1, their charts, the M5 signal, live p
   assert.deepEqual(m.frames.map((f) => f.label), ['M15', 'M5', 'M1']);
   assert.deepEqual(m.charts.map((x) => x.label), ['M15', 'M5', 'M1']); // left to right
   assert.equal(m.signal.text, '▲ UP 14:35');
-  assert.equal(m.align.side, 'Bullish');
-  assert.equal(m.align.text, '▲ ALL 3 BULLISH');
+  // all three Bullish: no ALL 3 / MIXED banner any more (a weak signal); the M5 signal has its place
+  assert.equal('align' in m, false);
   assert.equal(m.live, true);
   assert.match(m.price, /^\$\d{1,3}(,\d{3})*$/);
   infos[2] = { ...infos[2], live: false, state: 'Stale', stateTone: 'warn' };
@@ -297,7 +279,7 @@ test('chart data: finished candles kept with the context, then the running one; 
 });
 
 test('signal in the floating window: direction and candle, seconds since it sounded, its result after the close', () => {
-  assert.deepEqual(signalOf(null), { tone: 'na', text: 'M5 SIGNAL', sub: 'waiting', running: false, ageSec: null });
+  assert.deepEqual(signalOf(null), { tone: 'na', text: 'M5 SIGNAL', sub: 'waiting', short: 'M5 SIGNAL', tiny: 'M5', running: false, ageSec: null });
   const upSig = signalOf(shownOf());
   assert.deepEqual([upSig.tone, upSig.text, upSig.sub, upSig.running], ['bull', '▲ UP 14:35', '0:12 ago', true]);
   const dn = signalOf(shownOf({ direction: 'Down', candle: '09:05', ageSec: 75 }));
@@ -309,10 +291,23 @@ test('signal in the floating window: direction and candle, seconds since it soun
   assert.equal(signalOf(shownOf({ running: false, outcome: 'tie', won: false })).sub, '= TIE ✗');
   assert.equal(signalOf(shownOf({ direction: 'Down', running: false, outcome: 'tie', won: true })).sub, '= TIE ✓');
   for (const t of strings(signalOf(shownOf()))) assert.doesNotMatch(t, BAD, t);
+  // one text for a narrow header: direction and candle, then ✓ / ✗ once the result is in
+  assert.deepEqual([upSig.short, upSig.tiny], ['▲ UP 14:35', '▲ UP']);
+  assert.deepEqual([dn.short, dn.tiny], ['▼ DOWN 09:05', '▼ DOWN']);
+  const won = signalOf(shownOf({ running: false, outcome: 'for', won: true })), lost = signalOf(shownOf({ direction: 'Down', running: false, outcome: 'against', won: false }));
+  assert.deepEqual([won.short, won.tiny], ['▲ UP ✓', '▲ ✓']);
+  assert.deepEqual([lost.short, lost.tiny], ['▼ DOWN ✗', '▼ ✗']);
+  const tie = signalOf(shownOf({ direction: 'Down', running: false, outcome: 'tie', won: true }));
+  assert.deepEqual([tie.short, tie.tiny], ['▼ DOWN ✓', '▼ ✓']);
+  // closed, result not in yet: still the candle
+  assert.equal(signalOf(shownOf({ running: false, ageSec: 310 })).short, '▲ UP 14:35');
+  // the seconds since it sounded
+  assert.equal(ageText(0), '0:00');
+  assert.equal(ageText(45.9), '0:45');
+  assert.equal(ageText(599), '9:59');
+  assert.equal(ageText(3900), '1h05m');
+  assert.equal(ageText(null), '');
 });
-
-/** Sides from a pattern: b Bullish, r Bearish, e Balanced, n no reading yet. */
-const S = (pattern) => pattern.split('').map((ch) => ({ b: 'Bullish', r: 'Bearish', e: 'Balanced', n: null }[ch]));
 
 test('caution hold: TURN? and VOL↑ stay 10 s after they clear, a higher one stays in front', () => {
   const h = new FlagHold({ holdMs: 10_000 });
@@ -478,15 +473,16 @@ test('drawing: texts stay clear of the rounded corners and never overlap, at eve
   for (const id of TIMEFRAME_ORDER) assert.equal(all.filter((t) => t === id).length, 2, `${id} label`);
   assert.ok(all.includes('▲ UP 14:35') && all.includes('0:12 ago'), 'the M5 signal');
   assert.ok(all.includes('BULLISH') && all.includes('BEARISH'));
-  assert.ok(all.some((t) => /^MIXED/.test(t)));
+  assert.ok(!all.some((t) => /^MIXED|ALL 3|WAITING FOR DATA/.test(t)), 'no banner');
   assert.ok(all.some((t) => /^DN \d+%$/.test(t)) && all.some((t) => /^UP \d+%$/.test(t)));
   assert.ok(all.some((t) => t.startsWith('±$')), 'the move still to come');
   assert.ok(all.some((t) => /^\d+% agree$/.test(t)));
   assert.ok(!all.some((t) => /%$/.test(t) && /\$/.test(t)), 'no % beside the dollar change');
   assert.ok(all.includes('LIVE'));
-  const banner = checkDrawing(aligned, 16 / 9, 80, 'banner').texts.map((t) => t.str);
-  assert.ok(banner.includes('▲ ALL 3 BULLISH'));
-  assert.ok(banner.includes('▼ DOWN 23:55') && banner.includes('✗ AGAINST'), 'the signal beside the ALL 3 banner, not instead of it');
+  // all three Bullish: still no banner, the signal's result in its place
+  const allUp = checkDrawing(aligned, 16 / 9, 80, 'aligned').texts.map((t) => t.str);
+  assert.ok(!allUp.some((t) => /ALL 3|MIXED/.test(t)));
+  assert.ok(allUp.includes('▼ DOWN 23:55') && allUp.includes('✗ AGAINST'));
 });
 
 /** The chart cell's candles as drawn: the rectangles of their paths inside the chart cell. */
@@ -514,12 +510,18 @@ test('chart cell: on top, three charts M15 | M5 | M1 from the left, labels in th
     // each chart its own scale: its highest and lowest price, whole dollars
     const prices = inChart.filter((t) => /^\d{2,3},\d{3}$/.test(t.str));
     assert.equal(prices.length, 6, `${aspect}: two prices per chart`);
-    // as many candles as fit at CHART.slot u each (never thinner than CHART.minSlotPx), the newest at the right
+    // the charts fill the cell from its top (no signal strip in it any more: the signal is in the header)
     const u = L.unit, ip = 0.06 * u, gap = 0.05 * u;
+    assert.ok(labels.every((t) => t.y0 - L.chart.y < ip + 0.12 * u), `${aspect}: labels at the top of the cell`);
+    assert.ok(!inChart.some((t) => /SIGNAL|UP 14:35|ago$/.test(t.str)), `${aspect}: no signal in the chart cell`);
+    // as many candles as fit at CHART.slot u each (never thinner than CHART.minSlotPx), the newest at the right:
+    // zoomed in, 0.045 u a candle (0.03 before), so 13 at 1280 × 720 (20 before)
+    assert.equal(CHART.slot, 0.045);
     const cw = (L.chart.w - 2 * ip - 2 * gap) / 3;
     const slot = Math.max(CHART.minSlotPx, CHART.slot * u), body = Math.max(1, slot * 0.66);
     const fit = Math.min(CHART_MAX, Math.floor((cw - 0.02 * u) / slot));
-    assert.ok(fit >= 15, `${aspect}: ${fit} candles per chart`);
+    assert.ok(fit >= 12, `${aspect}: ${fit} candles per chart`);
+    if (aspect === 16 / 9) assert.equal(fit, 13);
     const bodies = chartRects(c, L.chart).filter(([, , , w]) => Math.abs(w - body) < 1e-9);
     for (let i = 0; i < 3; i++) {
       const x0 = L.chart.x + ip + i * (cw + gap);
@@ -541,7 +543,7 @@ test('chart cell: Japanese candles in the window green and red, the running one 
   // colours of the bars drawn in the first chart: up green, down red, a faint white line at the price now
   const c2 = recorder();
   const L2 = drawPip(c2, pipModel([info, emptyInfo('M5'), emptyInfo('M1')]), { width: 1280, height: 720, radius: 80 });
-  const inFirst = c2.calls.filter(([n, x, y]) => (n === 'rect' || n === 'fillRect') && x >= L2.chart.x && x <= L2.chart.x + L2.chart.w / 3 && y >= L2.chart.y + CHART.strip * L2.unit);
+  const inFirst = c2.calls.filter(([n, x, y]) => (n === 'rect' || n === 'fillRect') && x >= L2.chart.x && x <= L2.chart.x + L2.chart.w / 3 && y >= L2.chart.y);
   const rects = inFirst.filter(([n]) => n === 'rect');
   assert.equal(rects.filter((r) => r[5] === COLORS.bull).length, 4, 'two green candles: wick and body each');
   assert.equal(rects.filter((r) => r[5] === COLORS.bear).length, 2, 'one red candle');
@@ -590,12 +592,12 @@ test('floating window: the tap unlocks the app\'s one sound; the window plays no
   assert.equal(pip.active, true);
   assert.deepEqual(changes, [true]);
 
-  // all three agree for minutes: the banner says so, but no sound (the sound is the M5 signal's)
+  // all three agree for minutes: no banner and no sound (the sound is the M5 signal's)
   infos = TIMEFRAME_ORDER.map((id) => infoOf(up, id));
   for (let k = 0; k < 400; k++) { t += 500; pip.refresh(); }
   assert.deepEqual(chime.played, []);
-  assert.ok(pip.canvas.ctx.texts.some((x) => x.str.startsWith('▲ ALL 3')));
-  // the M5 signal: drawn on the chart cell's strip (its sound is played by the signal, once for the app)
+  assert.ok(!pip.canvas.ctx.texts.some((x) => /ALL 3|MIXED/.test(x.str)));
+  // the M5 signal: drawn in the header (its sound is played by the signal, once for the app)
   shown = shownOf({ ageSec: 2 });
   t += 500; pip.refresh();
   assert.ok(pip.canvas.ctx.texts.some((x) => x.str === '▲ UP 14:35'));
@@ -606,8 +608,8 @@ test('floating window: the tap unlocks the app\'s one sound; the window plays no
   pip.signal = () => { throw new Error('boom'); };
   t += 1000;
   pip.refresh();
-  assert.ok(pip.canvas.ctx.texts.some((x) => x.str === 'WAITING FOR DATA'));
   assert.ok(pip.canvas.ctx.texts.some((x) => x.str === 'M5 SIGNAL'));
+  assert.ok(pip.canvas.ctx.texts.some((x) => x.str === 'N/A'));
 
   await pip.close();
   assert.equal(pip.active, false);
@@ -627,7 +629,6 @@ test('floating window: refreshes are throttled; an unchanged picture is not pain
   const chime = fakeChime();
   const pip = new VideoPip({}, () => {}, { source: () => infos, chime, now: () => t });
   try {
-  for (let k = 0; k < 30; k++) { t += 500; pip.observe(); }
   await pip.open();
   assert.deepEqual(chime.played, []);
   const before = pip.canvas.ctx.calls.length;
@@ -859,152 +860,83 @@ test('Close Estimate from few past candles: "~" and a faded bar', () => {
   }
 });
 
-test('signal strip outline: thick and white for FLASH_MS after the signal sounded; the banner is never outlined for a sound', () => {
+test('signal outline in the header: thick and white for FLASH_MS after the signal sounded, its colour otherwise', () => {
   assert.equal(FLASH_MS, 8000);
   const aligned = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)), shownOf());
   const strokes = (flash) => {
     const c = pathRecorder();
     const L = drawPip(c, aligned, { width: 1280, height: 720, radius: 80, flash });
-    const inChart = (p) => p.pts.every(([x, y]) => x >= L.chart.x && x <= L.chart.x + L.chart.w && y >= L.chart.y && y <= L.chart.y + L.chart.h);
+    const inHead = (p) => p.pts.every(([, y]) => y >= L.head.y - 1 && y <= L.head.y + L.head.h + 1);
     const round = c.paths.filter((p) => p.strokes.length && p.round);
-    return { banner: round[0].strokes[0], strip: round.filter(inChart).map((p) => p.strokes[0]).find((x) => x.color !== COLORS.line) };
+    return { head: round.filter(inHead).map((p) => ({ ...p.strokes[0], fill: p.fills[0] })), cells: round.filter((p) => !inHead(p)).map((p) => p.strokes[0]) };
   };
   const on = strokes(true), off = strokes(false);
-  // the banner (first outlined round shape) is the same either way
-  assert.deepEqual(on.banner, off.banner);
-  // the signal strip: white and thick after the sound, its colour and thin otherwise
-  assert.equal(on.strip.color, COLORS.text);
-  assert.equal(off.strip.color, COLORS.bull);
-  assert.ok(on.strip.width > 2 * off.strip.width);
+  // one outlined shape in the header: the signal, filled green while its candle runs
+  assert.equal(on.head.length, 1);
+  assert.equal(off.head.length, 1);
+  assert.equal(off.head[0].fill, COLORS.bull);
+  // white and thick after the sound, its colour and thin otherwise
+  assert.equal(on.head[0].color, COLORS.text);
+  assert.equal(off.head[0].color, COLORS.bull);
+  assert.ok(on.head[0].width > 2 * off.head[0].width);
+  // the cells below are not outlined for a sound
+  assert.deepEqual(on.cells, off.cells);
 });
 
-// ---------- how long all three have agreed ----------
-test('alignment age: "2:15" below an hour, "1h05m" above, "≥" when the start was not seen', () => {
-  assert.equal(ageText(0), '0:00');
-  assert.equal(ageText(45.9), '0:45');
-  assert.equal(ageText(135), '2:15');
-  assert.equal(ageText(3599), '59:59');
-  assert.equal(ageText(3600), '1h00m');
-  assert.equal(ageText(3900), '1h05m');
-  assert.equal(ageText(135, false), '≥2:15');
-  assert.equal(ageText(null), '');
-  const fr = (side) => ({ side });
-  const bull = ['Bullish', 'Bullish', 'Bullish'].map(fr);
-  const a = alignBanner(bull, { side: 'Bullish', sec: 135, exact: true });
-  assert.equal(a.text, '▲ ALL 3 BULLISH · 2:15');
-  assert.equal(a.short, '▲ ALL 3 · 2:15');
-  assert.equal(a.tiny, '▲ 2:15');
-  assert.equal(a.since, '2:15');
-  const b = alignBanner(['Bearish', 'Bearish', 'Bearish'].map(fr), { side: 'Bearish', sec: 40, exact: false });
-  assert.equal(b.short, '▼ ALL 3 · ≥0:40');
-  // an age of another side, or no alignment: no age
-  assert.equal(alignBanner(bull, { side: 'Bearish', sec: 40, exact: true }).text, '▲ ALL 3 BULLISH');
-  assert.equal(alignBanner(['Bullish', 'Bullish', 'Balanced'].map(fr), { side: 'Bullish', sec: 40, exact: true }).text, 'MIXED ▲2 ▼0 =1');
-  assert.equal(alignBanner(bull).text, '▲ ALL 3 BULLISH');
-});
-
-test('alignment age: timed from the moment all three turned, a flicker does not restart it', () => {
-  const g = new AlignAge();
-  let t = 0;
-  assert.equal(g.update(S('bre'), t), null);
-  t += 1000;
-  assert.deepEqual(g.update(S('bbb'), t), { side: 'Bullish', sec: 0, exact: true });
-  t += 135_000;
-  assert.deepEqual(g.update(S('bbb'), t), { side: 'Bullish', sec: 135, exact: true });
-  // M1 Balanced for 20 s, then back: the same alignment, the clock goes on
-  for (let k = 0; k < 20; k++) { t += 1000; assert.equal(g.update(S('bbe'), t), null); }
-  t += 1000;
-  assert.equal(g.update(S('bbb'), t).sec, 156);
-  // a new candle (no reading yet) is not a change, however long it lasts
-  for (let k = 0; k < 60; k++) { t += 1000; g.update(S('bbn'), t); }
-  t += 1000;
-  assert.equal(g.update(S('bbb'), t).sec, 217);
-  // a real change for 30 s ends it; the next alignment starts from 0:00
-  for (let k = 0; k < 31; k++) { t += 1000; g.update(S('bbr'), t); }
-  t += 1000;
-  assert.deepEqual(g.update(S('bbb'), t), { side: 'Bullish', sec: 0, exact: true });
-  // the opposite alignment starts its own clock at once
-  t += 5000;
-  assert.deepEqual(g.update(S('rrr'), t), { side: 'Bearish', sec: 0, exact: true });
-});
-
-test('alignment age: "≥" when already aligned when first seen, or after the data was out of sight', () => {
-  const g = new AlignAge();
-  let t = 0;
-  // the page has just opened and all three already agree: it began then or earlier
-  assert.deepEqual(g.update(S('bbb'), t), { side: 'Bullish', sec: 0, exact: false });
-  t += 90_000;
-  assert.deepEqual(g.update(S('bbb'), t), { side: 'Bullish', sec: 90, exact: false });
-  // timeframes getting their first reading one by one are not "seen off the side"
-  const h = new AlignAge();
-  h.update(S('nnn'), 0);
-  h.update(S('bnn'), 1000);
-  assert.equal(h.update(S('bbb'), 2000).exact, false);
-  // not live: nothing starts, nothing ends
-  const k = new AlignAge();
-  k.update(S('bre'), 0);
-  assert.equal(k.update(S('bbb'), 1000, false), null);
-  assert.equal(k.side, null);
-  // a short pause of the data (M15 resyncing at its new candle) keeps what was seen
-  assert.equal(k.update(S('bbb'), 3000).exact, true);
-  for (let j = 0; j < 40; j++) k.update(S('rrr'), 4000 + j * 1000, false);
-  assert.equal(k.side, 'Bullish');
-  // out of sight longer than 30 s: an alignment found after it may have begun unseen
-  const m = new AlignAge();
-  m.update(S('bre'), 0);
-  assert.equal(m.update(S('bbb'), 60_000).exact, false);
-});
-
-test('floating window: the age keeps counting while the window is closed, and is drawn in the banner', async () => {
-  let t = 0;
-  let infos = TIMEFRAME_ORDER.map((id, i) => infoOf(i === 2 ? down : up, id));
-  const chime = fakeChime();
-  const pip = new VideoPip({}, () => {}, { source: () => infos, chime, now: () => t });
-  try {
-    const drawn = () => pip.canvas.ctx.calls.length;
-    const before = drawn();
-    t += 1000; pip.observe();
-    infos = TIMEFRAME_ORDER.map((id) => infoOf(up, id)); // all three agree, window closed
-    t += 1000; pip.observe();
-    t += 100; pip.observe(); // throttled like the redraw
-    for (let k = 0; k < 270; k++) { t += 500; pip.observe(); }
-    assert.equal(drawn(), before, 'closed: nothing drawn');
-    await pip.open();
-    // the banner shows that this alignment is 2:15 old (and no sound: the banner is shown only)
-    const banner = pip.canvas.ctx.texts.filter((x) => x.str.startsWith('▲ ALL 3')).at(-1);
-    assert.match(banner.str, /· 2:15$/);
-    t += 60_000; pip.refresh();
-    assert.match(pip.canvas.ctx.texts.filter((x) => x.str.startsWith('▲ ALL 3')).at(-1).str, /· 3:15$/);
-    // closing and opening again does not restart the clock
-    await pip.close();
-    t += 5000; pip.observe();
-    await pip.open();
-    assert.match(pip.canvas.ctx.texts.filter((x) => x.str.startsWith('▲ ALL 3')).at(-1).str, /· 3:20$/);
-    assert.deepEqual(chime.played, []);
-  } finally {
-    await pip.close();
-  }
-});
-
-test('banner with its age: fits at every shape and never loses the age', () => {
-  const aligned = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)), shownOf());
-  const long = { ...aligned, align: alignBanner(aligned.frames, { side: 'Bullish', sec: 12 * 3600 + 300, exact: false }) };
-  assert.equal(long.align.text, '▲ ALL 3 BULLISH · ≥12h05m');
-  for (const aspect of SHAPES) {
-    for (const radius of [0, 90]) {
-      const c = checkDrawing(long, aspect, radius, `age ${aspect.toFixed(2)} r${radius}`);
-      const banner = c.texts.find((x) => x.str.startsWith('▲') && !x.str.startsWith('▲ UP'));
-      assert.ok(banner, `banner at ${aspect.toFixed(2)}`);
-      assert.match(banner.str, /^▲( ALL 3( BULLISH)? ·)? ≥12h05m$/);
+test('header: the M5 signal where the ALL 3 / MIXED banner was, between the price and the state, at every shape', () => {
+  const signals = [
+    shownOf(), // running: "▲ UP 14:35 … 0:12 ago"
+    shownOf({ direction: 'Down', candle: '23:55', ageSec: 599, running: false, outcome: 'against', won: false }),
+    shownOf({ running: false, outcome: 'tie', won: false, ageSec: 400 }),
+    null, // "M5 SIGNAL … waiting"
+  ];
+  for (const shown of signals) {
+    const model = pipModel(TIMEFRAME_ORDER.map((id, i) => infoOf(i % 2 ? down : up, id)), shown);
+    const sig = model.signal;
+    for (const aspect of SHAPES) {
+      for (const radius of [0, 90]) {
+        const label = `${sig.text} ${aspect.toFixed(2)} r${radius}`;
+        const c = checkDrawing(model, aspect, radius, label);
+        const { width, height } = pictureSize(aspect);
+        const L = pipLayout(width, height, radius, 4);
+        const inHead = c.texts.filter((t) => (t.y0 + t.y1) / 2 <= L.head.y + L.head.h);
+        const price = inHead.find((t) => t.str === model.price), state = inHead.find((t) => t.str === 'CONNECTING' || t.str === 'LIVE');
+        const drawn = inHead.filter((t) => t !== price && t !== state && t.str !== 'BTC').map((t) => t.str);
+        // two parts, or one of the narrow forms
+        assert.ok([[sig.text, sig.sub], [sig.short], [sig.tiny]].some((f) => f.join('|') === drawn.join('|')), `${label}: ${drawn}`);
+        for (const t of inHead.filter((x) => drawn.includes(x.str))) {
+          assert.ok(t.x0 > price.x1 && t.x1 < state.x0, `${label}: "${t.str}" between the price and the state`);
+          assert.ok(t.size >= 0.75 * 0.82 * 0.155 * L.unit || drawn[0] === sig.tiny, `${label}: "${t.str}" ${(t.size / L.unit).toFixed(3)} u`);
+        }
+      }
     }
+    // the usual 16:9 window: both parts, full size, in the middle of the header
+    const c = checkDrawing(model, 16 / 9, 80, `${sig.text} 16:9`);
+    const L = pipLayout(1280, 720, 80, 4);
+    const u = L.unit;
+    const text = c.texts.find((t) => t.str === sig.text), sub = c.texts.find((t) => t.str === sig.sub);
+    const price = c.texts.find((t) => t.str === model.price), state = c.texts.find((t) => t.str === 'LIVE');
+    assert.ok(text && sub, sig.text);
+    assert.ok(Math.abs(text.size - 0.155 * u) < 0.5, `${(text.size / u).toFixed(3)} u`);
+    // over the middle of the header, where the banner was: centred, unless a long price pushes it right
+    const left = text.x0 - 0.1 * u, right = sub.x1 + 0.1 * u, bw = right - left;
+    assert.ok(left < 640 && right > 640, 'over the middle of the header');
+    const mid = Math.min(Math.max(640, price.x1 + 0.08 * u + bw / 2), state.x0 - 0.08 * u - bw / 2);
+    assert.ok(Math.abs((left + right) / 2 - mid) < 1, 'centred as far as the price lets it');
   }
-  // the usual 16:9 window: the user's example, at a readable size
-  const m = { ...aligned, align: alignBanner(aligned.frames, { side: 'Bullish', sec: 135, exact: true }) };
-  const L = pipLayout(1280, 720, 80, 4);
-  const c = checkDrawing(m, 16 / 9, 80, 'age 16:9');
-  const banner = c.texts.find((x) => x.str.startsWith('▲ ALL 3'));
-  assert.match(banner.str, /^▲ ALL 3( BULLISH)? · 2:15$/);
-  assert.ok(banner.size >= 0.15 * L.unit, `banner ${banner.size.toFixed(1)}px`);
+  // a portrait window: one text, as large as before
+  const up9 = pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)), shownOf());
+  const portrait = checkDrawing(up9, 9 / 16, 80, 'portrait').texts.find((t) => t.str === '▲ UP');
+  const Lp = pipLayout(...Object.values(pictureSize(9 / 16)), 80, 4);
+  assert.ok(portrait && portrait.size >= 0.15 * Lp.unit);
+  // the pill keeps its width while the seconds count: "0:05 ago" and "9:59 ago" start and end alike
+  const at = (ageSec) => {
+    const c = recorder();
+    drawPip(c, pipModel(TIMEFRAME_ORDER.map((id) => infoOf(up, id)), shownOf({ ageSec })), { width: 1280, height: 720, radius: 80 });
+    return [c.texts.find((t) => t.str === '▲ UP 14:35').x0, c.texts.find((t) => t.str.endsWith(' ago')).x1];
+  };
+  assert.deepEqual(at(5), at(599));
+  assert.equal(SIGNAL_REF.text.length, '▼ DOWN 23:55'.length); // the widest direction and candle
 });
 
 // ---------- the last 10% of the candle ----------

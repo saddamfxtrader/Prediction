@@ -8,11 +8,12 @@
  *   leaves the cells wide enough (16:9), else 4 rows (charts on top, then M15, M5, M1).
  *   Every cell has the size a timeframe cell had before, so no text got smaller.
  *   Font sizes follow the cell size (`unit`), so a bigger window means bigger text.
- * - The chart cell (chartCell): the M5 signal on a strip along its top (direction, the M5
- *   candle it is for, seconds since it sounded; a thick outline for a few seconds after the
- *   sound), and under it three small live candle charts side by side, M15, M5, M1 from the
- *   left, each with its own price scale (highest and lowest price above and below it) and a
- *   faint line at the price now.
+ * - The header: BTC price · the M5 signal (direction, the M5 candle it is for, seconds since
+ *   it sounded or its result; a thick outline for a few seconds after the sound) · connection
+ *   state and sound.
+ * - The chart cell (chartCell): three small live candle charts side by side over its whole
+ *   height, M15, M5, M1 from the left, each with its own price scale (highest and lowest price
+ *   above and below it) and a faint line at the price now.
  * - Phones round the window's corners. Every text and meter stays inside a margin that
  *   the rounding cannot reach: for a corner of radius r, a margin of r·(1 − 1/√2) keeps
  *   the content rectangle's own corner on the arc, so nothing is cut.
@@ -597,13 +598,14 @@ function speaker(c, x, y, s, on) {
   c.stroke();
 }
 
+/** Widest usual texts of the M5 signal: the pill keeps this width while the seconds count. */
+export const SIGNAL_REF = { text: '▼ DOWN 00:00', sub: '00:00 ago' };
+
 /**
- * Header: BTC price · the three-timeframe banner · connection state and sound.
- * The banner keeps how long all three have agreed ("· 2:15") in every form: a narrow window
- * drops the word BULLISH / BEARISH ("▲ ALL 3 · 2:15"), a tall narrow one also "ALL 3"
- * ("▲ 2:15": the filled colour already says all three), never the age.
+ * Header: BTC price · the M5 signal · connection state and sound. The signal sits in the
+ * middle (signalPill).
  */
-function header(c, m, h, u, { sound }) {
+function header(c, m, h, u, { sound, flash }) {
   const y = h.y + h.h / 2;
   const left = h.x, right = h.x + h.w;
   const iconW = sound ? 0.2 * u : 0;
@@ -617,31 +619,57 @@ function header(c, m, h, u, { sound }) {
   // a price that is not live (offline, stale) is grey, like the cells it belongs to
   const priceW = text(c, m.price, left + symW + 0.05 * u, y, 0.19 * u, { weight: 900, color: m.priceLive === false ? COLORS.na : COLORS.text, maxW: h.w * 0.25 });
   const leftEnd = left + symW + 0.05 * u + priceW;
-  // centre: are all three timeframes on one side?
-  const a = m.align, room = rightStart - leftEnd - 0.16 * u;
+  // centre: the M5 signal
+  signalPill(c, m.signal, h, u, leftEnd, rightStart, flash);
+}
+
+/**
+ * The M5 signal in the middle of the header: "▲ UP 14:35 ...... 0:12 ago" on green (▼ DOWN on
+ * red) while its candle runs, outlined in its colour after the close with the result
+ * ("✓ FOR"), else "M5 SIGNAL ...... waiting" in grey; a thick white outline for a few seconds
+ * after it sounded (flash). It is as wide as the widest usual texts (SIGNAL_REF), so it does
+ * not change size as the seconds count. A header too narrow for both parts at 75% of their
+ * size (a portrait window) shows one text: signalOf `short` ("▲ UP 14:35", then "▲ UP ✓")
+ * where it fits at 75%, else `tiny` ("▲ UP", then "▲ ✓"), shrunk if it must be.
+ */
+function signalPill(c, sig, h, u, leftEnd, rightStart, flash) {
+  const s = sig ?? { tone: 'na', text: 'M5 SIGNAL', sub: 'waiting', short: 'M5 SIGNAL', tiny: 'M5', running: false };
+  const on = s.tone === 'bull' || s.tone === 'bear', filled = on && s.running;
+  const y = h.y + h.h / 2, ph = Math.min(h.h, 0.25 * u);
+  const size = 0.155 * u, subSize = 0.82 * size, padX = 0.1 * u, inner = 0.2 * u;
+  const room = rightStart - leftEnd - 0.16 * u - 2 * padX;
   if (room <= 0) return;
-  const size = 0.155 * u, padX = 0.1 * u, ph = Math.min(h.h, 0.25 * u);
-  // a narrow window gets a shorter banner ("▲ ALL 3 · 2:15", "▲ 2:15", "▲2 ▼1 =0") rather than tiny text
-  const fits = (str) => measure(c, str, size, 900) * 0.75 <= room - 2 * padX;
-  const label = [a.text, a.short].find(fits) ?? a.tiny ?? a.short;
-  const tw = Math.min(measure(c, label, size, 900), room - 2 * padX);
-  const bw = tw + 2 * padX;
+  const tw = Math.max(measure(c, s.text, size, 900), measure(c, SIGNAL_REF.text, size, 900));
+  const sw = Math.max(measure(c, s.sub, subSize, 800), measure(c, SIGNAL_REF.sub, subSize, 800));
+  const k = Math.min(1, room / (tw + inner + sw));
+  const both = k >= 0.75;
+  const ones = [s.short, s.tiny].filter(Boolean);
+  const one = both ? '' : ones.find((x) => measure(c, x, size, 900) * 0.75 <= room) ?? ones.at(-1) ?? s.text;
+  const shortW = both ? 0 : measure(c, one, size, 900);
+  const ks = both ? k : Math.min(1, room / Math.max(1, shortW));
+  const bw = (both ? tw + inner + sw : shortW) * ks + 2 * padX;
   const mid = Math.min(Math.max(h.x + h.w / 2, leftEnd + 0.08 * u + bw / 2), rightStart - 0.08 * u - bw / 2);
-  const filled = a.tone === 'bull' || a.tone === 'bear';
-  roundRect(c, mid - bw / 2, y - ph / 2, bw, ph, ph / 2);
-  c.fillStyle = filled ? toneColor(a.tone) : COLORS.panel;
+  const left = mid - bw / 2;
+  roundRect(c, left, y - ph / 2, bw, ph, ph / 2);
+  c.fillStyle = filled ? toneColor(s.tone) : COLORS.panel;
   c.fill();
-  c.lineWidth = Math.max(1.5, 0.015 * u);
-  c.strokeStyle = filled ? toneColor(a.tone) : COLORS.line;
+  c.lineWidth = Math.max(1.5, (flash ? 0.035 : 0.015) * u);
+  c.strokeStyle = flash ? COLORS.text : on ? toneColor(s.tone) : COLORS.line;
   c.stroke();
-  text(c, label, mid, y, size, { weight: 900, color: filled ? COLORS.ink : a.tone === 'na' ? COLORS.na : COLORS.text, align: 'center', maxW: tw });
+  const ink = filled ? COLORS.ink : on ? toneColor(s.tone) : COLORS.na;
+  if (!both) {
+    text(c, one, mid, y, size * ks, { weight: 900, color: ink, align: 'center', maxW: shortW * ks });
+    return;
+  }
+  text(c, s.text, left + padX, y, size * k, { weight: 900, color: ink, maxW: tw * k });
+  text(c, s.sub, left + bw - padX, y, subSize * k, { weight: 800, color: filled ? COLORS.ink : COLORS.muted, align: 'right', maxW: sw * k });
 }
 
 /**
  * Paints the whole floating window. model: pipModel(). opts: width, height (picture px),
  * radius (window corner radius in picture px), sound ('on' | 'off' | null) and flash (the
- * M5 signal just sounded: its strip gets a thick outline). Returns the layout used, with
- * `chart`: the chart cell's rectangle and `frames`: the timeframe cells'.
+ * M5 signal just sounded: its pill in the header gets a thick outline). Returns the layout
+ * used, with `chart`: the chart cell's rectangle and `frames`: the timeframe cells'.
  */
 export function drawPip(c, model, { width, height, radius = 0, sound = null, flash = false } = {}) {
   const L = pipLayout(width, height, radius, Math.max(1, model.frames.length) + 1);
@@ -649,9 +677,9 @@ export function drawPip(c, model, { width, height, radius = 0, sound = null, fla
   c.globalAlpha = 1;
   c.fillStyle = COLORS.bg;
   c.fillRect(0, 0, width, height);
-  header(c, model, L.head, L.unit, { sound });
+  header(c, model, L.head, L.unit, { sound, flash });
   const [chart, ...frames] = L.cells;
-  chartCell(c, model, chart, L.unit, flash);
+  chartCell(c, model, chart, L.unit);
   // a cell whose data is frozen is dimmed on its own (the header says why); a resyncing
   // M15 at its new candle does not dim the two live cells
   model.frames.forEach((f, i) => {
@@ -662,14 +690,14 @@ export function drawPip(c, model, { width, height, radius = 0, sound = null, fla
   return { ...L, chart, frames };
 }
 
-/** The signal strip's height and the charts' label row, price row and least candle slot (u). */
-export const CHART = { strip: 0.24, label: 0.1, price: 0.085, slot: 0.03, minSlotPx: 5 };
-
 /**
- * The chart cell: the M5 signal strip along the top, three small candle charts under it
- * (M15, M5, M1 from the left). flash: the signal just sounded (thick white outline).
+ * The charts' label row, price row and least candle slot (u). A slot of 0.045 u: about 13
+ * candles a chart at 1280 × 720, each half again as wide as at the 0.03 u before. Display choice.
  */
-function chartCell(c, model, r, u, flash) {
+export const CHART = { label: 0.1, price: 0.085, slot: 0.045, minSlotPx: 5 };
+
+/** The chart cell: three small candle charts over its whole height, M15, M5, M1 from the left. */
+function chartCell(c, model, r, u) {
   const ip = 0.06 * u;
   roundRect(c, r.x, r.y, r.w, r.h, 0.07 * u);
   c.fillStyle = COLORS.panel;
@@ -677,11 +705,9 @@ function chartCell(c, model, r, u, flash) {
   c.strokeStyle = COLORS.line;
   c.lineWidth = Math.max(1.5, 0.02 * u);
   c.stroke();
-  const sh = CHART.strip * u;
-  signalStrip(c, model.signal, { x: r.x + ip, y: r.y + ip, w: r.w - 2 * ip, h: sh - ip }, u, flash);
   const charts = model.charts ?? [];
   const n = Math.max(1, charts.length || 3), gap = 0.05 * u;
-  const top = r.y + sh + 0.03 * u, bottom = r.y + r.h - ip;
+  const top = r.y + ip, bottom = r.y + r.h - ip;
   const cw = (r.w - 2 * ip - (n - 1) * gap) / n;
   for (let i = 0; i < n; i++) {
     const box = { x: r.x + ip + i * (cw + gap), y: top, w: cw, h: bottom - top };
@@ -690,31 +716,6 @@ function chartCell(c, model, r, u, flash) {
     candleChart(c, ch, box, u);
   }
   c.globalAlpha = 1;
-}
-
-/**
- * The M5 signal: "▲ UP 14:35" on green (▼ DOWN on red) while its candle runs, outlined in its
- * colour after the close with the result ("✓ FOR"), else "M5 SIGNAL waiting" in grey; on the
- * right the time since it sounded.
- */
-function signalStrip(c, sig, r, u, flash) {
-  const s = sig ?? { tone: 'na', text: 'M5 SIGNAL', sub: 'waiting', running: false };
-  const on = s.tone === 'bull' || s.tone === 'bear';
-  const y = r.y + r.h / 2, size = Math.min(0.16 * u, r.h * 0.62), padX = 0.08 * u;
-  roundRect(c, r.x, r.y, r.w, r.h, Math.min(r.h / 2, 0.06 * u));
-  if (on && s.running) {
-    c.fillStyle = toneColor(s.tone);
-    c.fill();
-  }
-  c.lineWidth = Math.max(1.5, (flash ? 0.035 : 0.015) * u);
-  c.strokeStyle = flash ? COLORS.text : on ? toneColor(s.tone) : COLORS.line;
-  c.stroke();
-  const ink = on && s.running ? COLORS.ink : on ? toneColor(s.tone) : COLORS.na;
-  const subW = measure(c, s.sub, size * 0.82, 800);
-  const room = r.w - 2 * padX;
-  const k = Math.min(1, (room - 0.12 * u) / Math.max(1, measure(c, s.text, size, 900) + subW));
-  text(c, s.text, r.x + padX, y, size, { weight: 900, color: ink, maxW: measure(c, s.text, size, 900) * k });
-  text(c, s.sub, r.x + r.w - padX, y, size * 0.82, { weight: 800, color: on && s.running ? COLORS.ink : COLORS.muted, align: 'right', maxW: subW * k });
 }
 
 /** Whole-dollar price for a chart's scale: "97,512". */
@@ -751,7 +752,7 @@ function candleChart(c, ch, r, u) {
   // newest candle at the right edge; one path and one fill per colour (not a fill per bar):
   // the chart adds as little as possible to the half-second drawing
   const right = area.x + area.w - 0.01 * u;
-  const body = Math.max(1, slot * 0.66), wick = Math.max(1, Math.min(body / 3, 0.006 * u));
+  const body = Math.max(1, slot * 0.66), wick = Math.max(1, Math.min(body / 3, 0.008 * u));
   const bars = { bull: [], bear: [], na: [] };
   list.forEach((b, i) => {
     const mid = right - (list.length - 1 - i) * slot - slot / 2;

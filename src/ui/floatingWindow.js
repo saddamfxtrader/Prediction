@@ -36,14 +36,9 @@ export class FloatingWindow {
     this.apply();
   }
 
-  /**
-   * New data arrived: redraw the phone's floating window if it is open; if not, keep the
-   * clock of how long all three timeframes have agreed, for when it is opened.
-   */
+  /** New data arrived: redraw the phone's floating window if it is open. */
   refreshPip() {
-    if (!this.videoPip) return;
-    if (this.videoPip.active) this.videoPip.refresh();
-    else this.videoPip.observe();
+    if (this.videoPip?.active) this.videoPip.refresh();
   }
 
   #load() {

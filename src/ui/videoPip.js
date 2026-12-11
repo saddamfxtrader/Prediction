@@ -1,4 +1,4 @@
-import { pipModel, alignBanner, AlignAge, FlagHold } from './pipModel.js';
+import { pipModel, FlagHold } from './pipModel.js';
 import { drawPip, CORNER_CSS } from './pipDraw.js';
 import { Chime } from './chime.js';
 import { diag } from '../core/diag.js';
@@ -12,15 +12,12 @@ import { diag } from '../core/diag.js';
  * A page can float only ONE video, so the three timeframes (M15, M5, M1) and their small
  * candle charts are drawn in it, each timeframe with what its Master Meter says and what
  * qualifies it (src/ui/pipModel.js), painted edge to edge and clear of the rounded corners
- * (src/ui/pipDraw.js), and the M5 signal on the chart cell's strip (direction, candle,
+ * (src/ui/pipDraw.js), and the M5 signal in the middle of the header (direction, candle,
  * seconds since it sounded; a thick outline for FLASH_MS after it sounded).
  * The sound is the M5 signal's (src/signal/signalFeed.js plays it once over the page, the
  * floating window and every other tab); this window only unlocks it in the Pop out tap and
  * shows whether it is on. Cautions (TURN?, CONFLICT, VOL↑) are held on screen for 10 s so
  * they do not blink (FlagHold).
- * The banner says how long all three have agreed ("▲ ALL 3 · 2:15", AlignAge); that clock
- * also runs while the window is closed (observe), so opening it on an old alignment does
- * not make it look new. Shown only: no sound.
  */
 const FPS_MS = 500;
 /** Shape asked for: 16:9, the usual floating-window shape. Phones may give another; the drawing follows. */
@@ -31,7 +28,7 @@ const PIXELS = 1280 * 720;
 const ASSUMED_CSS_W = 260;
 /** Android's limits for a floating window's shape. */
 const MIN_ASPECT = 1 / 2.39, MAX_ASPECT = 2.39;
-/** How long the signal strip stays outlined after the signal sounded. */
+/** How long the signal in the header stays outlined after the signal sounded. */
 export const FLASH_MS = 8000;
 /** How long a caution stays on screen after it cleared (FlagHold). */
 const HOLD_MS = 10_000;
@@ -82,9 +79,7 @@ export class VideoPip {
     this.aspect = ASPECT;
     this.winW = null;
     this.hold = new FlagHold({ holdMs: HOLD_MS });
-    this.age = new AlignAge(); // kept when the window is closed and opened again
     this.lastDraw = -Infinity;
-    this.lastRead = -Infinity;
     this.canvas = document.createElement('canvas');
     Object.assign(this.canvas, pictureSize(this.aspect));
     this.ctx = this.canvas.getContext('2d');
@@ -146,34 +141,17 @@ export class VideoPip {
     const t = this.now();
     if (!force && t - this.lastDraw < 200) return;
     this.lastDraw = t;
-    const model = this.#read(t);
+    const model = this.#read();
     this.hold.apply(model.frames, t);
     this.#draw(model, t, force);
   }
 
-  /**
-   * While the window is closed: only keeps the alignment's clock (AlignAge) going, so the
-   * banner shows the real age when the window is opened. Called after every dashboard
-   * update (main.js); nothing is drawn and no sound plays.
-   */
-  observe() {
-    if (this.active) { this.refresh(); return; }
-    const t = this.now();
-    if (t - this.lastRead < 200) return;
-    this.#read(t);
-  }
-
-  /** The three timeframes and the M5 signal now, with the alignment's age in the banner. */
-  #read(t) {
-    this.lastRead = t;
+  /** The three timeframes and the M5 signal now. */
+  #read() {
     let infos = [], shown = null;
     try { infos = this.source() ?? []; } catch (e) { diag.log('warn', `floating window: ${e.message}`); /* draw N/A rather than stop */ }
     try { shown = this.signal() ?? null; } catch (e) { diag.log('warn', `floating window signal: ${e.message}`); }
-    const model = pipModel(infos, shown);
-    const age = this.age.update(model.frames.map((f) => f.side), t, model.live);
-    if (age) model.align = alignBanner(model.frames, age);
-    model.alignAge = age;
-    return model;
+    return pipModel(infos, shown);
   }
 
   #stopped() {
@@ -208,11 +186,10 @@ export class VideoPip {
       width, height,
       radius: (CORNER_CSS * width) / (this.winW || ASSUMED_CSS_W),
       sound: this.chime.ready ? 'on' : 'off',
-      // the signal strip is outlined for a few seconds after the signal sounded
+      // the signal in the header is outlined for a few seconds after the signal sounded
       flash: Number.isFinite(age) && age * 1000 < FLASH_MS,
     };
-    const { alignAge, ...shown } = model;
-    const sig = JSON.stringify([shown, opts]);
+    const sig = JSON.stringify([model, opts]);
     if (!force && sig === this.lastSig && this.canvas.width === width && this.canvas.height === height) return;
     this.lastSig = sig;
     if (this.canvas.width !== width || this.canvas.height !== height) Object.assign(this.canvas, { width, height });
