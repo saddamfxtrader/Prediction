@@ -130,6 +130,12 @@ test('M5 report and page: forward test split, started or not, switched off; no u
   assert.equal(r.kind, 'm5');
   assert.equal(r.forward.candles, 200);
   assert.equal(r.m5Signal.whole.n, list.length);
+  // the signal's edge uses the scoreboard's fair price of its own row (none in the first fold)
+  const fairRows = withFair(rows, { forwardFrom: split });
+  const priced = list.map((x) => fairRows.find((q) => q.t === x.t)).filter((q) => q.fair != null);
+  assert.equal(r.m5Signal.whole.fair.n, priced.length);
+  assert.ok(priced.length > 0 && priced.length < list.length);
+  assert.equal(r.m5Signal.whole.ruleFair.n, 0, 'these test signals carry no rule price');
   assert.equal(r.m5Signal.forward.n, list.filter((x) => x.t >= split).length);
   const md = m5Markdown(r);
   for (const h of ['# M5 Up/Down', '## ১. M5 সিগনাল', '### M5 সিগনাল: ফরওয়ার্ড টেস্ট', '## ২.', '## ৩.', '## ৪.', '## ৫. ফরওয়ার্ড টেস্ট: 1970-01-02']) assert.ok(md.includes(h), h);
@@ -155,7 +161,7 @@ test('sigma of 1-minute closes (the same function as the app\'s M5 signal)', () 
 
 test('the M5 signal\'s own numbers: per hour, days without, win rate with its range, Up and Down apart, ties as Down, edge', () => {
   const day = 86_400_000;
-  const s = (t, side, y, extra = {}) => ({ t, m5: Math.floor(t / M5_MS) * M5_MS, off: 60, side, fairSide: 0.8, z: side, y, ...extra });
+  const s = (t, side, y, extra = {}) => ({ t, m5: Math.floor(t / M5_MS) * M5_MS, off: 60, side, fairSide: 0.8, ruleFairSide: 0.7, z: side, y, ...extra });
   const list = [
     s(3_600_000, 1, 1), s(3_900_000, 1, 0), s(7_200_000, -1, 0), s(7_500_000, -1, null), // a tie: the Down signal wins it
     s(day + 3_600_000, 1, null), // a tie: the Up signal loses it
@@ -174,8 +180,14 @@ test('the M5 signal\'s own numbers: per hour, days without, win rate with its ra
   const [lo, hi] = wilson(3, 5);
   assert.deepEqual([x.lo, x.hi], [lo, hi]);
   assert.deepEqual([x.up.n, x.up.win, x.down.n, x.down.win], [3, 1 / 3, 2, 1]);
-  assert.ok(Math.abs(x.fairPaid - 0.8) < 1e-12);
-  assert.ok(Math.abs(x.edge - (0.6 - 0.8)) < 1e-12);
+  // the edge at the scoreboard's fair price, and apart at the rule's own table
+  assert.ok(Math.abs(x.fair.paid - 0.8) < 1e-12);
+  assert.ok(Math.abs(x.fair.edge - (0.6 - 0.8)) < 1e-12);
+  assert.equal(x.fair.n, 5);
+  assert.ok(Math.abs(x.ruleFair.edge - (0.6 - 0.7)) < 1e-12);
+  // a signal without a scoreboard price (the first walk-forward fold) is left out of that edge only
+  const y = signalSummary([...list, s(day + 7_200_000, -1, 0, { fairSide: null })], { reps: 200 });
+  assert.deepEqual([y.n, y.fair.n, y.ruleFair.n], [6, 5, 6]);
   assert.equal(x.simple.agree, 1); // these signals all follow the price
   assert.equal(x.simple.win, x.win);
   assert.equal(x.ruleVersion, SIGNAL.ruleVersion);

@@ -4,7 +4,7 @@
  * window: what the PiP showed at every moment, when the M5 signal sounded, and how the
  * 5-minute candle closed.
  *
- *   node tools/measure-m5.mjs [--days 30] [--out tools/measure-report-m5.json] [--cache .measure-cache]
+ *   node tools/measure-m5.mjs [--days 30] [--out tools/measure-report-signal.json] [--cache .measure-cache]
  *                             [--forward-from 2026-12-12T00:00:00Z | off] [--zips DIR]
  *
  * The three dashboards (M15, M5, M1) are replayed second by second on Binance 1s klines with
@@ -134,7 +134,7 @@ export async function measureM5({
       const hit = state.step(at.m5, res);
       if (hit) {
         fired = hit.side === 'Up' ? 1 : -1;
-        list.push({ t: at.tau, m5: at.m5, off: at.off, side: fired, fairSide: hit.fairSide, prob: hit.prob, z: hit.z, y });
+        list.push({ t: at.tau, m5: at.m5, off: at.off, side: fired, ruleFairSide: hit.fairSide, prob: hit.prob, z: hit.z, y });
       }
     }
     rows.push({
@@ -185,7 +185,7 @@ async function main() {
     return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
   };
   const days = Number(arg('days', 30));
-  const out = arg('out', 'tools/measure-report-m5.json');
+  const out = arg('out', 'tools/measure-report-signal.json');
   const from = String(arg('forward-from', FORWARD.from));
   const forwardFrom = from === 'off' ? null : Date.parse(from);
   if (Number.isNaN(forwardFrom)) throw new Error('--forward-from must be an ISO date (2026-12-12T00:00:00Z) or off');
@@ -195,7 +195,7 @@ async function main() {
   await writeFile(out, JSON.stringify(report, null, 2));
   const p = (x) => (x == null ? '   —  ' : `${(x * 100).toFixed(1)}`.padStart(6));
   const s = report.m5Signal?.whole;
-  if (s) console.log(`\nM5 signal: ${s.n} signals, ${s.perHour?.toFixed(2)} per hour, win ${p(s.win)}% [${p(s.lo)},${p(s.hi)}], edge ${p(s.edge)}¢ [${p(s.edgeLo)},${p(s.edgeHi)}], days without: ${s.daysWithout}`);
+  if (s) console.log(`\nM5 signal: ${s.n} signals, ${s.perHour?.toFixed(2)} per hour, win ${p(s.win)}% [${p(s.lo)},${p(s.hi)}], edge at the scoreboard's fair price ${p(s.fair.edge)}¢ [${p(s.fair.lo)},${p(s.fair.hi)}], days without: ${s.daysWithout}`);
   console.log(`\nM5: ${report.candles} candles, ${report.moments} moments. Edge in cents (win rate − fair price), 95% interval:`);
   for (const x of report.signals) {
     const cells = Object.entries(x.cells).map(([k, c]) => `${k === 'any' ? 'any' : `${k}s`} ${c.verdict ? `${p(c.edge)} [${p(c.lo)},${p(c.hi)}] n=${c.n}` : `n=${c.n}`}`);

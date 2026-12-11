@@ -104,12 +104,12 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=5120
         # 30 days ≈ 8 600 five-minute candles, a look every 5 s (mostly downloading 1s bars)
-        run: node tools/measure-m5.mjs --days 30 --out report-M5.json --cache .measure-cache
+        run: node tools/measure-m5.mjs --days 30 --out report-SIGNAL.json --cache .measure-cache
       - uses: actions/upload-artifact@v6
         if: steps.pick.outputs.run == 'true'
         with:
-          name: report-M5
-          path: report-M5.json
+          name: report-SIGNAL
+          path: report-SIGNAL.json
           retention-days: 90
 
   scoreboard:

@@ -85,6 +85,11 @@ test('config: three timeframes, M15 → M1, with consistent settings', () => {
     assert.equal(src.levelsOnly, true);
     for (const gone of ['meter', 'windows', 'calibration', 'checkpoints']) assert.equal(src[gone], undefined, `${src.id} ${gone}`);
   }
+  // the shorter the candle, the more the fast sections weigh (README: 24 / 29 / 34), the wider
+  // the side's hysteresis (enter +2 a step, the same exit) and RANGE asks 4 more than enter
+  const fastOf = (id) => TIMEFRAMES[id].meter.fast.reduce((a, k) => a + TIMEFRAMES[id].meter.weights[k], 0);
+  assert.deepEqual(TIMEFRAME_ORDER.map(fastOf), [24, 29, 34]);
+  assert.deepEqual(TIMEFRAME_ORDER.map((id) => [TIMEFRAMES[id].meter.sideEnter, TIMEFRAMES[id].meter.sideExit, TIMEFRAMES[id].meter.rangeEnter]), [[18, 10, 22], [20, 10, 24], [22, 10, 26]]);
   // the weights themselves change only by hand (tools/apply-weights.mjs); only their shape is
   // fixed: whole numbers, at least 1, adding to 100
   for (const id of TIMEFRAME_ORDER) for (const x of Object.values(TIMEFRAMES[id].meter.weights)) assert.ok(Number.isInteger(x) && x >= 1, id);
