@@ -174,6 +174,8 @@ export function signalRecord(openTime, m, info = {}) {
     ...techValues(info.live, {
       'tech.ranIn': info.ranIn ?? null, 'tech.dataGap': !!info.dataGap,
       'tech.missingSeconds': info.missingSeconds ?? 0, 'tech.tab': info.tab ?? null,
+      // written a moment later by the tab that plays it (src/signal/signalFeed.js)
+      'tech.sound.played': null, 'tech.sound.muted': null, 'tech.sound.locked': null, 'tech.sound.where': null,
     }),
   };
   for (const c of CONDITIONS) {
@@ -243,7 +245,8 @@ export function candleRecord(c) {
     v[`moments.s${s}.score`] = r(m?.m5?.ready ? m.m5.net : null);
     v[`moments.s${s}.m1Side`] = m?.m1?.side ?? null;
     v[`moments.s${s}.m15Side`] = m?.m15?.side ?? null;
-    v[`moments.s${s}.nearest`] = r(m?.rule?.conditions?.find((x) => x.name === 'minProb')?.margin, 4);
+    // 6 decimals: a miss by less than 0.00005 must not read as 0 (= passed)
+    v[`moments.s${s}.nearest`] = r(m?.rule?.conditions?.find((x) => x.name === 'minProb')?.margin, 6);
   }
   return shaped(CANDLE_FIELDS, v);
 }

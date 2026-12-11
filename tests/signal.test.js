@@ -20,6 +20,7 @@ const { RecordStore, MemoryRecords } = await import('../src/records/recordStore.
 const { signalLine, sinceText, soundState } = await import('../src/ui/signalPanel.js');
 const { candleLabel } = await import('../src/records/recordOf.js');
 const { MOMENTS } = await import('../src/records/schema.js');
+const { exportText, parseExport } = await import('../src/records/exportFile.js');
 
 const M5 = 300_000;
 const T0 = Date.UTC(2026, 11, 10, 14, 35);
@@ -46,7 +47,7 @@ test('the rule: every condition with its value, threshold and margin; it fires o
   assert.equal(r.fire, true);
   assert.equal(r.side, 'Down', 'the next candle against the running one (the test model)');
   assert.equal(r.tier, 'strong');
-  assert.deepEqual(r.conditions.map((c) => c.name), ['live', 'fromSec', 'toSec', 'grid', 'sigma', 'cap', 'minProb']);
+  assert.deepEqual(r.conditions.map((c) => c.name), ['live', 'fromSec', 'toSec', 'grid', 'lead', 'sigma', 'cap', 'minProb']);
   for (const c of r.conditions) assert.equal(c.ok, true, c.name);
   const minProb = r.conditions.find((c) => c.name === 'minProb');
   assert.equal(minProb.threshold, RULE.strong);
@@ -65,11 +66,16 @@ test('the rule: every condition with its value, threshold and margin; it fires o
   no(up(fromSec - SIGNAL.gridSec), 'fromSec');                  // too early: the running candle is not far enough
   no(up(toSec + SIGNAL.gridSec), 'toSec');                      // too late to trade the next candle
   no(up(fromSec + 1), 'grid');                                  // between two looks
+  no(up(toSec, { leadSec: 29 }), 'lead');                       // the look came late: under 30 s left to trade
+  assert.equal(evaluateSignal(up(toSec, { leadSec: 30 }), RULE).fire, true, 'on time: 30 s left');
+  assert.equal(evaluateSignal(up(fromSec, { leadSec: 120 }), RULE).conditions.find((c) => c.name === 'lead').margin, 120 - SIGNAL.minLeadSec);
+  assert.equal(evaluateSignal(up(fromSec), RULE).conditions.find((c) => c.name === 'lead').ok, true, 'a replay looks exactly on time (no leadSec)');
   no(up(fromSec, { sigma: null }), 'sigma');                    // no volatility
   no(up(fromSec, { quota: { count: 5, slot: 6, first: 0 } }), 'cap'); // the hour had its most signals
   no(up(fromSec, { price: 100_010 }), 'minProb');               // not sure enough
   // the window, the grid and the hour's quota as configured
-  assert.deepEqual([SIGNAL.ruleVersion, SIGNAL.gridSec, SIGNAL.quota.minPerHour, SIGNAL.quota.maxPerHour], [2, 15, 3, 5]);
+  assert.deepEqual([SIGNAL.ruleVersion, SIGNAL.gridSec, SIGNAL.quota.minPerHour, SIGNAL.quota.maxPerHour, SIGNAL.minLeadSec], [2, 15, 3, 5, 30]);
+  assert.ok(SIGNAL.quota.maxPerHour <= 7 && SIGNAL.minLeadSec >= 30, 'the user\'s limits: at most 7 an hour, at least 30 s to trade');
   assert.ok(fromSec >= 120 && toSec <= 270 && fromSec % SIGNAL.gridSec === 0 && toSec % SIGNAL.gridSec === 0, 'inside the running candle, 30 s left to trade');
   assert.ok(SIGNAL.strong > 0.5 && SIGNAL.strong < 1);
   // a mirror image: the running candle as far down gives an Up signal
@@ -223,9 +229,9 @@ function market(over = {}) {
   };
   return mk;
 }
-function feedOf(mk, b, { chime = chimeOf(), rest = null, tab = 'a', rule = RULE } = {}) {
+function feedOf(mk, b, { chime = chimeOf(), rest = null, tab = 'a', rule = RULE, ranIn = undefined, setTimer = null } = {}) {
   const store = new RecordStore(b.backend, { storage: null });
-  const f = new SignalFeed({ look: () => mk.look(), store, chime, rest, now: () => mk.t, channel: b.channel(), tab, rule });
+  const f = new SignalFeed({ look: () => mk.look(), store, chime, rest, now: () => mk.t, channel: b.channel(), tab, rule, ranIn, setTimer });
   return { f, store, chime };
 }
 /** Runs the clock from `from` to `to` (ms) in steps, ticking every feed. */
@@ -471,6 +477,113 @@ test('feed: a result that is not over yet is asked for again later, at most ever
   for (let k = 0; k < 10; k++) { mk.t += 5000; f.tick(); await settle(2); }
   assert.equal(asked.length, 1, 'not asked again');
   assert.ok(FILL_RETRY_MS >= 10_000);
+});
+
+test('feed: a look that comes late (the page stood still) does not sound: at least 30 s must be left before the next candle opens', async () => {
+  const b = browser(), mk = market();
+  mk.price = 100_100; // a strong Down lean all through the window
+  const { f, store, chime } = feedOf(mk, b);
+  mk.t = T0 + 100_000; f.tick(); await settle();
+  mk.t = T0 + 284_000; f.tick(); await settle(); // the next look only at 284 s: the 270 s look with 16 s left
+  assert.deepEqual([(await store.signals()).length, chime.played.length], [0, 0], 'too late to trade: no signal, no sound');
+  // the candle after: the last look a little late (270.4 s: 29.6 s left, shown as 30) still sounds
+  mk.t = T0 + M5 + 100_000; f.tick(); await settle();
+  mk.t = T0 + M5 + 270_400; f.tick(); await settle(10);
+  const sigs = await store.signals();
+  assert.deepEqual(sigs.map((x) => [x.id, x.second, x.leadSec, x.rule.conditions.lead.ok]), [[T0 + 2 * M5, toSec, 30, true]]);
+  assert.equal(sigs[0].rule.conditions.lead.threshold, SIGNAL.minLeadSec);
+  assert.deepEqual(chime.played, ['Down']);
+});
+
+test('feed: the look timer: each look of the window at its own second, then the next candle\'s first look', async () => {
+  const b = browser(), mk = market();
+  mk.price = 100_010; // weak: no signal, every look is taken
+  const timers = [];
+  const setTimer = (fn, ms) => { timers.push({ fn, at: mk.t + ms }); };
+  const { f, store } = feedOf(mk, b, { setTimer });
+  mk.t = T0 + 100_000; f.tick();
+  assert.equal(timers.at(-1).at, T0 + fromSec * 1000 + 20, 'the window\'s first look, just after its second begins');
+  const n = timers.length;
+  f.tick();
+  assert.equal(timers.length, n, 'one timer at a time');
+  // run the timers only: every grid second of the window is looked at exactly then
+  const seen = [];
+  for (let k = 0; k < 8; k++) {
+    const job = timers.shift() ?? null;
+    if (!job) break;
+    mk.t = job.at;
+    job.fn();
+    seen.push((mk.t - T0) / 1000);
+    while (timers.length > 1) timers.shift(); // keep the newest
+    await settle();
+  }
+  assert.deepEqual(seen, [180.02, 195.02, 210.02, 225.02, 240.02, 255.02, 270.02, 480.02]);
+  assert.equal((await store.signals()).length, 0);
+  // the record of the next candle keeps the looks at their seconds
+  mk.t = T0 + 2 * M5 + 1000; f.tick(); await settle(10);
+  const c = (await store.candles()).find((x) => x.id === T0 + M5);
+  assert.ok(c?.decided);
+  for (const sec of MOMENTS) assert.notEqual(c.moments[`s${sec}`].pUp, null, `${sec}`);
+});
+
+test('feed: a Reset in the middle: nothing decided before it is recorded after it; the uptime goes on from the Reset without a gap', async () => {
+  const b = browser(), mk = market();
+  mk.price = 100_100;
+  const { f, store } = feedOf(mk, b);
+  await run(mk, [f], T0, T0 + 199_000, 1000); // a Down signal for T0 + M5 at 180 s
+  assert.equal((await store.signals()).length, 1);
+  const at = T0 + 200_000;
+  mk.t = at;
+  await f.reset();
+  assert.equal(await store.meta('lastReset'), at);
+  assert.equal((await store.signals()).length, 0);
+  mk.price = 100_010; // nothing strong from here on
+  await run(mk, [f], at + 1000, T0 + 4 * M5 + 2000, 1000);
+  const signals = await store.signals(), candles = (await store.candles()).sort((x, y) => x.id - y.id);
+  assert.equal(signals.length, 0, 'no second signal for the candle signalled before the Reset');
+  assert.deepEqual(candles.map((x) => x.id), [T0 + 2 * M5, T0 + 3 * M5],
+    'T0 + M5 (decided, and signalled, before the Reset) is not written as a candle without a signal');
+  assert.ok(candles.every((x) => x.decided));
+  // the uptime: from the Reset's moment, no part from before, no "closed" gap at the Reset
+  const up = await store.uptime();
+  assert.ok(up.every((u) => u.start >= at), JSON.stringify(up.map((u) => u.start - at)));
+  assert.equal(Math.min(...up.map((u) => u.start)), at);
+  const d = parseExport(exportText(await store.allData(), mk.t));
+  assert.deepEqual(d.uptime.map((u) => u.state), ['live']);
+  assert.equal(d.uptime[0].start, new Date(at).toISOString());
+  assert.ok(Date.parse(d.summary.periodFrom) >= at);
+});
+
+test('feed: the record notes whether the sound really played, and where (tech.sound); a sound played in another tab wins', async () => {
+  // one tab, sound on, seen in the floating window
+  const b = browser(), mk = market();
+  mk.price = 100_100;
+  const one = feedOf(mk, b, { ranIn: () => 'pip' });
+  await run(mk, [one.f], T0 + (fromSec - 5) * 1000, T0 + (fromSec + 5) * 1000);
+  await settle(10);
+  assert.deepEqual((await one.store.signals())[0].tech.sound, { played: true, muted: false, locked: false, where: 'pip' });
+  // the tab that writes the signal has its sound off; another tab (the dashboard) plays it
+  const b2 = browser(), mk2 = market();
+  mk2.price = 100_100;
+  const quiet = feedOf(mk2, b2, { tab: 'q', chime: chimeOf(false), ranIn: () => 'pip' });
+  const loud = feedOf(mk2, b2, { tab: 'l', ranIn: () => 'dashboard' });
+  await run(mk2, [quiet.f], T0 + (fromSec - 5) * 1000, T0 + (fromSec + 5) * 1000);
+  await settle(20);
+  assert.deepEqual(loud.chime.played, ['Down']);
+  assert.deepEqual((await quiet.store.signals())[0].tech.sound, { played: true, muted: false, locked: false, where: 'dashboard' });
+  // nobody could play it: muted, or never unlocked by a tap
+  const b3 = browser(), mk3 = market();
+  mk3.price = 100_100;
+  const muted = feedOf(mk3, b3, { chime: chimeOf(false) });
+  await run(mk3, [muted.f], T0 + (fromSec - 5) * 1000, T0 + (fromSec + 5) * 1000);
+  await settle(10);
+  assert.deepEqual((await muted.store.signals())[0].tech.sound, { played: false, muted: true, locked: false, where: 'dashboard' });
+  const b4 = browser(), mk4 = market();
+  mk4.price = 100_100;
+  const locked = feedOf(mk4, b4, { chime: { muted: false, ready: false, play() { throw new Error('not unlocked'); } } });
+  await run(mk4, [locked.f], T0 + (fromSec - 5) * 1000, T0 + (fromSec + 5) * 1000);
+  await settle(10);
+  assert.deepEqual((await locked.store.signals())[0].tech.sound, { played: false, muted: false, locked: true, where: 'dashboard' });
 });
 
 // ---------- what the dashboard shows ----------

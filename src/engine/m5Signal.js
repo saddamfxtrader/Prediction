@@ -189,7 +189,8 @@ export function quotaOf({ count = 0, slot = 0, first = slot } = {}, cfg = SIGNAL
 
 /**
  * The rule at one moment of the decision candle. x: featuresOf inputs plus { off, live,
- * quota: quotaOf input }. Returns everything a record needs: P(next Up), its side and
+ * quota: quotaOf input, leadSec (optional: the whole seconds really left before the next
+ * candle opens; the page passes it, a replay looks exactly on time and leaves it out) }. Returns everything a record needs: P(next Up), its side and
  * probability, the threshold that applies at this look, the tier (strong / quota), how far it
  * is from firing (progress, 0 … 1), each condition with its value, threshold and margin
  * (value − threshold, ≥ 0 = passed), and `fire`.
@@ -213,6 +214,8 @@ export function evaluateSignal(x, cfg = SIGNAL) {
     cond('fromSec', off, cfg.window.fromSec, finite(off) && off >= cfg.window.fromSec),
     cond('toSec', finite(off) ? -off : null, -cfg.window.toSec, finite(off) && off <= cfg.window.toSec),
     cond('grid', finite(off) ? off % cfg.gridSec : null, 0, onGrid),
+    // a look that came late (the page stood still) leaves too little time to trade: no signal
+    cond('lead', finite(x.leadSec) ? x.leadSec : null, cfg.minLeadSec ?? null, !finite(x.leadSec) || !finite(cfg.minLeadSec) || x.leadSec >= cfg.minLeadSec),
     cond('sigma', x.sigma, 0, ok),
     cond('cap', -quota.count, -(cfg.quota.maxPerHour - 1), !quota.capped),
     cond('minProb', prob, threshold, finite(prob) && prob >= threshold),

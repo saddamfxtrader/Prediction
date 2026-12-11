@@ -124,6 +124,8 @@ function ranIn() {
 signal = new SignalFeed({
   look, store, chime, rest: market.rest, now: () => market.now(), ranIn,
   onChange: (records) => { panel?.render(records); loop.change(); },
+  // each look of the window at its own second (not up to a drawing later): the sound leaves its full time
+  setTimer: (fn, ms) => setTimeout(fn, ms),
 });
 // the backup file outside the browser (src/records/backup.js): every record until Reset
 const backup = new RecordBackup({ store });

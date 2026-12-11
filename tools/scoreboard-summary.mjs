@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Turns measure-sections and measure-m5 reports into the scoreboard page (Markdown), for the
- * GitHub run's Summary or to read by hand: the M5 Up/Down part first, then the Master Meter
+ * GitHub run's Summary or to read by hand: the M5 signal part first, then the Master Meter
  * per timeframe. Reads only; changes nothing.
  *
  *   node tools/scoreboard-summary.mjs <report.json> [<report.json> …] [--out scoreboard.md]

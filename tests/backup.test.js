@@ -243,8 +243,8 @@ test('Export round trip: Export → wipe → read the file back → the same rec
   v1.file.schemaVersion = 1;
   assert.equal(fromExport(v1).signals.length, 4);
   assert.deepEqual(fromExport(v1).events, []);
-  assert.equal(FILE_SCHEMA_VERSION, 3);
-  assert.equal(INSTRUCTIONS_VERSION, 3);
+  assert.equal(FILE_SCHEMA_VERSION, 4);
+  assert.equal(INSTRUCTIONS_VERSION, 4);
   // anything else is not a records file
   assert.throws(() => fromExport({ hello: 1 }), /not a records file/);
   await assert.rejects(readRecordsFile({ name: 'notes.md', text: async () => '# my notes' }), { name: 'NotRecordsError' });
@@ -407,6 +407,42 @@ test('backup: a file that is not a records file is never written over', async ()
   assert.equal(good.f.text, 'something else');
   assert.equal(backup.status.state, 'error');
   assert.deepEqual(backupLine(backup.status).buttons.map((b) => b[0]), ['resume', 'open', 'create']);
+});
+
+test('backup: Use existing file never deletes records from before the last Reset (an older Export): the file stays as it was', async () => {
+  const c = clock();
+  // an Export made before the Reset: 3 signals and 3 candle records
+  const old = await filled(new RecordStore(new MemoryRecords(), { storage: null, now: c.now }), 3);
+  const exported = exportText(await old.allData(), T0 + 2 * H);
+  // after a Reset, the user picks that Export as the backup file
+  const store = new RecordStore(new MemoryRecords(), { storage: null, now: c.now });
+  await store.reset(T0 + 3 * H);
+  const { f, handle } = fakeFile('btc-m5-records-20261212-0003.md', exported);
+  const backup = new RecordBackup({ store, win: page(handle), now: c.now, timers: c.timers, locks: null });
+  await backup.init();
+  assert.equal(await backup.open(), false);
+  assert.equal(f.text, exported, 'not written over');
+  assert.equal(f.writes, 0);
+  assert.match(backup.status.message, /3 signal record\(s\) and 3 candle record\(s\) from before the last Reset/);
+  assert.match(backup.status.message, /Create backup file/);
+  assert.equal(await store.meta(BACKUP_KEY), null, 'not kept as the backup file');
+  assert.deepEqual((await store.meta('events')) ?? [], [], 'no backupStarted note');
+  // Create backup file with a new name works as before
+  const fresh = fakeFile();
+  backup.win.pick = fresh.handle;
+  assert.equal(await backup.create(), true);
+  assert.ok(fresh.f.text.startsWith(INSTRUCTIONS_START));
+  // a file with records from after the Reset only is taken as before (records come in, nothing lost)
+  const after = await filled(new RecordStore(new MemoryRecords(), { storage: null, now: c.now }), 2);
+  const later = await after.allData();
+  const shifted = { ...later, signals: later.signals.map((r) => ({ ...r, id: r.id + 4 * H, signalAtUtc: new Date(Date.parse(r.signalAtUtc) + 4 * H).toISOString() })), candles: [], uptime: [], lastReset: T0 + 3 * H };
+  const store2 = new RecordStore(new MemoryRecords(), { storage: null, now: c.now });
+  await store2.reset(T0 + 3 * H);
+  const kept = fakeFile('mine.md', exportText(shifted, T0 + 5 * H));
+  const b2 = new RecordBackup({ store: store2, win: page(kept.handle), now: c.now, timers: c.timers, locks: null });
+  await b2.init();
+  assert.equal(await b2.open(), true);
+  assert.equal((await store2.signals()).length, 2);
 });
 
 test('backup: after a restart the browser may ask again: paused, the first tap anywhere asks (once), Resume asks too', async () => {

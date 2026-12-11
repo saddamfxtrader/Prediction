@@ -11,7 +11,7 @@ import { FEATURES } from '../engine/m5Signal.js';
 
 const f = (key, meaning, unit = '—') => Object.freeze({ key, meaning, unit });
 
-export const CONDITIONS = Object.freeze(['live', 'fromSec', 'toSec', 'grid', 'sigma', 'cap', 'minProb']);
+export const CONDITIONS = Object.freeze(['live', 'fromSec', 'toSec', 'grid', 'lead', 'sigma', 'cap', 'minProb']);
 /**
  * Seconds of the decision candle (the one before) at which a candle record keeps what the rule
  * said about the candle: the looks of the signal window (SIGNAL.window, every 30 s).
@@ -149,6 +149,10 @@ export const SIGNAL_FIELDS = Object.freeze([
   f('tech.dataGap', 'সিগনালের আগে চলমান ক্যান্ডেলে সেকেন্ড বাদ পড়েছিল কি না', 'true / false'),
   f('tech.missingSeconds', 'বাদ পড়া সেকেন্ড', 's'),
   f('tech.tab', 'কোন ট্যাব রেকর্ড করেছে', 'id'),
+  f('tech.sound.played', 'সাউন্ড আসলে বেজেছিল কি না (যেকোনো ট্যাবে বা ভাসমান window-এ)', 'true / false / null (জানা নেই: সংস্করণ ৪০-এর আগের রেকর্ড)'),
+  f('tech.sound.muted', 'যে ট্যাব লিখেছে, সেখানে ড্যাশবোর্ডে সাউন্ড বন্ধ করা ছিল কি না', 'true / false / null'),
+  f('tech.sound.locked', 'সাউন্ড চালু হয়নি: কোনো ট্যাপে সাউন্ড চালু করা হয়নি, বা ব্রাউজার অডিও থামিয়ে রেখেছিল', 'true / false / null'),
+  f('tech.sound.where', 'বাজার (বা বাজাতে চাওয়ার) মুহূর্তে অ্যাপ কোথায় দেখা যাচ্ছিল', 'pip / dashboard / both / null'),
 ]);
 
 export const CANDLE_FIELDS = Object.freeze([
@@ -170,7 +174,7 @@ export const CANDLE_FIELDS = Object.freeze([
     f(`moments.s${s}.score`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: M5 মিটারের স্কোর`, '−100…+100'),
     f(`moments.s${s}.m1Side`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: M1-এর দিক`, 'Bullish / Bearish / Balanced'),
     f(`moments.s${s}.m15Side`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: M15-এর দিক`, 'Bullish / Bearish / Balanced'),
-    f(`moments.s${s}.nearest`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: নিয়ম কতটা কাছে ছিল (minProb-এর margin)`, '0–1'),
+    f(`moments.s${s}.nearest`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: নিয়ম কতটা কাছে ছিল (minProb-এর margin = দিকের সম্ভাবনা − সীমা; ঋণাত্মক = সীমার নিচে, ৬ দশমিকে)`, 'সম্ভাবনা, −0.5…+0.5'),
   ]),
   f('coveragePct', 'ক্যান্ডেলের কত অংশ Live দেখা গেছে', '%'),
   ...tech,
@@ -212,6 +216,10 @@ export const SUMMARY_FIELDS = Object.freeze([
   breakdown('summary.byCandlePart', 'আগের (চলমান) ক্যান্ডেলের কোন অংশে সিগনাল বাজল (সেকেন্ড)'),
   breakdown('summary.byAppVersion', 'অ্যাপ ও নিয়মের সংস্করণ অনুযায়ী'),
   breakdown('summary.bySource', 'Live ফল বনাম পরে পূরণ করা ফল'),
+  f('summary.bySmc', 'SMC E/I (atSignal.smc) সিগনালের দিকের সাথে একমত (agree), বিপক্ষে (oppose) বা মান নেই (none) থাকলে জয়ের হার: { "I trend" / "I BOS" / "I CHoCH" / "E trend" / "E BOS" / "E CHoCH": { agree, oppose, none: { signals, won, winRatePct } } }', 'সংখ্যা, %'),
+  f('summary.byStrategy', 'প্রতিটি কৌশল (M5 সেকশন, মিটারের স্কোর, সাদা ত্রিভুজ, Close Estimate, M1/M15-এর দিক, SMC ট্রেন্ড) সিগনালের মুহূর্তে সিগনালের সাথে একমত, বিপক্ষে বা মান ছাড়া থাকলে জয়ের হার: { কৌশল: { agree, oppose, none: { signals, won, winRatePct } } }', 'সংখ্যা, %'),
+  f('summary.hours', 'পুরো Live ঘড়ির ঘণ্টা (UTC; ঘণ্টার ১২টি পরের ক্যান্ডেলের সবকটির সিদ্ধান্ত Live): { fullHours (এমন ঘণ্টা), minPerHour, maxPerHour (SIGNAL.quota; ব্যবহারকারীর ঊর্ধ্বসীমা ৭), underMin (minPerHour-এর কম সিগনালের ঘণ্টা), overMax (maxPerHour-এর বেশি), mean, perHour: { "YYYY-MM-DDTHH:00Z": সিগনাল } }', 'সংখ্যা'),
+  f('summary.leadSec', 'পরের ক্যান্ডেল খোলার কত সেকেন্ড আগে সিগনাল বেজেছে (leadSec): { n, mean, min, max }', 's'),
   f('summary.mostFlipped', 'ব্যর্থ সিগনালে সবচেয়ে বেশিবার উল্টে যাওয়া কৌশল: { strategy, times, failures }', 'নাম, সংখ্যা'),
   f('summary.longestLosingStreak', 'টানা সবচেয়ে বেশি হার', 'সংখ্যা'),
   f('summary.nonSignalCandles', 'সিগনাল না আসা ক্যান্ডেলের রেকর্ড', 'সংখ্যা'),
