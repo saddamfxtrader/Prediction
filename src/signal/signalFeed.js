@@ -35,6 +35,10 @@ export const UPTIME_WRITE_MS = 10_000;
 export const CLOSE_WAIT_MS = 10_000;
 /** How long the last signal stays on screen: from its candle's open to the next candle's close. */
 export const SHOW_MS = 2 * M5_MS;
+/** While a result is still to be filled from the exchange, it is asked again at most this often. */
+export const FILL_RETRY_MS = 15_000;
+/** Two live looks further apart than this: the time between them is not counted as seen. */
+export const LIVE_GAP_MS = 5_000;
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 const randomTab = () => Math.random().toString(36).slice(2, 8);
@@ -49,7 +53,7 @@ export class SignalFeed {
     onChange = () => {}, channel = SignalFeed.channel(), tab = randomTab() }) {
     Object.assign(this, { look, store, chime, rest, now, ranIn, onChange, channel, tab });
     this.state = new SignalState();
-    this.cur = null;        // the running M5 candle: { openTime, lastGrid, moments, liveSec, signal, last, gapBefore }
+    this.cur = null;        // the running M5 candle: { openTime, lastGrid, moments, liveMs, signal, last, gapBefore, … }
     this.lastSignal = null; // the newest signal record (mine or another tab's)
     this.paths = new Map(); // M5 open → { last, closeExact, signal: { price, dir, fav, adv, broken } }
     this.lastId = null;
@@ -57,6 +61,9 @@ export class SignalFeed {
     this.lastBeat = null;
     this.lastWrite = -Infinity;
     this.filling = null;
+    this.pendingFill = false;  // a result is still to be filled from the exchange
+    this.lastFill = -Infinity;
+    this.unfillable = new Set(); // records the exchange had no bar for (this session): not asked again
     this.channel?.addEventListener?.('message', (e) => this.#heard(e.data));
   }
 
@@ -113,6 +120,7 @@ export class SignalFeed {
     let m = null;
     try { m = this.look(); } catch (e) { diag.log('warn', `signal look: ${e.message}`); }
     this.#uptime(t, m?.state ?? 'offline');
+    if (this.pendingFill && t - this.lastFill >= FILL_RETRY_MS) this.fillLater().catch((e) => diag.log('warn', `fill later: ${e.message}`));
     const cur = this.cur;
     // the candle closed: a new M5 candle, or none long after the close
     if (cur && ((m && m.openTime !== cur.openTime) || t >= cur.openTime + M5_MS + CLOSE_WAIT_MS)) {
@@ -126,8 +134,15 @@ export class SignalFeed {
     c.snap = m.snap ?? c.snap;
     if (finite(m.snap?.high)) c.high = Math.max(c.high, m.snap.high);
     if (finite(m.snap?.low)) c.low = Math.min(c.low, m.snap.low);
-    if (m.live) c.liveSec.add(sec);
-    else if (!c.signal) c.gapBefore = c.gapBefore || c.liveSec.size > 0;
+    // how much of the candle was seen with Live data: the time between two live looks (up to LIVE_GAP_MS)
+    if (m.live) {
+      if (c.liveAt != null && t - c.liveAt <= LIVE_GAP_MS) c.liveMs += t - c.liveAt;
+      c.liveAt = t;
+      c.seenLive = true;
+    } else {
+      c.liveAt = null;
+      if (!c.signal) c.gapBefore = c.gapBefore || c.seenLive;
+    }
     if (c.signal) c.last = this.#moment(m, t, sec); // the values at the close, for a failed signal
     const g = Math.floor(sec / SIGNAL.gridSec) * SIGNAL.gridSec;
     if (g <= c.lastGrid || g < SIGNAL.gridSec || g >= 300) return;
@@ -140,7 +155,7 @@ export class SignalFeed {
 
   /** A new M5 candle; its signal is already known after a reload or from another tab. */
   #candle(m) {
-    const c = { openTime: m.openTime, open: m.open, lastGrid: -1, moments: {}, liveSec: new Set(), signal: null, last: null, snap: null, high: -Infinity, low: Infinity, gapBefore: false };
+    const c = { openTime: m.openTime, open: m.open, lastGrid: -1, moments: {}, liveMs: 0, liveAt: null, seenLive: false, signal: null, last: null, snap: null, high: -Infinity, low: Infinity, gapBefore: false };
     const known = this.state.openTime === m.openTime && this.state.fired?.id === m.openTime ? this.state.fired : null;
     if (known) {
       c.signal = known;
@@ -221,7 +236,7 @@ export class SignalFeed {
     if (s) {
       const own = await this.store.getSignal(c.openTime);
       if (!own || own.result?.source) return; // another tab already wrote the result
-      if (close == null) { await this.fillLater(); return; }
+      if (close == null) { this.pendingFill = true; await this.fillLater(); return; }
       const path = p?.signal && !p.signal.broken ? p.signal : null;
       const done = finishSignal(own, { close, source: 'live', favorable: path?.fav ?? null, adverse: path?.adv ?? null, atClose: c.last });
       await this.store.putSignal(done);
@@ -229,7 +244,7 @@ export class SignalFeed {
       this.#told();
       return;
     }
-    if (c.signal?.pending || !c.liveSec.size) return;
+    if (c.signal?.pending || !c.seenLive) return;
     // no signal in any tab: the candle's own small record (once, whichever tab is first)
     if (await this.store.getSignal(c.openTime)) return;
     const seen = Object.values(c.moments);
@@ -241,50 +256,63 @@ export class SignalFeed {
       atr: seen[0]?.atr ?? null,
       snap: c.snap, regime: seen[seen.length - 1]?.m5?.regime ?? null,
       moments: c.moments,
-      coveragePct: (c.liveSec.size / 300) * 100,
-      live: c.liveSec.size > 0,
+      coveragePct: Math.min(100, (c.liveMs / M5_MS) * 100),
+      live: c.seenLive,
       source: close != null ? 'live' : null,
     });
     if (await this.store.addCandle(rec)) this.#told();
-    if (close == null) await this.fillLater();
+    if (close == null) { this.pendingFill = true; await this.fillLater(); }
   }
 
   /**
    * Results the app could not see (it was closed, or the trades were not continuous at the
    * close): one light request for the 5m klines from the oldest open record on, then each
    * record gets its close ("filledLater"); what cannot be measured afterwards (the best and
-   * worst move after the signal, the values at the close) stays null.
+   * worst move after the signal, the values at the close) stays null. A candle not over yet
+   * waits; while any is left it is asked again at most every FILL_RETRY_MS (tick). A record
+   * inside the answer's span without a bar of its own is not asked for again this session.
+   * Returns { filled, left }.
    */
   async fillLater() {
-    if (this.filling || !this.rest) return this.filling;
+    if (this.filling) return this.filling;
+    if (!this.rest) return { filled: 0, left: 0 };
+    this.lastFill = this.now();
     this.filling = (async () => {
       const t = this.now();
+      const open = (r) => !r.result?.source && !this.unfillable.has(r.id);
       const ended = (r) => r.id + M5_MS <= t - 2000;
-      const sig = (await this.store.signals()).filter((r) => !r.result?.source && ended(r));
-      const can = (await this.store.candles()).filter((r) => !r.result?.source && ended(r));
-      if (!sig.length && !can.length) return 0;
-      const from = Math.min(...sig.map((r) => r.id), ...can.map((r) => r.id));
-      let bars = [];
-      try { bars = await this.rest.klines('5m', { startTime: from, limit: 1000 }); } catch (e) { diag.log('warn', `fill later: ${e.message}`); return 0; }
-      const byT = new Map(bars.filter((b) => b.t + M5_MS <= t).map((b) => [b.t, b]));
-      let n = 0;
-      for (const r of sig) {
-        const b = byT.get(r.id);
-        if (!b) continue;
-        const now = await this.store.getSignal(r.id);
-        if (!now || now.result?.source) continue;
-        await this.store.putSignal(finishSignal(now, { close: b.c, source: 'filledLater', favorable: null, adverse: null, atClose: null }));
-        if (this.lastSignal?.id === r.id) this.lastSignal = await this.store.getSignal(r.id);
-        n++;
+      const sig = (await this.store.signals()).filter(open), can = (await this.store.candles()).filter(open);
+      const due = [...sig, ...can].filter(ended);
+      if (!due.length) {
+        this.pendingFill = sig.length + can.length > 0;
+        return { filled: 0, left: sig.length + can.length };
       }
-      for (const r of can) {
+      const from = Math.min(...due.map((r) => r.id));
+      let bars;
+      try { bars = await this.rest.klines('5m', { startTime: from, limit: 1000 }); } catch (e) {
+        diag.log('warn', `fill later: ${e.message}`);
+        this.pendingFill = true;
+        return { filled: 0, left: sig.length + can.length };
+      }
+      const byT = new Map(bars.filter((b) => b.t + M5_MS <= t).map((b) => [b.t, b]));
+      const last = bars.length ? bars[bars.length - 1].t : -Infinity;
+      let n = 0;
+      for (const r of due) {
         const b = byT.get(r.id);
-        if (!b) continue;
-        await this.store.putCandle(fillCandle(r, b));
+        // no bar for it in a whole answer (not cut at the limit): the exchange has none
+        if (!b) { if (r.id <= last || bars.length < 1000) this.unfillable.add(r.id); continue; }
+        if (sig.includes(r)) {
+          const now = await this.store.getSignal(r.id);
+          if (!now || now.result?.source) continue;
+          await this.store.putSignal(finishSignal(now, { close: b.c, source: 'filledLater', favorable: null, adverse: null, atClose: null }));
+          if (this.lastSignal?.id === r.id) this.lastSignal = await this.store.getSignal(r.id);
+        } else await this.store.putCandle(fillCandle(r, b));
         n++;
       }
       if (n) this.#told();
-      return n;
+      const left = sig.length + can.length - n - due.filter((r) => this.unfillable.has(r.id)).length;
+      this.pendingFill = left > 0;
+      return { filled: n, left };
     })().finally(() => { this.filling = null; });
     return this.filling;
   }
@@ -301,6 +329,14 @@ export class SignalFeed {
     this.uptimeSeg = null;
     this.channel?.postMessage?.({ type: 'records', reset: true });
     this.onChange(true);
+  }
+
+  /** Writes this tab's uptime segment now (the page is being hidden or closed). */
+  flush() {
+    if (!this.uptimeSeg) return;
+    this.uptimeSeg.end = this.now();
+    this.lastWrite = this.uptimeSeg.end;
+    this.store.putUptime({ ...this.uptimeSeg }).catch((e) => diag.log('warn', `uptime: ${e.message}`));
   }
 
   /**

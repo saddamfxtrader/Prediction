@@ -120,6 +120,9 @@ signal = new SignalFeed({
 });
 panel = new SignalPanel(win, { feed: signal, store, chime });
 signal.start();
+// the uptime log keeps the last seconds before the page is hidden or closed
+addEventListener('pagehide', () => signal.flush());
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') signal.flush(); });
 
 // The phone's floating window reads the three dashboards, M15 → M1, and the M5 signal.
 floating = new FloatingWindow(win, {

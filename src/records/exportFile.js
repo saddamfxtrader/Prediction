@@ -1,6 +1,6 @@
 import { APP_VERSION, APP_COMMIT, FILE_SCHEMA_VERSION } from '../core/version.js';
 import { SIGNAL } from '../config.js';
-import { SCHEMA } from './schema.js';
+import { SCHEMA, FILE_FIELDS, shaped } from './schema.js';
 import { fillInstructions, INSTRUCTIONS_VERSION } from './instructions.js';
 import { summarize, mergeUptime } from './summary.js';
 import { localIso } from './recordOf.js';
@@ -14,7 +14,7 @@ import { localIso } from './recordOf.js';
  * Numbers are numbers, times ISO 8601, units in the value list, a missing value is null.
  */
 
-const TITLES = { signal: 'সিগনালের রেকর্ড (signals[])', candle: 'সিগনাল না আসা ক্যান্ডেলের রেকর্ড (candles[])', uptime: 'অ্যাপ চালু থাকার তালিকা (uptime[])', summary: 'সারাংশ (summary)' };
+const TITLES = { file: 'ফাইলের তথ্য (file)', signal: 'সিগনালের রেকর্ড (signals[])', candle: 'সিগনাল না আসা ক্যান্ডেলের রেকর্ড (candles[])', uptime: 'অ্যাপ চালু থাকার তালিকা (uptime[])', summary: 'সারাংশ (summary)' };
 const cell = (s) => String(s).replace(/\|/g, '\\|');
 
 /** The value list: one table per part of the file, from the schema. */
@@ -49,11 +49,11 @@ export function exportText(data, now = Date.now()) {
     winRatePct: summary.winRatePct,
     schemaVersion: FILE_SCHEMA_VERSION,
   };
-  const file = {
-    schemaVersion: FILE_SCHEMA_VERSION, appVersion: APP_VERSION, commit: APP_COMMIT, ruleVersion: SIGNAL.ruleVersion,
-    instructionsVersion: INSTRUCTIONS_VERSION, exportedAt: new Date(now).toISOString(),
-    lastReset: summary.lastReset,
-  };
+  const { file } = shaped(FILE_FIELDS, {
+    'file.schemaVersion': FILE_SCHEMA_VERSION, 'file.appVersion': APP_VERSION, 'file.commit': APP_COMMIT,
+    'file.ruleVersion': SIGNAL.ruleVersion, 'file.instructionsVersion': INSTRUCTIONS_VERSION,
+    'file.exportedAt': new Date(now).toISOString(), 'file.lastReset': summary.lastReset,
+  });
   const signals = [...(data.signals ?? [])].sort((a, b) => a.id - b.id);
   const candles = [...(data.candles ?? [])].sort((a, b) => a.id - b.id);
   return [

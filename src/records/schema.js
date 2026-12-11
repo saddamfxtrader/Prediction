@@ -195,7 +195,18 @@ export const SUMMARY_FIELDS = Object.freeze([
   f('summary.tieRule', 'সমান ফলের নিয়ম', 'টেক্সট'),
 ]);
 
-export const SCHEMA = Object.freeze({ signal: SIGNAL_FIELDS, candle: CANDLE_FIELDS, uptime: UPTIME_FIELDS, summary: SUMMARY_FIELDS });
+/** The Export file's own facts (its JSON block "file", beside the summary). */
+export const FILE_FIELDS = Object.freeze([
+  f('file.schemaVersion', 'ফাইলের গঠনের (এই মানের তালিকার) সংস্করণ', 'সংখ্যা'),
+  f('file.appVersion', 'অ্যাপের সংস্করণ', 'নাম'),
+  f('file.commit', 'অ্যাপের commit (জানা থাকলে)', 'নাম / null'),
+  f('file.ruleVersion', 'সিগনাল-নিয়মের সংস্করণ (src/config.js SIGNAL.ruleVersion)', 'সংখ্যা'),
+  f('file.instructionsVersion', 'AI-এর নির্দেশনার সংস্করণ', 'সংখ্যা'),
+  f('file.exportedAt', 'Export-এর সময়', 'ISO 8601 UTC'),
+  f('file.lastReset', 'শেষ Reset-এর সময়', 'ISO 8601 UTC / null (কখনো নয়)'),
+]);
+
+export const SCHEMA = Object.freeze({ file: FILE_FIELDS, signal: SIGNAL_FIELDS, candle: CANDLE_FIELDS, uptime: UPTIME_FIELDS, summary: SUMMARY_FIELDS });
 
 /** Every leaf key of an object as a dot path (arrays and null are leaves). */
 export function leafKeys(obj, prefix = '') {
