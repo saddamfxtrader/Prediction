@@ -145,8 +145,10 @@ export const LEVEL_SOURCES = Object.freeze({
  *             it): with the meters, sections, structure and levels added it did worse on the
  *             training days; they are still computed and kept in every record
  *   side      = Up when P ≥ 0.5, else Down; prob = P of that side
- *   fires     at most once for each next candle, only with Live data, and not once the clock
- *             hour (UTC, of the next candle) has `quota.maxPerHour` signals:
+ *   fires     at most once for each next candle, only with Live data, only while at least
+ *             `minLeadSec` seconds are left before the next candle opens (a look that came
+ *             late does not sound), and not once the clock hour (UTC, of the next candle) has
+ *             `quota.maxPerHour` signals:
  *               strong: prob ≥ `strong`, at any look
  *               quota:  at the last look (window.toSec) only, when the hour still needs
  *                       signals to reach `quota.minPerHour`: prob ≥ the threshold that, on the
@@ -161,6 +163,9 @@ export const SIGNAL = Object.freeze({
   timeframe: 'M5',
   window: Object.freeze({ fromSec: 180, toSec: 270 }), // the first look leaves 120 s before the next candle opens, the last 30 s
   gridSec: 15,
+  // a look that comes late (the page stood still) does not sound: at least this many seconds
+  // (rounded, as the record's leadSec) must be left before the next candle opens
+  minLeadSec: 30,
   sigmaMinutes: 60,
   strong: 0.54,
   quota: Object.freeze({

@@ -1,4 +1,6 @@
 import { SECTION_ORDER } from '../engine/sectionBias.js';
+import { hourOf, slotOf, SLOTS } from '../engine/m5Signal.js';
+import { SIGNAL } from '../config.js';
 import { CATEGORIES } from './schema.js';
 
 /**
@@ -20,6 +22,16 @@ export function wilson(k, n, z = 1.96) {
 }
 
 const STATE_ORDER = ['live', 'syncing', 'stale', 'offline', 'paused'];
+
+/**
+ * The uptime parts from the last Reset on (a part that began before it starts at it; one that
+ * ended before it is left out): a tab's part written in the moment of the Reset is not counted
+ * as time of the new period.
+ */
+export function sinceReset(segs, lastReset) {
+  if (!finite(lastReset)) return segs ?? [];
+  return (segs ?? []).filter((x) => finite(x.end) && x.end > lastReset).map((x) => (x.start < lastReset ? { ...x, start: lastReset } : x));
+}
 
 /**
  * The uptime log of every tab merged into one time line: at any moment the best state of
@@ -65,6 +77,9 @@ export function strategyDirs(m) {
   return out;
 }
 
+/** The strategies of strategyDirs, in order. */
+export const STRATEGIES = Object.freeze(Object.keys(strategyDirs({})));
+
 /** The strategy that most often agreed at the signal and pointed the other way at the close, in failed signals. */
 export function mostFlipped(signals) {
   const failed = signals.filter((s) => s.result?.won === false && s.atClose?.score !== undefined);
@@ -89,6 +104,78 @@ export function longestLosingStreak(signals) {
   return best;
 }
 
+const dirOfSide = (x) => (x === 'up' ? 1 : x === 'down' ? -1 : null);
+const sgn = (x) => (finite(x) && x !== 0 ? Math.sign(x) : null);
+/** The SMC structure readings at the signal (atSignal.smc), each +1 / −1 / null. */
+export const SMC_READINGS = Object.freeze({
+  'I trend': (m) => dirOfSide(m?.smc?.internal?.trend),
+  'I BOS': (m) => sgn(m?.smc?.internal?.bos),
+  'I CHoCH': (m) => sgn(m?.smc?.internal?.choch),
+  'E trend': (m) => dirOfSide(m?.smc?.external?.trend),
+  'E BOS': (m) => sgn(m?.smc?.external?.bos),
+  'E CHoCH': (m) => sgn(m?.smc?.external?.choch),
+});
+
+/**
+ * Win rates by whether a reading agreed with the signal's direction: { agree, oppose, none }
+ * (each { signals, won, winRatePct }). read(s) → +1 (Up), −1 (Down) or null (no reading).
+ */
+export function byAgreement(done, read) {
+  const out = {};
+  for (const k of ['agree', 'oppose', 'none']) out[k] = { signals: 0, won: 0, winRatePct: null };
+  for (const s of done) {
+    const d = s.direction === 'Up' ? 1 : s.direction === 'Down' ? -1 : null;
+    if (d == null) continue;
+    const v = read(s);
+    const g = out[v == null || v === 0 ? 'none' : v === d ? 'agree' : 'oppose'];
+    g.signals++;
+    if (s.result.won) g.won++;
+  }
+  for (const g of Object.values(out)) g.winRatePct = g.signals ? pct(g.won / g.signals) : null;
+  return out;
+}
+
+/**
+ * The signals of every clock hour (UTC) the app was live for in full: all 12 of its next
+ * candles were decided live (a signal, or a candle record with `decided`). Counted by the
+ * hour of the candle a signal is about (as the quota counts). Rule 2 records only.
+ * Returns { fullHours, minPerHour, maxPerHour, underMin, overMax, mean, perHour: { "…T15:00Z": n } }.
+ */
+export function hoursOf(signals = [], candles = [], quota = SIGNAL.quota) {
+  const rule2 = (r) => finite(r?.id) && (r.tech?.ruleVersion ?? 2) >= 2;
+  const slots = new Map(), count = new Map();
+  const mark = (id) => {
+    const h = hourOf(id);
+    if (!slots.has(h)) slots.set(h, new Set());
+    slots.get(h).add(slotOf(id));
+    return h;
+  };
+  for (const s of signals.filter(rule2)) { const h = mark(s.id); count.set(h, (count.get(h) ?? 0) + 1); }
+  for (const c of candles.filter(rule2)) if (c.decided) mark(c.id);
+  const full = [...slots].filter(([, set]) => set.size >= SLOTS).map(([h]) => h).sort((a, b) => a - b);
+  const n = full.map((h) => count.get(h) ?? 0);
+  return {
+    fullHours: full.length,
+    minPerHour: quota.minPerHour,
+    maxPerHour: quota.maxPerHour,
+    underMin: n.filter((x) => x < quota.minPerHour).length,
+    overMax: n.filter((x) => x > quota.maxPerHour).length,
+    mean: n.length ? Math.round((n.reduce((a, b) => a + b, 0) / n.length) * 100) / 100 : null,
+    perHour: Object.fromEntries(full.map((h, i) => [`${new Date(h).toISOString().slice(0, 13)}:00Z`, n[i]])),
+  };
+}
+
+/** How long before the next candle opened the signals sounded (leadSec): { n, mean, min, max }. */
+export function leadOf(signals = []) {
+  const x = signals.map((s) => s.leadSec).filter(finite);
+  return {
+    n: x.length,
+    mean: x.length ? Math.round((x.reduce((a, b) => a + b, 0) / x.length) * 10) / 10 : null,
+    min: x.length ? Math.min(...x) : null,
+    max: x.length ? Math.max(...x) : null,
+  };
+}
+
 /** The minute of the running candle a signal sounded in (rule 2: of the candle before its target). */
 const PARTS = [[0, 59, '0–59 s'], [60, 119, '60–119 s'], [120, 179, '120–179 s'], [180, 239, '180–239 s'], [240, 300, '240–299 s']];
 const partOf = (sec) => PARTS.find(([a, b]) => sec >= a && sec <= b)?.[2] ?? null;
@@ -110,11 +197,12 @@ function groupBy(signals, key) {
  * The summary: { summary: { … } } with every key of SUMMARY_FIELDS. records: { signals,
  * candles, uptime (segments), lastReset (ms or null), trimmed (count) }.
  */
-export function summarize({ signals = [], candles = [], uptime = [], lastReset = null, trimmed = 0 } = {}) {
+export function summarize({ signals = [], candles = [], uptime: segs = [], lastReset = null, trimmed = 0 } = {}) {
   const done = signals.filter((s) => s.result?.won != null);
   const won = done.filter((s) => s.result.won).length;
   const n = done.length;
   const [lo, hi] = wilson(won, n);
+  const uptime = sinceReset(segs, lastReset);
   const { liveMs } = mergeUptime(uptime);
   const hours = liveMs / 3_600_000;
   const times = [...signals.map((s) => s.id), ...candles.map((c) => c.id), ...uptime.map((u) => u.start)].filter(finite);
@@ -160,6 +248,10 @@ export function summarize({ signals = [], candles = [], uptime = [], lastReset =
       byCandlePart: groupBy(done, (s) => partOf(s.second)),
       byAppVersion: groupBy(done, (s) => `app ${s.tech.appVersion} · rule ${s.tech.ruleVersion}`),
       bySource: groupBy(done, (s) => s.result.source),
+      bySmc: Object.fromEntries(Object.entries(SMC_READINGS).map(([k, read]) => [k, byAgreement(done, (s) => read(s.atSignal))])),
+      byStrategy: Object.fromEntries(STRATEGIES.map((k) => [k, byAgreement(done, (s) => strategyDirs(s.atSignal)[k] ?? null)])),
+      hours: hoursOf(signals, candles),
+      leadSec: leadOf(signals),
       mostFlipped: mostFlipped(done),
       longestLosingStreak: longestLosingStreak(done),
       nonSignalCandles: candles.length,

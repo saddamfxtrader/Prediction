@@ -2,7 +2,7 @@ import { APP_VERSION, APP_COMMIT, FILE_SCHEMA_VERSION } from '../core/version.js
 import { SIGNAL } from '../config.js';
 import { SCHEMA, FILE_FIELDS, shaped } from './schema.js';
 import { fillInstructions, INSTRUCTIONS_VERSION } from './instructions.js';
-import { summarize, mergeUptime } from './summary.js';
+import { summarize, mergeUptime, sinceReset } from './summary.js';
 import { localIso } from './recordOf.js';
 
 /**
@@ -36,7 +36,7 @@ const block = (title, value) => `## ${title}\n\n\`\`\`json\n${JSON.stringify(val
  */
 export function exportText(data, now = Date.now(), { backup = false } = {}) {
   const { summary } = summarize(data);
-  const merged = mergeUptime(data.uptime ?? []).list.map((x) => ({
+  const merged = mergeUptime(sinceReset(data.uptime ?? [], data.lastReset)).list.map((x) => ({
     start: new Date(x.start).toISOString(), end: new Date(x.end).toISOString(), state: x.state, seconds: Math.round((x.end - x.start) / 1000),
   }));
   const facts = {

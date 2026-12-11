@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 const { SCHEMA, SIGNAL_FIELDS, CANDLE_FIELDS, UPTIME_FIELDS, SUMMARY_FIELDS, FILE_FIELDS, CATEGORIES, CONDITIONS, MOMENTS, leafKeys, shaped } = await import('../src/records/schema.js');
 const { signalRecord, finishSignal, candleRecord, fillCandle, outcomeOf, colorOf, categoryOf, resultSigma, candleLabel, localIso } = await import('../src/records/recordOf.js');
 const { RecordStore, MemoryRecords, openRecords, TRIM_AT, WARN_AT } = await import('../src/records/recordStore.js');
-const { summarize, mergeUptime, wilson, longestLosingStreak, mostFlipped, TIE_RULE } = await import('../src/records/summary.js');
+const { summarize, mergeUptime, wilson, longestLosingStreak, mostFlipped, TIE_RULE, sinceReset, hoursOf, leadOf, byAgreement, STRATEGIES, SMC_READINGS } = await import('../src/records/summary.js');
 const { exportText, parseExport, exportName, valueList } = await import('../src/records/exportFile.js');
 const { INSTRUCTIONS, INSTRUCTIONS_START, INSTRUCTIONS_END, VALUE_LIST_LINE, FILE_FACTS, fillInstructions } = await import('../src/records/instructions.js');
 const { evaluateSignal } = await import('../src/engine/m5Signal.js');
@@ -65,7 +65,7 @@ test('schema: every key of every record is described once (meaning and unit), an
   assert.deepEqual(Object.keys(summarize({}).summary).map((k) => `summary.${k}`).sort(), keys(SUMMARY_FIELDS));
   // a value outside the schema cannot get into a record
   assert.throws(() => shaped(SIGNAL_FIELDS, { 'not.listed': 1 }), /not in the schema/);
-  assert.deepEqual(CONDITIONS, ['live', 'fromSec', 'toSec', 'grid', 'sigma', 'cap', 'minProb']);
+  assert.deepEqual(CONDITIONS, ['live', 'fromSec', 'toSec', 'grid', 'lead', 'sigma', 'cap', 'minProb']);
   // the moments a candle record keeps: looks of the signal window, in the candle before it
   assert.ok(MOMENTS.every((x, i) => x >= SIGNAL.window.fromSec && x <= SIGNAL.window.toSec && x % SIGNAL.gridSec === 0 && (!i || x > MOMENTS[i - 1])));
   assert.equal(MOMENTS.at(-1), SIGNAL.window.toSec, 'the last look, where the hour\'s quota decides');
@@ -259,6 +259,100 @@ test('summary: totals, for / against / tie, win rate with its range, uptime and 
   assert.equal(empty.winRatePct, null);
   assert.equal(empty.signalsPerHour, null);
   assert.doesNotMatch(JSON.stringify(empty), /NaN|Infinity/);
+});
+
+test('summary: full live hours and their signals, the lead before the next candle, SMC E/I and every strategy for or against the signal', () => {
+  const H = 3_600_000;
+  const hour = Date.UTC(2026, 11, 10, 15);
+  const slot = (h, k) => h + k * M5;
+  const rec = (id, dir, close, smc = {}) => {
+    const m = { ...moment(), t: id - 30_000 };
+    const r = signalRecord(id, m, info);
+    r.direction = dir;
+    r.leadSec = 30;
+    Object.assign(r.atSignal.smc.internal, { trend: null }, smc.internal ?? {});
+    Object.assign(r.atSignal.smc.external, smc.external ?? {});
+    return finishSignal(r, { open: 100_000, close, source: 'live', favorable: null, adverse: null, atClose: null });
+  };
+  // hour 15: every candle decided (3 signals + 9 candle records); hour 16: 2 signals, all decided; hour 17: one candle not decided
+  const signals = [
+    rec(slot(hour, 2), 'Up', 100_100, { internal: { trend: 'up' } }),
+    rec(slot(hour, 7), 'Down', 99_900, { internal: { trend: 'up' } }),
+    rec(slot(hour, 11), 'Down', 100_100, { internal: { trend: 'down' } }),
+    rec(slot(hour + H, 0), 'Up', 99_900),
+    rec(slot(hour + H, 5), 'Up', 100_100),
+    rec(slot(hour + 2 * H, 3), 'Up', 100_100),
+  ];
+  signals[3].leadSec = 120;
+  const cand = (id, decided = true) => ({ ...candleRecord({ openTime: id, ohlc: null, moments: {}, decided, coveragePct: 100, live: true, source: null }) });
+  const candles = [];
+  for (const [h, taken] of [[hour, [2, 7, 11]], [hour + H, [0, 5]], [hour + 2 * H, [3]]]) {
+    for (let k = 0; k < 12; k++) if (!taken.includes(k)) candles.push(cand(slot(h, k), !(h === hour + 2 * H && k === 6)));
+  }
+  const hrs = hoursOf(signals, candles);
+  assert.deepEqual(hrs, {
+    fullHours: 2, minPerHour: SIGNAL.quota.minPerHour, maxPerHour: SIGNAL.quota.maxPerHour, underMin: 1, overMax: 0, mean: 2.5,
+    perHour: { '2026-12-10T15:00Z': 3, '2026-12-10T16:00Z': 2 },
+  });
+  // rule 1's old records are left out of the hours
+  const old = { ...signals[0], id: slot(hour + 3 * H, 0), tech: { ...signals[0].tech, ruleVersion: 1 } };
+  assert.equal(hoursOf([...signals, old], candles).fullHours, 2);
+  assert.deepEqual(leadOf(signals), { n: 6, mean: 45, min: 30, max: 120 });
+  assert.deepEqual(leadOf([]), { n: 0, mean: null, min: null, max: null });
+  // SMC I trend: up agreed with the Up signal (won) and opposed the Down signal at 7 (won); down agreed with Down at 11 (lost)
+  const { summary: s } = summarize({ signals, candles });
+  assert.deepEqual(s.bySmc['I trend'], {
+    agree: { signals: 2, won: 1, winRatePct: 50 }, oppose: { signals: 1, won: 1, winRatePct: 100 }, none: { signals: 3, won: 2, winRatePct: 66.7 },
+  });
+  assert.deepEqual(Object.keys(s.bySmc), Object.keys(SMC_READINGS));
+  assert.deepEqual(Object.keys(s.byStrategy), STRATEGIES);
+  for (const g of Object.values(s.byStrategy)) assert.equal(g.agree.signals + g.oppose.signals + g.none.signals, 6);
+  // the M5 sections in these records lean Bullish (90): they agree with the Up signals
+  assert.equal(s.byStrategy['section vwap'].agree.signals, 4);
+  assert.deepEqual(byAgreement([], () => 1).agree, { signals: 0, won: 0, winRatePct: null });
+  assert.deepEqual([s.hours.fullHours, s.leadSec.max], [2, 120]);
+});
+
+test('summary and Export: the uptime from the last Reset on (a part written in the moment of the Reset is cut at it)', () => {
+  const R = T0 + 600_000;
+  const segs = [
+    { start: T0, end: T0 + 100_000, state: 'live' },            // all before the Reset: out
+    { start: R - 10_000, end: R + 50_000, state: 'live' },      // across it: from the Reset on
+    { start: R + 60_000, end: R + 120_000, state: 'stale' },
+  ];
+  assert.deepEqual(sinceReset(segs, R), [{ start: R, end: R + 50_000, state: 'live' }, { start: R + 60_000, end: R + 120_000, state: 'stale' }]);
+  assert.equal(sinceReset(segs, null), segs);
+  const { summary: s } = summarize({ uptime: segs, lastReset: R });
+  assert.equal(s.periodFrom, new Date(R).toISOString());
+  assert.equal(s.uptimeHours, Math.round((50_000 / 3_600_000) * 100) / 100);
+  const d = parseExport(exportText({ signals: [], candles: [], uptime: segs, lastReset: R, trimmed: 0, events: [] }, R + 200_000));
+  assert.deepEqual(d.uptime.map((u) => [u.start, u.state]), [[new Date(R).toISOString(), 'live'], [new Date(R + 50_000).toISOString(), 'closed'], [new Date(R + 60_000).toISOString(), 'stale']]);
+});
+
+test('candle record: how near the rule was keeps 6 decimals, so a miss by a hair does not read as 0 (passed)', () => {
+  const m = moment(270, 100_100);
+  const hair = { ...m, rule: { ...m.rule, conditions: m.rule.conditions.map((c) => (c.name === 'minProb' ? { ...c, margin: -0.000005 } : c)) } };
+  const c = candleRecord({ openTime: T0, ohlc: null, moments: { 270: hair }, decided: true, coveragePct: 100, live: true, source: null });
+  assert.equal(c.moments.s270.nearest, -0.000005);
+  assert.ok(c.moments.s270.nearest < 0);
+});
+
+test('instructions: the user\'s master instructions (version 4), their own rules word for word, the file facts filled', () => {
+  const text = exportText(sampleData(), T0 + 3_600_000);
+  for (const must of [
+    '# AI-এর জন্য মাস্টার নির্দেশনা (সংস্করণ ৪)',
+    '> **সবার আগে পড়ুন (ব্যবহারকারীর কঠোর নির্দেশ)**',
+    '## ২. ব্যবহারকারীর স্থায়ী নিয়ম (অলঙ্ঘনীয়: AI এই অংশ বদলাতে, মুছতে বা নরম করতে পারবে না)',
+    '- PiP-এর বর্তমান Size, গোলাকার Corners আর Layout কোনোভাবেই বদলাবে না।',
+    '- ৩–৫টি আদর্শ। ৭টি পর্যন্ত চলবে, এর বেশি নয়।',
+    '- ব্যবহারকারীর ট্রেড নেওয়ার সময় রাখতে হবে: এখনকার মতো কমপক্ষে ৩০ সেকেন্ড আগে।',
+    '## ১২. মানের তালিকা',
+  ]) assert.ok(text.includes(must), must);
+  const facts = text.slice(text.indexOf('### এই ফাইলের তথ্য'), text.indexOf('## ২.'));
+  assert.doesNotMatch(facts, /\[\.\.\]/);
+  assert.match(facts, new RegExp(`ফাইলের গঠনের সংস্করণ: ${FILE_SCHEMA_VERSION}`));
+  // the value list names the new values
+  for (const k of ['tech.sound.played', 'tech.sound.where', 'rule.conditions.lead.ok', 'summary.hours', 'summary.leadSec', 'summary.bySmc', 'summary.byStrategy']) assert.ok(valueList().includes(`| ${k} |`), k);
 });
 
 // ---------- Export ----------

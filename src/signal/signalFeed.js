@@ -14,12 +14,17 @@ import { diag } from '../core/diag.js';
  *     the bar of the last look;
  *   - writes the signal once for all tabs (RecordStore.addSignal: the first tab wins; the key
  *     is the target's open) and plays its sound once for all tabs (RecordStore.claim('sound:<id>'),
- *     only a tab whose sound is on asks), and tells the other tabs (BroadcastChannel);
+ *     only a tab whose sound is on asks), notes in the record whether it really played
+ *     (tech.sound: played, muted, locked, where), and tells the other tabs (BroadcastChannel);
+ *   - looks exactly at each grid second of the window (a timer, besides the drawing), and a
+ *     look that came late anyway (the page stood still) does not sound: at least
+ *     SIGNAL.minLeadSec seconds must be left before the next candle opens;
  *   - follows the price of the target candle from its open (trade()), and at its close writes
  *     the result: from the live trades when they were continuous up to the close (aggregate
  *     trade ids without a gap), else from one 5m kline request ("filledLater");
  *   - writes a small record of every M5 candle it watched without a signal, with what the
- *     rule said about it during the candle before;
+ *     rule said about it during the candle before (not for a candle decided before the last
+ *     Reset: its decision, and a signal it may have had, belong to the records Reset deleted);
  *   - keeps the uptime log (live / syncing / stale / offline, and "paused" for a gap of the
  *     page's own clock).
  * Nothing here draws: the dashboard and the floating window read `shown()` and `waiting()`.
@@ -47,6 +52,8 @@ export const SHOW_MS = M5_MS + RESULT_MS;
 export const FILL_RETRY_MS = 15_000;
 /** Two live looks further apart than this: the time between them is not counted as seen. */
 export const LIVE_GAP_MS = 5_000;
+/** The look timer fires this long after its grid second (the second has begun for sure). */
+export const LOOK_TIMER_MS = 20;
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 const randomTab = () => Math.random().toString(36).slice(2, 8);
@@ -56,11 +63,13 @@ export class SignalFeed {
    * store: RecordStore. chime: { ready, play(direction) }. rest: { klines(interval, opts) }.
    * ranIn(): 'pip' | 'dashboard' | 'both'. onChange(): something shown changed.
    * channel: a BroadcastChannel (or a stand-in); now(): the market clock (ms). rule: the
-   * rule's numbers (SIGNAL of src/config.js; tests hand their own).
+   * rule's numbers (SIGNAL of src/config.js; tests hand their own). setTimer(fn, ms): the
+   * timer of the looks at the grid seconds (the page: setTimeout; null: only the ticks it is given).
    */
   constructor({ look, store, chime = null, rest = null, now = () => Date.now(), ranIn = () => 'dashboard',
-    onChange = () => {}, channel = SignalFeed.channel(), tab = randomTab(), rule = SIGNAL }) {
-    Object.assign(this, { look, store, chime, rest, now, ranIn, onChange, channel, tab, rule });
+    onChange = () => {}, channel = SignalFeed.channel(), tab = randomTab(), rule = SIGNAL, setTimer = null }) {
+    Object.assign(this, { look, store, chime, rest, now, ranIn, onChange, channel, tab, rule, setTimer });
+    this.lookDue = null;    // the time the look timer is set for
     this.state = new SignalState(); // one signal per target candle
     this.hour = new HourCount();    // the signals of each clock hour (the quota)
     this.cur = null;        // the running M5 candle: { openTime, open, plan (what the rule said about it), next (the decision for the next one), … }
@@ -148,6 +157,7 @@ export class SignalFeed {
       this.#close(cur).catch((e) => diag.log('warn', `signal close: ${e.message}`));
     }
     if (!m || !finite(m.openTime) || t >= m.openTime + M5_MS) { this.progress = null; return; }
+    this.#nextLook(m.openTime, t);
     if (!this.cur) this.cur = this.#candle(m, plan);
     const c = this.cur;
     const sec = Math.floor((t - m.openTime) / 1000);
@@ -212,10 +222,25 @@ export class SignalFeed {
     return p;
   }
 
+  /**
+   * Sets the timer for the next grid second of the window (of this candle, or the next
+   * candle's first), so the look happens at its second and not up to a drawing later.
+   */
+  #nextLook(openTime, t) {
+    if (!this.setTimer) return;
+    const { gridSec, window } = this.rule;
+    const sec = (t - openTime) / 1000;
+    const g = Math.max(window.fromSec, (Math.floor(sec / gridSec) + 1) * gridSec);
+    const due = (g <= window.toSec ? openTime + g * 1000 : openTime + M5_MS + window.fromSec * 1000) + LOOK_TIMER_MS;
+    if (this.lookDue != null && this.lookDue > t && this.lookDue <= due) return; // an earlier one is set: it sets the next
+    this.lookDue = due;
+    this.setTimer(() => { if (this.lookDue === due) this.lookDue = null; this.tick(); }, Math.max(0, due - t));
+  }
+
   #moment(m, t, off) {
     const target = targetOf(m.openTime);
     const rule = evaluateSignal({
-      off, live: !!m.live, quota: this.hour.quota(target),
+      off, live: !!m.live, quota: this.hour.quota(target), leadSec: Math.round((target - t) / 1000),
       price: m.price, open: m.open, high: m.high, low: m.low, volume: m.volume, buyVolume: m.buyVolume,
       sigma: m.sigma, candles: m.candles, m15Open: m.m15Open, h1Open: m.h1Open,
       atr: m.atr, prevHigh: m.prevHigh, prevLow: m.prevLow, levels: m.levels, structure: m.structure,
@@ -237,17 +262,42 @@ export class SignalFeed {
     next.signal = kept;
     this.#follow(kept);
     this.lastSignal = kept;
-    if (added) this.channel?.postMessage?.({ type: 'signal', rec: kept });
     this.onChange();
-    await this.#sound(kept);
+    // the sound here first, and noted in the record (the tab that wrote it notes even a sound it
+    // could not play), before the other tabs hear of it: one of them may play it, and that wins
+    const sound = await this.#sound(kept);
+    if (sound && (added || sound.played)) await this.#noteSound(kept.id, sound);
+    if (added) this.channel?.postMessage?.({ type: 'signal', rec: kept });
   }
 
-  /** The sound of a signal: once over every tab and the floating window, only while it is new. */
+  /**
+   * The sound of a signal: once over every tab and the floating window, only while it is new.
+   * Returns what happened here, for the record (tech.sound): { played, muted (turned off on
+   * the dashboard), locked (no tap has unlocked the sound yet, or the browser stopped it),
+   * where (ranIn) }, or null when it is not this tab's to tell (too old, or another tab
+   * already took it).
+   */
   async #sound(rec) {
-    if (!this.chime?.ready) return false;
-    if (this.now() - Date.parse(rec.signalAtUtc) > SOUND_MAX_AGE_MS) return false;
-    if (!(await this.store.claim(`sound:${rec.id}`))) return false;
-    return this.chime.play(rec.direction);
+    const c = this.chime;
+    const where = this.ranIn();
+    if (c?.muted) return { played: false, muted: true, locked: false, where };
+    if (!c?.ready) return { played: false, muted: false, locked: true, where };
+    if (this.now() - Date.parse(rec.signalAtUtc) > SOUND_MAX_AGE_MS) return null;
+    if (!(await this.store.claim(`sound:${rec.id}`))) return null;
+    const played = !!c.play(rec.direction);
+    return { played, muted: false, locked: !played, where };
+  }
+
+  /** Notes the sound in the signal's record; a sound that played is never written over. */
+  async #noteSound(id, s) {
+    try {
+      const rec = await this.store.getSignal(id);
+      if (!rec || (rec.tech?.sound?.played === true && !s.played)) return;
+      const out = structuredClone(rec);
+      out.tech ??= {};
+      out.tech.sound = { played: s.played, muted: s.muted, locked: s.locked, where: s.where };
+      await this.store.putSignal(out);
+    } catch (e) { diag.log('warn', `sound note: ${e.message}`); }
   }
 
   /** A message from another tab. */
@@ -261,9 +311,9 @@ export class SignalFeed {
       this.#follow(rec);
       if (!this.lastSignal || rec.id >= this.lastSignal.id) this.lastSignal = rec;
       this.onChange();
-      this.#sound(rec).catch(() => {});
+      this.#sound(rec).then((s) => (s?.played ? this.#noteSound(rec.id, s) : null)).catch(() => {});
     } else if (msg?.type === 'records') {
-      if (msg.reset) { this.lastSignal = null; this.hour = new HourCount(); }
+      if (msg.reset) { this.lastSignal = null; this.hour = new HourCount(); this.#restartUptime(this.now()); }
       this.onChange(true);
     }
   }
@@ -284,6 +334,9 @@ export class SignalFeed {
       return;
     }
     if (!c.seenLive) return;
+    // decided before the last Reset (its decision candle opened before it): not a record of the new period
+    const reset = await this.store.meta('lastReset');
+    if (finite(reset) && c.openTime - M5_MS < reset) return;
     // no signal for it in any tab: the candle's own small record (once, whichever tab is first)
     const hi = Math.max(c.high, p?.high ?? -Infinity), lo = Math.min(c.low, p?.low ?? Infinity);
     const seen = Object.values(c.plan?.moments ?? {});
@@ -362,14 +415,26 @@ export class SignalFeed {
     this.onChange(true);
   }
 
-  /** Reset (src/ui/signalPanel.js): the records are gone; the other tabs are told. */
+  /**
+   * Reset (src/ui/signalPanel.js): the records are gone; the other tabs are told. The uptime
+   * log goes on from the Reset's moment, in the state it was in (no gap, nothing from before).
+   */
   async reset() {
-    await this.store.reset(this.now());
+    const t = this.now();
+    this.#restartUptime(t);
+    await this.store.reset(t);
     this.lastSignal = null;
-    this.uptimeSeg = null;
     this.hour = new HourCount();
+    this.lastWrite = -Infinity; // the new part is written again at the next look (the Reset cleared it)
     this.channel?.postMessage?.({ type: 'records', reset: true });
     this.onChange(true);
+  }
+
+  /** The uptime part of this tab starts again at t (a Reset): the time before it is not kept. */
+  #restartUptime(t) {
+    const seg = this.uptimeSeg;
+    this.uptimeSeg = seg ? { key: `${this.tab}:${t}`, tab: this.tab, start: t, end: t, state: seg.state } : null;
+    this.lastWrite = -Infinity;
   }
 
   /** Writes this tab's uptime segment now (the page is being hidden or closed). */

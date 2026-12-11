@@ -1,5 +1,5 @@
 import { exportText, parseExport } from './exportFile.js';
-import { fromExport, isRecordsFile, mergeRecords, withMerged } from './merge.js';
+import { fromExport, isRecordsFile, mergeRecords, withMerged, madeAt } from './merge.js';
 import { BACKUP_KEY } from './recordStore.js';
 import { diag } from '../core/diag.js';
 
@@ -14,6 +14,8 @@ import { diag } from '../core/diag.js';
  *     tab, old candle records were trimmed here) and what is missing here comes back first
  *     (mergeRecords never deletes);
  *   - a file that is not a records file of this app is never written over;
+ *   - a chosen file (Use existing file) that holds records from before the last Reset here
+ *     (an older Export, say) is not taken either: writing the backup into it would delete them;
  *   - Reset writes it again at once, empty, like the records here (the newer Reset time
  *     counts in every merge, so an older copy cannot bring reset records back).
  * Writing needs the File System Access API (Chrome 132+ on Android, Chrome / Edge on a
@@ -186,6 +188,20 @@ export class RecordBackup {
     } finally { this.restoring = false; }
   }
 
+  /**
+   * The records of a file that the last Reset here would drop (made before it): writing the
+   * backup into that file would delete them from it. { signals, candles } (counts).
+   */
+  async #beforeReset(d) {
+    const reset = await this.store.meta('lastReset');
+    if (!Number.isFinite(reset)) return { signals: 0, candles: 0 };
+    const f = fromExport(d);
+    return {
+      signals: f.signals.filter((r) => madeAt.signal(r) < reset).length,
+      candles: f.candles.filter((r) => madeAt.candle(r) < reset).length,
+    };
+  }
+
   /** A chosen file becomes the backup file: its records come in first, then it is written. */
   async #adopt(h) {
     let d;
@@ -194,7 +210,14 @@ export class RecordBackup {
       diag.log('warn', `backup: ${e.message}`);
       return false;
     }
-    if (d) await this.#restore(d, h.name);
+    if (d) {
+      const old = await this.#beforeReset(d);
+      if (old.signals || old.candles) {
+        this.#set({ message: `${h.name} holds ${old.signals} signal record(s) and ${old.candles} candle record(s) from before the last Reset, so it was not changed (the backup would delete them). Keep it as it is, and choose Create backup file for a new file.` });
+        return false;
+      }
+      await this.#restore(d, h.name);
+    }
     this.#clearTimer();
     Object.assign(this, { handle: h, written: null, extra: null, epoch: null, active: false, dirty: true });
     try {
