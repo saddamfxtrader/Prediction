@@ -6,7 +6,7 @@
  *  - day        the previous UTC day's high / low (PDH / PDL), today's high / low so far, the
  *               latest Asia / London / New York session high and low (UTC hours below), the
  *               previous day's volume POC / value area, and today's VWAP;
- *  - larger timeframes  their running opens (H8 / H4 / H1 for the smaller ones), and on the
+ *  - larger timeframes  their running opens (H8 / H4 / H1 / M15 / M5 for the smaller ones), and on the
  *               dashboard also their VWAP and value area.
  * Static levels (known at the open) go into the candle (PressureAnalyzer: sweep or held;
  * OrderFlowAnalyzer: absorption at a level). The dashboard's Levels list shows them all,

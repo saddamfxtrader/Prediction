@@ -13,7 +13,7 @@ import { safeDiv } from '../core/utils.js';
  * One rule for every level (the same as the old breakout rule, now with time):
  *  - a close beyond the level by more than `tol` starts an attempt;
  *  - back inside before it held = a SWEEP (stops taken, then rejected): counts for the other side;
- *  - still beyond after `hold` seconds (the mid window, 1 minute on H1) = HELD (accepted):
+ *  - still beyond after `hold` seconds (the mid window, 30 s on M15) = HELD (accepted):
  *    counts for its own side;
  *  - opening already beyond a level is not an attempt.
  * The old per-candle counts (breakoutAttempts / failedBreakouts vs the previous high, and the
@@ -93,7 +93,7 @@ export class PressureAnalyzer {
       levelCount: this.levels.length,
       lastLevelEvent: this.lastEvent,
       prevHigh: this.up?.price ?? null, prevLow: this.down?.price ?? null,
-      // flow60 / flow300 = the timeframe's mid / long windows (1m / 5m on H1)
+      // flow60 / flow300 = the timeframe's mid / long windows (30 s / 3 min on M15)
       // how large the dominant rejection is relative to the long-window directional move
       rejectionToMomentum: momentum.m300 != null && range
         ? safeDiv(rejectionSize / range, Math.abs(momentum.m300)) : null,

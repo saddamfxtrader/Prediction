@@ -3,7 +3,7 @@ import { safeDiv } from '../core/utils.js';
 /** A second is "heavy" when its volume is at least this many typical seconds. */
 export const HEAVY_MULT = 5;
 /**
- * Absorption: over one short window (30 s on H1) the aggressor side alone traded at least this
+ * Absorption: over one short window (15 s on M15) the aggressor side alone traded at least this
  * many typical windows of total volume, and outnumbered the other side ABSORB_SIDE to 1.
  */
 export const ABSORB_MULT = 2;

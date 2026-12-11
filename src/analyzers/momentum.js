@@ -9,15 +9,12 @@ export function normalizedMove(closes, window, sigma1s, endOffset = 0) {
   return Math.log(closes[end] / closes[start]) / (sigma1s * Math.sqrt(window));
 }
 
-/** H1 windows; other timeframes pass their own (TIMEFRAMES[id].windows in config.js). */
-export const H1_WINDOWS = Object.freeze({ short: 30, mid: 60, long: 300 });
-
 /**
  * m30 / m60 / m300 are the momentum over the timeframe's short / mid / long windows
- * (30s / 1m / 5m on H1; the names are kept from H1).
+ * (15 s / 30 s / 3 min on M15; the names are kept from the first, one-hour version: 30 s / 1 min / 5 min).
  */
 export class MomentumAnalyzer {
-  constructor(sigma1s, windows = H1_WINDOWS) {
+  constructor(sigma1s, windows) {
     this.sigma = sigma1s;
     this.w = windows;
   }

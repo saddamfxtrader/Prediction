@@ -127,8 +127,8 @@ export class CandleSession {
   }
 
   /**
-   * Speed of the score: its change over the last short window (tf.windows.short: 30 s on
-   * H1, 15 s on M15). One point per elapsed second is kept (the newest snapshot of that
+   * Speed of the score: its change over the last short window (tf.windows.short: 15 s on
+   * M15, 10 s on M5, 5 s on M1). One point per elapsed second is kept (the newest snapshot of that
    * second wins), so calling snapshot() often does not change the result.
    */
   #velocity(t, net) {
@@ -163,7 +163,7 @@ export class CandleSession {
       open: this.open, current, high, low,
       elapsedSec: this.elapsedSec,
       coverage: Math.min(100, (this.bars / Math.max(1, Math.floor((this.lastBarT - this.openTime) / 1000) + 1)) * 100),
-      // expected candle move: sigma of one calibration block × √(blocks per candle) (5m × √12 on H1)
+      // expected candle move: sigma of one calibration block × √(blocks per candle) (1m × √15 on M15)
       expectedMove: this.context.sigmaBlock
         ? this.open * this.context.sigmaBlock * Math.sqrt(tf.calibration.blocks) : this.context.atr,
       price: this.price.snapshot(current, this.closes),
@@ -189,7 +189,7 @@ export class CandleSession {
       book: freshBook, high, low, price: current, momentum,
     });
     s.flow = this.flow.snapshot();
-    // the volume's effort vs its result over the long window (5 minutes on H1): a card, not in the meter
+    // the volume's effort vs its result over the long window (3 minutes on M15): a card, not in the meter
     s.volume.effort = this.volume.effort(tf.windows.long);
     // the volume baseline the "heavy", "spike" and "pace" cards compare with
     s.volume.base = this.context.volumeBase ?? null;

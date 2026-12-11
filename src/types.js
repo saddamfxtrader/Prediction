@@ -38,7 +38,7 @@
  * @property {number} price
  * @property {string} label  "Yesterday High", "London High", "H4 Open", "Equal Lows ×2 H1" …
  * @property {string} [kind]  'swing', 'day', 'session', 'htf', 'tf', 'week', 'month' …
- * @property {string} [tf]    the timeframe it belongs to: 'M15', 'H1', 'H4', 'H8' (Levels list)
+ * @property {string} [tf]    the timeframe it belongs to: 'M1', 'M5', 'M15', 'H1', 'H4', 'H8' (Levels list; H8 / H4 / H1 are level sources only)
  * @property {string} [role]  what it is, for its importance (src/session/levelStrength.js)
  * @property {string} [same]  the moment it is measured from: one per moment is counted
  */
@@ -109,7 +109,7 @@
  * object (fields as in that analyzer's snapshot()); the meter reads them through
  * src/engine/sectionBias.js FACTORS and the cards through src/ui/cards.js.
  * @typedef {object} Snapshot
- * @property {string} timeframe       'H8' | 'H4' | 'H1' | 'M15'
+ * @property {string} timeframe       'M15' | 'M5' | 'M1'
  * @property {number} candleSec
  * @property {number} openTime        ms
  * @property {number} closeTime       ms (openTime + length − 1)

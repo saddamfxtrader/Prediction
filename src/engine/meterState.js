@@ -5,7 +5,7 @@ import { masterBias } from './masterBias.js';
  * the dashboard, the floating window and the tools read the same thing:
  *  - side       the side shown last time, for the hysteresis (consensus.js sideOf)
  *  - turnSince  the elapsed second from which the fast sections have pointed against the side;
- *               TURN? shows only after one short window of it (30 s on H1, 15 s on M15)
+ *               TURN? shows only after one short window of it (15 s on M15, 5 s on M1)
  * A new candle starts with an empty memory.
  */
 export class MeterState {

@@ -3,7 +3,7 @@ import { safeDiv } from '../core/utils.js';
 /*
  * Two levels of market structure in the Smart Money Concepts (SMC) sense, shown in the phone's
  * floating window (rows E and I). Both are read from the timeframe's OWN finished candles (the
- * candles of its chart: 15m for M15, 1h for H1, 4h for H4, 8h for H8), as the chart shows them,
+ * candles of its chart: 15m for M15, 5m for M5, 1m for M1), as the chart shows them,
  * on two swing sizes. SHOWN ONLY: neither changes a card, the section bias or the Master Meter
  * (those keep the counts of StructureAnalyzer below: bosUp, chochUp …, from its own zig-zag
  * inside the candle).
@@ -89,7 +89,7 @@ const shownStructure = (x) => (x ? {
  *            HH/LH and HL/LL compare a pivot with the previous pivot of the same kind,
  *            with `touchTol` as the "equal" zone. BOS = a close beyond the last swing
  *            high/low (by `crossTol`) that HOLDS there for `hold` seconds (the mid window,
- *            1 minute on H1); back inside the swing before that = a failed BOS, which the
+ *            30 s on M15); back inside the swing before that = a failed BOS, which the
  *            meter counts for the other side (a sweep, not a break). CHoCH = a held BOS
  *            against the previous held BOS.
  *  delta divergence at swings: the candle's cumulative taker delta (CVD) is noted at every

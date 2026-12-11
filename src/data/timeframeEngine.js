@@ -403,8 +403,8 @@ export class TimeframeEngine {
   }
 
   /**
-   * The dashboard's Levels list at the live price (snapshot s): the levels of all four
-   * timeframes, the day, week and month and round numbers within LEVEL_REACH_ATR ATRs, merged
+   * The dashboard's Levels list at the live price (snapshot s): the levels of its own and
+   * every larger timeframe (H8 / H4 / H1 as level sources), the day, week and month and round numbers within LEVEL_REACH_ATR ATRs, merged
    * into zones (half a "left the level" distance wide) and scored 0–100 with their
    * multi-timeframe confluence (src/session/levelStrength.js). Shown only: none moves the meter.
    */

@@ -162,7 +162,7 @@ const leanText = { bull: 'Bull', bear: 'Bear', even: 'Even' };
 export class MasterMeter {
   /**
    * root: mount node from index.html (may be missing: then it only keeps the model).
-   * tf: the timeframe this meter shows (weights and thresholds; default H1).
+   * tf: the timeframe this meter shows (weights and thresholds; default M15).
    * idPrefix: prefix of the section ids its links point to (one per dashboard).
    */
   constructor(root, { tf = null, idPrefix = '' } = {}) {

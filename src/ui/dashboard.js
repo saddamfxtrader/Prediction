@@ -19,13 +19,13 @@ const el = (tag, cls, text) => {
 const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 /**
- * One dashboard = one timeframe (H8, H4, H1 or M15). Four of them run side by side.
+ * One dashboard = one timeframe (M15, M5 or M1). Three of them run side by side.
  *  root   the timeframe's dashboard body (cloned from the template in index.html)
  *  mini   its price line in the title bar (price, change, timer)
  *  chrome shared title-bar nodes (connection state, latency), written only while active
  *  market its TimeframeEngine
  * Only the active dashboard draws its cards; every dashboard keeps its price line and
- * Master Meter up to date, so the phone's floating window shows all four.
+ * Master Meter up to date, so the phone's floating window shows all three.
  * At the top: the Trading Sessions bar (src/ui/sessionBar.js; clock only, the same in every
  * timeframe), where the "Current vs Open" card was: the candle's price, change and time left
  * stay in the price line under the tabs; the snapshot behind them is unchanged.
