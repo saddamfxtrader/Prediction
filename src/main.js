@@ -8,6 +8,7 @@ import { diag } from './core/diag.js';
 import { DebugPanel } from './ui/debugPanel.js';
 import { Chime } from './ui/chime.js';
 import { RecordStore } from './records/recordStore.js';
+import { RecordBackup } from './records/backup.js';
 import { SignalFeed } from './signal/signalFeed.js';
 import { SignalPanel } from './ui/signalPanel.js';
 
@@ -118,11 +119,15 @@ signal = new SignalFeed({
   look, store, chime, rest: market.rest, now: () => market.now(), ranIn,
   onChange: (records) => { panel?.render(records); loop.change(); },
 });
-panel = new SignalPanel(win, { feed: signal, store, chime });
+// the backup file outside the browser (src/records/backup.js): every record until Reset
+const backup = new RecordBackup({ store });
+panel = new SignalPanel(win, { feed: signal, store, chime, backup });
 signal.start();
-// the uptime log keeps the last seconds before the page is hidden or closed
-addEventListener('pagehide', () => signal.flush());
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') signal.flush(); });
+backup.init().catch(diag.caught('backup'));
+// the uptime log keeps the last seconds before the page is hidden or closed, and the backup file what is not written yet
+const hidden = () => { signal.flush(); backup.flush(); };
+addEventListener('pagehide', hidden);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') hidden(); });
 
 // The phone's floating window reads the three dashboards, M15 → M1, and the M5 signal.
 floating = new FloatingWindow(win, {

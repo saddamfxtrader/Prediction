@@ -4,13 +4,13 @@
  * each "[..]" in order with the file's values and the line of the value list with the list
  * made from the schema (src/records/schema.js).
  */
-export const INSTRUCTIONS_VERSION = 1;
+export const INSTRUCTIONS_VERSION = 2;
 export const INSTRUCTIONS_START = '----- AI-এর জন্য নির্দেশনা: শুরু -----';
 export const INSTRUCTIONS_END = '----- AI-এর জন্য নির্দেশনা: শেষ -----';
 export const VALUE_LIST_LINE = '[অ্যাপ এখানে ফাইলের প্রতিটি মানের নাম, অর্থ ও একক লিখে দেবে]';
 
 export const INSTRUCTIONS = `${INSTRUCTIONS_START}
-# AI-এর জন্য নির্দেশনা (সংস্করণ ১)
+# AI-এর জন্য নির্দেশনা (সংস্করণ ২)
 
 আপনি এই Export ফাইলের সাথে BTC Prediction প্রজেক্টটি পেয়েছেন (রিপোজিটরি: saddamfxtrader/Prediction)। ব্যবহারকারী আলাদা কোনো প্রম্পট দেবেন না। এই নির্দেশনাটিই আপনার পুরো কাজ। নিচের ধাপগুলো ক্রমে করুন। অনুমতি চাইবেন না। কাজ শেষে একটি Pull Request খুলবেন।
 
@@ -31,6 +31,7 @@ export const INSTRUCTIONS = `${INSTRUCTIONS_START}
 - এই ফাইলের তথ্য:
   - অ্যাপের সংস্করণ: [..]
   - Export-এর সময়: [..]
+  - ফাইলের ধরন: [..]
   - রেকর্ড শুরু: [..] (শেষ Reset: [..])
   - শেষ রেকর্ড: [..]
   - অ্যাপ মোট চালু ছিল: [..] ঘণ্টা
@@ -89,6 +90,7 @@ export const INSTRUCTIONS = `${INSTRUCTIONS_START}
 - প্রতিটি রেকর্ডে সংস্করণ লেখা আছে। কোড পরে বদলে থাকলে কোন রেকর্ড কোন নিয়মে তৈরি, তা আলাদা করে গুনুন।
 - যে রেকর্ডে ডেটা Live ছিল না বা মাঝে থেমে ছিল, সেগুলো বাদ দিন বা আলাদা দেখুন।
 - যে রেকর্ডের ফল পরে পূরণ করা, সেগুলোও আলাদা করে দেখুন।
+- file.events দেখুন। ব্রাউজারের ডেটা মোছা হয়ে থাকলে (newStorage, storageCleared) আর ব্যাকআপ ফাইল থেকে রেকর্ড ফেরানো না হয়ে থাকলে (restored), সেই সময়ের আশেপাশের কিছু রেকর্ড না থাকতে পারে। uptime-এর closed অংশের সাথে মিলিয়ে দেখুন। রেকর্ডের এই ফাঁককে সিগনালের দুর্বলতা ভাববেন না।
 
 ### ধাপ ২: রেকর্ড কতটা যথেষ্ট
 - **১০০-এর কম সিগনাল** (যেমন Reset-এর পরপর):
@@ -173,7 +175,7 @@ ${INSTRUCTIONS_END}`;
 
 /** The "[..]" of the file-information list, in order (the ones in step 8 are a template for the PR and stay). */
 export const FILE_FACTS = Object.freeze([
-  'appVersion', 'exportedAt', 'recordsFrom', 'lastReset', 'lastRecord', 'uptimeHours', 'signals', 'winRatePct', 'schemaVersion',
+  'appVersion', 'exportedAt', 'kind', 'recordsFrom', 'lastReset', 'lastRecord', 'uptimeHours', 'signals', 'winRatePct', 'schemaVersion',
 ]);
 
 /**
