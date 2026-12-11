@@ -31,9 +31,10 @@ const block = (title, value) => `## ${title}\n\n\`\`\`json\n${JSON.stringify(val
 
 /**
  * The whole file. data: { signals, candles, uptime (segments), lastReset (ms|null),
- * trimmed }. now: the Export's time (ms).
+ * trimmed, events }. now: the Export's time (ms). backup: the backup file the app keeps
+ * up to date (src/records/backup.js): the same file, marked as such.
  */
-export function exportText(data, now = Date.now()) {
+export function exportText(data, now = Date.now(), { backup = false } = {}) {
   const { summary } = summarize(data);
   const merged = mergeUptime(data.uptime ?? []).list.map((x) => ({
     start: new Date(x.start).toISOString(), end: new Date(x.end).toISOString(), state: x.state, seconds: Math.round((x.end - x.start) / 1000),
@@ -41,6 +42,7 @@ export function exportText(data, now = Date.now()) {
   const facts = {
     appVersion: `${APP_VERSION} (commit: ${APP_COMMIT ?? 'নেই'}, সিগনাল-নিয়ম ${SIGNAL.ruleVersion})`,
     exportedAt: `${new Date(now).toISOString()} (স্থানীয়: ${localIso(now)})`,
+    kind: backup ? 'অ্যাপের স্বয়ংক্রিয় ব্যাকআপ ফাইল (Export-এর মতোই পূর্ণ)' : 'Export (ব্যবহারকারীর নেওয়া)',
     recordsFrom: summary.periodFrom,
     lastReset: summary.lastReset ?? 'কখনো নয়',
     lastRecord: summary.periodTo,
@@ -53,6 +55,7 @@ export function exportText(data, now = Date.now()) {
     'file.schemaVersion': FILE_SCHEMA_VERSION, 'file.appVersion': APP_VERSION, 'file.commit': APP_COMMIT,
     'file.ruleVersion': SIGNAL.ruleVersion, 'file.instructionsVersion': INSTRUCTIONS_VERSION,
     'file.exportedAt': new Date(now).toISOString(), 'file.lastReset': summary.lastReset,
+    'file.backup': backup, 'file.events': data.events ?? [],
   });
   const signals = [...(data.signals ?? [])].sort((a, b) => a.id - b.id);
   const candles = [...(data.candles ?? [])].sort((a, b) => a.id - b.id);

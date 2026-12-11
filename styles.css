@@ -547,6 +547,9 @@ h3 { font-size: 10px; text-transform: uppercase; color: var(--muted); font-weigh
 .rec-head { display: flex; align-items: center; gap: 8px; }
 .rec-buttons { display: flex; gap: 4px; margin-left: auto; }
 .rec-reset { border-color: var(--bear); color: var(--bear); }
+.rec-backup { display: flex; flex-direction: column; gap: 4px; }
+.rec-backup:empty { display: none; }
+.rec-bk-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
 .rec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 5px; }
 .rec-stat { background: var(--card); border-radius: 8px; padding: 5px 8px; }
 .rec-stat b { font-size: 14px; }

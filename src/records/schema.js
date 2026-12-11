@@ -204,6 +204,8 @@ export const FILE_FIELDS = Object.freeze([
   f('file.instructionsVersion', 'AI-এর নির্দেশনার সংস্করণ', 'সংখ্যা'),
   f('file.exportedAt', 'Export-এর সময়', 'ISO 8601 UTC'),
   f('file.lastReset', 'শেষ Reset-এর সময়', 'ISO 8601 UTC / null (কখনো নয়)'),
+  f('file.backup', 'ফাইলটি অ্যাপের স্বয়ংক্রিয় ব্যাকআপ ফাইল (true; Export-এর মতোই পূর্ণ) নাকি ব্যবহারকারীর নেওয়া Export (false)', 'true / false'),
+  f('file.events', 'শেষ Reset-এর পর রেকর্ডের ঘটনা: [{ at, type, file, signals, candles }]। type: newStorage (অ্যাপ খোলার সময় ব্রাউজারে কোনো রেকর্ড ছিল না: প্রথমবার, বা আগেই ব্রাউজারের ডেটা মোছা হয়েছিল), storageCleared (অ্যাপ চালু থাকা অবস্থায় ব্রাউজারের ডেটা মোছা হয়েছিল), restored (file নামের ফাইল থেকে signals ও candles সংখ্যক রেকর্ড ফেরানো হয়েছে), backupStarted (file নামের ব্যাকআপ ফাইল চালু হয়েছে)', 'তালিকা; at: ISO 8601 UTC'),
 ]);
 
 export const SCHEMA = Object.freeze({ file: FILE_FIELDS, signal: SIGNAL_FIELDS, candle: CANDLE_FIELDS, uptime: UPTIME_FIELDS, summary: SUMMARY_FIELDS });
