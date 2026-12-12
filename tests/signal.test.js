@@ -209,6 +209,23 @@ test('hold: the streak goes on second by second; a second off, a gap or the othe
     streak = r.streak;
   }
   assert.equal(fired, SIGNAL.holdSec > 1 ? fromSec + 1 + SIGNAL.holdSec : fromSec);
+  // the hold as a setting: with holdSec 5 the fifth second in a row fires; a gap, a second off
+  // or the other side starts the count again (SIGNAL.holdSec itself was chosen on the training days)
+  const cfg = { ...SIGNAL, holdSec: 5 };
+  const at = (off, streak, x = {}, vv = v, side = 'Up') => evaluateSignal(look(off, { streak, ...x }, vv, side), cfg);
+  streak = null; fired = null;
+  for (let off = fromSec; off <= toSec && !fired; off += 1) {
+    const r = at(off, streak);
+    assert.equal(cond(r, 'hold').value, off - fromSec + 1);
+    if (r.fire) fired = off;
+    streak = r.streak;
+  }
+  assert.equal(fired, fromSec + 4);
+  assert.equal(at(fromSec + 4, { side: 'Up', sec: 4, off: fromSec + 2 }).fire, false, 'a second missed: not in a row');
+  assert.equal(at(fromSec + 4, { side: 'Down', sec: 4, off: fromSec + 3 }).fire, false, 'the other side');
+  assert.equal(at(fromSec + 4, { side: 'Down', sec: 4, off: fromSec + 3 }, {}, view(-1), 'Down').fire, true, 'Down held');
+  assert.equal(at(fromSec + 4, { side: 'Up', sec: 4, off: fromSec + 3 }, { consistency: 0 }).streak, null, 'a layer off breaks the run');
+  assert.deepEqual(cond(at(fromSec, null), 'hold').threshold, 5);
 });
 
 test('at most one signal for each next candle (SignalState)', () => {
@@ -379,9 +396,9 @@ test('feed: the result on the next candle\'s close: from its open, from continuo
   const { f, store } = feedOf(mk, b, { rest });
   let id = 1;
   const trade = (price, at, jump = 0) => { id += 1 + jump; f.trade({ price, time: at }, id); };
-  // the decision candle: down, a Down signal for the next one (trend following)
-  mk.price = 99_880;
-  for (let s = 0; s < 300; s += 1) { mk.t = T0 + s * 1000; trade(99_880, mk.t); f.tick(); await settle(2); }
+  // the decision candle: down $80 (under SIGNAL.stretch.maxSigma σ), a Down signal for the next one (trend following)
+  mk.price = 99_920;
+  for (let s = 0; s < 300; s += 1) { mk.t = T0 + s * 1000; trade(99_920, mk.t); f.tick(); await settle(2); }
   assert.equal((await store.signals())[0].direction, 'Down');
   // the next candle: opens at 100,000, best 99,700 (+$300 for Down), worst 100,150 (−$150), closes 99,900
   mk.price = 100_000;
@@ -392,7 +409,7 @@ test('feed: the result on the next candle\'s close: from its open, from continuo
   const rec = (await store.signals())[0];
   assert.deepEqual([rec.result.source, rec.open, rec.result.close, rec.result.outcome, rec.result.won], ['live', 100_000, 99_900, 'for', true]);
   assert.deepEqual([rec.result.usd, rec.result.maxFavorableUsd, rec.result.maxAdverseUsd], [-100, 300, 150]);
-  assert.equal(rec.result.afterSignalUsd, 99_900 - 99_880, 'from the price at the signal');
+  assert.equal(rec.result.afterSignalUsd, 99_900 - 99_920, 'from the price at the signal');
   assert.equal(asked, 0, 'no request needed');
   // a failed signal keeps the strategies at the close; a trade missed at the close: one 5m request fills it
   mk.price = 99_900;

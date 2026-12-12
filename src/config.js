@@ -165,11 +165,14 @@ export const SIGNAL = Object.freeze({
   maxPerHour: 5,
   trend: Object.freeze({ tfs: Object.freeze(['M15', 'M5']), timingTf: 'M1' }),
   families: Object.freeze({ tfs: Object.freeze(['M15', 'M5']) }),
-  recent: Object.freeze({ tf: 'M5', minNet: 1 }),
-  stretch: Object.freeze({ maxSigma: 1.5 }),
+  // the limits below were chosen on the training days only (2026-07-01 … 10-14, 58 settings
+  // tried; docs/reports/m5-signal-v4.md): the one with the highest lower end of its 95% range
+  recent: Object.freeze({ tf: 'M5', minNet: 2 }),
+  stretch: Object.freeze({ maxSigma: 1 }),
   quality: Object.freeze({ minConsistency: 30 }),
   cautions: Object.freeze({ tfs: Object.freeze(['M15', 'M5']) }),
-  holdSec: 5,
+  // 1: the look itself (holding 5 or 10 s was no better on the training days)
+  holdSec: 1,
 });
 
 export const CONFIG = Object.freeze({
