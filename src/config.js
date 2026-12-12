@@ -125,40 +125,51 @@ export const LEVEL_SOURCES = Object.freeze({
 });
 
 /*
- * The M5 signal, rule 3 (the user's decision, 2026-12-12): trend following, and only when
- * everything agrees. During the running M5 candle it tells how the NEXT M5 candle (the one that
- * opens when this one closes) will close, Up or Down, with a sound. The rule is in
- * src/engine/m5Signal.js, the list of components and how each is read in src/engine/agreement.js.
+ * The M5 signal, rule 4 (the user's decision, 2026-12-12: build the improvements suggested
+ * after rule 3): trend following, top down, in layers. During the running M5 candle it tells
+ * how the NEXT M5 candle (the one that opens when this one closes) will close, Up or Down,
+ * with a sound. The rule is in src/engine/m5Signal.js, the components, their families and
+ * what the rule reads of them in src/engine/agreement.js; README "M5 সিগনাল" gives the reasons.
  *
  * At every `gridSec` second of the running candle between `window.fromSec` and `window.toSec`
- * (the looks) it reads every directional component of the app on M15, M5 and M1: the E/I
- * structure (CHoCH / BOS), every card of the ten sections and each section's total, the
- * Futures cards while their switch is on, and the meters, S/R badges and level triangles.
- * It fires when every one of them points the same way (all Up or all Down: one against,
- * Balanced or N/A and it does not) and no meter shows a caution (WAIT, TURN?, CONFLICT, VOL↑,
- * EARLY), at most once for each next candle, only with Live data, only while at least
- * `minLeadSec` seconds are left before the next candle opens (a look that came late does not
- * sound), and not once the clock hour (UTC, of the next candle) has `maxPerHour` signals.
- * There is no hourly minimum: an hour without a signal is right.
+ * (the looks) it fires when, at the same second and for `holdSec` seconds in a row:
+ *   trend     the E and I structure (CHoCH / BOS) of every timeframe of `trend.tfs` point one way
+ *   timing    the internal structure of `trend.timingTf` points that way too (its pull-back ended)
+ *   families  no family of cards is against it on `families.tfs` (Balanced, no event or N/A
+ *             is no evidence, not against)
+ *   recent    the recent components of `recent.tf` lean that way by at least `recent.minNet`
+ *   stretch   the running candle's move that way is at most `stretch.maxSigma` σ (not late)
+ *   quality   the M5 path's consistency is at least `quality.minConsistency` %
+ *   cautions  no caution (WAIT, TURN?, CONFLICT, VOL↑, EARLY) on `cautions.tfs`
+ * at most once for each next candle, only with Live data, only while at least `minLeadSec`
+ * seconds are left before the next candle opens (a look that came late does not sound), and
+ * not once the clock hour (UTC, of the next candle) has `maxPerHour` signals. No hourly
+ * minimum: an hour without a signal is right.
  * No probability model: the weights of agreement.js (GROUP_SHARE, the user's order of
- * importance) only make the signal's strength and the "how near" percentage, never a vote.
+ * importance) only make the signal's strength.
  * The fair price of a candle that has not opened is 50%: edge = win rate − 50%.
  * ruleVersion: raised whenever any of this changes (every record keeps the version it was made with).
  */
 export const SIGNAL = Object.freeze({
-  ruleVersion: 3,
+  ruleVersion: 4,
   timeframe: 'M5',
   window: Object.freeze({ fromSec: 180, toSec: 270 }), // the first look leaves 120 s before the next candle opens, the last 30 s
-  // every second of the window: agreement of every component is a short moment, so it is
-  // looked for at each second (rule 2 looked every 15 s, as its model was fitted)
+  // every second of the window
   gridSec: 1,
   // a look that comes late (the page stood still) does not sound: at least this many seconds
   // (rounded, as the record's leadSec) must be left before the next candle opens
   minLeadSec: 30,
-  // the typical 1-minute move before the running candle (records: volatility, result in σ)
+  // the typical 1-minute move before the running candle (records: volatility, result in σ; the stretch layer)
   sigmaMinutes: 60,
   // the most in one clock hour (the floating window shows "MAX 5/h"); no minimum
   maxPerHour: 5,
+  trend: Object.freeze({ tfs: Object.freeze(['M15', 'M5']), timingTf: 'M1' }),
+  families: Object.freeze({ tfs: Object.freeze(['M15', 'M5']) }),
+  recent: Object.freeze({ tf: 'M5', minNet: 1 }),
+  stretch: Object.freeze({ maxSigma: 1.5 }),
+  quality: Object.freeze({ minConsistency: 30 }),
+  cautions: Object.freeze({ tfs: Object.freeze(['M15', 'M5']) }),
+  holdSec: 5,
 });
 
 export const CONFIG = Object.freeze({

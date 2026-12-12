@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 /*
- * Rule 3 of the M5 signal: every directional component of the app (src/engine/agreement.js).
- * The user's rule: a signal only when every component points the same way; one against,
- * Balanced or N/A and there is none; no card or strategy left out; the Futures cards only
- * while their switch is on; the order of importance M15 E/I, M5 E/I, M1 E/I, the cards, the rest.
+ * The components of the M5 signal (src/engine/agreement.js): every directional part of the
+ * app, read and recorded; the Futures cards only while their switch is on; the M1 parts that
+ * can never have data listed but not counted; a pair of counts both 0 = no event (no
+ * evidence, not a tie); the families (cards that measure the same thing vote once); the
+ * order of importance M15 E/I, M5 E/I, M1 E/I, the cards, the rest (the strength).
  */
 const {
   componentsOf, agreementOf, componentIds, gateIds, CARD_KINDS, FUTURES_KINDS, GROUP_SHARE, groupWeights, CODE,
+  STRUCTURAL_NA, FAMILIES, RECENT, EI_IDS, FAMILY_IDS, eiCode, familyCode,
 } = await import('../src/engine/agreement.js');
 const { sectionsFor, futuresRows, windowText } = await import('../src/ui/cards.js');
 const { CandleSession } = await import('../src/session/candleSession.js');
@@ -69,7 +71,32 @@ test('the full list: E/I of three timeframes first, then the cards and section t
   const empty = agreementOf(componentsOf({}));
   assert.deepEqual([empty.side, empty.all, empty.pct, empty.counts.na], [null, false, 0, empty.counts.total]);
   assert.equal(empty.code.length, ids.length);
-  assert.equal(empty.code.replace(/N/g, '').replace(/x/g, ''), '', 'all N/A, the Futures not counted');
+  assert.equal(empty.code.replace(/N/g, '').replace(/x/g, ''), '', 'all N/A, the Futures and the structural N/A not counted');
+  // every card and meter part has a family; the E/I structure has none (it is the trend)
+  for (const c of components) {
+    if (c.group <= 3) assert.equal(c.family, undefined, c.id);
+    else assert.ok(FAMILIES.includes(c.family), `${c.id}: ${c.family}`);
+  }
+  assert.deepEqual(FAMILIES, ['structure', 'location', 'flow', 'momentum', 'wick', 'book', 'meter']);
+  const fam = (id) => components.find((c) => c.id === id).family;
+  assert.deepEqual(['M5 Change', 'M5 Time Above VWAP / Time Below VWAP', 'M5 Taker Buy / Taker Sell', 'M5 Velocity', 'M5 Perp Delta', 'M5 Bias', 'M5 wick square', 'M5 Order Book Liquidity total'].map(fam),
+    ['location', 'location', 'flow', 'momentum', 'flow', 'meter', 'wick', 'book']);
+  assert.equal(RECENT.length, 6);
+  for (const n of RECENT) assert.ok(ids.includes(`M5 ${n}`), n);
+});
+
+test('the M1 parts that can never have data are listed but not counted (x); on M15 and M5 they count', () => {
+  assert.deepEqual(Object.keys(STRUCTURAL_NA), ['M1']);
+  assert.equal(STRUCTURAL_NA.M1.length, 5);
+  const { components } = componentsOf({});
+  for (const name of STRUCTURAL_NA.M1) {
+    const m1 = components.find((c) => c.id === `M1 ${name}`);
+    assert.deepEqual([m1.counted, m1.structural], [false, true], name);
+    for (const tf of ['M15', 'M5']) assert.notEqual(components.find((c) => c.id === `${tf} ${name}`).counted, false, `${tf} ${name}`);
+  }
+  const a = agreementOf(componentsOf({ futures: { on: true } }));
+  assert.equal(a.counts.total, 3 * (2 + 93 + 3 + 20) - 5);
+  assert.equal(a.code.split('').filter((k) => k === CODE.off).length, 5);
 });
 
 test('the Futures cards count only while their switch is on', () => {
@@ -80,10 +107,10 @@ test('the Futures cards count only while their switch is on', () => {
   const on = componentsOf({ frames: { M5: { snap: s } }, futures: { on: true, M5: w } }).components.filter((c) => c.section === 'futures' && c.tf === 'M5');
   assert.deepEqual(on.map((c) => [c.id, c.dir, c.counted]), [['M5 Perp Delta', 1, true], ['M5 Perp Taker Buy', 1, true], ['M5 Shorts Liquidated / Longs Liquidated', 1, true]]);
   const a = agreementOf(componentsOf({ futures: { on: false } }));
-  assert.equal(a.code.split('').filter((k) => k === CODE.off).length, 9);
+  assert.equal(a.code.split('').filter((k) => k === CODE.off).length, 9 + 5, 'the Futures off and the five structural N/A of M1');
 });
 
-test('cards on a real snapshot: a pair by its larger bar, a card by its colour, a section total by Bull − Bear; equal = Balanced', () => {
+test('cards on a real snapshot: a pair by its larger bar, a card by its colour, a section total by Bull − Bear; both 0 = no event', () => {
   const s = new CandleSession(0, 100_000, ctx);
   let o = 100_000;
   for (let i = 0; i < 200; i++) { const c = 100_000 + i * 2; s.addBar(bar(i, o, c, 0.1, 0.08)); o = c; } // a steady rise, buyers leading
@@ -93,7 +120,12 @@ test('cards on a real snapshot: a pair by its larger bar, a card by its colour, 
   assert.equal(get('Time Above / Time Below').dir, 1);
   assert.equal(get('Taker Buy / Taker Sell').dir, 1);
   assert.equal(get('Volume Delta').dir, 1);
-  assert.equal(get('Sells Absorbed / Buys Absorbed').dir, 0, 'none either way: Balanced');
+  // no event on either side (both counts 0): no evidence, not a tie
+  const none = get('Sells Absorbed / Buys Absorbed');
+  assert.deepEqual([none.dir, none.none], [null, true], 'none either way: no event');
+  const a = agreementOf(componentsOf({ frames: { M5: { snap } } }));
+  assert.equal(a.code[componentIds().indexOf('M5 Sells Absorbed / Buys Absorbed')], CODE.none);
+  assert.ok(a.counts.none > 0 && a.counts.none <= a.counts.na);
   assert.equal(get('Late Low Rejections / Late High Rejections').dir, null, 'counted only in the last 20% of the candle: N/A');
   const total = sectionBias('price', snap);
   assert.equal(get('Price Behavior total').dir, Math.sign(total.bull - total.bear));
@@ -141,7 +173,7 @@ test('the meters, S/R badges and level triangle as the floating window shows the
   assert.ok(componentsOf({ frames: { M5: { ...frame, model: { ready: false } } } }).gates.find((x) => x.id === 'M5 WAIT').on);
 });
 
-test('agreementOf: all on one side and no caution = agreement; one against, Balanced or N/A = none; the weights only make the % and the strength', () => {
+test('agreementOf: the side, the share and the strength by the order of importance; every component coded', () => {
   const list = (dirs) => ({ components: dirs.map(([group, dir, conv = 1], i) => ({ id: `c${i}`, group, dir, conv })), gates: [{ id: 'M5 TURN?', on: false }] });
   const base = [[1, 1], [1, 1], [2, 1], [3, 1], [4, 1], [4, 1], [5, 1]];
   const a = agreementOf(list(base));
@@ -164,7 +196,7 @@ test('agreementOf: all on one side and no caution = agreement; one against, Bala
   // the order holds for every component and for every group's total, with the app's real counts
   const n = {};
   for (const c of componentsOf({ frames: {} }).components.filter((x) => x.counted !== false)) n[c.group] = (n[c.group] ?? 0) + 1;
-  assert.deepEqual(n, { 1: 2, 2: 2, 3: 2, 4: 279, 5: 60 });
+  assert.deepEqual(n, { 1: 2, 2: 2, 3: 2, 4: 274, 5: 60 }, 'the five structural N/A of M1 not counted');
   const u = groupWeights(n);
   for (let g = 2; g <= 5; g++) {
     assert.ok(u[g] < u[g - 1], `one of group ${g} lighter than one of group ${g - 1}`);
@@ -182,4 +214,31 @@ test('agreementOf: all on one side and no caution = agreement; one against, Bala
   assert.deepEqual([skip.all, skip.code.at(-1), skip.counts.total], [true, CODE.off, 6]);
   // nothing counted: no side
   assert.deepEqual([agreementOf({}).side, agreementOf({}).all], [null, false]);
+});
+
+test('what rule 4 reads, per timeframe: E/I, the vote of each family (once per family), the recent flow, the cautions; their codes', () => {
+  const c = (tf, id, family, dir, extra = {}) => ({ id: `${tf} ${id}`, tf, group: 4, dir, conv: 1, family, ...extra });
+  const components = [
+    { id: 'M15 E structure', tf: 'M15', group: 1, dir: 1 }, { id: 'M15 I structure', tf: 'M15', group: 1, dir: 1 },
+    { id: 'M5 E structure', tf: 'M5', group: 2, dir: -1 }, { id: 'M5 I structure', tf: 'M5', group: 2, dir: null },
+    c('M5', 'a', 'flow', 1), c('M5', 'b', 'flow', 1), c('M5', 'c', 'flow', -1),
+    c('M5', 'd', 'location', -1), c('M5', 'e', 'location', 0), c('M5', 'f', 'location', null, { none: true }),
+    c('M5', '20s Momentum', 'momentum', 1), c('M5', 'Velocity', 'momentum', -1), c('M5', 'White triangle', 'momentum', 1),
+    c('M5', 'g', 'wick', 1), c('M5', 'h', 'wick', -1),
+    c('M5', 'i', 'meter', -1, { counted: false }),
+  ];
+  const gates = [{ id: 'M15 TURN?', tf: 'M15', on: false }, { id: 'M5 VOL↑', tf: 'M5', on: true }];
+  const a = agreementOf({ components, gates });
+  assert.deepEqual(a.ei, { M15: { E: 1, I: 1 }, M5: { E: -1, I: null }, M1: { E: null, I: null } });
+  assert.deepEqual(a.families.M5.flow, { up: 2, down: 1, vote: 1 });
+  assert.deepEqual(a.families.M5.location, { up: 0, down: 1, vote: -1 }, 'Balanced and no event are no evidence');
+  assert.deepEqual(a.families.M5.wick, { up: 1, down: 1, vote: 0 });
+  assert.deepEqual(a.families.M5.meter, { up: 0, down: 0, vote: 0 }, 'not counted: no vote');
+  assert.deepEqual(a.recent.M5, { up: 2, down: 1, net: 1 });
+  assert.deepEqual(a.cautions, { M15: [], M5: ['M5 VOL↑'], M1: [] });
+  assert.equal(eiCode(a), 'UUDNNN');
+  assert.equal(familyCode(a).length, FAMILY_IDS.length);
+  assert.equal(familyCode(a).slice(7, 14), 'BDUUBBB', 'M5: structure, location, flow, momentum, wick, book, meter');
+  assert.deepEqual(EI_IDS, ['M15 E', 'M15 I', 'M5 E', 'M5 I', 'M1 E', 'M1 I']);
+  assert.deepEqual([eiCode(null), familyCode(null)], [null, null]);
 });

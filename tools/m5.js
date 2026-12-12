@@ -1,7 +1,7 @@
 /**
  * The M5 signal's numbers on the replay (pure: no network, no DOM, so it can be tested;
- * tools/measure-m5.mjs collects the signals). Rule 3 (src/engine/m5Signal.js): during one M5
- * candle the signal tells how the NEXT one will close, only when every component agrees. The
+ * tools/measure-m5.mjs collects the signals). Rule 4 (src/engine/m5Signal.js): during one M5
+ * candle the signal tells how the NEXT one will close, trend following in layers. The
  * only measure of success is how often that direction was right: the win rate, and the edge =
  * win rate − 50% (the next candle has not opened when the signal sounds: a coin flip). Beside
  * it: how often it sounds (per hour, per clock hour, hours without a signal), Up and Down apart,
@@ -24,7 +24,7 @@ export function wilson(k, n, z = 1.96) {
 }
 
 /**
- * The M5 signal's own numbers (rule 3: each signal tells how the NEXT M5 candle closes).
+ * The M5 signal's own numbers (each signal tells how the NEXT M5 candle closes).
  * list: the signals as measure-m5 records them:
  *   [{ t (the moment it sounded), m5 (the running candle), target (the candle it is about),
  *      off (seconds of the running candle), side (1 Up, −1 Down), strength (0–100),
@@ -151,13 +151,13 @@ export function m5Markdown(r) {
   out.push(
     'প্রশ্ন একটাই: **M5 সিগনাল পরের ক্যান্ডেলের দিক কতবার ঠিক বলেছে?**',
     '',
-    '- **কীভাবে মাপা:** M15, M5, M1 তিনটি ড্যাশবোর্ড পেজের নিজের কোড দিয়েই (tools/replay.js) অতীতের প্রতিটি সেকেন্ডে আবার চালানো হয়েছে; M5 সিগনালের নিয়ম (src/engine/m5Signal.js, নিয়ম ৩: সব উপাদান একমত হলে তবেই) পেজের মতোই চলমান ক্যান্ডেলে চলেছে, প্রতিটি পরের ক্যান্ডেলের জন্য প্রথম সিগনালটি (যখন সাউন্ড বাজত) সেই পরের ক্যান্ডেলের Close দিয়ে মাপা। (Order book-এর ইতিহাস নেই আর Levels তালিকা আবার বানানো হয় না, তাই Liquidity-র উপাদান, Book Imbalance, S/R ব্যাজ আর লেভেল ত্রিভুজ গোনা হয়নি: এখানের সিগনাল পেজের চেয়ে বেশি হতে পারে, কম নয়।)',
+    '- **কীভাবে মাপা:** M15, M5, M1 তিনটি ড্যাশবোর্ড পেজের নিজের কোড দিয়েই (tools/replay.js) অতীতের প্রতিটি সেকেন্ডে আবার চালানো হয়েছে; M5 সিগনালের নিয়ম (src/engine/m5Signal.js, নিয়ম ৪: Trend Following, স্তরে স্তরে) পেজের মতোই চলমান ক্যান্ডেলে চলেছে, প্রতিটি পরের ক্যান্ডেলের জন্য প্রথম সিগনালটি (যখন সাউন্ড বাজত) সেই পরের ক্যান্ডেলের Close দিয়ে মাপা। (Order book-এর ইতিহাস নেই আর Levels তালিকা আবার বানানো হয় না, তাই Liquidity-র উপাদান, Book Imbalance, S/R ব্যাজ আর লেভেল ত্রিভুজ গোনা হয়নি: এগুলো পরিবারের ভোটে থাকে না, তাই পেজের সিগনাল এখানের থেকে কিছুটা আলাদা হতে পারে।)',
     '- **এজ** = জেতার হার − ৫০%: সিগনাল বাজে পরের ক্যান্ডেল খোলার আগে, তখন তার দিক কয়েন-টস। 95% সীমা পুরোটাই শূন্যের উপরে হলে তবেই সিগনাল কয়েন-টসের চেয়ে বেশি জানে।',
     '- **ভরসা শুধু ফরওয়ার্ড টেস্টে** (নিচে): পুরো সময়ের অংশে নিয়ম বাছাইয়ের দিনগুলোও আছে।',
     '',
   );
   const c = r.closest;
-  if (c?.candles) out.push(`- **কতটা কাছে এসেছিল:** প্রতিটি ক্যান্ডেলের সিগনাল-সময়ে সবচেয়ে কাছের মুহূর্তে দিকের বাইরে থাকা উপাদান (বিপক্ষে, Balanced, N/A আর সতর্কতা): সবচেয়ে কম ${c.min}, ১০% ক্যান্ডেলে ${c.p10} বা কম, মাঝামাঝি ${c.median} (${c.candles}টি ক্যান্ডেল; ০ = সিগনাল)।`, '');
+  if (c?.candles) out.push(`- **কতটা কাছে এসেছিল:** প্রতিটি ক্যান্ডেলের সিগনাল-সময়ে সবচেয়ে কাছের মুহূর্তে নিয়মের ${c.layers}টি স্তরের কতটি পূরণ: সবচেয়ে বেশি ${c.max}, ১০% ক্যান্ডেলে ${c.p90} বা বেশি, মাঝামাঝি ${c.median}; সব স্তর পূরণ ${c.all}টি ক্যান্ডেলে (${c.candles}টি ক্যান্ডেল)।`, '');
   const ms = r.m5Signal;
   out.push(m5SignalMarkdown(ms?.whole, `## ১. M5 সিগনাল${ms?.whole ? ` (নিয়ম ${ms.whole.ruleVersion})` : ''}: পুরো সময়`));
   const f = r.forward;

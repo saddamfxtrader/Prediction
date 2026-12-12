@@ -4,7 +4,7 @@ import { SCHEMA, FILE_FIELDS, shaped } from './schema.js';
 import { fillInstructions, INSTRUCTIONS_VERSION } from './instructions.js';
 import { summarize, mergeUptime, sinceReset } from './summary.js';
 import { localIso } from './recordOf.js';
-import { componentsOf } from '../engine/agreement.js';
+import { componentsOf, EI_IDS, FAMILY_IDS } from '../engine/agreement.js';
 
 /**
  * The Export file (README "Export"): one UTF-8 Markdown file, in this order:
@@ -28,12 +28,17 @@ export function valueList(schema = SCHEMA) {
   ].join('\n')).join('\n\n');
 }
 
-/** The components of rule 3 and its cautions, in the order of the records' agree.code / cautionCode. */
+/**
+ * The components and their cautions, E/I structures and families, in the order of the
+ * records' agree.code / cautionCode / eiCode / familyCode.
+ */
 function componentList() {
   const { components, gates } = componentsOf({ futures: { on: true } });
   return {
-    'file.components': components.map((c) => ({ id: c.id, group: c.group })),
+    'file.components': components.map((c) => ({ id: c.id, group: c.group, family: c.family ?? null, structural: Boolean(c.structural) })),
     'file.cautions': gates.map((g) => g.id),
+    'file.ei': [...EI_IDS],
+    'file.families': [...FAMILY_IDS],
   };
 }
 

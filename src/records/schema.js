@@ -10,7 +10,8 @@ import { SECTION_ORDER } from '../engine/sectionBias.js';
 
 const f = (key, meaning, unit = '—') => Object.freeze({ key, meaning, unit });
 
-export const CONDITIONS = Object.freeze(['live', 'fromSec', 'toSec', 'grid', 'lead', 'cap', 'allAgree', 'cautions']);
+/** The rule's conditions (src/engine/m5Signal.js evaluateSignal, rule 4), in its order. */
+export const CONDITIONS = Object.freeze(['live', 'fromSec', 'toSec', 'grid', 'lead', 'cap', 'trend', 'timing', 'families', 'recent', 'stretch', 'quality', 'cautions', 'hold']);
 /**
  * Seconds of the decision candle (the one before) at which a candle record keeps what the rule
  * said about the candle: in the signal window (SIGNAL.window), every 30 s.
@@ -64,22 +65,36 @@ function strategyFields(p) {
 const σ5 = 'σ (৫ মিনিটের: σ₁ₘ × √5)';
 
 /**
- * The agreement of every component (src/engine/agreement.js) at one moment, under `p`.
+ * The reading of every component (src/engine/agreement.js) at one moment, under `p`.
  * when: the moment in words, at the start of each meaning.
  */
 function agreeFields(p, when) {
   return [
-    f(`${p}.side`, `${when}: যে দিকে বেশি ওজন (সবাই একমত হলে সেই দিক)`, 'Up / Down / null'),
+    f(`${p}.side`, `${when}: যে দিকে বেশি ওজন (গুরুত্বের ক্রমে)`, 'Up / Down / null'),
     f(`${p}.pct`, `${when}: সেই দিকের উপাদানগুলোর ওজনের ভাগ (গুরুত্বের ক্রমে: M15 E/I ৫, M5 E/I ৪, M1 E/I ৩, কার্ড ২, বাকি ১ ভাগ); ১০০ শুধু যখন প্রতিটি উপাদান একই দিকে`, '% (0–100)'),
     f(`${p}.strength`, `${when}: শক্তি: সেই দিকের প্রতিটি উপাদান কত স্পষ্টভাবে হেলে আছে, একই ওজনে গড় (E/I: CHoCH আর BOS দুটোই সেই দিকে = পূর্ণ, একটি = অর্ধেক; জোড়া কার্ড: দুই বারের পার্থক্য ÷ যোগফল; সেকশনের মোট: Bull − Bear; বাকি: পূর্ণ)`, '0–100'),
-    f(`${p}.total`, `${when}: গোনা উপাদান`, 'সংখ্যা'),
+    f(`${p}.total`, `${when}: গোনা উপাদান (M1-এর ৫টি গঠনগত N/A আর বন্ধ Futures বাদে)`, 'সংখ্যা'),
     f(`${p}.up`, `${when}: Up (Bullish) দেখানো উপাদান`, 'সংখ্যা'),
     f(`${p}.down`, `${when}: Down (Bearish) দেখানো উপাদান`, 'সংখ্যা'),
     f(`${p}.balanced`, `${when}: Balanced (নিরপেক্ষ) উপাদান`, 'সংখ্যা'),
-    f(`${p}.na`, `${when}: ডেটা নেই (N/A) এমন উপাদান`, 'সংখ্যা'),
+    f(`${p}.na`, `${when}: দিক নেই এমন উপাদান: ডেটা নেই (N/A), বা কোনো ঘটনা নেই (দুই দিকেই ০; none-এ আলাদা)`, 'সংখ্যা'),
+    f(`${p}.none`, `${when}: যে জোড়া কার্ডে দুই দিকেই ০ (কোনো ঘটনা ঘটেনি: প্রমাণ নেই, সমান লড়াই নয়)`, 'সংখ্যা'),
     f(`${p}.cautions`, `${when}: চালু সতর্কতা (WAIT, TURN?, CONFLICT, VOL↑, EARLY; যেকোনো টাইমফ্রেমে)`, 'সংখ্যা'),
-    f(`${p}.code`, `${when}: প্রতিটি উপাদানের দিক, একটি অক্ষরে, file.components-এর ক্রমে: U = Up, D = Down, B = Balanced, N = N/A, x = গোনা হয়নি (Futures বন্ধ)`, 'টেক্সট'),
+    f(`${p}.code`, `${when}: প্রতিটি উপাদানের দিক, একটি অক্ষরে, file.components-এর ক্রমে: U = Up, D = Down, B = Balanced, N = N/A, O = কোনো ঘটনা নেই (দুই দিকেই ০), x = গোনা হয়নি (Futures বন্ধ, বা M1-এ গঠনগতভাবে ডেটা থাকতে পারে না)`, 'টেক্সট'),
     f(`${p}.cautionCode`, `${when}: প্রতিটি সতর্কতা, file.cautions-এর ক্রমে: 1 = চালু, 0 = বন্ধ`, 'টেক্সট'),
+    f(`${p}.eiCode`, `${when}: E/I structure-এর দিক (শেষ CHoCH বা BOS), file.ei-এর ক্রমে (M15 E, M15 I, M5 E, M5 I, M1 E, M1 I): U = Up, D = Down, N = এখনো কোনো ভাঙন নেই`, 'টেক্সট'),
+    f(`${p}.familyCode`, `${when}: প্রতিটি পরিবারের ভোট (পরিবারের উপাদানগুলোর বেশিরভাগ যে দিকে), file.families-এর ক্রমে: U = Up, D = Down, B = সমান বা প্রমাণ নেই`, 'টেক্সট'),
+    f(`${p}.recentNet`, `${when}: M5-এর সাম্প্রতিক উপাদান (20s ও 1m Momentum, Buying/Selling 20s ও 1m, Velocity, White triangle): Up − Down`, 'সংখ্যা'),
+  ];
+}
+
+/** The rule's layers at one look, under `p` (rule 4: src/engine/m5Signal.js LAYERS). */
+function layerFields(p, when) {
+  return [
+    f(`${p}.trend`, `${when}: ট্রেন্ড (M15 ও M5-এর E আর I structure সব একই দিকে হলে সেই দিক)`, 'Up / Down / null'),
+    f(`${p}.layers`, `${when}: নিয়মের ৮টি স্তরের কতটি পূরণ হয়েছিল (trend, timing, families, recent, stretch, quality, cautions, hold)`, 'সংখ্যা (0–8)'),
+    f(`${p}.failed`, `${when}: যে স্তরগুলো পূরণ হয়নি, কমা দিয়ে`, 'টেক্সট'),
+    f(`${p}.familiesAgainst`, `${when}: ট্রেন্ডের বিপক্ষে থাকা পরিবার (M15 ও M5), কমা দিয়ে`, 'টেক্সট'),
   ];
 }
 
@@ -114,7 +129,7 @@ export const SIGNAL_FIELDS = Object.freeze([
   f('utcOffsetMin', 'UTC থেকে স্থানীয় সময়ের পার্থক্য', 'মিনিট'),
   f('second', 'আগের (চলমান) ক্যান্ডেলের কত সেকেন্ডে সিগনাল বাজল', 's'),
   f('leadSec', 'সিগনালের কত সেকেন্ড পরে এই ক্যান্ডেল খুলল', 's'),
-  f('direction', 'সিগনালের দিক: এই ক্যান্ডেল কোন রঙে বন্ধ হবে (নিয়ম ৩: সব উপাদান যে দিকে একমত)', 'Up (সবুজ) / Down (লাল)'),
+  f('direction', 'সিগনালের দিক: এই ক্যান্ডেল কোন রঙে বন্ধ হবে (নিয়ম ৪: M15 ও M5-এর E/I ট্রেন্ডের দিক)', 'Up (সবুজ) / Down (লাল)'),
   f('strength', 'সিগনালের শক্তি (= atSignal.agree.strength): গুরুত্বের ক্রমের ওজনে উপাদানগুলো কত স্পষ্টভাবে এই দিকে', '0–100'),
   f('price', 'সিগনালের মুহূর্তে দাম', 'USD'),
   f('open', 'এই ক্যান্ডেলের Open (ফলের সাথে লেখা হয়: সিগনালের সময় ক্যান্ডেল খোলেনি)', 'USD'),
@@ -168,14 +183,16 @@ export const CANDLE_FIELDS = Object.freeze([
   f('result.direction', 'ক্যান্ডেলের রং', 'Up / Down / tie'),
   f('result.source', 'ফল কোথা থেকে', 'live / filledLater'),
   f('decided', 'আগের ক্যান্ডেলে নিয়ম এই ক্যান্ডেল নিয়ে Live সিদ্ধান্ত নিয়েছিল কি না (সিগনাল দেয়নি)', 'true / false'),
-  f('closest.second', 'আগের ক্যান্ডেলের সিগনাল-সময়ের (SIGNAL.window) যে সেকেন্ডে সবচেয়ে কম উপাদান দিকের বাইরে ছিল (Live দেখা; সমান হলে প্রথমটি)', 's'),
+  f('closest.second', 'আগের ক্যান্ডেলের সিগনাল-সময়ের (SIGNAL.window) যে সেকেন্ডে নিয়ম সিগনালের সবচেয়ে কাছে ছিল: সবচেয়ে বেশি স্তর পূরণ, তারপর সবচেয়ে কম উপাদান দিকের বাইরে (Live দেখা; সমান হলে প্রথমটি)', 's'),
+  ...layerFields('closest', 'সেই সেকেন্ডে (closest.second)'),
   ...agreeFields('closest', 'সেই সেকেন্ডে (closest.second)'),
   ...MOMENTS.flatMap((s) => [
     f(`moments.s${s}.runningMoveUsd`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: দাম − সেই ক্যান্ডেলের Open`, 'USD'),
     f(`moments.s${s}.agreeSide`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: যে দিকে বেশি ওজন`, 'Up / Down / null'),
-    f(`moments.s${s}.agreePct`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: সেই দিকের ওজনের ভাগ (PiP-এর %; ১০০ = সব একমত)`, '% (0–100)'),
+    f(`moments.s${s}.agreePct`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: সেই দিকের ওজনের ভাগ (১০০ = সব একমত)`, '% (0–100)'),
     f(`moments.s${s}.offSide`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: দিকের বাইরে থাকা উপাদান (বিপক্ষে + Balanced + N/A)`, 'সংখ্যা'),
     f(`moments.s${s}.cautions`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: চালু সতর্কতা`, 'সংখ্যা'),
+    f(`moments.s${s}.layers`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: নিয়মের ৮টি স্তরের কতটি পূরণ (PiP-এর % = এর ভাগ)`, 'সংখ্যা (0–8)'),
     f(`moments.s${s}.score`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: M5 মিটারের স্কোর`, '−100…+100'),
     f(`moments.s${s}.m1Side`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: M1-এর দিক`, 'Bullish / Bearish / Balanced'),
     f(`moments.s${s}.m15Side`, `আগের ক্যান্ডেলের ${s} সেকেন্ডে: M15-এর দিক`, 'Bullish / Bearish / Balanced'),
@@ -209,7 +226,7 @@ export const SUMMARY_FIELDS = Object.freeze([
   f('summary.winRateHighPct', 'জয়ের হারের ৯৫% পরিসর: ওপর (Wilson)', '%'),
   f('summary.fairPct', 'গড় ন্যায্য সম্ভাবনা (সিগনালের দিকের; পরের ক্যান্ডেল খোলার আগে ৫০)', '%'),
   f('summary.edgePct', 'এজ = জয়ের হার − গড় ন্যায্য সম্ভাবনা', '% পয়েন্ট'),
-  f('summary.simpleRulePct', 'সরল নিয়ম, সিগনালের নিয়মের ধরনেই: নিয়ম ৩-এর (trend following) রেকর্ডে সিগনালের মুহূর্তে চলমান ক্যান্ডেল যে রঙে, পরের ক্যান্ডেলও সেই রঙে বন্ধ হবে; নিয়ম ২-এর রেকর্ডে তার উল্টো রঙে; নিয়ম ১-এর পুরোনো রেকর্ডে দাম Open-এর ওপরে = সবুজ: জয়ের হার', '%'),
+  f('summary.simpleRulePct', 'সরল নিয়ম, সিগনালের নিয়মের ধরনেই: নিয়ম ৩ ও ৪-এর (trend following) রেকর্ডে সিগনালের মুহূর্তে চলমান ক্যান্ডেল যে রঙে, পরের ক্যান্ডেলও সেই রঙে বন্ধ হবে; নিয়ম ২-এর রেকর্ডে তার উল্টো রঙে; নিয়ম ১-এর পুরোনো রেকর্ডে দাম Open-এর ওপরে = সবুজ: জয়ের হার', '%'),
   f('summary.signalsPerHour', 'ঘণ্টায় সিগনাল (শুধু চালু সময়)', 'সংখ্যা'),
   f('summary.categories', 'ফলের ভাগ: { veryFor, slightlyFor, slightlyAgainst, notAtAll }', 'সংখ্যা'),
   breakdown('summary.byDirection', 'দিক অনুযায়ী'),
@@ -224,8 +241,9 @@ export const SUMMARY_FIELDS = Object.freeze([
   f('summary.byStrategy', 'প্রতিটি কৌশল (M5 সেকশন, মিটারের স্কোর, সাদা ত্রিভুজ, Close Estimate, M1/M15-এর দিক, SMC ট্রেন্ড) সিগনালের মুহূর্তে সিগনালের সাথে একমত, বিপক্ষে বা মান ছাড়া থাকলে জয়ের হার: { কৌশল: { agree, oppose, none: { signals, won, winRatePct } } }', 'সংখ্যা, %'),
   f('summary.hours', 'এখনকার নিয়মের (SIGNAL.ruleVersion) পুরো Live ঘড়ির ঘণ্টা (UTC; ঘণ্টার ১২টি পরের ক্যান্ডেলের সবকটির সিদ্ধান্ত Live): { fullHours (এমন ঘণ্টা), maxPerHour (SIGNAL.maxPerHour; কোনো ন্যূনতম নেই), withoutSignal (একটিও সিগনাল না আসা ঘণ্টা), overMax (maxPerHour-এর বেশি), mean, perHour: { "YYYY-MM-DDTHH:00Z": সিগনাল } }', 'সংখ্যা'),
   f('summary.leadSec', 'পরের ক্যান্ডেল খোলার কত সেকেন্ড আগে সিগনাল বেজেছে (leadSec): { n, mean, min, max }', 's'),
-  f('summary.closest', 'সিগনাল না আসা ক্যান্ডেল (এখনকার নিয়ম, closest আছে): নিয়মের সিগনাল-সময়ে সবচেয়ে কাছের মুহূর্তে কতটি উপাদান দিকের বাইরে ছিল (বিপক্ষে + Balanced + N/A, সতর্কতা আলাদা): { candles, min, median, max, cautionsMedian }', 'সংখ্যা'),
-  f('summary.blockers', 'সিগনাল আটকানো উপাদান: সিগনাল না আসা ক্যান্ডেলের সবচেয়ে কাছের মুহূর্তে (closest) যে উপাদান সবচেয়ে বেশিবার দিকের বাইরে ছিল, প্রথম ২০টি: [{ component, against, balanced, na, times, sharePct (ক্যান্ডেলের কত % এ বাইরে) }]', 'তালিকা'),
+  f('summary.closest', 'সিগনাল না আসা ক্যান্ডেল (এখনকার নিয়ম, closest আছে): নিয়মের সিগনাল-সময়ে সবচেয়ে কাছের মুহূর্তে ৮টি স্তরের কতটি পূরণ হয়েছিল: { candles, min, median, max, all7 (hold ছাড়া বাকি ৭টি পূরণ হয়েছিল এমন ক্যান্ডেল) }', 'সংখ্যা'),
+  f('summary.blockers', 'সিগনাল আটকানো স্তর: সিগনাল না আসা ক্যান্ডেলের সবচেয়ে কাছের মুহূর্তে (closest) কোন স্তর কতবার পূরণ হয়নি: [{ layer, times, sharePct (ক্যান্ডেলের কত %-এ) }]', 'তালিকা'),
+  f('summary.familyBlockers', 'সিগনাল আটকানো পরিবার: সবচেয়ে কাছের মুহূর্তে ট্রেন্ডের বিপক্ষে থাকা পরিবার কতবার: [{ family ("টাইমফ্রেম পরিবার"), times, sharePct }]', 'তালিকা'),
   f('summary.mostFlipped', 'ব্যর্থ সিগনালে সবচেয়ে বেশিবার উল্টে যাওয়া কৌশল: { strategy, times, failures }', 'নাম, সংখ্যা'),
   f('summary.longestLosingStreak', 'টানা সবচেয়ে বেশি হার', 'সংখ্যা'),
   f('summary.nonSignalCandles', 'সিগনাল না আসা ক্যান্ডেলের রেকর্ড', 'সংখ্যা'),
@@ -243,8 +261,10 @@ export const FILE_FIELDS = Object.freeze([
   f('file.exportedAt', 'Export-এর সময়', 'ISO 8601 UTC'),
   f('file.lastReset', 'শেষ Reset-এর সময়', 'ISO 8601 UTC / null (কখনো নয়)'),
   f('file.backup', 'ফাইলটি অ্যাপের স্বয়ংক্রিয় ব্যাকআপ ফাইল (true; Export-এর মতোই পূর্ণ) নাকি ব্যবহারকারীর নেওয়া Export (false)', 'true / false'),
-  f('file.components', 'নিয়ম ৩-এর সব দিক-নির্দেশক উপাদান, agree.code-এর অক্ষরের ক্রমে: [{ id ("টাইমফ্রেম নাম"), group (গুরুত্বের ক্রম: ১ M15 E/I, ২ M5 E/I, ৩ M1 E/I, ৪ সব কার্ড ও সেকশনের মোট, ৫ বাকি: মিটার, S/R ব্যাজ, লেভেল ত্রিভুজ) }]', 'তালিকা'),
-  f('file.cautions', 'সতর্কতাগুলো, agree.cautionCode-এর ক্রমে (চালু থাকলে সিগনাল নয়)', 'তালিকা'),
+  f('file.components', 'সব দিক-নির্দেশক উপাদান, agree.code-এর অক্ষরের ক্রমে: [{ id ("টাইমফ্রেম নাম"), group (গুরুত্বের ক্রম: ১ M15 E/I, ২ M5 E/I, ৩ M1 E/I, ৪ সব কার্ড ও সেকশনের মোট, ৫ বাকি: মিটার, S/R ব্যাজ, লেভেল ত্রিভুজ), family (পরিবার; E/I-এর নেই: ওটাই ট্রেন্ড), structural (true: এই টাইমফ্রেমে গঠনগতভাবে ডেটা থাকতে পারে না, গোনা হয় না) }]', 'তালিকা'),
+  f('file.cautions', 'সতর্কতাগুলো, agree.cautionCode-এর ক্রমে (M15 বা M5-এ চালু থাকলে সিগনাল নয়)', 'তালিকা'),
+  f('file.ei', 'E/I structure-গুলো, agree.eiCode-এর অক্ষরের ক্রমে', 'তালিকা'),
+  f('file.families', 'পরিবারগুলো, agree.familyCode-এর অক্ষরের ক্রমে ("টাইমফ্রেম পরিবার")', 'তালিকা'),
   f('file.events', 'শেষ Reset-এর পর রেকর্ডের ঘটনা: [{ at, type, file, signals, candles }]। type: newStorage (অ্যাপ খোলার সময় ব্রাউজারে কোনো রেকর্ড ছিল না: প্রথমবার, বা আগেই ব্রাউজারের ডেটা মোছা হয়েছিল), storageCleared (অ্যাপ চালু থাকা অবস্থায় ব্রাউজারের ডেটা মোছা হয়েছিল), restored (file নামের ফাইল থেকে signals ও candles সংখ্যক রেকর্ড ফেরানো হয়েছে), backupStarted (file নামের ব্যাকআপ ফাইল চালু হয়েছে)', 'তালিকা; at: ISO 8601 UTC'),
 ]);
 

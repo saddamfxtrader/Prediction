@@ -14,7 +14,8 @@ const { summarize, mergeUptime, wilson, longestLosingStreak, mostFlipped, TIE_RU
 const { exportText, parseExport, exportName, valueList } = await import('../src/records/exportFile.js');
 const { INSTRUCTIONS, INSTRUCTIONS_START, INSTRUCTIONS_END, VALUE_LIST_LINE, FILE_FACTS, fillInstructions } = await import('../src/records/instructions.js');
 const { evaluateSignal } = await import('../src/engine/m5Signal.js');
-const { agreementOf, componentIds, CODE } = await import('../src/engine/agreement.js');
+const { agreementOf, FAMILIES, RECENT } = await import('../src/engine/agreement.js');
+const { LAYERS } = await import('../src/engine/m5Signal.js');
 const { SECTION_ORDER } = await import('../src/engine/sectionBias.js');
 const { APP_VERSION, FILE_SCHEMA_VERSION } = await import('../src/core/version.js');
 const { SIGNAL } = await import('../src/config.js');
@@ -30,22 +31,36 @@ const model = (bull = 90, extra = {}) => ({
   agree: { weight: 80, n: 8 }, sectionsTotal: 10, turning: false, conflict: false, volUp: false, early: false, regime: 'TREND', ...extra,
 });
 /**
- * The agreement of a small list of components (the real list: agreement.test.js): two of each
- * group of importance, every one `dir` unless set apart in `other` ({ index: dir }); two cautions, off.
+ * The agreement of a small list of components (the real list: agreement.test.js): on M15, M5
+ * and M1 the E and I structure, one card of every family and the RECENT components, every one
+ * `dir` unless set apart by id in `set`; the five cautions of each timeframe, off.
  */
-const agree = (dir = 1, other = {}) => agreementOf({
-  components: [1, 2, 3, 4, 5].flatMap((g) => [0, 1].map((i) => ({ id: `M5 c${g}.${i}`, tf: 'M5', group: g, dir, conv: 1 })))
-    .map((c, k) => (k in other ? { ...c, dir: other[k] } : c)),
-  gates: [{ id: 'M5 TURN?', on: false }, { id: 'M5 EARLY', on: false }],
+const TFS = ['M15', 'M5', 'M1'];
+const agree = (dir = 1, set = {}) => agreementOf({
+  components: TFS.flatMap((tf, k) => [
+    ...['E', 'I'].map((x) => ({ id: `${tf} ${x} structure`, tf, group: k + 1 })),
+    ...FAMILIES.map((f) => ({ id: `${tf} ${f}`, tf, group: 4, family: f })),
+    ...RECENT.map((n) => ({ id: `${tf} ${n}`, tf, group: 5, family: 'momentum' })),
+  ]).map((c) => ({ ...c, dir: c.id in set ? set[c.id] : dir, conv: 1 })),
+  gates: TFS.flatMap((tf) => ['WAIT', 'TURN?', 'CONFLICT', 'VOL↑', 'EARLY'].map((g) => ({ id: `${tf} ${g}`, tf, on: false }))),
 });
+const N = 3 * (2 + FAMILIES.length + RECENT.length); // components in agree()
+/** A rule-4 look at `off`: the move from the open in σ, a clean path, held SIGNAL.holdSec seconds. */
+const ruleAt = (off, agreement, price = 100_100, extra = {}) => {
+  const side = agreement?.side ?? 'Up';
+  return evaluateSignal({
+    off, live: true, count: 1, agreement, moveSigma: Math.log(price / 100_000) / (0.0005 * Math.sqrt(5)), consistency: 80,
+    streak: SIGNAL.holdSec > 1 ? { side, sec: SIGNAL.holdSec - 1, off: off - SIGNAL.gridSec } : null, ...extra,
+  });
+};
 /** One look at the market during the running candle (the moment a record is made of; its rule is about the next candle). */
 function moment(off = 240, price = 100_100, extra = {}) {
   const m5 = model();
   // trend following: the components point the way the running candle moved
-  const rule = evaluateSignal({ off, live: true, count: 1, agreement: agree(price >= 100_000 ? 1 : -1) });
+  const rule = ruleAt(off, agree(price >= 100_000 ? 1 : -1), price);
   return {
     t: T0 + off * 1000, off, price, open: 100_000, sigma: 0.0005, m5, m15: model(70), m1: model(30, { side: 'Bearish' }),
-    snap: { structure: { internal: { trend: 1, bos: 1, choch: -1 }, external: { trend: 'down', bos: -1, choch: 0 } }, volatility: { regime: 'Normal' } },
+    snap: { structure: { internal: { trend: 1, bos: 1, choch: -1 }, external: { trend: 'down', bos: -1, choch: 0 } }, volatility: { regime: 'Normal', consistency: 80 } },
     atr: 120, sr: { resistance: { price: 100_250, score: 64 }, support: { price: 99_900, score: 41 } }, level: 37.5, rule, ...extra,
   };
 }
@@ -76,7 +91,7 @@ test('schema: every key of every record is described once (meaning and unit), an
   assert.deepEqual(Object.keys(summarize({}).summary).map((k) => `summary.${k}`).sort(), keys(SUMMARY_FIELDS));
   // a value outside the schema cannot get into a record
   assert.throws(() => shaped(SIGNAL_FIELDS, { 'not.listed': 1 }), /not in the schema/);
-  assert.deepEqual(CONDITIONS, ['live', 'fromSec', 'toSec', 'grid', 'lead', 'cap', 'allAgree', 'cautions']);
+  assert.deepEqual(CONDITIONS, ['live', 'fromSec', 'toSec', 'grid', 'lead', 'cap', ...LAYERS]);
   // rule 2's model, quota and tiers are gone from the records
   for (const gone of ['tier', 'modelProb', 'modelUp', 'expectedEdge', 'threshold', 'quota.count', 'quota.forced', 'rule.bucket']) assert.ok(!keys(SIGNAL_FIELDS).includes(gone), gone);
   // the moments a candle record keeps: looks of the signal window, in the candle before it
@@ -118,12 +133,19 @@ test('signal record: the next candle it is about, the moment in the candle befor
   assert.equal(r.atSignal.cautions.turn, false);
   // each condition: its value, threshold and margin
   for (const c of CONDITIONS) assert.equal(typeof r.rule.conditions[c].ok, 'boolean', c);
-  assert.deepEqual([r.rule.conditions.allAgree.value, r.rule.conditions.allAgree.threshold, r.rule.conditions.allAgree.ok], [0, 0, true], 'no component off the side');
+  for (const c of CONDITIONS) assert.equal(r.rule.conditions[c].ok, true, c);
+  assert.deepEqual([r.rule.conditions.trend.value, r.rule.conditions.trend.threshold], [4, 4], 'M15 and M5, E and I, all Up');
+  assert.deepEqual([r.rule.conditions.families.value, r.rule.conditions.families.ok], [0, true], 'no family against');
+  assert.deepEqual([r.rule.conditions.recent.value, r.rule.conditions.recent.threshold], [RECENT.length, SIGNAL.recent.minNet]);
+  assert.ok(Math.abs(r.rule.conditions.stretch.value + r.running.moveSigma) < 1e-3, 'the move from the open in σ (the margin left: the limit minus it)');
+  assert.deepEqual([r.rule.conditions.quality.value, r.rule.conditions.quality.threshold], [80, SIGNAL.quality.minConsistency]);
+  assert.deepEqual([r.rule.conditions.hold.value, r.rule.conditions.hold.threshold], [SIGNAL.holdSec, SIGNAL.holdSec]);
   assert.deepEqual([r.rule.conditions.cautions.value, r.rule.conditions.cautions.ok], [0, true]);
   assert.deepEqual([r.rule.conditions.cap.value, r.rule.conditions.cap.threshold], [-1, -(SIGNAL.maxPerHour - 1)]);
   // every component's direction at the signal: the counts and one letter each
   const a = r.atSignal.agree;
-  assert.deepEqual([a.side, a.pct, a.strength, a.total, a.up, a.down, a.balanced, a.na, a.cautions, a.code, a.cautionCode], ['Up', 100, 100, 10, 10, 0, 0, 0, 0, 'UUUUUUUUUU', '00']);
+  assert.deepEqual([a.side, a.pct, a.strength, a.total, a.up, a.down, a.balanced, a.na, a.none, a.cautions], ['Up', 100, 100, N, N, 0, 0, 0, 0, 0]);
+  assert.deepEqual([a.code, a.cautionCode, a.eiCode, a.familyCode, a.recentNet], ['U'.repeat(N), '0'.repeat(15), 'UUUUUU', 'U'.repeat(3 * FAMILIES.length), RECENT.length]);
   // not failed yet: nothing at the close
   assert.equal(r.atClose.score, null);
   assert.equal(r.result.outcome, null);
@@ -345,41 +367,43 @@ test('summary and Export: the uptime from the last Reset on (a part written in t
   assert.deepEqual(d.uptime.map((u) => [u.start, u.state]), [[new Date(R).toISOString(), 'live'], [new Date(R + 50_000).toISOString(), 'closed'], [new Date(R + 60_000).toISOString(), 'stale']]);
 });
 
-test('candle record and summary: the closest look of a candle without a signal, and the components that blocked it most', () => {
-  // the look where the fewest components were off the side: every component's direction there
-  const near = { ...moment(204), rule: evaluateSignal({ off: 204, live: true, count: 0, agreement: agree(1, { 0: -1, 9: 0 }) }) };
+test('candle record and summary: the closest look of a candle without a signal, and the layers and families that blocked it most', () => {
+  // the look nearest a signal: M5 flow against the Up trend, one card Balanced; the layers passed there and every component's direction
+  const a = agree(1, { 'M5 flow': -1, 'M15 location': 0 });
+  const near = { ...moment(204), rule: ruleAt(204, a) };
   const c = candleRecord({ openTime: T0, ohlc: null, moments: {}, closest: near, decided: true, coveragePct: 100, live: true, source: null });
-  assert.deepEqual([c.closest.second, c.closest.side, c.closest.up, c.closest.down, c.closest.balanced, c.closest.na, c.closest.total], [204, 'Up', 8, 1, 1, 0, 10]);
-  assert.equal(c.closest.pct, Math.floor((1 - 5 / 30 - 1 / 30) * 100), 'one of the heaviest against, one of the lightest Balanced');
-  assert.deepEqual([c.closest.code, c.closest.cautionCode], ['DUUUUUUUUB', '00']);
-  assert.equal(candleRecord({ openTime: T0, ohlc: null, moments: {}, decided: false, coveragePct: 0, live: true, source: null }).closest.second, null);
-  // over the candles: how near they came, and which components were off the side most often (the real list's order)
-  const ids = componentIds();
-  const cand = (marks) => {
-    const off = Object.keys(marks).length;
-    const code = ids.map((_, i) => marks[i] ?? CODE.up).join('');
-    return { id: T0, tech: { ruleVersion: SIGNAL.ruleVersion }, closest: { side: 'Up', total: ids.length, up: ids.length - off, down: 0, cautions: 1, code } };
-  };
-  const { closest, blockers } = closestOf([cand({ 0: CODE.down, 5: CODE.balanced }), cand({ 0: CODE.na }), { ...cand({}), tech: { ruleVersion: 2 } }]);
-  assert.deepEqual(closest, { candles: 2, min: 1, median: 2, max: 2, cautionsMedian: 1 });
-  assert.deepEqual(blockers, [
-    { component: ids[0], against: 1, balanced: 0, na: 1, times: 2, sharePct: 100 },
-    { component: ids[5], against: 0, balanced: 1, na: 0, times: 1, sharePct: 50 },
+  assert.deepEqual([c.closest.second, c.closest.trend, c.closest.layers, c.closest.failed, c.closest.familiesAgainst], [204, 'Up', LAYERS.length - 2, 'families,hold', 'M5 flow']);
+  assert.deepEqual([c.closest.side, c.closest.up, c.closest.down, c.closest.balanced, c.closest.na, c.closest.total], ['Up', N - 2, 1, 1, 0, N]);
+  assert.deepEqual([c.closest.pct, c.closest.code, c.closest.cautionCode], [a.pct, a.code, '0'.repeat(15)]);
+  const fam = FAMILIES.indexOf('flow');
+  assert.equal(c.closest.familyCode[FAMILIES.length + fam], 'D', 'M5 flow votes Down');
+  assert.equal(c.closest.familyCode[FAMILIES.indexOf('location')], 'B', 'M15 location even');
+  const empty = candleRecord({ openTime: T0, ohlc: null, moments: {}, decided: false, coveragePct: 0, live: true, source: null });
+  assert.deepEqual([empty.closest.second, empty.closest.layers, empty.closest.failed], [null, null, null]);
+  // over the candles: how near they came, which layers failed and which families were against most often
+  const cand = (layers, failed, against = '') => ({ id: T0, tech: { ruleVersion: SIGNAL.ruleVersion }, closest: { layers, failed, familiesAgainst: against } });
+  const { closest, blockers, familyBlockers } = closestOf([
+    cand(6, 'families,hold', 'M5 flow,M15 wick'), cand(7, 'hold'), cand(2, 'trend,timing,families,recent,stretch,hold', 'M5 flow'),
+    { ...cand(8, ''), tech: { ruleVersion: 3 } },
   ]);
+  assert.deepEqual(closest, { candles: 3, min: 2, median: 6, max: 7, all7: 1 });
+  assert.deepEqual(blockers.slice(0, 2), [{ layer: 'hold', times: 3, sharePct: 100 }, { layer: 'families', times: 2, sharePct: 66.7 }]);
+  assert.deepEqual(blockers.map((b) => b.layer).sort(), ['families', 'hold', 'recent', 'stretch', 'timing', 'trend']);
+  assert.deepEqual(familyBlockers, [{ family: 'M5 flow', times: 2, sharePct: 66.7 }, { family: 'M15 wick', times: 1, sharePct: 33.3 }]);
 });
 
-test('instructions: the user\'s master instructions (version 5), their own rules word for word, the file facts filled', () => {
+test('instructions: the user\'s master instructions (version 6), their own rules word for word, the file facts filled', () => {
   const text = exportText(sampleData(), T0 + 3_600_000);
   for (const must of [
-    '# AI-এর জন্য মাস্টার নির্দেশনা (সংস্করণ ৫)',
+    '# AI-এর জন্য মাস্টার নির্দেশনা (সংস্করণ ৬)',
     '> **সবার আগে পড়ুন (ব্যবহারকারীর কঠোর নির্দেশ)**',
     '## ২. ব্যবহারকারীর স্থায়ী নিয়ম (অলঙ্ঘনীয়: AI এই অংশ বদলাতে, মুছতে বা নরম করতে পারবে না)',
     '- PiP-এর বর্তমান Size, গোলাকার Corners আর Layout কোনোভাবেই বদলাবে না।',
     '- কোনো ন্যূনতম নেই। কোনো ঘণ্টায় একটিও সিগনাল না এলে সেটাই ঠিক (ব্যবহারকারীর সিদ্ধান্ত, নির্দেশনা সংস্করণ ৫)।',
     '- সর্বোচ্চ: ৭টি পর্যন্ত চলবে, এর বেশি নয়।',
-    '**২.৯ সিগনালের শর্ত: সব উপাদান একমত (ব্যবহারকারীর সিদ্ধান্ত)**',
-    '- একটি উপাদানও বিপক্ষে, Balanced বা N/A থাকলে সাউন্ড বাজবে না। গুরুত্ব কম বলে কোনো বিপক্ষ উপাদান উপেক্ষা করা যাবে না।',
-    '- সিগনাল খুব কম এলেও এই শর্ত শিথিল করবেন না।',
+    '**২.৯ সিগনালের নিয়ম: Trend Following, স্তরে স্তরে (ব্যবহারকারীর সিদ্ধান্ত)**',
+    '- সাউন্ড বাজবে শুধু তখন, যখন অংশ ১-এর ৮টি স্তরের সবকটি একসাথে পূরণ হয়। কোনো স্তর নিজে থেকে বাদ দেবেন না বা নরম করবেন না।',
+    '- কৌশল Trend Following: সিগনালের দিক সবসময় M15 ও M5-এর E/I ট্রেন্ডের দিক। ব্যবহারকারীর সিদ্ধান্ত ছাড়া দিক উল্টানো (mean reversion) যাবে না।',
     '- ব্যবহারকারীর ট্রেড নেওয়ার সময় রাখতে হবে: এখনকার মতো কমপক্ষে ৩০ সেকেন্ড আগে।',
     '## ১২. মানের তালিকা',
   ]) assert.ok(text.includes(must), must);
@@ -392,7 +416,7 @@ test('instructions: the user\'s master instructions (version 5), their own rules
   assert.doesNotMatch(facts, /\[\.\.\]/);
   assert.match(facts, new RegExp(`ফাইলের গঠনের সংস্করণ: ${FILE_SCHEMA_VERSION}`));
   // the value list names the new values
-  for (const k of ['tech.sound.played', 'tech.sound.where', 'rule.conditions.lead.ok', 'summary.hours', 'summary.leadSec', 'summary.bySmc', 'summary.byStrategy', 'tech.notLiveSec', 'strength', 'hour.count', 'atSignal.agree.code', 'closest.code', 'closest.second', 'summary.byStrength', 'summary.closest', 'summary.blockers', 'file.components']) assert.ok(valueList().includes(`| ${k} |`), k);
+  for (const k of ['tech.sound.played', 'tech.sound.where', 'rule.conditions.lead.ok', 'summary.hours', 'summary.leadSec', 'summary.bySmc', 'summary.byStrategy', 'tech.notLiveSec', 'strength', 'hour.count', 'atSignal.agree.code', 'atSignal.agree.eiCode', 'atSignal.agree.familyCode', 'atSignal.agree.recentNet', 'closest.code', 'closest.second', 'closest.layers', 'closest.failed', 'closest.familiesAgainst', 'rule.conditions.hold.value', 'rule.conditions.stretch.margin', 'summary.byStrength', 'summary.closest', 'summary.blockers', 'summary.familyBlockers', 'file.components', 'file.families', 'file.ei']) assert.ok(valueList().includes(`| ${k} |`), k);
 });
 
 // ---------- Export ----------

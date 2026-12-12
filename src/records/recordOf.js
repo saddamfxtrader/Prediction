@@ -3,6 +3,8 @@ import { sessionState } from '../session/tradingSessions.js';
 import { APP_VERSION, APP_COMMIT, FILE_SCHEMA_VERSION } from '../core/version.js';
 import { SIGNAL } from '../config.js';
 import { SIGNAL_FIELDS, CANDLE_FIELDS, CONDITIONS, CATEGORIES, MOMENTS, shaped, setPath } from './schema.js';
+import { eiCode, familyCode } from '../engine/agreement.js';
+import { LAYERS } from '../engine/m5Signal.js';
 
 /**
  * Records built to the schema (src/records/schema.js): pure functions of what the signal
@@ -85,9 +87,11 @@ const techValues = (live, extra = {}) => ({
 });
 
 /**
- * The agreement of every component at one moment under `p`: the side, the weighted share on it,
- * the strength, the counts and one letter per component (`code`, in the order of the Export's
- * file.components: U Up, D Down, B Balanced, N N/A, x not counted) and of each caution.
+ * The reading of every component at one moment under `p`: the side, the weighted share on it,
+ * the strength, the counts, one letter per component (`code`, in the order of the Export's
+ * file.components: U Up, D Down, B Balanced, N N/A, O no event, x not counted), of each
+ * caution, of each E/I structure (file.ei) and of each family's vote (file.families), and the
+ * recent flow of M5 (the rule's recent layer).
  */
 export function agreeValues(p, a) {
   return {
@@ -99,9 +103,24 @@ export function agreeValues(p, a) {
     [`${p}.down`]: a?.counts?.down ?? null,
     [`${p}.balanced`]: a?.counts?.balanced ?? null,
     [`${p}.na`]: a?.counts?.na ?? null,
+    [`${p}.none`]: a?.counts?.none ?? null,
     [`${p}.cautions`]: a?.counts?.gates ?? null,
     [`${p}.code`]: a?.code ?? null,
     [`${p}.cautionCode`]: a?.gateCode ?? null,
+    [`${p}.eiCode`]: eiCode(a),
+    [`${p}.familyCode`]: familyCode(a),
+    [`${p}.recentNet`]: a?.recent?.[SIGNAL.recent.tf]?.net ?? null,
+  };
+}
+
+/** The rule's layers at a look: how many passed, the names of those that did not, and the families against. */
+export function layerValues(p, rule) {
+  const failed = rule ? LAYERS.filter((n) => !rule.conditions?.find((c) => c.name === n)?.ok) : null;
+  return {
+    [`${p}.trend`]: rule ? (rule.trend === 1 ? 'Up' : rule.trend === -1 ? 'Down' : null) : null,
+    [`${p}.layers`]: failed ? LAYERS.length - failed.length : null,
+    [`${p}.failed`]: failed ? failed.join(',') : null,
+    [`${p}.familiesAgainst`]: rule ? (rule.familiesAgainst ?? []).join(',') : null,
   };
 }
 
@@ -228,7 +247,7 @@ export function finishSignal(rec, res) {
  * The small record of a candle without a signal. c: { openTime, ohlc: { open, high, low,
  * close }, sigma, atr, snap, regime, moments: { 210: moment, … } (looks of the candle before,
  * the decision candle, at its seconds MOMENTS), closest (the look of that candle's window,
- * Live, where the fewest components were off the side), decided (the rule decided about this
+ * Live, nearest a signal: the most layers passed, then the fewest components off the side), decided (the rule decided about this
  * candle live and gave no signal), coveragePct, live, source }.
  */
 export function candleRecord(c) {
@@ -251,12 +270,14 @@ export function candleRecord(c) {
     v[`moments.s${s}.agreePct`] = a?.pct ?? null;
     v[`moments.s${s}.offSide`] = a ? a.against.length + a.balanced.length + a.missing.length : null;
     v[`moments.s${s}.cautions`] = a ? a.gatesOn.length : null;
+    v[`moments.s${s}.layers`] = m?.rule ? Math.round((m.rule.progress ?? 0) * LAYERS.length) : null;
     v[`moments.s${s}.score`] = r(m?.m5?.ready ? m.m5.net : null);
     v[`moments.s${s}.m1Side`] = m?.m1?.side ?? null;
     v[`moments.s${s}.m15Side`] = m?.m15?.side ?? null;
   }
   const near = c.closest ?? null;
   v['closest.second'] = near?.off ?? null;
+  Object.assign(v, layerValues('closest', near?.rule ?? null));
   Object.assign(v, agreeValues('closest', near?.rule?.agreement ?? null));
   return shaped(CANDLE_FIELDS, v);
 }

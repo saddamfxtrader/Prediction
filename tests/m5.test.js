@@ -4,7 +4,7 @@ import { m5Report, m5Markdown, signalSummary, wilson, M5_MS } from '../tools/m5.
 import * as m5Tool from '../tools/m5.js';
 import { measureM5, signalAt, closestSummary } from '../tools/measure-m5.mjs';
 import { REPLAY_SKIPPED, replayView } from '../tools/replay.js';
-import { sigmaOf, targetOf } from '../src/engine/m5Signal.js';
+import { sigmaOf, targetOf, LAYERS } from '../src/engine/m5Signal.js';
 import * as m5Signal from '../src/engine/m5Signal.js';
 import { componentsOf, componentIds, CODE } from '../src/engine/agreement.js';
 import { SIGNAL } from '../src/config.js';
@@ -15,7 +15,7 @@ test('M5 report and page: the signal\'s numbers for the whole period and the for
     const t = c * M5_MS + 240_000;
     list.push({ t, m5: c * M5_MS, target: (c + 1) * M5_MS, off: 240, side: c % 2 ? 1 : -1, strength: 60 + (c % 40), run: c % 2 ? 5 : -5, y: c % 5 ? 1 : 0 });
   }
-  const meta = { days: 2, candles: 600, ties: 0, period: { from: new Date(0).toISOString(), to: new Date(600 * M5_MS).toISOString() }, closest: { candles: 600, min: 12, p10: 40, median: 120 } };
+  const meta = { days: 2, candles: 600, ties: 0, period: { from: new Date(0).toISOString(), to: new Date(600 * M5_MS).toISOString() }, closest: { candles: 600, layers: 8, max: 8, p90: 7, median: 5, all: 3 } };
   const split = 400 * M5_MS;
   const hoursByHour = Array(24).fill(50 / 24);
   const signal = { list, hoursByHour, forwardHoursByHour: hoursByHour.map((h) => h / 3), days: [0] };
@@ -28,8 +28,8 @@ test('M5 report and page: the signal\'s numbers for the whole period and the for
   for (const h of ['# M5 সিগনাল স্কোরবোর্ড', '## ১. M5 সিগনাল', '## ২. ফরওয়ার্ড টেস্ট: 1970-01-02', '### M5 সিগনাল: শুধু নতুন ক্যান্ডেলে']) assert.ok(md.includes(h), h);
   assert.match(md, /গড় শক্তি/);
   assert.match(md, /চলমান ক্যান্ডেলের রংই/);
-  assert.match(md, /নিয়ম ৩: সব উপাদান একমত হলে তবেই/);
-  assert.match(md, /কতটা কাছে এসেছিল.*সবচেয়ে কম 12, ১০% ক্যান্ডেলে 40 বা কম, মাঝামাঝি 120/);
+  assert.match(md, /নিয়ম ৪: Trend Following, স্তরে স্তরে/);
+  assert.match(md, /কতটা কাছে এসেছিল.*8টি স্তরের কতটি পূরণ: সবচেয়ে বেশি 8, ১০% ক্যান্ডেলে 7 বা বেশি, মাঝামাঝি 5; সব স্তর পূরণ 3টি ক্যান্ডেলে/);
   assert.doesNotMatch(md, /strong|quota|forced|শক্তিশালী|উল্টো রং/);
   assert.match(md, /প্রকল্পের নিয়মে Down/);
   assert.match(md, /জেতার হার − ৫০%/);
@@ -128,7 +128,7 @@ test('measure-m5: replays the three dashboards and the M5 signal as the page run
   // a moment every 5 s, at 5 … 295 s into its 5-minute candle
   assert.ok(moments > 0.95 * ((end - first) / 5000) * (59 / 60));
   assert.equal(report.moments, moments);
-  // the M5 signal (if any: every component must agree, and an hour without one is right): at most
+  // the M5 signal (if any: every layer must pass, and an hour without one is right): at most
   // once per next candle, only inside its window, on its grid, Up or Down, at most SIGNAL.maxPerHour an hour
   const per = new Map(), hours = new Map();
   for (const x of signals) {
@@ -140,10 +140,11 @@ test('measure-m5: replays the three dashboards and the M5 signal as the page run
   assert.ok(signals.every((x) => x.y === 0 || x.y === 1 || x.y === null), 'scored on the next candle');
   assert.ok([...hours.values()].every((k) => k <= SIGNAL.maxPerHour), JSON.stringify([...hours]));
   assert.equal(report.m5Signal.whole.n, signals.length);
-  // how near each decision candle came: the fewest components off the side at its looks
+  // how near each decision candle came: the most layers passed at one of its looks
   assert.ok(report.closest.candles > 0.9 * ((end - first) / M5_MS), JSON.stringify(report.closest));
-  assert.ok(report.closest.min >= 0 && report.closest.min <= report.closest.p10 && report.closest.p10 <= report.closest.median);
-  assert.deepEqual(closestSummary([5, 1, null, 3, 9]), { candles: 4, min: 1, p10: 1, median: 5 });
+  assert.ok(report.closest.median <= report.closest.p90 && report.closest.p90 <= report.closest.max && report.closest.max <= LAYERS.length);
+  assert.ok(report.closest.all >= signals.length, 'every candle with a signal passed every layer');
+  assert.deepEqual(closestSummary([5, 1, null, 3, 8]), { candles: 4, layers: 8, max: 8, p90: 8, median: 5, all: 1 });
   // every signal leaves the next candle's 30 s or more (the page's lead condition; the replay looks on time)
   assert.ok(signals.every((x) => (x.target - x.t) / 1000 >= SIGNAL.minLeadSec && (x.target - x.t) / 1000 <= 300 - SIGNAL.window.fromSec));
   assert.doesNotMatch(m5Markdown(report), /undefined|NaN|null|Infinity/);
@@ -164,13 +165,14 @@ test('the M5 signal in the replay: what agreement.js reads of a sample, the comp
   assert.ok(skipped.includes('M5 S/R badges') && skipped.includes('M15 Level triangle'));
   const r = signalAt(at, 0);
   assert.equal(r.agreement.code.length, componentIds().length);
-  const futures = comps.filter((c) => c.counted === false).map((c) => c.id); // Futures off: not counted either
-  assert.deepEqual(futures.length, 9);
-  assert.equal([...r.agreement.code].filter((k) => k === CODE.off).length, skipped.length + futures.length, 'one "x" for each component left out');
-  assert.equal(r.agreement.counts.total, componentIds().length - skipped.length - futures.length);
-  // no model and a bare snapshot: most components N/A, so no signal; the I structure of every frame reads Up
+  // not counted either: the Futures cards while their switch is off (9) and the M1 components that can never have data (5)
+  const off = comps.filter((c) => c.counted === false);
+  assert.deepEqual([off.filter((c) => !c.structural).length, off.filter((c) => c.structural).length], [9, 5]);
+  assert.equal([...r.agreement.code].filter((k) => k === CODE.off).length, skipped.length + off.length, 'one "x" for each component left out');
+  assert.equal(r.agreement.counts.total, componentIds().length - skipped.length - off.length);
+  // no model and a bare snapshot: the I structure of every frame reads Up, the E structure has no break: no trend, no signal
   assert.equal(r.fire, false);
-  assert.equal(r.conditions.find((c) => c.name === 'allAgree').ok, false);
+  assert.deepEqual([r.trend, r.conditions.find((c) => c.name === 'trend').ok], [0, false]);
   assert.equal(r.agreement.code[componentIds().indexOf('M5 I structure')], CODE.up);
   for (const gone of ['signalInput', 'SIGNAL_CANDLES']) assert.equal(m5Tool[gone], undefined, gone);
   for (const gone of ['featuresOf', 'probUp']) assert.equal(m5Signal[gone], undefined, gone);

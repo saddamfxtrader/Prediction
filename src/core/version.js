@@ -6,6 +6,6 @@
  *   FILE_SCHEMA_VERSION  raised when the records or the Export file change shape
  * The signal rule's own version is SIGNAL.ruleVersion (src/config.js).
  */
-export const APP_VERSION = '42';
+export const APP_VERSION = '43';
 export const APP_COMMIT = null;
-export const FILE_SCHEMA_VERSION = 6;
+export const FILE_SCHEMA_VERSION = 7;

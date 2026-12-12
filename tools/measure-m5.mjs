@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Measures the M5 signal (src/engine/m5Signal.js, rule 3: during one M5 candle it tells how the
- * NEXT one closes, only when every component agrees) on past days, the way the page runs it:
- * how often it sounds, how often the next candle closed its way, and how near the candles
- * without a signal came.
+ * Measures the M5 signal (src/engine/m5Signal.js, rule 4: during one M5 candle it tells how the
+ * NEXT one closes, trend following in layers) on past days, the way the page runs it: how
+ * often it sounds, how often the next candle closed its way, and how near the candles
+ * without a signal came (the most layers passed at a look).
  *
  *   node tools/measure-m5.mjs [--days 30] [--out tools/measure-report-signal.json] [--cache .measure-cache]
  *                             [--forward-from 2026-12-12T00:00:00Z | off] [--zips DIR]
@@ -34,7 +34,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import * as api from '../src/data/rest.js';
 import { SIGNAL } from '../src/config.js';
-import { evaluateSignal, SignalState, HourCount, sigmaOf, targetOf } from '../src/engine/m5Signal.js';
+import { evaluateSignal, SignalState, HourCount, sigmaOf, targetOf, LAYERS } from '../src/engine/m5Signal.js';
 import { componentsOf, agreementOf } from '../src/engine/agreement.js';
 import { History, Replayer, readDayZip, upTo, DAY, KLINE_OF_MS, REPLAY_SKIPPED, replayView } from './replay.js';
 import { FORWARD, outcomeOf } from './scoreboard.js';
@@ -68,13 +68,20 @@ async function secondsOf({ source, zips, cacheDir }, from, to) {
 
 /**
  * The rule at one replayed moment, as the page evaluates it (src/signal/signalFeed.js #moment):
- * the agreement of every component the replay can rebuild. count: HourCount.count(target).
+ * the reading of every component the replay can rebuild, the running candle's move in σ
+ * (sigma: the rms 1-minute return of the hour before it), the M5 path's consistency and the
+ * run of passing seconds before (streak: the last result's). count: HourCount.count(target).
  */
 let skipIds = null;
-export function signalAt(at, count = 0) {
+export function signalAt(at, count = 0, { sigma = null, streak = null } = {}) {
   const view = componentsOf(replayView(at));
   skipIds ??= new Set(view.components.filter(REPLAY_SKIPPED).map((c) => c.id));
-  return evaluateSignal({ off: at.off, live: true, count, agreement: agreementOf(view, { skip: skipIds }) });
+  const s5 = at.frames.M5?.snap ?? null;
+  const moveSigma = finite(sigma) && sigma > 0 && s5?.open > 0 && at.price > 0 ? Math.log(at.price / s5.open) / (sigma * Math.sqrt(5)) : null;
+  return evaluateSignal({
+    off: at.off, live: true, count, agreement: agreementOf(view, { skip: skipIds }),
+    moveSigma, consistency: s5?.volatility?.consistency ?? null, streak,
+  });
 }
 
 /**
@@ -123,7 +130,8 @@ export async function measureM5({
     return sigmas.get(m5);
   };
   let fives = new Map();
-  const closest = new Map(); // decision candle → fewest components off the side (cautions included)
+  const closest = new Map(); // decision candle → the most layers passed at a look
+  const streaks = new Map(); // decision candle → the run of passing seconds (the hold layer)
   const onSample = (at) => {
     if (at.off < 5 || at.off >= 300 || at.tau > end) return;
     const five = fives.get(at.m5);
@@ -133,10 +141,10 @@ export async function measureM5({
     // the M5 signal about the next candle: at the window's seconds, as the page looks (every look is live here)
     const target = targetOf(at.m5);
     if (!at.frames.M5?.session || at.off < SIGNAL.window.fromSec || at.off > SIGNAL.window.toSec || at.off % SIGNAL.gridSec !== 0) return;
-    const res = signalAt(at, hour.count(target));
-    const a = res.agreement;
-    const off = a.against.length + a.balanced.length + a.missing.length + a.gatesOn.length;
-    if (!closest.has(at.m5) || off < closest.get(at.m5)) closest.set(at.m5, off);
+    const res = signalAt(at, hour.count(target), { sigma, streak: streaks.get(at.m5) ?? null });
+    streaks.set(at.m5, res.streak);
+    const layers = Math.round(res.progress * LAYERS.length);
+    if (!closest.has(at.m5) || layers > closest.get(at.m5)) closest.set(at.m5, layers);
     const hit = state.step(target, res);
     if (hit) {
       hour.add(target);
@@ -148,6 +156,7 @@ export async function measureM5({
     const secs = await secondsOf(io, d, stop);
     hist.addDay(secs);
     fives = new Map(upTo(hist.m5, stop, Math.ceil((stop - d) / M5_MS) + 1).filter((b) => b.t >= d && b.t + M5_MS <= end).map((b) => [b.t, b]));
+    for (const k of streaks.keys()) if (k < d - M5_MS) streaks.delete(k);
     rp.day(secs, onSample, d);
     log(`… ${new Date(stop).toISOString()} (${moments} moments, ${list.length} signals)`);
   }
@@ -184,11 +193,14 @@ export async function measureM5({
   return keepRows ? { report, moments, signals: scored } : report;
 }
 
-/** How near the candles came: the fewest components off the side per decision candle { candles, min, p10, median }. */
-export function closestSummary(offs) {
-  const x = offs.filter(finite).sort((a, b) => a - b);
+/**
+ * How near the candles came: the most layers passed at a look per decision candle (of
+ * LAYERS.length; all = a signal) { candles, layers, max, p90, median, all }.
+ */
+export function closestSummary(layers) {
+  const x = layers.filter(finite).sort((a, b) => a - b);
   const q = (p) => (x.length ? x[Math.min(x.length - 1, Math.floor(p * x.length))] : null);
-  return { candles: x.length, min: x[0] ?? null, p10: q(0.1), median: q(0.5) };
+  return { candles: x.length, layers: LAYERS.length, max: x.at(-1) ?? null, p90: q(0.9), median: q(0.5), all: x.filter((v) => v === LAYERS.length).length };
 }
 
 async function main() {
@@ -211,7 +223,7 @@ async function main() {
     console.log(`\nM5 signal (next candle), ${name}: ${s.n} signals, ${s.perHour?.toFixed(2) ?? '—'} per hour, win ${p(s.win)}% [${p(s.lo)},${p(s.hi)}], edge ${p(s.edge.edge)} points, simple trend ${p(s.simple.win)}%, hours without a signal: ${p(s.hoursWithout)}%, lead ${s.minLeadSec ?? '—'}–${s.maxLeadSec ?? '—'} s`);
   }
   const c = report.closest;
-  console.log(`\nM5: ${report.candles} candles, ${report.moments} moments; closest look per candle: ${c?.min ?? '—'} components off the side at best (median ${c?.median ?? '—'}). Full report: ${out}.`);
+  console.log(`\nM5: ${report.candles} candles, ${report.moments} moments; closest look per candle: ${c?.max ?? '—'} of ${c?.layers ?? '—'} layers at best (median ${c?.median ?? '—'}). Full report: ${out}.`);
   console.log(`Readable page: node tools/scoreboard-summary.mjs ${out} --out scoreboard.md`);
 }
 
