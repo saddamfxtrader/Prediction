@@ -2,7 +2,6 @@ import { SECTION_ORDER } from '../engine/sectionBias.js';
 import { hourOf, slotOf, SLOTS } from '../engine/m5Signal.js';
 import { SIGNAL } from '../config.js';
 import { CATEGORIES } from './schema.js';
-import { componentIds, CODE } from '../engine/agreement.js';
 
 /**
  * The numbers of the dashboard's summary and of the Export (README "সারাংশ"): pure
@@ -179,38 +178,31 @@ export function leadOf(signals = []) {
 
 /**
  * How near the candles without a signal came (records of the rule now in use with `closest`):
- * the components off the side at the closest look { candles, min, median, max, cautionsMedian },
- * and which components were off it most often (blockers, the first `top`), read from the
- * closest look's code (one letter per component, in componentIds() order).
+ * the layers passed at the closest look { candles, min, median, max, all7 (the seven market
+ * layers passed, only the hold missing) }, which layers failed there (blockers) and which
+ * families were against the trend (familyBlockers, the first `top`).
  */
 export function closestOf(candles = [], cfg = SIGNAL, top = 20) {
-  const ids = componentIds();
-  const near = candles.filter((c) => c.tech?.ruleVersion === cfg.ruleVersion && typeof c.closest?.code === 'string' && c.closest.side);
-  const offs = near.map((c) => (c.closest.total ?? 0) - (c.closest.side === 'Up' ? c.closest.up : c.closest.down)).sort((a, b) => a - b);
-  const gates = near.map((c) => c.closest.cautions ?? 0).sort((a, b) => a - b);
+  const near = candles.filter((c) => c.tech?.ruleVersion === cfg.ruleVersion && finite(c.closest?.layers));
+  const layers = near.map((c) => c.closest.layers).sort((a, b) => a - b);
   const mid = (x) => (x.length ? x[Math.floor(x.length / 2)] : null);
-  const count = new Map();
-  for (const c of near) {
-    const own = c.closest.side === 'Up' ? CODE.up : CODE.down;
-    const code = c.closest.code;
-    for (let i = 0; i < code.length && i < ids.length; i++) {
-      const k = code[i];
-      if (k === own || k === CODE.off) continue;
-      const e = count.get(ids[i]) ?? { component: ids[i], against: 0, balanced: 0, na: 0, times: 0 };
-      if (k === CODE.balanced) e.balanced++; else if (k === CODE.na) e.na++; else e.against++;
-      e.times++;
-      count.set(ids[i], e);
-    }
-  }
-  const blockers = [...count.values()].sort((a, b) => b.times - a.times || a.component.localeCompare(b.component)).slice(0, top)
-    .map((e) => ({ ...e, sharePct: pct(e.times / near.length) }));
+  const count = (list) => {
+    const m = new Map();
+    for (const c of near) for (const k of (list(c) ?? '').split(',').filter(Boolean)) m.set(k, (m.get(k) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  };
+  const share = (n) => pct(n / near.length);
   return {
-    closest: { candles: near.length, min: offs[0] ?? null, median: mid(offs), max: offs.at(-1) ?? null, cautionsMedian: mid(gates) },
-    blockers,
+    closest: {
+      candles: near.length, min: layers[0] ?? null, median: mid(layers), max: layers.at(-1) ?? null,
+      all7: near.filter((c) => c.closest.failed === 'hold').length,
+    },
+    blockers: count((c) => c.closest.failed).map(([layer, times]) => ({ layer, times, sharePct: share(times) })),
+    familyBlockers: count((c) => c.closest.familiesAgainst).slice(0, top).map(([family, times]) => ({ family, times, sharePct: share(times) })),
   };
 }
 
-/** Strength bands of a signal (rule 3). */
+/** Strength bands of a signal (rule 3 and 4). */
 const strengthBand = (x) => (!finite(x) ? null : x < 60 ? '<60' : x < 70 ? '60–69' : x < 80 ? '70–79' : x < 90 ? '80–89' : '90–100');
 
 /** The minute of the running candle a signal sounded in (rule 2 and 3: of the candle before its target). */
@@ -244,7 +236,7 @@ export function summarize({ signals = [], candles = [], uptime: segs = [], lastR
   const hours = liveMs / 3_600_000;
   const times = [...signals.map((s) => s.id), ...candles.map((c) => c.id), ...uptime.map((u) => u.start)].filter(finite);
   const ends = [...signals.map((s) => s.id + 300_000), ...candles.map((c) => c.id + 300_000), ...uptime.map((u) => u.end)].filter(finite);
-  // the simple rule of the same kind at the same moment: rule 3 (trend following) the running
+  // the simple rule of the same kind at the same moment: rule 3 and 4 (trend following) the running
   // candle's colour so far; rule 2 (mean reversion) its opposite; rule 1's old records (the
   // running candle) its colour so far
   const simpleGuess = (s) => {
@@ -294,6 +286,7 @@ export function summarize({ signals = [], candles = [], uptime: segs = [], lastR
       leadSec: leadOf(signals),
       closest: near.closest,
       blockers: near.blockers,
+      familyBlockers: near.familyBlockers,
       mostFlipped: mostFlipped(done),
       longestLosingStreak: longestLosingStreak(done),
       nonSignalCandles: candles.length,

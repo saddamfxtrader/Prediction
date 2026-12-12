@@ -32,9 +32,9 @@ export function sinceText(sec) {
 /**
  * The signal line's texts from SignalFeed.shown() or, without a signal, SignalFeed.waiting():
  * { dir, tone, meta }. A signal is about the NEXT M5 candle: dir "▲ UP" / "▼ DOWN"; meta
- * "for the 14:40 candle · all agree · strength 74 · opens in 25 s", then "14:40 candle · 40 s
+ * "for the 14:40 candle · trend · strength 74 · opens in 25 s", then "14:40 candle · 40 s
  * ago" while it runs and, after the close, "✓ for" / "✗ against" / "= tie". Without a signal:
- * dir "▲ 62%" (62% of the weight of the components points Up; 100% = every one, a signal),
+ * dir "▲ 62%" (62% of the rule's eight layers pass, the trend Up; 100% = all, a signal),
  * "SKIP" (no signal for that candle), "MAX" (the hour had its most signals) or "--%" (no data yet).
  */
 export function signalLine(shown) {
@@ -45,13 +45,13 @@ export function signalLine(shown) {
     if (shown.skipped) return { dir: 'SKIP', tone: 'na', meta: `no signal for the ${shown.candle} candle` };
     if (!Number.isFinite(shown.pct)) return { dir: '--%', tone: 'na', meta: `next: ${shown.candle} candle · ${when}` };
     const arrow = shown.lean === 'Up' ? '▲ ' : shown.lean === 'Down' ? '▼ ' : '';
-    const off = Number.isFinite(shown.off) ? ` · ${shown.off} not agreeing` : '';
-    return { dir: `${arrow}${shown.pct}%`, tone: 'na', meta: `agreement for the ${shown.candle} candle${off} · ${shown.inWindow ? 'deciding now' : when}` };
+    const left = Number.isFinite(shown.layersLeft) ? ` · ${shown.layersLeft} of 8 layers left` : '';
+    return { dir: `${arrow}${shown.pct}%`, tone: 'na', meta: `rule for the ${shown.candle} candle${left} · ${shown.inWindow ? 'deciding now' : when}` };
   }
   const up = shown.direction === 'Up';
   const res = shown.outcome === 'for' ? ' · ✓ for' : shown.outcome === 'against' ? ' · ✗ against' : shown.outcome === 'tie' ? ` · = tie (${shown.won ? 'won' : 'lost'})` : '';
-  // every component agreed; its strength: how clearly they lean, by the order of importance
-  const agreed = Number.isFinite(shown.strength) ? ` · all agree · strength ${shown.strength}` : '';
+  // every layer passed; its strength: how clearly the components lean, by the order of importance
+  const agreed = Number.isFinite(shown.strength) ? ` · trend · strength ${shown.strength}` : '';
   const meta = shown.ahead && Number.isFinite(shown.startsInSec)
     ? `for the ${shown.candle} candle${agreed} · opens in ${sinceText(shown.startsInSec)}`
     : `${shown.candle} candle${agreed} · ${sinceText(shown.ageSec)} ago${res}`;
@@ -253,8 +253,8 @@ export class SignalPanel {
       stat('Uptime (Live)', `${fmt(s.uptimeHours, 2)} h`),
       // per hour only after an hour of Live uptime: earlier one signal reads as dozens an hour
       stat('Signals / hour', s.signalsPerHour == null || s.uptimeHours < MIN_RATE_HOURS ? `— (after ${MIN_RATE_HOURS} h)` : fmt(s.signalsPerHour, 2)),
-      // candles without a signal: how many components were still off the side at their closest look
-      stat('Not agreeing, closest · min / median', s.closest?.candles ? `${s.closest.min} / ${s.closest.median}` : '—'),
+      // candles without a signal: how many of the rule's eight layers passed at their closest look
+      stat('Layers at the closest look · max / median', s.closest?.candles ? `${s.closest.max} / ${s.closest.median} of 8` : '—'),
     );
     const cats = el('div', 'rec-cats');
     for (const [k, label] of Object.entries(CATEGORIES)) {

@@ -1,19 +1,19 @@
 /**
  * The instructions for an AI, word for word at the start of every Export file (README
- * "Export"): the user's master instructions, version 5 (version 4 with the user's own decision
- * of signal rule 3: every component agrees, no hourly minimum). They live here in code: Reset never
+ * "Export"): the user's master instructions, version 6 (version 4 with the user's own decisions:
+ * no hourly minimum (version 5) and signal rule 4, trend following in layers (version 6)). They live here in code: Reset never
  * deletes them. fillInstructions() replaces each "[..]" of the file facts ("### এই ফাইলের
  * তথ্য") in order with the file's values, and the line of the value list with the list made
  * from the schema (src/records/schema.js). The "সবার আগে পড়ুন" part and part ২ are the
  * user's own rules: never changed by an AI.
  */
-export const INSTRUCTIONS_VERSION = 5;
+export const INSTRUCTIONS_VERSION = 6;
 export const INSTRUCTIONS_START = '----- AI-এর জন্য নির্দেশনা: শুরু -----';
 export const INSTRUCTIONS_END = '----- AI-এর জন্য নির্দেশনা: শেষ -----';
 export const VALUE_LIST_LINE = '[অ্যাপ এখানে ফাইলের প্রতিটি মানের নাম, অর্থ ও একক লিখে দেবে]';
 
 export const INSTRUCTIONS = `${INSTRUCTIONS_START}
-# AI-এর জন্য মাস্টার নির্দেশনা (সংস্করণ ৫)
+# AI-এর জন্য মাস্টার নির্দেশনা (সংস্করণ ৬)
 
 > **সবার আগে পড়ুন (ব্যবহারকারীর কঠোর নির্দেশ)**
 > এই প্রজেক্টের কাজ শুধু একটি: চলমান M5 ক্যান্ডেলে সাউন্ড বাজিয়ে জানানো, চলমান ক্যান্ডেল বন্ধের পর যে ক্যান্ডেল খুলবে সেটি Bullish না Bearish হয়ে বন্ধ হবে।
@@ -51,17 +51,26 @@ export const INSTRUCTIONS = `${INSTRUCTIONS_START}
   - চলমান ক্যান্ডেলের ১৮০–২৭০ সেকেন্ডের প্রতিটি সেকেন্ডে দেখা হয়; যে সেকেন্ডে প্রথম সব শর্ত মেলে, তখনই সাউন্ড।
   - অর্থাৎ পরের ক্যান্ডেল খোলার ৩০–১২০ সেকেন্ড আগে।
   - ব্যবহারকারী সাউন্ড শুনে পরের ক্যান্ডেল খুললেই সেই দিকে ট্রেড নেন।
-- নিয়ম আর সংখ্যা (সিগনাল-নিয়ম ৩, Trend Following): src/engine/agreement.js, src/engine/m5Signal.js এবং src/config.js-এর SIGNAL।
-  - প্রজেক্টের প্রতিটি দিক-নির্দেশক উপাদান (তিন টাইমফ্রেমের E/I CHoCH ও BOS, ১০ সেকশনের সব কার্ড ও সেকশনের মোট, মিটারের অংশ, S/R ব্যাজ, লেভেল ত্রিভুজ; Futures চালু থাকলে তার কার্ড) একই দিকে থাকলে তবেই সাউন্ড।
-  - একটি উপাদানও বিপক্ষে, Balanced বা N/A থাকলে, বা কোনো মিটারে সতর্কতা (WAIT, TURN?, CONFLICT, VOL↑, EARLY) থাকলে সাউন্ড বাজে না।
-  - গুরুত্বের ক্রম (বেশি থেকে কম): M15 E/I, M5 E/I, M1 E/I, ১০ সেকশনের কার্ড, বাকি সব। এই ওজন শুধু শক্তি (strength) আর PiP-এর % দেখাতে; শর্তে প্রতিটি উপাদান সমান বাধ্যতামূলক।
-  - উপাদানের পূর্ণ তালিকা ও ক্রম: file.components; প্রতিটির দিক: atSignal.agree.code আর closest.code (U = Up, D = Down, B = Balanced, N = N/A, x = গোনা হয়নি)।
+- নিয়ম আর সংখ্যা (সিগনাল-নিয়ম ৪, Trend Following, স্তরে স্তরে): src/engine/agreement.js, src/engine/m5Signal.js এবং src/config.js-এর SIGNAL।
+  - একই সেকেন্ডে ৮টি স্তরের সবকটি পূরণ হলে তবেই সাউন্ড:
+    1. trend: M15 আর M5-এর E ও I structure (শেষ CHoCH বা BOS) সব একই দিকে। এটিই সিগনালের দিক।
+    2. timing: M1-এর I structure-ও সেই দিকে (ছোট টাইমফ্রেমের উল্টো ধাক্কা শেষ)।
+    3. families: M15 ও M5-এ কোনো পরিবার ট্রেন্ডের বিপক্ষে নয়। পরিবার = একই জিনিস মাপা কার্ডের দল (structure, location, flow, momentum, wick, book, meter); প্রতিটি পরিবার একবার ভোট দেয়। Balanced, কোনো ঘটনা নেই (দুই দিকেই ০) বা N/A মানে প্রমাণ নেই, বিপক্ষ নয়।
+    4. recent: M5-এর সাম্প্রতিক উপাদান (20s ও 1m Momentum, Buying/Selling 20s ও 1m, Velocity, White triangle) ট্রেন্ডের দিকে হেলে আছে।
+    5. stretch: চলমান ক্যান্ডেল ট্রেন্ডের দিকে আগেই অনেক দূর যায়নি (running.moveSigma-র মাপে, সীমা SIGNAL.stretch)।
+    6. quality: M5-এর পথ সোজা, আঁকাবাঁকা নয় (consistency, সীমা SIGNAL.quality)।
+    7. cautions: M15 ও M5-এ কোনো সতর্কতা (WAIT, TURN?, CONFLICT, VOL↑, EARLY) নেই।
+    8. hold: ওপরের সবকটি টানা SIGNAL.holdSec সেকেন্ড ধরে টিকে আছে।
+  - গুরুত্বের ক্রম (বেশি থেকে কম): M15 E/I, M5 E/I, M1 E/I, ১০ সেকশনের কার্ড, বাকি সব। এই ওজন শুধু শক্তি (strength) দেখাতে।
+  - প্রতিটি উপাদান পড়া ও রেকর্ড করা হয়: file.components; প্রতিটির দিক atSignal.agree.code আর closest.code-এ (U = Up, D = Down, B = Balanced, N = N/A, O = কোনো ঘটনা নেই, x = গোনা হয়নি)। M1-এর ৫টি উপাদানে গঠনগতভাবে কখনো ডেটা থাকতে পারে না (structural), সেগুলো x।
+  - প্রতিটি স্তরের মান রেকর্ডে: rule.conditions.*; পরিবারের ভোট: agree.familyCode (file.families-এর ক্রমে); E/I: agree.eiCode।
 - ন্যায্য সম্ভাবনা ৫০%, কারণ সিগনাল বাজে পরের ক্যান্ডেল খোলার আগে। এজ = জয়ের হার − ৫০%।
 - তুলনার ভিত্তি (আলাদা রাখা দিনের replay):
   - আগের নিয়ম ২ (mean reversion, docs/reports/m5-signal-cycle2.md): জয়ের হার ৫২.১% (৯৫% পরিসর ৫০.৭–৫৩.৬), ঘণ্টায় ৩.৩টি সিগনাল।
-  - নিয়ম ৩: docs/reports/m5-signal-v3.md।
+  - নিয়ম ৩ (সব উপাদান একমত): docs/reports/m5-signal-v3.md (একটিও সিগনাল আসেনি)।
+  - নিয়ম ৪ (এখনকার, docs/reports/m5-signal-v4.md): প্রশিক্ষণের দিনে ৪৭.৪% (৯৫% পরিসর ৪৪.৫–৫০.৩); আলাদা রাখা দিনে ৫৩৮টি সিগনাল, ঘণ্টায় ০.৩৯টি, জয়ের হার ৪৭.২% (৯৫% পরিসর ৪৩.০–৫১.৪), দুবারই ৫০%-এর নিচে।
 - ৫২–৫৫% জয়ের হারই বাস্তবসম্মত। ৮০–৯০% আশা করবেন না, দাবিও করবেন না।
-- tech.ruleVersion ১ ও ২-এর পুরোনো রেকর্ড অন্য নিয়মের। সেগুলো নিয়ম ৩-এর রেকর্ড থেকে সবসময় আলাদা করে গুনুন।
+- tech.ruleVersion ১, ২ ও ৩-এর পুরোনো রেকর্ড অন্য নিয়মের। সেগুলো নিয়ম ৪-এর রেকর্ড থেকে সবসময় আলাদা করে গুনুন।
 
 ### এই ফাইলের তথ্য (অ্যাপ নিজে পূরণ করে)
 - অ্যাপের সংস্করণ: [..]
@@ -90,7 +99,7 @@ export const INSTRUCTIONS = `${INSTRUCTIONS_START}
 **২.৪ E CHoCH/BOS আর I CHoCH/BOS**
 - PiP-এর ভেতরে যে জায়গায় আছে, সেখানেই থাকবে। এদের ফাংশনালিটি আর দেখানোর ধরন বদলাবে না।
 - সাউন্ড সিগনাল আরও নির্ভরযোগ্য করতে এদের মান শুধু পড়ে সিগনালের হিসাবে ব্যবহার করা যাবে।
-- এই মানগুলো রেকর্ডে আগেই আছে: atSignal.smc.*, এবং atSignal.agree.code-এর "M15 / M5 / M1 E structure" ও "I structure" অক্ষর।
+- এই মানগুলো রেকর্ডে আগেই আছে: atSignal.smc.*, atSignal.agree.eiCode, এবং atSignal.agree.code-এর "M15 / M5 / M1 E structure" ও "I structure" অক্ষর।
 
 **২.৫ ঘণ্টায় সিগনালের সংখ্যা**
 - কোনো ন্যূনতম নেই। কোনো ঘণ্টায় একটিও সিগনাল না এলে সেটাই ঠিক (ব্যবহারকারীর সিদ্ধান্ত, নির্দেশনা সংস্করণ ৫)।
@@ -106,18 +115,20 @@ export const INSTRUCTIONS = `${INSTRUCTIONS_START}
 - পুরো অনুমতি দেওয়ার মানে দুর্বল কৌশল যোগ করে প্রজেক্ট নষ্ট করা নয়।
 - প্রমাণ ছাড়া কোনো কৌশল বদলাবেন না।
 - একমাত্র লক্ষ্য: পরের ক্যান্ডেলের দিক আরও নির্ভুলভাবে বলা।
-- ব্যতিক্রম একটিই: সিগনাল-নিয়ম ৩ (অংশ ২.৯) ব্যবহারকারীর সরাসরি সিদ্ধান্ত, তাই সেই বদলে "প্রমাণ ছাড়া বদলাবেন না" প্রযোজ্য ছিল না। পরের চক্রগুলোতে ২.৭ আগের মতোই চলবে।
+- ব্যতিক্রম: সিগনাল-নিয়ম ৩ আর ৪ (অংশ ২.৯) ব্যবহারকারীর সরাসরি সিদ্ধান্ত, তাই সেই বদলে "প্রমাণ ছাড়া বদলাবেন না" প্রযোজ্য ছিল না। পরের চক্রগুলোতে ২.৭ আগের মতোই চলবে।
 
 **২.৮ এই নির্দেশনা কোডে থাকে**
 - নির্দেশনা থাকে src/records/instructions.js-এ, রেকর্ডে নয়।
 - তাই Reset শুধু রেকর্ড মোছে। এই নির্দেশনা প্রতিটি Export আর ব্যাকআপ .md ফাইলের উপরে সবসময় থাকবে।
 - এই ব্যবস্থা ভাঙবেন না।
 
-**২.৯ সিগনালের শর্ত: সব উপাদান একমত (ব্যবহারকারীর সিদ্ধান্ত)**
-- সাউন্ড বাজবে শুধু তখন, যখন প্রজেক্টের প্রতিটি দিক-নির্দেশক উপাদান একই দিকে (সব Bullish বা সব Bearish)।
-- একটি উপাদানও বিপক্ষে, Balanced বা N/A থাকলে সাউন্ড বাজবে না। গুরুত্ব কম বলে কোনো বিপক্ষ উপাদান উপেক্ষা করা যাবে না।
-- কোনো কার্ড বা কৌশল বাদ দেওয়া যাবে না। ঐচ্ছিক কার্ড (যেমন Futures) শুধু চালু থাকলে গোনা হয়।
-- সিগনাল খুব কম এলেও এই শর্ত শিথিল করবেন না। কোনো উপাদান ভুল পড়া হলে (বাগ) সেটি ঠিক করা যাবে, আর PR-এ প্রমাণসহ লিখতে হবে।
+**২.৯ সিগনালের নিয়ম: Trend Following, স্তরে স্তরে (ব্যবহারকারীর সিদ্ধান্ত)**
+- কৌশল Trend Following: সিগনালের দিক সবসময় M15 ও M5-এর E/I ট্রেন্ডের দিক। ব্যবহারকারীর সিদ্ধান্ত ছাড়া দিক উল্টানো (mean reversion) যাবে না।
+- সাউন্ড বাজবে শুধু তখন, যখন অংশ ১-এর ৮টি স্তরের সবকটি একসাথে পূরণ হয়। কোনো স্তর নিজে থেকে বাদ দেবেন না বা নরম করবেন না।
+- কোনো কার্ড বা কৌশল বাদ দেওয়া যাবে না: প্রতিটি উপাদান পড়া ও রেকর্ড করা হবে, আর নিজের পরিবারে ভোট দেবে। ঐচ্ছিক কার্ড (যেমন Futures) শুধু চালু থাকলে গোনা হয়। যে উপাদানে কোনো টাইমফ্রেমে গঠনগতভাবে কখনো ডেটা থাকতে পারে না, শুধু সেটিই সেই টাইমফ্রেমে গোনা হয় না (প্রমাণসহ, src/engine/agreement.js STRUCTURAL_NA)।
+- স্তরের সংখ্যাগত সীমা (SIGNAL-এ) বদলানো যাবে শুধু অংশ ৭-এর যাচাইয়ে (পুরোনো ৭০%-এ বাছাই, নতুন ৩০%-এ একবার যাচাই), আর PR-এ প্রমাণসহ লিখতে হবে।
+- কোনো উপাদান ভুল পড়া হলে (বাগ) সেটি ঠিক করা যাবে, আর PR-এ প্রমাণসহ লিখতে হবে।
+- এই নিয়ম আগের নিয়ম ৩-এর (সব উপাদান একমত) জায়গায় এসেছে, ব্যবহারকারীর সিদ্ধান্তে (নির্দেশনা সংস্করণ ৬)। নিয়ম ৩ replay-তে একবারও বাজেনি।
 
 ## ৩. আপনার স্বাধীনতা (অনুমতি লাগবে না)
 - **যেকোনো উন্নতি:** মূল উদ্দেশ্য পূরণে প্রজেক্টের যেকোনো উন্নতি করতে পারবেন: কোড, ফাংশন বা অ্যালগরিদম বদল, নতুন ফিচার বা ফিল্টার যোগ।
@@ -143,8 +154,8 @@ export const INSTRUCTIONS = `${INSTRUCTIONS_START}
 "সিগনাল" মানে summary.signals: ফল জানা, এখনকার নিয়মের সিগনাল।
 
 ### ক. ০টি সিগনাল
-- নিয়ম ৩-এ এটি স্বাভাবিক হতে পারে: সব উপাদান একসাথে একমত খুব কম হয়। এর জন্য শর্ত শিথিল করবেন না (অংশ ২.৯)।
-- candles[]-এর closest, moments আর decided, এবং summary.closest ও summary.blockers দেখে বুঝুন, নিয়ম সিগনাল দেওয়ার কতটা কাছে ছিল আর কোন উপাদান আটকাচ্ছে।
+- নিয়ম ৪-এ কোনো ঘণ্টায় সিগনাল না আসা স্বাভাবিক। এর জন্য স্তর বাদ দেবেন না বা নরম করবেন না (অংশ ২.৯)।
+- candles[]-এর closest (layers, failed, familiesAgainst), moments আর decided, এবং summary.closest, summary.blockers ও summary.familyBlockers দেখে বুঝুন, নিয়ম সিগনাল দেওয়ার কতটা কাছে ছিল আর কোন স্তর বা পরিবার আটকাচ্ছে।
 - কোনো উপাদান ভুল পড়া হচ্ছে কি না (বাগ) দেখুন, যেমন যে উপাদান কখনো Up বা Down হয় না।
 - কোনো সমস্যা না পেলে সংক্ষিপ্ত বিশ্লেষণ লেজারে (অংশ ৫) লিখে PR খুলুন।
 
@@ -153,7 +164,7 @@ export const INSTRUCTIONS = `${INSTRUCTIONS_START}
 
 **লাভ (result.won = true): কেন জিতল তা শনাক্ত করুন**
 - সিগনালের মুহূর্তে কোন কৌশল বা মান পক্ষে ছিল, আর কোনগুলো নির্ধারক ছিল। দেখার জায়গা:
-  - atSignal.*, atSignal.agree (প্রতিটি উপাদানের দিক: code, file.components-এর ক্রমে)।
+  - atSignal.*, atSignal.agree (প্রতিটি উপাদানের দিক: code, file.components-এর ক্রমে; পরিবারের ভোট: familyCode), rule.conditions.* (প্রতিটি স্তরের মান ও সীমা)।
   - SMC E/I, M1/M15।
   - S/R, strength।
   - second/leadSec, session, volatility।
@@ -173,7 +184,7 @@ export const INSTRUCTIONS = `${INSTRUCTIONS_START}
 **কৌশলগত দুর্বলতা পেলে**
 - একটি বা কয়েকটি ট্রেড একা প্রমাণ নয়। মাত্র ১০০টি সিগনালে ৬০% দেখালেও আসল হার ৫০–৭০%-এর যেকোনো কিছু হতে পারে।
 - দুর্বলতাটি একটি "অনুমান" হিসেবে লিখুন।
-- tools/measure-m5.mjs বা tools/research-agree.mjs দিয়ে অনেক দিনের Binance 1s replay-তে যাচাই করুন (অংশ ৭-এর ৭০/৩০ নিয়মে)।
+- tools/measure-m5.mjs বা tools/research-trend.mjs দিয়ে অনেক দিনের Binance 1s replay-তে যাচাই করুন (অংশ ৭-এর ৭০/৩০ নিয়মে)।
 - আলাদা রাখা দিনে উন্নতি দেখালে তবেই কোডে যোগ করুন।
 - replay চালানো না গেলে (যেমন নেটওয়ার্ক বন্ধ) অনুমানটি লেজারে "যাচাই বাকি" লিখে রাখুন। কৌশল বদলাবেন না।
 - order book-এর মতো যা অতীতের 1s ডেটায় নেই, সেই অংশ বদলাবেন শুধু জমা রেকর্ডের প্রমাণে (Export আর লেজার)।
@@ -214,7 +225,7 @@ export const INSTRUCTIONS = `${INSTRUCTIONS_START}
   - tech.live, tech.dataGap, tech.missingSeconds।
   - uptime-এর stale, offline, syncing অংশ।
 - ঘণ্টায় SIGNAL.maxPerHour-এর বেশি সিগনাল (ন্যূনতম নেই: শূন্য সিগনালের ঘণ্টা বাগ নয়)।
-- একটি উপাদানও দিকের বাইরে থাকা অবস্থায় (atSignal.agree.code-এ সিগনালের দিকের অক্ষর ছাড়া কিছু, x ছাড়া) বা কোনো সতর্কতা চালু থাকা অবস্থায় (atSignal.agree.cautionCode-এ 1) সিগনাল এসেছে কি না।
+- কোনো স্তর পূরণ না হওয়া অবস্থায় সিগনাল এসেছে কি না: rule.conditions.*.ok-এ false; direction আর atSignal.agree.eiCode-এর M15/M5 E ও I এক দিকে কি না; M15 বা M5-এর কোনো পরিবার (atSignal.agree.familyCode) বিপক্ষে কি না।
 - রেকর্ড, Export, Reset বা ব্যাকআপে তথ্য হারানো বা ভুল।
 - রেকর্ডের ফাঁক:
   - file.events-এ newStorage বা storageCleared থাকলে, আর restored না থাকলে, কিছু রেকর্ড না থাকতে পারে।
@@ -231,7 +242,7 @@ export const INSTRUCTIONS = `${INSTRUCTIONS_START}
   - (খ) ৫০%।
   - (গ) এজ।
 - সিগনাল সরল নিয়মের চেয়ে ভালো না হলে সেটিই সবচেয়ে বড় সমস্যা। সেটি আগে সমাধান করুন।
-- ঘণ্টায় সিগনালের সংখ্যা, শুধু Live সময় ধরে। কত ঘণ্টায় একটিও ছিল না (summary.hours.withoutSignal); নিয়ম ৩-এ সেটি ভুল নয়।
+- ঘণ্টায় সিগনালের সংখ্যা, শুধু Live সময় ধরে। কত ঘণ্টায় একটিও ছিল না (summary.hours.withoutSignal); সেটি ভুল নয়।
 - ফলের ভাগ: veryFor, slightlyFor, slightlyAgainst, notAtAll।
 
 ### কোথায় জেতে, কোথায় হারে
@@ -256,7 +267,7 @@ export const INSTRUCTIONS = `${INSTRUCTIONS_START}
 - একটি পরিবর্তন "কার্যকর" তখনই, যখন সব শর্ত একসাথে পূরণ হয়:
   1. আলাদা রাখা অংশে জয়ের হার বাড়ে।
   2. এজ ধনাত্মক, আর সরল নিয়মের চেয়ে ভালো।
-  3. ঘণ্টায় SIGNAL.maxPerHour-এর বেশি সিগনাল নয় (ন্যূনতম নেই), আর অংশ ২.৯-এর শর্ত শিথিল হয় না।
+  3. ঘণ্টায় SIGNAL.maxPerHour-এর বেশি সিগনাল নয় (ন্যূনতম নেই), আর অংশ ২.৯ মানে (Trend Following, কোনো স্তর বাদ নয়)।
   4. অংশ ২ আর ৩-এর সব সীমা মানে।
 - সহজ নিয়ম বেছে নিন। অল্প কয়েকটি রেকর্ডে মেলানো বহু-শর্তের নিয়ম নয়।
 - প্রতিটি পরিবর্তনের পেছনে কতগুলো রেকর্ড বা দিন আছে, তা লিখুন।
@@ -281,8 +292,8 @@ export const INSTRUCTIONS = `${INSTRUCTIONS_START}
 - running: চলমান ক্যান্ডেলের অবস্থা।
 - result: পরের ক্যান্ডেলের ফল।
 - atClose: ব্যর্থ সিগনালে বন্ধের মুহূর্তের মান।
-- candles[]: সিগনাল না আসা ক্যান্ডেল (moments, decided, closest: সবচেয়ে কাছের মুহূর্তে প্রতিটি উপাদানের দিক)।
-- atSignal.agree: সিগনালের মুহূর্তে প্রতিটি উপাদানের দিক; file.components: উপাদানের তালিকা ও গুরুত্বের দল।
+- candles[]: সিগনাল না আসা ক্যান্ডেল (moments, decided, closest: সবচেয়ে কাছের মুহূর্তে কতটি স্তর পূরণ, কোনগুলো নয়, কোন পরিবার বিপক্ষে, আর প্রতিটি উপাদানের দিক)।
+- atSignal.agree: সিগনালের মুহূর্তে প্রতিটি উপাদানের দিক, পরিবারের ভোট আর E/I; file.components / file.families / file.ei: তালিকা ও ক্রম; rule.conditions: প্রতিটি স্তর।
 - uptime, summary, file.events।
 
 **না থাকলে যোগ করবেন**

@@ -5,14 +5,17 @@ import { frameOf } from '../ui/pipModel.js';
 import { NA } from '../ui/format.js';
 
 /*
- * Rule 3 of the M5 signal (README "M5 সিগনাল"): trend following, and only when EVERY
- * directional part of the app points the same way. This file lists those parts (components)
- * and reads each one's direction from what the app already shows; m5Signal.js decides.
+ * The components of the M5 signal (README "M5 সিগনাল"): every directional part of the app,
+ * read from what the app already shows; m5Signal.js decides (rule 4: trend following, top
+ * down). This file lists those parts, reads each one's direction, groups them into families
+ * (a family = the cards that measure the same thing) and gives the rule what it reads:
+ * the E/I structure of each timeframe, each family's vote, the recent flow and the cautions.
  *
- * A component's direction: +1 Up (Bullish), −1 Down (Bearish), 0 Balanced, null N/A (no data).
- * Only all +1 or all −1 is agreement: one component against, Balanced or N/A, and there is
- * no signal. Nothing is left out because it weighs little; the weights below only make the
- * strength of a signal and the "how near" percentage the floating window shows.
+ * A component's direction: +1 Up (Bullish), −1 Down (Bearish), 0 Balanced, null N/A (no data;
+ * `none`: a pair of counts that are both 0, no event on either side, is no evidence, not a
+ * tie). A component that can never have data on a timeframe (STRUCTURAL_NA) is listed but
+ * not counted. Every component is read and recorded (agreementOf().code); the weights below
+ * only make the strength of a signal.
  *
  * Groups, from the most important down (the user's order):
  *   1  M15 E/I structure (external and internal CHoCH / BOS)
@@ -57,6 +60,52 @@ export const GROUP_NAME = Object.freeze({
 const EI_GROUP = Object.freeze({ M15: 1, M5: 2, M1: 3 });
 
 /**
+ * Components that can never have data on a timeframe, listed but not counted (letter x):
+ * on M1 the minute counts need a finished minute inside the candle (an M1 candle is one
+ * minute: structure.js minutes()), and the VWAP σ band needs more than VWAP_WARMUP = 60
+ * seconds (an M1 candle has 60). The 58-day replay of rule 3 never saw them Up or Down.
+ */
+export const STRUCTURAL_NA = Object.freeze({
+  M1: Object.freeze([
+    'Rising Minutes / Falling Minutes', 'Green Minutes / Red Minutes', 'Longest Green Run / Longest Red Run',
+    'Above +1σ Band / Below −1σ Band', 'Max Stretch Above / Max Stretch Below',
+  ]),
+});
+
+/**
+ * Families: the cards that measure the same thing vote together, once. Many cards ask the
+ * same question (is the price above the open? Change, Time Above, From Low, Time Above VWAP,
+ * Price vs Value …); counted one by one they would outvote the rest. A family's vote is the
+ * side most of its components point to (+1 / −1, 0 when even or none).
+ *   structure  the Market Structure section (swings, BOS / CHoCH inside the candle, legs)
+ *   location   where the price is: VWAP & Value Area, Price Behavior, High & Low Behavior,
+ *              Change, Close Estimate, the S/R badges and the level triangle
+ *   flow       who trades: Order Flow & Absorption, Volume Intelligence, the Futures cards
+ *   momentum   how fast: Momentum & Volatility, Market Pressure, Velocity, White triangle
+ *   wick       rejections: Wick Intelligence
+ *   book       the order book: Order Book Liquidity
+ *   meter      the meter's own summary: Bias, Score, the Position and Participation groups
+ * Each section's square goes with its section. The E/I structure is not a family: it is the
+ * trend itself (m5Signal.js).
+ */
+export const FAMILIES = Object.freeze(['structure', 'location', 'flow', 'momentum', 'wick', 'book', 'meter']);
+const SECTION_FAMILY = Object.freeze({
+  structure: 'structure', vwap: 'location', price: 'location', levels: 'location',
+  flow: 'flow', volume: 'flow', futures: 'flow', momentum: 'momentum', pressure: 'momentum',
+  wick: 'wick', liquidity: 'book',
+});
+const METER_FAMILY = Object.freeze({
+  Bias: 'meter', Score: 'meter', 'Position group': 'meter', 'Participation group': 'meter',
+  Velocity: 'momentum', 'White triangle': 'momentum',
+  'Close Estimate': 'location', Change: 'location', 'S/R badges': 'location', 'Level triangle': 'location',
+});
+/**
+ * The recent flow: what the last seconds say (the cards of a short window, the score's speed
+ * and the fast sections), not the whole candle so far; the next candle is nearer to them.
+ */
+export const RECENT = Object.freeze(['20s Momentum', '1m Momentum', 'Buying 20s / Selling 20s', 'Buying 1m / Selling 1m', 'Velocity', 'White triangle']);
+
+/**
  * How each card row is read, in the on-screen order of sectionsFor() (the same on every
  * timeframe). 'pair' = the row's two cards are one component: the left one is the Bullish
  * side, the right one the Bearish side, and the larger bar value wins (equal = Balanced,
@@ -93,10 +142,14 @@ function toneDir(def, s) {
   return TONE_DIR[v[1]] ?? null;
 }
 
-/** Two values, the Bullish one first: +1 / −1 by the larger size, 0 equal, null without both. */
+/**
+ * Two values, the Bullish one first: +1 / −1 by the larger size, 0 equal, null without both;
+ * both 0 (no event on either side, e.g. no failed BOS yet) is no evidence: null with `none`.
+ */
 function pairOf(up, down) {
   if (!finite(up) || !finite(down)) return { dir: null, conv: 0 };
   const a = Math.abs(up), b = Math.abs(down);
+  if (a === 0 && b === 0) return { dir: null, conv: 0, none: true };
   return { dir: sgn(a - b), conv: a + b > 0 ? Math.abs(a - b) / (a + b) : 0 };
 }
 
@@ -110,7 +163,11 @@ const kindsOf = (k) => (k === 'pair' || k === 'liq' ? [k] : k.split(''));
  */
 function cardComponents(tf, s, futures) {
   const out = [];
-  const add = (id, dir, conv = 1, extra = {}) => out.push({ id: `${tf} ${id}`, tf, group: 4, dir, conv: dir ? conv : 0, ...extra });
+  const empty = STRUCTURAL_NA[tf] ?? [];
+  const add = (id, dir, conv = 1, extra = {}) => out.push({
+    id: `${tf} ${id}`, tf, group: 4, dir, conv: dir ? conv : 0,
+    family: SECTION_FAMILY[extra.section] ?? null, ...extra, ...(empty.includes(id) ? { counted: false, structural: true } : {}),
+  });
   for (const sec of sectionsFor(tf)) {
     const kinds = CARD_KINDS[sec.id];
     sec.rows.forEach((row, i) => {
@@ -118,7 +175,7 @@ function cardComponents(tf, s, futures) {
       if (k[0] === 'pair') {
         const [up, down] = row;
         const p = s ? pairOf(barValue(up, s), barValue(down, s)) : { dir: null, conv: 0 };
-        add(`${up.label} / ${down.label}`, p.dir, p.conv, { section: sec.id });
+        add(`${up.label} / ${down.label}`, p.dir, p.conv, { section: sec.id, ...(p.none ? { none: true } : {}) });
         return;
       }
       row.forEach((def, j) => { if (k[j] === 't') add(def.label, s ? toneDir(def, s) : null, 1, { section: sec.id }); });
@@ -135,7 +192,7 @@ function cardComponents(tf, s, futures) {
     if (k[0] === 'liq') {
       const [longs, shorts] = row;
       const p = fs && futures.hasData ? pairOf(futures.liqShort, futures.liqLong) : { dir: null, conv: 0 };
-      add(`${shorts.label} / ${longs.label}`, p.dir, p.conv, { section: 'futures', optional: true, counted: on });
+      add(`${shorts.label} / ${longs.label}`, p.dir, p.conv, { section: 'futures', optional: true, counted: on, ...(p.none ? { none: true } : {}) });
       return;
     }
     row.forEach((def, j) => { if (k[j] === 't') add(def.label, fs ? toneDir(def, fs) : null, 1, { section: 'futures', optional: true, counted: on }); });
@@ -166,7 +223,10 @@ function meterComponents(tf, frame) {
     progress: frame?.progress ?? null, sr: s ? frame?.sr ?? null : null, level: s ? frame?.level ?? null : null,
   });
   const out = [];
-  const add = (id, dir, conv = 1) => out.push({ id: `${tf} ${id}`, tf, group: 5, dir, conv: dir ? conv : 0 });
+  const add = (id, dir, conv = 1) => {
+    const sq = id.match(/^(\w+) square$/);
+    out.push({ id: `${tf} ${id}`, tf, group: 5, dir, conv: dir ? conv : 0, family: sq ? SECTION_FAMILY[sq[1]] : METER_FAMILY[id] ?? null });
+  };
   add('Bias', f.ready ? SIDE_DIR[f.side] ?? null : null);
   add('Score', TONE_DIR[f.scoreTone] ?? null, finite(f.net) ? Math.min(1, Math.abs(f.net) / 100) : 0);
   add('Velocity', f.vel ? TONE_DIR[f.vel.tone] ?? null : null);
@@ -228,19 +288,25 @@ export function gateIds() {
   return componentsOf({}).gates.map((g) => g.id);
 }
 
-/** One letter per component in agreementOf().code. */
-export const CODE = Object.freeze({ up: 'U', down: 'D', balanced: 'B', na: 'N', off: 'x' });
-const letter = (c) => (c.counted === false ? CODE.off : c.dir === 1 ? CODE.up : c.dir === -1 ? CODE.down : c.dir === 0 ? CODE.balanced : CODE.na);
+/** One letter per component in agreementOf().code (none: a pair of counts both 0, no event). */
+export const CODE = Object.freeze({ up: 'U', down: 'D', balanced: 'B', na: 'N', none: 'O', off: 'x' });
+const letter = (c) => (c.counted === false ? CODE.off : c.dir === 1 ? CODE.up : c.dir === -1 ? CODE.down : c.dir === 0 ? CODE.balanced : c.none ? CODE.none : CODE.na);
 
 /**
- * Does everything agree? components/gates: componentsOf(). skip: ids not counted.
+ * The reading of every component at one moment. components/gates: componentsOf(). skip: ids
+ * not counted (the replay: parts it cannot rebuild).
  * Returns {
  *   side: 'Up' | 'Down' | null (the side with more weight),
- *   all: every counted component on that side and no caution on (the signal's condition),
+ *   all: every counted component on that side and no caution on,
  *   pct: weighted share on that side, 0–100 (100 only when every component is on it),
  *   strength: weighted mean of how clearly each component on that side leans (0–100),
- *   counts: { total, up, down, balanced, na, gates }, against / balanced / missing / gatesOn: ids,
- *   code: one letter per component (CODE), gateCode: '1' / '0' per caution
+ *   counts: { total, up, down, balanced, na, none, gates }, against / balanced / missing / gatesOn: ids,
+ *   code: one letter per component (CODE), gateCode: '1' / '0' per caution,
+ *   and what rule 4 reads (m5Signal.js), per timeframe:
+ *   ei: { M15: { E, I }, … } (the latest break of each structure: +1, −1 or null),
+ *   families: { M15: { structure: { up, down, vote }, … }, … } (vote: +1, −1 or 0),
+ *   recent: { M15: { up, down, net }, … } (the RECENT components),
+ *   cautions: { M15: [caution ids on], … }
  * }.
  */
 export function agreementOf({ components = [], gates = [] } = {}, { skip = null } = {}) {
@@ -273,10 +339,50 @@ export function agreementOf({ components = [], gates = [] } = {}, { skip = null 
       total: counted.length,
       up: counted.filter((c) => c.dir === 1).length,
       down: counted.filter((c) => c.dir === -1).length,
-      balanced: balanced.length, na: missing.length, gates: gatesOn.length,
+      balanced: balanced.length, na: missing.length, none: counted.filter((c) => c.none).length, gates: gatesOn.length,
     },
     against, balanced, missing, gatesOn,
     code: components.map((c) => (skip?.has(c.id) ? CODE.off : letter(c))).join(''),
     gateCode: gates.map((g) => (g.on ? '1' : '0')).join(''),
+    ...byTimeframe(components, counted, gates),
   };
+}
+
+const vote = (up, down) => (up > down ? 1 : down > up ? -1 : 0);
+const dirLetter = (d) => (d === 1 ? CODE.up : d === -1 ? CODE.down : d === 0 ? CODE.balanced : CODE.na);
+
+/** The E/I structures in the order of eiCode(): M15 E, M15 I, M5 E, M5 I, M1 E, M1 I. */
+export const EI_IDS = Object.freeze(TIMEFRAME_ORDER.flatMap((tf) => [`${tf} E`, `${tf} I`]));
+/** The families of every timeframe in the order of familyCode(): M15 structure … M1 meter. */
+export const FAMILY_IDS = Object.freeze(TIMEFRAME_ORDER.flatMap((tf) => FAMILIES.map((f) => `${tf} ${f}`)));
+/** One letter per E/I structure (EI_IDS): U / D, N = no break yet; null without a reading. */
+export const eiCode = (a) => (a?.ei ? TIMEFRAME_ORDER.map((tf) => dirLetter(a.ei[tf]?.E) + dirLetter(a.ei[tf]?.I)).join('') : null);
+/** One letter per family vote (FAMILY_IDS): U / D, B = even or no evidence; null without a reading. */
+export const familyCode = (a) => (a?.families ? TIMEFRAME_ORDER.map((tf) => FAMILIES.map((f) => dirLetter(a.families[tf]?.[f]?.vote ?? 0)).join('')).join('') : null);
+
+/** What rule 4 reads, per timeframe (agreementOf). */
+function byTimeframe(components, counted, gates) {
+  const ei = {}, families = {}, recent = {}, cautions = {};
+  for (const tf of TIMEFRAME_ORDER) {
+    const dirOf = (id) => {
+      const c = components.find((x) => x.id === id);
+      return c?.dir === 1 || c?.dir === -1 ? c.dir : null;
+    };
+    ei[tf] = { E: dirOf(`${tf} E structure`), I: dirOf(`${tf} I structure`) };
+    families[tf] = Object.fromEntries(FAMILIES.map((f) => [f, { up: 0, down: 0, vote: 0 }]));
+    recent[tf] = { up: 0, down: 0, net: 0 };
+    cautions[tf] = gates.filter((g) => g.tf === tf && g.on).map((g) => g.id);
+  }
+  const recentIds = new Set(TIMEFRAME_ORDER.flatMap((tf) => RECENT.map((n) => `${tf} ${n}`)));
+  for (const c of counted) {
+    if (c.dir !== 1 && c.dir !== -1) continue;
+    const key = c.dir === 1 ? 'up' : 'down';
+    if (c.family && families[c.tf]?.[c.family]) families[c.tf][c.family][key]++;
+    if (recentIds.has(c.id)) recent[c.tf][key]++;
+  }
+  for (const tf of TIMEFRAME_ORDER) {
+    for (const f of FAMILIES) families[tf][f].vote = vote(families[tf][f].up, families[tf][f].down);
+    recent[tf].net = recent[tf].up - recent[tf].down;
+  }
+  return { ei, families, recent, cautions };
 }

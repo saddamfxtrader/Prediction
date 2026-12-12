@@ -269,8 +269,17 @@ test('Export round trip: Export → wipe → read the file back → the same rec
   const old = summarize({ signals: fromExport(v5).signals }).summary;
   assert.equal(old.signals, summarize({ signals: fromExport(d).signals }).summary.signals);
   assert.deepEqual([old.byStrength, old.hours.fullHours], [{}, 0]);
-  assert.equal(FILE_SCHEMA_VERSION, 6);
-  assert.equal(INSTRUCTIONS_VERSION, 5);
+  // a file of schema 6 (app 42, rule 3: no agree.none / eiCode / familyCode / recentNet) reads the same
+  const v6 = structuredClone(d);
+  for (const s of v6.signals) {
+    for (const k of ['none', 'eiCode', 'familyCode', 'recentNet']) delete s.atSignal.agree[k];
+    s.tech.ruleVersion = 3;
+  }
+  v6.file.schemaVersion = 6;
+  assert.equal(fromExport(v6).signals.length, 4);
+  assert.equal(summarize({ signals: fromExport(v6).signals }).summary.signals, summarize({ signals: fromExport(d).signals }).summary.signals);
+  assert.equal(FILE_SCHEMA_VERSION, 7);
+  assert.equal(INSTRUCTIONS_VERSION, 6);
   // anything else is not a records file
   assert.throws(() => fromExport({ hello: 1 }), /not a records file/);
   await assert.rejects(readRecordsFile({ name: 'notes.md', text: async () => '# my notes' }), { name: 'NotRecordsError' });

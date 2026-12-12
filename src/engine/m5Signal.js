@@ -1,13 +1,27 @@
 import { SIGNAL } from '../config.js';
+import { FAMILIES } from './agreement.js';
 
 /**
- * The M5 signal, rule 3: during the running M5 candle it tells how the NEXT M5 candle will
- * close (README "M5 সিগনাল"; the numbers in SIGNAL, src/config.js). Trend following, and only
- * when every directional component of the app points the same way (src/engine/agreement.js
- * lists them and reads each one). Pure: no clock, no storage, no sound. The runtime
- * (src/signal/signalFeed.js) calls evaluateSignal() at every SIGNAL.gridSec second of the
- * running candle and keeps the first firing for each next candle; tools/research-agree.mjs
- * runs the same agreement on the 1-second replay.
+ * The M5 signal, rule 4: during the running M5 candle it tells how the NEXT M5 candle will
+ * close (README "M5 সিগনাল"; the numbers in SIGNAL, src/config.js). Trend following, top
+ * down, in layers; every layer must pass at the same second, and keep passing for
+ * SIGNAL.holdSec seconds in a row:
+ *   trend     the direction: the E and I structure (latest CHoCH / BOS) of every timeframe
+ *             of SIGNAL.trend.tfs (M15 and M5) point the same way
+ *   timing    the small timeframe's internal structure (M1 I) points that way too: its
+ *             pull-back against the trend has ended
+ *   families  no family of cards (agreement.js FAMILIES: each family votes once, so cards
+ *             that measure the same thing are not counted many times) is against it on
+ *             SIGNAL.families.tfs; Balanced, no event and N/A are no evidence, not against
+ *   recent    the last seconds (agreement.js RECENT on M5) lean that way
+ *   stretch   the running candle has not already run too far that way (its move from the
+ *             open in σ of the minutes before, as the records' running.moveSigma)
+ *   quality   the M5 path is efficient, not choppy (consistency, %)
+ *   cautions  no caution (WAIT, TURN?, CONFLICT, VOL↑, EARLY) on SIGNAL.cautions.tfs
+ *   hold      all of the above held for SIGNAL.holdSec seconds in a row of the window
+ * Pure: no clock, no storage, no sound. The runtime (src/signal/signalFeed.js) calls
+ * evaluateSignal() at every SIGNAL.gridSec second of the running candle and keeps the first
+ * firing for each next candle; tools/research-trend.mjs runs the same function on the replay.
  *
  * The decision candle is the running one (`off`: its seconds covered); the target is the
  * candle that opens when it closes.
@@ -38,18 +52,39 @@ export const targetOf = (openTime) => openTime + M5_MS;
 export const hourOf = (target) => Math.floor(target / HOUR_MS) * HOUR_MS;
 export const slotOf = (target) => Math.round((target - hourOf(target)) / M5_MS);
 
+/** The layers of the market (every condition but the clock, the data and the hour's maximum), in order. */
+export const LAYERS = Object.freeze(['trend', 'timing', 'families', 'recent', 'stretch', 'quality', 'cautions', 'hold']);
+
+/** The trend: +1 / −1 when the E and I structure of every timeframe of `tfs` point that way, else 0. */
+export function trendOf(a, tfs) {
+  const dirs = tfs.flatMap((tf) => [a?.ei?.[tf]?.E ?? null, a?.ei?.[tf]?.I ?? null]);
+  return dirs.length && dirs.every((d) => d === dirs[0]) && (dirs[0] === 1 || dirs[0] === -1) ? dirs[0] : 0;
+}
+
+/** The families against `dir` on the timeframes `tfs`: ['M5 flow', …]. */
+export function familiesAgainst(a, dir, tfs) {
+  const out = [];
+  for (const tf of tfs) for (const f of FAMILIES) if (dir && a?.families?.[tf]?.[f]?.vote === -dir) out.push(`${tf} ${f}`);
+  return out;
+}
+
 /**
  * The rule at one moment of the decision candle. x:
- *   off        seconds of the running candle covered
- *   live       the data is Live (false: no signal)
- *   leadSec    optional: the whole seconds really left before the next candle opens (the page
- *              passes it; a replay looks exactly on time and leaves it out)
- *   count      signals already given for earlier target candles of the target's clock hour
- *   agreement  agreementOf() of this moment (src/engine/agreement.js)
- * Returns everything a record needs: the side every component points to (or the side with
- * more weight), the agreement, its strength, how near a signal is (progress 0 … 1: the
- * weighted share on that side), each condition with its value, threshold and margin
- * (value − threshold, ≥ 0 = passed), and `fire`.
+ *   off          seconds of the running candle covered
+ *   live         the data is Live (false: no signal)
+ *   leadSec      optional: the whole seconds really left before the next candle opens (the page
+ *                passes it; a replay looks exactly on time and leaves it out)
+ *   count        signals already given for earlier target candles of the target's clock hour
+ *   agreement    agreementOf() of this moment (src/engine/agreement.js)
+ *   moveSigma    the running candle's move from its open, ln(price / open) / (σ·√5), σ = the
+ *                rms 1-minute return of the hour before it (records: running.moveSigma)
+ *   consistency  the M5 snapshot's path efficiency, % (volatility.consistency)
+ *   streak       the run of passing seconds before this one: { side, sec, off } (the last
+ *                evaluateSignal()'s `streak`), or null
+ * Returns everything a record needs: the side (the trend; without one, the side with more
+ * weight), the agreement, its strength, how near a signal is (progress 0 … 1: the share of
+ * the LAYERS passed), each condition with its value, threshold and margin (value − threshold,
+ * ≥ 0 = passed), `streak` for the next second, and `fire`.
  */
 export function evaluateSignal(x, cfg = SIGNAL) {
   const off = x.off;
@@ -57,29 +92,54 @@ export function evaluateSignal(x, cfg = SIGNAL) {
   const count = finite(x.count) ? x.count : 0;
   const capped = count >= cfg.maxPerHour;
   const onGrid = finite(off) && off % cfg.gridSec === 0;
+  const inWindow = finite(off) && off >= cfg.window.fromSec && off <= cfg.window.toSec;
   const cond = (name, value, thr, pass) => ({ name, value, threshold: thr, margin: finite(value) && finite(thr) ? value - thr : null, ok: !!pass });
-  const notOn = a ? a.against.length + a.balanced.length + a.missing.length : null;
+  const tfs = cfg.trend.tfs;
+  const dir = trendOf(a, tfs);
+  // how many of the E/I structures point the way most of them do (all = a trend)
+  const eiDirs = a ? tfs.flatMap((tf) => [a.ei?.[tf]?.E, a.ei?.[tf]?.I]) : [];
+  const onTrend = a ? Math.max(eiDirs.filter((d) => d === 1).length, eiDirs.filter((d) => d === -1).length) : null;
+  const timing = dir && a ? (a.ei?.[cfg.trend.timingTf]?.I ?? 0) * dir : null;
+  const against = a ? familiesAgainst(a, dir, cfg.families.tfs) : null;
+  const recent = dir && a ? (a.recent?.[cfg.recent.tf]?.net ?? 0) * dir : null;
+  const stretch = dir && finite(x.moveSigma) ? x.moveSigma * dir : null;
+  const cautions = a ? cfg.cautions.tfs.flatMap((tf) => a.cautions?.[tf] ?? []) : null;
+  const market = [
+    cond('trend', onTrend, 2 * tfs.length, dir !== 0),
+    cond('timing', timing, 1, timing === 1),
+    cond('families', against ? 0 - against.length : null, 0, Boolean(dir) && against?.length === 0),
+    cond('recent', recent, cfg.recent.minNet, finite(recent) && recent >= cfg.recent.minNet),
+    cond('stretch', finite(stretch) ? 0 - stretch : null, 0 - cfg.stretch.maxSigma, finite(stretch) && stretch <= cfg.stretch.maxSigma),
+    cond('quality', finite(x.consistency) ? x.consistency : null, cfg.quality.minConsistency, finite(x.consistency) && x.consistency >= cfg.quality.minConsistency),
+    cond('cautions', cautions ? 0 - cautions.length : null, 0, Boolean(a) && cautions.length === 0),
+  ];
+  const ready = inWindow && market.every((c) => c.ok);
+  const side = dir === 1 ? 'Up' : dir === -1 ? 'Down' : a?.side ?? null;
+  const prev = x.streak ?? null;
+  const held = ready ? (prev && prev.side === side && prev.off === off - cfg.gridSec ? prev.sec + 1 : 1) : 0;
   const conditions = [
     cond('live', x.live === false ? 0 : 1, 1, x.live !== false),
     cond('fromSec', off, cfg.window.fromSec, finite(off) && off >= cfg.window.fromSec),
-    cond('toSec', finite(off) ? -off : null, -cfg.window.toSec, finite(off) && off <= cfg.window.toSec),
+    cond('toSec', finite(off) ? 0 - off : null, 0 - cfg.window.toSec, finite(off) && off <= cfg.window.toSec),
     cond('grid', finite(off) ? off % cfg.gridSec : null, 0, onGrid),
     // a look that came late (the page stood still) leaves too little time to trade: no signal
     cond('lead', finite(x.leadSec) ? x.leadSec : null, cfg.minLeadSec ?? null, !finite(x.leadSec) || !finite(cfg.minLeadSec) || x.leadSec >= cfg.minLeadSec),
-    cond('cap', 0 - count, -(cfg.maxPerHour - 1), !capped),
-    // every component on one side: the count of the others (against, Balanced, N/A) must be 0
-    cond('allAgree', finite(notOn) ? 0 - notOn : null, 0, Boolean(a?.side) && notOn === 0),
-    // and no caution on any meter
-    cond('cautions', a ? 0 - a.gatesOn.length : null, 0, Boolean(a) && a.gatesOn.length === 0),
+    cond('cap', 0 - count, 0 - (cfg.maxPerHour - 1), !capped),
+    ...market,
+    cond('hold', held, cfg.holdSec, held >= cfg.holdSec),
   ];
+  const passed = LAYERS.filter((n) => conditions.find((c) => c.name === n)?.ok).length;
   return {
     ruleVersion: cfg.ruleVersion, off,
-    side: a?.side ?? null,
+    side,
+    trend: dir,
     pct: a?.pct ?? null,
     strength: a?.strength ?? null,
-    progress: a && finite(a.pct) ? a.pct / 100 : null,
+    progress: passed / LAYERS.length,
+    familiesAgainst: against ?? [],
     agreement: a,
     count, capped, lastLook: finite(off) && off >= cfg.window.toSec,
+    streak: ready ? { side, sec: held, off } : null,
     conditions, fire: conditions.every((c) => c.ok),
   };
 }

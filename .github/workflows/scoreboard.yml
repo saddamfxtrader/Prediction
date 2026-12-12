@@ -1,9 +1,9 @@
 # The Master Meter scoreboard: REPORT ONLY, and only when started by hand.
 # It no longer runs on a schedule (the weekly run took 3-4 hours and is not wanted).
 # M5 signal (tools/measure-m5.mjs, tools/m5.js): the M5 signal replayed the way the page runs
-# it (rule 3: only when every component agrees): how often the NEXT candle closed its way
+# it (rule 4: trend following, every layer at once): how often the NEXT candle closed its way
 # (win rate with its 95% range, edge = win rate − 50%), signals per hour and hours without
-# one, Up and Down apart, against the simple trend rule, and how near the candles came.
+# one, Up and Down apart, against the simple trend rule, and how many layers the candles passed.
 #
 # Replays past Binance candles with the same code the page uses (tools/measure-sections.mjs)
 # and shows on the run's page (Actions → this workflow → the run → Summary) whether the
