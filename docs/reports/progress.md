@@ -10,8 +10,8 @@
 - ✅ ২. প্রতিটি সিগনালের বিশ্লেষণ
 - ✅ ৩. বাগ সংশোধন আর প্রমাণিত উন্নতি (বাগ ১টি সংশোধিত; কোনো কৌশল প্রমাণিত নয়, নিয়ম অপরিবর্তিত; রিপোর্ট, লেজার, বাতিল তালিকা লেখা হয়েছে)
 - ✅ ৪. টেস্ট (npm test: ৩১২টি পাস)
-- ⏳ ৫. commit ও push
-- ⬜ ৬. Pull Request
+- ✅ ৫. commit ও push
+- ✅ ৬. Pull Request: [#44](https://github.com/saddamfxtrader/Prediction/pull/44)
 
 ## এ পর্যন্ত পাওয়া ফল
 - zip (main-এর কপি) আর রিপোজিটরির main (38a4593, PR #42-এর merge) হুবহু এক।
@@ -24,5 +24,5 @@
 - নতুন সারাংশ: `summary.byForced`, `summary.forcedByTrend` (পরের চক্রে forced আর SMC অনুমান মাপার জন্য)।
 - কৌশল: ৬টি প্রার্থী (K1, K2, K3, S1, S2, S3), সাথে ভিত্তি K0 আর তুলনা K0t, ৩৪৪ দিনের replay। K3 আর S3 যাচাইয়ে একবার করে। কোনোটি সব সময়ভাগে ধারাবাহিকভাবে ভালো নয়: নিয়ম অপরিবর্তিত। S3 (forced সিগনাল SMC I trend-এর দিকে) "যাচাই বাকি"। বিস্তারিত: `docs/reports/m5-signal-cycle2.md`।
 
-## পরের ধাপ
-- commit, push, তারপর PR।
+## অবস্থা
+**সম্পূর্ণ।** PR [#44](https://github.com/saddamfxtrader/Prediction/pull/44) merge-এর অপেক্ষায়। পরের চক্র: অ্যাপ 41-এর নতুন Export।
