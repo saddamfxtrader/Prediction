@@ -29,7 +29,7 @@ export class FloatingWindow {
       this.videoPip = new VideoPip((on) => {
         this.pipButton.textContent = on ? 'Close mini' : 'Pop out';
       }, { source: pipSource });
-      this.pipButton.title = 'Floating mini window over other apps: the M5 chart, its E/I structure and the M15 section';
+      this.pipButton.title = 'Floating mini window over other apps: the M5 chart, its E/I structure, the M15 section and the time to the M15 close';
     }
     addEventListener('resize', () => this.apply());
     this.apply();

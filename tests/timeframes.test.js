@@ -5,6 +5,7 @@ import { CandleSession, replay } from '../src/session/candleSession.js';
 import { buildContext, tolerances } from '../src/session/context.js';
 import { streamPath } from '../src/data/socket.js';
 import { votesOf } from '../src/session/section.js';
+import { secondsToClose } from '../src/core/utils.js';
 
 const T = Date.UTC(2026, 0, 5, 8); // 08:00 UTC: an open time of both timeframes
 const ctx = { atr: 400, sigma1s: 0.00006, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
@@ -97,4 +98,12 @@ test('context and tolerances are measured on the timeframe\'s own candles', () =
   assert.deepEqual(Object.keys(c).sort(), ['atr', 'external', 'internal', 'levels', 'medianMinuteVol', 'prevHigh', 'prevLow', 'priorDayDelta', 'sigma1s']);
   assert.ok(tolerances(100_000, null, 'M15').touchTol > tolerances(100_000, null, 'M5').touchTol);
   assert.deepEqual(tolerances(100_000, 400, 'M5'), tolerances(100_000, 400));
+});
+
+test('time to the M15 close: whole seconds to the next quarter hour (UTC), on the given clock', () => {
+  const M15 = TIMEFRAMES.M15.ms, open = Date.UTC(2026, 0, 5, 10, 15);
+  assert.equal(secondsToClose(open, M15), 900);                  // the candle has just opened
+  assert.equal(secondsToClose(open + 137_500, M15), 763);        // 12:42.5 left: shown as 12:43
+  assert.equal(secondsToClose(open + M15 - 1, M15), 1);          // its last millisecond
+  assert.equal(secondsToClose(open + M15, M15), 900);            // the next candle
 });

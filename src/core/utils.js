@@ -17,4 +17,6 @@ export const parseKline = (k) => ({
 });
 /** Open time of the candle of length `ms` that contains `t` (UTC-aligned, like Binance). */
 export const candleStart = (t, ms) => Math.floor(t / ms) * ms;
+/** Whole seconds until that candle closes: 1 … ms / 1000. */
+export const secondsToClose = (t, ms) => Math.ceil((candleStart(t, ms) + ms - t) / 1000);
 

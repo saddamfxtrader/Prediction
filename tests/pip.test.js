@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 /*
  * The phone's floating window (video Picture-in-Picture): the M5 chart, the M5 E / I line and
- * the M15 section line, the layout and the drawing. The drawing runs on a fake 2D context that
+ * the M15 section line with the time to the M15 close, the layout and the drawing. The drawing runs on a fake 2D context that
  * records every call, so the tests can check that each text stays inside the area the rounded
  * corners cannot reach, that no two texts overlap, and that nothing prints undefined / NaN.
  */
@@ -67,7 +67,7 @@ const candles = (n) => Array.from({ length: n }, (_, i) => {
 });
 const running = { t: T, o: 100_010, h: 100_060, l: 99_990, c: 100_040 };
 const SMC = { external: { trend: 1, bos: 1, choch: 1 }, internal: { trend: -1, bos: 1, choch: -1 } };
-const model = (extra = {}) => ({ live: true, chart: chartOf(candles(60), running), smc: smcOf(SMC), section: { up: 31, down: 19, pct: 62 }, ...extra });
+const model = (extra = {}) => ({ live: true, chart: chartOf(candles(60), running), smc: smcOf(SMC), section: { up: 31, down: 19, pct: 62 }, m15Left: 462, ...extra });
 
 test('layout: the chart and two lines under it fill the picture inside the corner margin, at every shape', () => {
   for (const aspect of SHAPES) {
@@ -139,9 +139,9 @@ test('drawing: only the M5 chart, the E / I line and the M15 line, clear of the 
         assert.equal(strs[0], 'M5');
         const [hi, lo] = strs.slice(1, 3).map((x) => Number(x.replace(',', '')));
         assert.ok(hi > lo && hi >= 100_060 && lo <= 99_990, strs.slice(1, 3).join());
-        assert.deepEqual(strs.slice(3), ['E', 'CH▲', 'BOS▲', '·', 'I', 'CH▼', 'BOS▲', 'M15', '▲ 62%', '38% ▼']);
+        assert.deepEqual(strs.slice(3), ['E', 'CH▲', 'BOS▲', '·', 'I', 'CH▼', 'BOS▲', 'M15', '07:42', '▲ 62%', '38% ▼']);
       }
-      if (name === 'no votes') assert.deepEqual(strs.slice(-3), ['M15', '▲ --%', '--% ▼']);
+      if (name === 'no votes') assert.deepEqual(strs.slice(-4), ['M15', '07:42', '▲ --%', '--% ▼']);
     }
   }
 });
@@ -178,6 +178,25 @@ test('M15 line: green Up share and red Down share, the bar split the same way', 
   const none = recorder();
   drawPip(none, model({ section: { pct: null } }), { width: 1280, height: 720 });
   assert.equal(none.calls.filter(([n, , y]) => n === 'fillRect' && y > L.section.y).length, 1, 'an empty grey bar');
+});
+
+test('M15 line: the time to the M15 close, a little smaller, right after the label', () => {
+  const at = (m15Left) => {
+    const c = recorder();
+    drawPip(c, model({ m15Left }), { width: 1280, height: 720 });
+    return c.texts;
+  };
+  const texts = at(462);
+  const label = texts.find((t) => t.str === 'M15'), time = texts.find((t) => t.str === '07:42');
+  const up = texts.find((t) => t.str === '▲ 62%');
+  assert.ok(label.x1 < time.x0 && time.x1 < up.x0, 'between the label and the Up share');
+  assert.ok(Math.abs(time.size / label.size - 0.8) < 0.01, 'a little smaller'); // sizes are drawn to 0.1 px
+  assert.equal(time.color, COLORS.text);
+  assert.ok(at(900).some((t) => t.str === '15:00'));
+  assert.ok(at(5).some((t) => t.str === '00:05'));
+  for (const none of [undefined, null, -1, 1.5, NaN]) {
+    assert.ok(!at(none).some((t) => /\d\d:\d\d/.test(t.str)), `no time for ${none}`);
+  }
 });
 
 test('chart data: finished candles from the context, then the running one; empty without data', () => {
