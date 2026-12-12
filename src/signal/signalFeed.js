@@ -56,6 +56,13 @@ export const LIVE_GAP_MS = 5_000;
 export const LOOK_TIMER_MS = 20;
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
+/**
+ * Seconds of the decision candle, from its first live look up to time t, that were not seen
+ * live (stale, syncing, offline, or two live looks more than LIVE_GAP_MS apart), rounded.
+ * 0 when every moment was live; null before the first live look.
+ */
+export const notLiveSec = (c, t) => (finite(c?.firstLiveAt) && finite(t)
+  ? Math.max(0, Math.round((t - c.firstLiveAt - c.liveMs) / 1000)) : null);
 const randomTab = () => Math.random().toString(36).slice(2, 8);
 
 export class SignalFeed {
@@ -168,10 +175,10 @@ export class SignalFeed {
     if (m.live) {
       if (c.liveAt != null && t - c.liveAt <= LIVE_GAP_MS) c.liveMs += t - c.liveAt;
       c.liveAt = t;
+      c.firstLiveAt ??= t;
       c.seenLive = true;
     } else {
       c.liveAt = null;
-      if (!c.next.signal) c.next.gapBefore = c.next.gapBefore || c.seenLive;
     }
     // the rule's look at the next candle now: the progress shown while no signal is
     const now = this.#moment(m, t, sec);
@@ -199,8 +206,8 @@ export class SignalFeed {
     const target = targetOf(m.openTime);
     const c = {
       openTime: m.openTime, open: m.open, sigma: m.sigma ?? null, atr: m.atr ?? null,
-      lastGrid: -1, liveMs: 0, liveAt: null, seenLive: false, last: null, snap: null, high: -Infinity, low: Infinity, plan,
-      next: { id: target, moments: {}, signal: null, gapBefore: false, decided: false },
+      lastGrid: -1, liveMs: 0, liveAt: null, firstLiveAt: null, seenLive: false, last: null, snap: null, high: -Infinity, low: Infinity, plan,
+      next: { id: target, moments: {}, signal: null, decided: false },
     };
     const known = this.state.target === target && this.state.fired?.id === target ? this.state.fired : null;
     if (known) {
@@ -252,9 +259,12 @@ export class SignalFeed {
   async #fire(c, moment, m) {
     const next = c.next;
     next.signal = { pending: true };
+    // a gap is a second really missing from the candle's bars; a moment the data was not live
+    // (a late trade message, the new candle's sync, the page standing still) is counted apart
+    const missing = m.missingSeconds ?? 0;
     const rec = signalRecord(next.id, moment, {
-      live: !!m.live, ranIn: this.ranIn(), dataGap: next.gapBefore || (m.missingSeconds ?? 0) > 0,
-      missingSeconds: m.missingSeconds ?? 0, tab: this.tab,
+      live: !!m.live, ranIn: this.ranIn(), dataGap: missing > 0, missingSeconds: missing,
+      notLiveSec: notLiveSec(c, moment.t), tab: this.tab,
     });
     this.hour.add(next.id);
     const added = await this.store.addSignal(rec);

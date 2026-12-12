@@ -242,6 +242,8 @@ export function summarize({ signals = [], candles = [], uptime: segs = [], lastR
       categories,
       byDirection: groupBy(done, (s) => s.direction),
       byTier: groupBy(done, (s) => s.tier ?? null),
+      byForced: groupBy(done, (s) => (s.quota?.forced == null ? null : s.quota.forced ? 'forced' : 'notForced')),
+      forcedByTrend: Object.fromEntries(['I trend', 'E trend'].map((k) => [k, byAgreement(done.filter((s) => s.quota?.forced === true), (s) => SMC_READINGS[k](s.atSignal))])),
       bySession: groupBy(done, (s) => s.session),
       byHourUtc: groupBy(done, (s) => s.hourUtc),
       byWeekdayUtc: groupBy(done, (s) => s.weekdayUtc),

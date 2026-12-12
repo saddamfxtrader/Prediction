@@ -311,6 +311,19 @@ test('summary: full live hours and their signals, the lead before the next candl
   assert.equal(s.byStrategy['section vwap'].agree.signals, 4);
   assert.deepEqual(byAgreement([], () => 1).agree, { signals: 0, won: 0, winRatePct: null });
   assert.deepEqual([s.hours.fullHours, s.leadSec.max], [2, 120]);
+  // forced signals apart (the hourly minimum), and with them the SMC I / E trend for or against
+  const forced = signals.map((x, i) => (i === 1 || i === 2 ? { ...x, quota: { ...x.quota, forced: true } } : { ...x, quota: { ...x.quota, forced: false } }));
+  const f = summarize({ signals: forced, candles }).summary;
+  assert.deepEqual(f.byForced, { notForced: { signals: 4, won: 3, winRatePct: 75 }, forced: { signals: 2, won: 1, winRatePct: 50 } });
+  // the Down at 7 (won) had the I trend up against it; the Down at 11 (lost) had it down with it
+  assert.deepEqual(f.forcedByTrend['I trend'], {
+    agree: { signals: 1, won: 0, winRatePct: 0 }, oppose: { signals: 1, won: 1, winRatePct: 100 }, none: { signals: 0, won: 0, winRatePct: null },
+  });
+  assert.deepEqual(Object.keys(f.forcedByTrend), ['I trend', 'E trend']);
+  // records of app 40 and before without quota.forced are left out of byForced
+  const old40 = summarize({ signals: signals.map((x) => ({ ...x, quota: { ...x.quota, forced: null } })) }).summary;
+  assert.deepEqual(old40.byForced, {});
+  assert.equal(old40.forcedByTrend['I trend'].agree.signals, 0);
 });
 
 test('summary and Export: the uptime from the last Reset on (a part written in the moment of the Reset is cut at it)', () => {
@@ -352,7 +365,7 @@ test('instructions: the user\'s master instructions (version 4), their own rules
   assert.doesNotMatch(facts, /\[\.\.\]/);
   assert.match(facts, new RegExp(`ফাইলের গঠনের সংস্করণ: ${FILE_SCHEMA_VERSION}`));
   // the value list names the new values
-  for (const k of ['tech.sound.played', 'tech.sound.where', 'rule.conditions.lead.ok', 'summary.hours', 'summary.leadSec', 'summary.bySmc', 'summary.byStrategy']) assert.ok(valueList().includes(`| ${k} |`), k);
+  for (const k of ['tech.sound.played', 'tech.sound.where', 'rule.conditions.lead.ok', 'summary.hours', 'summary.leadSec', 'summary.bySmc', 'summary.byStrategy', 'tech.notLiveSec', 'summary.byForced', 'summary.forcedByTrend']) assert.ok(valueList().includes(`| ${k} |`), k);
 });
 
 // ---------- Export ----------

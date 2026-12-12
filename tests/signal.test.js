@@ -275,6 +275,35 @@ test('feed: during the running candle, one signal about the next one, inside its
   assert.deepEqual(chime.played, ['Down', 'Up']);
 });
 
+test('feed: a moment the data was not Live before the signal is counted in seconds (tech.notLiveSec), not called a data gap; a missing second is', async () => {
+  // all live: 0 seconds not live, no gap
+  const b0 = browser(), mk0 = market();
+  mk0.price = 100_100;
+  const all = feedOf(mk0, b0);
+  await run(mk0, [all.f], T0, T0 + 299_000);
+  const [s0] = await all.store.signals();
+  assert.deepEqual([s0.tech.dataGap, s0.tech.missingSeconds, s0.tech.notLiveSec], [false, 0, 0]);
+  // stale for a few seconds in the running candle (no trade message for a moment), then live again: the bars are whole
+  const b = browser(), mk = market();
+  mk.price = 100_100;
+  const { f, store } = feedOf(mk, b);
+  await run(mk, [f], T0, T0 + 100_000);
+  mk.live = false; mk.state = 'stale';
+  await run(mk, [f], T0 + 100_500, T0 + 103_500);
+  mk.live = true; mk.state = 'live';
+  await run(mk, [f], T0 + 104_000, T0 + 299_000);
+  const [s] = await store.signals();
+  assert.equal(s.second, fromSec);
+  assert.deepEqual([s.tech.dataGap, s.tech.missingSeconds, s.tech.notLiveSec, s.tech.live], [false, 0, 4, true]);
+  // seconds really missing from the candle's bars: a gap
+  const b2 = browser(), mk2 = market({ missingSeconds: 2 });
+  mk2.price = 100_100;
+  const g = feedOf(mk2, b2);
+  await run(mk2, [g.f], T0, T0 + 299_000);
+  const [s2] = await g.store.signals();
+  assert.deepEqual([s2.tech.dataGap, s2.tech.missingSeconds, s2.tech.notLiveSec], [true, 2, 0]);
+});
+
 test('feed: several tabs (and the floating window, part of its tab) record a signal once and sound it once', async () => {
   const b = browser(), mk = market();
   mk.price = 100_100;

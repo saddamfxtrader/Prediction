@@ -137,7 +137,7 @@ export function strategyValues(p, m) {
 /**
  * A new signal record (its result still null), keyed by its target: the candle whose close
  * it tells (openTime), opening after the running candle of the moment m it fired in.
- * info: { live, ranIn, dataGap, missingSeconds, tab }.
+ * info: { live, ranIn, dataGap, missingSeconds, notLiveSec, tab }.
  */
 export function signalRecord(openTime, m, info = {}) {
   const rule = m.rule;
@@ -173,7 +173,7 @@ export function signalRecord(openTime, m, info = {}) {
     atCloseNote: 'শুধু ব্যর্থ সিগনালে (Live ক্যান্ডেল বন্ধে) atClose-এ মান থাকে',
     ...techValues(info.live, {
       'tech.ranIn': info.ranIn ?? null, 'tech.dataGap': !!info.dataGap,
-      'tech.missingSeconds': info.missingSeconds ?? 0, 'tech.tab': info.tab ?? null,
+      'tech.missingSeconds': info.missingSeconds ?? 0, 'tech.notLiveSec': info.notLiveSec ?? null, 'tech.tab': info.tab ?? null,
       // written a moment later by the tab that plays it (src/signal/signalFeed.js)
       'tech.sound.played': null, 'tech.sound.muted': null, 'tech.sound.locked': null, 'tech.sound.where': null,
     }),
