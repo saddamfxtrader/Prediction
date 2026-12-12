@@ -1,17 +1,8 @@
 // App shell only. Market data is never cached. Network first, cache as offline fallback.
-const CACHE = 'btc-candle-v45';
+const CACHE = 'btc-candle-v46';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
-  './src/analyzers/highLow.js',
-  './src/analyzers/liquidity.js',
-  './src/analyzers/momentum.js',
-  './src/analyzers/orderFlow.js',
-  './src/analyzers/pressure.js',
-  './src/analyzers/priceBehavior.js',
   './src/analyzers/structure.js',
-  './src/analyzers/volume.js',
-  './src/analyzers/vwap.js',
-  './src/analyzers/wick.js',
   './src/config.js',
   './src/core/utils.js',
   './src/data/barBuilder.js',
@@ -19,14 +10,10 @@ const SHELL = [
   './src/data/rest.js',
   './src/data/socket.js',
   './src/data/timeframeEngine.js',
-  './src/data/tradeOrder.js',
   './src/main.js',
   './src/session/candleSession.js',
   './src/session/context.js',
-  './src/session/levels.js',
-  './src/session/section.js',
   './src/session/tradingSessions.js',
-  './src/store/bookStore.js',
   './src/store/db.js',
   './src/store/secondStore.js',
   './src/ui/floatingWindow.js',

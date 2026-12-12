@@ -1,8 +1,8 @@
 import { secondStart } from '../core/utils.js';
 
 /**
- * Turns trade events into gap-free 1-second bars, the single input format of the
- * analysis engine (identical to Binance "1s" klines used for backfill).
+ * Turns trade events into gap-free 1-second bars, the single input format of the running
+ * candle (identical to Binance "1s" klines used for backfill).
  */
 export class SecondBarBuilder {
   constructor(onBar) {
@@ -32,13 +32,10 @@ export class SecondBarBuilder {
     if (!this.bar) {
       this.#fillUntil(t);
       this.bar = { t, o: price, h: price, l: price, c: price, v: 0, bv: 0, n: 0 };
-      this.seq = 0; this.hSeq = 0; this.lSeq = 0;
     }
     const b = this.bar;
-    this.seq++;
-    // first time each extreme was reached: tells HighLowTracker which came first
-    if (price > b.h) { b.h = price; this.hSeq = this.seq; }
-    if (price < b.l) { b.l = price; this.lSeq = this.seq; }
+    if (price > b.h) b.h = price;
+    if (price < b.l) b.l = price;
     b.c = price;
     b.v += qty;
     if (!buyerIsMaker) b.bv += qty; // buyer was the taker => aggressive buy
@@ -59,7 +56,6 @@ export class SecondBarBuilder {
   #emit() {
     const b = this.bar;
     this.bar = null;
-    if (this.hSeq !== this.lSeq) b.hFirst = this.hSeq < this.lSeq;
     this.lastClose = b.c;
     this.nextT = b.t + 1000;
     this.onBar(b);
@@ -74,4 +70,25 @@ export class SecondBarBuilder {
       this.onBar(flat);
     }
   }
+}
+
+/** 1-second bars ({ t, o, h, l, c, v, bv, n }) -> bars of `step` ms from `from` on (local klines). */
+export function aggregateBars(seconds, step, from = -Infinity) {
+  const out = [];
+  let cur = null;
+  for (const s of seconds) {
+    const t = Math.floor(s.t / step) * step;
+    if (t < from) continue;
+    if (!cur || cur.t !== t) {
+      cur = { t, o: s.o, h: s.h, l: s.l, c: s.c, v: 0, bv: 0, n: 0 };
+      out.push(cur);
+    }
+    cur.h = Math.max(cur.h, s.h);
+    cur.l = Math.min(cur.l, s.l);
+    cur.c = s.c;
+    cur.v += s.v ?? 0;
+    cur.bv += s.bv ?? 0;
+    cur.n += s.n ?? 0;
+  }
+  return out;
 }

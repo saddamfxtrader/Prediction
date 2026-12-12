@@ -7,10 +7,10 @@ import { MarketDataManager } from '../src/data/marketData.js';
 
 /*
  * Coming back to the app (Home, another app, the floating window) must not download
- * every second of the running candles again: the kept 1-second bars are reused and only
+ * every second of the running candle again: the kept 1-second bars are reused and only
  * the seconds the page missed are fetched; the socket reconnects at once.
  */
-const T = Date.UTC(2026, 0, 5, 10, 43); // M15 opened at 10:30, M5 at 10:40
+const T = Date.UTC(2026, 0, 5, 10, 43); // M5 opened at 10:40
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Two trades in every second: a buy, then a sell. The exchange 1s kline is made of the same two. */
@@ -31,7 +31,7 @@ test('kept seconds: only whole seconds from the live stream, never the first or 
   for (const s of [s0, s0 + 1000, s0 + 2000]) for (const d of tradesOf(s)) store.trade(liveTrade(d));
   // s0: the stream started inside it (earlier trades missed); s0+2000: still open
   assert.deepEqual([...store.bars.keys()], [s0 + 1000]);
-  assert.deepEqual(store.bars.get(s0 + 1000), { ...kline(s0 + 1000), hFirst: false });
+  assert.deepEqual(store.bars.get(s0 + 1000), kline(s0 + 1000));
 
   // quiet seconds are kept only once a later trade proves them quiet
   for (const d of tradesOf(s0 + 5000)) store.trade(liveTrade(d));
@@ -44,7 +44,8 @@ test('kept seconds: only whole seconds from the live stream, never the first or 
   assert.deepEqual(store.gaps(s0, s0 + 11_000), [[s0, s0 + 1000], [s0 + 5000, s0 + 11_000]]);
 });
 
-test('kept seconds: missing ones downloaded once for both timeframes, quiet ones filled, kept 15 min', async () => {
+test('kept seconds: missing ones downloaded once, quiet ones filled, kept two M5 candles (10 min)', async () => {
+  assert.equal(SECOND_RETAIN_MS, 600_000);
   const calls = [];
   const fetch = async (from, to) => {
     calls.push([from, to]);
@@ -56,7 +57,7 @@ test('kept seconds: missing ones downloaded once for both timeframes, quiet ones
   const backend = new MemoryBackend();
   const store = new SecondStore(backend, fetch);
   const now = () => T + 3_600_000;
-  // H1 and M15 ask together: the 15 minutes they share are fetched once
+  // two callers ask together: the 15 minutes they share are fetched once
   await Promise.all([store.fill(T, T + 1_800_000, now), store.fill(T + 900_000, T + 1_800_000, now)]);
   const fetched = calls.reduce((n, [a, b]) => n + (b - a) / 1000, 0);
   assert.equal(fetched, 1800);
@@ -114,7 +115,7 @@ test('back in the foreground: a silent socket reconnects at once, a live one is 
 test('reconnect in the same candle: only the missed seconds are downloaded, the candle is whole', { timeout: 30_000 }, async () => {
   const calls = { seconds: [], context: 0, limits: [] };
   let feed;
-  const ms = { '1m': 60_000, '3m': 180_000, '5m': 300_000, '15m': 900_000, '1h': 3_600_000, '4h': 14_400_000, '8h': 28_800_000, '1d': 86_400_000 };
+  const ms = { '5m': 300_000 };
   const exchange = {
     serverTime: async () => feed.now(),
     klines: async (interval, { startTime, endTime, limit = 500 } = {}) => {
@@ -137,9 +138,8 @@ test('reconnect in the same candle: only the missed seconds are downloaded, the 
       for (let s = from; s < to; s += 1000) out.push(kline(s));
       return out;
     },
-    aggTrades: async () => [],
   };
-  feed = new MarketDataManager({ timeframes: ['M15', 'M5'], onChange() {}, exchange });
+  feed = new MarketDataManager({ onChange() {}, exchange });
   feed.offset = T - Date.now();
 
   // the live stream, 3 s behind (so the exchange 1s klines before it are already final)
@@ -157,16 +157,18 @@ test('reconnect in the same candle: only the missed seconds are downloaded, the 
   try {
     feed.socket.onOpen();
     await synced();
-    // first start: each second fetched once for both timeframes, from the M15 candle's open
+    // first start: each second fetched once, from the M5 candle's open
     const seen = new Set();
     for (const [a, b] of calls.seconds) for (let s = a; s < b; s += 1000) { assert.ok(!seen.has(s)); seen.add(s); }
-    assert.ok(seen.has(Math.floor(T / 900_000) * 900_000) && seen.has(T - 3000), 'the M15 candle from its open');
-    assert.deepEqual(feed.list().map((e) => e.tf.id), ['M15', 'M5']);
-    // the timeframe's own candles: 300 of them in one request, for the E / I structure; the minutes before the open
-    assert.deepEqual([...calls.limits].sort(), ['15m:300', '1m:61', '1m:61', '5m:300'], calls.limits.join());
+    assert.ok(seen.has(Math.floor(T / 300_000) * 300_000) && seen.has(T - 3000), 'the M5 candle from its open');
+    assert.ok(!seen.has(Math.floor(T / 300_000) * 300_000 - 1000), 'nothing before it');
+    assert.deepEqual(feed.list().map((e) => e.tf.id), ['M5']);
+    // the timeframe's own candles: 300 of them in one request, for the E / I structure and the chart
+    assert.deepEqual(calls.limits, ['5m:300'], calls.limits.join());
     for (const e of feed.list()) {
-      const { internal, external, atr } = e.session.context;
-      assert.ok(internal && external && atr > 0, e.tf.id);
+      const { internal, external } = e.ctx.context;
+      assert.ok(internal && external, e.tf.id);
+      assert.ok(e.session.smc.internal && e.session.smc.external, e.tf.id);
     }
 
     // Home button: the phone closes the socket; 5 s pass with no trades
@@ -187,13 +189,16 @@ test('reconnect in the same candle: only the missed seconds are downloaded, the 
     const again = calls.seconds.slice(before).reduce((n, [a, b]) => n + (b - a) / 1000, 0);
     assert.ok(again > 0 && again <= 10, `${again} seconds downloaded again`);
 
-    // the rebuilt candles hold every second since their open, live or downloaded
+    // the rebuilt candle holds every second since its open, live or downloaded
     await sleep(300);
     for (const e of feed.list()) {
       const s = e.session;
       const want = [];
       for (let t = s.openTime; t <= s.lastBarT; t += 1000) want.push(kline(t));
-      assert.deepEqual(s.closes, want.map((k) => k.c), e.tf.id);
+      assert.equal(s.bars, want.length, `${e.tf.id}: one bar for each second, none missing or twice`);
+      assert.equal(s.current, want.at(-1).c, e.tf.id);
+      assert.equal(s.high, Math.max(s.open, ...want.map((k) => k.h)), e.tf.id);
+      assert.equal(s.low, Math.min(s.open, ...want.map((k) => k.l)), e.tf.id);
       assert.ok(s.lastBarT >= T + 5000 - 6000, e.tf.id);
     }
   } finally {

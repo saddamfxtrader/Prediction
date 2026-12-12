@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { MarketDataManager } from '../src/data/marketData.js';
 import { CandleSession } from '../src/session/candleSession.js';
 import { RenderLoop } from '../src/ui/renderLoop.js';
-import { aggregateBars } from '../src/session/levels.js';
+import { aggregateBars } from '../src/data/barBuilder.js';
 import { fractalStructure, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../src/analyzers/structure.js';
+import { CHART_CANDLES } from '../src/config.js';
 
 const M = 60_000;
 const T = Date.UTC(2026, 0, 5, 8); // 08:00 UTC
-const ctx = { atr: 400, sigma1s: 0.00006, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
 
 /** An exchange that counts every request and answers with nothing. */
 function exchange(extra = {}) {
@@ -16,7 +16,7 @@ function exchange(extra = {}) {
   const rec = (name) => async (...args) => { calls.push(name); return extra[name]?.(...args) ?? []; };
   return {
     calls,
-    klines: rec('klines'), klineRange: rec('klineRange'), aggTrades: rec('aggTrades'),
+    klines: rec('klines'), klineRange: rec('klineRange'),
     serverTime: async () => { calls.push('serverTime'); return extra.serverTime?.() ?? Date.now(); },
   };
 }
@@ -40,60 +40,52 @@ function seconds(from, to, p = 100_000) {
 
 test('a new candle starts without the exchange: context prefetched, completed from kept seconds', async () => {
   const ex = exchange();
-  const feed = new MarketDataManager({ timeframes: ['M15'], onChange: () => {}, exchange: ex });
-  const m15 = feed.engines.M15;
-  const open0 = T + 15 * M, next = T + 30 * M;
-  // the M15 candle 08:15 runs
-  m15.session = new CandleSession(open0, 100_000, ctx, 'M15');
-  m15.synced = true;
-  m15.builder.reset(next, 100_000);
+  const feed = new MarketDataManager({ onChange: () => {}, exchange: ex });
+  const m5 = feed.engines.M5;
+  const open0 = T + 5 * M, next = T + 10 * M;
+  // the M5 candle 08:05 runs
+  m5.session = new CandleSession(open0, 100_000, null, 'M5');
+  m5.synced = true;
+  m5.builder.reset(next, 100_000);
   // the kept seconds of the whole old candle
   const kept = seconds(open0, next);
   for (const b of kept) feed.seconds.bars.set(b.t, b);
-  // the context bars, downloaded at 08:29:30 (their newest bars were still running)
+  // the 5m candles (with swings), downloaded at 08:09:30: the newest one was still running
   const at = next - 30_000;
-  const old = (step, n, end) => Array.from({ length: n }, (_, i) => ({ t: end - (n - i) * step, o: 100_000, h: 100_050, l: 99_950, c: 100_000, v: 30, bv: 15, n: 9 }));
-  // the longer list of 15m candles for the E / I structure (with swings), downloaded with them
-  const longer = [...old(15 * M, 299, open0).map((b, i) => ({ ...b, h: b.h + 40 * Math.sin(i / 2), l: b.l + 40 * Math.sin(i / 2), c: b.c + 40 * Math.sin(i / 2) })),
-    { t: open0, o: 100_000, h: 100_001, l: 99_999, c: 100_000, v: 1, bv: 1, n: 1 }];
-  m15.pre = {
-    openTime: next, at,
-    bars: {
-      candles: [...old(15 * M, 99, open0), { t: open0, o: 100_000, h: 100_001, l: 99_999, c: 100_000, v: 1, bv: 1, n: 1 }],
-      structure: longer,
-      minutes: [...old(M, 59, next - M), { t: next - M, o: 1, h: 1, l: 1, c: 1, v: 0, bv: 0, n: 0 }],
-    },
-  };
+  const candles = [...Array.from({ length: 299 }, (_, i) => {
+    const w = 40 * Math.sin(i / 2);
+    return { t: open0 - (299 - i) * 5 * M, o: 100_000, h: 100_050 + w, l: 99_950 + w, c: 100_000 + w, v: 30, bv: 15, n: 9 };
+  }), { t: open0, o: 100_000, h: 100_001, l: 99_999, c: 100_000, v: 1, bv: 1, n: 1 }];
+  m5.pre = { openTime: next, at, bars: { candles } };
   feed.now = () => next + 200;
   feed.socket.onMessage('aggTrade', { a: 1, p: '100123', q: '0.4', T: next + 100, E: next + 100, m: false, f: 1, l: 1 });
-  await waitFor(() => m15.synced && !m15.syncing);
+  await waitFor(() => m5.synced && !m5.syncing);
   assert.deepEqual(ex.calls, [], 'no request at the rollover');
-  const s = m15.session;
+  const s = m5.session;
   assert.equal(s.openTime, next);
   assert.equal(s.open, 100_123, 'the first trade of the candle is its open');
-  // the old candle's high / low come from the kept seconds, not from the partial download
-  const local = aggregateBars(kept, 15 * M)[0];
-  assert.equal(s.context.prevHigh, local.h);
-  assert.equal(s.context.prevLow, local.l);
-  assert.ok(m15.ctx.local);
-  // the E / I structure: the longer list of 15m candles, its running one rebuilt from the kept seconds
-  const finished = [...longer.slice(0, -1), local];
-  assert.deepEqual(s.context.internal, fractalStructure(finished, { strength: INTERNAL_PIVOT }));
-  assert.deepEqual(s.context.external, fractalStructure(finished, { strength: EXTERNAL_PIVOT }));
-  assert.ok(s.context.external.high, 'large swings found');
-  // the normal volume: the median minute of the last hour (the last minute is rebuilt from the kept seconds)
-  assert.equal(s.context.medianMinuteVol, 30);
+  assert.ok(m5.ctx.local);
+  // the E / I structure: the downloaded candles, the running one rebuilt from the kept seconds
+  const local = aggregateBars(kept, 5 * M)[0];
+  const finished = [...candles.slice(0, -1), local];
+  const { context } = m5.ctx;
+  assert.deepEqual(context.internal, fractalStructure(finished, { strength: INTERNAL_PIVOT }));
+  assert.deepEqual(context.external, fractalStructure(finished, { strength: EXTERNAL_PIVOT }));
+  assert.ok(context.external.high, 'large swings found');
+  assert.deepEqual(s.smc.internal, { bos: context.internal.bos, choch: context.internal.choch });
+  assert.deepEqual(s.smc.external, { bos: context.external.bos, choch: context.external.choch });
   // the chart's finished candles: the newest is the old candle, rebuilt from the kept seconds
-  assert.deepEqual(m15.ctx.recent.at(-1), { t: open0, o: local.o, h: local.h, l: local.l, c: local.c });
+  assert.equal(m5.ctx.recent.length, CHART_CANDLES);
+  assert.deepEqual(m5.ctx.recent.at(-1), { t: open0, o: local.o, h: local.h, l: local.l, c: local.c });
 });
 
 test('without kept seconds the rollover asks the exchange as before', async () => {
   const ex = exchange({ klines: () => [] });
-  const feed = new MarketDataManager({ timeframes: ['M15'], onChange: () => {}, exchange: ex });
-  const e = feed.engines.M15;
-  e.pre = { openTime: T, at: T - 30_000, bars: { candles: [], structure: [], minutes: [] } };
+  const feed = new MarketDataManager({ onChange: () => {}, exchange: ex });
+  const e = feed.engines.M5;
+  e.pre = { openTime: T, at: T - 30_000, bars: { candles: [] } };
   feed.now = () => T + 100;
-  e.session = new CandleSession(T - 15 * M, 100_000, ctx, 'M15');
+  e.session = new CandleSession(T - 5 * M, 100_000, null, 'M5');
   e.synced = true;
   e.builder.reset(T, 100_000);
   feed.socket.onMessage('aggTrade', { a: 1, p: '100000', q: '0.4', T: T + 50, E: T + 50, m: false, f: 1, l: 1 });
@@ -104,8 +96,8 @@ test('without kept seconds the rollover asks the exchange as before', async () =
 test('the clock is checked again when trades come from the future, at most every 30 s', async () => {
   let shift = 0; // the exchange clock runs `shift` ms ahead of ours
   const ex = exchange({ serverTime: () => Date.now() + shift });
-  const feed = new MarketDataManager({ timeframes: ['M15'], onChange: () => {}, exchange: ex });
-  feed.engines.M15.ingest = () => {};
+  const feed = new MarketDataManager({ onChange: () => {}, exchange: ex });
+  feed.engines.M5.ingest = () => {};
   let a = 1;
   const trade = (E) => feed.socket.onMessage('aggTrade', { a: a++, p: '100000', q: '1', T: E, E, m: false, f: 1, l: 1 });
   trade(Date.now() - 100); // a normal delay
@@ -118,17 +110,17 @@ test('the clock is checked again when trades come from the future, at most every
   assert.equal(feed.status.latency, 0, 'latency is never shown negative');
 });
 
-test('the same book (same lastUpdateId) is used once', () => {
-  const feed = new MarketDataManager({ timeframes: ['M15'], onChange: () => {}, exchange: exchange() });
+test('only trades are read: an order-book message changes nothing', () => {
+  const feed = new MarketDataManager({ onChange: () => {}, exchange: exchange() });
+  let traded = 0;
+  feed.engines.M5.ingest = () => { traded++; };
   const level = (p) => [String(p), '1'];
-  const book = (id) => ({ lastUpdateId: id, bids: Array.from({ length: 20 }, (_, i) => level(99_999 - i)), asks: Array.from({ length: 20 }, (_, i) => level(100_001 + i)) });
-  feed.now = () => T + 1000;
-  feed.socket.onMessage('depth20', book(7));
-  feed.now = () => T + 2000;
-  feed.socket.onMessage('depth20', book(7));
-  assert.equal(feed.books.recent.length, 1);
-  feed.socket.onMessage('depth20', book(8));
-  assert.equal(feed.books.recent.length, 2);
+  feed.socket.onMessage('depth20', { lastUpdateId: 7, bids: [level(99_999)], asks: [level(100_001)] });
+  assert.equal(traded, 0);
+  assert.equal(feed.price, null);
+  feed.socket.onMessage('aggTrade', { a: 1, p: '100000', q: '1', T: Date.now(), E: Date.now(), m: false, f: 1, l: 1 });
+  assert.equal(traded, 1);
+  assert.equal(feed.price, 100_000);
 });
 
 test('drawing follows live messages even when no timer runs (a throttled phone)', () => {

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 /*
- * The phone's floating window (video Picture-in-Picture): the M5 chart, the M5 E / I line and
- * the M15 section line with the time to the M15 close, the layout and the drawing. The drawing runs on a fake 2D context that
+ * The phone's floating window (video Picture-in-Picture): the M5 chart and the M5 E / I line,
+ * the layout and the drawing. The drawing runs on a fake 2D context that
  * records every call, so the tests can check that each text stays inside the area the rounded
  * corners cannot reach, that no two texts overlap, and that nothing prints undefined / NaN.
  */
@@ -67,22 +67,22 @@ const candles = (n) => Array.from({ length: n }, (_, i) => {
 });
 const running = { t: T, o: 100_010, h: 100_060, l: 99_990, c: 100_040 };
 const SMC = { external: { trend: 1, bos: 1, choch: 1 }, internal: { trend: -1, bos: 1, choch: -1 } };
-const model = (extra = {}) => ({ live: true, chart: chartOf(candles(60), running), smc: smcOf(SMC), section: { up: 31, down: 19, pct: 62 }, m15Left: 462, ...extra });
+const model = (extra = {}) => ({ live: true, chart: chartOf(candles(60), running), smc: smcOf(SMC), ...extra });
 
-test('layout: the chart and two lines under it fill the picture inside the corner margin, at every shape', () => {
+test('layout: the chart and one line under it fill the picture inside the corner margin, at every shape', () => {
   for (const aspect of SHAPES) {
     const { width, height } = pictureSize(aspect);
     for (const radius of [0, 60, 140]) {
       const L = pipLayout(width, height, radius);
-      for (const r of [L.chart, L.smc, L.section]) {
+      assert.deepEqual(Object.keys(L).sort(), ['chart', 'line', 'pad', 'smc']);
+      for (const r of [L.chart, L.smc]) {
         assert.equal(r.x, L.pad);
         assert.equal(r.w, width - 2 * L.pad);
         assert.ok(r.h > 0, `${aspect}`);
       }
       assert.equal(L.chart.y, L.pad);
       assert.ok(L.smc.y > L.chart.y + L.chart.h, 'a gap under the chart');
-      assert.equal(L.section.y, L.smc.y + L.smc.h);
-      assert.equal(L.section.y + L.section.h, height - L.pad);
+      assert.equal(L.smc.y + L.smc.h, height - L.pad);
       assert.ok(L.chart.h > height / 2, `the chart is most of the picture at ${aspect}`);
       // the content rectangle's corner lies inside the rounded corner, so nothing is cut
       assert.ok(Math.SQRT2 * Math.max(0, radius - L.pad) <= radius, `corner safe at ${aspect}, r ${radius}`);
@@ -128,20 +128,21 @@ function checkDrawing(m, aspect, radius, label) {
   return c;
 }
 
-test('drawing: only the M5 chart, the E / I line and the M15 line, clear of the corners, at every shape', () => {
+test('drawing: only the M5 chart and the E / I line, clear of the corners, at every shape', () => {
   for (const aspect of SHAPES) {
-    for (const [name, m] of [['data', model()], ['empty', {}], ['no votes', model({ section: { up: 0, down: 0, pct: null } })]]) {
+    for (const [name, m] of [['data', model()], ['empty', {}], ['no structure', model({ smc: smcOf(null) })]]) {
       const c = checkDrawing(m, aspect, 80, `${name} @ ${aspect.toFixed(2)}`);
       const strs = c.texts.map((t) => t.str);
+      assert.ok(!strs.some((x) => /M15|%/.test(x)), `${name}: nothing of M15 is drawn`);
       if (name === 'empty') assert.ok(strs.includes('no data yet'));
       if (name === 'data') {
         // the chart: its label, the highest and the lowest price of the candles that fit
         assert.equal(strs[0], 'M5');
         const [hi, lo] = strs.slice(1, 3).map((x) => Number(x.replace(',', '')));
         assert.ok(hi > lo && hi >= 100_060 && lo <= 99_990, strs.slice(1, 3).join());
-        assert.deepEqual(strs.slice(3), ['E', 'CH▲', 'BOS▲', '·', 'I', 'CH▼', 'BOS▲', 'M15', '07:42', '▲ 62%', '38% ▼']);
+        assert.deepEqual(strs.slice(3), ['E', 'CH▲', 'BOS▲', '·', 'I', 'CH▼', 'BOS▲']);
       }
-      if (name === 'no votes') assert.deepEqual(strs.slice(-4), ['M15', '07:42', '▲ --%', '--% ▼']);
+      if (name === 'no structure') assert.deepEqual(strs.slice(3), ['E', 'CH–', 'BOS–', '·', 'I', 'CH–', 'BOS–']);
     }
   }
 });
@@ -163,40 +164,6 @@ test('E / I rows: the latest CHoCH and BOS; a BOS against the CHoCH is older, so
   const none = recorder();
   drawPip(none, model({ smc: smcOf(null) }), { width: 1280, height: 720 });
   assert.ok(none.texts.filter((t) => t.str === 'CH–' || t.str === 'BOS–').every((t) => t.color === COLORS.na));
-});
-
-test('M15 line: green Up share and red Down share, the bar split the same way', () => {
-  const c = recorder();
-  const L = drawPip(c, model(), { width: 1280, height: 720 });
-  const up = c.texts.find((t) => t.str === '▲ 62%'), down = c.texts.find((t) => t.str === '38% ▼');
-  assert.equal(up.color, COLORS.bull);
-  assert.equal(down.color, COLORS.bear);
-  const bar = c.calls.filter(([n, , y]) => n === 'fillRect' && y > L.section.y && y < L.section.y + L.section.h);
-  assert.equal(bar.length, 2, 'the whole bar in red, its Up part in green over it');
-  assert.ok(Math.abs(bar[1][3] / bar[0][3] - 0.62) < 1e-9);
-  assert.ok(bar[0][1] > up.x1 && bar[0][1] + bar[0][3] < down.x0, 'between the two shares');
-  const none = recorder();
-  drawPip(none, model({ section: { pct: null } }), { width: 1280, height: 720 });
-  assert.equal(none.calls.filter(([n, , y]) => n === 'fillRect' && y > L.section.y).length, 1, 'an empty grey bar');
-});
-
-test('M15 line: the time to the M15 close, a little smaller, right after the label', () => {
-  const at = (m15Left) => {
-    const c = recorder();
-    drawPip(c, model({ m15Left }), { width: 1280, height: 720 });
-    return c.texts;
-  };
-  const texts = at(462);
-  const label = texts.find((t) => t.str === 'M15'), time = texts.find((t) => t.str === '07:42');
-  const up = texts.find((t) => t.str === '▲ 62%');
-  assert.ok(label.x1 < time.x0 && time.x1 < up.x0, 'between the label and the Up share');
-  assert.ok(Math.abs(time.size / label.size - 0.8) < 0.01, 'a little smaller'); // sizes are drawn to 0.1 px
-  assert.equal(time.color, COLORS.text);
-  assert.ok(at(900).some((t) => t.str === '15:00'));
-  assert.ok(at(5).some((t) => t.str === '00:05'));
-  for (const none of [undefined, null, -1, 1.5, NaN]) {
-    assert.ok(!at(none).some((t) => /\d\d:\d\d/.test(t.str)), `no time for ${none}`);
-  }
 });
 
 test('chart data: finished candles from the context, then the running one; empty without data', () => {
@@ -251,9 +218,9 @@ test('floating window: refreshes are throttled; an unchanged picture is not pain
     t += 250;
     pip.refresh(); // nothing on the picture changed: not painted again
     assert.equal(pip.canvas.ctx.calls.length, before);
-    m = model({ section: { pct: 63 } });
+    m = model({ smc: smcOf({ ...SMC, external: { bos: -1, choch: -1 } }) });
     t += 250;
-    pip.refresh(); // the section moved: painted
+    pip.refresh(); // the structure changed: painted
     assert.ok(pip.canvas.ctx.calls.length > before);
     assert.equal(pip.aspect, 16 / 9);
   } finally {
@@ -318,7 +285,7 @@ test('OPPO A6 (ColorOS): square window, 44 px corners at 2×: nothing is cut', a
     assert.ok(L.pad >= cornerPad(R), `pad ${L.pad} < ${cornerPad(R)}`);
     ctx.texts.length = 0; // only the last picture
     pip.refresh(true);
-    assert.ok(ctx.texts.length >= 13);
+    assert.ok(ctx.texts.length >= 10);
     for (const t of ctx.texts) {
       for (const [px, py] of [[t.x0, t.y0], [t.x1, t.y0], [t.x0, t.y1], [t.x1, t.y1]]) {
         assert.ok(insideRounded(px, py, width, height, R), `"${t.str}" is cut by the rounded corner`);

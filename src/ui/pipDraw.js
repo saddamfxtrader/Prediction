@@ -5,10 +5,9 @@
  *    lowest price of the candles shown (right), the candles (green up, red down, grey
  *    unchanged; the running one on the right moves with the price) and a faint line at the
  *    price now.
- *  - Under it two lines: the M5 E / I structure, "E CH▲ BOS▲ · I CH▼ BOS▲" (▲ green
+ *  - Under it one line: the M5 E / I structure, "E CH▲ BOS▲ · I CH▼ BOS▲" (▲ green
  *    bullish, ▼ red bearish, – grey none yet; a BOS from before the latest CHoCH, against it,
- *    is grey), and the M15 section, "M15 07:42 ▲ 62% ▕bar▏ 38% ▼" (07:42, a little smaller:
- *    minutes and seconds until the M15 candle closes).
+ *    is grey).
  *  - Phones round the window's corners: everything stays inside a margin the rounding cannot
  *    reach (cornerPad). Every text is measured and shrunk to its own box.
  *  - Data that is not live (offline, stale, syncing): the whole picture is dimmed.
@@ -29,16 +28,15 @@ export function cornerPad(radius) {
   return Math.ceil(Math.max(0, radius) * (1 - Math.SQRT1_2)) + 2;
 }
 
-/** The chart's box and the two lines under it, inside the corner margin; `line` = a line's height. */
+/** The chart's box and the line under it, inside the corner margin; `line` = the line's height. */
 export function pipLayout(width, height, radius = 0) {
   const pad = Math.max(cornerPad(radius), Math.round(Math.min(width, height) * 0.015));
   const line = Math.round(Math.min(height * 0.11, width * 0.075));
   const W = width - 2 * pad, bottom = height - pad, gap = Math.round(0.2 * line);
   return {
     pad, line,
-    chart: { x: pad, y: pad, w: W, h: bottom - 2 * line - gap - pad },
-    smc: { x: pad, y: bottom - 2 * line, w: W, h: line },
-    section: { x: pad, y: bottom - line, w: W, h: line },
+    chart: { x: pad, y: pad, w: W, h: bottom - line - gap - pad },
+    smc: { x: pad, y: bottom - line, w: W, h: line },
   };
 }
 
@@ -66,25 +64,16 @@ function text(c, str, x, y, size, color, { align = 'left', maxW = Infinity } = {
   return Math.min(w, maxW);
 }
 
-/**
- * A centred line of parts ({ text, color, size } or { bar, w }: the section's bar, `bar` = the
- * Up share 0–100 or null; `size` scales a text, default 1), shrunk together when wider than the box.
- */
+/** A centred line of parts ({ text, color }), shrunk together when wider than the box. */
 function row(c, parts, r) {
   const s0 = 0.72 * r.h, gap0 = 0.3 * s0;
-  const size = (p) => s0 * (p.size ?? 1);
-  const w0 = parts.map((p) => (p.bar !== undefined ? p.w : measure(c, p.text, size(p))));
+  const w0 = parts.map((p) => measure(c, p.text, s0));
   const total = w0.reduce((a, b) => a + b, 0) + gap0 * (parts.length - 1);
   const k = Math.min(1, r.w / total), y = r.y + r.h / 2;
   let x = r.x + (r.w - total * k) / 2;
   parts.forEach((p, i) => {
     const w = w0[i] * k;
-    if (p.bar !== undefined) {
-      const h = 0.32 * s0 * k;
-      c.fillStyle = p.bar == null ? COLORS.line : COLORS.bear;
-      c.fillRect(x, y - h / 2, w, h);
-      if (p.bar != null) { c.fillStyle = COLORS.bull; c.fillRect(x, y - h / 2, (w * p.bar) / 100, h); }
-    } else text(c, p.text, x, y, size(p) * k, p.color, { maxW: w + 1 });
+    text(c, p.text, x, y, s0 * k, p.color, { maxW: w + 1 });
     x += w + gap0 * k;
   });
 }
@@ -108,21 +97,6 @@ function smcParts(rows) {
       { text: `BOS${ba}`, color: COLORS[r.bosOld ? 'na' : bt] });
   });
   return parts;
-}
-
-/** Seconds as "07:42". */
-const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-
-/** "M15 07:42 ▲ 62% ▕bar▏ 38% ▼" as parts; "--%" without votes, no time without `left`. */
-function sectionParts(pct, line, left) {
-  const on = pct != null;
-  return [
-    { text: 'M15', color: COLORS.muted },
-    ...(Number.isInteger(left) && left >= 0 ? [{ text: clock(left), color: COLORS.text, size: 0.8 }] : []),
-    { text: `▲ ${on ? pct : '--'}%`, color: on ? COLORS.bull : COLORS.na },
-    { bar: on ? pct : null, w: 4 * line },
-    { text: `${on ? 100 - pct : '--'}% ▼`, color: on ? COLORS.bear : COLORS.na },
-  ];
 }
 
 /** The chart: the finished candles of the context and the running one ({ t, o, h, l, c }), newest last. */
@@ -185,8 +159,7 @@ function candleChart(c, ch, r, line) {
 }
 
 /**
- * Paints the whole floating window. model: { live, chart, smc (smcOf), section: { pct },
- * m15Left (whole seconds until the M15 candle closes) }.
+ * Paints the whole floating window. model: { live, chart (chartOf), smc (smcOf) }.
  * opts: width, height (picture px), radius (the window's corner radius in picture px).
  * Returns the layout used.
  */
@@ -199,7 +172,6 @@ export function drawPip(c, model, { width, height, radius = 0 } = {}) {
   c.globalAlpha = model.live ? 1 : FROZEN;
   candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.line);
   row(c, smcParts(model.smc ?? smcOf(null)), L.smc);
-  row(c, sectionParts(model.section?.pct ?? null, L.line, model.m15Left), L.section);
   c.globalAlpha = 1;
   return L;
 }
