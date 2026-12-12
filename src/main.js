@@ -1,3 +1,5 @@
+import { TIMEFRAMES } from './config.js';
+import { secondsToClose } from './core/utils.js';
 import { MarketDataManager } from './data/marketData.js';
 import { FloatingWindow } from './ui/floatingWindow.js';
 import { RenderLoop } from './ui/renderLoop.js';
@@ -32,14 +34,18 @@ const loop = new RenderLoop(() => {
 
 const market = new MarketDataManager({ onChange: () => loop.change(), onData: () => loop.data() });
 
-/** The floating window's picture: the M5 chart with its running candle, its E / I structure and the M15 section. */
+/**
+ * The floating window's picture: the M5 chart with its running candle, its E / I structure,
+ * the M15 section and the time until the M15 candle closes (on the exchange's clock).
+ */
 function pipModel() {
   const e = market.engines.M5, ses = e.session, live = isLive(e);
-  if (!ses) return { live: false, section };
+  const m15Left = secondsToClose(market.now(), TIMEFRAMES.M15.ms);
+  if (!ses) return { live: false, section, m15Left };
   const c = live ? e.price : ses.current;
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.extremes.high.value, c), l: Math.min(ses.extremes.low.value, c), c };
   const recent = e.ctx?.openTime === ses.openTime ? e.ctx.recent : [];
-  return { live, chart: chartOf(recent, running), smc: smcOf(ses.structure.smc), section };
+  return { live, chart: chartOf(recent, running), smc: smcOf(ses.structure.smc), section, m15Left };
 }
 
 floating = new FloatingWindow(win, { pipSource: pipModel });
