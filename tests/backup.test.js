@@ -19,6 +19,7 @@ const { INSTRUCTIONS_START, INSTRUCTIONS_VERSION } = await import('../src/record
 const { FILE_SCHEMA_VERSION } = await import('../src/core/version.js');
 const { SECTION_ORDER } = await import('../src/engine/sectionBias.js');
 const { evaluateSignal } = await import('../src/engine/m5Signal.js');
+const { summarize } = await import('../src/records/summary.js');
 
 const T0 = Date.UTC(2026, 11, 10, 14, 35);
 const H = 3_600_000;
@@ -243,7 +244,15 @@ test('Export round trip: Export → wipe → read the file back → the same rec
   v1.file.schemaVersion = 1;
   assert.equal(fromExport(v1).signals.length, 4);
   assert.deepEqual(fromExport(v1).events, []);
-  assert.equal(FILE_SCHEMA_VERSION, 4);
+  // a file of schema 4 (app 40: no tech.notLiveSec, no summary.byForced / forcedByTrend) reads the same
+  const v4 = structuredClone(d);
+  for (const s of v4.signals) delete s.tech.notLiveSec;
+  delete v4.summary.byForced;
+  delete v4.summary.forcedByTrend;
+  v4.file.schemaVersion = 4;
+  assert.equal(fromExport(v4).signals.length, 4);
+  assert.equal(summarize({ signals: fromExport(v4).signals }).summary.signals, summarize({ signals: fromExport(d).signals }).summary.signals);
+  assert.equal(FILE_SCHEMA_VERSION, 5);
   assert.equal(INSTRUCTIONS_VERSION, 4);
   // anything else is not a records file
   assert.throws(() => fromExport({ hello: 1 }), /not a records file/);
