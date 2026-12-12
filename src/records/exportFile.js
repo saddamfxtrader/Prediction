@@ -4,6 +4,7 @@ import { SCHEMA, FILE_FIELDS, shaped } from './schema.js';
 import { fillInstructions, INSTRUCTIONS_VERSION } from './instructions.js';
 import { summarize, mergeUptime, sinceReset } from './summary.js';
 import { localIso } from './recordOf.js';
+import { componentsOf } from '../engine/agreement.js';
 
 /**
  * The Export file (README "Export"): one UTF-8 Markdown file, in this order:
@@ -25,6 +26,15 @@ export function valueList(schema = SCHEMA) {
     '|---|---|---|',
     ...fields.map((x) => `| ${cell(x.key)} | ${cell(x.meaning)} | ${cell(x.unit)} |`),
   ].join('\n')).join('\n\n');
+}
+
+/** The components of rule 3 and its cautions, in the order of the records' agree.code / cautionCode. */
+function componentList() {
+  const { components, gates } = componentsOf({ futures: { on: true } });
+  return {
+    'file.components': components.map((c) => ({ id: c.id, group: c.group })),
+    'file.cautions': gates.map((g) => g.id),
+  };
 }
 
 const block = (title, value) => `## ${title}\n\n\`\`\`json\n${JSON.stringify(value, null, 1)}\n\`\`\`\n`;
@@ -56,6 +66,7 @@ export function exportText(data, now = Date.now(), { backup = false } = {}) {
     'file.ruleVersion': SIGNAL.ruleVersion, 'file.instructionsVersion': INSTRUCTIONS_VERSION,
     'file.exportedAt': new Date(now).toISOString(), 'file.lastReset': summary.lastReset,
     'file.backup': backup, 'file.events': data.events ?? [],
+    ...componentList(),
   });
   const signals = [...(data.signals ?? [])].sort((a, b) => a.id - b.id);
   const candles = [...(data.candles ?? [])].sort((a, b) => a.id - b.id);

@@ -1,17 +1,19 @@
 import { SIGNAL } from '../config.js';
 import { evaluateSignal, SignalState, HourCount, targetOf } from '../engine/m5Signal.js';
+import { componentsOf, agreementOf } from '../engine/agreement.js';
 import { signalRecord, finishSignal, candleRecord, fillCandle, candleLabel, M5_MS } from '../records/recordOf.js';
 import { MOMENTS } from '../records/schema.js';
 import { diag } from '../core/diag.js';
 
 /**
- * The M5 signal at run time (README "M5 সিগনাল"), rule 2: while one M5 candle runs (the
+ * The M5 signal at run time (README "M5 সিগনাল"), rule 3: while one M5 candle runs (the
  * decision candle) it tells how the NEXT one (the target) will close. Each look at the market
  * (every render, about twice a second, and a 1 s timer) it:
- *   - evaluates the rule (src/engine/m5Signal.js) for the target: every look for the progress
- *     the floating window shows, and once per SIGNAL.gridSec second inside the window, where
- *     the first firing for the target is kept (SignalState); the hour's quota (HourCount) sets
- *     the bar of the last look;
+ *   - reads every directional component of the app (src/engine/agreement.js) and evaluates
+ *     the rule (src/engine/m5Signal.js) for the target: every look for the progress the
+ *     floating window shows, and once per SIGNAL.gridSec second inside the window, where the
+ *     first firing for the target is kept (SignalState); the hour's signals (HourCount) stop
+ *     it at SIGNAL.maxPerHour;
  *   - writes the signal once for all tabs (RecordStore.addSignal: the first tab wins; the key
  *     is the target's open) and plays its sound once for all tabs (RecordStore.claim('sound:<id>'),
  *     only a tab whose sound is on asks), notes in the record whether it really played
@@ -23,17 +25,18 @@ import { diag } from '../core/diag.js';
  *     the result: from the live trades when they were continuous up to the close (aggregate
  *     trade ids without a gap), else from one 5m kline request ("filledLater");
  *   - writes a small record of every M5 candle it watched without a signal, with what the
- *     rule said about it during the candle before (not for a candle decided before the last
+ *     rule said about it during the candle before, and the look of the window where the fewest
+ *     components were off the side (`closest`) (not for a candle decided before the last
  *     Reset: its decision, and a signal it may have had, belong to the records Reset deleted);
  *   - keeps the uptime log (live / syncing / stale / offline, and "paused" for a gap of the
  *     page's own clock).
  * Nothing here draws: the dashboard and the floating window read `shown()` and `waiting()`.
  *
  * look(): the market now, or null before the M5 candle exists:
- *   { openTime, open, price, high, low, volume, buyVolume, sigma, atr, prevHigh, prevLow,
- *     candles (finished M5 candles, oldest first), m15Open, m15OpenTime, h1Open, levels,
- *     structure, m5, m15, m1 (meter models), snap (M5 snapshot), sr, level, live, state,
- *     missingSeconds }
+ *   { openTime, open, price, high, low, sigma, atr, m5, m15, m1 (meter models), snap (M5
+ *     snapshot), sr, level, live, state, missingSeconds,
+ *     view: what agreement.js reads: { frames: { M15, M5, M1: { snap, model, sr, level,
+ *     progress, live } }, futures: { on, M15, M5, M1 (FuturesFeed windows) } } }
  */
 
 /** A signal older than this does not sound any more (a tab that hears of it late, a reload). */
@@ -64,6 +67,11 @@ const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 export const notLiveSec = (c, t) => (finite(c?.firstLiveAt) && finite(t)
   ? Math.max(0, Math.round((t - c.firstLiveAt - c.liveMs) / 1000)) : null);
 const randomTab = () => Math.random().toString(36).slice(2, 8);
+/** Components not on the side (against, Balanced, N/A) plus cautions on, of a rule result; null without one. */
+export const offCount = (rule) => {
+  const a = rule?.agreement;
+  return a ? a.against.length + a.balanced.length + a.missing.length + a.gatesOn.length : null;
+};
 
 export class SignalFeed {
   /**
@@ -72,13 +80,15 @@ export class SignalFeed {
    * channel: a BroadcastChannel (or a stand-in); now(): the market clock (ms). rule: the
    * rule's numbers (SIGNAL of src/config.js; tests hand their own). setTimer(fn, ms): the
    * timer of the looks at the grid seconds (the page: setTimeout; null: only the ticks it is given).
+   * agree(view): the agreement of every component at a look (look().view; tests hand their own).
    */
   constructor({ look, store, chime = null, rest = null, now = () => Date.now(), ranIn = () => 'dashboard',
-    onChange = () => {}, channel = SignalFeed.channel(), tab = randomTab(), rule = SIGNAL, setTimer = null }) {
-    Object.assign(this, { look, store, chime, rest, now, ranIn, onChange, channel, tab, rule, setTimer });
+    onChange = () => {}, channel = SignalFeed.channel(), tab = randomTab(), rule = SIGNAL, setTimer = null,
+    agree = (view) => agreementOf(componentsOf(view ?? {})) }) {
+    Object.assign(this, { look, store, chime, rest, now, ranIn, onChange, channel, tab, rule, setTimer, agree });
     this.lookDue = null;    // the time the look timer is set for
     this.state = new SignalState(); // one signal per target candle
-    this.hour = new HourCount();    // the signals of each clock hour (the quota)
+    this.hour = new HourCount();    // the signals of each clock hour (the hour's maximum)
     this.cur = null;        // the running M5 candle: { openTime, open, plan (what the rule said about it), next (the decision for the next one), … }
     this.lastSignal = null; // the newest signal record (mine or another tab's)
     this.progress = null;   // the rule's latest look at the next candle (waiting())
@@ -100,20 +110,19 @@ export class SignalFeed {
 
   /**
    * Reads what the records already hold: the signal for the next candle (a reload), this
-   * hour's signals and decided candles (the quota), and results to fill.
+   * hour's signals (the hour's maximum), and results to fill.
    */
   async start() {
     try {
       const t = this.now();
       const open = Math.floor(t / M5_MS) * M5_MS;
-      const [signals, candles] = await Promise.all([this.store.signals(), this.store.candles()]);
+      const signals = await this.store.signals();
       const newest = signals[signals.length - 1] ?? null;
       if (newest && t - newest.id < SHOW_MS) this.lastSignal = newest;
       const mine = signals.find((s) => s.id === targetOf(open));
       if (mine) this.state.markFired(mine.id, mine);
-      // the quota: this hour's signals and the candles decided in it (a record exists for each)
-      for (const s of signals) if (s.id >= open - 2 * 3_600_000) { this.hour.add(s.id); this.hour.decided(s.id); }
-      for (const c of candles) if (c.id >= open - 2 * 3_600_000 && c.decided) this.hour.decided(c.id);
+      // the hour's maximum: this hour's signals
+      for (const s of signals) if (s.id >= open - 2 * 3_600_000) this.hour.add(s.id);
       this.onChange();
       await this.fillLater();
     } catch (e) { diag.log('warn', `signal start: ${e.message}`); }
@@ -188,11 +197,14 @@ export class SignalFeed {
     const g = Math.floor(sec / gridSec) * gridSec;
     if (g <= c.lastGrid || g < gridSec || g >= 300) return;
     c.lastGrid = g;
-    const moment = this.#moment(m, t, g);
+    // the look of this second was just made (the timer fires in its second): not read twice
+    const moment = g === sec ? now : this.#moment(m, t, g);
     for (const s of MOMENTS) if (g >= s && g < s + gridSec && !c.next.moments[s]) c.next.moments[s] = moment;
     if (m.live && g >= window.fromSec && g <= window.toSec) {
       c.next.decided = true;
-      this.hour.decided(c.next.id);
+      // the look where the fewest components were off the side (the first of equals)
+      const off = offCount(moment.rule);
+      if (off != null && (c.next.closest == null || off < offCount(c.next.closest.rule))) c.next.closest = moment;
     }
     const hit = this.state.step(c.next.id, moment.rule);
     if (hit && !c.next.signal) this.#fire(c, moment, m).catch((e) => diag.log('warn', `signal: ${e.message}`));
@@ -207,7 +219,7 @@ export class SignalFeed {
     const c = {
       openTime: m.openTime, open: m.open, sigma: m.sigma ?? null, atr: m.atr ?? null,
       lastGrid: -1, liveMs: 0, liveAt: null, firstLiveAt: null, seenLive: false, last: null, snap: null, high: -Infinity, low: Infinity, plan,
-      next: { id: target, moments: {}, signal: null, decided: false },
+      next: { id: target, moments: {}, closest: null, signal: null, decided: false },
     };
     const known = this.state.target === target && this.state.fired?.id === target ? this.state.fired : null;
     if (known) {
@@ -246,12 +258,10 @@ export class SignalFeed {
 
   #moment(m, t, off) {
     const target = targetOf(m.openTime);
+    let agreement = null;
+    try { agreement = this.agree(m.view); } catch (e) { diag.log('warn', `agreement: ${e.message}`); }
     const rule = evaluateSignal({
-      off, live: !!m.live, quota: this.hour.quota(target), leadSec: Math.round((target - t) / 1000),
-      price: m.price, open: m.open, high: m.high, low: m.low, volume: m.volume, buyVolume: m.buyVolume,
-      sigma: m.sigma, candles: m.candles, m15Open: m.m15Open, h1Open: m.h1Open,
-      atr: m.atr, prevHigh: m.prevHigh, prevLow: m.prevLow, levels: m.levels, structure: m.structure,
-      m5: m.m5, m15: m.m15, m1: m.m1,
+      off, live: !!m.live, count: this.hour.count(target), leadSec: Math.round((target - t) / 1000), agreement,
     }, this.rule);
     return { t, off, target, price: m.price, open: m.open, sigma: m.sigma, m5: m.m5, m15: m.m15, m1: m.m1, snap: m.snap, atr: m.atr, sr: m.sr, level: m.level, rule };
   }
@@ -316,7 +326,6 @@ export class SignalFeed {
       const rec = msg.rec;
       this.state.markFired(rec.id, rec);
       this.hour.add(rec.id);
-      this.hour.decided(rec.id);
       if (this.cur?.next.id === rec.id && (!this.cur.next.signal || this.cur.next.signal.pending)) this.cur.next.signal = rec;
       this.#follow(rec);
       if (!this.lastSignal || rec.id >= this.lastSignal.id) this.lastSignal = rec;
@@ -357,6 +366,7 @@ export class SignalFeed {
       atr: c.atr ?? seen[0]?.atr ?? null,
       snap: c.snap, regime: seen[seen.length - 1]?.m5?.regime ?? null,
       moments: c.plan?.moments ?? {},
+      closest: c.plan?.closest ?? null,
       decided: !!c.plan?.decided,
       coveragePct: Math.min(100, (c.liveMs / M5_MS) * 100),
       live: c.seenLive,
@@ -496,7 +506,7 @@ export class SignalFeed {
       startsInSec: t < s.id ? Math.ceil((s.id - t) / 1000) : null,
       ahead: t < s.id,
       running: t >= s.id && t < s.id + M5_MS,
-      tier: s.tier ?? null,
+      strength: s.strength ?? null,
       outcome: s.result?.outcome ?? null, won: s.result?.won ?? null,
     };
   }
@@ -504,10 +514,10 @@ export class SignalFeed {
   /**
    * While no signal is shown: how near the rule is to a signal for the next candle, for the
    * floating window and the dashboard. { waiting: true, target, candle ("14:40"), lean ('Up' /
-   * 'Down' / null), pct (0 … 99: the share of the way from a coin flip to the bar of the last
-   * look; 100 only once it fired), capped (the hour already had its maximum), skipped (the
-   * last look passed without a signal for it), inWindow, prob }. null without a look at the
-   * market (no data yet).
+   * 'Down' / null: the side with more weight), pct (0 … 99: the weighted share of the
+   * components on that side; 100 = every one, which fires), capped (the hour already had its
+   * maximum), skipped (the last look passed without a signal for it), inWindow, off (the
+   * components not on that side, cautions included) }. null without a look at the market.
    */
   waiting(t = this.now()) {
     const p = this.progress;
@@ -516,9 +526,9 @@ export class SignalFeed {
     const pct = r.progress == null ? null : Math.min(99, Math.floor(r.progress * 100));
     return {
       waiting: true, target: p.target, candle: candleLabel(p.target), lean: r.side, pct,
-      capped: !!r.quota?.capped, skipped: r.off > this.rule.window.toSec,
+      capped: !!r.capped, skipped: r.off > this.rule.window.toSec,
       inWindow: r.off >= this.rule.window.fromSec && r.off <= this.rule.window.toSec,
-      prob: r.prob,
+      off: offCount(r),
     };
   }
 }

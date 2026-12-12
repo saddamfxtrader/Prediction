@@ -32,28 +32,29 @@ export function sinceText(sec) {
 /**
  * The signal line's texts from SignalFeed.shown() or, without a signal, SignalFeed.waiting():
  * { dir, tone, meta }. A signal is about the NEXT M5 candle: dir "▲ UP" / "▼ DOWN"; meta
- * "for the 14:40 candle · opens in 25 s", then "14:40 candle · 40 s ago" while it runs and,
- * after the close, "✓ for" / "✗ against" / "= tie". Without a signal: dir "▲ 62%" (the rule
- * leans Up and is 62% of the way from a coin flip to a signal), "SKIP" (no signal for that
- * candle), "MAX" (the hour had its most signals) or "--%" (no data yet).
+ * "for the 14:40 candle · all agree · strength 74 · opens in 25 s", then "14:40 candle · 40 s
+ * ago" while it runs and, after the close, "✓ for" / "✗ against" / "= tie". Without a signal:
+ * dir "▲ 62%" (62% of the weight of the components points Up; 100% = every one, a signal),
+ * "SKIP" (no signal for that candle), "MAX" (the hour had its most signals) or "--%" (no data yet).
  */
 export function signalLine(shown) {
   const when = `decides ${SIGNAL.window.fromSec}–${SIGNAL.window.toSec} s into each M5 candle`;
   if (!shown) return { dir: '--%', tone: 'na', meta: `next-candle signal · ${when}` };
   if (shown.waiting) {
-    if (shown.capped) return { dir: 'MAX', tone: 'na', meta: `${SIGNAL.quota.maxPerHour} signals this hour (the most) · more from the next hour` };
+    if (shown.capped) return { dir: 'MAX', tone: 'na', meta: `${SIGNAL.maxPerHour} signals this hour (the most) · more from the next hour` };
     if (shown.skipped) return { dir: 'SKIP', tone: 'na', meta: `no signal for the ${shown.candle} candle` };
     if (!Number.isFinite(shown.pct)) return { dir: '--%', tone: 'na', meta: `next: ${shown.candle} candle · ${when}` };
     const arrow = shown.lean === 'Up' ? '▲ ' : shown.lean === 'Down' ? '▼ ' : '';
-    return { dir: `${arrow}${shown.pct}%`, tone: 'na', meta: `toward a signal for the ${shown.candle} candle · ${shown.inWindow ? 'deciding now' : when}` };
+    const off = Number.isFinite(shown.off) ? ` · ${shown.off} not agreeing` : '';
+    return { dir: `${arrow}${shown.pct}%`, tone: 'na', meta: `agreement for the ${shown.candle} candle${off} · ${shown.inWindow ? 'deciding now' : when}` };
   }
   const up = shown.direction === 'Up';
   const res = shown.outcome === 'for' ? ' · ✓ for' : shown.outcome === 'against' ? ' · ✗ against' : shown.outcome === 'tie' ? ` · = tie (${shown.won ? 'won' : 'lost'})` : '';
-  // strong: sure enough by itself; quota: a weaker one that keeps the hour at its minimum
-  const tier = shown.tier === 'strong' ? ' · strong' : shown.tier === 'quota' ? ' · weaker (hourly minimum)' : '';
+  // every component agreed; its strength: how clearly they lean, by the order of importance
+  const agreed = Number.isFinite(shown.strength) ? ` · all agree · strength ${shown.strength}` : '';
   const meta = shown.ahead && Number.isFinite(shown.startsInSec)
-    ? `for the ${shown.candle} candle${tier} · opens in ${sinceText(shown.startsInSec)}`
-    : `${shown.candle} candle${tier} · ${sinceText(shown.ageSec)} ago${res}`;
+    ? `for the ${shown.candle} candle${agreed} · opens in ${sinceText(shown.startsInSec)}`
+    : `${shown.candle} candle${agreed} · ${sinceText(shown.ageSec)} ago${res}`;
   return { dir: up ? '▲ UP' : '▼ DOWN', tone: up ? 'bull' : 'bear', meta };
 }
 
@@ -252,6 +253,8 @@ export class SignalPanel {
       stat('Uptime (Live)', `${fmt(s.uptimeHours, 2)} h`),
       // per hour only after an hour of Live uptime: earlier one signal reads as dozens an hour
       stat('Signals / hour', s.signalsPerHour == null || s.uptimeHours < MIN_RATE_HOURS ? `— (after ${MIN_RATE_HOURS} h)` : fmt(s.signalsPerHour, 2)),
+      // candles without a signal: how many components were still off the side at their closest look
+      stat('Not agreeing, closest · min / median', s.closest?.candles ? `${s.closest.min} / ${s.closest.median}` : '—'),
     );
     const cats = el('div', 'rec-cats');
     for (const [k, label] of Object.entries(CATEGORIES)) {

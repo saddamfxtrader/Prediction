@@ -10,10 +10,11 @@ import assert from 'node:assert/strict';
 const { SCHEMA, SIGNAL_FIELDS, CANDLE_FIELDS, UPTIME_FIELDS, SUMMARY_FIELDS, FILE_FIELDS, CATEGORIES, CONDITIONS, MOMENTS, leafKeys, shaped } = await import('../src/records/schema.js');
 const { signalRecord, finishSignal, candleRecord, fillCandle, outcomeOf, colorOf, categoryOf, resultSigma, candleLabel, localIso } = await import('../src/records/recordOf.js');
 const { RecordStore, MemoryRecords, openRecords, TRIM_AT, WARN_AT } = await import('../src/records/recordStore.js');
-const { summarize, mergeUptime, wilson, longestLosingStreak, mostFlipped, TIE_RULE, sinceReset, hoursOf, leadOf, byAgreement, STRATEGIES, SMC_READINGS } = await import('../src/records/summary.js');
+const { summarize, mergeUptime, wilson, longestLosingStreak, mostFlipped, TIE_RULE, sinceReset, hoursOf, leadOf, byAgreement, closestOf, STRATEGIES, SMC_READINGS } = await import('../src/records/summary.js');
 const { exportText, parseExport, exportName, valueList } = await import('../src/records/exportFile.js');
 const { INSTRUCTIONS, INSTRUCTIONS_START, INSTRUCTIONS_END, VALUE_LIST_LINE, FILE_FACTS, fillInstructions } = await import('../src/records/instructions.js');
 const { evaluateSignal } = await import('../src/engine/m5Signal.js');
+const { agreementOf, componentIds, CODE } = await import('../src/engine/agreement.js');
 const { SECTION_ORDER } = await import('../src/engine/sectionBias.js');
 const { APP_VERSION, FILE_SCHEMA_VERSION } = await import('../src/core/version.js');
 const { SIGNAL } = await import('../src/config.js');
@@ -28,10 +29,20 @@ const model = (bull = 90, extra = {}) => ({
   pointer: { net: 30 }, bull: { close: 0.7 }, closeN: 300, velocity: { delta: 4, windowSec: 15 },
   agree: { weight: 80, n: 8 }, sectionsTotal: 10, turning: false, conflict: false, volUp: false, early: false, regime: 'TREND', ...extra,
 });
+/**
+ * The agreement of a small list of components (the real list: agreement.test.js): two of each
+ * group of importance, every one `dir` unless set apart in `other` ({ index: dir }); two cautions, off.
+ */
+const agree = (dir = 1, other = {}) => agreementOf({
+  components: [1, 2, 3, 4, 5].flatMap((g) => [0, 1].map((i) => ({ id: `M5 c${g}.${i}`, tf: 'M5', group: g, dir, conv: 1 })))
+    .map((c, k) => (k in other ? { ...c, dir: other[k] } : c)),
+  gates: [{ id: 'M5 TURN?', on: false }, { id: 'M5 EARLY', on: false }],
+});
 /** One look at the market during the running candle (the moment a record is made of; its rule is about the next candle). */
 function moment(off = 240, price = 100_100, extra = {}) {
   const m5 = model();
-  const rule = evaluateSignal({ off, price, open: 100_000, sigma: 0.0005, live: true, m5, m15: m5, m1: m5, atr: 120, prevHigh: 100_050, prevLow: 99_950, m15Open: 100_000 });
+  // trend following: the components point the way the running candle moved
+  const rule = evaluateSignal({ off, live: true, count: 1, agreement: agree(price >= 100_000 ? 1 : -1) });
   return {
     t: T0 + off * 1000, off, price, open: 100_000, sigma: 0.0005, m5, m15: model(70), m1: model(30, { side: 'Bearish' }),
     snap: { structure: { internal: { trend: 1, bos: 1, choch: -1 }, external: { trend: 'down', bos: -1, choch: 0 } }, volatility: { regime: 'Normal' } },
@@ -65,10 +76,12 @@ test('schema: every key of every record is described once (meaning and unit), an
   assert.deepEqual(Object.keys(summarize({}).summary).map((k) => `summary.${k}`).sort(), keys(SUMMARY_FIELDS));
   // a value outside the schema cannot get into a record
   assert.throws(() => shaped(SIGNAL_FIELDS, { 'not.listed': 1 }), /not in the schema/);
-  assert.deepEqual(CONDITIONS, ['live', 'fromSec', 'toSec', 'grid', 'lead', 'sigma', 'cap', 'minProb']);
+  assert.deepEqual(CONDITIONS, ['live', 'fromSec', 'toSec', 'grid', 'lead', 'cap', 'allAgree', 'cautions']);
+  // rule 2's model, quota and tiers are gone from the records
+  for (const gone of ['tier', 'modelProb', 'modelUp', 'expectedEdge', 'threshold', 'quota.count', 'quota.forced', 'rule.bucket']) assert.ok(!keys(SIGNAL_FIELDS).includes(gone), gone);
   // the moments a candle record keeps: looks of the signal window, in the candle before it
   assert.ok(MOMENTS.every((x, i) => x >= SIGNAL.window.fromSec && x <= SIGNAL.window.toSec && x % SIGNAL.gridSec === 0 && (!i || x > MOMENTS[i - 1])));
-  assert.equal(MOMENTS.at(-1), SIGNAL.window.toSec, 'the last look, where the hour\'s quota decides');
+  assert.equal(MOMENTS.at(-1), SIGNAL.window.toSec, 'the last look of the window');
 });
 
 test('signal record: the next candle it is about, the moment in the candle before, every strategy and every rule condition, technical facts', () => {
@@ -83,16 +96,13 @@ test('signal record: the next candle it is about, the moment in the candle befor
   assert.equal(r.weekdayUtc, 'Thu');
   assert.equal(r.hourUtc, 14);
   assert.deepEqual([r.second, r.leadSec], [225, 75]);
-  assert.equal(r.direction, m.rule.side);
-  assert.equal(r.tier, m.rule.tier);
+  assert.deepEqual([r.direction, m.rule.side], ['Up', 'Up'], 'trend following: the running candle up, every component Up');
+  assert.deepEqual([r.strength, r.hour.count], [100, 1]);
   assert.equal(r.open, null, 'the next candle has not opened: its open comes with the result');
   assert.deepEqual([r.running.open, r.running.moveUsd], [100_000, 100]);
-  assert.ok(Math.abs(r.running.moveSigma - m.rule.features.pr) < 1e-4);
+  assert.ok(Math.abs(r.running.moveSigma - Math.log(100_100 / 100_000) / (0.0005 * Math.sqrt(5))) < 1e-4);
   assert.deepEqual([r.fairUp, r.fairSide], [0.5, 0.5]);
-  assert.ok(Math.abs(r.modelProb - m.rule.prob) < 1e-4 && Math.abs(r.modelUp - m.rule.p) < 1e-4);
-  assert.ok(Math.abs(r.expectedEdge - (m.rule.prob - 0.5)) < 1e-4);
-  assert.ok(Math.abs(r.threshold - m.rule.threshold) < 1e-4);
-  assert.deepEqual([r.quota.count, r.quota.slot, r.quota.need], [m.rule.quota.count, m.rule.quota.slot, m.rule.quota.need]);
+  for (const gone of ['tier', 'modelProb', 'expectedEdge', 'threshold', 'quota']) assert.equal(r[gone], undefined, gone);
   assert.equal(typeof r.volatility.sigma1mUsd, 'number');
   // the strategies at the signal
   for (const id of SECTION_ORDER) assert.equal(r.atSignal.sections[id], 90);
@@ -108,10 +118,12 @@ test('signal record: the next candle it is about, the moment in the candle befor
   assert.equal(r.atSignal.cautions.turn, false);
   // each condition: its value, threshold and margin
   for (const c of CONDITIONS) assert.equal(typeof r.rule.conditions[c].ok, 'boolean', c);
-  assert.equal(r.rule.conditions.minProb.threshold, Math.round(SIGNAL.strong * 1e4) / 1e4, 'before the last look: the strong bar');
-  assert.ok(Math.abs(r.rule.conditions.minProb.margin - (r.rule.conditions.minProb.value - SIGNAL.strong)) < 1e-3);
-  assert.equal(typeof r.atSignal.rule.pUp, 'number');
-  assert.equal(typeof r.atSignal.rule.features.pr, 'number');
+  assert.deepEqual([r.rule.conditions.allAgree.value, r.rule.conditions.allAgree.threshold, r.rule.conditions.allAgree.ok], [0, 0, true], 'no component off the side');
+  assert.deepEqual([r.rule.conditions.cautions.value, r.rule.conditions.cautions.ok], [0, true]);
+  assert.deepEqual([r.rule.conditions.cap.value, r.rule.conditions.cap.threshold], [-1, -(SIGNAL.maxPerHour - 1)]);
+  // every component's direction at the signal: the counts and one letter each
+  const a = r.atSignal.agree;
+  assert.deepEqual([a.side, a.pct, a.strength, a.total, a.up, a.down, a.balanced, a.na, a.cautions, a.code, a.cautionCode], ['Up', 100, 100, 10, 10, 0, 0, 0, 0, 'UUUUUUUUUU', '00']);
   // not failed yet: nothing at the close
   assert.equal(r.atClose.score, null);
   assert.equal(r.result.outcome, null);
@@ -160,7 +172,9 @@ test('candle record without a signal: OHLC, result, what the rule saw about it d
   assert.equal(c.moments[`s${a}`].runningMoveUsd, 100);
   assert.equal(c.moments[`s${b}`].runningMoveUsd, -50);
   if (MOMENTS.length > 2) assert.equal(c.moments[`s${MOMENTS[1]}`].runningMoveUsd, null); // not seen: null, never left out
-  for (const k of ['pUp', 'threshold', 'progress']) assert.equal(typeof c.moments[`s${a}`][k], 'number', k);
+  const at = c.moments[`s${a}`];
+  assert.deepEqual([at.agreeSide, at.agreePct, at.offSide, at.cautions, at.score, at.m1Side, at.m15Side], ['Up', 100, 0, 0, 40, 'Bearish', 'Bullish']);
+  assert.deepEqual([c.moments[`s${b}`].agreeSide, c.moments[`s${b}`].agreePct], ['Down', 100], 'the running candle down by then: every component Down');
   const pending = candleRecord({ openTime: T0, ohlc: null, sigma: 0.0005, moments: { [a]: moment(a) }, coveragePct: 30, live: true, source: null });
   assert.deepEqual([pending.ohlc.close, pending.result.direction, pending.result.source, pending.decided], [null, null, null, false]);
   const filled = fillCandle(pending, { o: 100_000, h: 100_100, l: 99_990, c: 100_000 });
@@ -217,7 +231,7 @@ test('summary: totals, for / against / tie, win rate with its range, uptime and 
   const mk = (i, dir, close, extra = {}) => {
     const r = signalRecord(T0 + i * 300_000, { ...moment(), t: T0 + i * 300_000 - 60_000 }, info);
     r.direction = dir;
-    r.tier = i < 3 ? 'strong' : 'quota';
+    r.strength = i < 3 ? 95 : 65;
     return finishSignal(r, { open: 100_000, close, source: i % 2 ? 'filledLater' : 'live', favorable: null, adverse: null, atClose: moment(299, close), ...extra });
   };
   const signals = [mk(0, 'Up', 100_300), mk(1, 'Up', 99_700), mk(2, 'Down', 100_000), mk(3, 'Down', 99_990), mk(4, 'Up', 99_000)];
@@ -238,9 +252,10 @@ test('summary: totals, for / against / tie, win rate with its range, uptime and 
   assert.equal(Object.values(s.categories).reduce((a, b) => a + b, 0), 5);
   assert.equal(s.byDirection.Up.signals, 3);
   assert.equal(s.byDirection.Down.winRatePct, 100); // the tie is a Down win
-  assert.deepEqual([s.byTier.strong.signals, s.byTier.strong.won, s.byTier.quota.signals, s.byTier.quota.won], [3, 2, 2, 1]);
-  // the simple rule at the same moments: the running candle was up ($100), so it says Down
-  assert.equal(s.simpleRulePct, 80); // four of the five closed Down (the tie counts as Down)
+  assert.deepEqual([s.byStrength['90–100'].signals, s.byStrength['90–100'].won, s.byStrength['60–69'].signals, s.byStrength['60–69'].won], [3, 2, 2, 1]);
+  for (const gone of ['byTier', 'byForced', 'forcedByTrend']) assert.equal(s[gone], undefined, gone);
+  // the simple rule of the same kind at the same moments (trend): the running candle was up ($100), so it says Up
+  assert.equal(s.simpleRulePct, 20); // one of the five closed Up (the tie counts as Down)
   assert.deepEqual(Object.keys(s.byCandlePart), ['240–299 s']);
   assert.equal(s.lastReset, new Date(T0 - H).toISOString());
   assert.deepEqual([s.nonSignalCandles, s.trimmedCandles, s.tieRule], [1, 2, TIE_RULE]);
@@ -274,7 +289,8 @@ test('summary: full live hours and their signals, the lead before the next candl
     Object.assign(r.atSignal.smc.external, smc.external ?? {});
     return finishSignal(r, { open: 100_000, close, source: 'live', favorable: null, adverse: null, atClose: null });
   };
-  // hour 15: every candle decided (3 signals + 9 candle records); hour 16: 2 signals, all decided; hour 17: one candle not decided
+  // hour 15: every candle decided (3 signals + 9 candle records); hour 16: 2 signals, all decided; hour 17: one candle not
+  // decided; hour 18: every candle decided, no signal (right under rule 3: there is no minimum)
   const signals = [
     rec(slot(hour, 2), 'Up', 100_100, { internal: { trend: 'up' } }),
     rec(slot(hour, 7), 'Down', 99_900, { internal: { trend: 'up' } }),
@@ -286,17 +302,17 @@ test('summary: full live hours and their signals, the lead before the next candl
   signals[3].leadSec = 120;
   const cand = (id, decided = true) => ({ ...candleRecord({ openTime: id, ohlc: null, moments: {}, decided, coveragePct: 100, live: true, source: null }) });
   const candles = [];
-  for (const [h, taken] of [[hour, [2, 7, 11]], [hour + H, [0, 5]], [hour + 2 * H, [3]]]) {
+  for (const [h, taken] of [[hour, [2, 7, 11]], [hour + H, [0, 5]], [hour + 2 * H, [3]], [hour + 3 * H, []]]) {
     for (let k = 0; k < 12; k++) if (!taken.includes(k)) candles.push(cand(slot(h, k), !(h === hour + 2 * H && k === 6)));
   }
   const hrs = hoursOf(signals, candles);
   assert.deepEqual(hrs, {
-    fullHours: 2, minPerHour: SIGNAL.quota.minPerHour, maxPerHour: SIGNAL.quota.maxPerHour, underMin: 1, overMax: 0, mean: 2.5,
-    perHour: { '2026-12-10T15:00Z': 3, '2026-12-10T16:00Z': 2 },
+    fullHours: 3, maxPerHour: SIGNAL.maxPerHour, withoutSignal: 1, overMax: 0, mean: 1.67,
+    perHour: { '2026-12-10T15:00Z': 3, '2026-12-10T16:00Z': 2, '2026-12-10T18:00Z': 0 },
   });
-  // rule 1's old records are left out of the hours
-  const old = { ...signals[0], id: slot(hour + 3 * H, 0), tech: { ...signals[0].tech, ruleVersion: 1 } };
-  assert.equal(hoursOf([...signals, old], candles).fullHours, 2);
+  // older rules' records are left out of the hours
+  const old = { ...signals[0], id: slot(hour + 4 * H, 0), tech: { ...signals[0].tech, ruleVersion: 2 } };
+  assert.equal(hoursOf([...signals, old], candles).fullHours, 3);
   assert.deepEqual(leadOf(signals), { n: 6, mean: 45, min: 30, max: 120 });
   assert.deepEqual(leadOf([]), { n: 0, mean: null, min: null, max: null });
   // SMC I trend: up agreed with the Up signal (won) and opposed the Down signal at 7 (won); down agreed with Down at 11 (lost)
@@ -310,20 +326,7 @@ test('summary: full live hours and their signals, the lead before the next candl
   // the M5 sections in these records lean Bullish (90): they agree with the Up signals
   assert.equal(s.byStrategy['section vwap'].agree.signals, 4);
   assert.deepEqual(byAgreement([], () => 1).agree, { signals: 0, won: 0, winRatePct: null });
-  assert.deepEqual([s.hours.fullHours, s.leadSec.max], [2, 120]);
-  // forced signals apart (the hourly minimum), and with them the SMC I / E trend for or against
-  const forced = signals.map((x, i) => (i === 1 || i === 2 ? { ...x, quota: { ...x.quota, forced: true } } : { ...x, quota: { ...x.quota, forced: false } }));
-  const f = summarize({ signals: forced, candles }).summary;
-  assert.deepEqual(f.byForced, { notForced: { signals: 4, won: 3, winRatePct: 75 }, forced: { signals: 2, won: 1, winRatePct: 50 } });
-  // the Down at 7 (won) had the I trend up against it; the Down at 11 (lost) had it down with it
-  assert.deepEqual(f.forcedByTrend['I trend'], {
-    agree: { signals: 1, won: 0, winRatePct: 0 }, oppose: { signals: 1, won: 1, winRatePct: 100 }, none: { signals: 0, won: 0, winRatePct: null },
-  });
-  assert.deepEqual(Object.keys(f.forcedByTrend), ['I trend', 'E trend']);
-  // records of app 40 and before without quota.forced are left out of byForced
-  const old40 = summarize({ signals: signals.map((x) => ({ ...x, quota: { ...x.quota, forced: null } })) }).summary;
-  assert.deepEqual(old40.byForced, {});
-  assert.equal(old40.forcedByTrend['I trend'].agree.signals, 0);
+  assert.deepEqual([s.hours.fullHours, s.hours.withoutSignal, s.leadSec.max], [3, 1, 120]);
 });
 
 test('summary and Export: the uptime from the last Reset on (a part written in the moment of the Reset is cut at it)', () => {
@@ -342,30 +345,54 @@ test('summary and Export: the uptime from the last Reset on (a part written in t
   assert.deepEqual(d.uptime.map((u) => [u.start, u.state]), [[new Date(R).toISOString(), 'live'], [new Date(R + 50_000).toISOString(), 'closed'], [new Date(R + 60_000).toISOString(), 'stale']]);
 });
 
-test('candle record: how near the rule was keeps 6 decimals, so a miss by a hair does not read as 0 (passed)', () => {
-  const m = moment(270, 100_100);
-  const hair = { ...m, rule: { ...m.rule, conditions: m.rule.conditions.map((c) => (c.name === 'minProb' ? { ...c, margin: -0.000005 } : c)) } };
-  const c = candleRecord({ openTime: T0, ohlc: null, moments: { 270: hair }, decided: true, coveragePct: 100, live: true, source: null });
-  assert.equal(c.moments.s270.nearest, -0.000005);
-  assert.ok(c.moments.s270.nearest < 0);
+test('candle record and summary: the closest look of a candle without a signal, and the components that blocked it most', () => {
+  // the look where the fewest components were off the side: every component's direction there
+  const near = { ...moment(204), rule: evaluateSignal({ off: 204, live: true, count: 0, agreement: agree(1, { 0: -1, 9: 0 }) }) };
+  const c = candleRecord({ openTime: T0, ohlc: null, moments: {}, closest: near, decided: true, coveragePct: 100, live: true, source: null });
+  assert.deepEqual([c.closest.second, c.closest.side, c.closest.up, c.closest.down, c.closest.balanced, c.closest.na, c.closest.total], [204, 'Up', 8, 1, 1, 0, 10]);
+  assert.equal(c.closest.pct, Math.floor((1 - 5 / 30 - 1 / 30) * 100), 'one of the heaviest against, one of the lightest Balanced');
+  assert.deepEqual([c.closest.code, c.closest.cautionCode], ['DUUUUUUUUB', '00']);
+  assert.equal(candleRecord({ openTime: T0, ohlc: null, moments: {}, decided: false, coveragePct: 0, live: true, source: null }).closest.second, null);
+  // over the candles: how near they came, and which components were off the side most often (the real list's order)
+  const ids = componentIds();
+  const cand = (marks) => {
+    const off = Object.keys(marks).length;
+    const code = ids.map((_, i) => marks[i] ?? CODE.up).join('');
+    return { id: T0, tech: { ruleVersion: SIGNAL.ruleVersion }, closest: { side: 'Up', total: ids.length, up: ids.length - off, down: 0, cautions: 1, code } };
+  };
+  const { closest, blockers } = closestOf([cand({ 0: CODE.down, 5: CODE.balanced }), cand({ 0: CODE.na }), { ...cand({}), tech: { ruleVersion: 2 } }]);
+  assert.deepEqual(closest, { candles: 2, min: 1, median: 2, max: 2, cautionsMedian: 1 });
+  assert.deepEqual(blockers, [
+    { component: ids[0], against: 1, balanced: 0, na: 1, times: 2, sharePct: 100 },
+    { component: ids[5], against: 0, balanced: 1, na: 0, times: 1, sharePct: 50 },
+  ]);
 });
 
-test('instructions: the user\'s master instructions (version 4), their own rules word for word, the file facts filled', () => {
+test('instructions: the user\'s master instructions (version 5), their own rules word for word, the file facts filled', () => {
   const text = exportText(sampleData(), T0 + 3_600_000);
   for (const must of [
-    '# AI-এর জন্য মাস্টার নির্দেশনা (সংস্করণ ৪)',
+    '# AI-এর জন্য মাস্টার নির্দেশনা (সংস্করণ ৫)',
     '> **সবার আগে পড়ুন (ব্যবহারকারীর কঠোর নির্দেশ)**',
     '## ২. ব্যবহারকারীর স্থায়ী নিয়ম (অলঙ্ঘনীয়: AI এই অংশ বদলাতে, মুছতে বা নরম করতে পারবে না)',
     '- PiP-এর বর্তমান Size, গোলাকার Corners আর Layout কোনোভাবেই বদলাবে না।',
-    '- ৩–৫টি আদর্শ। ৭টি পর্যন্ত চলবে, এর বেশি নয়।',
+    '- কোনো ন্যূনতম নেই। কোনো ঘণ্টায় একটিও সিগনাল না এলে সেটাই ঠিক (ব্যবহারকারীর সিদ্ধান্ত, নির্দেশনা সংস্করণ ৫)।',
+    '- সর্বোচ্চ: ৭টি পর্যন্ত চলবে, এর বেশি নয়।',
+    '**২.৯ সিগনালের শর্ত: সব উপাদান একমত (ব্যবহারকারীর সিদ্ধান্ত)**',
+    '- একটি উপাদানও বিপক্ষে, Balanced বা N/A থাকলে সাউন্ড বাজবে না। গুরুত্ব কম বলে কোনো বিপক্ষ উপাদান উপেক্ষা করা যাবে না।',
+    '- সিগনাল খুব কম এলেও এই শর্ত শিথিল করবেন না।',
     '- ব্যবহারকারীর ট্রেড নেওয়ার সময় রাখতে হবে: এখনকার মতো কমপক্ষে ৩০ সেকেন্ড আগে।',
     '## ১২. মানের তালিকা',
   ]) assert.ok(text.includes(must), must);
+  // 2.7 stays, with the one exception of the user's own decision
+  assert.match(text, /প্রমাণ ছাড়া কোনো কৌশল বদলাবেন না।/);
+  assert.match(text, /পরের চক্রগুলোতে ২\.৭ আগের মতোই চলবে।/);
+  // the hourly minimum is gone everywhere
+  for (const gone of ['কমপক্ষে ৩টি সিগনাল', '৩টির কম', 'minPerHour', 'quota', 'forced', 'tier']) assert.ok(!INSTRUCTIONS.includes(gone), gone);
   const facts = text.slice(text.indexOf('### এই ফাইলের তথ্য'), text.indexOf('## ২.'));
   assert.doesNotMatch(facts, /\[\.\.\]/);
   assert.match(facts, new RegExp(`ফাইলের গঠনের সংস্করণ: ${FILE_SCHEMA_VERSION}`));
   // the value list names the new values
-  for (const k of ['tech.sound.played', 'tech.sound.where', 'rule.conditions.lead.ok', 'summary.hours', 'summary.leadSec', 'summary.bySmc', 'summary.byStrategy', 'tech.notLiveSec', 'summary.byForced', 'summary.forcedByTrend']) assert.ok(valueList().includes(`| ${k} |`), k);
+  for (const k of ['tech.sound.played', 'tech.sound.where', 'rule.conditions.lead.ok', 'summary.hours', 'summary.leadSec', 'summary.bySmc', 'summary.byStrategy', 'tech.notLiveSec', 'strength', 'hour.count', 'atSignal.agree.code', 'closest.code', 'closest.second', 'summary.byStrength', 'summary.closest', 'summary.blockers', 'file.components']) assert.ok(valueList().includes(`| ${k} |`), k);
 });
 
 // ---------- Export ----------

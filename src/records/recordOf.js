@@ -1,5 +1,4 @@
 import { SECTION_ORDER } from '../engine/sectionBias.js';
-import { FEATURES } from '../engine/m5Signal.js';
 import { sessionState } from '../session/tradingSessions.js';
 import { APP_VERSION, APP_COMMIT, FILE_SCHEMA_VERSION } from '../core/version.js';
 import { SIGNAL } from '../config.js';
@@ -11,7 +10,8 @@ import { SIGNAL_FIELDS, CANDLE_FIELDS, CONDITIONS, CATEGORIES, MOMENTS, shaped, 
  * running (decision) M5 candle:
  *   { t, off (its seconds), price, open (its open), sigma, m5, m15, m1 (meter models), snap
  *     (M5 snapshot), atr, sr: { support, resistance } ({ price, score } each), level (cyan
- *     triangle −100…+100), rule (evaluateSignal result: about the NEXT candle) }
+ *     triangle −100…+100), rule (evaluateSignal result: about the NEXT candle; its
+ *     `agreement`: agreementOf() of src/engine/agreement.js) }
  */
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -84,6 +84,27 @@ const techValues = (live, extra = {}) => ({
   'tech.schemaVersion': FILE_SCHEMA_VERSION, 'tech.live': !!live, ...extra,
 });
 
+/**
+ * The agreement of every component at one moment under `p`: the side, the weighted share on it,
+ * the strength, the counts and one letter per component (`code`, in the order of the Export's
+ * file.components: U Up, D Down, B Balanced, N N/A, x not counted) and of each caution.
+ */
+export function agreeValues(p, a) {
+  return {
+    [`${p}.side`]: a?.side ?? null,
+    [`${p}.pct`]: a?.pct ?? null,
+    [`${p}.strength`]: a?.strength ?? null,
+    [`${p}.total`]: a?.counts?.total ?? null,
+    [`${p}.up`]: a?.counts?.up ?? null,
+    [`${p}.down`]: a?.counts?.down ?? null,
+    [`${p}.balanced`]: a?.counts?.balanced ?? null,
+    [`${p}.na`]: a?.counts?.na ?? null,
+    [`${p}.cautions`]: a?.counts?.gates ?? null,
+    [`${p}.code`]: a?.code ?? null,
+    [`${p}.cautionCode`]: a?.gateCode ?? null,
+  };
+}
+
 const trendOf = (t) => (t === 'up' || t === 'Uptrend' || t === 1 ? 'up' : t === 'down' || t === 'Downtrend' || t === -1 ? 'down' : null);
 const dirOf = (x) => (x == null ? null : finite(x) ? Math.sign(x) : x === 'up' || x === 'bull' ? 1 : x === 'down' || x === 'bear' ? -1 : null);
 
@@ -126,12 +147,7 @@ export function strategyValues(p, m) {
     v[`${p}.${k}.fast`] = r(x?.pointer?.net);
     v[`${p}.${k}.up`] = r(x?.bull?.close, 4);
   }
-  const rule = m?.rule;
-  for (const k of FEATURES) v[`${p}.rule.features.${k}`] = r(rule?.features?.[k], 4);
-  v[`${p}.rule.pUp`] = r(rule?.p, 4);
-  v[`${p}.rule.threshold`] = r(rule?.threshold, 4);
-  v[`${p}.rule.progress`] = r(rule?.progress, 4);
-  return v;
+  return { ...v, ...agreeValues(`${p}.agree`, m?.rule?.agreement) };
 }
 
 /**
@@ -141,7 +157,6 @@ export function strategyValues(p, m) {
  */
 export function signalRecord(openTime, m, info = {}) {
   const rule = m.rule;
-  const q = rule.quota ?? {};
   const v = {
     ...timeValues(openTime, m.sigma, m.price, m.atr, m.snap, m.m5?.regime),
     signalAtUtc: new Date(m.t).toISOString(),
@@ -151,25 +166,16 @@ export function signalRecord(openTime, m, info = {}) {
     second: m.off,
     leadSec: Math.round((openTime - m.t) / 1000),
     direction: rule.side,
-    tier: rule.tier,
+    strength: rule.strength ?? null,
     price: m.price,
     open: null, // the target opens later: written with the result
     'running.open': m.open,
     'running.moveUsd': r(finite(m.price) && finite(m.open) ? m.price - m.open : null),
-    'running.moveSigma': r(rule.features?.pr, 4),
+    'running.moveSigma': r(finite(m.sigma) && m.sigma > 0 && m.price > 0 && m.open > 0 ? Math.log(m.price / m.open) / (m.sigma * Math.sqrt(5)) : null, 4),
     fairUp: 0.5,
-    fairSide: r(rule.fairSide, 4),
-    modelUp: r(rule.p, 4),
-    modelProb: r(rule.prob, 4),
-    expectedEdge: r(rule.edge, 4),
-    threshold: r(rule.threshold, 4),
-    'quota.count': q.count ?? null,
-    'quota.slot': q.slot ?? null,
-    'quota.first': q.first ?? null,
-    'quota.need': q.need ?? null,
-    'quota.forced': q.forced ?? null,
+    fairSide: 0.5,
+    'hour.count': rule.count ?? null,
     ...strategyValues('atSignal', m),
-    'rule.bucket': rule.bucket,
     atCloseNote: 'শুধু ব্যর্থ সিগনালে (Live ক্যান্ডেল বন্ধে) atClose-এ মান থাকে',
     ...techValues(info.live, {
       'tech.ranIn': info.ranIn ?? null, 'tech.dataGap': !!info.dataGap,
@@ -221,8 +227,9 @@ export function finishSignal(rec, res) {
 /**
  * The small record of a candle without a signal. c: { openTime, ohlc: { open, high, low,
  * close }, sigma, atr, snap, regime, moments: { 210: moment, … } (looks of the candle before,
- * the decision candle, at its seconds MOMENTS), decided (the rule decided about this candle
- * live and gave no signal), coveragePct, live, source }.
+ * the decision candle, at its seconds MOMENTS), closest (the look of that candle's window,
+ * Live, where the fewest components were off the side), decided (the rule decided about this
+ * candle live and gave no signal), coveragePct, live, source }.
  */
 export function candleRecord(c) {
   const v = {
@@ -238,16 +245,19 @@ export function candleRecord(c) {
   };
   for (const s of MOMENTS) {
     const m = c.moments?.[s];
+    const a = m?.rule?.agreement ?? null;
     v[`moments.s${s}.runningMoveUsd`] = r(m ? m.price - m.open : null);
-    v[`moments.s${s}.pUp`] = r(m?.rule?.p, 4);
-    v[`moments.s${s}.threshold`] = r(m?.rule?.threshold, 4);
-    v[`moments.s${s}.progress`] = r(m?.rule?.progress, 4);
+    v[`moments.s${s}.agreeSide`] = a?.side ?? null;
+    v[`moments.s${s}.agreePct`] = a?.pct ?? null;
+    v[`moments.s${s}.offSide`] = a ? a.against.length + a.balanced.length + a.missing.length : null;
+    v[`moments.s${s}.cautions`] = a ? a.gatesOn.length : null;
     v[`moments.s${s}.score`] = r(m?.m5?.ready ? m.m5.net : null);
     v[`moments.s${s}.m1Side`] = m?.m1?.side ?? null;
     v[`moments.s${s}.m15Side`] = m?.m15?.side ?? null;
-    // 6 decimals: a miss by less than 0.00005 must not read as 0 (= passed)
-    v[`moments.s${s}.nearest`] = r(m?.rule?.conditions?.find((x) => x.name === 'minProb')?.margin, 6);
   }
+  const near = c.closest ?? null;
+  v['closest.second'] = near?.off ?? null;
+  Object.assign(v, agreeValues('closest', near?.rule?.agreement ?? null));
   return shaped(CANDLE_FIELDS, v);
 }
 

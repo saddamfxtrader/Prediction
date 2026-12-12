@@ -19,6 +19,7 @@ const { INSTRUCTIONS_START, INSTRUCTIONS_VERSION } = await import('../src/record
 const { FILE_SCHEMA_VERSION } = await import('../src/core/version.js');
 const { SECTION_ORDER } = await import('../src/engine/sectionBias.js');
 const { evaluateSignal } = await import('../src/engine/m5Signal.js');
+const { agreementOf } = await import('../src/engine/agreement.js');
 const { summarize } = await import('../src/records/summary.js');
 
 const T0 = Date.UTC(2026, 11, 10, 14, 35);
@@ -33,7 +34,9 @@ const model = (bull = 90) => ({
 });
 function moment(open, off = 60, price = 100_100) {
   const m5 = model();
-  const rule = evaluateSignal({ off, price, open: 100_000, sigma: 0.0005, live: true, m5, m15: m5, m1: m5, atr: 120, prevHigh: 100_050, prevLow: 99_950, m15Open: 100_000 });
+  // every component of a small list Up (the real list: agreement.test.js)
+  const components = [1, 2, 3, 4, 5].map((g) => ({ id: `M5 c${g}`, tf: 'M5', group: g, dir: 1, conv: 1 }));
+  const rule = evaluateSignal({ off, live: true, count: 0, agreement: agreementOf({ components, gates: [{ id: 'M5 TURN?', on: false }] }) });
   return {
     t: open + off * 1000, off, price, open: 100_000, sigma: 0.0005, m5, m15: model(70), m1: model(30),
     snap: { structure: { internal: { trend: 1, bos: 1, choch: -1 }, external: { trend: 'down', bos: -1, choch: 0 } }, volatility: { regime: 'Normal' } },
@@ -252,8 +255,22 @@ test('Export round trip: Export → wipe → read the file back → the same rec
   v4.file.schemaVersion = 4;
   assert.equal(fromExport(v4).signals.length, 4);
   assert.equal(summarize({ signals: fromExport(v4).signals }).summary.signals, summarize({ signals: fromExport(d).signals }).summary.signals);
-  assert.equal(FILE_SCHEMA_VERSION, 5);
-  assert.equal(INSTRUCTIONS_VERSION, 4);
+  // a file of schema 5 (app 41, rule 2: tier, model, quota; no strength, no agree, no closest) reads the same,
+  // and the summary keeps its old signals out of the rule-3 parts
+  const v5 = structuredClone(d);
+  for (const s of v5.signals) {
+    Object.assign(s, { tier: 'quota', modelProb: 0.56, quota: { count: 1, slot: 4, need: 0, forced: true } });
+    delete s.strength;
+    delete s.atSignal.agree;
+    s.tech.ruleVersion = 2;
+  }
+  v5.file.schemaVersion = 5;
+  assert.equal(fromExport(v5).signals.length, 4);
+  const old = summarize({ signals: fromExport(v5).signals }).summary;
+  assert.equal(old.signals, summarize({ signals: fromExport(d).signals }).summary.signals);
+  assert.deepEqual([old.byStrength, old.hours.fullHours], [{}, 0]);
+  assert.equal(FILE_SCHEMA_VERSION, 6);
+  assert.equal(INSTRUCTIONS_VERSION, 5);
   // anything else is not a records file
   assert.throws(() => fromExport({ hello: 1 }), /not a records file/);
   await assert.rejects(readRecordsFile({ name: 'notes.md', text: async () => '# my notes' }), { name: 'NotRecordsError' });
