@@ -68,7 +68,7 @@ export class WickAnalyzer {
     const s = candleShape(this.open, Math.max(this.high, price), Math.min(this.low, price), price);
     const n = this.series.length;
     const at = (back) => this.series[n - 1 - back];
-    // growth in $/min over the last 60s; acceleration vs the 60s before that
+    // growth in price per minute over the mid window; acceleration vs the window before that
     const rate = (key, a, b) => (at(b) ? (at(a)[key] - at(b)[key]) / ((b - a) / 60) : null);
     const m = this.mid;
     const growth = (key) => rate(key, 0, m);
@@ -76,24 +76,16 @@ export class WickAnalyzer {
     const pct = (x) => safeDiv(x * 100, s.range);
     const strength = (x) => (this.atr ? clamp(x / (0.5 * this.atr), 0, 1) * 100 : null);
     const gap = s.upper - s.lower;
-    let dominance = !s.range || Math.abs(gap) < 0.1 * s.range ? 'Balanced' : gap > 0 ? 'Upper' : 'Lower';
-
-    const ug = growth('upper'), lg = growth('lower');
-    const minor = (this.atr || 100) * 0.02;
-    let forming = 'No clear wick forming';
-    if (ug > minor && ug >= (lg ?? 0)) forming = 'Upper wick forming';
-    else if (lg > minor) forming = 'Lower wick forming';
-    if (!n) { dominance = null; forming = null; } // no bar yet: N/A, not "Balanced"
+    // no bar yet: N/A, not "Balanced"
+    const dominance = !n ? null : !s.range || Math.abs(gap) < 0.1 * s.range ? 'Balanced' : gap > 0 ? 'Upper' : 'Lower';
 
     return {
       ...s,
-      upperPct: pct(s.upper), lowerPct: pct(s.lower), bodyPct: pct(s.body),
-      upperGrowth: ug, lowerGrowth: lg,
+      upperPct: pct(s.upper), lowerPct: pct(s.lower),
+      upperGrowth: growth('upper'), lowerGrowth: growth('lower'),
       upperAccel: accel('upper'), lowerAccel: accel('lower'),
-      bodyGrowth: growth('body'),
       upperStrength: strength(s.upper), lowerStrength: strength(s.lower),
-      wickToBody: s.body > 0.5 ? (s.upper + s.lower) / s.body : null,
-      dominance, forming,
+      dominance,
       // late rejections (null before the late part of the candle)
       lateUpper: this.lateRef ? this.lateUpper : null,
       lateLower: this.lateRef ? this.lateLower : null,

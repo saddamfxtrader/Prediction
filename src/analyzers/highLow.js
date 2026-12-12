@@ -1,11 +1,10 @@
 /**
  * High/Low interaction with tolerance + debounce.
  *  touch   : a separate visit to the extreme zone (price must first leave it)
- *  retest  : a later visit that does NOT exceed the old extreme
  *  newCount: a separate episode of making a new extreme
  *  reject  : price moved `rejectDist` away from the extreme after a visit. A rejection
  *            counts only while its extreme holds: once price goes beyond that extreme by more
- *            than `crossTol`, the rejection failed and is taken off (`failedRejections`), so a
+ *            than `crossTol`, the rejection failed and is taken off, so a
  *            falling candle's bounces no longer pile up as "Low Rejections".
  */
 class ExtremeTracker {
@@ -13,8 +12,7 @@ class ExtremeTracker {
     this.dir = dir; // +1 high, -1 low
     this.value = start;
     Object.assign(this, { touchTol, leaveDist, rejectDist, crossTol });
-    this.touches = 0; this.retests = 0; this.newCount = 0; this.pullbacks = 0; this.rejections = 0;
-    this.failedRejections = 0;
+    this.touches = 0; this.newCount = 0; this.pullbacks = 0; this.rejections = 0;
     this.standing = 0;   // rejections of the extreme that still holds
     this.rejectedAt = null;
     this.inZone = true; this.armed = false; this.lastVisit = -Infinity;
@@ -25,7 +23,6 @@ class ExtremeTracker {
     // the rejected extreme broke: those rejections failed
     if (this.standing && (price - this.rejectedAt) * d > this.crossTol) {
       this.rejections -= this.standing;
-      this.failedRejections += this.standing;
       this.standing = 0;
       this.rejectedAt = null;
     }
@@ -47,8 +44,7 @@ class ExtremeTracker {
       if (!this.inZone && t - this.lastVisit >= 5000) {
         this.inZone = true;
         this.armed = true;
-        this.touches++;
-        this.retests++;
+        this.touches++; // a retest: a later visit that does not exceed the old extreme
       }
       if (this.inZone) this.lastVisit = t;
     } else if (away >= this.leaveDist && this.inZone) {
@@ -64,8 +60,8 @@ class ExtremeTracker {
   }
 
   snapshot() {
-    const { value, touches, retests, newCount, pullbacks, rejections, failedRejections } = this;
-    return { value, touches, retests, newCount, pullbacks, rejections, failedRejections };
+    const { value, touches, newCount, pullbacks, rejections } = this;
+    return { value, touches, newCount, pullbacks, rejections };
   }
 }
 

@@ -1,29 +1,14 @@
 /**
- * Price levels around a candle, from data the app already downloads (no new endpoint):
- *  - swings     fractal swing highs / lows of this timeframe's recent candles (2 candles on
- *               each side), and two swing highs (lows) within `touchTol` of each other as one
- *               "Equal Highs" ("Equal Lows") level, where stops tend to sit;
- *  - day        the previous UTC day's high / low (PDH / PDL), today's high / low so far, the
- *               latest Asia / London / New York session high and low (UTC hours below), the
- *               previous day's volume POC / value area, and today's VWAP;
- *  - larger timeframes  their running opens (H8 / H4 / H1 / M15 / M5 for the smaller ones), and on the
- *               dashboard also their VWAP and value area.
- * Static levels (known at the open) go into the candle (PressureAnalyzer: sweep or held;
- * OrderFlowAnalyzer: absorption at a level). The dashboard's Levels list shows them all,
- * with the candle's own levels, sorted by price. None of them adds weight to the meter.
+ * Price levels around a candle, from the candles the app already downloads: fractal swing
+ * highs / lows of this timeframe's recent candles (2 candles on each side), and two swing
+ * highs (lows) within `touchTol` of each other as one equal-highs (equal-lows) level,
+ * where stops tend to sit; it is kept even when older than the last `keep` swings. The candle watches them (PressureAnalyzer: sweep or held;
+ * OrderFlowAnalyzer: absorption at a level).
  */
 const finite = (x) => x != null && Number.isFinite(x);
-const DAY = 86_400_000, HOUR = 3_600_000;
 
-/** Trading sessions in UTC hours (approximate; summer time moves London and New York by an hour). */
-export const SESSIONS = Object.freeze([
-  { id: 'Asia', from: 0, to: 8 },
-  { id: 'London', from: 7, to: 16 },
-  { id: 'New York', from: 13, to: 22 },
-]);
-
-/** Swing and equal highs/lows of finished candles ({ t, h, l }) before openTime. */
-export function swingLevels(candles, openTime, { touchTol = 0, keep = 3, label = '' } = {}) {
+/** Swing and equal highs/lows ({ price }) of finished candles ({ t, h, l }) before openTime. */
+export function swingLevels(candles, openTime, { touchTol = 0, keep = 3 } = {}) {
   const c = (candles ?? []).filter((b) => b.t < openTime && finite(b.h) && finite(b.l));
   const highs = [], lows = [];
   for (let i = 2; i < c.length - 2; i++) {
@@ -32,87 +17,19 @@ export function swingLevels(candles, openTime, { touchTol = 0, keep = 3, label =
     if (b.l < c[i - 1].l && b.l < c[i - 2].l && b.l <= c[i + 1].l && b.l <= c[i + 2].l) lows.push(b.l);
   }
   const out = [];
-  const pick = (list, name, kind) => {
+  const pick = (list) => {
     const recent = list.slice(-keep * 2);
     const used = new Set();
     for (let i = recent.length - 1; i >= 0; i--) {
       if (used.has(i)) continue;
       const twins = recent.map((p, j) => [p, j]).filter(([p, j]) => j !== i && !used.has(j) && Math.abs(p - recent[i]) <= touchTol);
-      if (twins.length) {
-        for (const [, j] of twins) used.add(j);
-        out.push({ price: recent[i], label: `Equal ${name}s ×${twins.length + 1}${label}`, kind });
-      } else if (recent.length - i <= keep) out.push({ price: recent[i], label: `Swing ${name}${label}`, kind });
+      for (const [, j] of twins) used.add(j);
+      if (twins.length || recent.length - i <= keep) out.push({ price: recent[i] });
       used.add(i);
     }
   };
-  pick(highs, 'High', 'swing');
-  pick(lows, 'Low', 'swing');
-  return out;
-}
-
-/** Volume profile of bars ({ h, l, c, v }) by typical price: { poc, vah, val } (70% value area). */
-export function valueAreaOf(bars, bin) {
-  const profile = new Map();
-  let total = 0;
-  for (const b of bars) {
-    if (!(b.v > 0)) continue;
-    const level = Math.floor((b.h + b.l + b.c) / 3 / bin) * bin;
-    profile.set(level, (profile.get(level) ?? 0) + b.v);
-    total += b.v;
-  }
-  if (!total) return null;
-  const levels = [...profile.keys()].sort((a, b) => a - b);
-  let poc = levels[0], best = -1;
-  for (const p of levels) if (profile.get(p) > best) { best = profile.get(p); poc = p; }
-  let lo = levels.indexOf(poc), hi = lo, acc = best;
-  while (acc < 0.7 * total && (lo > 0 || hi < levels.length - 1)) {
-    const down = lo > 0 ? profile.get(levels[lo - 1]) : -1;
-    const up = hi < levels.length - 1 ? profile.get(levels[hi + 1]) : -1;
-    if (up >= down) { hi++; acc += up; } else { lo--; acc += down; }
-  }
-  return { poc: poc + bin / 2, vah: levels[hi] + bin, val: levels[lo] };
-}
-
-/** VWAP of bars ({ h, l, c, v }) by typical price, null without volume. */
-export function vwapOf(bars) {
-  let v = 0, pv = 0;
-  for (const b of bars) if (b.v > 0) { v += b.v; pv += ((b.h + b.l + b.c) / 3) * b.v; }
-  return v ? pv / v : null;
-}
-
-/**
- * Day and session levels for a candle opening at openTime.
- * hours: 1h klines ({ t, h, l }) of the last 2–3 days; fives: 5m klines ({ t, h, l, c, v }).
- * Only bars that ended by openTime are used (nothing from inside the candle).
- */
-export function dayLevels(hours, fives, openTime, { bin = 25 } = {}) {
-  const out = [];
-  const day = Math.floor(openTime / DAY) * DAY;
-  const done = (hours ?? []).filter((b) => b.t + HOUR <= openTime);
-  const span = (list, name, kind) => {
-    if (!list.length) return;
-    out.push({ price: Math.max(...list.map((b) => b.h)), label: `${name} High`, kind });
-    out.push({ price: Math.min(...list.map((b) => b.l)), label: `${name} Low`, kind });
-  };
-  const yesterday = done.filter((b) => b.t >= day - DAY && b.t < day);
-  if (yesterday.length === 24) span(yesterday, 'Yesterday', 'day');
-  span(done.filter((b) => b.t >= day), 'Today', 'day');
-  // the latest finished (or running, if it began before the open) session of each kind
-  for (const s of SESSIONS) {
-    for (const start of [day + s.from * HOUR, day - DAY + s.from * HOUR]) {
-      const bars = done.filter((b) => b.t >= start && b.t < start - s.from * HOUR + s.to * HOUR);
-      if (bars.length && start < openTime) { span(bars, s.id, 'session'); break; }
-    }
-  }
-  const prior = (fives ?? []).filter((b) => b.t >= day - DAY && b.t < day);
-  if (prior.length >= 200) {
-    const va = valueAreaOf(prior, bin);
-    if (va) {
-      out.push({ price: va.poc, label: 'Yesterday POC', kind: 'day' });
-      out.push({ price: va.vah, label: 'Yesterday VAH', kind: 'day' });
-      out.push({ price: va.val, label: 'Yesterday VAL', kind: 'day' });
-    }
-  }
+  pick(highs);
+  pick(lows);
   return out;
 }
 
@@ -129,31 +46,9 @@ export function candleLevels(list, open, { tol, reach, skip = [] }) {
   const out = [];
   for (const l of sorted) {
     const last = out[out.length - 1];
-    if (last && near(last.price, l.price)) { if (!last.label.includes(l.label)) last.label += ` · ${l.label}`; continue; }
-    out.push({ ...l, dir: l.price > open ? 1 : -1 });
+    if (!last || !near(last.price, l.price)) out.push({ price: l.price, dir: l.price > open ? 1 : -1 });
   }
   return out;
-}
-
-/**
- * Same-hour volume baseline: the median volume per minute of calibration bars ({ t, v }) from
- * the last `days` days whose time of day falls inside the candle's hours, so the New York open
- * is not compared with the quiet Asian hour before it. null without enough bars.
- */
-export function sameHourVolume(bars, openTime, { sec, blockMs }, days = 14) {
-  if (!bars?.length) return null;
-  const from = openTime - days * DAY;
-  const start = openTime % DAY, len = sec * 1000;
-  const per = [];
-  for (const b of bars) {
-    if (b.t < from || b.t >= openTime || !finite(b.v)) continue;
-    const tod = ((b.t % DAY) - start + DAY) % DAY;
-    if (tod < len) per.push(b.v / (blockMs / 60_000));
-  }
-  if (per.length < 20) return null;
-  per.sort((a, b) => a - b);
-  const m = per.length >> 1;
-  return per.length % 2 ? per[m] : (per[m - 1] + per[m]) / 2;
 }
 
 /** 1-second bars ({ t, o, h, l, c, v, bv, n }) -> bars of `step` ms from `from` on (local klines). */

@@ -10,7 +10,7 @@ import { MarketDataManager } from '../src/data/marketData.js';
  * every second of the running candles again: the kept 1-second bars are reused and only
  * the seconds the page missed are fetched; the socket reconnects at once.
  */
-const T = Date.UTC(2026, 0, 5, 10, 43); // M15 opened at 10:30, M5 at 10:40, the H8 level source at 08:00
+const T = Date.UTC(2026, 0, 5, 10, 43); // M15 opened at 10:30, M5 at 10:40
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Two trades in every second: a buy, then a sell. The exchange 1s kline is made of the same two. */
@@ -44,7 +44,7 @@ test('kept seconds: only whole seconds from the live stream, never the first or 
   assert.deepEqual(store.gaps(s0, s0 + 11_000), [[s0, s0 + 1000], [s0 + 5000, s0 + 11_000]]);
 });
 
-test('kept seconds: missing ones downloaded once for every timeframe, quiet ones filled, kept 8 h', async () => {
+test('kept seconds: missing ones downloaded once for both timeframes, quiet ones filled, kept 15 min', async () => {
   const calls = [];
   const fetch = async (from, to) => {
     calls.push([from, to]);
@@ -157,16 +157,14 @@ test('reconnect in the same candle: only the missed seconds are downloaded, the 
   try {
     feed.socket.onOpen();
     await synced();
-    // first start: each second fetched once, for every timeframe and level source
+    // first start: each second fetched once for both timeframes, from the M15 candle's open
     const seen = new Set();
     for (const [a, b] of calls.seconds) for (let s = a; s < b; s += 1000) { assert.ok(!seen.has(s)); seen.add(s); }
-    assert.ok(seen.has(Date.UTC(2026, 0, 5, 8)) && seen.has(T - 3000), 'the H8 level source from its open');
-    assert.deepEqual(feed.list().map((e) => e.tf.id), ['H8', 'H4', 'H1', 'M15', 'M5']);
-    // the timeframe's own candles: 300 of them in one request, for the SMC structure (E / I rows);
-    // a level source asks for 48 candles only
-    assert.ok(calls.limits.includes('15m:300') && calls.limits.includes('5m:300'), calls.limits.join());
-    for (const i of ['8h', '4h', '1h']) assert.ok(calls.limits.includes(`${i}:48`) && !calls.limits.includes(`${i}:300`), i);
-    for (const e of feed.list().filter((x) => !x.tf.levelsOnly)) {
+    assert.ok(seen.has(Math.floor(T / 900_000) * 900_000) && seen.has(T - 3000), 'the M15 candle from its open');
+    assert.deepEqual(feed.list().map((e) => e.tf.id), ['M15', 'M5']);
+    // the timeframe's own candles: 300 of them in one request, for the E / I structure; the minutes before the open
+    assert.deepEqual([...calls.limits].sort(), ['15m:300', '1m:61', '1m:61', '5m:300'], calls.limits.join());
+    for (const e of feed.list()) {
       const { internal, external, atr } = e.session.context;
       assert.ok(internal && external && atr > 0, e.tf.id);
     }
@@ -195,14 +193,7 @@ test('reconnect in the same candle: only the missed seconds are downloaded, the 
       const s = e.session;
       const want = [];
       for (let t = s.openTime; t <= s.lastBarT; t += 1000) want.push(kline(t));
-      if (e.tf.levelsOnly) {
-        // a level source keeps only its high / low and last price, from every second as well
-        assert.equal(s.extremes.high.value, Math.max(...want.map((k) => k.h)), e.tf.id);
-        assert.equal(s.extremes.low.value, Math.min(...want.map((k) => k.l)), e.tf.id);
-        assert.equal(s.current, want.at(-1).c, e.tf.id);
-      } else {
-        assert.deepEqual(s.closes, want.map((k) => k.c), e.tf.id);
-      }
+      assert.deepEqual(s.closes, want.map((k) => k.c), e.tf.id);
       assert.ok(s.lastBarT >= T + 5000 - 6000, e.tf.id);
     }
   } finally {

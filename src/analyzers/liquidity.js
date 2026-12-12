@@ -30,24 +30,23 @@ export function parseDepth(d) {
 
 /**
  * Resting liquidity of this candle, from the live depth20 stream (≈ one update per second).
- * The book cannot be rebuilt from REST, so it starts when the page is live in this candle;
- * "Book Coverage" shows how many seconds that is. Every update is O(1).
+ * The book cannot be rebuilt from REST, so it starts when the page is live in this candle.
+ * Every update is O(1).
  *
  * A drop of the near depth (top 5) while the mid stays put is one of two things:
  *  - consumed: the taker volume that hit that side since the last book covers CONSUMED_SHARE
  *    of the drop (taker buys eat asks, taker sells eat bids): an attack, not a cancel;
  *  - pulled: otherwise (the resting orders were cancelled).
  * A stack (top 5 +30%) pulled again within SPOOF_UPDATES updates without trades is a spoof:
- * it is taken off the stacks, counted as a spoof, and its cancel is not a pull either.
+ * it is taken off the stacks, and its cancel is not a pull either.
  */
 export class LiquidityAnalyzer {
   constructor(moveTol) {
     this.moveTol = moveTol; // mid moves larger than this are price moves, not pulls/stacks
-    this.samples = 0;
-    this.spreadSum = 0; this.maxSpread = null;
+    this.samples = 0;   // book updates seen
     this.bidHeavy = 0; this.askHeavy = 0;
     this.bidPulls = 0; this.askPulls = 0; this.bidStacks = 0; this.askStacks = 0;
-    this.bidConsumed = 0; this.askConsumed = 0; this.bidSpoofs = 0; this.askSpoofs = 0;
+    this.bidConsumed = 0; this.askConsumed = 0;
     this.stackAt = { bid: null, ask: null }; // sample number of the last stack of each side
     this.takerBuy = 0; this.takerSell = 0;   // taker volume since the last book
     this.last = null;
@@ -71,7 +70,7 @@ export class LiquidityAnalyzer {
     const at = this.stackAt[side];
     if (at != null && this.samples - at <= SPOOF_UPDATES) {
       // stacked and gone again, untouched: a spoof, neither a stack nor a pull
-      if (side === 'ask') { this.askStacks--; this.askSpoofs++; } else { this.bidStacks--; this.bidSpoofs++; }
+      side === 'ask' ? this.askStacks-- : this.bidStacks--;
       this.stackAt[side] = null;
       return;
     }
@@ -83,10 +82,7 @@ export class LiquidityAnalyzer {
     if (book.id != null && book.id === this.lastId) return; // the same book again
     this.lastId = book.id ?? null;
     const mid = (book.bestBid + book.bestAsk) / 2;
-    const spread = book.bestAsk - book.bestBid;
     this.samples++;
-    this.spreadSum += spread;
-    this.maxSpread = Math.max(this.maxSpread ?? spread, spread);
     if (book.bid20 > book.ask20) this.bidHeavy++;
     else if (book.bid20 < book.ask20) this.askHeavy++;
     const prev = this.last;
@@ -110,11 +106,10 @@ export class LiquidityAnalyzer {
     const b = this.last?.book;
     if (!b) {
       return {
-        samples: 0, nearBid: null, nearAsk: null, bidWall: null, askWall: null,
+        nearBid: null, nearAsk: null, bidWall: null, askWall: null,
         bidHeavy: null, askHeavy: null, bidStacks: null, askStacks: null, bidPulls: null, askPulls: null,
-        bidConsumed: null, askConsumed: null, bidSpoofs: null, askSpoofs: null,
-        buyVsAsk: null, sellVsBid: null, bidChange: null, askChange: null,
-        bidDensity: null, askDensity: null, avgSpread: null, maxSpread: null, topLean: null,
+        bidConsumed: null, askConsumed: null, buyVsAsk: null, sellVsBid: null, bidChange: null, askChange: null,
+        bidDensity: null, askDensity: null, topLean: null,
       };
     }
     const old = this.history[this.ref];
@@ -122,21 +117,18 @@ export class LiquidityAnalyzer {
     const pctChange = (now, before) => (before ? (now / before - 1) * 100 : null);
     const sell60 = flow60 ? flow60.v - flow60.bv : null;
     return {
-      samples: this.samples,
       nearBid: b.bid5, nearAsk: b.ask5,
       bidWall: b.bidWall, askWall: b.askWall,
       bidHeavy: this.bidHeavy, askHeavy: this.askHeavy,
       bidStacks: this.bidStacks, askStacks: this.askStacks,
       bidPulls: this.bidPulls, askPulls: this.askPulls,
       bidConsumed: this.bidConsumed, askConsumed: this.askConsumed,
-      bidSpoofs: this.bidSpoofs, askSpoofs: this.askSpoofs,
       buyVsAsk: flow60 ? safeDiv(flow60.bv, b.ask5) : null,
       sellVsBid: flow60 ? safeDiv(sell60, b.bid5) : null,
       bidChange: ref ? pctChange(b.bid20, ref.bid20) : null,
       askChange: ref ? pctChange(b.ask20, ref.ask20) : null,
-      bidDensity: b.bidSpan > 0 ? (b.bid20 / b.bidSpan) * 10 : null, // ₿ per $10
+      bidDensity: b.bidSpan > 0 ? (b.bid20 / b.bidSpan) * 10 : null, // ₿ per 10 of price
       askDensity: b.askSpan > 0 ? (b.ask20 / b.askSpan) * 10 : null,
-      avgSpread: this.spreadSum / this.samples, maxSpread: this.maxSpread,
       topLean: safeDiv((b.bestBidQty - b.bestAskQty) * 100, b.bestBidQty + b.bestAskQty),
     };
   }

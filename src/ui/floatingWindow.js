@@ -1,6 +1,6 @@
 import { VideoPip, videoPipSupported } from './videoPip.js';
 
-// Window position, size and mode; one window holds all three timeframes (the active tab is saved in main.js).
+// Window position, size and mode.
 const KEY = 'btc-candle-window-v2';
 const MIN_W = 300, MIN_H = 360;
 /** Narrower screens (phones) always use the whole screen. */
@@ -10,11 +10,10 @@ const SMALL = 640;
  * Draggable, resizable in-page window + OS-level pop-out where supported.
  * Modes: normal (a window), max (whole screen: phones, or a double click on the title bar
  * on a computer), pip (inside the pop-out window).
- * pipSource(): the three timeframes' Dashboard.pipInfo(), for the phone's floating window;
- * signalSource(): the M5 signal shown (SignalFeed.shown()); chime: the app's one sound.
+ * pipSource(): the phone's floating window's picture (src/ui/pipDraw.js drawPip model).
  */
 export class FloatingWindow {
-  constructor(win, { pipSource = () => [], signalSource = () => null, chime } = {}) {
+  constructor(win, { pipSource = () => ({}) } = {}) {
     this.win = win;
     this.pip = null;
     this.state = this.#load();
@@ -25,12 +24,12 @@ export class FloatingWindow {
     header.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) this.toggleMax(); });
     this.pipButton = win.querySelector('[data-win="pip"]');
     this.pipButton.addEventListener('click', () => this.popOut());
-    // Phones: no Document PiP, so float a live picture of the key numbers instead.
+    // Phones: no Document PiP, so float a live picture instead.
     if (!('documentPictureInPicture' in window) && videoPipSupported()) {
-      this.videoPip = new VideoPip(win, (on) => {
+      this.videoPip = new VideoPip((on) => {
         this.pipButton.textContent = on ? 'Close mini' : 'Pop out';
-      }, { source: pipSource, signal: signalSource, ...(chime ? { chime } : {}) });
-      this.pipButton.title = 'Floating mini window over other apps: M15, M5 and M1 with their charts, and the M5 signal with its sound';
+      }, { source: pipSource });
+      this.pipButton.title = 'Floating mini window over other apps: the M5 chart, its E/I structure and the M15 section';
     }
     addEventListener('resize', () => this.apply());
     this.apply();

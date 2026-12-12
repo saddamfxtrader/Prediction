@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import { StructureAnalyzer, fractalStructure, addFractalCandle, structureBreak, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../src/analyzers/structure.js';
 import { buildContext } from '../src/session/context.js';
 import { CandleSession } from '../src/session/candleSession.js';
-import { sectionBias } from '../src/engine/sectionBias.js';
+import { votesOf } from '../src/session/section.js';
 import { TIMEFRAMES, TIMEFRAME_ORDER } from '../src/config.js';
 
 /*
- * Internal and external market structure (Smart Money Concepts), shown in the floating window:
+ * Internal and external market structure (SMC), shown in the floating window:
  * each structure break is a BOS (with the trend, or the first one) or a CHoCH (against it). Both
  * are read from the timeframe's OWN finished candles, as on its chart: the internal structure
  * from small swings (5-candle fractals), the external one from large swings (21-candle
- * fractals); a candle close beyond a swing breaks it. Shown only: the cards, the section bias
- * and the meter must not change.
+ * fractals); a candle close beyond a swing breaks it. Shown only: the M15 section's votes
+ * must not change.
  */
 const tol = { touchTol: 12, leaveDist: 40, rejectDist: 80, crossTol: 4, priceBin: 50 };
 const bar = (i, o, c, v = 0.1, bv = v / 2, n = 2) => ({ t: i * 1000, o, h: Math.max(o, c), l: Math.min(o, c), c, v, bv, n });
@@ -32,11 +32,11 @@ const SHAPE = [
 const candles = (step = H) => SHAPE.map(([h, l, c], i) => candle(i, h, l, c, step));
 const CANDLES = candles();
 const state = (x) => ({ high: x.high, low: x.low, trend: x.trend, bos: x.bos, choch: x.choch });
-const shown = (x) => ({ trend: x.trend, bos: x.bos, choch: x.choch, high: x.high?.price ?? null, low: x.low?.price ?? null });
+const shown = (x) => ({ bos: x.bos, choch: x.choch });
 
 /**
- * A chart of `n` candles of length `step`: large waves (a top every 40 candles, ±$600) with
- * small waves on them (every 6 candles, ±$90), so the small swings and the large ones differ.
+ * A chart of `n` candles of length `step`: large waves (a top every 40 candles, ±600) with
+ * small waves on them (every 6 candles, ±90), so the small swings and the large ones differ.
  */
 const waves = (n, step, from = 0) => Array.from({ length: n }, (_, k) => {
   const i = from + k;
@@ -113,21 +113,19 @@ test('context: both from this timeframe\'s own finished candles (the longer stru
     const open = 300 * tf.ms;
     const own = waves(300, tf.ms);
     const running = { ...waves(1, tf.ms, 300)[0], h: 200_000, l: 1, c: 150_000 }; // not finished: not read
-    // the micro candles (calibration blocks) say something else: they are not read any more
-    const blocks = Array.from({ length: 50 }, (_, i) => candle(i, 100 + i, 90 + i, 95 + i, tf.calibration.blockMs));
-    const ctx = buildContext({ openTime: open, candles: own.slice(-tf.contextCandles), structure: [...own, running], minutes: [], blocks }, tf);
+    const ctx = buildContext({ openTime: open, candles: own.slice(-tf.contextCandles), structure: [...own, running], minutes: [] }, tf);
     assert.deepEqual(ctx.internal, fractalStructure(own, { strength: INTERNAL_PIVOT }), id);
     assert.deepEqual(ctx.external, fractalStructure(own, { strength: EXTERNAL_PIVOT }), id);
     assert.ok(ctx.external.high && ctx.external.low, `${id}: large swings found`);
     // the rest of the context is the same as from its usual candles alone
-    const usual = buildContext({ openTime: open, candles: own.slice(-tf.contextCandles), minutes: [], blocks }, tf);
+    const usual = buildContext({ openTime: open, candles: own.slice(-tf.contextCandles), minutes: [] }, tf);
     const { internal: a, external: b, ...rest } = ctx;
     const { internal: c, external: d, ...restUsual } = usual;
     assert.deepEqual(rest, restUsual, id);
     // without the longer list: the usual candles
     assert.deepEqual(c, fractalStructure(own.slice(-tf.contextCandles), { strength: INTERNAL_PIVOT }), id);
   }
-  const empty = buildContext({ openTime: 12 * H, candles: [], minutes: [], blocks: [] }, TIMEFRAMES.H1);
+  const empty = buildContext({ openTime: 12 * H, candles: [], minutes: [] }, TIMEFRAMES.M15);
   assert.deepEqual([empty.internal, empty.external], [null, null]);
 });
 
@@ -139,10 +137,10 @@ test('inside the candle the structure stays as the finished candles left it; the
     [115, 104, 113], [114, 106, 108], [112, 103, 106], [120, 108, 118]]
     .map(([h, l, c], i) => candle(i, 100_000 + 10 * h, 100_000 + 10 * l, 100_000 + 10 * c, tf.ms));
   const open = rise.length * tf.ms;
-  const ctx = buildContext({ openTime: open, candles: rise, minutes: [], blocks: [] }, tf);
+  const ctx = buildContext({ openTime: open, candles: rise, minutes: [] }, tf);
   assert.deepEqual([ctx.internal.trend, ctx.internal.bos, ctx.internal.choch], [1, 1, 0]); // BOS up, no CHoCH
   const before = JSON.stringify(ctx.internal);
-  const s = new CandleSession(open, 101_180, { ...ctx, atr: 100, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 6 }, undefined, tf);
+  const s = new CandleSession(open, 101_180, { ...ctx, atr: 100, sigma1s: 0.00006, medianMinuteVol: 6 }, tf);
   let o = 101_180;
   // the running candle falls far below the last internal swing low (100 970) and stays there
   for (let i = 0; i < 600; i++) {
@@ -150,20 +148,18 @@ test('inside the candle the structure stays as the finished candles left it; the
     s.addBar({ t: open + i * 1000, o, h: Math.max(o, c), l: Math.min(o, c), c, v: 0.1, bv: 0.04, n: 2 });
     o = c;
   }
-  const snap = s.snapshot();
-  assert.deepEqual(snap.structure.internal, shown(ctx.internal));
-  assert.deepEqual(snap.structure.internal.bos, 1);
+  assert.deepEqual(s.structure.smc.internal, shown(ctx.internal));
+  assert.deepEqual(s.structure.smc.internal.bos, 1);
   assert.equal(JSON.stringify(ctx.internal), before, 'the context is not changed');
   // the candle closes there: at the next candle its close (100 800) has broken the swing low = CHoCH down
-  const next = buildContext({ openTime: open + tf.ms, candles: [...rise, candle(rise.length, 101_200, 100_790, 100_800, tf.ms)], minutes: [], blocks: [] }, tf);
+  const next = buildContext({ openTime: open + tf.ms, candles: [...rise, candle(rise.length, 101_200, 100_790, 100_800, tf.ms)], minutes: [] }, tf);
   assert.deepEqual([next.internal.trend, next.internal.bos, next.internal.choch], [-1, 1, -1]);
   // without finished candles in the context: nothing to show (drawn as "–")
-  const none = new StructureAnalyzer(0, 100, tol).snapshot(100);
-  assert.deepEqual([none.internal, none.external], [null, null]);
+  assert.deepEqual(new StructureAnalyzer(0, 100, tol).smc, { internal: null, external: null });
 });
 
-test('the structure levels are shown only: cards, section bias and meter are the same with or without them', () => {
-  const ctx = { atr: 400, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 6, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
+test('the E / I structure is shown only: the M15 section\'s votes are the same with or without it', () => {
+  const ctx = { atr: 400, sigma1s: 0.00006, medianMinuteVol: 6, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
   const near = CANDLES.map((b) => ({ ...b, h: b.h + 99_900, l: b.l + 99_900, c: b.c + 99_900 }));
   const internal = fractalStructure(near, { strength: INTERNAL_PIVOT });
   const external = fractalStructure(waves(300, H), { strength: EXTERNAL_PIVOT });
@@ -175,15 +171,11 @@ test('the structure levels are shown only: cards, section bias and meter are the
       s.addBar({ t: i * 1000, o, h: Math.max(o, c) + 2, l: Math.min(o, c) - 2, c, v: 0.1, bv: 0.06, n: 2 });
       o = c;
     }
-    return s.snapshot();
+    return s;
   };
   const plain = run(ctx), smc = run({ ...ctx, internal, external });
-  assert.deepEqual([plain.structure.internal, plain.structure.external], [null, null]);
-  assert.ok(smc.structure.internal.trend !== 0 && smc.structure.external.trend !== 0);
-  const { internal: a, external: b, ...restPlain } = plain.structure;
-  const { internal: c, external: d, ...restSmc } = smc.structure;
-  assert.deepEqual(restSmc, restPlain);
-  assert.deepEqual(sectionBias('structure', smc), sectionBias('structure', plain));
-  assert.equal(smc.consensus.net, plain.consensus.net);
-  assert.deepEqual(smc.consensus.rows, plain.consensus.rows);
+  assert.deepEqual(plain.structure.smc, { internal: null, external: null });
+  assert.ok(smc.structure.smc.internal.bos !== 0 && smc.structure.smc.external.bos !== 0);
+  assert.deepEqual(smc.snapshot(), plain.snapshot());
+  assert.deepEqual(votesOf(smc.snapshot()), votesOf(plain.snapshot()));
 });

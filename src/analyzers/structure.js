@@ -1,12 +1,11 @@
 import { safeDiv } from '../core/utils.js';
 
 /*
- * Two levels of market structure in the Smart Money Concepts (SMC) sense, shown in the phone's
- * floating window (rows E and I). Both are read from the timeframe's OWN finished candles (the
- * candles of its chart: 15m for M15, 5m for M5, 1m for M1), as the chart shows them,
- * on two swing sizes. SHOWN ONLY: neither changes a card, the section bias or the Master Meter
- * (those keep the counts of StructureAnalyzer below: bosUp, chochUp …, from its own zig-zag
- * inside the candle).
+ * Two levels of market structure in the SMC sense (BOS / CHoCH), shown in the phone's
+ * floating window (rows E and I, of M5). Both are read from the timeframe's OWN finished
+ * candles (15m for M15, 5m for M5), as a chart shows them, on two swing sizes. SHOWN ONLY:
+ * neither is a vote of the M15 section (that reads the counts of StructureAnalyzer below:
+ * bosUp, chochUp …, from its own zig-zag inside the candle).
  *
  *  Internal (I)   the small swings: fractal swing highs / lows of INTERNAL_PIVOT candles on
  *                 each side (a 5-candle fractal: a high above the 2 candles before and after it).
@@ -77,20 +76,18 @@ export function fractalStructure(candles, { strength = INTERNAL_PIVOT } = {}) {
   return st;
 }
 
-/** What the floating window shows of a structure state: { trend, bos, choch, high, low }, or null. */
-const shownStructure = (x) => (x ? {
-  trend: x.trend, bos: x.bos, choch: x.choch, high: x.high?.price ?? null, low: x.low?.price ?? null,
-} : null);
+/** What the floating window shows of a structure state: { bos, choch }, or null. */
+const shownStructure = (x) => (x ? { bos: x.bos, choch: x.choch } : null);
 
 /**
  * Market structure of this candle on two scales, all O(1) per bar:
  *  swings  : zig-zag on 1s closes; a leg ends after a counter-move of `rejectDist`
- *            (20% ATR, min $5), which confirms a swing high or low (pivot).
+ *            (20% ATR, min 5), which confirms a swing high or low (pivot).
  *            HH/LH and HL/LL compare a pivot with the previous pivot of the same kind,
  *            with `touchTol` as the "equal" zone. BOS = a close beyond the last swing
  *            high/low (by `crossTol`) that HOLDS there for `hold` seconds (the mid window,
- *            30 s on M15); back inside the swing before that = a failed BOS, which the
- *            meter counts for the other side (a sweep, not a break). CHoCH = a held BOS
+ *            30 s on M15); back inside the swing before that = a failed BOS, which
+ *            counts for the other side (a sweep, not a break). CHoCH = a held BOS
  *            against the previous held BOS.
  *  delta divergence at swings: the candle's cumulative taker delta (CVD) is noted at every
  *            swing point. A lower swing low with a HIGHER CVD than at the previous swing low =
@@ -99,7 +96,7 @@ const shownStructure = (x) => (x ? {
  *            the last), compared with the previous completed minute.
  *  SMC     : the internal and external structure of the timeframe's finished candles (see
  *            the top of the file; from the context, fixed inside the candle), labelled BOS or
- *            CHoCH as SMC does. Shown only.
+ *            CHoCH as SMC does: `smc`, read by the floating window. Shown only.
  * options.internal / options.external: fractalStructure() of this timeframe's finished candles
  *   with INTERNAL_PIVOT / EXTERNAL_PIVOT candles on each side (context), or null.
  */
@@ -108,7 +105,7 @@ export class StructureAnalyzer {
     this.openTime = openTime;
     this.rev = rejectDist; this.eq = touchTol; this.tol = crossTol;
     this.holdMs = hold * 1000;
-    this.bars = 0; this.lastT = openTime;
+    this.bars = 0;
     this.cvd = 0;
     this.leg = { dir: 0, start: open, startT: openTime, extreme: open, extremeT: openTime, extremeCvd: 0 };
     this.lastHigh = null; this.lastLow = null; this.highBroken = true; this.lowBroken = true;
@@ -119,11 +116,10 @@ export class StructureAnalyzer {
     this.failedBosUp = 0; this.failedBosDown = 0;
     this.pendingUp = null; this.pendingDown = null; // { level, t }: a break waiting to hold
     this.bullDiv = 0; this.bearDiv = 0;
-    // SMC, shown only: the structure of the finished candles before this one
+    // SMC, shown only: the structure of the finished candles before this one, { bos, choch }
+    // each the direction of the latest one (+1 / −1, 0 = none yet); null without finished candles
     this.smc = { internal: shownStructure(internal), external: shownStructure(external) };
     this.upLegs = { n: 0, sec: 0 }; this.downLegs = { n: 0, sec: 0 };
-    this.lastUpSize = null; this.lastDownSize = null;
-    this.pull = { n: 0, sum: 0 }; this.bounce = { n: 0, sum: 0 };
     this.minute = null; this.prevMinute = null; this.minutesDone = 0;
     this.rising = 0; this.falling = 0; this.green = 0; this.red = 0;
     this.streak = { side: 0, len: 0 }; this.maxGreen = 0; this.maxRed = 0;
@@ -131,7 +127,6 @@ export class StructureAnalyzer {
 
   update(bar) {
     this.bars++;
-    this.lastT = bar.t;
     if (bar.v > 0) this.cvd += 2 * bar.bv - bar.v;
     const p = bar.c;
     // break of structure: a close beyond the last confirmed swing, then it must hold
@@ -182,12 +177,9 @@ export class StructureAnalyzer {
 
   #pivot(L) {
     this.pivots++;
-    const size = Math.abs(L.extreme - L.start);
     const sec = (L.extremeT - L.startT) / 1000;
     if (L.dir > 0) {
       this.upLegs.n++; this.upLegs.sec += sec;
-      if (this.lastDownSize) { this.bounce.n++; this.bounce.sum += (size / this.lastDownSize) * 100; }
-      this.lastUpSize = size;
       const prev = this.lastHigh;
       if (prev != null) {
         if (L.extreme > prev + this.eq) {
@@ -199,8 +191,6 @@ export class StructureAnalyzer {
       this.lastHigh = L.extreme; this.highBroken = false; this.lastHighCvd = L.extremeCvd;
     } else {
       this.downLegs.n++; this.downLegs.sec += sec;
-      if (this.lastUpSize) { this.pull.n++; this.pull.sum += (size / this.lastUpSize) * 100; }
-      this.lastDownSize = size;
       const prev = this.lastLow;
       if (prev != null) {
         if (L.extreme > prev + this.eq) { this.hl++; this.lowKind = 'HL'; }
@@ -254,19 +244,10 @@ export class StructureAnalyzer {
       failedBosUp: seen(this.failedBosUp), failedBosDown: seen(this.failedBosDown),
       // delta divergence at swings (shown in Order Flow): before the first pair of swings, N/A
       bullDiv: this.pivots >= 3 ? this.bullDiv : null, bearDiv: this.pivots >= 3 ? this.bearDiv : null,
-      swingHigh: this.lastHigh, swingLow: this.lastLow,
       trend,
-      fromSwingLow: this.lastLow == null ? null : price - this.lastLow,
-      toSwingHigh: this.lastHigh == null ? null : this.lastHigh - price,
       avgUpLeg: safeDiv(this.upLegs.sec, this.upLegs.n), avgDownLeg: safeDiv(this.downLegs.sec, this.downLegs.n),
-      pullbackDepth: safeDiv(this.pull.sum, this.pull.n), bounceDepth: safeDiv(this.bounce.sum, this.bounce.n),
       // before the first pivot the leg would only repeat "Current vs Open"
       activeLeg: this.pivots ? price - this.leg.start : null,
-      activeLegSec: this.pivots ? Math.max(0, (this.lastT - this.leg.startT) / 1000) : null,
-      // SMC structure of the finished candles (shown only): direction of the latest BOS and
-      // CHoCH, +1 / −1, 0 = none yet; null without finished candles in the context
-      internal: this.smc.internal && { ...this.smc.internal },
-      external: this.smc.external && { ...this.smc.external },
       risingMinutes: minutes(this.rising), fallingMinutes: minutes(this.falling),
       greenMinutes: minutes(this.green), redMinutes: minutes(this.red),
       maxGreenRun: minutes(this.maxGreen), maxRedRun: minutes(this.maxRed),

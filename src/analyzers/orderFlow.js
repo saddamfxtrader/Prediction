@@ -21,7 +21,7 @@ export const ABSORB_SIDE = 1.5;
  *                 volume of that window and outnumbered the other side, yet the close moved no
  *                 more than `touchTol` (an attack that got nowhere, a move of 0 included);
  *              2. it happened at a level: `near(price)` (the candle's high/low, its value area,
- *                 the previous candle's high/low, swings, day and session levels);
+ *                 the previous candle's high/low, and its swing levels);
  *              3. price then moved `rejectDist` the passive side's way (confirmed). Moving
  *                 `rejectDist` the attacker's way instead, or one long window passing, drops it.
  *             Sells absorbed = bullish, buys absorbed = bearish.
@@ -41,7 +41,6 @@ export class OrderFlowAnalyzer {
     this.bars = 0;
     this.buyLed = 0; this.sellLed = 0;
     this.run = { side: 0, len: 0 }; this.maxBuyRun = 0; this.maxSellRun = 0;
-    this.lastLead = 0; this.leadPairs = 0; this.sameLead = 0;
     this.heavyBuy = 0; this.heavySell = 0;
     this.maxBuy = null; this.maxSell = null;
     this.sellsAbsorbed = 0; this.buysAbsorbed = 0;
@@ -76,11 +75,6 @@ export class OrderFlowAnalyzer {
       this.sellDelta += sell - bar.bv;
     }
     if (this.typical && bar.v >= HEAVY_MULT * this.typical) lead > 0 ? this.heavyBuy++ : this.heavySell++;
-    if (this.lastLead) {
-      this.leadPairs++;
-      if (lead === this.lastLead) this.sameLead++;
-    }
-    this.lastLead = lead;
     this.run = this.run.side === lead ? { side: lead, len: this.run.len + 1 } : { side: lead, len: 1 };
     if (lead > 0) this.maxBuyRun = Math.max(this.maxBuyRun, this.run.len);
     else this.maxSellRun = Math.max(this.maxSellRun, this.run.len);
@@ -128,13 +122,10 @@ export class OrderFlowAnalyzer {
       heavyBuy: typed(this.heavyBuy), heavySell: typed(this.heavySell),
       maxBuy: this.maxBuy, maxSell: this.maxSell,
       sellsAbsorbed: typed(this.sellsAbsorbed), buysAbsorbed: typed(this.buysAbsorbed),
-      buyPush: safeDiv(this.buyRise, this.buyDelta), // $ risen per ₿ of net taker buying
+      buyPush: safeDiv(this.buyRise, this.buyDelta), // price risen per ₿ of net taker buying
       sellPush: safeDiv(this.sellFall, this.sellDelta),
-      // waiting for the confirming move: 'sells' being absorbed, 'buys', 'both' or null
-      absorbing: this.pending[1] && this.pending[-1] ? 'both' : this.pending[1] ? 'sells' : this.pending[-1] ? 'buys' : null,
       upActivity: safeDiv(this.upTrades, this.upSec), downActivity: safeDiv(this.downTrades, this.downSec),
       upVolume: seen(this.upVol), downVolume: seen(this.downVol),
-      persistence: safeDiv(this.sameLead * 100, this.leadPairs),
     };
   }
 }

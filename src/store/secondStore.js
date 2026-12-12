@@ -1,21 +1,18 @@
 import { secondStart } from '../core/utils.js';
 import { SecondBarBuilder } from '../data/barBuilder.js';
-import { LEVEL_SOURCES, TIMEFRAMES } from '../config.js';
+import { TIMEFRAMES } from '../config.js';
 
-/**
- * Kept 8 hours: the longest running candle that is read second by second (the H8 level
- * source: its high, low and VWAP so far are levels), so a reload can replay it.
- */
-export const SECOND_RETAIN_MS = Math.max(...[...Object.values(LEVEL_SOURCES), ...Object.values(TIMEFRAMES)].map((tf) => tf.ms));
+/** Kept as long as the longest candle (M15, 15 minutes), so a reload can replay it. */
+export const SECOND_RETAIN_MS = Math.max(...Object.values(TIMEFRAMES).map((tf) => tf.ms));
 /** An exchange 1s kline is taken as final this long after its second ended. */
 export const FINAL_MS = 2000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * The 1-second bars of the last 8 hours, shared by every timeframe and kept in
+ * The 1-second bars of the last 15 minutes, shared by both timeframes and kept in
  * IndexedDB like the books. A reconnect or a reload rebuilds the running candles from
  * them and downloads only the seconds it missed, not every second since each candle
- * opened (four times, once per timeframe).
+ * opened (once per timeframe).
  *  - live: its own SecondBarBuilder on the shared trade stream. A second is kept once a
  *    trade of a later second proves it complete; never the second the stream (re)started
  *    in (its first trades were missed), never a guessed quiet second.

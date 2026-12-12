@@ -1,23 +1,12 @@
-import { pipModel, FlagHold } from './pipModel.js';
 import { drawPip, CORNER_CSS } from './pipDraw.js';
-import { Chime } from './chime.js';
-import { diag } from '../core/diag.js';
 
 /**
  * Mobile pop-out. Phones have no Document Picture-in-Picture, but Android Chrome and
  * iOS Safari can float a <video> above other apps. We paint the window on a canvas, stream
  * the canvas into a hidden video and put that video in Picture-in-Picture.
  * The floating window is a live picture (it cannot be tapped into); closing it returns.
- *
- * A page can float only ONE video, so the three timeframes (M15, M5, M1) and their small
- * candle charts are drawn in it, each timeframe with what its Master Meter says and what
- * qualifies it (src/ui/pipModel.js), painted edge to edge and clear of the rounded corners
- * (src/ui/pipDraw.js), and the M5 signal in the middle of the header (direction, candle,
- * seconds since it sounded; a thick outline for FLASH_MS after it sounded).
- * The sound is the M5 signal's (src/signal/signalFeed.js plays it once over the page, the
- * floating window and every other tab); this window only unlocks it in the Pop out tap and
- * shows whether it is on. Cautions (TURN?, CONFLICT, VOL↑) are held on screen for 10 s so
- * they do not blink (FlagHold).
+ * What it shows: the M5 chart, the M5 E / I structure and the M15 section (src/ui/pipDraw.js),
+ * painted edge to edge and clear of the rounded corners.
  */
 const FPS_MS = 500;
 /** Shape asked for: 16:9, the usual floating-window shape. Phones may give another; the drawing follows. */
@@ -28,10 +17,6 @@ const PIXELS = 1280 * 720;
 const ASSUMED_CSS_W = 260;
 /** Android's limits for a floating window's shape. */
 const MIN_ASPECT = 1 / 2.39, MAX_ASPECT = 2.39;
-/** How long the signal in the header stays outlined after the signal sounded. */
-export const FLASH_MS = 8000;
-/** How long a caution stays on screen after it cleared (FlagHold). */
-const HOLD_MS = 10_000;
 
 /** True when this browser can float a video over other apps. */
 export function videoPipSupported() {
@@ -64,21 +49,16 @@ export function pictureSize(aspect) {
 
 export class VideoPip {
   /**
-   * win: the app window. onChange(open): called when the floating window opens or closes.
-   * source(): the three timeframes' Dashboard.pipInfo(), M15 → M1. signal(): SignalFeed.shown().
-   * chime / now: the app's sound and the clock (replaceable in tests).
+   * onChange(open): called when the floating window opens or closes.
+   * source(): the picture's model (drawPip). now: the clock (replaceable in tests).
    */
-  constructor(win, onChange, { source = () => [], signal = () => null, chime = new Chime(), now = () => Date.now() } = {}) {
-    this.win = win;
+  constructor(onChange, { source = () => ({}), now = () => Date.now() } = {}) {
     this.onChange = onChange;
     this.source = source;
-    this.signal = signal;
-    this.chime = chime;
     this.now = now;
     this.active = false;
     this.aspect = ASPECT;
     this.winW = null;
-    this.hold = new FlagHold({ holdMs: HOLD_MS });
     this.lastDraw = -Infinity;
     this.canvas = document.createElement('canvas');
     Object.assign(this.canvas, pictureSize(this.aspect));
@@ -101,11 +81,8 @@ export class VideoPip {
     });
   }
 
-  /** Must be called straight from a click: browsers only allow PiP (and sound) after a user gesture. */
+  /** Must be called straight from a click: browsers only allow PiP after a user gesture. */
   async open() {
-    // the signal's sound: unlocked in the tap, before any await (unless turned off on the dashboard)
-    if (!this.chime.muted) this.chime.unlock();
-    this.hold = new FlagHold({ holdMs: HOLD_MS });
     this.refresh(true);
     this.timer ??= setInterval(() => this.refresh(), FPS_MS);
     try {
@@ -133,25 +110,16 @@ export class VideoPip {
   }
 
   /**
-   * Redraws the floating window. Runs every half second and after every dashboard update
-   * (main.js), so it keeps going even if a phone slows down timers while another app is in
-   * front. No sound here: the M5 signal plays its own (src/signal/signalFeed.js).
+   * Redraws the floating window. Runs every half second and after every page update
+   * (main.js), so it keeps going even if a phone slows down timers while another app is in front.
    */
   refresh(force = false) {
     const t = this.now();
     if (!force && t - this.lastDraw < 200) return;
     this.lastDraw = t;
-    const model = this.#read();
-    this.hold.apply(model.frames, t);
-    this.#draw(model, t, force);
-  }
-
-  /** The three timeframes and the M5 signal now. */
-  #read() {
-    let infos = [], shown = null;
-    try { infos = this.source() ?? []; } catch (e) { diag.log('warn', `floating window: ${e.message}`); /* draw N/A rather than stop */ }
-    try { shown = this.signal() ?? null; } catch (e) { diag.log('warn', `floating window signal: ${e.message}`); }
-    return pipModel(infos, shown);
+    let model = {};
+    try { model = this.source() ?? {}; } catch { /* draw "no data yet" rather than stop */ }
+    this.#draw(model, force);
   }
 
   #stopped() {
@@ -179,16 +147,9 @@ export class VideoPip {
   }
 
   /** Paints the picture, unless it would be exactly the last one (nothing on it changed) and not forced. */
-  #draw(model, t, force = false) {
+  #draw(model, force = false) {
     const { width, height } = pictureSize(this.aspect);
-    const age = model.signal?.ageSec;
-    const opts = {
-      width, height,
-      radius: (CORNER_CSS * width) / (this.winW || ASSUMED_CSS_W),
-      sound: this.chime.ready ? 'on' : 'off',
-      // the signal in the header is outlined for a few seconds after the signal sounded
-      flash: Number.isFinite(age) && age * 1000 < FLASH_MS,
-    };
+    const opts = { width, height, radius: (CORNER_CSS * width) / (this.winW || ASSUMED_CSS_W) };
     const sig = JSON.stringify([model, opts]);
     if (!force && sig === this.lastSig && this.canvas.width === width && this.canvas.height === height) return;
     this.lastSig = sig;

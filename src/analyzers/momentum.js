@@ -30,17 +30,10 @@ export class MomentumAnalyzer {
       : null;
     const strength = blend == null ? null : Math.min(100, Math.abs(blend) * 40);
     const accel = m60 != null && prev60 != null ? m60 - prev60 : null;
-    let phase = null;
-    if (accel != null) {
-      if (Math.abs(m60) < 0.4) phase = 'Flat';
-      else phase = Math.abs(m60) > Math.abs(prev60) || Math.sign(m60) !== Math.sign(prev60)
-        ? 'Accelerating' : 'Decelerating';
-    }
     return {
-      m30, m60, m300, blend, strength, accel, phase,
+      m30, m60, m300, accel,
       bullish: blend == null ? null : blend > 0 ? strength : 0,
       bearish: blend == null ? null : blend < 0 ? strength : 0,
-      spikeNow: w(10),
     };
   }
 }

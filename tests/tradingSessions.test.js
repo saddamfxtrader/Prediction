@@ -4,7 +4,7 @@ import {
   SESSIONS, OVERLAP, QUIET, WEEKEND, zonedParts, zonedTime, sessionInstances, overlapInstances, sessionState, sessionDay,
   clockText, leftText,
 } from '../src/session/tradingSessions.js';
-import { ICON_NAMES } from '../src/ui/icons.js';
+import { icon } from '../src/ui/icons.js';
 
 const H = 3_600_000, M = 60_000, DAY = 24 * H;
 const at = (iso) => Date.parse(iso);
@@ -21,7 +21,7 @@ test('the three sessions in their own cities\' time, with their volatility and a
   assert.deepEqual([...SESSIONS, OVERLAP].map((s) => s.level), [1, 2, 3, 4]);
   assert.equal(QUIET.name, 'Off-session / Quiet');
   assert.equal(WEEKEND.name, 'Weekend – low liquidity');
-  for (const s of [...SESSIONS, OVERLAP, QUIET, WEEKEND]) assert.ok(ICON_NAMES.includes(s.icon), s.icon);
+  for (const s of [...SESSIONS, OVERLAP, QUIET, WEEKEND]) assert.match(icon(s.icon), /<(path|rect|circle)/, s.icon);
 });
 
 test('zoned time follows summer time by itself (no fixed UTC hours)', () => {

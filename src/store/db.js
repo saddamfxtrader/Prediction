@@ -1,24 +1,22 @@
 /**
- * Small persistent cache: order book seconds and 1-second bars of the last 8 hours,
- * and calibration bars.
+ * Small persistent cache: the order book seconds and 1-second bars of the last 15 minutes.
  * Uses IndexedDB in the browser. Where IndexedDB is missing or refused (Node tests,
  * private mode), the same API is served from memory, so callers never branch.
  *
- * One database for all timeframes:
+ * One database for both timeframes:
  *  - books: the BTCUSDT depth stream is one stream, so a book second is the same for
  *    every timeframe; it is stored once (keyed by time) and every timeframe reads it.
  *  - seconds: the 1-second bars, likewise one trade stream for all (see secondStore.js).
- *  - kv: calibration bars, one key per timeframe (TIMEFRAMES[id].calibration.cacheKey).
- * The name is kept from the H1-only version so an existing cache survives the update.
+ * The name is kept from the first version so an existing cache survives the update; any
+ * other store an older version made is deleted at the upgrade.
  */
 const DB_NAME = 'btc-h1-cache';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const BOOKS = 'books';
 const SECONDS = 'seconds';
-const KV = 'kv';
 
 export class MemoryBackend {
-  constructor() { this.books = new Map(); this.seconds = new Map(); this.kv = new Map(); }
+  constructor() { this.books = new Map(); this.seconds = new Map(); }
   async putBooks(records) { for (const r of records) this.books.set(r.t, r); }
   async booksBetween(from, to) {
     return [...this.books.values()].filter((r) => r.t >= from && r.t < to).sort((a, b) => a.t - b.t);
@@ -29,9 +27,6 @@ export class MemoryBackend {
     return [...this.seconds.values()].filter((r) => r.t >= from).sort((a, b) => a.t - b.t);
   }
   async deleteSecondsBefore(t) { for (const k of this.seconds.keys()) if (k < t) this.seconds.delete(k); }
-  async getKV(key) { return this.kv.get(key) ?? null; }
-  async setKV(key, value) { this.kv.set(key, value); }
-  async deleteKV(key) { this.kv.delete(key); }
 }
 
 const done = (req) => new Promise((resolve, reject) => {
@@ -79,21 +74,6 @@ class IdbBackend {
     tx.objectStore(SECONDS).delete(IDBKeyRange.upperBound(t, true));
     await finished(tx);
   }
-  async getKV(key) {
-    const tx = this.db.transaction(KV, 'readonly');
-    return (await done(tx.objectStore(KV).get(key))) ?? null;
-  }
-  async setKV(key, value) {
-    const tx = this.db.transaction(KV, 'readwrite');
-    tx.objectStore(KV).put(value, key);
-    await finished(tx);
-  }
-
-  async deleteKV(key) {
-    const tx = this.db.transaction(KV, 'readwrite');
-    tx.objectStore(KV).delete(key);
-    await finished(tx);
-  }
 }
 
 /**
@@ -107,7 +87,7 @@ export async function openCache(idb = globalThis.indexedDB) {
     req.onupgradeneeded = () => {
       const db = req.result;
       for (const name of [BOOKS, SECONDS]) if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 't' });
-      if (!db.objectStoreNames.contains(KV)) db.createObjectStore(KV);
+      for (const name of Array.from(db.objectStoreNames)) if (name !== BOOKS && name !== SECONDS) db.deleteObjectStore(name);
     };
     const db = await new Promise((resolve, reject) => {
       done(req).then(resolve, reject);

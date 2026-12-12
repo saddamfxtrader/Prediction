@@ -1,5 +1,5 @@
 {
-  "name": "BTC Candle Intelligence (H8 · H4 · H1 · M15)",
+  "name": "BTC Candle Intelligence (M15 · M5)",
   "short_name": "BTC Candles",
   "start_url": "./",
   "scope": "./",

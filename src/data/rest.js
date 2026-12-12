@@ -1,6 +1,5 @@
 import { CONFIG } from '../config.js';
 import { parseKline } from '../core/utils.js';
-import { diag } from '../core/diag.js';
 
 /** One request may take this long before the next host is tried. */
 export const REST_TIMEOUT_MS = 12_000;
@@ -24,7 +23,6 @@ async function getJson(path) {
       if (res.status === 429 || res.status === 418) {
         const err = new Error('Rate limited by exchange');
         err.rateLimited = true;
-        diag.log('error', `rate limited (${res.status}) on ${path.split('?')[0]}`);
         throw err;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -33,7 +31,6 @@ async function getJson(path) {
       return body;
     } catch (e) {
       lastError = e;
-      if (!e.rateLimited) diag.log('warn', `${host.replace(/^https:\/\//, '')}${path.split('?')[0]}: ${e.message}`);
       if (e.rateLimited) break; // never hammer another host after a rate limit
     }
   }

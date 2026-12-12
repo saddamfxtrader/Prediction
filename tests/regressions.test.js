@@ -2,12 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SecondBarBuilder } from '../src/data/barBuilder.js';
 import { CandleSession } from '../src/session/candleSession.js';
-import { SECTIONS } from '../src/ui/cards.js';
-import { signed, pct, num, hhmm } from '../src/ui/format.js';
 
 const T = Date.UTC(2026, 0, 5, 10);
-const ctx = { atr: 400, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
-const BAD = /undefined|NaN|null|Infinity|N\/A\S|(^|[^\d.])-0(\.0+)?(?![\d.])/;
+const ctx = { atr: 400, sigma1s: 0.00006, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
 
 test('flush never closes a second the delayed stream can still deliver', () => {
   const out = [];
@@ -30,55 +27,17 @@ test('a trade for a second already closed by flush is counted as late; REST-cove
   assert.equal(b.late, 1);
 });
 
-test('no "-0" anywhere and no "N/A×" pace before the first bar', () => {
-  assert.equal(signed(-0.004, 1), '0.0');
-  assert.equal(pct(-0.0001, 3), '0.000%');
-  assert.equal(num(-0.4, 0), '0');
-  assert.equal(signed(-0.06, 1), '-0.1');
-  const scan = (s) => {
-    for (const sec of SECTIONS) for (const row of sec.rows) for (const d of row) {
-      const [v, , sub] = d.get(s);
-      assert.doesNotMatch(`${v} | ${sub}`, BAD, d.label);
-    }
-  };
-  scan(new CandleSession(T, 100_000, ctx).snapshot());
-  let x = 3, p = 100_000, o = p;
-  const r = () => (x = (x * 48271) % 2147483647) / 2147483647;
-  const s = new CandleSession(T, 100_000, ctx);
-  for (let i = 0; i < 1800; i++) {
-    p += (r() - 0.5) * 0.04;
-    s.addBar({ t: T + i * 1000, o, h: Math.max(o, p), l: Math.min(o, p), c: p, v: 0.1, bv: 0.05, n: 2 });
-    o = p;
-  }
-  scan(s.snapshot());
+test('wick dominance is N/A before the first bar', () => {
+  assert.equal(new CandleSession(T, 100_000, ctx).snapshot().wick.dominance, null);
 });
 
-test('wick dominance and forming are N/A before the first bar', () => {
-  const w = new CandleSession(T, 100_000, ctx).snapshot().wick;
-  assert.equal(w.dominance, null);
-  assert.equal(w.forming, null);
-  const card = SECTIONS.find((x) => x.id === 'wick').rows[0][0];
-  assert.equal(card.get(new CandleSession(T, 100_000, ctx).snapshot())[0], 'N/A');
-});
-
-test('candle window is 24-hour HH:MM', () => {
-  assert.match(hhmm(T), /^\D*\d{2}\D\d{2}$|^[০-৯]{2}:[০-৯]{2}$/);
-});
-
-test('Event Timeline and Candle History are gone for good; old saved candles are deleted', async () => {
+test('the page holds only the M15 section line, the trading sessions and Pop out', async () => {
   const { readFile } = await import('node:fs/promises');
-  const read = (f) => readFile(new URL(`../${f}`, import.meta.url), 'utf8');
-  const [html, dashboard, main, css, tab] = await Promise.all(['index.html', 'src/ui/dashboard.js', 'src/main.js', 'styles.css', 'src/core/savedTab.js'].map(read));
-  for (const gone of ['Event Timeline', 'Candle History', 'Export JSON', 'data-action', 'data-ref="timeline"', 'data-ref="history"']) {
-    assert.ok(!html.includes(gone), `index.html still has ${gone}`);
-  }
-  assert.doesNotMatch(dashboard, /timeline|history|#export|download|localStorage/i);
-  assert.doesNotMatch(css, /\.timeline|\.record\b|history/);
-  // what earlier versions saved in the browser is removed on the next visit (main.js calls savedTab())
-  for (const id of ['h8', 'h4', 'h1', 'm15']) assert.match(tab, new RegExp(`'btc-${id}-history-v1'`));
-  assert.match(tab, /storage\?\.removeItem\(key\)/);
-  assert.match(main, /savedTab\(\)/);
-  for (const f of [main, tab]) assert.doesNotMatch(f, /HistoryStore|setItem\('btc-[a-z0-9]+-history/);
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const refs = [...html.matchAll(/data-ref="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(refs, ['section', 'sessions']);
+  assert.deepEqual([...html.matchAll(/<button[^>]*>([^<]*)</g)].map((m) => m[1]), ['Pop out']);
+  assert.doesNotMatch(html, /<template|Records|Levels|Meter|M1\b/);
 });
 
 test('service worker shell lists every file under src/ and nothing that is gone (offline start)', async () => {

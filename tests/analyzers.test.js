@@ -5,18 +5,12 @@ import { LiquidityAnalyzer, parseDepth } from '../src/analyzers/liquidity.js';
 import { StructureAnalyzer } from '../src/analyzers/structure.js';
 import { VwapAnalyzer } from '../src/analyzers/vwap.js';
 import { CandleSession } from '../src/session/candleSession.js';
-import { masterBias } from '../src/engine/masterBias.js';
-import { sectionBias } from '../src/engine/sectionBias.js';
-import { candleStrength } from '../src/engine/strength.js';
-import { SECTIONS } from '../src/ui/cards.js';
-import { TIMEFRAMES } from '../src/config.js';
 
-const ctx = { atr: 400, sigma1s: 0.00006, sigmaBlock: 0.001, avgRange: 100, medianMinuteVol: 6, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
+const ctx = { atr: 400, sigma1s: 0.00006, medianMinuteVol: 6, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
 const tol = { touchTol: 12, leaveDist: 40, rejectDist: 80, crossTol: 4, priceBin: 50 };
 const bar = (i, o, c, v = 0.1, bv = v / 2, n = 2) => ({ t: i * 1000, o, h: Math.max(o, c), l: Math.min(o, c), c, v, bv, n });
-const NEW = ['flow', 'liquidity', 'structure', 'vwap'];
 
-test('order flow: led seconds, runs, heavy seconds, absorption, push and persistence', () => {
+test('order flow: led seconds, runs, heavy seconds, absorption and push', () => {
   const f = new OrderFlowAnalyzer(0, 100, 6); // typical second = 0.1 ₿
   f.update(bar(0, 100, 101, 0.2, 0.15)); // buy-led, up
   f.update(bar(1, 101, 102, 0.2, 0.15)); // buy-led, up
@@ -33,9 +27,8 @@ test('order flow: led seconds, runs, heavy seconds, absorption, push and persist
   assert.equal(s.heavySell, 0);
   assert.equal(s.buysAbsorbed, 0); // a single second is not effort without result
   assert.equal(s.sellsAbsorbed, 0);
-  assert.ok(Math.abs(s.buyPush - 2 / (0.1 + 0.1 + 0.4)) < 1e-9); // $2 risen per 0.6 ₿ net buying
+  assert.ok(Math.abs(s.buyPush - 2 / (0.1 + 0.1 + 0.4)) < 1e-9); // 2 risen per 0.6 ₿ net buying
   assert.equal(s.sellPush, 0);
-  assert.ok(Math.abs(s.persistence - (2 / 3) * 100) < 1e-9);
   assert.ok(Math.abs(s.maxBuy - 0.5) < 1e-12);
   assert.ok(Math.abs(s.upVolume - 0.6) < 1e-12);
   assert.ok(Math.abs(s.downVolume - 0.6) < 1e-12);
@@ -60,15 +53,15 @@ test('order flow: absorption = heavy attack, no move, at a level, then confirmed
   };
   const atLevel = () => true, nowhere = () => false;
   assert.equal(run(atLevel, [105, 111]).sellsAbsorbed, 1);  // then up 10+: the sellers were absorbed (bullish)
-  assert.equal(run(atLevel, [105]).absorbing, 'sells');     // waiting for the confirming move
+  assert.equal(run(atLevel, [105]).sellsAbsorbed, 0);       // still waiting for the confirming move
   assert.equal(run(atLevel, [95, 89, 120]).sellsAbsorbed, 0); // the sellers won first: dropped
   assert.equal(run(nowhere, [105, 111]).sellsAbsorbed, 0);  // not at a level: not counted
   assert.equal(run(atLevel, [105, 111]).buysAbsorbed, 0);
 });
 
-const depth = (mid, bidQ = 1, askQ = 1, spread = 0.02) => parseDepth({
-  bids: Array.from({ length: 20 }, (_, i) => [String(mid - spread / 2 - i), String(i === 7 ? bidQ * 5 : bidQ)]),
-  asks: Array.from({ length: 20 }, (_, i) => [String(mid + spread / 2 + i), String(askQ)]),
+const depth = (mid, bidQ = 1, askQ = 1) => parseDepth({
+  bids: Array.from({ length: 20 }, (_, i) => [String(mid - 0.01 - i), String(i === 7 ? bidQ * 5 : bidQ)]),
+  asks: Array.from({ length: 20 }, (_, i) => [String(mid + 0.01 + i), String(askQ)]),
 });
 
 test('depth20 parsing: near depth, walls, density and lean', () => {
@@ -99,11 +92,10 @@ test('liquidity: pulls and stacks only when price did not move; 60s depth change
   q.update(depth(100_500, 3, 1), 64_000); // same time again: ignored
   const s = q.snapshot({ v: 0, bv: 0 });
   assert.deepEqual([s.bidPulls, s.bidStacks, s.askPulls, s.askStacks], [1, 0, 0, 1]);
-  assert.equal(s.samples, 65);
+  assert.equal(q.samples, 65);
   assert.equal(s.bidChange, 0);      // 64 s vs 4 s: both 3 ₿ a level
   assert.equal(s.bidHeavy, 63); // the 5× bid wall makes the first book bid-heavy too
   assert.equal(s.askHeavy, 2);
-  assert.ok(Math.abs(s.avgSpread - 0.02) < 1e-6);
 });
 
 test('structure: swings, HH/HL, BOS and CHoCH', () => {
@@ -120,8 +112,6 @@ test('structure: swings, HH/HL, BOS and CHoCH', () => {
   assert.deepEqual([s.bosUp, s.bosDown, s.chochUp, s.chochDown], [2, 2, 0, 1]);
   assert.equal(s.trend, 'Downtrend'); // last high LH, last low LL
   assert.equal(s.activeLeg, 150);     // from the 99,700 swing low
-  assert.equal(s.fromSwingLow, 150);
-  assert.equal(s.toSwingHigh, 150);   // last swing high 100,000
 });
 
 test('structure: a BOS counts only once it holds; back inside first = failed BOS (other side)', () => {
@@ -165,7 +155,7 @@ test('structure: minute blocks', () => {
   assert.equal(new StructureAnalyzer(0, 100, tol).snapshot(100).greenMinutes, null);
 });
 
-test('vwap: value, σ, crosses, hold, and POC equal to the Top Price Level card', () => {
+test('vwap: value, hold, and the value area around the POC', () => {
   const s = new CandleSession(0, 100_000, ctx);
   const prices = [];
   for (let i = 0; i < 100; i++) prices.push(100_000 + (i % 2));          // balance at the open
@@ -176,95 +166,16 @@ test('vwap: value, σ, crosses, hold, and POC equal to the Top Price Level card'
   prices.forEach((c, i) => { s.addBar(bar(i, o, c, i % 3 ? 0.1 : 0.3, 0.06)); o = c; });
   const snap = s.snapshot();
   const w = snap.vwap;
+  const va = s.vwap.va;
   let pv = 0, v = 0;
   o = 100_000;
   prices.forEach((c, i) => { const vol = i % 3 ? 0.1 : 0.3; pv += ((Math.max(o, c) + Math.min(o, c) + c) / 3) * vol; v += vol; o = c; });
-  assert.ok(Math.abs(w.vwap - pv / v) < 1e-6);
-  assert.ok(w.band > 0);
-  assert.equal(w.poc, snap.volume.poc);
+  assert.ok(Math.abs(s.vwap.value() - pv / v) < 1e-6);
   assert.equal(w.holds, 1);
-  assert.equal(w.crosses, 0);
   assert.equal(w.rejects, 0);
-  assert.ok(w.vah > w.val);
+  assert.ok(va.high > va.poc && va.poc >= va.low);
   assert.equal(w.valuePosition, 'Above value');
   assert.ok(w.position > 0);
-});
-
-test('every new section: N/A before the first bar, values after, Bull + Bear = 100', () => {
-  const empty = new CandleSession(0, 100_000, ctx).snapshot();
-  for (const id of NEW) assert.equal(sectionBias(id, empty), null, id);
-  const s = new CandleSession(0, 100_000, ctx);
-  let o = 100_000;
-  for (let i = 0; i < 900; i++) {
-    const c = 100_000 + i;
-    s.addBar(bar(i, o, c, 0.1, 0.07));
-    s.addBook(depth(c, 2, 1), i * 1000 + 400);
-    o = c;
-  }
-  const snap = s.snapshot();
-  for (const id of NEW) {
-    const b = sectionBias(id, snap);
-    assert.ok(b && b.bull + b.bear === 100 && b.bull > 50, id);
-  }
-  assert.equal(s.addBook(depth(1, 1, 1), 3_600_000), false); // next candle's book is rejected
-});
-
-test('Master Meter counts the sections with data and the strength score is unchanged', () => {
-  const s = new CandleSession(0, 100_000, ctx);
-  let o = 100_000;
-  for (let i = 0; i < 900; i++) {
-    const c = 100_000 + i;
-    s.addBar(bar(i, o, c, 0.1, 0.07));
-    s.addBook(depth(c, 2, 1), i * 1000 + 400);
-    o = c;
-  }
-  const snap = s.snapshot();
-  const m = masterBias(snap);
-  // this synthetic candle has no wicks at all: in the meter view the Wick section has no
-  // evidence (its Body factor is left out as a duplicate of price vs open), so 9 of 10 count
-  assert.equal(m.sectionsTotal, 9);
-  assert.equal(m.sections.bull + m.sections.bear + m.sections.even, 9);
-  assert.equal(m.rows.find((r) => r.id === 'wick').bull, null);
-  assert.equal(m.rows.find((r) => r.id === 'liquidity').bull != null, true);
-  assert.equal(m.coverage, 100 - TIMEFRAMES.M15.meter.weights.wick);
-  // strength.js reads none of the new keys: removing them gives the same score
-  const { flow, liquidity, structure, vwap, ...old } = snap;
-  assert.deepEqual(candleStrength(old), snap.strength);
-  // without a live book the liquidity section is skipped, exactly like any section without data
-  const noBook = new CandleSession(0, 100_000, ctx);
-  o = 100_000;
-  for (let i = 0; i < 900; i++) { noBook.addBar(bar(i, o, 100_000 + i, 0.1, 0.07)); o = 100_000 + i; }
-  const nb = masterBias(noBook.snapshot());
-  assert.equal(nb.sectionsTotal, 8);
-  // wick and liquidity have no data: they count as even, and the coverage says so
-  assert.equal(nb.coverage, 100 - TIMEFRAMES.M15.meter.weights.wick - TIMEFRAMES.M15.meter.weights.liquidity);
-  assert.equal(nb.rows.find((r) => r.id === 'liquidity').points, null);
-});
-
-test('new cards: N/A or real values only, with any data shape', () => {
-  const BAD = /undefined|NaN|null|Infinity|N\/A\S|(^|[^\d.])-0(\.0+)?(?![\d.])/;
-  const check = (snap) => {
-    for (const sec of SECTIONS.filter((x) => NEW.includes(x.id))) {
-      for (const row of sec.rows) for (const d of row) {
-        const [v, , sub] = d.get(snap);
-        assert.doesNotMatch(`${v} | ${sub}`, BAD, d.label);
-      }
-    }
-  };
-  check(new CandleSession(0, 100_000, ctx).snapshot());
-  let x = 11;
-  const r = () => (x = (x * 48271) % 2147483647) / 2147483647;
-  const s = new CandleSession(0, 100_000, ctx);
-  let p = 100_000, o = p;
-  for (let i = 0; i < 3600; i++) {
-    p += (r() - 0.5) * 60;
-    const v = r() < 0.1 ? 0 : r() * 0.8;
-    s.addBar(bar(i, o, p, v, v * r(), Math.round(r() * 9)));
-    if (i % 7) s.addBook(depth(p, 0.5 + r() * 3, 0.5 + r() * 3), i * 1000 + 300);
-    o = p;
-    if (i % 600 === 0) check(s.snapshot());
-  }
-  check(s.snapshot());
 });
 
 test('snapshot stays light for a full hour (incremental analyzers)', () => {
