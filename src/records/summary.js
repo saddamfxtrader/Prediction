@@ -2,6 +2,7 @@ import { SECTION_ORDER } from '../engine/sectionBias.js';
 import { hourOf, slotOf, SLOTS } from '../engine/m5Signal.js';
 import { SIGNAL } from '../config.js';
 import { CATEGORIES } from './schema.js';
+import { componentIds, CODE } from '../engine/agreement.js';
 
 /**
  * The numbers of the dashboard's summary and of the Export (README "সারাংশ"): pure
@@ -138,11 +139,12 @@ export function byAgreement(done, read) {
 /**
  * The signals of every clock hour (UTC) the app was live for in full: all 12 of its next
  * candles were decided live (a signal, or a candle record with `decided`). Counted by the
- * hour of the candle a signal is about (as the quota counts). Rule 2 records only.
- * Returns { fullHours, minPerHour, maxPerHour, underMin, overMax, mean, perHour: { "…T15:00Z": n } }.
+ * hour of the candle a signal is about (as the hour's maximum counts). Records of the rule
+ * now in use only (cfg.ruleVersion): an hour of another rule says nothing about this one.
+ * Returns { fullHours, maxPerHour, withoutSignal, overMax, mean, perHour: { "…T15:00Z": n } }.
  */
-export function hoursOf(signals = [], candles = [], quota = SIGNAL.quota) {
-  const rule2 = (r) => finite(r?.id) && (r.tech?.ruleVersion ?? 2) >= 2;
+export function hoursOf(signals = [], candles = [], cfg = SIGNAL) {
+  const rule2 = (r) => finite(r?.id) && r.tech?.ruleVersion === cfg.ruleVersion;
   const slots = new Map(), count = new Map();
   const mark = (id) => {
     const h = hourOf(id);
@@ -156,10 +158,9 @@ export function hoursOf(signals = [], candles = [], quota = SIGNAL.quota) {
   const n = full.map((h) => count.get(h) ?? 0);
   return {
     fullHours: full.length,
-    minPerHour: quota.minPerHour,
-    maxPerHour: quota.maxPerHour,
-    underMin: n.filter((x) => x < quota.minPerHour).length,
-    overMax: n.filter((x) => x > quota.maxPerHour).length,
+    maxPerHour: cfg.maxPerHour,
+    withoutSignal: n.filter((x) => x === 0).length,
+    overMax: n.filter((x) => x > cfg.maxPerHour).length,
     mean: n.length ? Math.round((n.reduce((a, b) => a + b, 0) / n.length) * 100) / 100 : null,
     perHour: Object.fromEntries(full.map((h, i) => [`${new Date(h).toISOString().slice(0, 13)}:00Z`, n[i]])),
   };
@@ -176,7 +177,43 @@ export function leadOf(signals = []) {
   };
 }
 
-/** The minute of the running candle a signal sounded in (rule 2: of the candle before its target). */
+/**
+ * How near the candles without a signal came (records of the rule now in use with `closest`):
+ * the components off the side at the closest look { candles, min, median, max, cautionsMedian },
+ * and which components were off it most often (blockers, the first `top`), read from the
+ * closest look's code (one letter per component, in componentIds() order).
+ */
+export function closestOf(candles = [], cfg = SIGNAL, top = 20) {
+  const ids = componentIds();
+  const near = candles.filter((c) => c.tech?.ruleVersion === cfg.ruleVersion && typeof c.closest?.code === 'string' && c.closest.side);
+  const offs = near.map((c) => (c.closest.total ?? 0) - (c.closest.side === 'Up' ? c.closest.up : c.closest.down)).sort((a, b) => a - b);
+  const gates = near.map((c) => c.closest.cautions ?? 0).sort((a, b) => a - b);
+  const mid = (x) => (x.length ? x[Math.floor(x.length / 2)] : null);
+  const count = new Map();
+  for (const c of near) {
+    const own = c.closest.side === 'Up' ? CODE.up : CODE.down;
+    const code = c.closest.code;
+    for (let i = 0; i < code.length && i < ids.length; i++) {
+      const k = code[i];
+      if (k === own || k === CODE.off) continue;
+      const e = count.get(ids[i]) ?? { component: ids[i], against: 0, balanced: 0, na: 0, times: 0 };
+      if (k === CODE.balanced) e.balanced++; else if (k === CODE.na) e.na++; else e.against++;
+      e.times++;
+      count.set(ids[i], e);
+    }
+  }
+  const blockers = [...count.values()].sort((a, b) => b.times - a.times || a.component.localeCompare(b.component)).slice(0, top)
+    .map((e) => ({ ...e, sharePct: pct(e.times / near.length) }));
+  return {
+    closest: { candles: near.length, min: offs[0] ?? null, median: mid(offs), max: offs.at(-1) ?? null, cautionsMedian: mid(gates) },
+    blockers,
+  };
+}
+
+/** Strength bands of a signal (rule 3). */
+const strengthBand = (x) => (!finite(x) ? null : x < 60 ? '<60' : x < 70 ? '60–69' : x < 80 ? '70–79' : x < 90 ? '80–89' : '90–100');
+
+/** The minute of the running candle a signal sounded in (rule 2 and 3: of the candle before its target). */
 const PARTS = [[0, 59, '0–59 s'], [60, 119, '60–119 s'], [120, 179, '120–179 s'], [180, 239, '180–239 s'], [240, 300, '240–299 s']];
 const partOf = (sec) => PARTS.find(([a, b]) => sec >= a && sec <= b)?.[2] ?? null;
 
@@ -207,15 +244,18 @@ export function summarize({ signals = [], candles = [], uptime: segs = [], lastR
   const hours = liveMs / 3_600_000;
   const times = [...signals.map((s) => s.id), ...candles.map((c) => c.id), ...uptime.map((u) => u.start)].filter(finite);
   const ends = [...signals.map((s) => s.id + 300_000), ...candles.map((c) => c.id + 300_000), ...uptime.map((u) => u.end)].filter(finite);
-  // the simple rule at the same moment: rule 2 (next candle) the opposite of the running
-  // candle's colour so far; rule 1's old records (the running candle) its colour so far
+  // the simple rule of the same kind at the same moment: rule 3 (trend following) the running
+  // candle's colour so far; rule 2 (mean reversion) its opposite; rule 1's old records (the
+  // running candle) its colour so far
   const simpleGuess = (s) => {
     const run = s.running?.moveUsd;
+    if (finite(run) && (s.tech?.ruleVersion ?? 2) >= 3) return run > 0 ? 'Up' : run < 0 ? 'Down' : null;
     if (finite(run)) return run > 0 ? 'Down' : run < 0 ? 'Up' : null;
     return finite(s.distanceUsd) && s.distanceUsd !== 0 ? (s.distanceUsd > 0 ? 'Up' : 'Down') : null;
   };
   const simple = done.filter((s) => simpleGuess(s) && finite(s.result.usd));
   const simpleWon = simple.filter((s) => simpleGuess(s) === (s.result.usd > 0 ? 'Up' : 'Down')).length; // a tie is Down
+  const near = closestOf(candles);
   const fair = done.filter((s) => finite(s.fairSide));
   const fairMean = fair.length ? fair.reduce((t, s) => t + s.fairSide, 0) / fair.length : null;
   const winRate = n ? won / n : null;
@@ -241,9 +281,7 @@ export function summarize({ signals = [], candles = [], uptime: segs = [], lastR
       signalsPerHour: hours > 0 ? Math.round((signals.length / hours) * 100) / 100 : null,
       categories,
       byDirection: groupBy(done, (s) => s.direction),
-      byTier: groupBy(done, (s) => s.tier ?? null),
-      byForced: groupBy(done, (s) => (s.quota?.forced == null ? null : s.quota.forced ? 'forced' : 'notForced')),
-      forcedByTrend: Object.fromEntries(['I trend', 'E trend'].map((k) => [k, byAgreement(done.filter((s) => s.quota?.forced === true), (s) => SMC_READINGS[k](s.atSignal))])),
+      byStrength: groupBy(done, (s) => strengthBand(s.strength)),
       bySession: groupBy(done, (s) => s.session),
       byHourUtc: groupBy(done, (s) => s.hourUtc),
       byWeekdayUtc: groupBy(done, (s) => s.weekdayUtc),
@@ -254,6 +292,8 @@ export function summarize({ signals = [], candles = [], uptime: segs = [], lastR
       byStrategy: Object.fromEntries(STRATEGIES.map((k) => [k, byAgreement(done, (s) => strategyDirs(s.atSignal)[k] ?? null)])),
       hours: hoursOf(signals, candles),
       leadSec: leadOf(signals),
+      closest: near.closest,
+      blockers: near.blockers,
       mostFlipped: mostFlipped(done),
       longestLosingStreak: longestLosingStreak(done),
       nonSignalCandles: candles.length,

@@ -195,3 +195,22 @@ export class Replayer {
     }
   }
 }
+
+/**
+ * Rule 3 of the M5 signal on the replay: the components a replay cannot rebuild, left out of
+ * the count (src/engine/agreement.js agreementOf skip). The order book has no history (the
+ * Liquidity cards, their total and square, Book Imbalance), and the dashboard's Levels list is
+ * not rebuilt (the S/R badges and the level triangle). Leaving a component out only removes a
+ * blocker: a replay gives at most the signals the page would on the same data.
+ */
+export const REPLAY_SKIPPED = (c) => c.section === 'liquidity' || / (Book Imbalance|liquidity square|S\/R badges|Level triangle)$/.test(c.id);
+
+/** What agreement.js reads (componentsOf view) at a Replayer sample: every frame live, no levels, Futures off. */
+export function replayView(at) {
+  const frames = {};
+  for (const [id, f] of Object.entries(at.frames)) {
+    const progress = f.session ? (at.tau - f.session.openTime) / f.session.tf.ms : null;
+    frames[id] = { snap: f.snap, model: f.model, sr: null, level: null, progress, live: true };
+  }
+  return { frames, futures: { on: false } };
+}

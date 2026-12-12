@@ -99,19 +99,26 @@ function look() {
   if (!ses || !s) return { state, openTime: null };
   const ctx = ses.context ?? {};
   const seen = Math.floor((ses.lastBarT - ses.openTime) / 1000) + 1;
-  // the finished M5 candles before this one (the context's, no extra request) and the UTC hour's open
-  const candles = e5.ctx?.openTime === s.openTime ? e5.ctx.recent ?? [] : [];
-  const hour = Math.floor(s.openTime / 3_600_000) * 3_600_000;
-  const h1Open = s.openTime === hour ? s.open : candles.find((b) => b.t === hour)?.o ?? null;
+  const now = market.now();
+  // what the rule reads (src/engine/agreement.js): every timeframe as its dashboard and the
+  // floating window show it, and the Futures cards' windows while their switch is on
+  const fut = market.futures?.on ? market.futures : null;
+  const frames = {}, futures = { on: Boolean(fut) };
+  for (const id of TIMEFRAME_ORDER) {
+    const d = dashboards[id], x = d?.snap ?? null;
+    frames[id] = {
+      snap: x, model: d?.master.model ?? null, sr: x ? d.nearest ?? null : null, level: x ? d.levelPos ?? null : null,
+      progress: x ? Math.min(1, Math.max(0, (now - x.openTime) / TIMEFRAMES[id].ms)) : null, live: Boolean(d?.feed?.live),
+    };
+    if (fut && x) futures[id] = fut.window(x.openTime, now, TIMEFRAMES[id].windows.long);
+  }
   return {
     state, live: state === 'live' && Boolean(d5.feed?.live),
     openTime: s.openTime, open: s.open, price: s.current, high: s.high, low: s.low, snap: s,
-    volume: s.volume?.total ?? null, buyVolume: s.volume?.buy ?? null, candles, h1Open,
-    levels: s.levels ?? [], structure: { internal: s.structure?.internal ?? null, external: s.structure?.external ?? null },
-    sigma: ctx.sigmaMinute ?? null, atr: ctx.atr ?? null, prevHigh: ctx.prevHigh ?? null, prevLow: ctx.prevLow ?? null,
+    sigma: ctx.sigmaMinute ?? null, atr: ctx.atr ?? null,
     m5: d5.master.model, m15: d15.master.model, m1: d1.master.model,
-    m15Open: d15.snap?.open ?? null, m15OpenTime: d15.snap?.openTime ?? null,
     sr: d5.nearest ?? null, level: d5.levelPos?.net ?? null,
+    view: { frames, futures },
     missingSeconds: Math.max(0, seen - ses.bars),
   };
 }

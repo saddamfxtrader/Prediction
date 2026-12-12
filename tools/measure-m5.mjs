@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 /**
- * Measures the M5 signal (src/engine/m5Signal.js, rule 2: during one M5 candle it tells how the
- * NEXT one closes) on past days, the way the page runs it: how often it sounds and how often the
- * next candle closed its way.
+ * Measures the M5 signal (src/engine/m5Signal.js, rule 3: during one M5 candle it tells how the
+ * NEXT one closes, only when every component agrees) on past days, the way the page runs it:
+ * how often it sounds, how often the next candle closed its way, and how near the candles
+ * without a signal came.
  *
  *   node tools/measure-m5.mjs [--days 30] [--out tools/measure-report-signal.json] [--cache .measure-cache]
  *                             [--forward-from 2026-12-12T00:00:00Z | off] [--zips DIR]
  *
  * The three dashboards (M15, M5, M1) are replayed second by second on Binance 1s klines with
  * the same code the page uses (tools/replay.js: CandleSession, the Close Estimate, MeterState
- * with its hysteresis). The M5 signal is evaluated as the page does, every SIGNAL.gridSec
- * seconds with the hour's quota (HourCount), the first one for each next candle (the moment
- * its sound plays), and scored on that next candle's close. tools/m5.js turns the signals into
- * the report; tools/scoreboard-summary.mjs into the run page.
+ * with its hysteresis). The M5 signal is evaluated as the page does, at the window's seconds
+ * (every `everySec`: the page looks every SIGNAL.gridSec), with the hour's maximum (HourCount),
+ * the first one for each next candle (the moment its sound plays), and scored on that next
+ * candle's close. tools/m5.js turns the signals into the report; tools/scoreboard-summary.mjs
+ * into the run page.
  *
  * Downloads (each once, kept in --cache): 1s klines of the replayed days and of the 2 days
  * before them (M1's 5-second calibration blocks), and 1-minute and longer klines of the 30
@@ -22,8 +24,9 @@
  * Forward test: once FORWARD.from has passed, the window also keeps the --days before it, and
  * the signals from it on are counted apart (the proof that was not used to choose the rule).
  *
- * Order Book Liquidity cannot be replayed (no past order books on REST), so that section has
- * no reading here; the M5 signal does not read it. Nothing in the app changes.
+ * Order Book Liquidity cannot be replayed (no past order books on REST) and the Levels list is
+ * not rebuilt: those components are left out of the count (tools/replay.js REPLAY_SKIPPED), so
+ * the signals here are at most what the page would give. Nothing in the app changes.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -32,7 +35,8 @@ import { pathToFileURL } from 'node:url';
 import * as api from '../src/data/rest.js';
 import { SIGNAL } from '../src/config.js';
 import { evaluateSignal, SignalState, HourCount, sigmaOf, targetOf } from '../src/engine/m5Signal.js';
-import { History, Replayer, readDayZip, upTo, DAY, KLINE_OF_MS } from './replay.js';
+import { componentsOf, agreementOf } from '../src/engine/agreement.js';
+import { History, Replayer, readDayZip, upTo, DAY, KLINE_OF_MS, REPLAY_SKIPPED, replayView } from './replay.js';
 import { FORWARD, outcomeOf } from './scoreboard.js';
 import { m5Report, M5_MS } from './m5.js';
 
@@ -62,28 +66,15 @@ async function secondsOf({ source, zips, cacheDir }, from, to) {
   return bars;
 }
 
-/** The finished M5 candles the page hands the signal (its context's, src/main.js look()). */
-export const SIGNAL_CANDLES = 60;
-
 /**
- * The inputs of the M5 signal at one replayed moment (what src/main.js look() hands the live
- * rule). at: Replayer sample; sigma: σ of the 1-minute bars before the M5 open; candles: the
- * finished M5 bars before it, oldest first ({ t, o, h, l, c, v, bv }); quota: HourCount.quota().
+ * The rule at one replayed moment, as the page evaluates it (src/signal/signalFeed.js #moment):
+ * the agreement of every component the replay can rebuild. count: HourCount.count(target).
  */
-export function signalInput(at, open, sigma, candles = [], quota = undefined) {
-  const f5 = at.frames.M5, f15 = at.frames.M15, f1 = at.frames.M1;
-  const ctx = f5.session?.context ?? {};
-  const s = f5.snap;
-  const hour = Math.floor(at.m5 / 3_600_000) * 3_600_000;
-  return {
-    off: at.off, price: at.price, open, sigma, live: true, quota,
-    high: s?.high ?? null, low: s?.low ?? null, volume: s?.volume?.total ?? null, buyVolume: s?.volume?.buy ?? null,
-    candles, h1Open: at.m5 === hour ? open : candles.find((b) => b.t === hour)?.o ?? null,
-    levels: s?.levels ?? [], structure: { internal: s?.structure?.internal ?? null, external: s?.structure?.external ?? null },
-    m5: f5.model, m15: f15?.model ?? null, m1: f1?.model ?? null,
-    atr: ctx.atr ?? null, prevHigh: ctx.prevHigh ?? null, prevLow: ctx.prevLow ?? null,
-    m15Open: f15?.session?.open ?? null,
-  };
+let skipIds = null;
+export function signalAt(at, count = 0) {
+  const view = componentsOf(replayView(at));
+  skipIds ??= new Set(view.components.filter(REPLAY_SKIPPED).map((c) => c.id));
+  return evaluateSignal({ off: at.off, live: true, count, agreement: agreementOf(view, { skip: skipIds }) });
 }
 
 /**
@@ -91,10 +82,12 @@ export function signalInput(at, open, sigma, candles = [], quota = undefined) {
  * source: { serverTime, klineRange } (src/data/rest.js, or a stub in tests).
  * forwardFrom: ms where the forward test starts (default FORWARD.from; null = none).
  * zips: a folder of daily 1s zips (no download). keepRows: also return the scored signals
- * and the number of replayed moments.
+ * and the number of replayed moments. everySec: the replay's step (the page looks every
+ * SIGNAL.gridSec second; a larger step is quicker and sees fewer looks).
  */
 export async function measureM5({
   source = api, days = 30, cacheDir = null, zips = null, forwardFrom = Date.parse(FORWARD.from), keepRows = false, log = () => {}, reps,
+  everySec = SIGNAL.gridSec,
 } = {}) {
   const now = await source.serverTime();
   const end = Math.floor(now / M5_MS) * M5_MS; // close of the newest finished 5-minute candle
@@ -113,7 +106,7 @@ export async function measureM5({
   } else {
     for (const [ms, interval] of Object.entries(KLINE_OF_MS)) hist.addBars(Number(ms), await source.klineRange(interval, Number(ms), warmFrom, secondsFrom));
   }
-  const rp = new Replayer({ hist, everySec: 5 });
+  const rp = new Replayer({ hist, everySec });
   for (let d = secondsFrom; d < first; d += DAY) {
     const secs = await secondsOf(io, d, d + DAY);
     hist.addDay(secs);
@@ -130,25 +123,24 @@ export async function measureM5({
     return sigmas.get(m5);
   };
   let fives = new Map();
+  const closest = new Map(); // decision candle → fewest components off the side (cautions included)
   const onSample = (at) => {
     if (at.off < 5 || at.off >= 300 || at.tau > end) return;
     const five = fives.get(at.m5);
     const sigma = sigmaAt(at.m5);
     if (!five || !finite(at.price) || !finite(sigma) || sigma <= 0) return;
     moments++;
-    // the M5 signal about the next candle: on its grid, as the page looks (every look is live here)
+    // the M5 signal about the next candle: at the window's seconds, as the page looks (every look is live here)
     const target = targetOf(at.m5);
-    if (at.frames.M5?.session && at.off % SIGNAL.gridSec === 0) {
-      if (at.off >= SIGNAL.window.fromSec && at.off <= SIGNAL.window.toSec) hour.decided(target);
-      const res = evaluateSignal(signalInput(at, five.o, sigma, upTo(hist.m5, at.m5, SIGNAL_CANDLES), hour.quota(target)));
-      const hit = state.step(target, res);
-      if (hit) {
-        hour.add(target);
-        list.push({
-          t: at.tau, m5: at.m5, target, off: at.off, side: hit.side === 'Up' ? 1 : -1, prob: hit.prob, tier: hit.tier,
-          forced: !!hit.quota?.forced, run: at.price - five.o, y: null,
-        });
-      }
+    if (!at.frames.M5?.session || at.off < SIGNAL.window.fromSec || at.off > SIGNAL.window.toSec || at.off % SIGNAL.gridSec !== 0) return;
+    const res = signalAt(at, hour.count(target));
+    const a = res.agreement;
+    const off = a.against.length + a.balanced.length + a.missing.length + a.gatesOn.length;
+    if (!closest.has(at.m5) || off < closest.get(at.m5)) closest.set(at.m5, off);
+    const hit = state.step(target, res);
+    if (hit) {
+      hour.add(target);
+      list.push({ t: at.tau, m5: at.m5, target, off: at.off, side: hit.side === 'Up' ? 1 : -1, strength: hit.strength, run: at.price - five.o, y: null });
     }
   };
   for (let d = first; d < end; d += DAY) {
@@ -184,11 +176,19 @@ export async function measureM5({
     candles: m5s.length,
     ties: m5s.filter((b) => outcomeOf(b.o, b.c) == null).length,
     moments,
+    closest: closestSummary([...closest.values()]),
   }, {
     forwardFrom: forward, reps,
     signal: { list: scored, hoursByHour: hoursByHour(first), forwardHoursByHour: forward != null ? hoursByHour(forward) : null, days: wholeDays },
   });
   return keepRows ? { report, moments, signals: scored } : report;
+}
+
+/** How near the candles came: the fewest components off the side per decision candle { candles, min, p10, median }. */
+export function closestSummary(offs) {
+  const x = offs.filter(finite).sort((a, b) => a - b);
+  const q = (p) => (x.length ? x[Math.min(x.length - 1, Math.floor(p * x.length))] : null);
+  return { candles: x.length, min: x[0] ?? null, p10: q(0.1), median: q(0.5) };
 }
 
 async function main() {
@@ -208,9 +208,10 @@ async function main() {
   const p = (x) => (x == null ? '   —  ' : `${(x * 100).toFixed(1)}`.padStart(6));
   for (const [name, s] of [['whole period', report.m5Signal?.whole], ['forward test', report.m5Signal?.forward]]) {
     if (!s) continue;
-    console.log(`\nM5 signal (next candle), ${name}: ${s.n} signals, ${s.perHour?.toFixed(2) ?? '—'} per hour, win ${p(s.win)}% [${p(s.lo)},${p(s.hi)}], edge ${p(s.edge.edge)} points (strong ${s.strong.n}: ${p(s.strong.win)}%, quota ${s.quota.n}: ${p(s.quota.win)}%), simple reversal ${p(s.simple.win)}%, hours under ${SIGNAL.quota.minPerHour}: ${p(s.hoursUnderMin)}%, lead ${s.minLeadSec ?? '—'}–${s.maxLeadSec ?? '—'} s`);
+    console.log(`\nM5 signal (next candle), ${name}: ${s.n} signals, ${s.perHour?.toFixed(2) ?? '—'} per hour, win ${p(s.win)}% [${p(s.lo)},${p(s.hi)}], edge ${p(s.edge.edge)} points, simple trend ${p(s.simple.win)}%, hours without a signal: ${p(s.hoursWithout)}%, lead ${s.minLeadSec ?? '—'}–${s.maxLeadSec ?? '—'} s`);
   }
-  console.log(`\nM5: ${report.candles} candles, ${report.moments} moments. Full report: ${out}.`);
+  const c = report.closest;
+  console.log(`\nM5: ${report.candles} candles, ${report.moments} moments; closest look per candle: ${c?.min ?? '—'} components off the side at best (median ${c?.median ?? '—'}). Full report: ${out}.`);
   console.log(`Readable page: node tools/scoreboard-summary.mjs ${out} --out scoreboard.md`);
 }
 

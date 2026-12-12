@@ -125,66 +125,40 @@ export const LEVEL_SOURCES = Object.freeze({
 });
 
 /*
- * The M5 signal, rule 2: during the running M5 candle it tells how the NEXT M5 candle (the one
- * that opens when this one closes) will close, Up or Down, with a sound. One rule, all of it in
- * src/engine/m5Signal.js, every number here. Chosen by replaying 193 days of Binance 1-second
- * klines with the app's own code (docs/reports/m5-signal-v2.md): the candidates were compared
- * on the older 136 days only, the chosen rule checked once on the newer 57 days (52.1% won,
- * 95% 50.7–53.5; strong 54.2%; 3.3 an hour). The next candle is hard to call: expect 52–55%.
+ * The M5 signal, rule 3 (the user's decision, 2026-12-12): trend following, and only when
+ * everything agrees. During the running M5 candle it tells how the NEXT M5 candle (the one that
+ * opens when this one closes) will close, Up or Down, with a sound. The rule is in
+ * src/engine/m5Signal.js, the list of components and how each is read in src/engine/agreement.js.
  *
  * At every `gridSec` second of the running candle between `window.fromSec` and `window.toSec`
- * (the looks):
- *   features  the running candle, the M5 candles before it, the M5 / M15 / M1 meters, the M5
- *             meter's sections, SMC structure, the levels and the previous candle
- *             (featuresOf in src/engine/m5Signal.js; price moves in σ of one 5-minute candle,
- *             σ = the typical 1-minute move of the last `sigmaMinutes` minutes before the
- *             running candle, RMS of the 1-minute log returns; within ±`clip`)
- *   P         = 1 / (1 + e^−(intercept + Σ weight × feature)): P(next candle Up), the `model`
- *             row of that look (the first whose toSec is at or after the second). The fitted
- *             model weighs the price features only (the running candle and the candles before
- *             it): with the meters, sections, structure and levels added it did worse on the
- *             training days; they are still computed and kept in every record
- *   side      = Up when P ≥ 0.5, else Down; prob = P of that side
- *   fires     at most once for each next candle, only with Live data, only while at least
- *             `minLeadSec` seconds are left before the next candle opens (a look that came
- *             late does not sound), and not once the clock hour (UTC, of the next candle) has
- *             `quota.maxPerHour` signals:
- *               strong: prob ≥ `strong`, at any look
- *               quota:  at the last look (window.toSec) only, when the hour still needs
- *                       signals to reach `quota.minPerHour`: prob ≥ the threshold that, on the
- *                       training days, the needed share of the hour's remaining candles passed
- *                       (`quota.table`: [share, prob]); 0.5 (any side) once every remaining
- *                       candle is needed. An app opened mid-hour needs that much less.
- * The fair price of a candle that has not opened is 50%: edge = prob − 0.5.
+ * (the looks) it reads every directional component of the app on M15, M5 and M1: the E/I
+ * structure (CHoCH / BOS), every card of the ten sections and each section's total, the
+ * Futures cards while their switch is on, and the meters, S/R badges and level triangles.
+ * It fires when every one of them points the same way (all Up or all Down: one against,
+ * Balanced or N/A and it does not) and no meter shows a caution (WAIT, TURN?, CONFLICT, VOL↑,
+ * EARLY), at most once for each next candle, only with Live data, only while at least
+ * `minLeadSec` seconds are left before the next candle opens (a look that came late does not
+ * sound), and not once the clock hour (UTC, of the next candle) has `maxPerHour` signals.
+ * There is no hourly minimum: an hour without a signal is right.
+ * No probability model: the weights of agreement.js (GROUP_SHARE, the user's order of
+ * importance) only make the signal's strength and the "how near" percentage, never a vote.
+ * The fair price of a candle that has not opened is 50%: edge = win rate − 50%.
  * ruleVersion: raised whenever any of this changes (every record keeps the version it was made with).
  */
 export const SIGNAL = Object.freeze({
-  ruleVersion: 2,
+  ruleVersion: 3,
   timeframe: 'M5',
   window: Object.freeze({ fromSec: 180, toSec: 270 }), // the first look leaves 120 s before the next candle opens, the last 30 s
-  gridSec: 15,
+  // every second of the window: agreement of every component is a short moment, so it is
+  // looked for at each second (rule 2 looked every 15 s, as its model was fitted)
+  gridSec: 1,
   // a look that comes late (the page stood still) does not sound: at least this many seconds
   // (rounded, as the record's leadSec) must be left before the next candle opens
   minLeadSec: 30,
+  // the typical 1-minute move before the running candle (records: volatility, result in σ)
   sigmaMinutes: 60,
-  strong: 0.54,
-  quota: Object.freeze({
-    minPerHour: 3,
-    maxPerHour: 5,
-    table: Object.freeze([[0.02, 0.5526], [0.05, 0.543], [0.1, 0.5349], [0.15, 0.53], [0.2, 0.5265], [0.25, 0.5236], [0.3, 0.5211], [0.4, 0.517], [0.5, 0.5135], [0.6, 0.5104], [0.7, 0.5077], [0.8, 0.5051], [0.9, 0.5026]].map(Object.freeze)),
-  }),
-  clip: Object.freeze({ move: 6, range: 8, volume: 3, levelAtr: 5, prev: 10 }),
-  // fitted on the 136 training days (2026-06-01 … 10-14), one row per look; weights per unit of
-  // each feature (FEATURES; the ones not listed weigh 0)
-  model: Object.freeze([
-    { toSec: 180, intercept: -0.03172, weights: { pr: -0.03798, uw: -0.01544, lw: -0.03422, imb: 0.00528, vr: 0.01361, r1: 0.00436, r2: 0.01402, r3: 0.0011, r12: -0.0351, imb1: -0.02719, range1: 0.01773, pos12: 0.01505, m15pos: 0.00855, h1pos: -0.01845 } },
-    { toSec: 195, intercept: -0.04036, weights: { pr: -0.03927, uw: 0.01095, lw: -0.01399, imb: 0.01397, vr: 0.00702, r1: 0.00462, r2: 0.01448, r3: 0.00152, r12: -0.03315, imb1: -0.02789, range1: 0.01609, pos12: 0.00045, m15pos: 0.00878, h1pos: -0.01786 } },
-    { toSec: 210, intercept: -0.03734, weights: { pr: -0.03955, uw: 0.01802, lw: -0.03068, imb: 0.01353, vr: 0.01026, r1: 0.00603, r2: 0.01551, r3: 0.00208, r12: -0.03097, imb1: -0.0274, range1: 0.01613, pos12: -0.01501, m15pos: 0.00752, h1pos: -0.01766 } },
-    { toSec: 225, intercept: -0.04455, weights: { pr: -0.04446, uw: 0.0247, lw: -0.01219, imb: 0.03006, vr: 0.00234, r1: 0.00524, r2: 0.01462, r3: 0.00147, r12: -0.03316, imb1: -0.02972, range1: 0.01594, pos12: -0.00006, m15pos: 0.00747, h1pos: -0.01786 } },
-    { toSec: 240, intercept: -0.04961, weights: { pr: -0.04054, uw: 0.02566, lw: -0.00328, imb: 0.00749, vr: -0.00343, r1: 0.00479, r2: 0.01448, r3: 0.0013, r12: -0.0339, imb1: -0.02657, range1: 0.01658, pos12: 0.00544, m15pos: 0.00748, h1pos: -0.01792 } },
-    { toSec: 255, intercept: -0.04938, weights: { pr: -0.0452, uw: 0.02662, lw: -0.00631, imb: 0.02122, vr: -0.00296, r1: 0.00476, r2: 0.01428, r3: 0.00106, r12: -0.03473, imb1: -0.02836, range1: 0.01678, pos12: 0.00821, m15pos: 0.00725, h1pos: -0.01785 } },
-    { toSec: 270, intercept: -0.04721, weights: { pr: -0.04712, uw: 0.03383, lw: -0.01787, imb: 0.01335, vr: 0.00059, r1: 0.00445, r2: 0.01453, r3: 0.0011, r12: -0.03467, imb1: -0.0269, range1: 0.01639, pos12: 0.00808, m15pos: 0.00701, h1pos: -0.01797 } },
-  ].map((r) => Object.freeze({ ...r, weights: Object.freeze(r.weights) }))),
+  // the most in one clock hour (the floating window shows "MAX 5/h"); no minimum
+  maxPerHour: 5,
 });
 
 export const CONFIG = Object.freeze({

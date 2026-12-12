@@ -1,12 +1,12 @@
 /**
  * The M5 signal's numbers on the replay (pure: no network, no DOM, so it can be tested;
- * tools/measure-m5.mjs collects the signals). Rule 2 (src/engine/m5Signal.js): during one M5
- * candle the signal tells how the NEXT one will close. The only measure of success is how often
- * that direction was right: the win rate, and the edge = win rate − 50% (the next candle has not
- * opened when the signal sounds: a coin flip). Beside it: how often it sounds (per hour, per
- * clock hour, hours under the minimum), strong and quota signals apart, Up and Down apart, and
- * the simple reversal rule at the same moments. A tie (close = open) counts as Down, the
- * project's rule. Nothing here changes the app.
+ * tools/measure-m5.mjs collects the signals). Rule 3 (src/engine/m5Signal.js): during one M5
+ * candle the signal tells how the NEXT one will close, only when every component agrees. The
+ * only measure of success is how often that direction was right: the win rate, and the edge =
+ * win rate − 50% (the next candle has not opened when the signal sounds: a coin flip). Beside
+ * it: how often it sounds (per hour, per clock hour, hours without a signal), Up and Down apart,
+ * the strength, and the simple trend rule at the same moments. A tie (close = open) counts as
+ * Down, the project's rule. Nothing here changes the app.
  */
 import { blockBootstrapCI } from './sectionStats.js';
 import { FORWARD } from './scoreboard.js';
@@ -24,15 +24,14 @@ export function wilson(k, n, z = 1.96) {
 }
 
 /**
- * The M5 signal's own numbers (rule 2: each signal tells how the NEXT M5 candle closes).
+ * The M5 signal's own numbers (rule 3: each signal tells how the NEXT M5 candle closes).
  * list: the signals as measure-m5 records them:
  *   [{ t (the moment it sounded), m5 (the running candle), target (the candle it is about),
- *      off (seconds of the running candle), side (1 Up, −1 Down), prob, tier ('strong' |
- *      'quota'), forced, run (price − open of the running candle at the signal),
- *      y (the target: 1 Up, 0 Down, null tie) }]
+ *      off (seconds of the running candle), side (1 Up, −1 Down), strength (0–100),
+ *      run (price − open of the running candle at the signal), y (the target: 1 Up, 0 Down, null tie) }]
  * hoursByHour: replayed hours per UTC hour of the day (24 numbers); days: the UTC days
- * replayed in full (ms of their start): their clock hours are counted for the hour quota
- * (hoursUnderMin: the share of them with fewer than SIGNAL.quota.minPerHour signals). A tie
+ * replayed in full (ms of their start): their clock hours are counted (hoursWithout: the share
+ * of them without a signal; the rule has no hourly minimum). A tie
  * counts as Down (the project's rule): a Down signal wins it, an Up signal loses it; ties are
  * also counted apart. edge: win rate − 0.5 with its 95% range (day blocks, bootstrap).
  */
@@ -45,8 +44,8 @@ export function signalSummary(list, { hoursByHour = null, days = [], reps, seed 
     const w = x.reduce((a, s) => a + won(s), 0), [l, h] = wilson(w, x.length);
     return { n: x.length, win: x.length ? w / x.length : null, lo: l, hi: h };
   };
-  // the simple rule at the same moments: the next candle the opposite of the running candle's colour so far
-  const guess = (s) => (s.run > 0 ? -1 : 1);
+  // the simple rule of the same kind at the same moments: the next candle the running candle's colour so far
+  const guess = (s) => (s.run > 0 ? 1 : -1);
   const simple = list.filter((s) => finite(s.run) && s.run !== 0);
   const simpleWon = simple.reduce((a, s) => a + won({ ...s, side: guess(s) }), 0);
   const ci = n >= 2 ? blockBootstrapCI(list.map((s) => won(s) - 0.5), { reps, seed }) : null;
@@ -72,12 +71,11 @@ export function signalSummary(list, { hoursByHour = null, days = [], reps, seed 
     perDay: { min: perDay.size ? Math.min(...perDay.values()) : null, max: perDay.size ? Math.max(...perDay.values()) : null, days: perDay.size },
     daysWithout: [...perDay.values()].filter((c) => c === 0).length,
     clockHours: hourCounts.length,
-    hoursUnderMin: hourCounts.length ? hourCounts.filter((c) => c < SIGNAL.quota.minPerHour).length / hourCounts.length : null,
+    hoursWithout: hourCounts.length ? hourCounts.filter((c) => c === 0).length / hourCounts.length : null,
     mostInHour: hourCounts.length ? Math.max(...hourCounts) : null,
     win: n ? k / n : null, lo, hi,
     up: part(list.filter((s) => s.side === 1)), down: part(list.filter((s) => s.side === -1)),
-    strong: part(list.filter((s) => s.tier === 'strong')), quota: part(list.filter((s) => s.tier === 'quota')),
-    forced: part(list.filter((s) => s.forced)),
+    meanStrength: list.some((s) => finite(s.strength)) ? list.filter((s) => finite(s.strength)).reduce((a, s) => a + s.strength, 0) / list.filter((s) => finite(s.strength)).length : null,
     ties: list.filter((s) => s.y == null).length,
     simple: { n: simple.length, win: simple.length ? simpleWon / simple.length : null, agree: simple.length ? simple.filter((s) => guess(s) === s.side).length / simple.length : null },
     edge: { n, edge: ci?.mean ?? null, lo: ci?.lo ?? null, hi: ci?.hi ?? null },
@@ -121,20 +119,19 @@ function m5SignalMarkdown(x, title) {
   const out = [title, ''];
   if (!x?.n) return [...out, 'এই সময়ে কোনো সিগনাল আসেনি।', ''].join('\n');
   const hours = finite(x.hours) ? `, চালু থাকা ${x.hours.toFixed(1)} ঘণ্টায়` : '';
-  const tier = (t) => `${t.n}টি, ${pct(t.win)}${range(t.lo, t.hi)}`;
+  const side = (t) => `${t.n}টি, ${pct(t.win)}${range(t.lo, t.hi)}`;
   const s = (v) => (finite(v) ? v.toFixed(0) : '—');
   out.push(
     `| মাপ | মান |`, '|---|---|',
     `| সিগনাল (প্রতিটি পরের M5 ক্যান্ডেল নিয়ে) | ${x.n}টি${hours} |`,
-    `| প্রতি ঘণ্টায় | ${finite(x.perHour) ? x.perHour.toFixed(2) : '—'} · ${SIGNAL.quota.minPerHour}টির কম পাওয়া ঘণ্টা: ${pct(x.hoursUnderMin)} · এক ঘণ্টায় সবচেয়ে বেশি: ${x.mostInHour ?? '—'} |`,
+    `| প্রতি ঘণ্টায় | ${finite(x.perHour) ? x.perHour.toFixed(2) : '—'} · সিগনাল ছাড়া ঘণ্টা: ${pct(x.hoursWithout)} · এক ঘণ্টায় সবচেয়ে বেশি: ${x.mostInHour ?? '—'} (সর্বোচ্চ ${SIGNAL.maxPerHour}) |`,
     `| দিনে (কম–বেশি) | ${x.perDay.days ? `${x.perDay.min}–${x.perDay.max}` : '—'} · সিগনাল ছাড়া দিন: ${x.daysWithout} |`,
     `| **জেতার হার** [95% সীমা] | **${pct(x.win)}${range(x.lo, x.hi)}** |`,
     `| **এজ** = জেতার হার − ৫০% (পরের ক্যান্ডেল খোলার আগে কয়েন-টস) [95% সীমা] | **${pts(x.edge.edge)}${range(x.edge.lo, x.edge.hi, pts)}** |`,
-    `| শক্তিশালী (strong) সিগনাল | ${tier(x.strong)} |`,
-    `| কোটার (quota: ঘণ্টায় ${SIGNAL.quota.minPerHour}টি রাখতে, তুলনামূলক দুর্বল) সিগনাল | ${tier(x.quota)} · এর মধ্যে বাধ্যতামূলক (শেষ ক্যান্ডেলগুলোয়): ${tier(x.forced)} |`,
-    `| Up (সবুজ) সিগনাল | ${tier(x.up)} |`,
-    `| Down (লাল) সিগনাল | ${tier(x.down)} |`,
-    `| সরল নিয়ম একই মুহূর্তে (চলমান ক্যান্ডেলের উল্টো রং) | ${pct(x.simple.win)} (সিগনালের সাথে একমত ${pct(x.simple.agree)}) |`,
+    `| গড় শক্তি (গুরুত্বের ক্রমের ওজনে, ০–১০০) | ${s(x.meanStrength)} |`,
+    `| Up (সবুজ) সিগনাল | ${side(x.up)} |`,
+    `| Down (লাল) সিগনাল | ${side(x.down)} |`,
+    `| সরল নিয়ম একই মুহূর্তে (চলমান ক্যান্ডেলের রংই) | ${pct(x.simple.win)} (সিগনালের সাথে একমত ${pct(x.simple.agree)}) |`,
     `| চলমান ক্যান্ডেলের কত সেকেন্ডে (গড়) · পরের ক্যান্ডেল খোলার কত আগে (গড়, কম–বেশি) | ${s(x.meanSecond)} s · ${s(x.meanLeadSec)} s (${s(x.minLeadSec)}–${s(x.maxLeadSec)} s) |`,
     `| দাম হুবহু Open-এ বন্ধ (সমান) | ${x.ties}টি: প্রকল্পের নিয়মে Down (Down সিগনাল জেতে, Up হারে) |`,
     '',
@@ -154,11 +151,13 @@ export function m5Markdown(r) {
   out.push(
     'প্রশ্ন একটাই: **M5 সিগনাল পরের ক্যান্ডেলের দিক কতবার ঠিক বলেছে?**',
     '',
-    '- **কীভাবে মাপা:** M15, M5, M1 তিনটি ড্যাশবোর্ড পেজের নিজের কোড দিয়েই (tools/replay.js) অতীতের প্রতিটি সেকেন্ডে আবার চালানো হয়েছে; M5 সিগনালের নিয়ম (src/engine/m5Signal.js, নিয়ম ২) পেজের মতোই চলমান ক্যান্ডেলে চলেছে, প্রতিটি পরের ক্যান্ডেলের জন্য প্রথম সিগনালটি (যখন সাউন্ড বাজত) সেই পরের ক্যান্ডেলের Close দিয়ে মাপা। (Order book-এর ইতিহাস নেই, তাই Liquidity সেকশন বাদে; সিগনালের নিয়মও Liquidity পড়ে না।)',
+    '- **কীভাবে মাপা:** M15, M5, M1 তিনটি ড্যাশবোর্ড পেজের নিজের কোড দিয়েই (tools/replay.js) অতীতের প্রতিটি সেকেন্ডে আবার চালানো হয়েছে; M5 সিগনালের নিয়ম (src/engine/m5Signal.js, নিয়ম ৩: সব উপাদান একমত হলে তবেই) পেজের মতোই চলমান ক্যান্ডেলে চলেছে, প্রতিটি পরের ক্যান্ডেলের জন্য প্রথম সিগনালটি (যখন সাউন্ড বাজত) সেই পরের ক্যান্ডেলের Close দিয়ে মাপা। (Order book-এর ইতিহাস নেই আর Levels তালিকা আবার বানানো হয় না, তাই Liquidity-র উপাদান, Book Imbalance, S/R ব্যাজ আর লেভেল ত্রিভুজ গোনা হয়নি: এখানের সিগনাল পেজের চেয়ে বেশি হতে পারে, কম নয়।)',
     '- **এজ** = জেতার হার − ৫০%: সিগনাল বাজে পরের ক্যান্ডেল খোলার আগে, তখন তার দিক কয়েন-টস। 95% সীমা পুরোটাই শূন্যের উপরে হলে তবেই সিগনাল কয়েন-টসের চেয়ে বেশি জানে।',
     '- **ভরসা শুধু ফরওয়ার্ড টেস্টে** (নিচে): পুরো সময়ের অংশে নিয়ম বাছাইয়ের দিনগুলোও আছে।',
     '',
   );
+  const c = r.closest;
+  if (c?.candles) out.push(`- **কতটা কাছে এসেছিল:** প্রতিটি ক্যান্ডেলের সিগনাল-সময়ে সবচেয়ে কাছের মুহূর্তে দিকের বাইরে থাকা উপাদান (বিপক্ষে, Balanced, N/A আর সতর্কতা): সবচেয়ে কম ${c.min}, ১০% ক্যান্ডেলে ${c.p10} বা কম, মাঝামাঝি ${c.median} (${c.candles}টি ক্যান্ডেল; ০ = সিগনাল)।`, '');
   const ms = r.m5Signal;
   out.push(m5SignalMarkdown(ms?.whole, `## ১. M5 সিগনাল${ms?.whole ? ` (নিয়ম ${ms.whole.ruleVersion})` : ''}: পুরো সময়`));
   const f = r.forward;

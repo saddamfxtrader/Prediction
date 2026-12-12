@@ -2,17 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { m5Report, m5Markdown, signalSummary, wilson, M5_MS } from '../tools/m5.js';
 import * as m5Tool from '../tools/m5.js';
-import { measureM5, signalInput } from '../tools/measure-m5.mjs';
-import { sigmaOf, evaluateSignal, SignalState, featuresOf, targetOf } from '../src/engine/m5Signal.js';
+import { measureM5, signalAt, closestSummary } from '../tools/measure-m5.mjs';
+import { REPLAY_SKIPPED, replayView } from '../tools/replay.js';
+import { sigmaOf, targetOf } from '../src/engine/m5Signal.js';
+import * as m5Signal from '../src/engine/m5Signal.js';
+import { componentsOf, componentIds, CODE } from '../src/engine/agreement.js';
 import { SIGNAL } from '../src/config.js';
 
 test('M5 report and page: the signal\'s numbers for the whole period and the forward test; no money, no undefined / NaN / null', () => {
   const list = [];
   for (let c = 0; c < 600; c += 7) {
     const t = c * M5_MS + 240_000;
-    list.push({ t, m5: c * M5_MS, target: (c + 1) * M5_MS, off: 240, side: c % 2 ? 1 : -1, prob: 0.55, tier: c % 3 ? 'quota' : 'strong', forced: false, run: c % 2 ? -5 : 5, y: c % 5 ? 1 : 0 });
+    list.push({ t, m5: c * M5_MS, target: (c + 1) * M5_MS, off: 240, side: c % 2 ? 1 : -1, strength: 60 + (c % 40), run: c % 2 ? 5 : -5, y: c % 5 ? 1 : 0 });
   }
-  const meta = { days: 2, candles: 600, ties: 0, period: { from: new Date(0).toISOString(), to: new Date(600 * M5_MS).toISOString() } };
+  const meta = { days: 2, candles: 600, ties: 0, period: { from: new Date(0).toISOString(), to: new Date(600 * M5_MS).toISOString() }, closest: { candles: 600, min: 12, p10: 40, median: 120 } };
   const split = 400 * M5_MS;
   const hoursByHour = Array(24).fill(50 / 24);
   const signal = { list, hoursByHour, forwardHoursByHour: hoursByHour.map((h) => h / 3), days: [0] };
@@ -23,8 +26,11 @@ test('M5 report and page: the signal\'s numbers for the whole period and the for
   assert.equal(r.forward.from, new Date(split).toISOString());
   const md = m5Markdown(r);
   for (const h of ['# M5 সিগনাল স্কোরবোর্ড', '## ১. M5 সিগনাল', '## ২. ফরওয়ার্ড টেস্ট: 1970-01-02', '### M5 সিগনাল: শুধু নতুন ক্যান্ডেলে']) assert.ok(md.includes(h), h);
-  assert.match(md, /শক্তিশালী \(strong\) সিগনাল/);
-  assert.match(md, /চলমান ক্যান্ডেলের উল্টো রং/);
+  assert.match(md, /গড় শক্তি/);
+  assert.match(md, /চলমান ক্যান্ডেলের রংই/);
+  assert.match(md, /নিয়ম ৩: সব উপাদান একমত হলে তবেই/);
+  assert.match(md, /কতটা কাছে এসেছিল.*সবচেয়ে কম 12, ১০% ক্যান্ডেলে 40 বা কম, মাঝামাঝি 120/);
+  assert.doesNotMatch(md, /strong|quota|forced|শক্তিশালী|উল্টো রং/);
   assert.match(md, /প্রকল্পের নিয়মে Down/);
   assert.match(md, /জেতার হার − ৫০%/);
   assert.doesNotMatch(md, /undefined|NaN|null|Infinity/);
@@ -45,16 +51,16 @@ test('sigma of 1-minute closes (the same function as the app\'s M5 signal)', () 
   assert.ok(Math.abs(sigmaOf(bars) - 0.002) < 1e-9);
 });
 
-test('the M5 signal\'s own numbers: per hour and per clock hour, win rate with its range, strong and quota, Up and Down apart, ties as Down, edge = win rate − 50%', () => {
+test('the M5 signal\'s own numbers: per hour and per clock hour (hours without one), win rate with its range, the mean strength, Up and Down apart, ties as Down, edge = win rate − 50%', () => {
   const day = 86_400_000, H = 3_600_000;
   // a signal sounds in one candle (m5) about the next (target)
   const s = (t, side, y, extra = {}) => {
     const m5 = Math.floor(t / M5_MS) * M5_MS;
-    return { t, m5, target: m5 + M5_MS, off: 240, side, prob: 0.6, tier: 'strong', forced: false, run: -side * 10, y, ...extra };
+    return { t, m5, target: m5 + M5_MS, off: 240, side, strength: 100, run: side * 10, y, ...extra };
   };
   const list = [
-    s(H + 240_000, 1, 1), s(H + 540_000, 1, 0, { tier: 'quota' }), s(2 * H + 240_000, -1, 0), s(2 * H + 540_000, -1, null, { tier: 'quota', forced: true }), // a tie: the Down signal wins it
-    s(day + H + 240_000, 1, null), // a tie: the Up signal loses it
+    s(H + 240_000, 1, 1), s(H + 540_000, 1, 0, { strength: 80 }), s(2 * H + 240_000, -1, 0, { strength: 90 }), s(2 * H + 540_000, -1, null, { strength: 70 }), // a tie: the Down signal wins it
+    s(day + H + 240_000, 1, null, { strength: null }), // a tie: the Up signal loses it
   ];
   const hoursByHour = Array(24).fill(2); // two whole days
   const x = signalSummary(list, { hoursByHour, days: [0, day], reps: 200 });
@@ -65,19 +71,20 @@ test('the M5 signal\'s own numbers: per hour and per clock hour, win rate with i
   assert.equal(x.byHourUtc[5], 0);
   assert.equal(x.daysWithout, 0);
   assert.deepEqual([x.perDay.min, x.perDay.max, x.perDay.days], [1, 4, 2]);
-  // the clock hours of the next candles: none reached 3 here
-  assert.deepEqual([x.clockHours, x.hoursUnderMin, x.mostInHour], [48, 1, 2]);
+  // the clock hours of the next candles: 45 of the 48 had none (no minimum: that is right)
+  assert.deepEqual([x.clockHours, x.hoursWithout, x.mostInHour], [48, 45 / 48, 2]);
   assert.equal(x.ties, 2);
   assert.equal(x.win, 3 / 5);
   const [lo, hi] = wilson(3, 5);
   assert.deepEqual([x.lo, x.hi], [lo, hi]);
   assert.deepEqual([x.up.n, x.up.win, x.down.n, x.down.win], [3, 1 / 3, 2, 1]);
-  assert.deepEqual([x.strong.n, x.strong.win, x.quota.n, x.quota.win, x.forced.n, x.forced.win], [3, 2 / 3, 2, 1 / 2, 1, 1]);
+  assert.equal(x.meanStrength, (100 + 80 + 90 + 70) / 4, 'a signal without a strength is left out of the mean');
+  for (const gone of ['strong', 'quota', 'forced', 'hoursUnderMin']) assert.equal(x[gone], undefined, gone);
   // the edge: the win rate above a coin flip (the next candle has not opened)
   assert.equal(x.edge.n, 5);
   assert.ok(Math.abs(x.edge.edge - (0.6 - 0.5)) < 1e-12);
   assert.ok(x.edge.lo <= x.edge.edge && x.edge.edge <= x.edge.hi);
-  // the simple rule at the same moments: against the running candle (these signals all are)
+  // the simple rule of the same kind at the same moments: the running candle's colour (these signals all are)
   assert.equal(x.simple.agree, 1);
   assert.equal(x.simple.win, x.win);
   assert.deepEqual([x.meanLeadSec, x.minLeadSec, x.maxLeadSec], [60, 60, 60]);
@@ -107,7 +114,8 @@ test('measure-m5: replays the three dashboards and the M5 signal as the page run
       return out;
     },
   };
-  const { report, moments, signals } = await measureM5({ source, days: 1, keepRows: true, forwardFrom: null, reps: 200 });
+  // the page looks every second; the test replays every 5th (quicker), the rule unchanged
+  const { report, moments, signals } = await measureM5({ source, days: 1, keepRows: true, forwardFrom: null, reps: 200, everySec: 5 });
   const end = Date.UTC(2026, 0, 10, 0, 5);
   const first = Date.UTC(2026, 0, 9, 0, 0); // the UTC day before end − 1 day
   assert.equal(report.kind, 'm5');
@@ -120,51 +128,50 @@ test('measure-m5: replays the three dashboards and the M5 signal as the page run
   // a moment every 5 s, at 5 … 295 s into its 5-minute candle
   assert.ok(moments > 0.95 * ((end - first) / 5000) * (59 / 60));
   assert.equal(report.moments, moments);
-  // the M5 signal: at most once per next candle, only inside its window, on its grid, Up or Down,
-  // at least 3 and at most 5 for the next candles of each whole clock hour replayed
+  // the M5 signal (if any: every component must agree, and an hour without one is right): at most
+  // once per next candle, only inside its window, on its grid, Up or Down, at most SIGNAL.maxPerHour an hour
   const per = new Map(), hours = new Map();
   for (const x of signals) {
     per.set(x.target, (per.get(x.target) ?? 0) + 1);
     hours.set(Math.floor(x.target / 3_600_000), (hours.get(Math.floor(x.target / 3_600_000)) ?? 0) + 1);
   }
-  assert.ok(signals.length > 0);
   assert.ok([...per.values()].every((k) => k === 1));
   assert.ok(signals.every((x) => x.target === targetOf(x.m5) && x.off >= SIGNAL.window.fromSec && x.off <= SIGNAL.window.toSec && x.off % SIGNAL.gridSec === 0 && (x.side === 1 || x.side === -1)));
   assert.ok(signals.every((x) => x.y === 0 || x.y === 1 || x.y === null), 'scored on the next candle');
-  // (the replay's first hour misses its first decision: the app counts it as opened mid-hour, less is needed)
-  const whole = [...hours.entries()].filter(([h]) => h * 3_600_000 > first && (h + 1) * 3_600_000 <= end - M5_MS);
-  assert.ok(whole.length > 0 && whole.every(([, k]) => k >= SIGNAL.quota.minPerHour && k <= SIGNAL.quota.maxPerHour), JSON.stringify(whole));
+  assert.ok([...hours.values()].every((k) => k <= SIGNAL.maxPerHour), JSON.stringify([...hours]));
   assert.equal(report.m5Signal.whole.n, signals.length);
+  // how near each decision candle came: the fewest components off the side at its looks
+  assert.ok(report.closest.candles > 0.9 * ((end - first) / M5_MS), JSON.stringify(report.closest));
+  assert.ok(report.closest.min >= 0 && report.closest.min <= report.closest.p10 && report.closest.p10 <= report.closest.median);
+  assert.deepEqual(closestSummary([5, 1, null, 3, 9]), { candles: 4, min: 1, p10: 1, median: 5 });
   // every signal leaves the next candle's 30 s or more (the page's lead condition; the replay looks on time)
   assert.ok(signals.every((x) => (x.target - x.t) / 1000 >= SIGNAL.minLeadSec && (x.target - x.t) / 1000 <= 300 - SIGNAL.window.fromSec));
   assert.doesNotMatch(m5Markdown(report), /undefined|NaN|null|Infinity/);
 });
 
-test('the M5 signal in the replay: the inputs the page hands the rule, the first firing for each next candle', () => {
-  // the replay's sample: what signalInput reads of it
-  const ids = ['vwap', 'structure', 'flow', 'volume', 'price', 'levels', 'pressure', 'wick', 'momentum'];
-  const m5 = { ready: true, net: 40, rows: ids.map((id) => ({ id, bull: 100 })), bull: { close: 0.5 }, pointer: { net: 30 } };
+test('the M5 signal in the replay: what agreement.js reads of a sample, the components the replay cannot rebuild left out (not against)', () => {
   const T = Date.UTC(2026, 0, 9, 10, 35);
-  const snap = { high: 100_150, low: 99_980, volume: { total: 6, buy: 4 }, levels: [{ price: 100_300 }], structure: { internal: { trend: 1, bos: 1, choch: 0 }, external: null } };
-  const at = { tau: T + 240_000, m5: T, off: 240, price: 100_100, frames: {
-    M5: { session: { context: { atr: 100, prevHigh: 100_050, prevLow: 99_950 } }, snap, model: m5 },
-    M15: { session: { open: 100_020 }, model: m5 }, M1: { session: { open: 100_090 }, model: m5 },
-  } };
-  const candles = [{ t: Date.UTC(2026, 0, 9, 10), o: 99_950, h: 100_000, l: 99_900, c: 99_980, v: 9, bv: 4 }, { t: T - M5_MS, o: 100_000, h: 100_100, l: 99_900, c: 100_050, v: 10, bv: 6 }];
-  const x = signalInput(at, 100_000, 0.0005, candles, { count: 1, slot: 8, first: 0 });
-  assert.deepEqual([x.off, x.price, x.open, x.high, x.low, x.volume, x.buyVolume, x.m15Open, x.h1Open], [240, 100_100, 100_000, 100_150, 99_980, 6, 4, 100_020, 99_950]);
-  assert.deepEqual([x.atr, x.prevHigh, x.prevLow, x.levels.length, x.structure.internal.trend, x.structure.external], [100, 100_050, 99_950, 1, 1, null]);
-  assert.deepEqual(x.quota, { count: 1, slot: 8, first: 0 });
-  assert.equal(signalInput({ ...at, m5: Date.UTC(2026, 0, 9, 10) }, 100_000, 0.0005, candles).h1Open, 100_000, 'the first candle of the hour: its own open');
-  const f = featuresOf(x);
-  assert.ok(f.pr > 0 && f.imb > 0 && f.r1 > 0 && f.iTrend === 1 && f.m15pos > 0, JSON.stringify(f));
-  // SignalState keeps the first firing for each next candle, as the page does
-  const st = new SignalState();
-  const rule = { ...SIGNAL, strong: 0.6, model: [{ toSec: 300, intercept: 0, weights: { pr: -1.5 } }] };
-  const look = (off) => evaluateSignal({ ...x, off, quota: undefined }, rule);
-  const first = st.step(targetOf(T), look(SIGNAL.window.fromSec));
-  assert.ok(first?.fire, 'fires');
-  assert.equal(st.step(targetOf(T), look(SIGNAL.window.fromSec + SIGNAL.gridSec)), null, 'once per next candle');
-  assert.equal(st.step(targetOf(T + M5_MS), look(SIGNAL.window.fromSec - SIGNAL.gridSec)), null, 'not before the window');
-  assert.ok(st.step(targetOf(T + M5_MS), look(SIGNAL.window.fromSec))?.fire, 'the candle after again');
+  const frame = (ms, openTime) => ({ session: { openTime, tf: { ms } }, snap: { openTime, structure: { internal: { trend: 1, bos: 1, choch: 1 }, external: null } }, model: null });
+  const at = { tau: T + 240_000, m5: T, off: 240, price: 100_100, frames: { M15: frame(900_000, T - 300_000), M5: frame(M5_MS, T), M1: frame(60_000, T + 240_000) } };
+  const view = replayView(at);
+  assert.deepEqual(Object.keys(view.frames), ['M15', 'M5', 'M1']);
+  assert.equal(view.frames.M5.progress, 0.8);
+  assert.deepEqual([view.frames.M5.sr, view.frames.M5.level, view.frames.M5.live, view.futures.on], [null, null, true, false]);
+  // order book (Liquidity, Book Imbalance) and the Levels list (S/R badges, level triangle) have no history: left out
+  const comps = componentsOf(view).components;
+  const skipped = comps.filter(REPLAY_SKIPPED).map((c) => c.id);
+  assert.ok(skipped.length > 0 && skipped.every((id) => / (Book Imbalance|liquidity square|S\/R badges|Level triangle)$/.test(id) || comps.find((c) => c.id === id).section === 'liquidity'));
+  assert.ok(skipped.includes('M5 S/R badges') && skipped.includes('M15 Level triangle'));
+  const r = signalAt(at, 0);
+  assert.equal(r.agreement.code.length, componentIds().length);
+  const futures = comps.filter((c) => c.counted === false).map((c) => c.id); // Futures off: not counted either
+  assert.deepEqual(futures.length, 9);
+  assert.equal([...r.agreement.code].filter((k) => k === CODE.off).length, skipped.length + futures.length, 'one "x" for each component left out');
+  assert.equal(r.agreement.counts.total, componentIds().length - skipped.length - futures.length);
+  // no model and a bare snapshot: most components N/A, so no signal; the I structure of every frame reads Up
+  assert.equal(r.fire, false);
+  assert.equal(r.conditions.find((c) => c.name === 'allAgree').ok, false);
+  assert.equal(r.agreement.code[componentIds().indexOf('M5 I structure')], CODE.up);
+  for (const gone of ['signalInput', 'SIGNAL_CANDLES']) assert.equal(m5Tool[gone], undefined, gone);
+  for (const gone of ['featuresOf', 'probUp']) assert.equal(m5Signal[gone], undefined, gone);
 });
