@@ -1,15 +1,13 @@
 import { CONFIG } from '../config.js';
 
-/** Combined stream path: one aggTrade and one depth20, on ONE connection. */
+/** Stream path: the symbol's aggTrade stream (combined-stream form). */
 export function streamPath(symbol = CONFIG.symbol) {
-  const s = symbol.toLowerCase();
-  return [`${s}@aggTrade`, `${s}@depth20@1000ms`].join('/');
+  return `${symbol.toLowerCase()}@aggTrade`;
 }
 
 /**
  * Combined-stream WebSocket with exponential-backoff reconnect and host fallback.
- * Both timeframes share this single connection: the trades and the book are the same
- * for both (each timeframe builds its own candle from the trades).
+ * One connection carries the trades; the timeframe builds its candle from them.
  */
 export class MarketSocket {
   constructor({ onMessage, onOpen, onClose }) {

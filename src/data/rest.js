@@ -58,8 +58,3 @@ export async function klineRange(interval, stepMs, from, to) {
   }
   return out;
 }
-
-/** Aggregated trades with startTime <= T <= endTime, oldest first (at most 1000). */
-export async function aggTrades(startTime, endTime, limit = 1000) {
-  return getJson(`/api/v3/aggTrades?symbol=${CONFIG.symbol}&startTime=${startTime}&endTime=${endTime}&limit=${limit}`);
-}

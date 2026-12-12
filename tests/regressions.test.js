@@ -1,10 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SecondBarBuilder } from '../src/data/barBuilder.js';
-import { CandleSession } from '../src/session/candleSession.js';
 
 const T = Date.UTC(2026, 0, 5, 10);
-const ctx = { atr: 400, sigma1s: 0.00006, medianMinuteVol: 10, prevHigh: 100_100, prevLow: 99_900, priorDayDelta: 50 };
 
 test('flush never closes a second the delayed stream can still deliver', () => {
   const out = [];
@@ -27,17 +25,15 @@ test('a trade for a second already closed by flush is counted as late; REST-cove
   assert.equal(b.late, 1);
 });
 
-test('wick dominance is N/A before the first bar', () => {
-  assert.equal(new CandleSession(T, 100_000, ctx).snapshot().wick.dominance, null);
-});
-
-test('the page holds only the M15 section line, the trading sessions and Pop out', async () => {
+test('the page holds only the trading sessions and Pop out: nothing of M15 is left', async () => {
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const refs = [...html.matchAll(/data-ref="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(refs, ['section', 'sessions']);
+  assert.deepEqual(refs, ['sessions']);
   assert.deepEqual([...html.matchAll(/<button[^>]*>([^<]*)</g)].map((m) => m[1]), ['Pop out']);
-  assert.doesNotMatch(html, /<template|Records|Levels|Meter|M1\b/);
+  assert.doesNotMatch(html, /<template|Records|Levels|Meter|M1\b|M15|section"/);
+  const manifest = await readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8');
+  assert.doesNotMatch(manifest, /M15/);
 });
 
 test('service worker shell lists every file under src/ and nothing that is gone (offline start)', async () => {

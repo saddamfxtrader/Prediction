@@ -2,17 +2,19 @@ import { secondStart } from '../core/utils.js';
 import { SecondBarBuilder } from '../data/barBuilder.js';
 import { TIMEFRAMES } from '../config.js';
 
-/** Kept as long as the longest candle (M15, 15 minutes), so a reload can replay it. */
-export const SECOND_RETAIN_MS = Math.max(...Object.values(TIMEFRAMES).map((tf) => tf.ms));
+/**
+ * Kept for two of the longest candles (M5: 10 minutes): a reload can replay the running candle,
+ * and at a new candle the whole previous one is still there to complete its prefetched context.
+ */
+export const SECOND_RETAIN_MS = 2 * Math.max(...Object.values(TIMEFRAMES).map((tf) => tf.ms));
 /** An exchange 1s kline is taken as final this long after its second ended. */
 export const FINAL_MS = 2000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * The 1-second bars of the last 15 minutes, shared by both timeframes and kept in
- * IndexedDB like the books. A reconnect or a reload rebuilds the running candles from
- * them and downloads only the seconds it missed, not every second since each candle
- * opened (once per timeframe).
+ * The 1-second bars of the last few minutes (SECOND_RETAIN_MS), kept in IndexedDB.
+ * A reconnect or a reload rebuilds the running candle from them and downloads only the
+ * seconds it missed, not every second since the candle opened.
  *  - live: its own SecondBarBuilder on the shared trade stream. A second is kept once a
  *    trade of a later second proves it complete; never the second the stream (re)started
  *    in (its first trades were missed), never a guessed quiet second.
@@ -107,9 +109,6 @@ export class SecondStore {
       prev = b;
     }
   }
-
-  /** Writes these bars again (their high/low order was learned later). */
-  save(bars) { this.pending.push(...bars); }
 
   /** Bars kept by earlier pages, from `from` on (this page's own bars win). */
   async load(from) {

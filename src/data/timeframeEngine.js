@@ -1,20 +1,19 @@
-import { SecondBarBuilder } from './barBuilder.js';
+import { SecondBarBuilder, aggregateBars } from './barBuilder.js';
 import { CandleSession, replay } from '../session/candleSession.js';
-import { buildContext, tolerances } from '../session/context.js';
-import { aggregateBars } from '../session/levels.js';
+import { buildContext } from '../session/context.js';
 import { candleStart, secondStart } from '../core/utils.js';
-import { TIMEFRAME_ORDER, CHART_CANDLES } from '../config.js';
+import { CHART_CANDLES } from '../config.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-/** The next candle's context is downloaded this long before the close, staggered per timeframe. */
+/** The next candle's context is downloaded this long before the close (at most in its last quarter). */
 export const PREFETCH_MS = 60_000;
 
 /**
- * Keeps one correct CandleSession of ONE timeframe (M15 or M5) alive.
- * The shared feed (MarketDataManager) owns the single WebSocket, the clock, the book
- * cache and the trade de-duplication; it hands every trade and book to each engine.
+ * Keeps one correct CandleSession of ONE timeframe (M5) alive.
+ * The shared feed (MarketDataManager) owns the single WebSocket, the clock and the trade
+ * de-duplication; it hands every trade to each engine.
  *  sync()  = rebuild the running candle from the kept 1-second bars (exchange 1s
- *            klines only for the seconds missing there) and the book cache, then
+ *            klines only for the seconds missing there), then
  *            continue from the buffered live trades (used at start, after
  *            gaps/reconnects and at every new candle). The candle's context is
  *            downloaded once per candle, so a reconnect does not ask for it again.
@@ -92,21 +91,13 @@ export class TimeframeEngine {
     }
   }
 
-  /** A live depth20 book (parsed), received at time t. */
-  book(depth, t) { if (!this.syncing) this.session?.addBook(depth, t); }
-
   /**
-   * Context bars for a candle opening at openTime, two requests: this timeframe's candles
-   * (the longer list for the E / I structure) and the 1m bars before the open.
+   * Context bars for a candle opening at openTime, one request: this timeframe's newest
+   * candles (the E / I structure and the chart; the running one too when it has opened).
    */
-  async #contextBars(openTime) {
+  async #contextBars() {
     const { tf } = this;
-    const { rest } = this.feed;
-    const [all, minutes] = await Promise.all([
-      rest.klines(tf.interval, { limit: Math.max(tf.contextCandles, tf.structureCandles) }),
-      rest.klines('1m', { endTime: openTime - 1, limit: tf.contextMinutes + 1 }),
-    ]);
-    return { candles: all.slice(-tf.contextCandles), structure: all, minutes };
+    return { candles: await this.feed.rest.klines(tf.interval, { limit: tf.structureCandles }) };
   }
 
   /**
@@ -120,20 +111,15 @@ export class TimeframeEngine {
     const { tf } = this;
     const run = this.feed.seconds.run(openTime - tf.ms, openTime);
     if (run.end < openTime) return null;
-    const steps = { candles: tf.ms, structure: tf.ms, minutes: 60_000 };
-    const out = {};
-    for (const [name, step] of Object.entries(steps)) {
-      const cut = Math.floor(pre.at / step) * step;
-      out[name] = [...pre.bars[name].filter((b) => b.t < cut), ...aggregateBars(run.bars, step, cut)];
-    }
-    return out;
+    const cut = Math.floor(pre.at / tf.ms) * tf.ms;
+    return { candles: [...pre.bars.candles.filter((b) => b.t < cut), ...aggregateBars(run.bars, tf.ms, cut)] };
   }
 
   /** Downloads the next candle's context bars during the last minute of this one. */
   async #prefetch(openTime) {
     this.pre = { openTime, at: this.now(), bars: null };
     try {
-      const bars = await this.#contextBars(openTime);
+      const bars = await this.#contextBars();
       if (this.pre?.openTime === openTime) this.pre.bars = bars;
     } catch { /* asked again at the open */ }
   }
@@ -143,10 +129,10 @@ export class TimeframeEngine {
     if (this.ctx?.openTime === openTime) return this.ctx;
     const { tf } = this;
     const local = this.#prefetched(openTime);
-    const bars = local ?? await this.#contextBars(openTime);
+    const bars = local ?? await this.#contextBars();
     let official = bars.candles.find((b) => b.t === openTime);
     if (!official && !local) official = (await this.feed.rest.klines(tf.interval, { startTime: openTime, limit: 1 }))[0];
-    const context = buildContext({ openTime, ...bars }, tf);
+    const context = buildContext({ openTime, candles: bars.candles });
     // the newest finished candles, for the floating window's chart (no extra request)
     const recent = bars.candles.filter((b) => b.t < openTime).slice(-CHART_CANDLES).map(({ t, o, h, l, c }) => ({ t, o, h, l, c }));
     const ctx = { openTime, context, open: official?.t === openTime ? official.o : null, local: !!local, recent };
@@ -168,9 +154,6 @@ export class TimeframeEngine {
     const open = official ?? seconds[0]?.o ?? firstTrade?.price;
     if (open == null) throw new Error('Waiting for the first trade of the new candle');
 
-    await feed.resolve(seconds, open, tolerances(open, context.atr, tf), 30);
-    // every book this page or an earlier one saw in this candle, in time order
-    const books = await feed.books.between(openTime, endTime);
     // live seconds kept meanwhile count too; then a hole before the buffer would invent seconds
     const run = feed.seconds.run(openTime, endTime);
     if (run.end < Math.min(this.bufStart, endTime)) {
@@ -179,13 +162,13 @@ export class TimeframeEngine {
       throw e;
     }
     seconds = run.bars;
-    return { context, open, seconds, books, runEnd: run.end };
+    return { context, open, seconds, runEnd: run.end };
   }
 
   /** Starts the session from the prepared data and continues with the buffered trades. */
-  #begin(openTime, { context, open, seconds, books, runEnd }) {
+  #begin(openTime, { context, open, seconds, runEnd }) {
     const session = new CandleSession(openTime, open, context, this.tf);
-    replay(session, seconds, books);
+    replay(session, seconds);
     this.session = session;
     const last = seconds[seconds.length - 1];
     const pending = this.buffer.filter((t) => this.start(t.time) >= openTime);
@@ -226,8 +209,7 @@ export class TimeframeEngine {
     if (this.start(now - 2000) > this.session.openTime) { this.sync(); return; }
     this.builder.flush(now);
     const next = this.session.openTime + this.tf.ms;
-    // staggered per timeframe, at most in the candle's last quarter
-    const lead = Math.min(PREFETCH_MS - 5000 * Math.max(0, TIMEFRAME_ORDER.indexOf(this.tf.id)), this.tf.ms / 4);
+    const lead = Math.min(PREFETCH_MS, this.tf.ms / 4);
     if (next - now <= lead && next - now > 3000 && this.pre?.openTime !== next) this.#prefetch(next);
   }
 }
