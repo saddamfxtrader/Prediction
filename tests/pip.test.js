@@ -54,7 +54,7 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { drawPip, pipLayout, cornerPad, CORNER_CSS, COLORS, smcOf, chartOf, leftText } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, cornerPad, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines } = await import('../src/ui/pipDraw.js');
 const { VideoPip, pictureSize, windowCssWidth } = await import('../src/ui/videoPip.js');
 
 const SHAPES = [16 / 9, 2, 2.39, 1.5, 1.3, 1, 0.75, 0.5625, 1 / 2.39];
@@ -206,7 +206,7 @@ test('chart data: finished candles from the context, then the running one; empty
   assert.equal(ch.price, running.c);
   assert.equal(ch.running, true);
   assert.equal(ch.label, 'M5');
-  assert.deepEqual(chartOf(recent, null), { label: 'M5', candles: recent, price: null, running: false, ranges: [], left: null });
+  assert.deepEqual(chartOf(recent, null), { label: 'M5', candles: recent, price: null, running: false, ranges: [], left: null, lines: [] });
   assert.deepEqual(chartOf(undefined, { ...running, c: NaN }).candles, []);
   // the time left until the running candle closes, in whole seconds (rounded up, never below 0)
   assert.equal(chartOf(recent, running, 'M5', [], 221.3).left, 222);
@@ -652,4 +652,104 @@ test('E / I rows: the breakouts since the latest CHoCH of each, "3/1" after CH (
       assert.ok(t.x0 >= S.x - 0.5 && t.x1 <= S.x + S.w + 0.5, `${t.str}: fits the width @ ${aspect.toFixed(2)}`);
     }
   }
+});
+
+test('E / I rows: a BOS from before the latest CHoCH is grey, even its own way; one after it is coloured', () => {
+  // E: BOS▲ (candle 5), then a CHoCH▼ and a CHoCH▲ (candle 9): the BOS▲ is older than the CHoCH
+  // I: CHoCH▼ (candle 9), then a BOS▼ (candle 12): it confirms the new trend
+  const S = { external: { bos: 1, choch: 1, bosT: 5, chochT: 9 }, internal: { bos: -1, choch: -1, bosT: 12, chochT: 9 } };
+  assert.deepEqual(smcOf(S).map((r) => [r.key, r.bosOld]), [['E', true], ['I', false]]);
+  const c = recorder();
+  drawPip(c, model({ smc: smcOf(S) }), { width: 1280, height: 720 });
+  const at = (str) => c.texts.find((t) => t.str === str);
+  assert.equal(at('BOS▲').color, COLORS.na, 'E: grey');
+  assert.equal(at('BOS▼').color, COLORS.bear, 'I: red');
+  assert.equal(at('CH▲').color, COLORS.bull);
+  // against the CHoCH it is old whatever the times; without times, only against it
+  assert.equal(smcOf({ external: { bos: -1, choch: 1, bosT: 12, chochT: 9 } })[0].bosOld, true);
+  assert.equal(smcOf({ external: { bos: 1, choch: 1 } })[0].bosOld, false);
+  assert.equal(smcOf({ external: { bos: 1, choch: 1, bosT: 5, chochT: null } })[0].bosOld, false);
+  // no CHoCH yet: nothing to be older than
+  assert.equal(smcOf({ external: { bos: 1, choch: 0, bosT: 5, chochT: null } })[0].bosOld, false);
+});
+
+// ---------- the latest E CHoCH and BOS on the chart ----------
+
+/** An E structure whose latest BOS and CHoCH broke the swings of CHART candles: [dir, from, t, price]. */
+const external = (bos, choch) => {
+  const br = (x) => (x ? { dir: x[0], from: CHART[x[1]].t, t: CHART[x[2]].t, price: x[3] } : null);
+  return { bos: bos?.[0] ?? 0, choch: choch?.[0] ?? 0, bosT: bos ? CHART[bos[2]].t : null, chochT: choch ? CHART[choch[2]].t : null,
+    bosBreak: br(bos), chochBreak: br(choch) };
+};
+const withLines = (x, extra = {}) => model({ chart: chartOf(CHART, running, 'M5', [], LEFT, x), ...extra });
+/** The structure lines drawn: fillRects as thick as a structure line (3 px at 1280 × 720), in their colours. */
+const linesOf = (c, L) => c.paints.filter((p) => p.op === 'fillRect' && Math.abs(p.h - Math.max(1.5, 0.04 * L.line)) < 1e-9
+  && [COLORS.bull, COLORS.bear, COLORS.na].includes(p.color));
+
+test('chart: the latest E CHoCH and BOS as two thin lines from the swing to the candle that broke it, the old BOS grey', () => {
+  // BOS▲ at candle 40 (the swing of candle 33), then a CHoCH▲ at candle 50 (the swing of candle 44):
+  // the BOS came before the CHoCH, so it is old
+  const x = external([1, 33, 40, CHART[33].h], [1, 44, 50, CHART[44].h]);
+  assert.deepEqual(structureLines(x).map((b) => [b.kind, b.dir, b.old]), [['BOS', 1, true], ['CHoCH', 1, false]]);
+  const c = painter();
+  const L = drawPip(c, withLines(x), { width: 1280, height: 720 });
+  const A = areaOf(L), slot = 0.4 * L.line;
+  const [bos, ch] = linesOf(c, L);
+  assert.equal(linesOf(c, L).length, 2);
+  assert.ok(bos.h > 2.5 && bos.h < 3.5, `thin: ${bos.h} px`);
+  assert.equal(bos.color, COLORS.na, 'the old BOS is grey, as in the E row');
+  assert.equal(ch.color, COLORS.bull, 'the CHoCH up is green');
+  assert.ok(Math.abs(ch.x - midOf(A, slot, 44)) < 1e-6 && Math.abs(ch.x + ch.w - midOf(A, slot, 50)) < 1e-6, 'from its swing to the candle that broke it');
+  assert.ok(Math.abs(bos.x - midOf(A, slot, 33)) < 1e-6 && Math.abs(bos.x + bos.w - midOf(A, slot, 40)) < 1e-6);
+  assert.ok(ch.at > candlesAt(c) && ch.at > bos.at, 'over the candles, the CHoCH on top');
+  // their words, centred over the lines of an up break, in their colours, smaller than the E / I line
+  const word = (s) => c.texts.find((t) => t.str === s);
+  const chW = word('CHoCH▲'), bosW = word('BOS▲', 0);
+  assert.ok(chW && Math.abs((chW.x0 + chW.x1) / 2 - (ch.x + ch.w / 2)) < 1e-6 && chW.y1 <= ch.y + 1e-6, 'over its line');
+  assert.equal(chW.color, COLORS.bull);
+  assert.ok(chW.size < 0.72 * L.line && Math.abs(chW.size - 0.36 * L.line) < 0.06, `${chW.size}px`);
+  assert.ok(bosW.y1 <= bos.y + 1e-6 && bosW.color === COLORS.na);
+  // a CHoCH down: red, its word under the line; a BOS after it, its way: red too (it confirms)
+  const d = painter();
+  const LD = drawPip(d, withLines(external([-1, 50, 55, CHART[50].l], [-1, 38, 45, CHART[38].l])), { width: 1280, height: 720 });
+  const [bosD, chD] = linesOf(d, LD);
+  assert.deepEqual([bosD.color, chD.color], [COLORS.bear, COLORS.bear]);
+  const chDW = d.texts.find((t) => t.str === 'CHoCH▼');
+  assert.ok(chDW.y0 >= chD.y + chD.h - 1e-6 && chDW.color === COLORS.bear, 'under its line');
+  assert.equal(d.texts.find((t) => t.str === 'BOS▼' && t.y1 < LD.smc.y).color, COLORS.bear);
+  // at every shape: every word inside the picture, none over another text
+  for (const aspect of SHAPES) checkDrawing(withLines(x), aspect, 80, `lines @ ${aspect.toFixed(2)}`);
+});
+
+test('chart lines off the chart: a swing off the left edge = from the left edge; a break off it = not drawn; the scale holds them', () => {
+  // the chart shows candles 22 .. 59 and the running one at 1280 × 720
+  const c = painter();
+  const L = drawPip(c, withLines(external(null, [1, 5, 30, 100_100])), { width: 1280, height: 720 });
+  const A = areaOf(L), slot = 0.4 * L.line;
+  const [ch] = linesOf(c, L);
+  assert.ok(Math.abs(ch.x - A.x) < 1e-6 && Math.abs(ch.x + ch.w - midOf(A, slot, 30)) < 1e-6, 'from the left edge');
+  assert.ok(Math.abs(ch.y + ch.h / 2 - A.y) < 1e-6, 'its price above every candle is the top of the scale');
+  assert.ok(c.texts.some((t) => t.str === 'CHoCH▲' && t.y0 >= A.y - 1e-6), 'its word kept inside the area');
+  // broken before the first candle shown: nothing of it, the scale is the candles' own
+  const gone = painter();
+  const LG = drawPip(gone, withLines(external([1, 2, 10, 100_100], null)), { width: 1280, height: 720 });
+  assert.equal(linesOf(gone, LG).length, 0);
+  assert.ok(!gone.texts.some((t) => /^(BOS|CHoCH)/.test(t.str) && t.y1 < LG.smc.y), 'no word on the chart (the E / I line has its own)');
+  // no structure, or nothing it broke: no lines
+  for (const x of [null, {}, { bos: 1, choch: 1 }, external(null, null)]) assert.deepEqual(chartOf(CHART, running, 'M5', [], LEFT, x).lines, []);
+  // what cannot be drawn is left out
+  assert.deepEqual(structureLines({ chochBreak: { dir: 2, from: 1, t: 2, price: 3 }, bosBreak: { dir: 1, from: 5, t: 2, price: 3 } }), []);
+  assert.deepEqual(structureLines({ bosBreak: { dir: -1, from: 1, t: 2, price: NaN } }), []);
+});
+
+test('chart lines: two words that would cover each other, the BOS word moves to the other side of its line', () => {
+  // a BOS▲ and a CHoCH▲ at almost the same price and over the same candles: words on both sides
+  const x = external([1, 40, 50, CHART[40].h], [1, 41, 50, CHART[40].h + 1]);
+  const c = painter();
+  const L = drawPip(c, withLines(x), { width: 1280, height: 720 });
+  const [bos] = linesOf(c, L);
+  const chW = c.texts.find((t) => t.str === 'CHoCH▲'), bosW = c.texts.find((t) => t.str === 'BOS▲' && t.y1 < L.smc.y);
+  assert.ok(chW.y1 <= bos.y + 1e-6, 'the CHoCH word over the lines');
+  assert.ok(bosW.y0 >= bos.y + bos.h - 1e-6, 'the BOS word under its line');
+  checkDrawing(withLines(x), 16 / 9, 80, 'two words');
 });

@@ -163,8 +163,8 @@ test('reconnect in the same candle: only the missed seconds are downloaded, the 
     assert.ok(seen.has(Math.floor(T / 300_000) * 300_000) && seen.has(T - 3000), 'the M5 candle from its open');
     assert.ok(!seen.has(Math.floor(T / 300_000) * 300_000 - 1000), 'nothing before it');
     assert.deepEqual(feed.list().map((e) => e.tf.id), ['M5']);
-    // the timeframe's own candles: 300 of them in one request, for the E / I structure and the chart
-    assert.deepEqual(calls.limits, ['5m:300'], calls.limits.join());
+    // the timeframe's own candles: 1000 of them in one request, for the E / I structure and the chart
+    assert.deepEqual(calls.limits, ['5m:1000'], calls.limits.join());
     for (const e of feed.list()) {
       const { internal, external } = e.ctx.context;
       assert.ok(internal && external, e.tf.id);

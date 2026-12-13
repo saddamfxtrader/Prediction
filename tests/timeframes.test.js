@@ -23,7 +23,8 @@ test('config: one timeframe, M5 (the floating window); nothing of M15 is left', 
   assert.deepEqual(TIMEFRAME_ORDER, ['M5']);
   assert.deepEqual(Object.keys(TIMEFRAMES), ['M5']);
   const tf = TIMEFRAMES.M5;
-  assert.deepEqual({ ...tf }, { id: 'M5', label: 'M5', interval: '5m', ms: 300_000, structureCandles: 300, sec: 300 });
+  assert.deepEqual({ ...tf }, { id: 'M5', label: 'M5', interval: '5m', ms: 300_000, structureCandles: 1000, sec: 300 });
+  assert.ok(tf.structureCandles <= 1000, 'one request: Binance gives at most 1000 candles');
   assert.equal(TIMEFRAMES.M15, undefined);
   assert.ok(CHART_CANDLES <= tf.structureCandles, 'the chart is drawn from the same download');
   // an unknown or removed timeframe is M5
