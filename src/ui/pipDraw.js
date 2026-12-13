@@ -17,12 +17,17 @@
  *    breakout (price closed back before it went far) is a hollow grey △ / ▽ on its candle, the
  *    same range running on (one place, one range: no second box). When E CH
  *    turns, those of the old trend are gone (the ones since the I CHoCH that began the new
- *    trend's move stay). No table, no text.
+ *    trend's move stay). No table.
+ *  - On the chart, the latest E CHoCH and the latest E BOS (src/analyzers/structure.js): two thin
+ *    lines at the swing each one broke, from that swing's candle to the candle that closed beyond
+ *    it, with a small "CHoCH▲" / "BOS▼" over an up break (under a down one). Green up, red down; a
+ *    BOS from before the latest CHoCH is old: grey, as in the E row. Shown while its breaking
+ *    candle is on the chart; the swing may be off the left edge (the line starts there). No I.
  *  - At the very bottom one line: the M5 E / I structure, "E CH▲ 3/1 BOS▲ · I CH▼ 0/2 BOS▲"
- *    (▲ green bullish, ▼ red bearish, – grey none yet; a BOS from before the latest CHoCH,
- *    against it, is grey). "3/1": the bullish / bearish range breakouts since the latest CHoCH
- *    of that row (E: since E CH turned, I: since I CH turned). It always stays one line: its
- *    text shrinks to fit. More lines (model.lines) go above it, never below.
+ *    (▲ green bullish, ▼ red bearish, – grey none yet; a BOS from before the latest CHoCH is
+ *    grey: only a BOS after it, its way, confirms the new trend). "3/1": the bullish / bearish
+ *    range breakouts since the latest CHoCH of that row (E: since E CH turned, I: since I CH
+ *    turned). It always stays one line: its text shrinks to fit. More lines (model.lines) go above it, never below.
  *  - Phones round the window's corners: everything stays inside a margin the rounding cannot
  *    reach (cornerPad). Every text is measured and shrunk to its own box.
  *  - Data that is not live (offline, stale, syncing): the whole picture is dimmed.
@@ -114,10 +119,12 @@ function row(c, parts, r) {
 }
 
 /**
- * E / I rows of a snapshot's structure: the latest CHoCH and BOS of each, +1 / −1, 0 none yet.
- * breakouts ({ external, internal }, each { up, down }): the range breakouts since the latest
- * E CHoCH and since the latest I CHoCH, shown on that row after its CH (`count`; null when
- * unknown, or before any CHoCH of that row).
+ * E / I rows of a snapshot's structure: the latest CHoCH and BOS of each, +1 / −1, 0 none yet
+ * (bosT / chochT: the times of their candles). The BOS is old (grey) when it came before the
+ * latest CHoCH: against it, or its way but older (times known); only a BOS after the CHoCH
+ * confirms the new trend. breakouts ({ external, internal }, each { up, down }): the range
+ * breakouts since the latest E CHoCH and since the latest I CHoCH, shown on that row after its
+ * CH (`count`; null when unknown, or before any CHoCH of that row).
  */
 export function smcOf(structure, breakouts = null) {
   const dir = (x) => (x === 1 || x === -1 ? x : 0);
@@ -125,8 +132,24 @@ export function smcOf(structure, breakouts = null) {
   const count = (b) => (whole(b?.up) && whole(b?.down) ? { up: b.up, down: b.down } : null);
   return [['E', structure?.external, breakouts?.external], ['I', structure?.internal, breakouts?.internal]].map(([key, x, b]) => {
     const choch = dir(x?.choch), bos = dir(x?.bos);
-    return { key, choch, bos, bosOld: choch !== 0 && bos !== 0 && bos !== choch, count: choch !== 0 ? count(b) : null };
+    const older = Number.isFinite(x?.bosT) && Number.isFinite(x?.chochT) && x.bosT < x.chochT;
+    return { key, choch, bos, bosOld: choch !== 0 && bos !== 0 && (bos !== choch || older), count: choch !== 0 ? count(b) : null };
   });
+}
+
+/**
+ * The chart's lines of a structure (the E one): its latest BOS and CHoCH as { kind, dir, price,
+ * from, t, old }: the swing broken (price, its candle `from`) and the candle that closed beyond it
+ * (t). The BOS is old (grey) when it came before the CHoCH, as in its row. Nothing unknown.
+ */
+export function structureLines(x) {
+  const ok = (b) => b && (b.dir === 1 || b.dir === -1) && [b.price, b.from, b.t].every(Number.isFinite) && b.from <= b.t ? b : null;
+  const ch = ok(x?.chochBreak), bos = ok(x?.bosBreak);
+  const line = (kind, b, old) => ({ kind, dir: b.dir, price: b.price, from: b.from, t: b.t, old });
+  return [
+    ...(bos ? [line('BOS', bos, Boolean(ch) && (bos.t < ch.t || bos.dir !== ch.dir))] : []),
+    ...(ch ? [line('CHoCH', ch, false)] : []),
+  ];
 }
 
 /** "E CH▲ 3/1 BOS▲ · I CH▼ 0/2 BOS▲" as coloured parts. */
@@ -152,16 +175,18 @@ function rangeOk(r) {
 
 /**
  * The chart: the finished candles of the context and the running one ({ t, o, h, l, c }), newest
- * last, the ranges kept (src/analyzers/range.js `ranges`) and the whole seconds left until the
- * running candle closes (left; null without a running candle or a time).
+ * last, the ranges kept (src/analyzers/range.js `ranges`), the whole seconds left until the
+ * running candle closes (left; null without a running candle or a time) and the lines of the
+ * latest CHoCH and BOS of `structure` (the E one, src/analyzers/structure.js; structureLines).
  */
-export function chartOf(recent, live, label = 'M5', ranges = [], left = null) {
+export function chartOf(recent, live, label = 'M5', ranges = [], left = null, structure = null) {
   const ok = (b) => b && [b.o, b.h, b.l, b.c].every(Number.isFinite);
   const run = ok(live) ? live : null;
   const closed = (recent ?? []).filter((b) => ok(b) && (!run || b.t < run.t));
   const boxes = (Array.isArray(ranges) ? ranges : []).map(rangeOk).filter(Boolean);
   const secs = run && Number.isFinite(left) ? Math.max(0, Math.ceil(left)) : null;
-  return { label, candles: run ? [...closed, run] : closed, price: run?.c ?? null, running: Boolean(run), ranges: boxes, left: secs };
+  return { label, candles: run ? [...closed, run] : closed, price: run?.c ?? null, running: Boolean(run), ranges: boxes, left: secs,
+    lines: structureLines(structure) };
 }
 
 /**
@@ -249,6 +274,50 @@ const failedLine = (line) => Math.max(1.5, 0.035 * line);
 /** A range's failed breakouts that can be drawn ({ t, dir }). */
 const failedOf = (r) => (Array.isArray(r.failed) ? r.failed : []).filter((f) => f && (f.dir === 1 || f.dir === -1) && Number.isFinite(f.t));
 
+/**
+ * A structure line's width and its word's size: 3 px and 28 px in a 1280 × 720 picture (thinner
+ * than a range's POC is strong, its word smaller than the E / I line's text).
+ */
+const structureStyle = (line) => ({ width: Math.max(1.5, 0.04 * line), size: 0.36 * line, gap: 0.08 * line });
+
+/**
+ * Where a structure line lies among the candles shown (list, newest last): x0 at its swing's
+ * candle (the left edge when that is off the chart), x1 at the candle that broke it. null when
+ * the breaking candle is not shown.
+ */
+function lineSpan(list, b, midOf, area) {
+  const i1 = list.findIndex((x) => x.t === b.t);
+  if (i1 < 0) return null;
+  const i0 = b.from < list[0].t ? -1 : list.findIndex((x) => x.t >= b.from);
+  return { x0: i0 < 0 ? area.x : midOf(Math.min(i0, i1)), x1: midOf(i1) };
+}
+
+/** A structure line over the candles: a thin line at the swing's price from x0 to x1. */
+function structureLine(c, b, { x0, x1 }, py, line) {
+  const { width } = structureStyle(line);
+  c.fillStyle = b.old ? COLORS.na : COLORS[b.dir > 0 ? 'bull' : 'bear'];
+  c.fillRect(x0, py(b.price) - width / 2, Math.max(width, x1 - x0), width);
+}
+
+/**
+ * A structure line's word ("CHoCH▲", "BOS▼") centred on it, over an up break and under a down
+ * one, inside the area: on the other side when that would cover a word already placed (taken),
+ * none when both would. Adds its box to taken.
+ */
+function structureWord(c, b, { x0, x1 }, py, area, line, taken) {
+  const { size, gap } = structureStyle(line);
+  const word = `${b.kind}${b.dir > 0 ? '▲' : '▼'}`, w = measure(c, word, size), y = py(b.price);
+  const x = Math.min(Math.max((x0 + x1) / 2, area.x + w / 2), area.x + area.w - w / 2);
+  for (const side of b.dir > 0 ? [-1, 1] : [1, -1]) {
+    const ty = Math.min(Math.max(y + side * (gap + size / 2), area.y + size / 2), area.y + area.h - size / 2);
+    const box = { x0: x - w / 2, x1: x + w / 2, y0: ty - size / 2, y1: ty + size / 2 };
+    if (taken.some((o) => Math.min(o.x1, box.x1) > Math.max(o.x0, box.x0) && Math.min(o.y1, box.y1) > Math.max(o.y0, box.y0))) continue;
+    text(c, word, x, ty, size, b.old ? COLORS.na : COLORS[b.dir > 0 ? 'bull' : 'bear'], { align: 'center' });
+    taken.push(box);
+    return;
+  }
+}
+
 /** Whole-number price for the chart's scale: "97,512". */
 const priceText = (x) => (Number.isFinite(x) ? Math.round(x).toLocaleString('en-US') : '');
 
@@ -257,8 +326,8 @@ export const leftText = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(
 
 /**
  * The candle chart in box r: as many of the newest candles as fit at `slot` px each, and the
- * ranges among them. No candles: "no data yet".
- * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left } (chartOf).
+ * ranges and the latest E CHoCH / BOS lines among them. No candles: "no data yet".
+ * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left, lines } (chartOf).
  */
 function candleChart(c, ch, r, line) {
   const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line);
@@ -282,9 +351,12 @@ function candleChart(c, ch, r, line) {
     const xEnd = span.iOut >= 0 ? midOf(span.iOut) : span.out ? x1 : right;
     return xEnd > x0 ? { r, span, x0, x1, xEnd } : null;
   }).filter(Boolean);
+  // the latest E CHoCH and BOS whose breaking candle is shown
+  const marks = (ch.lines ?? []).map((b) => ({ b, span: lineSpan(list, b, midOf, area) })).filter((m) => m.span);
   let hi = -Infinity, lo = Infinity;
   for (const b of list) { if (b.h > hi) hi = b.h; if (b.l < lo) lo = b.l; }
   for (const { r: rg } of drawn) { hi = Math.max(hi, rg.hi); lo = Math.min(lo, rg.lo); } // a box drawn is whole on the scale
+  for (const { b } of marks) { hi = Math.max(hi, b.price); lo = Math.min(lo, b.price); } // and a line drawn
   if (!(hi > lo)) { hi += 1; lo -= 1; }
   const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
   // top right: the time left until the running candle closes
@@ -321,6 +393,10 @@ function candleChart(c, ch, r, line) {
     }
     if (span.iOut >= 0) breakoutMark(c, list[span.iOut], midOf(span.iOut), span.out.dir, py, area, line);
   }
+  // the latest E BOS and CHoCH lines (the CHoCH on top), then their words (the CHoCH's first)
+  for (const { b, span } of marks) structureLine(c, b, span, py, line);
+  const taken = [];
+  for (const { b, span } of [...marks].reverse()) structureWord(c, b, span, py, area, line, taken);
   // the price now: a faint thin line across the chart
   if (Number.isFinite(ch.price) && ch.running) {
     const was = c.globalAlpha, { price } = rangeLines(line);

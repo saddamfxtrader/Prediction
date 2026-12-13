@@ -5,8 +5,11 @@
  * One timeframe:
  *  interval          Binance kline interval (REST)
  *  ms / sec          candle length
- *  structureCandles  finished candles of this timeframe for the E / I structure (CHoCH / BOS,
- *                    src/analyzers/structure.js); the chart shows the newest of them
+ *  structureCandles  candles of this timeframe for the E / I structure (CHoCH / BOS,
+ *                    src/analyzers/structure.js) and its ranges, one request (Binance gives at
+ *                    most 1000); the chart shows the newest of them. 1000 M5 candles (about 3½
+ *                    days) hold every trend's start: with 300 the oldest candle leaving the
+ *                    window could turn a CHoCH into a BOS, or drop it, with nothing happening
  *
  * M5: the floating window's chart and E / I structure.
  */
@@ -14,7 +17,7 @@ const H = 3_600_000;
 const tf = (x) => Object.freeze({ ...x, sec: x.ms / 1000 });
 
 export const TIMEFRAMES = Object.freeze({
-  M5: tf({ id: 'M5', label: 'M5', interval: '5m', ms: H / 12, structureCandles: 300 }),
+  M5: tf({ id: 'M5', label: 'M5', interval: '5m', ms: H / 12, structureCandles: 1000 }),
 });
 
 export const TIMEFRAME_ORDER = Object.freeze(['M5']);

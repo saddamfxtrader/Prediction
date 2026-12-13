@@ -31,8 +31,8 @@ const market = new MarketDataManager({ onChange: () => loop.change(), onData: ()
 
 /**
  * The floating window's picture: the M5 chart with its running candle, the ranges of the trend
- * now and the time left until that candle closes (on the market's clock), and its E / I
- * structure with their breakouts.
+ * now, the lines of the latest E CHoCH and BOS and the time left until that candle closes (on the
+ * market's clock), and its E / I structure with their breakouts.
  */
 function pipModel() {
   const e = market.engines.M5, ses = e.session, live = isLive(e);
@@ -41,7 +41,7 @@ function pipModel() {
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c };
   const recent = e.ctx?.openTime === ses.openTime ? e.ctx.recent : [];
   const left = (ses.openTime + e.tf.ms - market.now()) / 1000;
-  return { live, chart: chartOf(recent, running, 'M5', ses.ranges, left), smc: smcOf(ses.smc, ses.breakouts) };
+  return { live, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc.external), smc: smcOf(ses.smc, ses.breakouts) };
 }
 
 floating = new FloatingWindow(win, { pipSource: pipModel });
