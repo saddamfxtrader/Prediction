@@ -6,9 +6,12 @@ const shownStructure = (x) => (x ? { bos: x.bos, choch: x.choch } : null);
 /**
  * One candle of one timeframe = one session. Nothing is carried over to the next one.
  * It keeps the running candle (open, high, low, the latest close) for the floating window's
- * chart, and the E / I structure of the finished candles before it (`smc`, from the context:
- * fixed inside the candle, { bos, choch } each the direction of the latest one, +1 / −1,
- * 0 = none yet; null without finished candles).
+ * chart, and what the finished candles before it show, all from the context and fixed inside
+ * the candle:
+ *   smc        the E / I structure ({ bos, choch } each the direction of the latest one,
+ *              +1 / −1, 0 = none yet; null without finished candles)
+ *   range      the latest consolidation range (src/analyzers/range.js), or null
+ *   breakouts  range breakouts since the latest external CHoCH ({ up, down }), or null
  * tf: a TIMEFRAMES entry or id (default M5). context: buildContext() of this candle.
  */
 export class CandleSession {
@@ -24,6 +27,8 @@ export class CandleSession {
     this.bars = 0;
     this.lastBarT = openTime - 1000;
     this.smc = { internal: shownStructure(context?.internal), external: shownStructure(context?.external) };
+    this.range = context?.range?.latest ?? null;
+    this.breakouts = context?.range?.count ?? null;
   }
 
   get current() { return this.close ?? this.open; }

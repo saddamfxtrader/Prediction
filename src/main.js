@@ -3,10 +3,11 @@ import { FloatingWindow } from './ui/floatingWindow.js';
 import { RenderLoop } from './ui/renderLoop.js';
 import { SessionBar } from './ui/sessionBar.js';
 import { chartOf, smcOf } from './ui/pipDraw.js';
+import { BreakoutSound } from './ui/sound.js';
 
 /*
  * One window: the trading sessions and Pop out, on one market feed (M5 for the floating
- * window's chart and E / I structure).
+ * window's chart, its range and its E / I structure). A range breakout plays its sound once.
  */
 const win = document.getElementById('app-window');
 const sessions = new SessionBar(win.querySelector('[data-ref="sessions"]'));
@@ -15,24 +16,30 @@ const sessions = new SessionBar(win.querySelector('[data-ref="sessions"]'));
 const isLive = (e) => e.status.connection === 'live' && e.synced && !e.isStale() && Boolean(e.session);
 
 let floating = null;
+const breakoutSound = new BreakoutSound();
 
 // Draw about twice a second: on live messages when the last drawing is 500 ms old, and
 // within 400 ms of any other change (the timer is the backup). The floating window follows.
 const loop = new RenderLoop(() => {
   sessions.render(market.now());
+  const m5 = market.engines.M5;
+  breakoutSound.check(m5.session, m5.tf.ms);
   floating?.refreshPip();
 });
 
 const market = new MarketDataManager({ onChange: () => loop.change(), onData: () => loop.data() });
 
-/** The floating window's picture: the M5 chart with its running candle and its E / I structure. */
+/**
+ * The floating window's picture: the M5 chart with its running candle and its latest range, and
+ * its E / I structure with the range breakouts since the latest E CHoCH.
+ */
 function pipModel() {
   const e = market.engines.M5, ses = e.session, live = isLive(e);
   if (!ses) return { live: false };
   const c = live ? e.price : ses.current;
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c };
   const recent = e.ctx?.openTime === ses.openTime ? e.ctx.recent : [];
-  return { live, chart: chartOf(recent, running), smc: smcOf(ses.smc) };
+  return { live, chart: chartOf(recent, running, 'M5', ses.range), smc: smcOf(ses.smc, ses.breakouts) };
 }
 
 floating = new FloatingWindow(win, { pipSource: pipModel });

@@ -17,6 +17,9 @@
  * CHoCH (Change of Character: the trend turns), a break WITH it, or the very first one, is a
  * BOS (Break of Structure: the trend goes on). So each break is either a BOS or a CHoCH, and
  * the window shows the direction of the latest of each (+1 bullish, −1 bearish, 0 none yet).
+ * The time of the candle that made the latest CHoCH is kept too (`chochT`): the E row counts
+ * the range breakouts since then (src/analyzers/range.js), so the count starts again at every
+ * external CHoCH, that is every time E CH turns from bullish to bearish or back.
  */
 
 /** Candles on each side of an internal swing (a 5-candle fractal). */
@@ -24,9 +27,12 @@ export const INTERNAL_PIVOT = 2;
 /** Candles on each side of an external swing (a 21-candle fractal). */
 export const EXTERNAL_PIVOT = 10;
 
-/** Labels one structure break (dir +1 up, −1 down) as SMC does and updates `state` in place. */
-export function structureBreak(state, dir) {
-  if (state.trend === -dir) state.choch = dir; else state.bos = dir;
+/**
+ * Labels one structure break (dir +1 up, −1 down) by the candle at time t as SMC does and
+ * updates `state` in place; a CHoCH also keeps t (`chochT`).
+ */
+export function structureBreak(state, dir, t = null) {
+  if (state.trend === -dir) { state.choch = dir; state.chochT = t; } else state.bos = dir;
   state.trend = dir;
   return state;
 }
@@ -55,19 +61,20 @@ export function addFractalCandle(st, bar, strength) {
     if (low) st.low = { price: b.l, t: b.t, broken: false };
   }
   const close = bar.c;
-  if (st.high && !st.high.broken && close > st.high.price) { st.high.broken = true; structureBreak(st, 1); }
-  if (st.low && !st.low.broken && close < st.low.price) { st.low.broken = true; structureBreak(st, -1); }
+  if (st.high && !st.high.broken && close > st.high.price) { st.high.broken = true; structureBreak(st, 1, bar.t); }
+  if (st.low && !st.low.broken && close < st.low.price) { st.low.broken = true; structureBreak(st, -1, bar.t); }
   return st;
 }
 
 /**
  * Fractal structure of finished candles ({ t, h, l, c }, oldest first): the latest swing high
  * and low ({ price, t, broken }), the SMC labels of the breaks so far ({ trend, bos, choch }:
- * +1 / −1, 0 = none yet) and the last candles (`recent`). A swing at candle j is known once
- * `strength` candles closed after it; a later close beyond it breaks it (once).
+ * +1 / −1, 0 = none yet; chochT = the time of the candle of the latest CHoCH, null none yet)
+ * and the last candles (`recent`). A swing at candle j is known once `strength` candles closed
+ * after it; a later close beyond it breaks it (once).
  */
 export function fractalStructure(candles, { strength = INTERNAL_PIVOT } = {}) {
-  const st = { high: null, low: null, trend: 0, bos: 0, choch: 0, recent: [] };
+  const st = { high: null, low: null, trend: 0, bos: 0, choch: 0, chochT: null, recent: [] };
   for (const b of candles ?? []) addFractalCandle(st, b, strength);
   return st;
 }
