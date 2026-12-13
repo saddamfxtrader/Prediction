@@ -173,7 +173,7 @@ test('chart data: finished candles from the context, then the running one; empty
   assert.equal(ch.price, running.c);
   assert.equal(ch.running, true);
   assert.equal(ch.label, 'M5');
-  assert.deepEqual(chartOf(recent, null), { label: 'M5', candles: recent, price: null, running: false, range: null });
+  assert.deepEqual(chartOf(recent, null), { label: 'M5', candles: recent, price: null, running: false, ranges: [] });
   assert.deepEqual(chartOf(undefined, { ...running, c: NaN }).candles, []);
 });
 
@@ -299,7 +299,7 @@ test('OPPO A6 (ColorOS): square window, 44 px corners at 2×: nothing is cut', a
   }
 });
 
-// ---------- the range (src/analyzers/range.js) and the E row's breakout count ----------
+// ---------- the ranges (src/analyzers/range.js) and the E row's breakout count ----------
 
 /** A recorder that also keeps the colour of every fillRect and fill. */
 function painter() {
@@ -311,46 +311,54 @@ function painter() {
   return c;
 }
 const CHART = candles(60);
-/** A range over finished candles 48 .. 57 (of 60), its POC in the 9th of 24 bins. */
-function rangeOf(extra = {}) {
-  const own = CHART.slice(48, 58);
+/** A range over finished candles i0 .. i0 + n − 1 (of 60), its POC in the 9th of 24 bins. */
+function rangeOf(i0 = 48, n = 6, extra = {}) {
+  const own = CHART.slice(i0, i0 + n);
   const hi = Math.max(...own.map((b) => b.h)), lo = Math.min(...own.map((b) => b.l));
   const profile = Array.from({ length: 24 }, (_, k) => (k === 8 ? 1 : 0.2 + 0.03 * (k % 5)));
-  return { start: CHART[48].t, n: 10, hi, lo, poc: lo + (8.5 / 24) * (hi - lo), pocBin: 8, profile, out: null, ...extra };
+  return { start: own[0].t, end: own.at(-1).t, n, hi, lo, poc: lo + (8.5 / 24) * (hi - lo), pocBin: 8, profile, out: null, ...extra };
 }
-const withRange = (range, extra = {}) => model({ chart: chartOf(CHART, running, 'M5', range), smc: smcOf(SMC, { up: 3, down: 1 }), ...extra });
+const outAt = (i, dir) => ({ out: { t: CHART[i].t, dir } });
+const withRanges = (ranges, extra = {}) => model({ chart: chartOf(CHART, running, 'M5', ranges), smc: smcOf(SMC, { up: 3, down: 1 }), ...extra });
 /** The chart's candle area, as candleChart lays it out. */
 const areaOf = (L) => { const ls = 0.7 * L.line, ps = 0.6 * L.line; return { x: L.chart.x, y: L.chart.y + ls * 1.2, w: L.chart.w, h: L.chart.h - ls * 1.2 - ps * 1.2 }; };
+/** Left and right edge of CHART candle j's slot (60 finished + the running one at the right edge). */
+const slotOf = (A, slot, j) => [A.x + A.w - (61 - j) * slot, A.x + A.w - (60 - j) * slot];
+/** The width of a range's hairline edge at a picture's line size. */
+const hair = (L) => Math.max(1, 0.0125 * L.line) + 1e-9;
+const DASH = { 1: 'rgba(34,197,139,0.7)', '-1': 'rgba(255,83,103,0.7)' };
 
-test('range: thin edges, a small volume profile and the POC line, inside the chart at every shape', () => {
+test('ranges: hairline edges over their own candles only, a small profile and a POC line each, at every shape', () => {
+  const many = [rangeOf(30, 4, outAt(35, 1)), rangeOf(38, 2, outAt(42, -1)), rangeOf(44, 3, outAt(52, 1)), rangeOf(54, 5)];
   for (const aspect of SHAPES) {
-    for (const r of [rangeOf(), rangeOf({ out: { t: CHART[58].t, dir: 1 } }), rangeOf({ out: { t: CHART[59].t, dir: -1 } })]) {
-      checkDrawing(withRange(r), aspect, 80, `range ${r.out?.dir ?? 0} @ ${aspect.toFixed(2)}`);
+    for (const rs of [[rangeOf()], [rangeOf(48, 6, outAt(58, 1))], [rangeOf(48, 6, outAt(59, -1))], many]) {
+      checkDrawing(withRanges(rs), aspect, 80, `ranges ${rs.length} @ ${aspect.toFixed(2)}`);
     }
   }
   const c = painter();
-  const L = drawPip(c, withRange(rangeOf()), { width: 1280, height: 720 });
-  const A = areaOf(L), right = A.x + A.w, slot = 0.4 * L.line;
+  const L = drawPip(c, withRanges([rangeOf()]), { width: 1280, height: 720 });
+  const A = areaOf(L), slot = 0.4 * L.line;
   // the candles are drawn as before: a wick and a body each, nothing of the range among them
   assert.equal(c.calls.filter(([n]) => n === 'rect').length, 2 * Math.min(61, Math.floor(L.chart.w / slot)));
   const candlesAt = c.paints.find((p) => p.op === 'fill').at;
   const edges = c.paints.filter((p) => p.op === 'fillRect' && p.color === COLORS.info);
   assert.equal(edges.length, 2, 'a line at the high and one at the low');
-  const x0 = right - (61 - 48) * slot; // the left edge of the range's first candle (60 finished + the running one)
+  const [x0] = slotOf(A, slot, 48), [, x1] = slotOf(A, slot, 53); // its own candles 48 .. 53
   for (const e of edges) {
     assert.ok(e.at < candlesAt, 'behind the candles');
-    assert.ok(Math.abs(e.x - x0) < 1e-6 && Math.abs(e.x + e.w - right) < 1e-6, 'from its first candle to the right edge while it runs');
-    assert.ok(e.h >= 2 && e.h <= 0.05 * L.line, 'thin');
+    assert.ok(Math.abs(e.x - x0) < 1e-6 && Math.abs(e.x + e.w - x1) < 1e-6, 'over its own candles only, even while it runs');
+    assert.ok(e.h >= 1 && e.h <= hair(L) && e.h <= 1.5, 'a hairline');
   }
   const profile = c.paints.filter((p) => p.op === 'fillRect' && p.at < candlesAt && ![COLORS.info, COLORS.bg].includes(p.color));
   assert.equal(profile.length, 24, 'one bar a price bin');
   const poc = profile.filter((p) => p.color.startsWith('rgba(245,184,61'));
   assert.equal(poc.length, 1, 'the POC bin is amber');
-  assert.ok(profile.every((p) => p.x > x0 && p.x + p.w <= x0 + 5 * slot + 3 && p.w > 0), 'from the range\'s left edge, a few candles wide');
+  assert.ok(profile.every((p) => p.x > x0 && p.x + p.w <= x0 + 0.45 * (x1 - x0) + 2 && p.w > 0), 'from the range\'s left edge, inside it');
   assert.equal(Math.max(...profile.map((p) => p.w)), poc[0].w, 'the POC bar is the longest');
   const line = c.paints.find((p) => p.op === 'fillRect' && p.color === COLORS.poc);
   assert.ok(line && line.at > candlesAt, 'the POC line, over the candles');
-  assert.ok(Math.abs(line.x - x0) < 1e-6 && Math.abs(line.x + line.w - right) < 1e-6);
+  assert.ok(Math.abs(line.x - x0) < 1e-6 && Math.abs(line.x + line.w - x1) < 1e-6);
+  assert.ok(line.h > edges[0].h && line.h <= 0.02 * L.line, 'the strongest line, a little more than the edges, still thin');
   const [top, bottom] = edges.map((e) => e.y + e.h / 2).sort((a, b) => a - b);
   const yP = line.y + line.h / 2;
   assert.ok(yP > top && yP < bottom, 'the POC is inside the range');
@@ -358,50 +366,99 @@ test('range: thin edges, a small volume profile and the POC line, inside the cha
     assert.ok(p.x >= L.chart.x - 1e-6 && p.x + p.w <= L.chart.x + L.chart.w + 1e-6 && p.y >= A.y - 3 && p.y + p.h <= A.y + A.h + 3, 'inside the chart');
   }
   assert.ok(!c.calls.some(([n]) => n === 'moveTo'), 'no breakout mark while it runs');
+  assert.ok(!c.paints.some((p) => Object.values(DASH).includes(p.color)), 'no dotted line while it runs');
+  // the bigger picture of a desktop window: still hairlines
+  const big = painter();
+  const LB = drawPip(big, withRanges([rangeOf()]), { width: 2560, height: 1440 });
+  assert.ok(big.paints.filter((p) => p.color === COLORS.info).every((e) => e.h <= hair(LB)));
 });
 
-test('range breakout: it ends at the breakout candle, the broken edge green / red, the other grey, a ▲ / ▼ on that candle', () => {
+test('range breakout: the broken edge green / red, the other grey, a dotted hairline to the breakout candle, a ▲ / ▼ on it', () => {
   for (const [dir, tone] of [[1, COLORS.bull], [-1, COLORS.bear]]) {
     const c = painter();
-    const L = drawPip(c, withRange(rangeOf({ out: { t: CHART[58].t, dir } })), { width: 1280, height: 720 });
-    const A = areaOf(L), right = A.x + A.w, slot = 0.4 * L.line;
+    const L = drawPip(c, withRanges([rangeOf(48, 6, outAt(58, dir))]), { width: 1280, height: 720 });
+    const A = areaOf(L), slot = 0.4 * L.line;
     const candlesAt = c.paints.find((p) => p.op === 'fill').at;
-    const edges = c.paints.filter((p) => p.op === 'fillRect' && p.at < candlesAt && p.h <= 0.05 * L.line && p.w > 3 * slot);
+    const [x0] = slotOf(A, slot, 48), [, x1] = slotOf(A, slot, 53);
+    const edges = c.paints.filter((p) => p.op === 'fillRect' && p.at < candlesAt && p.w > 3 * slot && p.h <= hair(L));
     assert.equal(edges.length, 2);
     const [top, bottom] = edges.sort((a, b) => a.y - b.y);
     assert.equal((dir > 0 ? top : bottom).color, tone, 'the broken edge');
     assert.match((dir > 0 ? bottom : top).color, /^rgba\(138,147,166/, 'the other edge grey');
-    const end = right - (61 - 59) * slot; // the right edge of candle 58's slot
-    for (const e of edges) assert.ok(Math.abs(e.x + e.w - end) < 1e-6, 'ends at the breakout candle');
+    for (const e of edges) assert.ok(Math.abs(e.x - x0) < 1e-6 && Math.abs(e.x + e.w - x1) < 1e-6, 'the range keeps its size');
+    const mid = slotOf(A, slot, 58)[0] + slot / 2;
+    const dashes = c.paints.filter((p) => p.color === DASH[dir]);
+    assert.ok(dashes.length >= 5, `${dashes.length} dashes`);
+    const broken = dir > 0 ? top : bottom;
+    for (const d of dashes) {
+      assert.ok(d.at < candlesAt && d.x >= x1 && d.x + d.w <= mid + 1e-6, 'between the range and the breakout candle');
+      assert.ok(Math.abs(d.y - broken.y) < 1e-6 && d.h === broken.h, 'on the broken level, a hairline');
+      assert.ok(d.w <= 0.08 * L.line + 1e-9, 'dotted');
+    }
     const pocAt = c.paints.find((p) => p.op === 'fillRect' && p.color === COLORS.poc).at;
     const mark = c.paints.filter((p) => p.op === 'fill' && p.at > pocAt);
     assert.equal(mark.length, 1);
     assert.equal(mark[0].color, tone);
     const xs = c.calls.filter(([n]) => n === 'moveTo' || n === 'lineTo').map(([, x]) => x);
-    const mid = right - (60 - 58) * slot - slot / 2; // candle 58; the running one is the 61st
     assert.ok(xs.every((x) => Math.abs(x - mid) <= 0.2 * L.line), 'on the breakout candle');
     const ys = c.calls.filter(([n]) => n === 'moveTo' || n === 'lineTo').map(([, , y]) => y);
     assert.ok(ys.every((y) => y >= A.y - 1e-6 && y <= A.y + A.h + 1e-6), 'inside the chart');
   }
+  // broken on the candle right after it: no dotted line, only the mark
+  const next = painter();
+  drawPip(next, withRanges([rangeOf(48, 6, outAt(54, 1))]), { width: 1280, height: 720 });
+  assert.ok(!next.paints.some((p) => p.color === DASH[1]));
+  assert.equal(next.calls.filter(([n]) => n === 'moveTo').length, 1);
 });
 
-test('range off the chart: begun earlier = cut at the left edge and whole on the scale; broken earlier = not drawn', () => {
-  const old = { start: CHART[0].t - 20 * M5, n: 14, hi: 100_400, lo: 99_500, poc: 99_900, pocBin: 10, profile: Array(24).fill(0.5), out: null };
+test('every range since the latest E CHoCH at once, each as it was found; bad ones are left out', () => {
+  const rs = [rangeOf(30, 4, outAt(35, 1)), rangeOf(38, 2, outAt(42, -1)), rangeOf(44, 3, outAt(52, 1)), rangeOf(54, 5)];
   const c = painter();
-  const L = drawPip(c, withRange(old), { width: 1280, height: 720 });
+  const L = drawPip(c, withRanges(rs), { width: 1280, height: 720 });
+  const A = areaOf(L), slot = 0.4 * L.line;
+  const lines = c.paints.filter((p) => p.op === 'fillRect' && p.color === COLORS.poc);
+  assert.equal(lines.length, 4, 'a POC line each');
+  rs.forEach((r, k) => {
+    const i0 = CHART.findIndex((b) => b.t === r.start);
+    const [x0] = slotOf(A, slot, i0), [, x1] = slotOf(A, slot, i0 + r.n - 1);
+    assert.ok(Math.abs(lines[k].x - x0) < 1e-6 && Math.abs(lines[k].x + lines[k].w - x1) < 1e-6, `range ${k}: over its ${r.n} candles`);
+  });
+  const pocAt = lines[0].at;
+  assert.deepEqual(c.paints.filter((p) => p.op === 'fill' && p.at > pocAt).map((p) => p.color), [COLORS.bull, COLORS.bear, COLORS.bull], 'a mark on each breakout');
+  assert.ok(c.paints.some((p) => p.color === DASH[1]) && c.paints.some((p) => p.color === DASH[-1]));
+  assert.equal(c.paints.filter((p) => p.color === COLORS.info).length, 2, 'only the newest runs (blue)');
+  // the model keeps the good ones, in order
+  const bad = [{ ...rs[0], hi: NaN }, { ...rs[1], hi: 1, lo: 2 }, { ...rs[2], end: undefined }, null, rs[3]];
+  assert.deepEqual(chartOf(CHART, running, 'M5', bad).ranges, [rs[3]]);
+  assert.deepEqual(chartOf(CHART, running, 'M5', null).ranges, []);
+});
+
+test('ranges off the chart: begun earlier = cut at the left edge and whole on the scale; broken earlier = not drawn', () => {
+  // the chart shows candles 22 .. 59 and the running one at 1280 × 720
+  const old = { ...rangeOf(15, 12), hi: 100_400, lo: 99_500, poc: 99_900 };
+  const c = painter();
+  const L = drawPip(c, withRanges([old]), { width: 1280, height: 720 });
   const strs = c.texts.map((t) => t.str);
   assert.deepEqual(strs.slice(1, 3), ['100,400', '99,500'], 'the scale holds the whole range');
   const edges = c.paints.filter((p) => p.op === 'fillRect' && p.color === COLORS.info);
   assert.equal(edges.length, 2);
-  for (const e of edges) assert.ok(e.x >= L.chart.x - 1e-6, 'cut at the left edge');
+  for (const e of edges) assert.ok(Math.abs(e.x - L.chart.x) < 1e-6, 'cut at the left edge');
+  // broken before the first candle shown: nothing of it, the scale is the candles' own
   const gone = painter();
-  drawPip(gone, withRange({ ...old, out: { t: CHART[0].t - 2 * M5, dir: 1 } }), { width: 1280, height: 720 });
-  assert.ok(!gone.paints.some((p) => p.color === COLORS.poc || p.color === COLORS.info || p.color === COLORS.bull && p.op === 'fillRect'), 'nothing of it is drawn');
+  drawPip(gone, withRanges([{ ...rangeOf(5, 4), hi: 100_400, lo: 99_500, out: { t: CHART[12].t, dir: 1 } }]), { width: 1280, height: 720 });
+  assert.ok(!gone.paints.some((p) => [COLORS.poc, COLORS.info, DASH[1]].includes(p.color)), 'nothing of it is drawn');
   const scale = gone.texts.map((t) => t.str).slice(1, 3).map((x) => Number(x.replace(',', '')));
   assert.ok(scale[0] < 100_400 && scale[1] > 99_500, 'the scale is the candles\' own');
-  // a broken or bad range in the model is ignored
-  assert.equal(chartOf(CHART, running, 'M5', { ...old, hi: NaN }).range, null);
-  assert.equal(chartOf(CHART, running, 'M5', { ...old, hi: 1, lo: 2 }).range, null);
+  // its candles off the chart, its breakout on it: the dotted line from the left edge and the mark;
+  // only the broken level joins the scale
+  const late = painter();
+  const LL = drawPip(late, withRanges([{ ...rangeOf(5, 4), hi: 100_400, lo: 99_500, out: { t: CHART[30].t, dir: 1 } }]), { width: 1280, height: 720 });
+  assert.ok(!late.paints.some((p) => p.color === COLORS.poc || p.color === COLORS.bull && p.w > 0.1 * LL.line), 'no box, no POC');
+  const dashes = late.paints.filter((p) => p.color === DASH[1]);
+  assert.ok(dashes.length >= 3 && Math.abs(dashes[0].x - LL.chart.x - 0.03 * LL.line) < 1e-6);
+  const s2 = late.texts.map((t) => t.str).slice(1, 3).map((x) => Number(x.replace(',', '')));
+  assert.ok(s2[0] === 100_400 && s2[1] > 99_500, `${s2}`);
+  assert.equal(late.calls.filter(([n]) => n === 'moveTo').length, 1, 'its mark');
 });
 
 test('E row: the breakouts since the latest E CHoCH, "3/1" after CH (green / grey / red), on E only', () => {

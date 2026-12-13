@@ -3,7 +3,8 @@
  * range plays two rising notes, one that closes below it two falling, lower notes. Each breakout
  * sounds once, when its candle has just closed (the next candle's context brings it), never for
  * an older one read from history, and not again after a reload or a reconnect (the last one
- * played is remembered).
+ * played is remembered). A range broken by the E CHoCH candle itself sounds too, though the
+ * CHoCH drops it from the chart and the count.
  *
  * Browsers only let a page play sound after the user touched it: the first tap or key on the
  * page (the Pop out button too) starts the sound; a breakout before that is not played.
@@ -19,10 +20,10 @@ const KEY = 'btc-range-breakout-v1';
 
 /**
  * The breakout of the candle that closed just before the one opening at openTime (candles of
- * `ms`): range.out when it is that candle's, otherwise null.
+ * `ms`): the latest breakout ({ t, dir }) when it is that candle's, otherwise null.
  */
-export function freshBreakout(range, openTime, ms) {
-  const out = range?.out;
+export function freshBreakout(breakout, openTime, ms) {
+  const out = breakout;
   return out && (out.dir === 1 || out.dir === -1) && out.t === openTime - ms ? out : null;
 }
 
@@ -53,10 +54,10 @@ export class BreakoutSound {
 
   /**
    * Plays the breakout of the candle that just closed, once. session: the running candle
-   * (openTime, range); ms: the candle length. Returns the direction played, or 0.
+   * (openTime, breakout); ms: the candle length. Returns the direction played, or 0.
    */
   check(session, ms) {
-    const out = freshBreakout(session?.range, session?.openTime, ms);
+    const out = freshBreakout(session?.breakout, session?.openTime, ms);
     if (!out) return 0;
     const key = `${out.t}:${out.dir}`;
     if (key === this.last) return 0;

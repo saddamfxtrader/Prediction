@@ -25,7 +25,7 @@ class FakeAudio {
 }
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 const page = () => { const on = {}; return { on, addEventListener: (type, fn) => { (on[type] ??= []).push(fn); }, touch() { on.pointerdown?.forEach((f) => f()); } }; };
-const session = (out, openTime = OPEN) => ({ openTime, range: { start: openTime - 9 * M5, hi: 2, lo: 1, out } });
+const session = (breakout, openTime = OPEN) => ({ openTime, breakout });
 function setup(storage = memory()) {
   const ctxs = [], doc = page();
   const sound = new BreakoutSound({ audio: () => { const a = new FakeAudio(); ctxs.push(a); return a; }, storage, doc });
@@ -34,11 +34,11 @@ function setup(storage = memory()) {
 
 test('a fresh breakout is the one of the candle that just closed', () => {
   const out = { t: OPEN - M5, dir: 1 };
-  assert.equal(freshBreakout(session(out).range, OPEN, M5), out);
-  assert.equal(freshBreakout(session({ t: OPEN - 2 * M5, dir: 1 }).range, OPEN, M5), null, 'an older one: not played');
-  assert.equal(freshBreakout(session(null).range, OPEN, M5), null, 'no breakout');
+  assert.equal(freshBreakout(session(out).breakout, OPEN, M5), out);
+  assert.equal(freshBreakout(session({ t: OPEN - 2 * M5, dir: 1 }).breakout, OPEN, M5), null, 'an older one: not played');
+  assert.equal(freshBreakout(session(null).breakout, OPEN, M5), null, 'no breakout');
   assert.equal(freshBreakout(null, OPEN, M5), null);
-  assert.equal(freshBreakout(session({ t: OPEN - M5, dir: 0 }).range, OPEN, M5), null);
+  assert.equal(freshBreakout(session({ t: OPEN - M5, dir: 0 }).breakout, OPEN, M5), null);
 });
 
 test('bullish: two rising notes; bearish: two falling, lower ones; each breakout sounds once', () => {

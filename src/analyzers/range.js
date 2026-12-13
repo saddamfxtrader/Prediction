@@ -5,27 +5,32 @@
  *
  * Volatility: every limit is measured in ATR (Wilder's average true range of RANGE_ATR candles,
  * taken just before the candles of the range), never in a fixed price, so a quiet market and a
- * wild one are read the same way.
+ * wild one are read the same way. There is no smallest height: a range of any size is found.
  *
  * A range of n candles (RANGE_MIN..RANGE_MAX) ending at the newest finished candle, when all of:
  *  1. tight:     its height (highest high − lowest low) is at most RANGE_SIZE × √n ATR (a random
  *                walk of n candles spans about √n ATR, so this is tighter than chance);
  *  2. sideways:  at least RANGE_CROSS of its candles reach across its middle (a trend does not);
  *  3. respected: the newest candle stays inside (high and low) the box the earlier ones made.
- * When several lengths qualify, the longest wins.
+ * The smallest is two candles: the second inside the first and across its middle. Ranges are
+ * looked for at every candle that closes, so a small one is found as soon as it forms. When
+ * several lengths qualify at once, the longest wins.
  *
- * Life of a range: only the latest one is kept. It runs until a candle CLOSES above its high
- * (bullish breakout) or below its low (bearish); a wick beyond it that closes back inside is no
- * breakout. After a breakout it stays as it is until a new range is confirmed, which then
- * replaces it (the old one and its data are dropped). A new range is looked for only after the
- * breakout; it may enclose the broken one and its failed breakout (a small range that grew into a
- * bigger one) but never reaches back before the broken one's first candle.
+ * A range never grows: once confirmed, its candles, high, low, profile and POC are fixed. It
+ * runs until a candle CLOSES above its high (bullish breakout) or below its low (bearish); a
+ * wick beyond it that closes back inside is no breakout, and candles inside it change nothing.
+ * One range runs at a time: the next one is looked for from the candle after the breakout, so
+ * ranges never overlap and a broken one is never taken into a bigger one.
  *
- * POC (point of control): the price where the range traded the most volume. Each of its
- * finished candles spreads its volume over POC_BINS price bins between the range's low and high:
- * half evenly over the candle's high-low, half over its body. The fullest bin's middle is the POC
- * (a tie goes to the bin nearest the middle). It follows each candle that closes inside the range
- * and stays as it is from the breakout on.
+ * Every range since the latest external CHoCH is kept (all are drawn). At each external CHoCH
+ * (E CH turns bullish / bearish) all of them, the running one too, are dropped and the count
+ * starts again at 0/0; new ones are looked for from the candle after the CHoCH. A range that
+ * breaks on the CHoCH candle itself still gives its breakout (for the sound) but is not counted.
+ *
+ * POC (point of control): the price where the range traded the most volume, its strongest
+ * price. Each of its candles spreads its volume over POC_BINS price bins between the range's
+ * low and high: half evenly over the candle's high-low, half over its body. The fullest bin's
+ * middle is the POC (a tie goes to the bin nearest the middle).
  */
 
 /** Fewest and most candles in a range. */
@@ -108,11 +113,11 @@ function pocBin(vol) {
   return best;
 }
 
-/** What the window draws of a range: its box, POC, profile (0..1, fullest = 1) and breakout. */
+/** What the window draws of a range: its candles, box, POC, profile (0..1, fullest = 1) and breakout. */
 function shown(r) {
   const bin = pocBin(r.vol), max = r.vol[bin] || 1, step = (r.hi - r.lo) / POC_BINS;
   return {
-    start: r.start, n: r.n, hi: r.hi, lo: r.lo,
+    start: r.start, end: r.end, n: r.n, hi: r.hi, lo: r.lo,
     poc: r.lo + (bin + 0.5) * step, pocBin: bin,
     profile: Array.from(r.vol, (x) => Math.round((x / max) * 1000) / 1000),
     out: r.out ? { ...r.out } : null,
@@ -120,31 +125,45 @@ function shown(r) {
 }
 
 /**
- * Ranges of finished candles ({ t, o, h, l, c, v }, oldest first): the latest range
- * (`latest`: { start, n, hi, lo, poc, pocBin, profile, out: null | { t, dir } }, or null) and
- * the breakouts from `since` on (`count`: { up, down }; null without `since`). A breakout
- * counts when its candle's time is at or after `since` (the latest external CHoCH).
+ * Ranges of finished candles ({ t, o, h, l, c, v }, oldest first). resets: the times of the
+ * external CHoCH candles (the latest two are enough), where everything starts again.
+ * Returns
+ *   ranges    every range since the latest reset (or since the first candle without one), oldest
+ *             first: { start, end (its first and last candle), n, hi, lo, poc, pocBin, profile,
+ *             out: null | { t, dir } }
+ *   count     their breakouts ({ up, down }); null without a reset (no CHoCH yet)
+ *   breakout  the latest breakout ({ t, dir }), one on a reset candle too, or null
  */
-export function rangeStructure(candles, { since = null } = {}) {
+export function rangeStructure(candles, { resets = [] } = {}) {
   const list = (candles ?? []).filter(finite);
   const atr = atrSeries(list);
-  let range = null, from = 0, up = 0, down = 0;
+  const cut = new Set((resets ?? []).filter(Number.isFinite));
+  let ranges = [], active = null, from = 0, up = 0, down = 0, breakout = null;
   for (let i = 0; i < list.length; i++) {
     const b = list[i];
-    if (range && !range.out) {
-      if (b.c > range.hi || b.c < range.lo) {
-        const dir = b.c > range.hi ? 1 : -1;
-        range.out = { t: b.t, dir };
-        if (since != null && b.t >= since) { if (dir > 0) up++; else down++; }
-        from = range.s;
-      } else addVolume(range, b);
+    if (active && (b.c > active.hi || b.c < active.lo)) {
+      const dir = b.c > active.hi ? 1 : -1;
+      active.out = { t: b.t, dir };
+      breakout = { t: b.t, dir };
+      if (dir > 0) up++; else down++;
+      active = null;
+      from = i + 1;
+    }
+    if (cut.has(b.t)) { // an external CHoCH: everything starts again after this candle
+      ranges = [];
+      active = null;
+      up = 0;
+      down = 0;
+      from = i + 1;
       continue;
     }
+    if (active || i < from) continue;
     const w = rangeAt(list, atr, i, from);
     if (!w) continue;
-    // a new range: the previous one (and its profile) is dropped
-    range = { ...w, start: list[w.s].t, vol: new Float64Array(POC_BINS), out: null };
-    for (let j = w.s; j <= i; j++) addVolume(range, list[j]);
+    // a new range, fixed from now on: its own candles only
+    active = { ...w, start: list[w.s].t, end: b.t, vol: new Float64Array(POC_BINS), out: null };
+    for (let j = w.s; j <= i; j++) addVolume(active, list[j]);
+    ranges.push(active);
   }
-  return { latest: range && shown(range), count: since == null ? null : { up, down } };
+  return { ranges: ranges.map(shown), count: cut.size ? { up, down } : null, breakout };
 }

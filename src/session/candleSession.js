@@ -10,8 +10,9 @@ const shownStructure = (x) => (x ? { bos: x.bos, choch: x.choch } : null);
  * the candle:
  *   smc        the E / I structure ({ bos, choch } each the direction of the latest one,
  *              +1 / −1, 0 = none yet; null without finished candles)
- *   range      the latest consolidation range (src/analyzers/range.js), or null
- *   breakouts  range breakouts since the latest external CHoCH ({ up, down }), or null
+ *   ranges     the consolidation ranges since the latest external CHoCH (src/analyzers/range.js)
+ *   breakouts  their breakouts ({ up, down }), or null (no CHoCH yet)
+ *   breakout   the latest range breakout ({ t, dir }, for its sound), or null
  * tf: a TIMEFRAMES entry or id (default M5). context: buildContext() of this candle.
  */
 export class CandleSession {
@@ -27,8 +28,9 @@ export class CandleSession {
     this.bars = 0;
     this.lastBarT = openTime - 1000;
     this.smc = { internal: shownStructure(context?.internal), external: shownStructure(context?.external) };
-    this.range = context?.range?.latest ?? null;
+    this.ranges = context?.range?.ranges ?? [];
     this.breakouts = context?.range?.count ?? null;
+    this.breakout = context?.range?.breakout ?? null;
   }
 
   get current() { return this.close ?? this.open; }
