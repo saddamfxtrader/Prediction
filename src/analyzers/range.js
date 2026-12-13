@@ -1,19 +1,29 @@
 /*
  * Consolidation ranges of M5, shown in the floating window's chart (and their breakouts
- * counted in the E row). Read from the timeframe's OWN finished candles only, so a range is
- * confirmed, and broken, when a candle closes, and never changes inside the running candle.
+ * counted in the E and I rows). Read from the timeframe's OWN finished candles only, so a range
+ * is confirmed, and broken, when a candle closes, and never changes inside the running candle.
+ *
+ * Bodies only: a range is drawn around candle BODIES (open–close), never their wicks. A wick is
+ * a price that was refused, so it is no edge of the range; the box is where the candles CLOSED.
  *
  * Volatility: every limit is measured in ATR (Wilder's average true range of RANGE_ATR candles,
- * taken just before the candles of the range), never in a fixed price, so a quiet market and a
- * wild one are read the same way. There is no smallest height: a range of any size is found.
+ * taken just before the candles of the range, wicks included), never in a fixed price, so a quiet
+ * market and a wild one are read the same way.
  *
  * A range of n candles (RANGE_MIN..RANGE_MAX) ending at the newest finished candle, when all of:
- *  1. tight:     its height (highest high − lowest low) is at most RANGE_SIZE × √n ATR (a random
- *                walk of n candles spans about √n ATR, so this is tighter than chance);
- *  2. sideways:  at least RANGE_CROSS of its candles reach across its middle (a trend does not);
- *  3. respected: the newest candle stays inside (high and low) the box the earlier ones made.
- * The smallest is two candles: the second inside the first and across its middle. Ranges are
- * looked for at every candle that closes, so a small one is found as soon as it forms. When
+ *  1. tight:     the height of its bodies (highest body top − lowest body bottom) is at most
+ *                RANGE_SIZE × √n ATR (a random walk of n candles spans about √n ATR, so this is
+ *                tighter than chance);
+ *  2. real:      that height is at least RANGE_FLOOR ATR: a box thinner than the market's own
+ *                noise (a few dojis in a row) is no range;
+ *  3. sideways:  at least RANGE_CROSS of its bodies (and two or more) reach across its middle (from
+ *                below it to above it), so price went back and forth through it (a trend, or a V,
+ *                does not);
+ *  4. two-sided: without its biggest body, the other bodies still span at least RANGE_SUPPORT of
+ *                its height, so the box is held by several candles, not drawn by one big candle;
+ *  5. respected: the newest body stays inside the box the earlier bodies made.
+ * The smallest is two candles: both bodies across the middle, the second inside the first. Ranges
+ * are looked for at every candle that closes, so a small one is found as soon as it forms. When
  * several lengths qualify at once, the longest wins.
  *
  * A range never grows: once confirmed, its candles, high, low, profile and POC are fixed. It
@@ -23,14 +33,16 @@
  * ranges never overlap and a broken one is never taken into a bigger one.
  *
  * Every range since the latest external CHoCH is kept (all are drawn). At each external CHoCH
- * (E CH turns bullish / bearish) all of them, the running one too, are dropped and the count
+ * (E CH turns bullish / bearish) all of them, the running one too, are dropped and the E count
  * starts again at 0/0; new ones are looked for from the candle after the CHoCH. A range that
  * breaks on the CHoCH candle itself still gives its breakout (for the sound) but is not counted.
+ * The I count is every breakout after the latest internal CHoCH (I CH turns): it starts again at
+ * 0/0 there, and drops no range.
  *
  * POC (point of control): the price where the range traded the most volume, its strongest
  * price. Each of its candles spreads its volume over POC_BINS price bins between the range's
- * low and high: half evenly over the candle's high-low, half over its body. The fullest bin's
- * middle is the POC (a tie goes to the bin nearest the middle).
+ * low and high: half evenly over the part of its high–low inside the box, half over its body.
+ * The fullest bin's middle is the POC (a tie goes to the bin nearest the middle).
  */
 
 /** Fewest and most candles in a range. */
@@ -40,12 +52,19 @@ export const RANGE_MAX = 14;
 export const RANGE_ATR = 14;
 /** Most height of a range of n candles, in ATR: RANGE_SIZE × √n. */
 export const RANGE_SIZE = 0.8;
-/** Least share of a range's candles that reach across its middle. */
-export const RANGE_CROSS = 0.6;
+/** Least height of a range, in ATR: thinner is noise. */
+export const RANGE_FLOOR = 0.2;
+/** Least share of a range's bodies that reach across its middle. */
+export const RANGE_CROSS = 0.7;
+/** Least share of a range's height its bodies span without the biggest one. */
+export const RANGE_SUPPORT = 0.5;
 /** Price bins of the volume profile. */
 export const POC_BINS = 24;
 
 const finite = (b) => [b?.o, b?.h, b?.l, b?.c].every(Number.isFinite) && Number.isFinite(b?.t);
+/** The top and the bottom of a candle's body. */
+const top = (b) => Math.max(b.o, b.c);
+const bottom = (b) => Math.min(b.o, b.c);
 
 /** Wilder's average true range at each candle ({ h, l, c }); NaN until `len` candles. */
 export function atrSeries(candles, len = RANGE_ATR) {
@@ -64,8 +83,32 @@ export function atrSeries(candles, len = RANGE_ATR) {
 }
 
 /**
+ * RANGE_CROSS of the bodies of candles s..i (and two or more) reach across the middle of hi..lo:
+ * below and above it (a body that only touches it does not).
+ */
+function sideways(candles, s, i, hi, lo) {
+  const mid = (hi + lo) / 2, n = i - s + 1;
+  let across = 0;
+  for (let j = s; j <= i; j++) if (bottom(candles[j]) < mid && top(candles[j]) > mid) across++;
+  return across >= Math.max(2, Math.ceil(RANGE_CROSS * n - 1e-9));
+}
+
+/** Without the biggest body of candles s..i, the others still span RANGE_SUPPORT of hi..lo. */
+function twoSided(candles, s, i, hi, lo) {
+  let big = s;
+  for (let j = s + 1; j <= i; j++) if (top(candles[j]) - bottom(candles[j]) > top(candles[big]) - bottom(candles[big])) big = j;
+  let h = -Infinity, l = Infinity;
+  for (let j = s; j <= i; j++) {
+    if (j === big) continue;
+    h = Math.max(h, top(candles[j]));
+    l = Math.min(l, bottom(candles[j]));
+  }
+  return h - l >= RANGE_SUPPORT * (hi - lo);
+}
+
+/**
  * The longest range ending at candle i whose first candle is not before `from`
- * ({ s, n, hi, lo }, s = the first candle's index), or null.
+ * ({ s, n, hi, lo }: s = the first candle's index, hi / lo = the box of its bodies), or null.
  */
 export function rangeAt(candles, atr, i, from = 0) {
   const last = candles[i];
@@ -73,22 +116,19 @@ export function rangeAt(candles, atr, i, from = 0) {
   for (let n = RANGE_MIN; n <= RANGE_MAX; n++) {
     const s = i - n + 1;
     if (s < from || s < 1) break;
-    // the box of the earlier candles (s .. i-1): the newest one has to stay inside it
-    hi = Math.max(hi, candles[s].h);
-    lo = Math.min(lo, candles[s].l);
-    if (last.h > hi || last.l < lo || !(hi > lo)) continue;
-    const a = atr[s - 1];
-    if (!(a > 0) || hi - lo > RANGE_SIZE * Math.sqrt(n) * a) continue;
-    const mid = (hi + lo) / 2;
-    let across = 0;
-    for (let j = s; j <= i; j++) if (candles[j].l <= mid && candles[j].h >= mid) across++;
-    if (across < Math.max(2, Math.ceil(RANGE_CROSS * n))) continue;
+    // the box of the earlier bodies (s .. i-1): the newest body has to stay inside it
+    hi = Math.max(hi, top(candles[s]));
+    lo = Math.min(lo, bottom(candles[s]));
+    if (top(last) > hi || bottom(last) < lo || !(hi > lo)) continue;
+    const a = atr[s - 1], height = hi - lo;
+    if (!(a > 0) || height > RANGE_SIZE * Math.sqrt(n) * a || height < RANGE_FLOOR * a) continue;
+    if (!sideways(candles, s, i, hi, lo) || !twoSided(candles, s, i, hi, lo)) continue;
     best = { s, n, hi, lo };
   }
   return best;
 }
 
-/** Spreads volume v evenly over the bins between prices a and b (clipped to the range). */
+/** Spreads volume v evenly over the bins between prices a and b (clipped to the box). */
 function spread(r, a, b, v) {
   const step = (r.hi - r.lo) / POC_BINS;
   const bin = (p) => Math.min(POC_BINS - 1, Math.max(0, Math.floor((p - r.lo) / step)));
@@ -125,35 +165,40 @@ function shown(r) {
 }
 
 /**
- * Ranges of finished candles ({ t, o, h, l, c, v }, oldest first). resets: the times of the
- * external CHoCH candles (the latest two are enough), where everything starts again.
+ * Ranges of finished candles ({ t, o, h, l, c, v }, oldest first).
+ *   resets  the times of the external CHoCH candles (all of them), where everything starts again
+ *   since   the time of the latest internal CHoCH candle (null: none yet), where the I count starts
  * Returns
  *   ranges    every range since the latest reset (or since the first candle without one), oldest
  *             first: { start, end (its first and last candle), n, hi, lo, poc, pocBin, profile,
  *             out: null | { t, dir } }
- *   count     their breakouts ({ up, down }); null without a reset (no CHoCH yet)
+ *   count     { external, internal }: the bullish / bearish breakouts ({ up, down }) since the
+ *             latest reset (null without one: no E CHoCH yet) and since `since` (null without it)
  *   breakout  the latest breakout ({ t, dir }), one on a reset candle too, or null
  */
-export function rangeStructure(candles, { resets = [] } = {}) {
+export function rangeStructure(candles, { resets = [], since = null } = {}) {
   const list = (candles ?? []).filter(finite);
   const atr = atrSeries(list);
   const cut = new Set((resets ?? []).filter(Number.isFinite));
-  let ranges = [], active = null, from = 0, up = 0, down = 0, breakout = null;
+  const inner = Number.isFinite(since);
+  const external = { up: 0, down: 0 }, internal = { up: 0, down: 0 };
+  let ranges = [], active = null, from = 0, breakout = null;
   for (let i = 0; i < list.length; i++) {
     const b = list[i];
     if (active && (b.c > active.hi || b.c < active.lo)) {
-      const dir = b.c > active.hi ? 1 : -1;
+      const dir = b.c > active.hi ? 1 : -1, side = dir > 0 ? 'up' : 'down';
       active.out = { t: b.t, dir };
       breakout = { t: b.t, dir };
-      if (dir > 0) up++; else down++;
+      external[side]++;
+      if (inner && b.t > since) internal[side]++;
       active = null;
       from = i + 1;
     }
     if (cut.has(b.t)) { // an external CHoCH: everything starts again after this candle
       ranges = [];
       active = null;
-      up = 0;
-      down = 0;
+      external.up = 0;
+      external.down = 0;
       from = i + 1;
       continue;
     }
@@ -165,5 +210,9 @@ export function rangeStructure(candles, { resets = [] } = {}) {
     for (let j = w.s; j <= i; j++) addVolume(active, list[j]);
     ranges.push(active);
   }
-  return { ranges: ranges.map(shown), count: cut.size ? { up, down } : null, breakout };
+  return {
+    ranges: ranges.map(shown),
+    count: { external: cut.size ? external : null, internal: inner ? internal : null },
+    breakout,
+  };
 }

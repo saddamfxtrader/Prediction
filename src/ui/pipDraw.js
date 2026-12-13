@@ -3,18 +3,20 @@
  * Only canvas calls: no DOM, so tests can run it on a recording fake context.
  *  - The M5 live candle chart fills the picture: its label (top left), the highest and the
  *    lowest price of the candles shown (right), the candles (green up, red down, grey
- *    unchanged; the running one on the right moves with the price) and a faint line at the
- *    price now.
+ *    unchanged; the running one on the right moves with the price) and a faint thin line at
+ *    the price now.
  *  - On the chart, every consolidation range since the latest E CHoCH (src/analyzers/range.js),
- *    each over its own candles only (a range never grows): a hairline at its high and at its low,
- *    a small volume profile from its left edge (grey bars, the fullest one amber) and its POC, a
- *    slightly stronger amber line (its strongest price). Blue edges while it runs; after a
- *    breakout the broken edge turns green (above) or red (below), the other one grey, a dotted
- *    hairline follows the broken level to the breakout candle and a small ▲ / ▼ marks that
- *    candle. All are gone when E CH turns. No table, no text.
- *  - Under it one line: the M5 E / I structure, "E CH▲ 3/1 BOS▲ · I CH▼ BOS▲" (▲ green
- *    bullish, ▼ red bearish, – grey none yet; a BOS from before the latest CHoCH, against it,
- *    is grey). "3/1" (E only): the bullish / bearish range breakouts since the latest E CHoCH.
+ *    each over its own candles only (a range never grows): a thin line at its high and at its
+ *    low (the box of its candle bodies), a small volume profile from its left edge (grey bars,
+ *    the fullest one amber) and its POC, a stronger amber line (its strongest price). Blue edges
+ *    while it runs; after a breakout the broken edge turns green (above) or red (below), the
+ *    other one grey, a dotted line follows the broken level to the breakout candle and a small
+ *    ▲ / ▼ marks that candle. All are gone when E CH turns. No table, no text.
+ *  - At the very bottom one line: the M5 E / I structure, "E CH▲ 3/1 BOS▲ · I CH▼ 0/2 BOS▲"
+ *    (▲ green bullish, ▼ red bearish, – grey none yet; a BOS from before the latest CHoCH,
+ *    against it, is grey). "3/1": the bullish / bearish range breakouts since the latest CHoCH
+ *    of that row (E: since E CH turned, I: since I CH turned). It always stays one line: its
+ *    text shrinks to fit. More lines (model.lines) go above it, never below.
  *  - Phones round the window's corners: everything stays inside a margin the rounding cannot
  *    reach (cornerPad). Every text is measured and shrunk to its own box.
  *  - Data that is not live (offline, stale, syncing): the whole picture is dimmed.
@@ -35,15 +37,22 @@ export function cornerPad(radius) {
   return Math.ceil(Math.max(0, radius) * (1 - Math.SQRT1_2)) + 2;
 }
 
-/** The chart's box and the line under it, inside the corner margin; `line` = the line's height. */
-export function pipLayout(width, height, radius = 0) {
+/**
+ * The chart's box and `rows` lines of text under it, inside the corner margin; `line` = a line's
+ * height. rows: the boxes of the lines, the lowest first: `smc` (the E / I line) is always the
+ * lowest, at the very bottom; more lines go above it.
+ */
+export function pipLayout(width, height, radius = 0, rows = 1) {
   const pad = Math.max(cornerPad(radius), Math.round(Math.min(width, height) * 0.015));
   const line = Math.round(Math.min(height * 0.11, width * 0.075));
   const W = width - 2 * pad, bottom = height - pad, gap = Math.round(0.2 * line);
+  const n = Math.max(1, Math.floor(rows) || 1);
+  const lines = Array.from({ length: n }, (_, k) => ({ x: pad, y: bottom - (k + 1) * line - k * gap, w: W, h: line }));
   return {
     pad, line,
-    chart: { x: pad, y: pad, w: W, h: bottom - line - gap - pad },
-    smc: { x: pad, y: bottom - line, w: W, h: line },
+    chart: { x: pad, y: pad, w: W, h: lines.at(-1).y - gap - pad },
+    smc: lines[0],
+    rows: lines,
   };
 }
 
@@ -100,20 +109,21 @@ function row(c, parts, r) {
 
 /**
  * E / I rows of a snapshot's structure: the latest CHoCH and BOS of each, +1 / −1, 0 none yet.
- * breakouts ({ up, down }): the range breakouts since the latest E CHoCH, shown on the E row
- * only (`count`; null when unknown, or before any E CHoCH).
+ * breakouts ({ external, internal }, each { up, down }): the range breakouts since the latest
+ * E CHoCH and since the latest I CHoCH, shown on that row after its CH (`count`; null when
+ * unknown, or before any CHoCH of that row).
  */
 export function smcOf(structure, breakouts = null) {
   const dir = (x) => (x === 1 || x === -1 ? x : 0);
   const whole = (x) => Number.isInteger(x) && x >= 0;
-  const count = whole(breakouts?.up) && whole(breakouts?.down) ? { up: breakouts.up, down: breakouts.down } : null;
-  return [['E', structure?.external], ['I', structure?.internal]].map(([key, x]) => {
+  const count = (b) => (whole(b?.up) && whole(b?.down) ? { up: b.up, down: b.down } : null);
+  return [['E', structure?.external, breakouts?.external], ['I', structure?.internal, breakouts?.internal]].map(([key, x, b]) => {
     const choch = dir(x?.choch), bos = dir(x?.bos);
-    return { key, choch, bos, bosOld: choch !== 0 && bos !== 0 && bos !== choch, count: key === 'E' && choch !== 0 ? count : null };
+    return { key, choch, bos, bosOld: choch !== 0 && bos !== 0 && bos !== choch, count: choch !== 0 ? count(b) : null };
   });
 }
 
-/** "E CH▲ 3/1 BOS▲ · I CH▼ BOS▲" as coloured parts. */
+/** "E CH▲ 3/1 BOS▲ · I CH▼ 0/2 BOS▲" as coloured parts. */
 function smcParts(rows) {
   const parts = [];
   rows.forEach((r, i) => {
@@ -165,13 +175,16 @@ function rangeSpan(list, r) {
   return { i0, i1, iOut, out };
 }
 
-/** Line widths of the ranges: a hairline for the edges, a little more for the POC. */
-const rangeLines = (line) => ({ edge: Math.max(1, 0.0125 * line), poc: Math.max(1, 0.019 * line) });
+/**
+ * Line widths: a range's edges (and its dotted line to the breakout) thin, its POC stronger,
+ * the price now as thin as the edges (2, 3 and 2 px in a 1280 × 720 picture).
+ */
+const rangeLines = (line) => ({ edge: Math.max(1, 0.025 * line), poc: Math.max(1.5, 0.038 * line), price: Math.max(1, 0.025 * line) });
 
 /**
- * A range, behind the candles: a hairline at its high and at its low over its own candles
+ * A range, behind the candles: a thin line at its high and at its low over its own candles
  * (x0 .. x1), its volume profile (grey bars from its left edge, the fullest one, the POC's,
- * amber) and, once broken, a dotted hairline on the broken level up to the breakout candle
+ * amber) and, once broken, a dotted line on the broken level up to the breakout candle
  * (xOut: the left edge of its slot; none when it is the next candle).
  */
 function rangeBack(c, r, x0, x1, xOut, py, line, slot) {
@@ -279,23 +292,26 @@ function candleChart(c, ch, r, line) {
     }
     if (span.iOut >= 0) breakoutMark(c, list[span.iOut], midOf(span.iOut), span.out.dir, py, area, line);
   }
-  // the price now: a faint line across the chart
+  // the price now: a faint thin line across the chart
   if (Number.isFinite(ch.price) && ch.running) {
-    const was = c.globalAlpha;
+    const was = c.globalAlpha, { price } = rangeLines(line);
     c.globalAlpha = was * 0.35;
     c.fillStyle = COLORS.text;
-    c.fillRect(area.x, py(ch.price) - 0.5, area.w, 1);
+    c.fillRect(area.x, py(ch.price) - price / 2, area.w, price);
     c.globalAlpha = was;
   }
 }
 
 /**
- * Paints the whole floating window. model: { live, chart (chartOf), smc (smcOf) }.
+ * Paints the whole floating window. model: { live, chart (chartOf), smc (smcOf), lines }.
+ * lines (optional): more lines of text above the E / I line, the lowest first, each a list of
+ * parts ({ text, color } or { segs: [{ text, color }] }); the E / I line stays at the very bottom.
  * opts: width, height (picture px), radius (the window's corner radius in picture px).
  * Returns the layout used.
  */
 export function drawPip(c, model, { width, height, radius = 0 } = {}) {
-  const L = pipLayout(width, height, radius);
+  const extra = (Array.isArray(model.lines) ? model.lines : []).filter((p) => Array.isArray(p) && p.length);
+  const L = pipLayout(width, height, radius, 1 + extra.length);
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha = 1;
   c.fillStyle = COLORS.bg;
@@ -303,6 +319,7 @@ export function drawPip(c, model, { width, height, radius = 0 } = {}) {
   c.globalAlpha = model.live ? 1 : FROZEN;
   candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.line);
   row(c, smcParts(model.smc ?? smcOf(null)), L.smc);
+  extra.forEach((parts, k) => row(c, parts, L.rows[k + 1]));
   c.globalAlpha = 1;
   return L;
 }
