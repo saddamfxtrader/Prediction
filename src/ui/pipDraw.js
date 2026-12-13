@@ -5,12 +5,13 @@
  *    lowest price of the candles shown (right), the candles (green up, red down, grey
  *    unchanged; the running one on the right moves with the price) and a faint line at the
  *    price now.
- *  - On the chart, only the latest consolidation range (src/analyzers/range.js): a thin line at
- *    its high and at its low from its first candle, a small volume profile from its left edge
- *    (grey bars, the fullest one amber) and its POC, an amber line. Blue edges while it runs (to
- *    the right edge); after a breakout it ends at the breakout candle, the broken edge turns green
- *    (above) or red (below), the other one grey, and a small ▲ / ▼ marks that candle. No table,
- *    no text.
+ *  - On the chart, every consolidation range since the latest E CHoCH (src/analyzers/range.js),
+ *    each over its own candles only (a range never grows): a hairline at its high and at its low,
+ *    a small volume profile from its left edge (grey bars, the fullest one amber) and its POC, a
+ *    slightly stronger amber line (its strongest price). Blue edges while it runs; after a
+ *    breakout the broken edge turns green (above) or red (below), the other one grey, a dotted
+ *    hairline follows the broken level to the breakout candle and a small ▲ / ▼ marks that
+ *    candle. All are gone when E CH turns. No table, no text.
  *  - Under it one line: the M5 E / I structure, "E CH▲ 3/1 BOS▲ · I CH▼ BOS▲" (▲ green
  *    bullish, ▼ red bearish, – grey none yet; a BOS from before the latest CHoCH, against it,
  *    is grey). "3/1" (E only): the bullish / bearish range breakouts since the latest E CHoCH.
@@ -128,56 +129,75 @@ function smcParts(rows) {
   return parts;
 }
 
+/** A range as the chart can draw it (src/analyzers/range.js), or null. */
+function rangeOk(r) {
+  return r && [r.start, r.end, r.hi, r.lo, r.poc].every(Number.isFinite) && r.hi > r.lo && r.end >= r.start ? r : null;
+}
+
 /**
  * The chart: the finished candles of the context and the running one ({ t, o, h, l, c }), newest
- * last, and the latest range (src/analyzers/range.js `latest`, or null).
+ * last, and the ranges since the latest E CHoCH (src/analyzers/range.js `ranges`).
  */
-export function chartOf(recent, live, label = 'M5', range = null) {
+export function chartOf(recent, live, label = 'M5', ranges = []) {
   const ok = (b) => b && [b.o, b.h, b.l, b.c].every(Number.isFinite);
   const run = ok(live) ? live : null;
   const closed = (recent ?? []).filter((b) => ok(b) && (!run || b.t < run.t));
-  const box = range && [range.start, range.hi, range.lo, range.poc].every(Number.isFinite) && range.hi > range.lo ? range : null;
-  return { label, candles: run ? [...closed, run] : closed, price: run?.c ?? null, running: Boolean(run), range: box };
+  const boxes = (Array.isArray(ranges) ? ranges : []).map(rangeOk).filter(Boolean);
+  return { label, candles: run ? [...closed, run] : closed, price: run?.c ?? null, running: Boolean(run), ranges: boxes };
 }
 
 /**
- * Where the range lies among the candles shown (list, newest last): from its first candle (the
- * first shown one when it began earlier) to the newest one while it runs, or to its breakout
- * candle. null when none of it is shown.
+ * Where a range lies among the candles shown (list, newest last), as candle indices: its own
+ * candles i0 .. i1 (i0 < 0: it began before the first one shown; i1 < 0: all of it is off the
+ * left edge) and its breakout candle (iOut, −1 none or not shown). null when nothing of it is
+ * shown.
  */
-function rangeSpan(list, range) {
-  if (!range || !list.length) return null;
-  const i0 = list.findIndex((b) => b.t >= range.start);
-  let i1 = list.length - 1;
-  if (range.out) while (i1 >= 0 && list[i1].t > range.out.t) i1--;
-  return i0 < 0 || i1 < i0 ? null : { i0, i1 };
+function rangeSpan(list, r) {
+  if (!list.length) return null;
+  const first = list[0].t;
+  const out = r.out && (r.out.dir === 1 || r.out.dir === -1) && Number.isFinite(r.out.t) ? r.out : null;
+  if (r.end < first && !(out && out.t >= first)) return null;
+  const i0 = r.start < first ? -1 : list.findIndex((b) => b.t >= r.start);
+  let i1 = -1;
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].t <= r.end) { i1 = i; break; }
+  if (i0 > i1 && i1 >= 0) return null;
+  const iOut = out ? list.findIndex((b) => b.t === out.t) : -1;
+  return { i0, i1, iOut, out };
 }
 
+/** Line widths of the ranges: a hairline for the edges, a little more for the POC. */
+const rangeLines = (line) => ({ edge: Math.max(1, 0.0125 * line), poc: Math.max(1, 0.019 * line) });
+
 /**
- * The range, behind the candles: a thin line at its high and at its low, and its volume profile
- * (grey bars from its left edge, the fullest one, the POC's, amber). Returns what is drawn over
- * the candles: the POC line and the breakout marker.
+ * A range, behind the candles: a hairline at its high and at its low over its own candles
+ * (x0 .. x1), its volume profile (grey bars from its left edge, the fullest one, the POC's,
+ * amber) and, once broken, a dotted hairline on the broken level up to the breakout candle
+ * (xOut: the left edge of its slot; none when it is the next candle).
  */
-function rangeBack(c, range, x0, x1, py, line, slot) {
-  const thin = Math.max(2, Math.round(0.035 * line));
-  const yT = py(range.hi), yB = py(range.lo), dir = range.out?.dir ?? 0;
-  const grey = alpha(COLORS.na, 0.55);
-  const top = dir < 0 ? grey : dir > 0 ? COLORS.bull : COLORS.info;
-  const bottom = dir > 0 ? grey : dir < 0 ? COLORS.bear : COLORS.info;
-  c.fillStyle = top;
-  c.fillRect(x0, yT - thin / 2, x1 - x0, thin);
-  c.fillStyle = bottom;
-  c.fillRect(x0, yB - thin / 2, x1 - x0, thin);
-  const bins = Array.isArray(range.profile) ? range.profile : [];
-  const binH = (yB - yT) / Math.max(1, bins.length), gap = Math.min(2, binH * 0.25);
-  const maxW = Math.min(0.45 * (x1 - x0), 5 * slot);
-  bins.forEach((v, k) => {
-    const w = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) * maxW : 0;
-    if (w < 0.5) return;
-    c.fillStyle = k === range.pocBin ? alpha(COLORS.poc, 0.55) : alpha(COLORS.muted, 0.22);
-    c.fillRect(x0 + thin, yB - (k + 1) * binH + gap / 2, w, Math.max(1, binH - gap));
-  });
-  return { thin, yP: py(range.poc) };
+function rangeBack(c, r, x0, x1, xOut, py, line, slot) {
+  const { edge } = rangeLines(line);
+  const yT = py(r.hi), yB = py(r.lo), dir = r.out?.dir ?? 0;
+  if (x1 > x0) { // its own candles are (partly) shown
+    const grey = alpha(COLORS.na, 0.55);
+    c.fillStyle = dir < 0 ? grey : dir > 0 ? COLORS.bull : COLORS.info;
+    c.fillRect(x0, yT - edge / 2, x1 - x0, edge);
+    c.fillStyle = dir > 0 ? grey : dir < 0 ? COLORS.bear : COLORS.info;
+    c.fillRect(x0, yB - edge / 2, x1 - x0, edge);
+    const bins = Array.isArray(r.profile) ? r.profile : [];
+    const binH = (yB - yT) / Math.max(1, bins.length), gap = Math.min(2, binH * 0.25);
+    const maxW = Math.min(0.45 * (x1 - x0), 5 * slot);
+    bins.forEach((v, k) => {
+      const w = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) * maxW : 0;
+      if (w < 0.5) return;
+      c.fillStyle = k === r.pocBin ? alpha(COLORS.poc, 0.5) : alpha(COLORS.muted, 0.2);
+      c.fillRect(x0 + edge, yB - (k + 1) * binH + gap / 2, w, Math.max(1, binH - gap));
+    });
+  }
+  if (dir && xOut > x1) {
+    const y = (dir > 0 ? yT : yB) - edge / 2, dash = 0.08 * line, step = 0.14 * line;
+    c.fillStyle = alpha(COLORS[dir > 0 ? 'bull' : 'bear'], 0.7);
+    for (let x = x1 + 0.03 * line; x < xOut; x += step) c.fillRect(x, y, Math.min(dash, xOut - x), edge);
+  }
 }
 
 /** A small ▲ (up) or ▼ (down) beyond the breakout candle, inside the area: the other side when no room. */
@@ -199,8 +219,8 @@ const priceText = (x) => (Number.isFinite(x) ? Math.round(x).toLocaleString('en-
 
 /**
  * The candle chart in box r: as many of the newest candles as fit at `slot` px each, and the
- * latest range among them. No candles: "no data yet".
- * ch: { label, candles: [{ t, o, h, l, c }], price, running, range }.
+ * ranges among them. No candles: "no data yet".
+ * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges }.
  */
 function candleChart(c, ch, r, line) {
   const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line);
@@ -213,9 +233,12 @@ function candleChart(c, ch, r, line) {
   }
   let hi = -Infinity, lo = Infinity;
   for (const b of list) { if (b.h > hi) hi = b.h; if (b.l < lo) lo = b.l; }
-  // a range shown on the chart is always whole on the scale (it may have begun off the left edge)
-  const span = rangeSpan(list, ch.range);
-  if (span) { hi = Math.max(hi, ch.range.hi); lo = Math.min(lo, ch.range.lo); }
+  // the ranges seen: a box shown is whole on the scale (it may have begun off the left edge)
+  const spans = (ch.ranges ?? []).map((r) => ({ r, span: rangeSpan(list, r) })).filter((x) => x.span);
+  for (const { r, span } of spans) {
+    if (span.i1 >= 0) { hi = Math.max(hi, r.hi); lo = Math.min(lo, r.lo); }
+    else if (span.out) { const lvl = span.out.dir > 0 ? r.hi : r.lo; hi = Math.max(hi, lvl); lo = Math.min(lo, lvl); }
+  }
   if (!(hi > lo)) { hi += 1; lo -= 1; }
   const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
   text(c, priceText(hi), r.x + r.w, r.y + ls * 0.6, ps, COLORS.muted, { align: 'right', maxW: Math.max(0, r.w - labelW - ls) });
@@ -223,11 +246,13 @@ function candleChart(c, ch, r, line) {
   // newest candle at the right edge; one path and one fill per colour
   const right = area.x + area.w;
   const midOf = (i) => right - (list.length - 1 - i) * slot - slot / 2;
-  let front = null;
-  if (span) {
-    const x0 = Math.max(area.x, midOf(span.i0) - slot / 2), x1 = ch.range.out ? midOf(span.i1) + slot / 2 : right;
-    front = { ...rangeBack(c, ch.range, x0, x1, py, line, slot), x0, x1 };
-  }
+  const drawn = spans.map(({ r, span }) => {
+    const x0 = Math.max(area.x, span.i0 < 0 ? area.x : midOf(span.i0) - slot / 2);
+    const x1 = span.i1 < 0 ? area.x : midOf(span.i1) + slot / 2;
+    const xOut = span.iOut >= 0 ? midOf(span.iOut) - slot / 2 : x1; // up to the breakout candle
+    rangeBack(c, r, x0, x1, xOut, py, line, slot);
+    return { r, span, x0, x1 };
+  });
   const body = Math.max(1, slot * 0.66), wick = Math.max(1, body / 4);
   const bars = { bull: [], bear: [], na: [] };
   list.forEach((b, i) => {
@@ -245,12 +270,14 @@ function candleChart(c, ch, r, line) {
     for (const [x, y, w, h] of rects) c.rect(x, y, w, h);
     c.fill();
   }
-  // over the candles: the range's POC line and the mark on its breakout candle
-  if (front) {
-    c.fillStyle = COLORS.poc;
-    c.fillRect(front.x0, front.yP - front.thin / 2, front.x1 - front.x0, front.thin);
-    const out = ch.range.out, b = list[span.i1];
-    if (out && b.t === out.t && (out.dir === 1 || out.dir === -1)) breakoutMark(c, b, midOf(span.i1), out.dir, py, area, line);
+  // over the candles: each range's POC line (its strongest price) and the mark on its breakout candle
+  const { poc } = rangeLines(line);
+  for (const { r: rg, span, x0, x1 } of drawn) {
+    if (x1 > x0) {
+      c.fillStyle = COLORS.poc;
+      c.fillRect(x0, py(rg.poc) - poc / 2, x1 - x0, poc);
+    }
+    if (span.iOut >= 0) breakoutMark(c, list[span.iOut], midOf(span.iOut), span.out.dir, py, area, line);
   }
   // the price now: a faint line across the chart
   if (Number.isFinite(ch.price) && ch.running) {

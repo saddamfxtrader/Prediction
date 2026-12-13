@@ -7,7 +7,7 @@ import { BreakoutSound } from './ui/sound.js';
 
 /*
  * One window: the trading sessions and Pop out, on one market feed (M5 for the floating
- * window's chart, its range and its E / I structure). A range breakout plays its sound once.
+ * window's chart, its ranges and its E / I structure). A range breakout plays its sound once.
  */
 const win = document.getElementById('app-window');
 const sessions = new SessionBar(win.querySelector('[data-ref="sessions"]'));
@@ -30,8 +30,8 @@ const loop = new RenderLoop(() => {
 const market = new MarketDataManager({ onChange: () => loop.change(), onData: () => loop.data() });
 
 /**
- * The floating window's picture: the M5 chart with its running candle and its latest range, and
- * its E / I structure with the range breakouts since the latest E CHoCH.
+ * The floating window's picture: the M5 chart with its running candle and its ranges since the
+ * latest E CHoCH, and its E / I structure with their breakouts.
  */
 function pipModel() {
   const e = market.engines.M5, ses = e.session, live = isLive(e);
@@ -39,7 +39,7 @@ function pipModel() {
   const c = live ? e.price : ses.current;
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c };
   const recent = e.ctx?.openTime === ses.openTime ? e.ctx.recent : [];
-  return { live, chart: chartOf(recent, running, 'M5', ses.range), smc: smcOf(ses.smc, ses.breakouts) };
+  return { live, chart: chartOf(recent, running, 'M5', ses.ranges), smc: smcOf(ses.smc, ses.breakouts) };
 }
 
 floating = new FloatingWindow(win, { pipSource: pipModel });

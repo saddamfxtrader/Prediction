@@ -7,8 +7,8 @@ import { rangeStructure } from '../analyzers/range.js';
  *   internal   the internal market structure: 5-candle fractal swings (INTERNAL_PIVOT), the
  *              direction of the latest BOS / CHoCH (src/analyzers/structure.js)
  *   external   the same with 21-candle fractal swings (EXTERNAL_PIVOT): the large swings
- *   range      the latest consolidation range and the breakouts since the latest external
- *              CHoCH ({ latest, count }, src/analyzers/range.js)
+ *   range      the consolidation ranges since the latest external CHoCH, their breakouts and
+ *              the latest breakout ({ ranges, count, breakout }, src/analyzers/range.js)
  * All null without finished candles.
  */
 export function buildContext({ openTime, candles = [] }) {
@@ -18,6 +18,6 @@ export function buildContext({ openTime, candles = [] }) {
   return {
     internal: fractalStructure(done, { strength: INTERNAL_PIVOT }),
     external,
-    range: rangeStructure(done, { since: external.chochT }),
+    range: rangeStructure(done, { resets: [external.chochPrevT, external.chochT].filter((t) => t != null) }),
   };
 }
