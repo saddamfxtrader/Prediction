@@ -501,6 +501,58 @@ test('range breakout: the broken edge green / red, the other grey, the lines end
   assert.equal(next.calls.filter(([n]) => n === 'moveTo').length, 1);
 });
 
+test('a failed breakout: a hollow grey △ / ▽ on its candle (not filled), the same range running on', () => {
+  const fail = (i, dir) => ({ t: CHART[i].t, dir, back: CHART[i + 1].t });
+  const running2 = rangeOf(48, 4, { failed: [fail(53, -1), fail(56, 1)] });
+  for (const aspect of SHAPES) checkDrawing(withRanges([running2]), aspect, 80, `failed @ ${aspect.toFixed(2)}`);
+  const c = painter();
+  c.strokes = [];
+  const stroke = c.stroke;
+  c.stroke = () => { c.strokes.push({ color: c.strokeStyle, width: c.lineWidth, at: c.calls.length }); stroke(); };
+  const L = drawPip(c, withRanges([running2]), { width: 1280, height: 720 });
+  const A = areaOf(L), slot = 0.4 * L.line;
+  // it runs on: blue edges to the right edge, no filled mark, two hollow grey ones
+  const edges = c.paints.filter((p) => p.op === 'fillRect' && p.color === COLORS.info);
+  assert.equal(edges.length, 2);
+  for (const e of edges) assert.ok(Math.abs(e.x + e.w - (A.x + A.w)) < 1e-6, 'it runs: to the right edge');
+  assert.ok(!c.paints.some((p) => p.op === 'fill' && [COLORS.bull, COLORS.bear].includes(p.color) && p.at > pocLines(c)[0].at), 'no ▲ / ▼');
+  assert.equal(c.strokes.length, 2, 'two outlines');
+  for (const k of c.strokes) {
+    assert.match(k.color, /^rgba\(138,147,166/, 'grey');
+    assert.ok(k.width > 2.5 && k.width < 3, `${k.width} px`);
+    assert.ok(k.at > pocLines(c)[0].at, 'over the candles and the POC');
+  }
+  // each a triangle on its candle: ▽ (down) at candle 53, △ (up) at candle 56, inside the chart
+  const paths = [];
+  let cur = null;
+  for (const [n, x, y] of c.calls) {
+    if (n === 'beginPath') paths.push(cur = []);
+    else if ((n === 'moveTo' || n === 'lineTo') && cur) cur.push([x, y]);
+  }
+  const marks = paths.filter((p) => p.length === 3);
+  assert.equal(marks.length, 2);
+  marks.forEach(([apex, b1, b2], k) => {
+    const [j, dir] = [[53, -1], [56, 1]][k];
+    assert.ok([apex, b1, b2].every(([x]) => Math.abs(x - midOf(A, slot, j)) <= 0.2 * L.line), `on candle ${j}`);
+    assert.ok(dir > 0 ? apex[1] < b1[1] : apex[1] > b1[1], dir > 0 ? '△ points up' : '▽ points down');
+    assert.ok([apex, b1, b2].every(([, y]) => y >= A.y - 1e-6 && y <= A.y + A.h + 1e-6), 'inside the chart');
+  });
+  // broken for real after them: the filled ▲ on its breakout candle, the hollow ones stay
+  const broken = painter();
+  broken.strokes = 0;
+  broken.stroke = () => { broken.strokes++; };
+  drawPip(broken, withRanges([{ ...running2, ...outAt(58, 1) }]), { width: 1280, height: 720 });
+  assert.equal(broken.strokes, 2);
+  assert.deepEqual(broken.paints.filter((p) => p.op === 'fill' && p.at > pocLines(broken)[0].at).map((p) => p.color), [COLORS.bull]);
+  // off the chart, or not a failed breakout the chart can draw: nothing
+  const none = painter();
+  none.strokes = 0;
+  none.stroke = () => { none.strokes++; };
+  const bad = [{ t: CHART[2].t - 1e9, dir: 1 }, { t: CHART[54].t, dir: 0 }, { t: NaN, dir: 1 }, null, { dir: -1 }];
+  drawPip(none, withRanges([rangeOf(48, 4, { failed: bad }), rangeOf(30, 4, { ...outAt(35, 1), failed: 'x' })]), { width: 1280, height: 720 });
+  assert.equal(none.strokes, 0);
+});
+
 test('every range since the latest E CHoCH at once, each as it was found; bad ones are left out', () => {
   const rs = [rangeOf(30, 4, outAt(35, 1)), rangeOf(38, 2, outAt(42, -1)), rangeOf(44, 3, outAt(52, 1)), rangeOf(54, 5)];
   const c = painter();

@@ -13,7 +13,9 @@
  *    they end at the middle of that breakout candle and the POC stays where it was. A small
  *    volume profile from its left edge (white bars, the fullest one amber) while its own candles
  *    are shown. Blue edges while it runs; after a breakout the broken edge turns green (above)
- *    or red (below), the other one grey, and a small ▲ / ▼ marks the breakout candle. When E CH
+ *    or red (below), the other one grey, and a small ▲ / ▼ marks the breakout candle. A failed
+ *    breakout (price closed back before it went far) is a hollow grey △ / ▽ on its candle, the
+ *    same range running on (one place, one range: no second box). When E CH
  *    turns, those of the old trend are gone (the ones since the I CHoCH that began the new
  *    trend's move stay). No table, no text.
  *  - At the very bottom one line: the M5 E / I structure, "E CH▲ 3/1 BOS▲ · I CH▼ 0/2 BOS▲"
@@ -216,19 +218,36 @@ function rangeBack(c, r, x0, x1, xEnd, py, line, slot) {
   c.fillRect(x0, yB - edge / 2, xEnd - x0, edge);
 }
 
-/** A small ▲ (up) or ▼ (down) beyond the breakout candle, inside the area: the other side when no room. */
-function breakoutMark(c, b, mid, dir, py, area, line) {
+/**
+ * A small ▲ (up) or ▼ (down) beyond the breakout candle, inside the area: the other side when no
+ * room. A failed breakout (failed): the same triangle hollow and grey, △ / ▽ ("it did not hold",
+ * as grey is old or void in the E / I row).
+ */
+function breakoutMark(c, b, mid, dir, py, area, line, failed = false) {
   const s = 0.3 * line, w = 0.62 * s, gap = 0.12 * line;
   const above = py(b.h) - gap - s, below = py(b.l) + gap;
   let y = dir > 0 ? (above >= area.y ? above : below) : (below + s <= area.y + area.h ? below : above);
   y = Math.min(Math.max(y, area.y), area.y + area.h - s); // y = the triangle's top
-  c.fillStyle = COLORS[dir > 0 ? 'bull' : 'bear'];
   c.beginPath();
   if (dir > 0) { c.moveTo(mid, y); c.lineTo(mid + w, y + s); c.lineTo(mid - w, y + s); }
   else { c.moveTo(mid, y + s); c.lineTo(mid + w, y); c.lineTo(mid - w, y); }
   c.closePath();
-  c.fill();
+  if (failed) {
+    c.strokeStyle = alpha(COLORS.na, 0.95);
+    c.lineWidth = failedLine(line);
+    c.lineJoin = 'round';
+    c.stroke();
+  } else {
+    c.fillStyle = COLORS[dir > 0 ? 'bull' : 'bear'];
+    c.fill();
+  }
 }
+
+/** The outline of a failed breakout's mark: 2.8 px in a 1280 × 720 picture. */
+const failedLine = (line) => Math.max(1.5, 0.035 * line);
+
+/** A range's failed breakouts that can be drawn ({ t, dir }). */
+const failedOf = (r) => (Array.isArray(r.failed) ? r.failed : []).filter((f) => f && (f.dir === 1 || f.dir === -1) && Number.isFinite(f.t));
 
 /** Whole-number price for the chart's scale: "97,512". */
 const priceText = (x) => (Number.isFinite(x) ? Math.round(x).toLocaleString('en-US') : '');
@@ -290,11 +309,16 @@ function candleChart(c, ch, r, line) {
     for (const [x, y, w, h] of rects) c.rect(x, y, w, h);
     c.fill();
   }
-  // over the candles: each range's POC line (its strongest price) and the mark on its breakout candle
+  // over the candles: each range's POC line (its strongest price), the hollow marks of its failed
+  // breakouts and the mark on its breakout candle
   const { poc } = rangeLines(line);
   for (const { r: rg, span, x0, xEnd } of drawn) {
     c.fillStyle = COLORS.poc;
     c.fillRect(x0, py(rg.poc) - poc / 2, xEnd - x0, poc);
+    for (const f of failedOf(rg)) {
+      const k = list.findIndex((b) => b.t === f.t);
+      if (k >= 0) breakoutMark(c, list[k], midOf(k), f.dir, py, area, line, true);
+    }
     if (span.iOut >= 0) breakoutMark(c, list[span.iOut], midOf(span.iOut), span.out.dir, py, area, line);
   }
   // the price now: a faint thin line across the chart
