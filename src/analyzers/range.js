@@ -26,11 +26,14 @@
  * are looked for at every candle that closes, so a small one is found as soon as it forms. When
  * several lengths qualify at once, the longest wins.
  *
- * A range never grows: once confirmed, its candles, high, low, profile and POC are fixed. It
- * runs until a candle CLOSES above its high (bullish breakout) or below its low (bearish); a
- * wick beyond it that closes back inside is no breakout, and candles inside it change nothing.
- * One range runs at a time: the next one is looked for from the candle after the breakout, so
- * ranges never overlap and a broken one is never taken into a bigger one.
+ * A range's box never grows: once confirmed, its candles (start .. end), high and low are fixed,
+ * so a small range never turns into a bigger one. It runs until a candle CLOSES above its high
+ * (bullish breakout) or below its low (bearish); a wick beyond it that closes back inside is no
+ * breakout. While it runs it lasts in time: every candle that closes inside it (up to `last`)
+ * adds its volume to its profile, so its POC is always where it traded the most so far. At the
+ * breakout the profile and POC are final; the breakout candle itself is not added. One range runs
+ * at a time: the next one is looked for from the candle after the breakout, so ranges never
+ * overlap and a broken one is never taken into a bigger one.
  *
  * Ranges are kept by the structure leg they belong to (all kept ones are drawn). An external
  * CHoCH (E CH turns bullish / bearish) ends the old large trend, but the move that made it began
@@ -47,8 +50,9 @@
  * The I count is every breakout after the latest internal CHoCH: it starts again at 0/0 there.
  *
  * POC (point of control): the price where the range traded the most volume, its strongest
- * price. Each of its candles spreads its volume over POC_BINS price bins between the range's
- * low and high: half evenly over the part of its high–low inside the box, half over its body.
+ * price. Each of its candles (its own and those that closed inside it later) spreads its volume
+ * over POC_BINS price bins between the range's low and high: half evenly over the part of its
+ * high–low inside the box, half over its body.
  * The fullest bin's middle is the POC (a tie goes to the bin nearest the middle).
  */
 
@@ -160,11 +164,14 @@ function pocBin(vol) {
   return best;
 }
 
-/** What the window draws of a range: its candles, box, POC, profile (0..1, fullest = 1) and breakout. */
+/**
+ * What the window draws of a range: its candles, box, the newest candle that closed inside it,
+ * POC, profile (0..1, fullest = 1) and breakout.
+ */
 function shown(r) {
   const bin = pocBin(r.vol), max = r.vol[bin] || 1, step = (r.hi - r.lo) / POC_BINS;
   return {
-    start: r.start, end: r.end, n: r.n, hi: r.hi, lo: r.lo,
+    start: r.start, end: r.end, last: r.last, n: r.n, hi: r.hi, lo: r.lo,
     poc: r.lo + (bin + 0.5) * step, pocBin: bin,
     profile: Array.from(r.vol, (x) => Math.round((x / max) * 1000) / 1000),
     out: r.out ? { ...r.out } : null,
@@ -178,8 +185,8 @@ function shown(r) {
  * Returns
  *   ranges    every range kept (see above: since the internal CHoCH that began the latest E CHoCH's
  *             move; since the first candle without an E CHoCH), oldest first:
- *             { start, end (its first and last candle), n, hi, lo, poc, pocBin, profile,
- *             out: null | { t, dir } }
+ *             { start, end (its first and last own candle), last (the newest candle that closed
+ *             inside it, end or later), n, hi, lo, poc, pocBin, profile, out: null | { t, dir } }
  *   count     { external, internal }: the bullish / bearish breakouts ({ up, down }) since the
  *             latest external CHoCH (null: none yet) and since the latest internal one (null: none)
  *   breakout  the latest breakout ({ t, dir }), one on a CHoCH candle too, or null
@@ -209,6 +216,9 @@ export function rangeStructure(candles, { external: eTimes = [], internal: iTime
       if (inner && b.t > since) internal[side]++;
       active = null;
       from = i + 1;
+    } else if (active) { // it closed inside: the range lasts, its volume joins the profile
+      addVolume(active, b);
+      active.last = b.t;
     }
     if (cuts.has(b.t)) { // an external CHoCH: the ranges of the old trend go, those of its move stay
       const cut = cuts.get(b.t);
@@ -221,8 +231,8 @@ export function rangeStructure(candles, { external: eTimes = [], internal: iTime
     if (active || i < from) continue;
     const w = rangeAt(list, atr, i, from);
     if (!w) continue;
-    // a new range, fixed from now on: its own candles only
-    active = { ...w, start: list[w.s].t, end: b.t, vol: new Float64Array(POC_BINS), out: null };
+    // a new range, its box fixed from now on
+    active = { ...w, start: list[w.s].t, end: b.t, last: b.t, vol: new Float64Array(POC_BINS), out: null };
     for (let j = w.s; j <= i; j++) addVolume(active, list[j]);
     ranges.push(active);
   }
