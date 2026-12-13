@@ -30,8 +30,8 @@ const loop = new RenderLoop(() => {
 const market = new MarketDataManager({ onChange: () => loop.change(), onData: () => loop.data() });
 
 /**
- * The floating window's picture: the M5 chart with its running candle and its ranges since the
- * latest E CHoCH, and its E / I structure with their breakouts.
+ * The floating window's picture: the M5 chart with its running candle and the ranges of the trend
+ * now, and its E / I structure with their breakouts.
  */
 function pipModel() {
   const e = market.engines.M5, ses = e.session, live = isLive(e);

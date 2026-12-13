@@ -121,12 +121,11 @@ test('context: both from this timeframe\'s own finished candles', () => {
     assert.deepEqual(Object.keys(ctx).sort(), ['external', 'internal', 'range'], id);
     assert.deepEqual(ctx.internal, fractalStructure(own, { strength: INTERNAL_PIVOT }), id);
     assert.deepEqual(ctx.external, fractalStructure(own, { strength: EXTERNAL_PIVOT }), id);
-    // the ranges since the latest external CHoCH and their breakouts since the latest E and I
-    // CHoCH, of the same finished candles
-    const resets = ctx.external.chochs;
-    assert.ok(resets.length >= 1 && resets.at(-1) === ctx.external.chochT, `${id}: an external CHoCH`);
-    assert.ok(ctx.internal.chochT != null, `${id}: an internal CHoCH`);
-    assert.deepEqual(ctx.range, rangeStructure(own, { resets, since: ctx.internal.chochT }), id);
+    // the ranges kept and their breakouts since the latest E and I CHoCH, of the same finished candles
+    const external = ctx.external.chochs, internal = ctx.internal.chochs;
+    assert.ok(external.length >= 1 && external.at(-1) === ctx.external.chochT, `${id}: an external CHoCH`);
+    assert.ok(internal.length >= 1 && internal.at(-1) === ctx.internal.chochT, `${id}: an internal CHoCH`);
+    assert.deepEqual(ctx.range, rangeStructure(own, { external, internal }), id);
     assert.ok(ctx.external.high && ctx.external.low, `${id}: large swings found`);
   }
   const empty = buildContext({ openTime: 12 * H, candles: [] });

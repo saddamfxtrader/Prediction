@@ -5,13 +5,14 @@
  *    lowest price of the candles shown (right), the candles (green up, red down, grey
  *    unchanged; the running one on the right moves with the price) and a faint thin line at
  *    the price now.
- *  - On the chart, every consolidation range since the latest E CHoCH (src/analyzers/range.js),
+ *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now),
  *    each over its own candles only (a range never grows): a thin line at its high and at its
  *    low (the box of its candle bodies), a small volume profile from its left edge (grey bars,
  *    the fullest one amber) and its POC, a stronger amber line (its strongest price). Blue edges
  *    while it runs; after a breakout the broken edge turns green (above) or red (below), the
  *    other one grey, a dotted line follows the broken level to the breakout candle and a small
- *    ▲ / ▼ marks that candle. All are gone when E CH turns. No table, no text.
+ *    ▲ / ▼ marks that candle. When E CH turns, those of the old trend are gone (the ones since
+ *    the I CHoCH that began the new trend's move stay). No table, no text.
  *  - At the very bottom one line: the M5 E / I structure, "E CH▲ 3/1 BOS▲ · I CH▼ 0/2 BOS▲"
  *    (▲ green bullish, ▼ red bearish, – grey none yet; a BOS from before the latest CHoCH,
  *    against it, is grey). "3/1": the bullish / bearish range breakouts since the latest CHoCH
@@ -146,7 +147,7 @@ function rangeOk(r) {
 
 /**
  * The chart: the finished candles of the context and the running one ({ t, o, h, l, c }), newest
- * last, and the ranges since the latest E CHoCH (src/analyzers/range.js `ranges`).
+ * last, and the ranges kept (src/analyzers/range.js `ranges`).
  */
 export function chartOf(recent, live, label = 'M5', ranges = []) {
   const ok = (b) => b && [b.o, b.h, b.l, b.c].every(Number.isFinite);

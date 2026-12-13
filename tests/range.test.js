@@ -203,39 +203,70 @@ test('all ranges are kept; a broken one is never taken into a bigger one', () =>
   assert.ok(f.length > 1 && f.slice(1).every((r) => r.start > 26 * M5), JSON.stringify(f.map(box)));
 });
 
-test('every external CHoCH drops all ranges and starts the E count again; none counted without one', () => {
+test('an E CHoCH with I CH turned on the same candle: all ranges go and the E count starts again', () => {
   // range 1 (19-20) breaks up at candle 26, then range 2 (27-28) breaks down at candle 29
   const b = [...strong().slice(0, 29), bar(29, 329, 330, 318, 320)];
   const all = rangeStructure(b);
   assert.deepEqual(all.ranges.map((r) => [r.start / M5, r.out.dir]), [[19, 1], [27, -1]]);
   assert.deepEqual(all.count, NONE, 'no CHoCH yet: no count');
   assert.deepEqual(all.breakout, { t: 29 * M5, dir: -1 });
-  assert.deepEqual(rangeStructure(b, { resets: [0] }).count, { external: { up: 1, down: 1 }, internal: null });
-  // a CHoCH on candle 26: range 1 (broken on that very candle) is dropped and not counted
-  const at26 = rangeStructure(b, { resets: [26 * M5] });
+  assert.deepEqual(rangeStructure(b, { external: [0] }).count, { external: { up: 1, down: 1 }, internal: null });
+  // E and I CHoCH on candle 26: range 1 (broken on that very candle) is dropped and not counted
+  const at26 = rangeStructure(b, { external: [26 * M5], internal: [26 * M5] });
   assert.deepEqual([at26.ranges.map((r) => r.start / M5), at26.count.external], [[27], { up: 0, down: 1 }]);
-  assert.deepEqual(rangeStructure(b, { resets: [10 * M5, 26 * M5] }), at26, 'an older CHoCH changes nothing after the latest');
+  assert.deepEqual(rangeStructure(b, { external: [26 * M5] }).ranges, at26.ranges, 'no I CHoCH before it: the same');
+  assert.deepEqual(rangeStructure(b, { external: [10 * M5, 26 * M5], internal: [10 * M5, 26 * M5] }), at26, 'an older CHoCH changes nothing after the latest');
   // on the CHoCH candle itself: nothing on the chart, 0/0, but its breakout is still there for the sound
-  const on = rangeStructure(b.slice(0, 27), { resets: [26 * M5] });
+  const on = rangeStructure(b.slice(0, 27), { external: [26 * M5] });
   assert.deepEqual(on, { ranges: [], count: { external: { up: 0, down: 0 }, internal: null }, breakout: { t: 26 * M5, dir: 1 } });
   // a CHoCH on candle 21, while range 1 runs: it is dropped too; ranges start again after 21
-  const run = rangeStructure(b, { resets: [21 * M5] });
+  const run = rangeStructure(b, { external: [21 * M5], internal: [21 * M5] });
   assert.ok(run.ranges.every((r) => r.start > 21 * M5));
   assert.deepEqual(run.count.external, { up: run.ranges.filter((r) => r.out?.dir === 1).length, down: run.ranges.filter((r) => r.out?.dir === -1).length });
+});
+
+test('an E CHoCH after I CH turned: the ranges of the move since that I CHoCH stay, the older ones go', () => {
+  const b = [...strong().slice(0, 29), bar(29, 329, 330, 318, 320)]; // ranges 19-20 (up at 26) and 27-28 (down at 29)
+  const at = (e, i) => rangeStructure(b, { external: e, internal: i });
+  const starts = (res) => res.ranges.map((r) => r.start / M5);
+  // E CHoCH on candle 29, I CHoCH on 26 before it: range 2 (from 27) is of that move and stays, range 1 goes
+  const kept = at([29 * M5], [26 * M5]);
+  assert.deepEqual(starts(kept), [27]);
+  assert.deepEqual(kept.ranges[0], rangeStructure(b).ranges[1], 'kept as it was, its breakout too');
+  assert.deepEqual(kept.count, { external: { up: 0, down: 0 }, internal: { up: 0, down: 1 } }, 'the breakout on the E CHoCH candle: in I only');
+  // I CHoCH on 18: both ranges are of that move; on 19 (range 1's first candle) or 29 (the E candle): only later ones
+  assert.deepEqual(starts(at([29 * M5], [18 * M5])), [19, 27]);
+  assert.deepEqual(starts(at([29 * M5], [19 * M5])), [27]);
+  assert.deepEqual(starts(at([29 * M5], [26 * M5, 29 * M5])), []);
+  // an I CHoCH only after the E CHoCH began no move of it: all go
+  assert.deepEqual(starts(at([29 * M5], [30 * M5])), []);
+  // the latest I CHoCH at or before each E CHoCH counts, in any order given
+  assert.deepEqual(starts(at([29 * M5], [26 * M5, 5 * M5, 30 * M5])), [27]);
+  // the running range stays and runs on: E CHoCH on 22 while range 1 runs, I CHoCH on 18
+  const runs = at([22 * M5], [18 * M5]);
+  assert.deepEqual(runs.ranges, rangeStructure(b).ranges, 'nothing dropped, range 1 still breaks at 26');
+  assert.deepEqual(runs.count.external, { up: 1, down: 1 }, 'both breakouts after the E CHoCH');
+  // the running range began at or before the I CHoCH: it goes, and a new one is looked for only after the I CHoCH
+  const fresh = at([22 * M5], [19 * M5]);
+  assert.ok(fresh.ranges.length >= 1 && fresh.ranges.every((r) => r.start > 19 * M5), JSON.stringify(fresh.ranges.map(box)));
+  assert.notDeepEqual(fresh.ranges[0], rangeStructure(b).ranges[0]);
+  // an I CHoCH alone drops nothing
+  assert.deepEqual(at([], [26 * M5]).ranges, rangeStructure(b).ranges);
 });
 
 test('I count: every breakout after the latest internal CHoCH; it drops no range and outlives an E CHoCH', () => {
   const b = [...strong().slice(0, 29), bar(29, 329, 330, 318, 320)]; // breakouts: up at 26, down at 29
   const plain = rangeStructure(b);
-  const inner = (since, resets = []) => rangeStructure(b, { since, resets }).count.internal;
+  const inner = (since, external = []) => rangeStructure(b, { internal: [since], external }).count.internal;
   assert.deepEqual(inner(20 * M5), { up: 1, down: 1 });
   assert.deepEqual(inner(26 * M5), { up: 0, down: 1 }, 'a breakout on the I CHoCH candle itself is not counted');
   assert.deepEqual(inner(28 * M5), { up: 0, down: 1 });
   assert.deepEqual(inner(29 * M5), { up: 0, down: 0 }, 'just after an I CHoCH: 0/0');
-  assert.deepEqual(rangeStructure(b, { since: 20 * M5 }).ranges, plain.ranges, 'an I CHoCH drops no range');
+  assert.deepEqual(rangeStructure(b, { internal: [5 * M5, 26 * M5, 20 * M5] }).count.internal, { up: 0, down: 1 }, 'the latest one');
+  assert.deepEqual(rangeStructure(b, { internal: [20 * M5] }).ranges, plain.ranges, 'an I CHoCH drops no range');
   // an E CHoCH at 26 after an I CHoCH at 20: E starts again (0/1), I keeps counting (1/1)
-  assert.deepEqual(rangeStructure(b, { since: 20 * M5, resets: [26 * M5] }).count, { external: { up: 0, down: 1 }, internal: { up: 1, down: 1 } });
-  assert.deepEqual(rangeStructure(b, { since: null }).count.internal, null, 'no I CHoCH yet: no count');
+  assert.deepEqual(rangeStructure(b, { internal: [20 * M5], external: [26 * M5] }).count, { external: { up: 0, down: 1 }, internal: { up: 1, down: 1 } });
+  assert.deepEqual(rangeStructure(b, { internal: [] }).count.internal, null, 'no I CHoCH yet: no count');
 });
 
 test('POC: the price where the range\'s own candles traded the most volume, fixed with the range', () => {
@@ -257,9 +288,9 @@ test('POC: the price where the range\'s own candles traded the most volume, fixe
   assert.ok(r.poc > r.lo && r.poc < r.hi);
 });
 
-test('context: the ranges of finished candles only, all started again at every E CHoCH; the I count at every I CHoCH', () => {
+test('context: the ranges of finished candles only, those of the old trend dropped at every E CHoCH; the I count at every I CHoCH', () => {
   const b = walk(1200, 100_000, 60, 3);
-  let prev = null, resets = 0, innerResets = 0, innerSteps = 0;
+  let prev = null, resets = 0, innerResets = 0, innerSteps = 0, keptAtReset = 0;
   for (let k = 300; k <= b.length; k++) {
     const openTime = k * M5;
     const ctx = buildContext({ openTime, candles: [...b.slice(0, k), { ...b[k - 1], t: openTime, h: 1e9, l: 1, c: 5e8 }] });
@@ -274,12 +305,19 @@ test('context: the ranges of finished candles only, all started again at every E
       assert.deepEqual(count.internal, { up: prev.inner.up + (step === 1), down: prev.inner.down + (step === -1) });
     }
     if (chochT == null) { assert.equal(count.external, null); prev = { since, inner: count.internal }; continue; }
-    assert.ok(ranges.every((r) => r.start > chochT), 'only ranges after the latest E CHoCH');
-    assert.deepEqual(count.external, { up: ranges.filter((r) => r.out?.dir === 1).length, down: ranges.filter((r) => r.out?.dir === -1).length });
+    // the move of the latest E CHoCH began at the latest I CHoCH at or before it
+    const cut = ctx.internal.chochs.filter((t) => t <= chochT).at(-1) ?? chochT;
+    assert.ok(ranges.every((r) => r.start > cut), 'only ranges since the move of the latest E CHoCH');
+    const after = ranges.filter((r) => r.out && r.out.t > chochT);
+    assert.deepEqual(count.external, { up: after.filter((r) => r.out.dir === 1).length, down: after.filter((r) => r.out.dir === -1).length });
     if (chochT === (k - 1) * M5) {
-      // the CHoCH candle just closed: all ranges gone, 0/0
+      // the CHoCH candle just closed: the ranges of its move stay as they were, the older ones are gone, 0/0
       resets++;
-      assert.deepEqual([ranges, count.external], [[], { up: 0, down: 0 }]);
+      const kept = (prev?.ranges ?? []).filter((r) => r.start > cut);
+      keptAtReset += kept.length;
+      kept.forEach((r, i) => assert.deepEqual({ ...ranges[i], out: r.out }, r, 'kept as it was'));
+      assert.ok(ranges.length >= kept.length && ranges.length <= kept.length + 1);
+      assert.deepEqual(count.external, { up: 0, down: 0 });
     } else if (prev?.chochT === chochT) {
       // between two CHoCHs the ranges seen stay as they were (a breakout may be added), new ones only after them
       prev.ranges.forEach((r, i) => assert.deepEqual({ ...ranges[i], out: r.out }, r, 'never grows'));
@@ -288,6 +326,7 @@ test('context: the ranges of finished candles only, all started again at every E
     prev = { chochT, ranges, since, inner: count.internal };
   }
   assert.ok(resets >= 3, `${resets} E CHoCHs`);
+  assert.ok(keptAtReset >= 1, `${keptAtReset} ranges of an E CHoCH's move kept`);
   assert.ok(innerResets > resets && innerSteps >= 20, `${innerResets} I CHoCHs, ${innerSteps} breakouts counted`);
   // the running candle (the huge one above) is never read: the session shows the context's ranges
   const open = 600 * M5;

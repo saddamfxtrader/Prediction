@@ -10,7 +10,7 @@ const shownStructure = (x) => (x ? { bos: x.bos, choch: x.choch } : null);
  * the candle:
  *   smc        the E / I structure ({ bos, choch } each the direction of the latest one,
  *              +1 / −1, 0 = none yet; null without finished candles)
- *   ranges     the consolidation ranges since the latest external CHoCH (src/analyzers/range.js)
+ *   ranges     the consolidation ranges of the trend now (src/analyzers/range.js)
  *   breakouts  their breakouts: { external, internal }, each { up, down } since the latest E / I
  *              CHoCH, or null (no such CHoCH yet)
  *   breakout   the latest range breakout ({ t, dir }, for its sound), or null
