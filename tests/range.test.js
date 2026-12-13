@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  rangeStructure, rangeAt, atrSeries, RANGE_MIN, RANGE_MAX, RANGE_ATR, RANGE_SIZE, RANGE_FLOOR, RANGE_CROSS,
-  RANGE_SUPPORT, POC_BINS,
+  rangeStructure, rangeAt, atrSeries, RANGE_MIN, RANGE_MAX, RANGE_ATR, RANGE_SIZE, RANGE_FLOOR, RANGE_SIDEWAYS,
+  RANGE_SUPPORT, POC_BINS, BREAK_MARGIN, BREAK_CLOSES, FAIL_WINDOW, FAIL_RUN,
 } from '../src/analyzers/range.js';
 import { buildContext } from '../src/session/context.js';
 import { CandleSession } from '../src/session/candleSession.js';
@@ -12,9 +12,11 @@ import { TIMEFRAMES } from '../src/config.js';
  * The M5 consolidation ranges: drawn around candle bodies (never wicks), found on finished
  * candles only, their limits measured in ATR (so the same chart reads the same at any price or
  * volatility), never a thin, one-sided or V-shaped box, fixed once confirmed (a range never
- * grows), one running at a time, broken by a close beyond it, the POC where its candles traded
- * the most volume, all of them (with the E count) started again at every external CHoCH and the
- * I count at every internal CHoCH.
+ * grows), one running at a time, broken by a close well beyond it or by closes that stay beyond
+ * it (a close just beyond only touches it), a breakout that comes straight back a failed one (the
+ * same range runs on, the breakout leaves the counts), the POC where its candles traded the most
+ * volume, all of them (with the E count) started again at every external CHoCH and the I count at
+ * every internal CHoCH.
  */
 const M5 = TIMEFRAMES.M5.ms;
 const bar = (i, o, h, l, c, v = 10) => ({ t: i * M5, o, h, l, c, v, bv: v / 2 });
@@ -27,7 +29,7 @@ const trend = () => Array.from({ length: 20 }, (_, i) => { const o = 100 + 10 * 
  * The trend, then candles whose bodies stay inside the body of the last trend candle (290 .. 300,
  * its wicks 288 .. 302): a range from candle 19, confirmed when candle 20 closes inside it. Then
  * candle 25 pokes above with a wick and closes back inside (no breakout) and candle 26 closes
- * above (the breakout).
+ * 10 above (0.79 ATR: the breakout; its wick 12 above, less than FAIL_RUN ATR, so it can still fail).
  */
 const INSIDE = [[300, 301, 290, 292], [292, 300, 289, 299], [299, 301, 291, 293], [293, 299, 290, 297], [297, 300, 292, 294]];
 function chart() {
@@ -80,8 +82,8 @@ test('a never illogical range: not thinner than noise, not one-sided, not held b
   const real = last([...b, bar(20, 310, 314, 306, 313), bar(21, 312.5, 314, 309, 310.5)]);
   assert.deepEqual(box(real), [20 * M5, 21 * M5, 2, 313, 310, null]);
   // one-sided (a V or a drift): a body that stays in the bottom half of 290 .. 300 does not cross
-  // its middle (RANGE_CROSS of the bodies must), so candles 19-20 are no range; 20-21 are
-  assert.equal(RANGE_CROSS, 0.7);
+  // its middle (two bodies at least must), so candles 19-20 are no range; 20-21 are
+  assert.equal(RANGE_SIDEWAYS, 0.9);
   const half = [...b, bar(20, 294, 295, 289, 290)];
   assert.equal(last(half), undefined, 'the second body is below the middle (295)');
   assert.deepEqual(box(last([...half, bar(21, 291, 294, 290, 293)])), [20 * M5, 21 * M5, 2, 294, 290, null]);
@@ -90,6 +92,17 @@ test('a never illogical range: not thinner than noise, not one-sided, not held b
   assert.equal(RANGE_SUPPORT, 0.5);
   assert.equal(last([...b, bar(20, 294.5, 297, 293, 295.5)]), undefined);
   assert.deepEqual(box(last([...b, bar(20, 297.5, 299, 291, 292.5)])), [19 * M5, 20 * M5, 2, 300, 290, null], 'a body of 5: half of the box');
+});
+
+test('sideways, smoothly: a body near the middle counts almost as one across it, one at an edge hardly', () => {
+  const b = trend(); // candle 19: body 290 .. 300, its middle 295, half its height 5
+  // candle 20 stays above the middle, 0.5 from it (a score of 0.9); candle 21 is across it:
+  // the three average (1 + 0.9 + 1) / 3 = 0.97, so 19-21 are a range, though one body is not across
+  const near = [...b, bar(20, 299, 300, 295, 295.5), bar(21, 293, 298, 292, 297)];
+  assert.equal(last(near.slice(0, 21)), undefined, 'two candles: both must be across');
+  assert.deepEqual(box(last(near)), [19 * M5, 21 * M5, 3, 300, 290, null]);
+  // the same, candle 20 up at the edge (3 from the middle: 0.4): (1 + 0.4 + 1) / 3 = 0.8, no range
+  assert.equal(last([...b, bar(20, 299, 300, 297, 298), bar(21, 293, 298, 292, 297)]), undefined);
 });
 
 test('a range\'s box never grows; it lasts while candles close inside it, their volume joins its profile', () => {
@@ -106,21 +119,124 @@ test('a range\'s box never grows; it lasts while candles close inside it, their 
   // the breakout (candle 26) ends it: the breakout candle is not inside it, and nothing changes later
   const broken = rangeStructure(b).ranges[0];
   assert.deepEqual([broken.last, broken.profile], [25 * M5, rangeStructure(b.slice(0, 26)).ranges[0].profile]);
-  assert.deepEqual(rangeStructure([...b, bar(27, 310, 312, 291, 295, 1e6)]).ranges[0], broken, 'a close back inside it later: nothing');
+  // once the breakout is real (candle 27 went far above), a close back inside it later changes nothing
+  const far = [...b, bar(27, 310, 330, 309, 328)];
+  assert.deepEqual(rangeStructure([...far, bar(28, 328, 329, 291, 295, 1e6)]).ranges[0], broken);
 });
 
-test('a breakout is a close beyond the range: a wick that closes back inside is not', () => {
-  const b = chart();
+test('a breakout is a close well beyond the range: a wick is nothing, a close just beyond only touches it', () => {
+  const b = chart(), atr = atrSeries(b);
   assert.equal(last(b.slice(0, 26)).out, null, 'the wick above 300 closed at 299');
+  // candle 26 closes 10 above 300: BREAK_MARGIN ATR (of the candle before) or more, a breakout at once
+  assert.equal(BREAK_MARGIN, 0.5);
+  assert.ok(10 / atr[25] >= BREAK_MARGIN, `${(10 / atr[25]).toFixed(2)} ATR`);
   const up = rangeStructure(b);
   assert.deepEqual(up.ranges[0].out, { t: 26 * M5, dir: 1 });
   assert.deepEqual(up.breakout, { t: 26 * M5, dir: 1 }, 'the latest breakout (for its sound)');
-  // below: the same, mirrored
-  const down = [...b.slice(0, 25), bar(25, 294, 295, 280, 285)];
-  assert.deepEqual(last(down).out, { t: 25 * M5, dir: -1 });
+  // a close 5 above (0.39 ATR) only touches it: it runs on, that candle not added, no breakout
+  const touch = [...b.slice(0, 26), bar(26, 299, 306, 298, 305)];
+  const t = rangeStructure(touch);
+  assert.ok(5 / atr[25] < BREAK_MARGIN);
+  assert.deepEqual([box(t.ranges[0]), t.ranges[0].last, t.breakout], [box(up.ranges[0]).slice(0, 5).concat(null), 25 * M5, null]);
+  assert.deepEqual(t.ranges[0].profile, rangeStructure(b.slice(0, 26)).ranges[0].profile);
+  // below: the same, mirrored (6 below: 0.47 ATR a touch, 7 below: 0.55 ATR a breakout)
+  assert.equal(last([...b.slice(0, 25), bar(25, 294, 295, 282, 284)]).out, null);
+  assert.deepEqual(last([...b.slice(0, 25), bar(25, 294, 295, 280, 283)]).out, { t: 25 * M5, dir: -1 });
   // a broken range stays on the list as it was
   const after = rangeStructure([...b, bar(27, 310, 330, 309, 328)]);
   assert.deepEqual(after.ranges.map(box), [[19 * M5, 20 * M5, 2, 300, 290, { t: 26 * M5, dir: 1 }]]);
+});
+
+test('closes that stay beyond the range break it: the BREAK_CLOSES-th in a row on the same side', () => {
+  const b = chart().slice(0, 26); // the range 290 .. 300 runs, up to candle 25
+  const near = (i, c) => bar(i, c - 1, c + 1, c - 2, c); // a close c, just beyond (less than BREAK_MARGIN ATR)
+  assert.equal(BREAK_CLOSES, 3);
+  const two = rangeStructure([...b, near(26, 302), near(27, 303)]);
+  assert.deepEqual([two.ranges[0].out, two.ranges[0].last, two.breakout], [null, 25 * M5, null], 'two touches: it runs on');
+  const three = rangeStructure([...b, near(26, 302), near(27, 303), near(28, 302)]);
+  assert.deepEqual([three.ranges[0].out, three.breakout], [{ t: 28 * M5, dir: 1 }, { t: 28 * M5, dir: 1 }], 'the third close above: a breakout');
+  // a close inside between them starts the row again, and so does one beyond the other side
+  assert.equal(last([...b, near(26, 302), near(27, 299), near(28, 302), near(29, 303)]).out, null);
+  assert.deepEqual(last([...b, near(26, 302), near(27, 299), near(28, 302), near(29, 303), near(30, 302)]).out, { t: 30 * M5, dir: 1 });
+  assert.equal(last([...b, near(26, 302), near(27, 288), near(28, 302), near(29, 303)]).out, null, 'one below between them');
+  const below = rangeStructure([...b, near(26, 288), near(27, 287), near(28, 288)]);
+  assert.deepEqual(below.ranges[0].out, { t: 28 * M5, dir: -1 });
+  // the candles that only touched it are not added to it; one that closed inside between them is
+  const mixed = last([...b, near(26, 302), near(27, 299), near(28, 302)]);
+  assert.equal(mixed.last, 27 * M5);
+});
+
+/**
+ * The chart's breakout (candle 26, 10 above, its wick 12 above: under FAIL_RUN ATR), then candles
+ * after it: ([o, h, l, c] each, from candle 27 on).
+ */
+const after = (...rest) => [...chart(), ...rest.map(([o, h, l, c], k) => bar(27 + k, o, h, l, c))];
+
+test('a failed breakout: back within FAIL_WINDOW candles before price went FAIL_RUN ATR away; the same range runs on', () => {
+  assert.equal(FAIL_WINDOW, 3);
+  assert.equal(FAIL_RUN, 1);
+  const before = rangeStructure(chart().slice(0, 26)).ranges[0];
+  // candle 27 closes back inside (296): the breakout of candle 26 failed
+  const back = rangeStructure(after([310, 311, 295, 296]));
+  assert.equal(back.ranges.length, 1, 'one place, one range: no new box');
+  const r = back.ranges[0];
+  assert.deepEqual(box(r), [...box(before).slice(0, 5), null], 'the same box, running again');
+  assert.deepEqual(r.failed, [{ t: 26 * M5, dir: 1, back: 27 * M5 }]);
+  assert.equal(r.last, 27 * M5, 'the candle that came back is its own again');
+  assert.notDeepEqual(r.profile, before.profile, 'its volume joined the profile');
+  assert.deepEqual(back.breakout, { t: 26 * M5, dir: 1 }, 'its sound played when it closed: still the latest breakout');
+  // it runs on and can break later, for real: then its earlier failed one stays on the list
+  const real = rangeStructure(after([310, 311, 295, 296], [296, 299, 294, 298], [298, 325, 297, 324])).ranges[0];
+  assert.deepEqual([real.out, real.failed, real.last], [{ t: 29 * M5, dir: 1 }, r.failed, 28 * M5]);
+  // back on the third candle after it: still failed; on the fourth: too late, it was real
+  const third = after([310, 311, 302, 304], [304, 306, 301, 303], [303, 304, 295, 297]);
+  assert.deepEqual(rangeStructure(third).ranges[0].failed, [{ t: 26 * M5, dir: 1, back: 29 * M5 }]);
+  const fourth = after([310, 311, 302, 304], [304, 306, 301, 303], [303, 304, 301, 302], [302, 303, 295, 297]);
+  const late = rangeStructure(fourth).ranges[0];
+  assert.deepEqual([late.out, late.failed], [{ t: 26 * M5, dir: 1 }, []]);
+  // price went FAIL_RUN ATR (12.7) above before it came back: a real breakout, the range stays broken
+  const went = rangeStructure(after([310, 314, 305, 306], [306, 307, 295, 296])).ranges[0];
+  assert.deepEqual([went.out, went.failed], [{ t: 26 * M5, dir: 1 }, []]);
+  // the breakout candle's own wick counts: 13 above at once is real
+  const wick = rangeStructure([...chart().slice(0, 26), bar(26, 299, 313, 298, 310), bar(27, 310, 311, 295, 296)]).ranges[0];
+  assert.deepEqual([wick.out, wick.failed], [{ t: 26 * M5, dir: 1 }, []]);
+});
+
+test('a failed breakout: through the whole box, a touch or breakout of the other side; below, mirrored', () => {
+  // candle 27 closes 284, through the box and 6 below it (0.47 ATR): the up breakout failed, a touch below
+  const touch = rangeStructure(after([310, 311, 283, 284])).ranges[0];
+  assert.deepEqual([touch.out, touch.failed, touch.last], [null, [{ t: 26 * M5, dir: 1, back: 27 * M5 }], 25 * M5]);
+  // 10 below (0.79 ATR): failed above, and at once a breakout below, its own sound
+  const down = rangeStructure(after([310, 311, 279, 280]));
+  assert.deepEqual([down.ranges[0].out, down.ranges[0].failed, down.breakout], [{ t: 27 * M5, dir: -1 }, [{ t: 26 * M5, dir: 1, back: 27 * M5 }], { t: 27 * M5, dir: -1 }]);
+  // below: a close 10 under 290, back inside on the next candle
+  const b = [...chart().slice(0, 26), bar(26, 294, 295, 278, 280), bar(27, 280, 293, 279, 292)];
+  const r = rangeStructure(b).ranges[0];
+  assert.deepEqual([r.out, r.failed], [null, [{ t: 26 * M5, dir: -1, back: 27 * M5 }]]);
+});
+
+test('a failed breakout leaves the E and I counts (its sound has played); a new range only once a breakout is real', () => {
+  const opts = { external: [0], internal: [M5] };
+  // counted while it can fail; taken off when it fails
+  assert.deepEqual(rangeStructure(chart(), opts).count, { external: { up: 1, down: 0 }, internal: { up: 1, down: 0 } });
+  assert.deepEqual(rangeStructure(after([310, 311, 295, 296]), opts).count, { external: { up: 0, down: 0 }, internal: { up: 0, down: 0 } });
+  // failed, then a real breakout below: only that one
+  const both = after([310, 311, 295, 296], [296, 297, 270, 272], [272, 273, 255, 256]);
+  assert.deepEqual(rangeStructure(both, opts).count, { external: { up: 0, down: 1 }, internal: { up: 0, down: 1 } });
+  // an E CHoCH between the breakout and its failure: the E count started again without it, nothing taken off
+  const e27 = rangeStructure(after([310, 311, 302, 304], [304, 305, 295, 296]), { external: [27 * M5], internal: [10 * M5] });
+  assert.deepEqual(e27.count, { external: { up: 0, down: 0 }, internal: { up: 0, down: 0 } });
+  assert.deepEqual(e27.ranges[0].failed, [{ t: 26 * M5, dir: 1, back: 28 * M5 }], 'its range was of the new move (after the I CHoCH): kept, running again');
+  // a breakout on the I CHoCH candle itself is not in the I count: its failure takes nothing off
+  assert.deepEqual(rangeStructure(after([310, 311, 295, 296]), { internal: [26 * M5] }).count.internal, { up: 0, down: 0 });
+  // no new range while the breakout can still fail: candles 27-28 pause above, but they are
+  // looked at only once it is real (after FAIL_WINDOW candles), then as one range 27-29
+  const pause = after([310, 311, 306, 307], [307, 309.5, 305, 309], [309, 309.5, 306, 308]);
+  assert.deepEqual(rangeStructure(pause.slice(0, 29)).ranges.length, 1);
+  assert.deepEqual(rangeStructure(pause).ranges.map(box), [
+    [19 * M5, 20 * M5, 2, 300, 290, { t: 26 * M5, dir: 1 }],
+    [27 * M5, 29 * M5, 3, 310, 307, null],
+  ]);
 });
 
 test('volatility, not price: the same chart at another price or another volatility reads the same', () => {
@@ -142,14 +258,44 @@ test('volatility, not price: the same chart at another price or another volatili
   assert.equal(last(tiny).n, 2);
 });
 
+/**
+ * What should happen to range r (its first candle s) after its own candles, by the rules read
+ * plainly: { out, failed, last }.
+ */
+function replay(b, atr, r, s) {
+  const failed = [];
+  let k = s + r.n, row = 0, side = 0, last = r.end;
+  while (k < b.length) {
+    const x = b[k], dir = x.c > r.hi ? 1 : x.c < r.lo ? -1 : 0;
+    if (!dir) { last = x.t; row = 0; side = 0; k++; continue; }
+    row = dir === side ? row + 1 : 1;
+    side = dir;
+    const beyond = dir > 0 ? x.c - r.hi : r.lo - x.c, a = atr[k - 1];
+    if (beyond < BREAK_MARGIN * a && row < BREAK_CLOSES) { k++; continue; } // a touch
+    // a breakout: did price come back within FAIL_WINDOW candles before going FAIL_RUN ATR away?
+    let went = dir > 0 ? x.h - r.hi : r.lo - x.l, back = -1;
+    for (let m = k + 1; m <= k + FAIL_WINDOW && m < b.length && went < FAIL_RUN * a; m++) {
+      went = Math.max(went, dir > 0 ? b[m].h - r.hi : r.lo - b[m].l);
+      if (went < FAIL_RUN * a && (dir > 0 ? b[m].c <= r.hi : b[m].c >= r.lo)) { back = m; break; }
+    }
+    if (back < 0) return { out: { t: x.t, dir }, failed, last };
+    failed.push({ t: x.t, dir, back: b[back].t });
+    k = back; // that candle is the range's again
+    row = 0;
+    side = 0;
+  }
+  return { out: null, failed, last };
+}
+
 test('every range: 2..14 of its own candles, tight, real, sideways, two-sided, respected; one at a time', () => {
   // seeded random walks at three price levels and volatilities: many ranges of many lengths
   const lengths = new Set();
+  let touched = 0, failures = 0;
   for (const [p0, vol, seed] of [[100_000, 60, 7], [2_000, 0.8, 2], [30, 0.02, 3]]) {
     const b = walk(1500, p0, vol, seed);
     const atr = atrSeries(b);
     const { ranges } = rangeStructure(b);
-    assert.ok(ranges.length > 100, `${ranges.length} ranges`);
+    assert.ok(ranges.length > 80, `${ranges.length} ranges`);
     ranges.forEach((r, k) => {
       lengths.add(r.n);
       assert.ok(r.n >= RANGE_MIN && r.n <= RANGE_MAX, `${r.n} candles`);
@@ -161,7 +307,8 @@ test('every range: 2..14 of its own candles, tight, real, sideways, two-sided, r
       assert.ok(height <= RANGE_SIZE * Math.sqrt(r.n) * a + 1e-9, 'tight for its volatility');
       assert.ok(height >= RANGE_FLOOR * a - 1e-9, 'not thinner than noise');
       const across = own.filter((x) => bottom(x) < mid && top(x) > mid).length;
-      assert.ok(across >= 2 && across >= RANGE_CROSS * r.n - 1e-9, 'sideways: bodies across its middle');
+      const score = own.reduce((sum, x) => sum + (bottom(x) < mid && top(x) > mid ? 1 : 1 - Math.min(Math.abs(bottom(x) - mid), Math.abs(top(x) - mid)) / (height / 2)), 0);
+      assert.ok(across >= 2 && score >= RANGE_SIDEWAYS * r.n - 1e-9, 'sideways: bodies at its middle');
       const big = own.reduce((m, x) => (top(x) - bottom(x) > top(m) - bottom(m) ? x : m)), rest = own.filter((x) => x !== big);
       assert.ok(Math.max(...rest.map(top)) - Math.min(...rest.map(bottom)) >= RANGE_SUPPORT * height - 1e-9, 'two-sided');
       const lastC = own.at(-1), before = own.slice(0, -1);
@@ -170,19 +317,21 @@ test('every range: 2..14 of its own candles, tight, real, sideways, two-sided, r
       assert.equal(r.profile.length, POC_BINS);
       assert.equal(r.profile[r.pocBin], 1);
       assert.ok(r.profile.every((x) => x >= 0 && x <= 1));
-      // it ran until the first close beyond it, every candle between closed inside it, and it
-      // lasted up to the candle before the breakout (or up to the newest one while it runs)
+      // after its own candles: touches, failed breakouts and its breakout exactly as the rules say,
+      // and it lasted up to the newest candle that closed inside it
+      const want = replay(b, atr, r, s);
+      assert.deepEqual({ out: r.out, failed: r.failed, last: r.last }, want);
       const iOut = r.out ? b.findIndex((x) => x.t === r.out.t) : b.length;
-      for (let j = s + r.n; j < iOut; j++) assert.ok(b[j].c <= r.hi && b[j].c >= r.lo, 'inside until the breakout');
-      assert.equal(r.last, b[iOut - 1].t, 'it lasts until the breakout');
-      if (r.out) assert.equal(r.out.dir, b[iOut].c > r.hi ? 1 : -1);
+      touched += b.slice(s + r.n, iOut).filter((x) => x.c > r.hi || x.c < r.lo).length - r.failed.length;
+      failures += r.failed.length;
       // the next one begins after this one's breakout: no overlap, no bigger range around it
       const next = ranges[k + 1];
       if (next) assert.ok(r.out && next.start > r.out.t, 'one at a time, the next after the breakout candle');
       else if (!r.out) assert.equal(k, ranges.length - 1, 'only the newest can still run');
     });
   }
-  assert.ok(lengths.size >= 6 && [...lengths].some((n) => n >= 8), `lengths found: ${[...lengths].sort((a, b) => a - b)}`);
+  assert.ok(lengths.size >= 6 && [...lengths].some((n) => n >= 7), `lengths found: ${[...lengths].sort((a, b) => a - b)}`);
+  assert.ok(touched >= 50 && failures >= 50, `${touched} touches, ${failures} failed breakouts`);
   // rangeAt itself: the longest qualifying window
   const b = chart(), atr = atrSeries(b);
   assert.deepEqual(rangeAt(b, atr, 20), { s: 19, n: 2, hi: 300, lo: 290 });
@@ -205,11 +354,10 @@ test('all ranges are kept; a broken one is never taken into a bigger one', () =>
   // a weak breakout (10 above the range) and a pause: the old range stays as it was, nothing grows around it
   const weak = rangeStructure([...chart(), bar(27, 310, 312, 305, 307)]);
   assert.deepEqual(weak.ranges.map(box), [[19 * M5, 20 * M5, 2, 300, 290, { t: 26 * M5, dir: 1 }]]);
-  // a failed breakout, back inside: a new range only from the candle after the breakout
-  const failed = [...chart().slice(0, 26), bar(26, 299, 304, 298, 303), bar(27, 303, 303, 292, 296), bar(28, 296, 301, 291, 300)];
-  const f = rangeStructure(failed).ranges;
-  assert.deepEqual(box(f[0]), [19 * M5, 20 * M5, 2, 300, 290, { t: 26 * M5, dir: 1 }]);
-  assert.ok(f.length > 1 && f.slice(1).every((r) => r.start > 26 * M5), JSON.stringify(f.map(box)));
+  // a failed breakout, back inside: no new range around it, the same one runs on
+  const failed = rangeStructure(after([310, 311, 295, 296], [296, 301, 291, 300])).ranges;
+  assert.deepEqual(failed.map(box), [[19 * M5, 20 * M5, 2, 300, 290, null]]);
+  assert.equal(failed[0].last, 28 * M5);
 });
 
 test('an E CHoCH with I CH turned on the same candle: all ranges go and the E count starts again', () => {
@@ -279,23 +427,24 @@ test('I count: every breakout after the latest internal CHoCH; it drops no range
 });
 
 test('POC: where the range traded the most volume, its own candles and every one that closed inside it since; final at the breakout', () => {
-  // a range of four (candles 19-22, bodies 288 .. 300); its last candle trades heavily up high or down low
+  // a range of four (candles 19-22, bodies 290 .. 300); its last candle trades heavily up high
+  // (its body 296 .. 300) or down low (290 .. 294): the POC is in that body
   const b = trend().map((x) => ({ ...x, v: 1 }));
-  const mid = [bar(20, 297, 298, 292, 293, 1), bar(21, 296, 297, 287, 288, 1)];
+  const mid = [bar(20, 297, 298, 292, 293, 1), bar(21, 292.5, 297, 291, 296, 1)];
   const at = (r) => (r.poc - r.lo) / (r.hi - r.lo);
-  const top22 = bar(22, 297, 300, 297, 300, 1000);
+  const top22 = bar(22, 296, 300, 296, 300, 1000);
   const high = last([...b, ...mid, top22]);
-  const low = last([...b, ...mid, bar(22, 289.5, 290, 288, 288, 1000)]);
-  assert.deepEqual([box(high), box(low)], [[19 * M5, 22 * M5, 4, 300, 288, null], [19 * M5, 22 * M5, 4, 300, 288, null]], 'the same range');
-  assert.ok(at(high) > 0.7 && high.poc >= 297 && high.poc <= 300, `near the top: ${high.poc}`);
-  assert.ok(at(low) < 0.3 && low.poc >= 288 && low.poc <= 290, `near the bottom: ${low.poc}`);
+  const low = last([...b, ...mid, bar(22, 294, 294.5, 290, 290, 1000)]);
+  assert.deepEqual([box(high), box(low)], [[19 * M5, 22 * M5, 4, 300, 290, null], [19 * M5, 22 * M5, 4, 300, 290, null]], 'the same range');
+  assert.ok(high.poc >= 296 && high.poc <= 300, `up high: ${high.poc}`);
+  assert.ok(low.poc >= 290 && low.poc <= 294, `down low: ${low.poc}`);
   // heavy candles that close inside it later, near its bottom: the POC follows them, the box stays
   const heavy = [0, 1, 2].map((k) => bar(23 + k, 290, 291, 289, 290.5, 50_000));
   const later = last([...b, ...mid, top22, ...heavy]);
   assert.deepEqual([box(later), later.last], [box(high), 25 * M5]);
-  assert.ok(at(later) < 0.3 && later.poc >= 288 && later.poc <= 291, `moved down to where it traded most: ${later.poc}`);
+  assert.ok(at(later) < 0.3 && later.poc >= 290 && later.poc <= 291, `moved down to where it traded most: ${later.poc}`);
   // the breakout fixes it: the breakout candle is not added, nor is anything after it
-  const out = [...b, ...mid, top22, ...heavy, bar(26, 290.5, 310, 290, 305, 1e6)];
+  const out = [...b, ...mid, top22, ...heavy, bar(26, 290.5, 312, 290, 310, 1e6)];
   const broken = last(out);
   assert.deepEqual(broken.out, { t: 26 * M5, dir: 1 });
   assert.deepEqual([broken.poc, broken.profile, broken.last], [later.poc, later.profile, later.last]);
@@ -308,37 +457,49 @@ test('POC: where the range traded the most volume, its own candles and every one
 });
 
 /**
- * A range seen again in a later context: a broken one exactly as it was; the one that ran keeps
- * its box (it may have broken since, and its profile grown).
+ * A range seen again in a later context: it keeps its box and its failed breakouts. A broken one
+ * is exactly as it was, unless its breakout failed since (then it runs again); the one that ran
+ * may have broken since, and its profile grown.
  */
 function seenAgain(now, was, msg) {
-  if (was.out) return assert.deepEqual(now, was, msg);
   const fixed = (r) => [r.start, r.end, r.n, r.hi, r.lo];
   assert.deepEqual(fixed(now), fixed(was), msg);
+  assert.deepEqual(now.failed.slice(0, was.failed.length), was.failed, msg);
+  if (was.out && now.out?.t === was.out.t) return assert.deepEqual(now, was, msg);
+  if (was.out) assert.ok(now.failed.some((f) => f.t === was.out.t && f.dir === was.out.dir), `${msg}: its breakout failed`);
   assert.ok(now.last >= was.last, msg);
 }
 
 test('context: the ranges of finished candles only, those of the old trend dropped at every E CHoCH; the I count at every I CHoCH', () => {
   const b = walk(1200, 100_000, 60, 3);
-  let prev = null, resets = 0, innerResets = 0, innerSteps = 0, keptAtReset = 0;
+  let prev = null, resets = 0, innerResets = 0, innerSteps = 0, innerFails = 0, keptAtReset = 0;
   for (let k = 300; k <= b.length; k++) {
     const openTime = k * M5;
     const ctx = buildContext({ openTime, candles: [...b.slice(0, k), { ...b[k - 1], t: openTime, h: 1e9, l: 1, c: 5e8 }] });
     const { chochT } = ctx.external, since = ctx.internal.chochT;
     const { ranges, count, breakout } = ctx.range;
-    // the I count: 0/0 just after an I CHoCH, then one more for each breakout
+    // the I count: 0/0 just after an I CHoCH, then one more for each breakout, one less for each
+    // counted one that failed (came back) on the candle just closed
+    const t = (k - 1) * M5;
     if (since == null) assert.equal(count.internal, null);
-    else if (since === (k - 1) * M5) { innerResets++; assert.deepEqual(count.internal, { up: 0, down: 0 }); }
-    else if (prev?.since === since) {
-      const step = breakout?.t === (k - 1) * M5 ? breakout.dir : 0;
+    else if (since === t) { innerResets++; assert.deepEqual(count.internal, { up: 0, down: 0 }); }
+    else if (prev?.since === since && ctx.external.chochT !== t) { // (a range dropped on an E CHoCH candle takes its failures with it)
+      const step = breakout?.t === t ? breakout.dir : 0;
+      const back = ranges.flatMap((r) => r.failed).filter((f) => f.back === t && f.t > since);
       innerSteps += step !== 0;
-      assert.deepEqual(count.internal, { up: prev.inner.up + (step === 1), down: prev.inner.down + (step === -1) });
+      innerFails += back.length;
+      assert.deepEqual(count.internal, {
+        up: prev.inner.up + (step === 1) - back.filter((f) => f.dir === 1).length,
+        down: prev.inner.down + (step === -1) - back.filter((f) => f.dir === -1).length,
+      });
     }
     if (chochT == null) { assert.equal(count.external, null); prev = { since, inner: count.internal }; continue; }
     // the move of the latest E CHoCH began at the latest I CHoCH at or before it
     const cut = ctx.internal.chochs.filter((t) => t <= chochT).at(-1) ?? chochT;
     assert.ok(ranges.every((r) => r.start > cut), 'only ranges since the move of the latest E CHoCH');
-    for (const r of ranges.filter((x) => !x.out)) assert.equal(r.last, (k - 1) * M5, 'the running one lasts up to the newest candle');
+    for (const r of ranges.filter((x) => !x.out)) { // the running one lasts up to the newest candle that closed inside it; later ones only touched it
+      assert.ok(r.last <= t && b.slice(r.last / M5 + 1, k).every((x) => x.c > r.hi || x.c < r.lo), 'the running one lasts');
+    }
     const after = ranges.filter((r) => r.out && r.out.t > chochT);
     assert.deepEqual(count.external, { up: after.filter((r) => r.out.dir === 1).length, down: after.filter((r) => r.out.dir === -1).length });
     if (chochT === (k - 1) * M5) {
@@ -358,7 +519,7 @@ test('context: the ranges of finished candles only, those of the old trend dropp
   }
   assert.ok(resets >= 3, `${resets} E CHoCHs`);
   assert.ok(keptAtReset >= 1, `${keptAtReset} ranges of an E CHoCH's move kept`);
-  assert.ok(innerResets > resets && innerSteps >= 20, `${innerResets} I CHoCHs, ${innerSteps} breakouts counted`);
+  assert.ok(innerResets > resets && innerSteps >= 20 && innerFails >= 3, `${innerResets} I CHoCHs, ${innerSteps} breakouts counted, ${innerFails} failed`);
   // the running candle (the huge one above) is never read: the session shows the context's ranges
   const open = 600 * M5;
   const ctx = buildContext({ openTime: open, candles: b.slice(0, 600) });
