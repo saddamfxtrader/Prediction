@@ -1,17 +1,17 @@
 /*
  * Paints the phone's floating window (video Picture-in-Picture) on a 2D canvas.
  * Only canvas calls: no DOM, so tests can run it on a recording fake context.
- *  - The M5 live candle chart fills the picture: its label (top left), the highest and the
- *    lowest price of the candles shown (right), the candles (green up, red down, grey
- *    unchanged; the running one on the right moves with the price) and a faint thin line at
- *    the price now.
+ *  - The M5 live candle chart fills the picture: its label (top left), the time left until the
+ *    running candle closes (top right, "3:42"), the lowest price shown (bottom right), the
+ *    candles (green up, red down, grey unchanged; the running one on the right moves with the
+ *    price) and a faint thin line at the price now.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a thin line at its high and at its low (the box of its candle bodies: it never grows) and
  *    its POC, a stronger amber line (its strongest price), from its first candle on. While it
  *    runs the three reach the right edge (the running candle): every candle that closes inside
  *    adds its volume, so the POC moves to where it traded the most. Once a body closes beyond,
  *    they end at the middle of that breakout candle and the POC stays where it was. A small
- *    volume profile from its left edge (grey bars, the fullest one amber) while its own candles
+ *    volume profile from its left edge (white bars, the fullest one amber) while its own candles
  *    are shown. Blue edges while it runs; after a breakout the broken edge turns green (above)
  *    or red (below), the other one grey, and a small ▲ / ▼ marks the breakout candle. When E CH
  *    turns, those of the old trend are gone (the ones since the I CHoCH that began the new
@@ -27,7 +27,7 @@
  */
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
-  text: '#eef1f7', muted: '#aab2c3', bg: '#05070b', line: '#263042', poc: '#f5b83d',
+  text: '#eef1f7', muted: '#aab2c3', bg: '#05070b', line: '#263042', poc: '#f5b83d', vol: '#ffffff',
 };
 /** Corner radius of a phone's floating window in CSS px (Android about 28): the margin is sized from it. */
 export const CORNER_CSS = 28;
@@ -150,14 +150,16 @@ function rangeOk(r) {
 
 /**
  * The chart: the finished candles of the context and the running one ({ t, o, h, l, c }), newest
- * last, and the ranges kept (src/analyzers/range.js `ranges`).
+ * last, the ranges kept (src/analyzers/range.js `ranges`) and the whole seconds left until the
+ * running candle closes (left; null without a running candle or a time).
  */
-export function chartOf(recent, live, label = 'M5', ranges = []) {
+export function chartOf(recent, live, label = 'M5', ranges = [], left = null) {
   const ok = (b) => b && [b.o, b.h, b.l, b.c].every(Number.isFinite);
   const run = ok(live) ? live : null;
   const closed = (recent ?? []).filter((b) => ok(b) && (!run || b.t < run.t));
   const boxes = (Array.isArray(ranges) ? ranges : []).map(rangeOk).filter(Boolean);
-  return { label, candles: run ? [...closed, run] : closed, price: run?.c ?? null, running: Boolean(run), ranges: boxes };
+  const secs = run && Number.isFinite(left) ? Math.max(0, Math.ceil(left)) : null;
+  return { label, candles: run ? [...closed, run] : closed, price: run?.c ?? null, running: Boolean(run), ranges: boxes, left: secs };
 }
 
 /**
@@ -188,29 +190,30 @@ function rangeSpan(list, r) {
 const rangeLines = (line) => ({ edge: Math.max(1, 0.025 * line), poc: Math.max(1.5, 0.038 * line), price: Math.max(1, 0.025 * line) });
 
 /**
- * A range, behind the candles: a thin line at its high and at its low from its first candle
- * shown (x0) to xEnd (the right edge while it runs, the breakout candle's middle once broken)
- * and, while its own candles (x0 .. x1) are shown, its volume profile (grey bars from its left
- * edge, the fullest one, the POC's, amber).
+ * A range, behind the candles: while its own candles (x0 .. x1) are shown, its volume profile
+ * (white bars from its left edge, plain to see; the fullest one, the POC's, amber), and over it a
+ * thin line at its high and at its low from its first candle shown (x0) to xEnd (the right edge
+ * while it runs, the breakout candle's middle once broken).
  */
 function rangeBack(c, r, x0, x1, xEnd, py, line, slot) {
   const { edge } = rangeLines(line);
   const yT = py(r.hi), yB = py(r.lo), dir = r.out?.dir ?? 0;
+  if (x1 > x0) { // its own candles are shown (none: no profile)
+    const bins = Array.isArray(r.profile) ? r.profile : [];
+    const binH = (yB - yT) / Math.max(1, bins.length), gap = Math.min(2, binH * 0.25);
+    const maxW = Math.min(0.45 * (xEnd - x0), 5 * slot);
+    bins.forEach((v, k) => {
+      const w = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) * maxW : 0;
+      if (w < 0.5) return;
+      c.fillStyle = k === r.pocBin ? COLORS.poc : COLORS.vol;
+      c.fillRect(x0 + edge, yB - (k + 1) * binH + gap / 2, w, Math.max(1, binH - gap));
+    });
+  }
   const grey = alpha(COLORS.na, 0.55);
   c.fillStyle = dir < 0 ? grey : dir > 0 ? COLORS.bull : COLORS.info;
   c.fillRect(x0, yT - edge / 2, xEnd - x0, edge);
   c.fillStyle = dir > 0 ? grey : dir < 0 ? COLORS.bear : COLORS.info;
   c.fillRect(x0, yB - edge / 2, xEnd - x0, edge);
-  if (!(x1 > x0)) return; // its own candles are off the left edge: no profile
-  const bins = Array.isArray(r.profile) ? r.profile : [];
-  const binH = (yB - yT) / Math.max(1, bins.length), gap = Math.min(2, binH * 0.25);
-  const maxW = Math.min(0.45 * (xEnd - x0), 5 * slot);
-  bins.forEach((v, k) => {
-    const w = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) * maxW : 0;
-    if (w < 0.5) return;
-    c.fillStyle = k === r.pocBin ? alpha(COLORS.poc, 0.5) : alpha(COLORS.muted, 0.2);
-    c.fillRect(x0 + edge, yB - (k + 1) * binH + gap / 2, w, Math.max(1, binH - gap));
-  });
 }
 
 /** A small ▲ (up) or ▼ (down) beyond the breakout candle, inside the area: the other side when no room. */
@@ -230,10 +233,13 @@ function breakoutMark(c, b, mid, dir, py, area, line) {
 /** Whole-number price for the chart's scale: "97,512". */
 const priceText = (x) => (Number.isFinite(x) ? Math.round(x).toLocaleString('en-US') : '');
 
+/** Seconds left as minutes and seconds: 222 → "3:42", 300 → "5:00". */
+export const leftText = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
 /**
  * The candle chart in box r: as many of the newest candles as fit at `slot` px each, and the
  * ranges among them. No candles: "no data yet".
- * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges }.
+ * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left } (chartOf).
  */
 function candleChart(c, ch, r, line) {
   const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line);
@@ -262,7 +268,8 @@ function candleChart(c, ch, r, line) {
   for (const { r: rg } of drawn) { hi = Math.max(hi, rg.hi); lo = Math.min(lo, rg.lo); } // a box drawn is whole on the scale
   if (!(hi > lo)) { hi += 1; lo -= 1; }
   const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
-  text(c, priceText(hi), r.x + r.w, r.y + ls * 0.6, ps, COLORS.muted, { align: 'right', maxW: Math.max(0, r.w - labelW - ls) });
+  // top right: the time left until the running candle closes
+  if (Number.isFinite(ch.left)) text(c, leftText(ch.left), r.x + r.w, r.y + ls * 0.6, ls, COLORS.text, { align: 'right', maxW: Math.max(0, r.w - labelW - ls) });
   text(c, priceText(lo), r.x + r.w, area.y + area.h + ps * 0.6, ps, COLORS.muted, { align: 'right', maxW: r.w * 0.9 });
   for (const d of drawn) rangeBack(c, d.r, d.x0, d.x1, d.xEnd, py, line, slot);
   // the candles: one path and one fill per colour
