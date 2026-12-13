@@ -32,12 +32,19 @@
  * One range runs at a time: the next one is looked for from the candle after the breakout, so
  * ranges never overlap and a broken one is never taken into a bigger one.
  *
- * Every range since the latest external CHoCH is kept (all are drawn). At each external CHoCH
- * (E CH turns bullish / bearish) all of them, the running one too, are dropped and the E count
- * starts again at 0/0; new ones are looked for from the candle after the CHoCH. A range that
- * breaks on the CHoCH candle itself still gives its breakout (for the sound) but is not counted.
- * The I count is every breakout after the latest internal CHoCH (I CH turns): it starts again at
- * 0/0 there, and drops no range.
+ * Ranges are kept by the structure leg they belong to (all kept ones are drawn). An external
+ * CHoCH (E CH turns bullish / bearish) ends the old large trend, but the move that made it began
+ * at the latest internal CHoCH before it (I CH turned first, or on the same candle): the ranges
+ * of that internal leg are the first ranges of the new trend. So at each external CHoCH:
+ *   - every range that began at or before that internal CHoCH, the running one too, is dropped:
+ *     it belongs to the old trend;
+ *   - every range that began after it stays as it was, the running one too (it runs on);
+ *   - new ones are looked for only after that internal CHoCH;
+ *   - the E count starts again at 0/0.
+ * When I CH turned on the E CHoCH candle itself (or never), all are dropped and new ones are
+ * looked for from the candle after it. An internal CHoCH drops no range. A range that breaks on
+ * a CHoCH candle itself still gives its breakout (for the sound) but is not counted in that row.
+ * The I count is every breakout after the latest internal CHoCH: it starts again at 0/0 there.
  *
  * POC (point of control): the price where the range traded the most volume, its strongest
  * price. Each of its candles spreads its volume over POC_BINS price bins between the range's
@@ -166,21 +173,30 @@ function shown(r) {
 
 /**
  * Ranges of finished candles ({ t, o, h, l, c, v }, oldest first).
- *   resets  the times of the external CHoCH candles (all of them), where everything starts again
- *   since   the time of the latest internal CHoCH candle (null: none yet), where the I count starts
+ *   external  the times of the external CHoCH candles (all of them)
+ *   internal  the times of the internal CHoCH candles (all of them)
  * Returns
- *   ranges    every range since the latest reset (or since the first candle without one), oldest
- *             first: { start, end (its first and last candle), n, hi, lo, poc, pocBin, profile,
+ *   ranges    every range kept (see above: since the internal CHoCH that began the latest E CHoCH's
+ *             move; since the first candle without an E CHoCH), oldest first:
+ *             { start, end (its first and last candle), n, hi, lo, poc, pocBin, profile,
  *             out: null | { t, dir } }
  *   count     { external, internal }: the bullish / bearish breakouts ({ up, down }) since the
- *             latest reset (null without one: no E CHoCH yet) and since `since` (null without it)
- *   breakout  the latest breakout ({ t, dir }), one on a reset candle too, or null
+ *             latest external CHoCH (null: none yet) and since the latest internal one (null: none)
+ *   breakout  the latest breakout ({ t, dir }), one on a CHoCH candle too, or null
  */
-export function rangeStructure(candles, { resets = [], since = null } = {}) {
+export function rangeStructure(candles, { external: eTimes = [], internal: iTimes = [] } = {}) {
   const list = (candles ?? []).filter(finite);
   const atr = atrSeries(list);
-  const cut = new Set((resets ?? []).filter(Number.isFinite));
-  const inner = Number.isFinite(since);
+  const legs = (iTimes ?? []).filter(Number.isFinite).sort((a, b) => a - b);
+  // each external CHoCH candle → the internal CHoCH that began its move (the latest at or before
+  // it; the CHoCH candle itself without one): the ranges kept there begin after it
+  const cuts = new Map();
+  for (const e of (eTimes ?? []).filter(Number.isFinite)) {
+    let cut = e;
+    for (const t of legs) if (t <= e) cut = t;
+    cuts.set(e, cut);
+  }
+  const since = legs.length ? legs.at(-1) : null, inner = since != null;
   const external = { up: 0, down: 0 }, internal = { up: 0, down: 0 };
   let ranges = [], active = null, from = 0, breakout = null;
   for (let i = 0; i < list.length; i++) {
@@ -194,13 +210,13 @@ export function rangeStructure(candles, { resets = [], since = null } = {}) {
       active = null;
       from = i + 1;
     }
-    if (cut.has(b.t)) { // an external CHoCH: everything starts again after this candle
-      ranges = [];
-      active = null;
+    if (cuts.has(b.t)) { // an external CHoCH: the ranges of the old trend go, those of its move stay
+      const cut = cuts.get(b.t);
+      ranges = ranges.filter((r) => r.start > cut);
+      if (active && active.start <= cut) active = null;
+      while (from < list.length && list[from].t <= cut) from++;
       external.up = 0;
       external.down = 0;
-      from = i + 1;
-      continue;
     }
     if (active || i < from) continue;
     const w = rangeAt(list, atr, i, from);
@@ -212,7 +228,7 @@ export function rangeStructure(candles, { resets = [], since = null } = {}) {
   }
   return {
     ranges: ranges.map(shown),
-    count: { external: cut.size ? external : null, internal: inner ? internal : null },
+    count: { external: cuts.size ? external : null, internal: inner ? internal : null },
     breakout,
   };
 }
