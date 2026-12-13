@@ -59,10 +59,10 @@ test('M5: a full candle replays; a bar of the next candle is refused', () => {
   assert.equal(s.low, Math.min(100_000, ...all.map((b) => b.l)));
 });
 
-test('context: only the E / I structure of the timeframe\'s own finished candles', () => {
+test('context: only the E / I structure and the range of the timeframe\'s own finished candles', () => {
   const tf = TIMEFRAMES.M5;
   const candles = Array.from({ length: 20 }, (_, i) => ({ t: T - (19 - i) * tf.ms, o: 100, h: 140, l: 60, c: 100, v: 10, bv: 6 }));
   const c = buildContext({ openTime: T, candles });
-  assert.deepEqual(Object.keys(c).sort(), ['external', 'internal']);
-  assert.ok(c.internal && c.external);
+  assert.deepEqual(Object.keys(c).sort(), ['external', 'internal', 'range']);
+  assert.ok(c.internal && c.external && c.range);
 });
