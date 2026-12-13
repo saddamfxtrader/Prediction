@@ -43,14 +43,16 @@ const waves = (n, step, from = 0) => Array.from({ length: n }, (_, k) => {
 });
 
 test('SMC labels: the first break and one with the trend = BOS, one against it = CHoCH (its time kept)', () => {
-  const st = { trend: 0, bos: 0, choch: 0, chochT: null, chochPrevT: null };
-  const at = (choch, prev) => ({ chochT: choch, chochPrevT: prev });
-  assert.deepEqual(structureBreak(st, 1, 1), { trend: 1, bos: 1, choch: 0, ...at(null, null) });   // first: BOS up
-  assert.deepEqual(structureBreak(st, 1, 2), { trend: 1, bos: 1, choch: 0, ...at(null, null) });   // with the trend: BOS up
-  assert.deepEqual(structureBreak(st, -1, 3), { trend: -1, bos: 1, choch: -1, ...at(3, null) });   // against it: CHoCH down
-  assert.deepEqual(structureBreak(st, -1, 4), { trend: -1, bos: -1, choch: -1, ...at(3, null) });  // BOS down: the CHoCH stays at 3
-  assert.deepEqual(structureBreak(st, 1, 5), { trend: 1, bos: -1, choch: 1, ...at(5, 3) });        // CHoCH up, the last BOS stays down
-  assert.deepEqual(structureBreak(st, -1, 7), { trend: -1, bos: -1, choch: -1, ...at(7, 5) });     // the one before moves to chochPrevT
+  const st = { trend: 0, bos: 0, choch: 0, chochT: null, chochs: [] };
+  const at = (...all) => ({ chochT: all.at(-1) ?? null, chochs: all });
+  assert.deepEqual(structureBreak(st, 1, 1), { trend: 1, bos: 1, choch: 0, ...at() });           // first: BOS up
+  assert.deepEqual(structureBreak(st, 1, 2), { trend: 1, bos: 1, choch: 0, ...at() });           // with the trend: BOS up
+  assert.deepEqual(structureBreak(st, -1, 3), { trend: -1, bos: 1, choch: -1, ...at(3) });       // against it: CHoCH down
+  assert.deepEqual(structureBreak(st, -1, 4), { trend: -1, bos: -1, choch: -1, ...at(3) });      // BOS down: the CHoCH stays at 3
+  assert.deepEqual(structureBreak(st, 1, 5), { trend: 1, bos: -1, choch: 1, ...at(3, 5) });      // CHoCH up, the last BOS stays down
+  assert.deepEqual(structureBreak(st, -1, 7), { trend: -1, bos: -1, choch: -1, ...at(3, 5, 7) }); // every CHoCH time is kept, oldest first
+  // a state without the list (as built before) gets one at its first CHoCH
+  assert.deepEqual(structureBreak({ trend: 1, bos: 1, choch: 0, chochT: null }, -1, 9).chochs, [9]);
 });
 
 test('fractal structure: swings of finished candles, broken by a close beyond them', () => {
@@ -61,6 +63,7 @@ test('fractal structure: swings of finished candles, broken by a close beyond th
   assert.deepEqual(x.low, { price: 88, t: 5 * H, broken: true });
   assert.deepEqual([x.trend, x.bos, x.choch], [-1, 1, -1]); // BOS up at candle 8, CHoCH down at candle 11
   assert.equal(x.chochT, 11 * H, 'the time of the CHoCH candle');
+  assert.deepEqual(x.chochs, [11 * H]);
   assert.deepEqual(x.recent.map((b) => b.t), [7, 8, 9, 10, 11].map((i) => i * H));
   // before candle 11 closed: only the BOS up
   const y = fractalStructure(CANDLES.slice(0, 11));
@@ -75,7 +78,7 @@ test('fractal structure: swings of finished candles, broken by a close beyond th
   // a swing needs INTERNAL_PIVOT finished candles after it: the newest two cannot be one yet
   assert.equal(fractalStructure(CANDLES.slice(0, 4)).high, null);
   // nothing to read: no swings, no breaks
-  assert.deepEqual(fractalStructure([]), { high: null, low: null, trend: 0, bos: 0, choch: 0, chochT: null, chochPrevT: null, recent: [] });
+  assert.deepEqual(fractalStructure([]), { high: null, low: null, trend: 0, bos: 0, choch: 0, chochT: null, chochs: [], recent: [] });
   assert.deepEqual(fractalStructure(null).bos, 0);
   // a broken swing breaks once: later closes beyond it are not new breaks
   const again = fractalStructure([...CANDLES.slice(0, 9), candle(9, 118, 110, 116), candle(10, 119, 112, 117)]);
@@ -118,10 +121,12 @@ test('context: both from this timeframe\'s own finished candles', () => {
     assert.deepEqual(Object.keys(ctx).sort(), ['external', 'internal', 'range'], id);
     assert.deepEqual(ctx.internal, fractalStructure(own, { strength: INTERNAL_PIVOT }), id);
     assert.deepEqual(ctx.external, fractalStructure(own, { strength: EXTERNAL_PIVOT }), id);
-    // the ranges since the latest external CHoCH and their breakouts, of the same finished candles
-    const resets = [ctx.external.chochPrevT, ctx.external.chochT].filter((t) => t != null);
-    assert.ok(resets.length >= 1, `${id}: an external CHoCH`);
-    assert.deepEqual(ctx.range, rangeStructure(own, { resets }), id);
+    // the ranges since the latest external CHoCH and their breakouts since the latest E and I
+    // CHoCH, of the same finished candles
+    const resets = ctx.external.chochs;
+    assert.ok(resets.length >= 1 && resets.at(-1) === ctx.external.chochT, `${id}: an external CHoCH`);
+    assert.ok(ctx.internal.chochT != null, `${id}: an internal CHoCH`);
+    assert.deepEqual(ctx.range, rangeStructure(own, { resets, since: ctx.internal.chochT }), id);
     assert.ok(ctx.external.high && ctx.external.low, `${id}: large swings found`);
   }
   const empty = buildContext({ openTime: 12 * H, candles: [] });

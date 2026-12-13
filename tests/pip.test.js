@@ -74,7 +74,8 @@ test('layout: the chart and one line under it fill the picture inside the corner
     const { width, height } = pictureSize(aspect);
     for (const radius of [0, 60, 140]) {
       const L = pipLayout(width, height, radius);
-      assert.deepEqual(Object.keys(L).sort(), ['chart', 'line', 'pad', 'smc']);
+      assert.deepEqual(Object.keys(L).sort(), ['chart', 'line', 'pad', 'rows', 'smc']);
+      assert.deepEqual(L.rows, [L.smc], 'one line: the E / I line');
       for (const r of [L.chart, L.smc]) {
         assert.equal(r.x, L.pad);
         assert.equal(r.w, width - 2 * L.pad);
@@ -90,6 +91,34 @@ test('layout: the chart and one line under it fill the picture inside the corner
   }
   assert.equal(cornerPad(0), 2);
   assert.ok(cornerPad(100) >= 100 * (1 - Math.SQRT1_2));
+});
+
+test('layout: more lines go above the E / I line, which stays one line at the very bottom', () => {
+  for (const aspect of SHAPES) {
+    const { width, height } = pictureSize(aspect);
+    const one = pipLayout(width, height, 80), three = pipLayout(width, height, 80, 3);
+    assert.deepEqual(three.smc, one.smc, 'the E / I line does not move');
+    assert.equal(three.rows[0], three.smc, 'the lowest line is the E / I line');
+    assert.equal(three.rows.length, 3);
+    for (let k = 1; k < 3; k++) {
+      const [below, above] = [three.rows[k - 1], three.rows[k]];
+      assert.deepEqual([above.x, above.w, above.h], [below.x, below.w, below.h]);
+      assert.ok(above.y + above.h < below.y, 'above the one before, with a gap');
+    }
+    assert.ok(three.chart.y + three.chart.h < three.rows[2].y && three.chart.h > 0, 'the chart above all of them');
+    assert.ok(three.chart.h < one.chart.h);
+  }
+  assert.deepEqual(pipLayout(1280, 720, 0, 0), pipLayout(1280, 720, 0), 'at least the E / I line');
+  // drawn: a line of another strategy (model.lines) above the E / I line, nothing else moves
+  const extra = [{ text: 'X', color: COLORS.info }, { text: 'TEST▲', color: COLORS.bull }];
+  for (const aspect of SHAPES) {
+    const c = checkDrawing(model({ lines: [extra, [], null] }), aspect, 80, `lines @ ${aspect.toFixed(2)}`);
+    const { width, height } = pictureSize(aspect);
+    const L = pipLayout(width, height, 80, 2);
+    const yOf = (str) => { const t = c.texts.find((x) => x.str === str); return (t.y0 + t.y1) / 2; };
+    assert.ok(Math.abs(yOf('X') - (L.rows[1].y + L.rows[1].h / 2)) < 1e-6 && Math.abs(yOf('TEST▲') - yOf('X')) < 1e-6, 'the new line');
+    for (const str of ['E', 'CH▲', 'BOS▲', 'I', 'CH▼']) assert.ok(Math.abs(yOf(str) - (L.smc.y + L.smc.h / 2)) < 1e-6, `${str}: still at the very bottom`);
+  }
 });
 
 test('picture size: about the same pixel count at every shape, within Android limits', () => {
@@ -191,11 +220,16 @@ test('chart: green and red candles that fit, the newest at the right edge, a fai
   const body = rects.reduce((a, r) => (r[1] + r[3] > a[1] + a[3] ? r : a));
   assert.equal(body[5], COLORS.bull, 'the running candle is up');
   assert.ok(L.chart.x + L.chart.w - (body[1] + body[3]) < slot, 'at the right edge');
-  const line = c.calls.find(([n, x, , w, h]) => n === 'fillRect' && x === L.chart.x && w === L.chart.w && h === 1);
+  // the price line: thin (2 px at 1280 × 720), at the running candle's close
+  const priceW = Math.max(1, 0.025 * L.line);
+  const line = c.calls.find(([n, x, , w, h]) => n === 'fillRect' && x === L.chart.x && w === L.chart.w && h === priceW);
   assert.ok(line, 'the price line');
+  assert.ok(priceW > 1.5 && priceW < 2.5, `${priceW} px`);
+  const body1 = rects.reduce((a, r) => (r[1] + r[3] > a[1] + a[3] ? r : a));
+  assert.ok(Math.abs(line[2] + priceW / 2 - body1[2]) < 1e-6, 'at the price now (the running candle closes up, at its body top)');
   const still = recorder();
   drawPip(still, model({ chart: chartOf(candles(5), null) }), { width: 1280, height: 720 });
-  assert.ok(!still.calls.some(([n, x, , w, h]) => n === 'fillRect' && x === L.chart.x && w === L.chart.w && h === 1), 'no line without a running candle');
+  assert.ok(!still.calls.some(([n, x, , w, h]) => n === 'fillRect' && x === L.chart.x && w === L.chart.w && h === priceW), 'no line without a running candle');
 });
 
 test('data that is not live: the whole picture is dimmed', () => {
@@ -299,7 +333,7 @@ test('OPPO A6 (ColorOS): square window, 44 px corners at 2×: nothing is cut', a
   }
 });
 
-// ---------- the ranges (src/analyzers/range.js) and the E row's breakout count ----------
+// ---------- the ranges (src/analyzers/range.js) and the E / I rows' breakout counts ----------
 
 /** A recorder that also keeps the colour of every fillRect and fill. */
 function painter() {
@@ -319,16 +353,17 @@ function rangeOf(i0 = 48, n = 6, extra = {}) {
   return { start: own[0].t, end: own.at(-1).t, n, hi, lo, poc: lo + (8.5 / 24) * (hi - lo), pocBin: 8, profile, out: null, ...extra };
 }
 const outAt = (i, dir) => ({ out: { t: CHART[i].t, dir } });
-const withRanges = (ranges, extra = {}) => model({ chart: chartOf(CHART, running, 'M5', ranges), smc: smcOf(SMC, { up: 3, down: 1 }), ...extra });
+const COUNTS = { external: { up: 3, down: 1 }, internal: { up: 0, down: 2 } };
+const withRanges = (ranges, extra = {}) => model({ chart: chartOf(CHART, running, 'M5', ranges), smc: smcOf(SMC, COUNTS), ...extra });
 /** The chart's candle area, as candleChart lays it out. */
 const areaOf = (L) => { const ls = 0.7 * L.line, ps = 0.6 * L.line; return { x: L.chart.x, y: L.chart.y + ls * 1.2, w: L.chart.w, h: L.chart.h - ls * 1.2 - ps * 1.2 }; };
 /** Left and right edge of CHART candle j's slot (60 finished + the running one at the right edge). */
 const slotOf = (A, slot, j) => [A.x + A.w - (61 - j) * slot, A.x + A.w - (60 - j) * slot];
-/** The width of a range's hairline edge at a picture's line size. */
-const hair = (L) => Math.max(1, 0.0125 * L.line) + 1e-9;
+/** The width of a range's edge (and of its dotted line) at a picture's line size: 2 px at 1280 × 720. */
+const edgeW = (L) => Math.max(1, 0.025 * L.line);
 const DASH = { 1: 'rgba(34,197,139,0.7)', '-1': 'rgba(255,83,103,0.7)' };
 
-test('ranges: hairline edges over their own candles only, a small profile and a POC line each, at every shape', () => {
+test('ranges: thin edges over their own candles only, a small profile and a stronger POC line each, at every shape', () => {
   const many = [rangeOf(30, 4, outAt(35, 1)), rangeOf(38, 2, outAt(42, -1)), rangeOf(44, 3, outAt(52, 1)), rangeOf(54, 5)];
   for (const aspect of SHAPES) {
     for (const rs of [[rangeOf()], [rangeOf(48, 6, outAt(58, 1))], [rangeOf(48, 6, outAt(59, -1))], many]) {
@@ -347,7 +382,7 @@ test('ranges: hairline edges over their own candles only, a small profile and a 
   for (const e of edges) {
     assert.ok(e.at < candlesAt, 'behind the candles');
     assert.ok(Math.abs(e.x - x0) < 1e-6 && Math.abs(e.x + e.w - x1) < 1e-6, 'over its own candles only, even while it runs');
-    assert.ok(e.h >= 1 && e.h <= hair(L) && e.h <= 1.5, 'a hairline');
+    assert.ok(Math.abs(e.h - edgeW(L)) < 1e-9 && e.h > 1.5 && e.h < 2.5, `thin: ${e.h} px`);
   }
   const profile = c.paints.filter((p) => p.op === 'fillRect' && p.at < candlesAt && ![COLORS.info, COLORS.bg].includes(p.color));
   assert.equal(profile.length, 24, 'one bar a price bin');
@@ -358,7 +393,7 @@ test('ranges: hairline edges over their own candles only, a small profile and a 
   const line = c.paints.find((p) => p.op === 'fillRect' && p.color === COLORS.poc);
   assert.ok(line && line.at > candlesAt, 'the POC line, over the candles');
   assert.ok(Math.abs(line.x - x0) < 1e-6 && Math.abs(line.x + line.w - x1) < 1e-6);
-  assert.ok(line.h > edges[0].h && line.h <= 0.02 * L.line, 'the strongest line, a little more than the edges, still thin');
+  assert.ok(line.h >= 1.4 * edges[0].h && line.h > 2.5 && line.h < 3.5, `the strongest line, clearly more than the edges: ${line.h} px`);
   const [top, bottom] = edges.map((e) => e.y + e.h / 2).sort((a, b) => a - b);
   const yP = line.y + line.h / 2;
   assert.ok(yP > top && yP < bottom, 'the POC is inside the range');
@@ -367,20 +402,20 @@ test('ranges: hairline edges over their own candles only, a small profile and a 
   }
   assert.ok(!c.calls.some(([n]) => n === 'moveTo'), 'no breakout mark while it runs');
   assert.ok(!c.paints.some((p) => Object.values(DASH).includes(p.color)), 'no dotted line while it runs');
-  // the bigger picture of a desktop window: still hairlines
+  // the bigger picture of a desktop window: the same lines, as thick for its size
   const big = painter();
   const LB = drawPip(big, withRanges([rangeOf()]), { width: 2560, height: 1440 });
-  assert.ok(big.paints.filter((p) => p.color === COLORS.info).every((e) => e.h <= hair(LB)));
+  assert.ok(big.paints.filter((p) => p.color === COLORS.info).every((e) => Math.abs(e.h - edgeW(LB)) < 1e-9));
 });
 
-test('range breakout: the broken edge green / red, the other grey, a dotted hairline to the breakout candle, a ▲ / ▼ on it', () => {
+test('range breakout: the broken edge green / red, the other grey, a dotted line to the breakout candle, a ▲ / ▼ on it', () => {
   for (const [dir, tone] of [[1, COLORS.bull], [-1, COLORS.bear]]) {
     const c = painter();
     const L = drawPip(c, withRanges([rangeOf(48, 6, outAt(58, dir))]), { width: 1280, height: 720 });
     const A = areaOf(L), slot = 0.4 * L.line;
     const candlesAt = c.paints.find((p) => p.op === 'fill').at;
     const [x0] = slotOf(A, slot, 48), [, x1] = slotOf(A, slot, 53);
-    const edges = c.paints.filter((p) => p.op === 'fillRect' && p.at < candlesAt && p.w > 3 * slot && p.h <= hair(L));
+    const edges = c.paints.filter((p) => p.op === 'fillRect' && p.at < candlesAt && p.w > 3 * slot && p.h <= edgeW(L) + 1e-9);
     assert.equal(edges.length, 2);
     const [top, bottom] = edges.sort((a, b) => a.y - b.y);
     assert.equal((dir > 0 ? top : bottom).color, tone, 'the broken edge');
@@ -392,7 +427,7 @@ test('range breakout: the broken edge green / red, the other grey, a dotted hair
     const broken = dir > 0 ? top : bottom;
     for (const d of dashes) {
       assert.ok(d.at < candlesAt && d.x >= x1 && d.x + d.w <= mid + 1e-6, 'between the range and the breakout candle');
-      assert.ok(Math.abs(d.y - broken.y) < 1e-6 && d.h === broken.h, 'on the broken level, a hairline');
+      assert.ok(Math.abs(d.y - broken.y) < 1e-6 && d.h === broken.h, 'on the broken level, as thin as the edge');
       assert.ok(d.w <= 0.08 * L.line + 1e-9, 'dotted');
     }
     const pocAt = c.paints.find((p) => p.op === 'fillRect' && p.color === COLORS.poc).at;
@@ -461,23 +496,39 @@ test('ranges off the chart: begun earlier = cut at the left edge and whole on th
   assert.equal(late.calls.filter(([n]) => n === 'moveTo').length, 1, 'its mark');
 });
 
-test('E row: the breakouts since the latest E CHoCH, "3/1" after CH (green / grey / red), on E only', () => {
-  const rows = smcOf(SMC, { up: 3, down: 1 });
-  assert.deepEqual(rows.map((r) => r.count), [{ up: 3, down: 1 }, null]);
+test('E / I rows: the breakouts since the latest CHoCH of each, "3/1" after CH (green / grey / red)', () => {
+  const rows = smcOf(SMC, COUNTS);
+  assert.deepEqual(rows.map((r) => r.count), [{ up: 3, down: 1 }, { up: 0, down: 2 }]);
   const c = recorder();
-  drawPip(c, model({ smc: rows }), { width: 1280, height: 720 });
+  const L = drawPip(c, model({ smc: rows }), { width: 1280, height: 720 });
   const strs = c.texts.map((t) => t.str);
-  assert.deepEqual(strs.slice(3), ['E', 'CH▲', '3', '/', '1', 'BOS▲', '·', 'I', 'CH▼', 'BOS▲']);
-  const at = (s) => c.texts.find((t) => t.str === s);
+  assert.deepEqual(strs.slice(3), ['E', 'CH▲', '3', '/', '1', 'BOS▲', '·', 'I', 'CH▼', '0', '/', '2', 'BOS▲']);
+  const at = (s, n = 0) => c.texts.filter((t) => t.str === s)[n];
   assert.deepEqual(['3', '/', '1'].map((s) => at(s).color), [COLORS.bull, COLORS.muted, COLORS.bear]);
+  assert.deepEqual([at('0').color, at('/', 1).color, at('2').color], [COLORS.bull, COLORS.muted, COLORS.bear]);
   assert.ok(Math.abs(at('3').x1 - at('/').x0) < 1e-6 && Math.abs(at('/').x1 - at('1').x0) < 1e-6, '"3/1" drawn as one word');
-  assert.ok(at('CH▲').x1 < at('3').x0 && at('1').x1 < at('BOS▲').x0, 'between CH and BOS');
-  // 0/0 right after a new E CHoCH; none before any E CHoCH or without a count
-  assert.deepEqual(smcOf(SMC, { up: 0, down: 0 })[0].count, { up: 0, down: 0 });
-  assert.equal(smcOf({ ...SMC, external: { bos: 1, choch: 0 } }, { up: 2, down: 0 })[0].count, null);
-  assert.equal(smcOf(SMC, null)[0].count, null);
-  assert.equal(smcOf(SMC, { up: -1, down: 2 })[0].count, null);
-  assert.equal(smcOf(SMC, { up: 1.5, down: 2 })[0].count, null);
-  // long counts still fit the line at every shape
-  for (const aspect of SHAPES) checkDrawing(model({ smc: smcOf(SMC, { up: 128, down: 97 }) }), aspect, 80, `count @ ${aspect.toFixed(2)}`);
+  assert.ok(Math.abs(at('0').x1 - at('/', 1).x0) < 1e-6 && Math.abs(at('/', 1).x1 - at('2').x0) < 1e-6, '"0/2" drawn as one word');
+  assert.ok(at('CH▲').x1 < at('3').x0 && at('1').x1 < at('BOS▲').x0, 'E: between CH and BOS');
+  assert.ok(at('CH▼').x1 < at('0').x0 && at('2').x1 < at('BOS▲', 1).x0, 'I: between CH and BOS');
+  for (const t of c.texts.slice(3)) assert.ok(Math.abs((t.y0 + t.y1) / 2 - (L.smc.y + L.smc.h / 2)) < 1e-6, `${t.str}: one line`);
+  // 0/0 right after a new CHoCH; none before any CHoCH of that row or without a count
+  assert.deepEqual(smcOf(SMC, { external: { up: 0, down: 0 }, internal: { up: 0, down: 0 } }).map((r) => r.count), [{ up: 0, down: 0 }, { up: 0, down: 0 }]);
+  assert.deepEqual(smcOf({ external: { bos: 1, choch: 0 }, internal: { bos: 1, choch: 0 } }, COUNTS).map((r) => r.count), [null, null]);
+  assert.deepEqual(smcOf(SMC, { external: { up: 2, down: 0 }, internal: null }).map((r) => r.count), [{ up: 2, down: 0 }, null]);
+  assert.deepEqual(smcOf(SMC, null).map((r) => r.count), [null, null]);
+  assert.deepEqual(smcOf(SMC, { up: 3, down: 1 }).map((r) => r.count), [null, null], 'a bare count belongs to no row');
+  assert.deepEqual(smcOf(SMC, { external: { up: -1, down: 2 }, internal: { up: 1.5, down: 2 } }).map((r) => r.count), [null, null]);
+  // long counts on both rows: still one line at the very bottom, its text shrunk to fit, at every shape
+  const long = smcOf(SMC, { external: { up: 128, down: 97 }, internal: { up: 264, down: 183 } });
+  for (const aspect of SHAPES) {
+    const d = checkDrawing(model({ smc: long }), aspect, 80, `counts @ ${aspect.toFixed(2)}`);
+    const { width, height } = pictureSize(aspect);
+    const S = pipLayout(width, height, 80).smc;
+    const row = d.texts.slice(3);
+    assert.equal(row.map((t) => t.str).join(' '), 'E CH▲ 128 / 97 BOS▲ · I CH▼ 264 / 183 BOS▲');
+    for (const t of row) {
+      assert.ok(Math.abs((t.y0 + t.y1) / 2 - (S.y + S.h / 2)) < 1e-6, `${t.str}: one line @ ${aspect.toFixed(2)}`);
+      assert.ok(t.x0 >= S.x - 0.5 && t.x1 <= S.x + S.w + 0.5, `${t.str}: fits the width @ ${aspect.toFixed(2)}`);
+    }
+  }
 });
