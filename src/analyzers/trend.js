@@ -38,6 +38,11 @@ import { atrSeries } from './range.js';
  * numbers, not 52 / 48. Never more than 99, so every number has two digits and the line never
  * changes width. Shown: 0.6 × this candle's value + 0.4 × the previous one's (no flicker, and the
  * same after a reload: nothing is kept between candles).
+ *
+ * The three depths of a timeframe make one reading (trendReading, below): weighted by √(length) and
+ * by how clean each depth is, with the depths' own sides kept (a pullback, a reversal starting).
+ * Tried on BTC and left out: the taker buy / sell flow of the candles (Binance's kline volume) as a
+ * third witness of the side. It confirmed the trend on M5 but pointed the other way on M1.
  */
 
 /** The depths: [first, last] window length in candles. */
@@ -160,21 +165,27 @@ export function windowStrength(T, e, n) {
   return { bull: k * up, bear: k * (1 - up), k, z, er, adx: a, weight: Math.abs(z) * er + 0.05 };
 }
 
-/** One depth at candle e: its lengths' values, averaged by weight; null when none can be measured. */
+/**
+ * One depth at candle e: its lengths' values, averaged by weight; null when none can be measured.
+ * agree (0–1): how far its lengths lean the same way, |Σ w·(bull − bear)| / Σ w·|bull − bear|
+ * (1: every length the same way; 0: they cancel out, or none leans at all).
+ */
 function depthAt(T, e, [from, to]) {
-  let w = 0, bull = 0, bear = 0, len = 0;
+  let w = 0, bull = 0, bear = 0, len = 0, lean = 0, abs = 0;
   for (let n = from; n <= to; n++) {
     const r = windowStrength(T, e, n);
     if (!r) return null; // a depth is all its lengths or nothing: no half-measured depth
     w += r.weight; bull += r.weight * r.bull; bear += r.weight * r.bear; len += r.weight * n;
+    lean += r.weight * (r.bull - r.bear); abs += r.weight * Math.abs(r.bull - r.bear);
   }
-  return w > 0 ? { bull: bull / w, bear: bear / w, len: len / w } : null;
+  return w > 0 ? { bull: bull / w, bear: bear / w, len: len / w, agree: abs > 0 ? Math.abs(lean) / abs : 0 } : null;
 }
 
 /**
  * Trend strength of one timeframe from its finished candles (oldest first, { t, o, h, l, c }):
- * { micro, middle, main }, each { bull, bear } in whole % (0–99, bull + bear ≤ 99) and len (the
- * weighted length, in candles), or null when the candles are too few (TREND_MIN_CANDLES).
+ * { micro, middle, main }, each { bull, bear } in whole % (0–99, bull + bear ≤ 99), len (the
+ * weighted length, in candles) and agree (0–1, two decimals: how far its lengths lean the same
+ * way, depthAt), or null when the candles are too few (TREND_MIN_CANDLES).
  * The shown value: TREND_SMOOTH × the newest candle's + the rest × the candle before's.
  */
 export function trendStrength(candles) {
@@ -190,8 +201,74 @@ export function trendStrength(candles) {
     const mix = (x) => (before ? TREND_SMOOTH * now[x] + (1 - TREND_SMOOTH) * before[x] : now[x]);
     let bull = Math.round(TREND_MAX * mix('bull')), bear = Math.round(TREND_MAX * mix('bear'));
     if (bull + bear > TREND_MAX) bear = TREND_MAX - bull; // rounding: never more than the whole
-    out[depth] = { bull, bear, len: Math.round(now.len * 10) / 10 };
+    out[depth] = { bull, bear, len: Math.round(now.len * 10) / 10, agree: Math.round(100 * mix('agree')) / 100 };
   }
   return out;
+}
+
+/*
+ * One reading per timeframe (trendReading): its three depths together.
+ *
+ * Base weight of a depth ∝ √(its mean length) (TREND_WEIGHTS): Micro √3, Middle √7, Main √12,
+ * 22 % · 34 % · 44 %. A drift over n candles stands out of the noise as √n, so the longer depth is
+ * trusted more; ∝ n would leave the reading slow and Micro all but gone. The depths are nested
+ * (Micro's candles are in Middle and Main too), so the newest candles already count the most.
+ * Then each weight × (TREND_FLOOR + (1 − TREND_FLOOR) × √(purity × agree)), and normalised:
+ *   purity = |bull − bear| / (bull + bear): one-sided (07/70: 0.82) or both sides alike (14/11: 0.12)
+ *   agree  = do the depth's own lengths lean the same way (trendStrength); unknown: 1
+ * A muddled depth loses at most half its say and never more: one clean Micro push cannot make the
+ * whole timeframe strong.
+ *   bull = Σ w·bull, bear = Σ w·bear (whole numbers, bull + bear ≤ 99), net = bull − bear (−99 … 99)
+ *   dir: +1 / −1 when |net| ≥ TREND_LEAN, else 0 (sideways)
+ * state, from each depth's own lean (±1 when its bull − bear is TREND_LEAN or more, else 0):
+ *   reversal  Micro and Middle both against a leaning Main (Main turned within 6 candles about
+ *             half the time on BTC M1 / M5 / M15, against 3–4 % when all three agree)
+ *   pullback  Micro alone against a leaning Main (Main turned about 1 time in 5)
+ *   trend     otherwise, when dir ≠ 0;  chop  otherwise
+ * Fewer than two depths known: null (no reading).
+ */
+
+/** Points of bullish − bearish from which a depth or a reading leans that way. */
+export const TREND_LEAN = 15;
+/** Base weight of each depth: ∝ √(its mean length), summing to 1. */
+export const TREND_WEIGHTS = Object.freeze((() => {
+  const root = TREND_DEPTHS.map((d) => Math.sqrt((TREND_BANDS[d][0] + TREND_BANDS[d][1]) / 2));
+  const sum = root.reduce((a, b) => a + b, 0);
+  return Object.fromEntries(TREND_DEPTHS.map((d, i) => [d, root[i] / sum]));
+})());
+/** The least share of its base weight a muddled depth keeps. */
+export const TREND_FLOOR = 0.5;
+
+/** +1, −1 or 0: the side a { bull, bear } leans to by TREND_LEAN points or more. */
+export const trendLean = (x) => (x.bull - x.bear >= TREND_LEAN ? 1 : x.bear - x.bull >= TREND_LEAN ? -1 : 0);
+
+/**
+ * The reading of one timeframe from its depths ({ micro, middle, main }, each { bull, bear } in
+ * whole % and optionally agree, or null): { bull, bear, net, dir, state, lean: { micro, middle,
+ * main } (+1 / −1 / 0, null unknown), weight: { micro, middle, main } (the share each had) }, or
+ * null when fewer than two depths are known.
+ */
+export function trendReading(depths) {
+  const known = TREND_DEPTHS.filter((d) => depths?.[d] && Number.isFinite(depths[d].bull) && Number.isFinite(depths[d].bear));
+  if (known.length < 2) return null;
+  const raw = {};
+  for (const d of known) {
+    const { bull, bear, agree } = depths[d];
+    const purity = bull + bear > 0 ? Math.abs(bull - bear) / (bull + bear) : 0;
+    const a = Number.isFinite(agree) ? clamp(agree, 0, 1) : 1;
+    raw[d] = TREND_WEIGHTS[d] * (TREND_FLOOR + (1 - TREND_FLOOR) * Math.sqrt(purity * a));
+  }
+  const total = known.reduce((s, d) => s + raw[d], 0);
+  const weight = Object.fromEntries(TREND_DEPTHS.map((d) => [d, known.includes(d) ? raw[d] / total : 0]));
+  let bull = Math.round(known.reduce((s, d) => s + weight[d] * depths[d].bull, 0));
+  let bear = Math.round(known.reduce((s, d) => s + weight[d] * depths[d].bear, 0));
+  if (bull + bear > TREND_MAX) bear = TREND_MAX - bull; // rounding: never more than the whole
+  const net = bull - bear, dir = Math.abs(net) >= TREND_LEAN ? Math.sign(net) : 0;
+  const lean = Object.fromEntries(TREND_DEPTHS.map((d) => [d, known.includes(d) ? trendLean(depths[d]) : null]));
+  const M = lean.main;
+  const state = M && lean.micro === -M && lean.middle === -M ? 'reversal'
+    : M && lean.micro === -M ? 'pullback'
+      : dir ? 'trend' : 'chop';
+  return { bull, bear, net, dir, state, lean, weight };
 }
 
