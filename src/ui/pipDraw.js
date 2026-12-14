@@ -28,6 +28,9 @@
  *    grey: only a BOS after it, its way, confirms the new trend). "3/1": the bullish / bearish
  *    range breakouts since the latest CHoCH of that row (E: since E CH turned, I: since I CH
  *    turned). It always stays one line: its text shrinks to fit. More lines (model.lines) go above it, never below.
+ *  - Right above it, one line: the trend strength of M1, M5 and M15 (src/analyzers/trend.js), per
+ *    timeframe three tiles (Micro, Middle, Main) with the bullish % over the bearish %, tinted by
+ *    the side they lean to, and at the end how many of the nine lean bullish ▲ / bearish ▼.
  *  - Phones round the window's corners: everything stays inside a margin the rounding cannot
  *    reach (cornerPad). Every text is measured and shrunk to its own box.
  *  - Data that is not live (offline, stale, syncing): the whole picture is dimmed.
@@ -407,16 +410,89 @@ function candleChart(c, ch, r, line) {
   }
 }
 
+/** The trend-strength row's timeframes, in order (src/data/trendFeed.js). */
+export const TREND_ROW = Object.freeze(['M1', 'M5', 'M15']);
+/** A tile whose bullish − bearish is this many points or more leans that way (its tint, the count). */
+export const TREND_LEAN = 15;
+
 /**
- * Paints the whole floating window. model: { live, chart (chartOf), smc (smcOf), lines }.
- * lines (optional): more lines of text above the E / I line, the lowest first, each a list of
+ * The trend-strength row of the engine's value ({ M1, M5, M15 }, each { micro, middle, main } of
+ * { bull, bear } or null; src/analyzers/trend.js): per timeframe its three tiles, Micro, Middle and
+ * Main, each { bull, bear } (whole numbers 0–99) or null (unknown), and how many of the nine
+ * lean bullish (up) and bearish (down).
+ */
+export function trendOf(value) {
+  const pct = (x) => (Number.isInteger(x) && x >= 0 && x <= 99 ? x : null);
+  const tile = (d) => (d && pct(d.bull) != null && pct(d.bear) != null ? { bull: d.bull, bear: d.bear } : null);
+  const tfs = TREND_ROW.map((id) => ({ id, tiles: ['micro', 'middle', 'main'].map((k) => tile(value?.[id]?.[k])) }));
+  const all = tfs.flatMap((t) => t.tiles).filter(Boolean);
+  return { tfs, up: all.filter((t) => t.bull - t.bear >= TREND_LEAN).length, down: all.filter((t) => t.bear - t.bull >= TREND_LEAN).length };
+}
+
+/** A rounded rectangle's path. */
+function roundRect(c, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+/**
+ * The trend-strength row in box r, one line: per timeframe its label and three tiles (Micro,
+ * Middle, Main), each with its bullish % (green, over) and bearish % (red, under); the stronger
+ * of the two white. A tile's tint is the side it leans to, the deeper the more it leans (grey:
+ * neither); unknown: "––". At the end, how many of the nine lean bullish ▲ and bearish ▼.
+ * Shrunk together to fit, as the E / I line.
+ */
+function trendRow(c, t, r) {
+  const s0 = 0.42 * r.h, lab0 = 0.78 * s0;
+  const lw = measure(c, 'M15', lab0) + 0.25 * s0, cw = 1.55 * measure(c, '00', s0), sw = 0.35 * s0, bg = 0.6 * s0;
+  const badge = [{ text: `${t.up}▲`, color: COLORS.bull }, { text: ' ', color: COLORS.muted }, { text: `${t.down}▼`, color: COLORS.bear }];
+  const bw = badge.reduce((a, g) => a + measure(c, g.text, s0), 0);
+  const total = 3 * (lw + 3 * cw) + 2 * sw + bg + bw;
+  const k = Math.min(1, r.w / total), s = s0 * k;
+  let x = r.x + (r.w - total * k) / 2;
+  const yUp = r.y + 0.29 * r.h, yDown = r.y + 0.73 * r.h, mid = r.y + r.h / 2;
+  t.tfs.forEach((tf, j) => {
+    if (j) x += sw * k;
+    text(c, tf.id, x, mid, lab0 * k, COLORS.info, { maxW: lw * k });
+    x += lw * k;
+    for (const d of tf.tiles) {
+      const tw = 0.92 * cw * k, tx = x + 0.04 * cw * k, cx = tx + tw / 2;
+      const lean = d ? (d.bull - d.bear) / 99 : 0;
+      c.fillStyle = !d || Math.abs(lean) < TREND_LEAN / 99 ? alpha(COLORS.na, 0.18) : alpha(COLORS[lean > 0 ? 'bull' : 'bear'], 0.12 + 0.5 * Math.abs(lean));
+      roundRect(c, tx, r.y + 0.04 * r.h, tw, 0.92 * r.h, 0.12 * r.h);
+      c.fill();
+      if (d) {
+        text(c, String(d.bull).padStart(2, '0'), cx, yUp, s, d.bull >= d.bear ? '#ffffff' : COLORS.bull, { align: 'center', maxW: tw });
+        text(c, String(d.bear).padStart(2, '0'), cx, yDown, s, d.bear > d.bull ? '#ffffff' : COLORS.bear, { align: 'center', maxW: tw });
+      } else {
+        text(c, '––', cx, yUp, s, COLORS.na, { align: 'center', maxW: tw });
+        text(c, '––', cx, yDown, s, COLORS.na, { align: 'center', maxW: tw });
+      }
+      x += cw * k;
+    }
+  });
+  x += bg * k;
+  for (const g of badge) x += text(c, g.text, x, mid, s, g.color);
+}
+
+/**
+ * Paints the whole floating window. model: { live, chart (chartOf), smc (smcOf), trend, lines }.
+ * trend (optional, trendOf): the trend-strength row, right above the E / I line.
+ * lines (optional): more lines of text above those, the lowest first, each a list of
  * parts ({ text, color } or { segs: [{ text, color }] }); the E / I line stays at the very bottom.
  * opts: width, height (picture px), radius (the window's corner radius in picture px).
  * Returns the layout used.
  */
 export function drawPip(c, model, { width, height, radius = 0 } = {}) {
   const extra = (Array.isArray(model.lines) ? model.lines : []).filter((p) => Array.isArray(p) && p.length);
-  const L = pipLayout(width, height, radius, 1 + extra.length);
+  const trend = model.trend && Array.isArray(model.trend.tfs) ? model.trend : null;
+  const L = pipLayout(width, height, radius, 1 + (trend ? 1 : 0) + extra.length);
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha = 1;
   c.fillStyle = COLORS.bg;
@@ -424,7 +500,8 @@ export function drawPip(c, model, { width, height, radius = 0 } = {}) {
   c.globalAlpha = model.live ? 1 : FROZEN;
   candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.line);
   row(c, smcParts(model.smc ?? smcOf(null)), L.smc);
-  extra.forEach((parts, k) => row(c, parts, L.rows[k + 1]));
+  if (trend) trendRow(c, trend, L.rows[1]);
+  extra.forEach((parts, k) => row(c, parts, L.rows[k + 1 + (trend ? 1 : 0)]));
   c.globalAlpha = 1;
   return L;
 }
