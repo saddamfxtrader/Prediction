@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { trendStrength, trendTools, windowStrength, TREND_MIN_CANDLES, TREND_BANDS } from '../src/analyzers/trend.js';
+import {
+  trendStrength, trendTools, windowStrength, trendReading, TREND_MIN_CANDLES, TREND_BANDS, TREND_WEIGHTS, TREND_FLOOR,
+} from '../src/analyzers/trend.js';
 import { TrendFeed, TREND_TIMEFRAMES, TREND_RETRY_MS } from '../src/data/trendFeed.js';
 import { drawPip, pipLayout, trendOf, chartOf, smcOf, TREND_LEAN } from '../src/ui/pipDraw.js';
 
 /*
- * The trend-strength engine (src/analyzers/trend.js), its candles (src/data/trendFeed.js) and its
- * row in the floating window (src/ui/pipDraw.js), on made-up markets: a quiet random walk, then
- * a last stretch that trends up, down, sideways or jumps once.
+ * The trend-strength engine (src/analyzers/trend.js), its one reading per timeframe
+ * (trendReading), its candles (src/data/trendFeed.js) and its row in the floating window
+ * (src/ui/pipDraw.js), on made-up markets: a quiet random walk, then a last stretch that trends
+ * up, down, sideways or jumps once.
  */
 
 /** A seeded random walk of n one-minute candles: each close drift + noise of about ±vol. */
@@ -112,6 +115,102 @@ test('trend: only the candles given count (a running candle is not passed in)', 
   assert.notDeepEqual(trendStrength(list), trendStrength(list.slice(0, -1)), 'each close moves it');
 });
 
+test('trend: every depth says how far its lengths agree (0–1); a steady trend\'s lengths agree', () => {
+  for (const drift of [-90, -40, 0, 40, 90]) {
+    for (const seed of [3, 7, 11]) {
+      const r = trendStrength(tail(drift, 14, 50, seed));
+      for (const d of DEPTHS) assert.ok(r[d].agree >= 0 && r[d].agree <= 1 && Math.round(r[d].agree * 100) === r[d].agree * 100, `${d} ${r[d].agree}`);
+    }
+  }
+  for (const drift of [40, -40]) {
+    const r = trendStrength(tail(drift));
+    for (const d of DEPTHS) assert.ok(r[d].agree >= 0.9, `drift ${drift} ${d}: ${r[d].agree}`);
+  }
+});
+
+// ---------- one reading per timeframe ----------
+
+/** { micro, middle, main } of [bull, bear] (null: unknown). */
+const depthsOf = (a, b, c) => Object.fromEntries(DEPTHS.map((d, i) => {
+  const x = [a, b, c][i];
+  return [d, x ? { bull: x[0], bear: x[1], ...(x[2] != null ? { agree: x[2] } : {}) } : null];
+}));
+
+test('reading: base weights ∝ √(mean length): Micro 22 %, Middle 34 %, Main 44 %', () => {
+  assert.deepEqual(Object.keys(TREND_WEIGHTS), DEPTHS);
+  assert.ok(Math.abs(TREND_WEIGHTS.micro + TREND_WEIGHTS.middle + TREND_WEIGHTS.main - 1) < 1e-12);
+  assert.deepEqual(DEPTHS.map((d) => Math.round(100 * TREND_WEIGHTS[d])), [22, 34, 44]);
+  assert.ok(Math.abs(TREND_WEIGHTS.main / TREND_WEIGHTS.micro - Math.sqrt(12 / 3)) < 1e-12);
+  // all three equally clean: the shares are the base weights
+  const r = trendReading(depthsOf([60, 0], [60, 0], [60, 0]));
+  for (const d of DEPTHS) assert.ok(Math.abs(r.weight[d] - TREND_WEIGHTS[d]) < 1e-12, d);
+});
+
+test('reading: the screenshot\'s numbers: M1 sideways, M5 ▼18, M15 ▼51', () => {
+  const m1 = trendReading(depthsOf([27, 9], [16, 8], [16, 8]));
+  const m5 = trendReading(depthsOf([16, 34], [7, 32], [10, 22]));
+  const m15 = trendReading(depthsOf([9, 37], [7, 70], [5, 58]));
+  assert.deepEqual([m1.bull, m1.bear, m1.net, m1.dir, m1.state], [19, 8, 11, 0, 'chop']);
+  assert.deepEqual([m5.bull, m5.bear, m5.net, m5.dir, m5.state], [10, 28, -18, -1, 'trend']);
+  assert.deepEqual([m15.bull, m15.bear, m15.net, m15.dir, m15.state], [7, 58, -51, -1, 'trend']);
+  assert.deepEqual(m15.lean, { micro: -1, middle: -1, main: -1 });
+  assert.deepEqual(m1.lean, { micro: 1, middle: 0, main: 0 });
+});
+
+test('reading: a muddled depth (two-sided, or its lengths disagree) loses weight, never more than half', () => {
+  const clean = trendReading(depthsOf([60, 0, 1], [40, 10], [40, 10]));
+  const split = trendReading(depthsOf([60, 0, 0], [40, 10], [40, 10]));
+  const ratio = (r) => r.weight.micro / r.weight.main;
+  assert.ok(Math.abs(ratio(split) / ratio(clean) - TREND_FLOOR) < 1e-12, 'its lengths cancel out: half its say');
+  const both = trendReading(depthsOf([30, 30], [40, 10], [40, 10]));
+  assert.ok(Math.abs(ratio(both) / ratio(clean) - TREND_FLOOR) < 1e-12, 'both sides alike: half its say');
+  const unknownAgree = trendReading(depthsOf([60, 0], [40, 10], [40, 10]));
+  assert.deepEqual(unknownAgree, clean, 'agree unknown counts as 1');
+});
+
+test('reading: one clean Micro push cannot make a sideways timeframe strong', () => {
+  const r = trendReading(depthsOf([80, 0], [8, 8], [6, 6]));
+  assert.ok(r.net > 0 && r.net < 40, `net ${r.net}`);
+  const steady = trendReading(depthsOf([80, 0], [75, 2], [70, 4]));
+  assert.ok(steady.net >= 70 && steady.state === 'trend', `aligned ${steady.net}`);
+});
+
+test('reading: states: pullback (Micro against Main), reversal (Micro and Middle against), chop', () => {
+  assert.equal(trendReading(depthsOf([8, 48], [40, 12], [60, 6])).state, 'pullback');
+  const rev = trendReading(depthsOf([55, 8], [42, 14], [9, 50]));
+  assert.equal(rev.state, 'reversal');
+  assert.equal(rev.dir, 0, 'two against one: the reading itself is about even');
+  assert.equal(trendReading(depthsOf([14, 11], [9, 12], [7, 8])).state, 'chop');
+  assert.equal(trendReading(depthsOf([20, 50], [45, 10], [50, 10])).state, 'pullback');
+  // Main without a side: no pullback or reversal, whatever Micro does
+  assert.notEqual(trendReading(depthsOf([60, 2], [50, 5], [12, 10])).state, 'reversal');
+});
+
+test('reading: whole numbers, bull + bear ≤ 99, a mirror image for the other side', () => {
+  const vals = [[0, 0], [99, 0], [0, 99], [50, 49], [49, 50], [27, 9], [7, 70], [33, 33], [12, 3], [61, 14]];
+  for (const a of vals) for (const b of vals) for (const c of vals) {
+    const r = trendReading(depthsOf(a, b, c));
+    assert.ok(Number.isInteger(r.bull) && Number.isInteger(r.bear) && r.bull >= 0 && r.bear >= 0 && r.bull + r.bear <= 99, JSON.stringify([a, b, c, r]));
+    assert.equal(r.net, r.bull - r.bear);
+    const m = trendReading(depthsOf([a[1], a[0]], [b[1], b[0]], [c[1], c[0]]));
+    assert.equal(m.dir + r.dir, 0);
+    assert.equal(m.state, r.state);
+    assert.ok(Math.abs(m.net + r.net) <= 1, 'mirror (rounding: one point)');
+  }
+});
+
+test('reading: fewer than two depths known: none; the engine\'s steady rise and fall read as trends', () => {
+  assert.equal(trendReading(null), null);
+  assert.equal(trendReading(depthsOf(null, null, [60, 4])), null);
+  assert.equal(trendReading(depthsOf([60, 4], null, null)), null);
+  const two = trendReading(depthsOf(null, [50, 5], [60, 4]));
+  assert.ok(two && two.dir === 1 && two.weight.micro === 0 && two.lean.micro === null);
+  const up = trendReading(trendStrength(tail(40))), down = trendReading(trendStrength(tail(-40)));
+  assert.ok(up.dir === 1 && up.state === 'trend' && up.net >= 50, `up ${up.net}`);
+  assert.ok(down.dir === -1 && down.state === 'trend' && down.net <= -50, `down ${down.net}`);
+  assert.equal(trendReading(trendStrength(BASE.slice(0, 10))), null, 'too few candles');
+});
+
 // ---------- the feed ----------
 
 test('feed: asks each timeframe once per close, measures only finished candles, retries a failure', async () => {
@@ -155,20 +254,28 @@ test('feed: asks each timeframe once per close, measures only finished candles, 
 
 // ---------- the row in the floating window ----------
 
-test('row: trendOf keeps whole 0–99 numbers, unknown as null, and counts the tiles that lean', () => {
+test('row: trendOf keeps whole 0–99 numbers, unknown as null, one reading per timeframe, and counts the timeframes that lean', () => {
   const t = trendOf({
-    M1: { micro: { bull: 72, bear: 8 }, middle: { bull: 58, bear: 15 }, main: { bull: 41, bear: 22 } },
+    M1: { micro: { bull: 72, bear: 8, agree: 0.9 }, middle: { bull: 58, bear: 15 }, main: { bull: 41, bear: 22 } },
     M5: { micro: { bull: 18, bear: 64 }, middle: { bull: 35, bear: 40 }, main: null },
-    M15: { micro: { bull: 120, bear: 1 }, middle: { bull: 5.5, bear: 2 }, main: { bull: 74, bear: 6 } },
+    M15: { micro: { bull: 120, bear: 1 }, middle: { bull: 5.5, bear: 2 }, main: { bull: 74, bear: 6, agree: 7 } },
   });
   assert.deepEqual(t.tfs.map((x) => x.id), ['M1', 'M5', 'M15']);
-  assert.deepEqual(t.tfs[0].tiles[0], { bull: 72, bear: 8 });
+  assert.deepEqual(t.tfs[0].tiles[0], { bull: 72, bear: 8, agree: 0.9 });
+  assert.deepEqual(t.tfs[0].tiles[1], { bull: 58, bear: 15 });
   assert.equal(t.tfs[1].tiles[2], null);
   assert.equal(t.tfs[2].tiles[0], null, 'over 99');
   assert.equal(t.tfs[2].tiles[1], null, 'not whole');
+  assert.deepEqual(t.tfs[2].tiles[2], { bull: 74, bear: 6 }, 'an agree outside 0–1 is dropped');
   assert.equal(TREND_LEAN, 15);
-  assert.deepEqual([t.up, t.down], [4, 1], '72/8 58/15 41/22 74/6 bullish; 18/64 bearish; 35/40 neither');
-  assert.deepEqual(trendOf(null), { tfs: ['M1', 'M5', 'M15'].map((id) => ({ id, tiles: [null, null, null] })), up: 0, down: 0 });
+  assert.deepEqual([t.tfs[0].reading.dir, t.tfs[0].reading.state], [1, 'trend'], 'M1: all three bullish');
+  assert.deepEqual([t.tfs[1].reading.dir, t.tfs[1].reading.lean.main], [-1, null], 'M5: two depths are enough');
+  assert.equal(t.tfs[2].reading, null, 'M15: one depth known, no reading');
+  assert.deepEqual([t.up, t.down, t.known, t.aligned], [1, 1, 2, false]);
+  const up = { micro: { bull: 70, bear: 5 }, middle: { bull: 60, bear: 8 }, main: { bull: 55, bear: 9 } };
+  const all = trendOf({ M1: up, M5: up, M15: up });
+  assert.deepEqual([all.up, all.down, all.known, all.aligned], [3, 0, 3, true]);
+  assert.deepEqual(trendOf(null), { tfs: ['M1', 'M5', 'M15'].map((id) => ({ id, tiles: [null, null, null], reading: null })), up: 0, down: 0, known: 0, aligned: false });
 });
 
 /** A 2D context that records texts (width 0.6 × size per character). */
@@ -189,32 +296,42 @@ function recorder() {
 }
 
 test('row: drawn right above the E / I line, one line, inside the picture, no text over another, nothing else moved', () => {
-  const value = {
+  const lean = {
     M1: { micro: { bull: 72, bear: 8 }, middle: { bull: 58, bear: 15 }, main: { bull: 41, bear: 22 } },
     M5: { micro: { bull: 18, bear: 64 }, middle: { bull: 35, bear: 40 }, main: null },
     M15: { micro: { bull: 55, bear: 20 }, middle: { bull: 61, bear: 14 }, main: { bull: 74, bear: 6 } },
   };
-  for (const [width, height] of [[1280, 720], [960, 960], [1600, 576], [720, 1280]]) {
-    const base = { live: true, chart: chartOf([], null), smc: smcOf(null) };
-    const c = recorder();
-    const L = drawPip(c, { ...base, trend: trendOf(value) }, { width, height, radius: 100 });
-    assert.deepEqual(L, pipLayout(width, height, 100, 2), 'two lines');
-    const row = L.rows[1];
-    const mine = c.texts.filter((t) => t.y0 >= row.y - 1e-6 && t.y1 <= row.y + row.h + 1e-6);
-    assert.equal(mine.filter((t) => /^\d\d$|^––$/.test(t.str)).length, 18, '18 numbers');
-    for (const id of ['M1', 'M5', 'M15', '6▲', '1▼']) assert.ok(mine.some((t) => t.str === id), id);
-    for (const t of mine) assert.ok(t.x0 >= row.x - 1e-6 && t.x1 <= row.x + row.w + 1e-6, `${t.str} inside @ ${width}×${height}`);
-    for (let i = 0; i < mine.length; i++) {
-      for (let j = i + 1; j < mine.length; j++) {
-        const a = mine[i], b = mine[j];
-        const over = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.5 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.5;
-        assert.ok(!over, `"${a.str}" over "${b.str}"`);
+  // sideways, unknown, a reversal starting
+  const odd = {
+    M1: { micro: { bull: 14, bear: 11 }, middle: { bull: 9, bear: 12 }, main: { bull: 7, bear: 8 } },
+    M5: null,
+    M15: { micro: { bull: 55, bear: 8 }, middle: { bull: 42, bear: 14 }, main: { bull: 9, bear: 50 } },
+  };
+  for (const [value, numbers, badge] of [[lean, 3, ['2', '1']], [odd, 2, ['0', '0']]]) {
+    for (const [width, height] of [[1280, 720], [960, 960], [1600, 576], [720, 1280]]) {
+      const base = { live: true, chart: chartOf([], null), smc: smcOf(null) };
+      const c = recorder();
+      const L = drawPip(c, { ...base, trend: trendOf(value) }, { width, height, radius: 100 });
+      assert.deepEqual(L, pipLayout(width, height, 100, 2), 'two lines');
+      const row = L.rows[1];
+      const mine = c.texts.filter((t) => t.y0 >= row.y - 1e-6 && t.y1 <= row.y + row.h + 1e-6);
+      assert.equal(mine.filter((t) => /^\d\d$/.test(t.str)).length, numbers, 'one number per timeframe with a reading');
+      assert.equal(mine.filter((t) => t.str === '––').length, 3 - numbers, 'unknown: ––');
+      for (const id of ['M1', 'M5', 'M15', '▲', '▼', ...badge]) assert.ok(mine.some((t) => t.str === id), id);
+      if (value === odd) assert.ok(mine.some((t) => t.str === '≈'), 'sideways: ≈');
+      for (const t of mine) assert.ok(t.x0 >= row.x - 1e-6 && t.x1 <= row.x + row.w + 1e-6, `${t.str} inside @ ${width}×${height}`);
+      for (let i = 0; i < mine.length; i++) {
+        for (let j = i + 1; j < mine.length; j++) {
+          const a = mine[i], b = mine[j];
+          const over = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.5 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.5;
+          assert.ok(!over, `"${a.str}" over "${b.str}"`);
+        }
       }
+      for (const t of c.texts) assert.ok(!/undefined|NaN|null|Infinity/.test(t.str), t.str);
+      // the E / I line where it always is
+      const plain = recorder();
+      const L0 = drawPip(plain, base, { width, height, radius: 100 });
+      assert.deepEqual(L.smc, L0.smc, 'the E / I line has not moved');
     }
-    for (const t of c.texts) assert.ok(!/undefined|NaN|null|Infinity/.test(t.str), t.str);
-    // the E / I line where it always is
-    const plain = recorder();
-    const L0 = drawPip(plain, base, { width, height, radius: 100 });
-    assert.deepEqual(L.smc, L0.smc, 'the E / I line has not moved');
   }
 });

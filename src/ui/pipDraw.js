@@ -29,12 +29,17 @@
  *    range breakouts since the latest CHoCH of that row (E: since E CH turned, I: since I CH
  *    turned). It always stays one line: its text shrinks to fit. More lines (model.lines) go above it, never below.
  *  - Right above it, one line: the trend strength of M1, M5 and M15 (src/analyzers/trend.js), per
- *    timeframe three tiles (Micro, Middle, Main) with the bullish % over the bearish %, tinted by
- *    the side they lean to, and at the end how many of the nine lean bullish ▲ / bearish ▼.
+ *    timeframe one chip: its reading (Micro, Middle and Main weighted together, trendReading) as an
+ *    arrow and a number, the chip as deep as the trend is strong, and under it three short bars,
+ *    Micro · Middle · Main (longer: more weight), each in its own side's colour. An amber edge: Micro
+ *    and Middle both against Main (a reversal may be starting). At the end how many of the three
+ *    timeframes lean bullish ▲ / bearish ▼, filled when all three lean the same way.
  *  - Phones round the window's corners: everything stays inside a margin the rounding cannot
  *    reach (cornerPad). Every text is measured and shrunk to its own box.
  *  - Data that is not live (offline, stale, syncing): the whole picture is dimmed.
  */
+import { trendReading, TREND_LEAN } from '../analyzers/trend.js';
+
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
   text: '#eef1f7', muted: '#aab2c3', bg: '#05070b', line: '#263042', poc: '#f5b83d', vol: '#ffffff',
@@ -412,21 +417,41 @@ function candleChart(c, ch, r, line) {
 
 /** The trend-strength row's timeframes, in order (src/data/trendFeed.js). */
 export const TREND_ROW = Object.freeze(['M1', 'M5', 'M15']);
-/** A tile whose bullish − bearish is this many points or more leans that way (its tint, the count). */
-export const TREND_LEAN = 15;
+/** A depth or a reading whose bullish − bearish is this many points or more leans that way (src/analyzers/trend.js). */
+export { TREND_LEAN };
+/**
+ * The trend-strength row's own colours: bullish teal and bearish coral (told apart with every kind
+ * of colour vision, unlike green / red; ▲ / ▼ say it too), slate for no side, amber for a reversal
+ * starting. Numbers in the text ink, the labels quiet: a colour always means a side.
+ */
+export const TREND_COLORS = Object.freeze({
+  bull: '#12b5a0', bear: '#ff5c5c', na: '#8a93a6', warn: '#f5b83d', text: '#f2f5fa', label: '#7f8aa3',
+});
+const DEPTHS = ['micro', 'middle', 'main'];
 
 /**
  * The trend-strength row of the engine's value ({ M1, M5, M15 }, each { micro, middle, main } of
- * { bull, bear } or null; src/analyzers/trend.js): per timeframe its three tiles, Micro, Middle and
- * Main, each { bull, bear } (whole numbers 0–99) or null (unknown), and how many of the nine
- * lean bullish (up) and bearish (down).
+ * { bull, bear, agree } or null; src/analyzers/trend.js): per timeframe its three depths (tiles:
+ * { bull, bear } whole 0–99, with agree 0–1 when known, or null) and its reading (trendReading:
+ * { bull, bear, net, dir, state, lean, weight }, or null with fewer than two depths known); up /
+ * down: how many timeframes lean bullish / bearish, known: how many have a reading, aligned: all
+ * three have one and lean the same way.
  */
 export function trendOf(value) {
   const pct = (x) => (Number.isInteger(x) && x >= 0 && x <= 99 ? x : null);
-  const tile = (d) => (d && pct(d.bull) != null && pct(d.bear) != null ? { bull: d.bull, bear: d.bear } : null);
-  const tfs = TREND_ROW.map((id) => ({ id, tiles: ['micro', 'middle', 'main'].map((k) => tile(value?.[id]?.[k])) }));
-  const all = tfs.flatMap((t) => t.tiles).filter(Boolean);
-  return { tfs, up: all.filter((t) => t.bull - t.bear >= TREND_LEAN).length, down: all.filter((t) => t.bear - t.bull >= TREND_LEAN).length };
+  const tile = (d) => {
+    if (!(d && pct(d.bull) != null && pct(d.bear) != null)) return null;
+    const t = { bull: d.bull, bear: d.bear };
+    if (Number.isFinite(d.agree) && d.agree >= 0 && d.agree <= 1) t.agree = d.agree;
+    return t;
+  };
+  const tfs = TREND_ROW.map((id) => {
+    const tiles = DEPTHS.map((k) => tile(value?.[id]?.[k]));
+    return { id, tiles, reading: trendReading({ micro: tiles[0], middle: tiles[1], main: tiles[2] }) };
+  });
+  const read = tfs.map((t) => t.reading).filter(Boolean);
+  const up = read.filter((x) => x.dir > 0).length, down = read.filter((x) => x.dir < 0).length;
+  return { tfs, up, down, known: read.length, aligned: read.length === TREND_ROW.length && (up === read.length || down === read.length) };
 }
 
 /** A rounded rectangle's path. */
@@ -441,44 +466,100 @@ function roundRect(c, x, y, w, h, r) {
   c.closePath();
 }
 
+/** The side's colour: bullish, bearish, none. */
+const sideColor = (dir) => TREND_COLORS[dir > 0 ? 'bull' : dir < 0 ? 'bear' : 'na'];
+
+/** A solid ▲ (up) or ▼ of height s centred on (x, y). */
+function triangle(c, x, y, s, up, color) {
+  const w = 0.62 * s;
+  c.beginPath();
+  if (up) { c.moveTo(x, y - s / 2); c.lineTo(x + w, y + s / 2); c.lineTo(x - w, y + s / 2); }
+  else { c.moveTo(x, y + s / 2); c.lineTo(x + w, y - s / 2); c.lineTo(x - w, y - s / 2); }
+  c.closePath();
+  c.fillStyle = color;
+  c.fill();
+}
+
 /**
- * The trend-strength row in box r, one line: per timeframe its label and three tiles (Micro,
- * Middle, Main), each with its bullish % (green, over) and bearish % (red, under); the stronger
- * of the two white. A tile's tint is the side it leans to, the deeper the more it leans (grey:
- * neither); unknown: "––". At the end, how many of the nine lean bullish ▲ and bearish ▼.
- * Shrunk together to fit, as the E / I line.
+ * A reading centred on (cx, y): ▲ / ▼ in its side's colour and |net| in the text ink ("▲ 52");
+ * sideways: "≈" and the number, both slate ("≈ 08"); unknown: "––".
+ */
+function readingText(c, rd, cx, y, size) {
+  const T = TREND_COLORS;
+  if (!rd) { text(c, '––', cx, y, size, T.na, { align: 'center' }); return; }
+  const n = String(Math.abs(rd.net)).padStart(2, '0');
+  const aw = 0.75 * size, gap = 0.18 * size, x0 = cx - (aw + gap + measure(c, n, size)) / 2;
+  if (rd.dir) triangle(c, x0 + aw / 2, y, 0.62 * size, rd.dir > 0, sideColor(rd.dir));
+  else text(c, '≈', x0 + aw / 2, y, size, T.na, { align: 'center', maxW: aw });
+  text(c, n, x0 + aw + gap, y, size, rd.dir ? T.text : T.na);
+}
+
+/**
+ * Micro · Middle · Main as three short bars centred on (cx, y), longer the more weight the depth
+ * has, each in its own side's colour (slate: no side; an outline: unknown). u: the row's height × k.
+ */
+function depthBars(c, tf, cx, y, u, h) {
+  const T = TREND_COLORS, len = [0.2, 0.3, 0.42].map((f) => f * u), gap = 0.07 * u, th = 0.13 * h;
+  let x = cx - (len[0] + len[1] + len[2] + 2 * gap) / 2;
+  DEPTHS.forEach((d, i) => {
+    roundRect(c, x, y - th / 2, len[i], th, th / 2);
+    const lean = tf.reading?.lean?.[d] ?? null;
+    if (!tf.tiles[i]) {
+      c.strokeStyle = alpha(T.na, 0.7); c.lineWidth = Math.max(1, 0.02 * h); c.stroke();
+    } else {
+      c.fillStyle = lean ? sideColor(lean) : alpha(T.na, 0.6); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = Math.max(1, 0.02 * h); c.stroke(); // stays apart from a chip of its colour
+    }
+    x += len[i] + gap;
+  });
+}
+
+/**
+ * The trend-strength row in box r, one line (trendOf): per timeframe its label and one chip, the
+ * reading over three depth bars; the chip tinted by the reading's side, the deeper the stronger
+ * (slate: sideways), an amber edge when a reversal may be starting (Micro and Middle both against
+ * Main), a dashed edge and "––" when unknown. At the end how many timeframes lean bullish ▲ and
+ * bearish ▼, on a filled pill when all three lean the same way. Shrunk together to fit, as the
+ * E / I line.
  */
 function trendRow(c, t, r) {
-  const s0 = 0.42 * r.h, lab0 = 0.78 * s0;
-  const lw = measure(c, 'M15', lab0) + 0.25 * s0, cw = 1.55 * measure(c, '00', s0), sw = 0.35 * s0, bg = 0.6 * s0;
-  const badge = [{ text: `${t.up}▲`, color: COLORS.bull }, { text: ' ', color: COLORS.muted }, { text: `${t.down}▼`, color: COLORS.bear }];
-  const bw = badge.reduce((a, g) => a + measure(c, g.text, s0), 0);
-  const total = 3 * (lw + 3 * cw) + 2 * sw + bg + bw;
-  const k = Math.min(1, r.w / total), s = s0 * k;
+  const T = TREND_COLORS, h = r.h;
+  const lab0 = 0.32 * h, num0 = 0.42 * h, bad0 = 0.4 * h;
+  const lw = measure(c, 'M15', lab0) + 0.14 * h, chip = 1.8 * h, gap = 0.24 * h;
+  const badge = [[String(t.up), t.up || t.aligned ? T.text : T.label], ['▲', T.bull], ['  ', T.text], [String(t.down), t.down || t.aligned ? T.text : T.label], ['▼', T.bear]];
+  const bw = badge.reduce((a, [s]) => a + measure(c, s, bad0), 0), pad = 0.25 * bad0;
+  const total = 3 * (lw + chip) + 3 * gap + 2 * pad + bw;
+  const k = Math.min(1, r.w / total);
+  const mid = r.y + h / 2, cy = r.y + 0.06 * h, ch = 0.88 * h, rad = 0.2 * h;
   let x = r.x + (r.w - total * k) / 2;
-  const yUp = r.y + 0.29 * r.h, yDown = r.y + 0.73 * r.h, mid = r.y + r.h / 2;
-  t.tfs.forEach((tf, j) => {
-    if (j) x += sw * k;
-    text(c, tf.id, x, mid, lab0 * k, COLORS.info, { maxW: lw * k });
+  for (const tf of t.tfs) {
+    text(c, tf.id, x, mid, lab0 * k, T.label, { maxW: lw * k });
     x += lw * k;
-    for (const d of tf.tiles) {
-      const tw = 0.92 * cw * k, tx = x + 0.04 * cw * k, cx = tx + tw / 2;
-      const lean = d ? (d.bull - d.bear) / 99 : 0;
-      c.fillStyle = !d || Math.abs(lean) < TREND_LEAN / 99 ? alpha(COLORS.na, 0.18) : alpha(COLORS[lean > 0 ? 'bull' : 'bear'], 0.12 + 0.5 * Math.abs(lean));
-      roundRect(c, tx, r.y + 0.04 * r.h, tw, 0.92 * r.h, 0.12 * r.h);
+    const w = chip * k, rd = tf.reading;
+    roundRect(c, x, cy, w, ch, rad);
+    if (rd) {
+      c.fillStyle = alpha(sideColor(rd.dir), rd.dir ? 0.16 + 0.5 * Math.min(1, Math.abs(rd.net) / 80) : 0.14);
       c.fill();
-      if (d) {
-        text(c, String(d.bull).padStart(2, '0'), cx, yUp, s, d.bull >= d.bear ? '#ffffff' : COLORS.bull, { align: 'center', maxW: tw });
-        text(c, String(d.bear).padStart(2, '0'), cx, yDown, s, d.bear > d.bull ? '#ffffff' : COLORS.bear, { align: 'center', maxW: tw });
-      } else {
-        text(c, '––', cx, yUp, s, COLORS.na, { align: 'center', maxW: tw });
-        text(c, '––', cx, yDown, s, COLORS.na, { align: 'center', maxW: tw });
-      }
-      x += cw * k;
+    } else {
+      c.setLineDash?.([0.06 * h, 0.05 * h]);
+      c.strokeStyle = alpha(T.na, 0.6); c.lineWidth = Math.max(1, 0.025 * h); c.stroke();
+      c.setLineDash?.([]);
     }
-  });
-  x += bg * k;
-  for (const g of badge) x += text(c, g.text, x, mid, s, g.color);
+    if (rd?.state === 'reversal') {
+      roundRect(c, x, cy, w, ch, rad);
+      c.strokeStyle = T.warn; c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke();
+    }
+    readingText(c, rd, x + w / 2, r.y + 0.35 * h, num0 * k);
+    depthBars(c, tf, x + w / 2, r.y + 0.75 * h, h * k, h);
+    x += w + gap * k;
+  }
+  if (t.aligned) {
+    roundRect(c, x, cy, (bw + 2 * pad) * k, ch, rad);
+    c.fillStyle = alpha(T[t.up ? 'bull' : 'bear'], 0.32);
+    c.fill();
+  }
+  x += pad * k;
+  for (const [str, col] of badge) x += text(c, str, x, mid, bad0 * k, col);
 }
 
 /**
