@@ -73,7 +73,7 @@ test('a new candle starts without the exchange: context prefetched, completed fr
   assert.deepEqual(context.external, fractalStructure(finished, { strength: EXTERNAL_PIVOT }));
   assert.ok(context.external.high, 'large swings found');
   // shown: the directions of the latest BOS / CHoCH, the times of their candles, the swings they broke
-  const shown = (x) => ({ bos: x.bos, choch: x.choch, bosT: x.bosT, chochT: x.chochT, bosBreak: x.bosBreak, chochBreak: x.chochBreak });
+  const shown = (x) => ({ bos: x.bos, choch: x.choch, bosT: x.bosT, chochT: x.chochT, run: x.run, bosBreak: x.bosBreak, chochBreak: x.chochBreak });
   assert.deepEqual(s.smc.internal, shown(context.internal));
   assert.deepEqual(s.smc.external, shown(context.external));
   // the chart's finished candles: the newest is the old candle, rebuilt from the kept seconds

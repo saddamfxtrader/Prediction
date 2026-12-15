@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fractalStructure, addFractalCandle, structureBreak, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../src/analyzers/structure.js';
+import { fractalStructure, addFractalCandle, structureBreak, structureOf, shownStructure, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../src/analyzers/structure.js';
 import { buildContext } from '../src/session/context.js';
 import { rangeStructure } from '../src/analyzers/range.js';
 import { CandleSession } from '../src/session/candleSession.js';
@@ -30,7 +30,7 @@ const candles = (step = H) => SHAPE.map(([h, l, c], i) => candle(i, h, l, c, ste
 const CANDLES = candles();
 const state = (x) => ({ high: x.high, low: x.low, trend: x.trend, bos: x.bos, choch: x.choch });
 /** What the floating window gets of a structure (src/session/candleSession.js). */
-const shown = (x) => ({ bos: x.bos, choch: x.choch, bosT: x.bosT, chochT: x.chochT, bosBreak: x.bosBreak, chochBreak: x.chochBreak });
+const shown = (x) => ({ bos: x.bos, choch: x.choch, bosT: x.bosT, chochT: x.chochT, run: x.run, bosBreak: x.bosBreak, chochBreak: x.chochBreak });
 
 /**
  * A chart of `n` candles of length `step`: large waves (a top every 40 candles, ±600) with
@@ -65,6 +65,78 @@ test('SMC labels: the first break and one with the trend = BOS, one against it =
   assert.equal(structureBreak(sw, -1, 13).bosBreak, null, 'no swing given: none');
 });
 
+test('whipsaw: `run` counts the CHoCHs in a row with no BOS between them; a BOS ends the run', () => {
+  const st = { trend: 0, bos: 0, choch: 0, chochT: null, bosT: null, chochs: [] };
+  const run = (dir, t) => { const x = structureBreak(st, dir, t); return [x.run, x.last]; };
+  assert.deepEqual(run(1, 1), [0, 'bos']);      // the first break: a BOS up
+  assert.deepEqual(run(-1, 2), [1, 'choch']);   // against it: the first CHoCH, a turn
+  assert.deepEqual(run(1, 3), [2, 'choch']);    // against it again with no BOS between: the turn failed and came back
+  assert.deepEqual(run(-1, 4), [3, 'choch']);
+  assert.deepEqual(run(-1, 5), [0, 'bos']);     // a BOS (with the trend) confirms: the run is over
+  assert.deepEqual(run(-1, 6), [0, 'bos']);
+  assert.deepEqual(run(1, 7), [1, 'choch']);    // and counting begins again
+  // a state kept from before (no run, no last) starts at its first CHoCH
+  assert.deepEqual([structureBreak({ trend: 1, bos: 1, choch: 0, chochT: null }, -1, 9)].map((x) => [x.run, x.last]), [[1, 'choch']]);
+  assert.deepEqual([structureBreak({ trend: 1, bos: 1, choch: 0, chochT: null, run: 5 }, 1, 9)].map((x) => [x.run, x.last]), [[0, 'bos']]);
+});
+
+test('whipsaw, on candles: BOS up, CHoCH down, CHoCH up with no BOS = run 2; the next BOS up confirms it (run 0)', () => {
+  const more = [
+    [92, 82, 84], [96, 84, 90], [101, 89, 99], [97, 88, 92], [94, 86, 88], // 12 .. 16: a bounce to the swing high 101
+    [104, 90, 103],                                                          // 17: closes above it: CHoCH up
+    [108, 98, 107], [112, 102, 110], [109, 101, 104], [107, 99, 101],     // 18 .. 21: the swing high 112
+    [111, 100, 110], [116, 108, 115],                                       // 22, 23: closes above 112: BOS up
+  ];
+  const all = [...CANDLES, ...more.map(([h, l, c], k) => candle(12 + k, h, l, c))];
+  const read = (n) => { const x = fractalStructure(all.slice(0, n)); return [x.trend, x.bos, x.choch, x.run, x.last, x.bosT / H, x.chochT / H]; };
+  assert.deepEqual(read(11), [1, 1, 0, 0, 'bos', 8, 0], 'BOS up');
+  assert.deepEqual(read(12), [-1, 1, -1, 1, 'choch', 8, 11], 'CHoCH down: a turn, run 1');
+  assert.deepEqual(read(17), [-1, 1, -1, 1, 'choch', 8, 11], 'nothing new');
+  assert.deepEqual(read(18), [1, 1, 1, 2, 'choch', 8, 17], 'CHoCH up: the turn failed and came back; the old BOS up is before it');
+  assert.deepEqual(read(23), [1, 1, 1, 2, 'choch', 8, 17], 'still waiting for a BOS');
+  assert.deepEqual(read(24), [1, 1, 1, 0, 'bos', 23, 17], 'BOS up after the CHoCH up: confirmed');
+  // going on candle by candle gives the same run
+  const y = fractalStructure([], { strength: INTERNAL_PIVOT });
+  for (const b of all) addFractalCandle(y, b, INTERNAL_PIVOT);
+  const z = fractalStructure(all);
+  assert.deepEqual([y.run, y.last, y.bos, y.choch], [z.run, z.last, z.bos, z.choch]);
+});
+
+test('shownStructure: what the floating window reads of a structure, nothing else', () => {
+  const x = fractalStructure(CANDLES);
+  assert.deepEqual(shownStructure(x), { bos: 1, choch: -1, bosT: 8 * H, chochT: 11 * H, run: 1, bosBreak: x.bosBreak, chochBreak: x.chochBreak });
+  assert.deepEqual(Object.keys(shownStructure(x)).sort(), ['bos', 'bosBreak', 'bosT', 'choch', 'chochBreak', 'chochT', 'run']);
+  assert.equal(shownStructure(null), null);
+  assert.equal(shownStructure(undefined), null);
+  // what is not there is null (times, breaks) or 0 (run)
+  assert.deepEqual(shownStructure({ bos: 0, choch: 0 }), { bos: 0, choch: 0, bosT: null, chochT: null, run: 0, bosBreak: null, chochBreak: null });
+  assert.equal(shownStructure({ bos: 1, choch: 1, run: NaN }).run, 0);
+  assert.equal(shownStructure({ bos: 1, choch: 1, run: 1.5 }).run, 0);
+  assert.equal(shownStructure({ bos: 1, choch: 1, run: 3 }).run, 3);
+  // the same as the engine hands its window
+  assert.deepEqual(shown(x), shownStructure(x));
+});
+
+test('structureOf: the internal and the external structure of any timeframe\'s finished candles (M1, M5, M15 are read alike)', () => {
+  assert.deepEqual(structureOf([]), { internal: null, external: null });
+  assert.deepEqual(structureOf(null), { internal: null, external: null });
+  assert.deepEqual(structureOf(undefined), { internal: null, external: null });
+  const chart = waves(300, 60_000, 0, 10);
+  const input = JSON.stringify(chart);
+  const both = structureOf(chart);
+  assert.deepEqual(both.internal, shownStructure(fractalStructure(chart, { strength: INTERNAL_PIVOT })));
+  assert.deepEqual(both.external, shownStructure(fractalStructure(chart, { strength: EXTERNAL_PIVOT })));
+  assert.equal(JSON.stringify(chart), input, 'the candles are not changed');
+  assert.ok(both.internal.bos !== 0 && both.external.bos !== 0, 'a rising wave market has breaks on both levels');
+  // the candle's length does not matter, only the candles: M1, M5 and M15 shaped alike read alike
+  const times = (step) => structureOf(waves(300, step, 0, 10));
+  assert.deepEqual(times(300_000).internal.bos, times(900_000).internal.bos);
+  assert.deepEqual(
+    [times(60_000).external.bos, times(60_000).external.choch],
+    [times(900_000).external.bos, times(900_000).external.choch],
+  );
+});
+
 test('fractal structure: swings of finished candles, broken by a close beyond them', () => {
   assert.equal(INTERNAL_PIVOT, 2);
   assert.equal(EXTERNAL_PIVOT, 10);
@@ -93,7 +165,7 @@ test('fractal structure: swings of finished candles, broken by a close beyond th
   assert.equal(fractalStructure(CANDLES.slice(0, 4)).high, null);
   // nothing to read: no swings, no breaks
   assert.deepEqual(fractalStructure([]), { high: null, low: null, trend: 0, bos: 0, choch: 0, chochT: null, bosT: null, chochs: [],
-    chochBreak: null, bosBreak: null, recent: [] });
+    chochBreak: null, bosBreak: null, recent: [], run: 0, last: null });
   assert.deepEqual(fractalStructure(null).bos, 0);
   // a broken swing breaks once: later closes beyond it are not new breaks
   const again = fractalStructure([...CANDLES.slice(0, 9), candle(9, 118, 110, 116), candle(10, 119, 112, 117)]);

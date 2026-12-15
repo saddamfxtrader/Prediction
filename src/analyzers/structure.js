@@ -27,8 +27,15 @@
  * CHoCH is old, drawn grey), and the swing each of the two broke (`chochBreak`, `bosBreak`:
  * { dir, t, price, from }, the chart's two thin lines). The time of the candle that made the
  * latest CHoCH is kept too (`chochT`, and those of all of them, `chochs`): the M5 ranges (src/analyzers/range.js) all start again at every external
- * CHoCH, that is every time E CH turns from bullish to bearish or back, and so does the E row's
- * count of their breakouts; the I row's count starts again at every internal CHoCH.
+ * CHoCH, that is every time E CH turns from bullish to bearish or back.
+ *
+ * `run` counts the CHoCHs in a row with no BOS between them (0 after a BOS). One CHoCH after a
+ * confirmed trend is a turn (run 1); a CHoCH that follows a CHoCH (run 2 or more) is a failed
+ * turn that came back, a whipsaw: the market has not confirmed anything since the last BOS.
+ *
+ * The same rules read every timeframe: the floating window's E / I line shows M1, M5 and M15, each
+ * from its own finished candles with the same swing sizes, exactly as that timeframe's chart
+ * shows them (`structureOf`, shown by src/ui/pipDraw.js `smcOf`).
  */
 
 /** Candles on each side of an internal swing (a 5-candle fractal). */
@@ -40,16 +47,21 @@ export const EXTERNAL_PIVOT = 10;
  * Labels one structure break (dir +1 up, −1 down) by the candle at time t of the swing
  * ({ price, t }) as SMC does and updates `state` in place: a CHoCH keeps t (`chochT`, and adds
  * it to `chochs`), a BOS keeps t (`bosT`); each keeps what it broke (`chochBreak` / `bosBreak`:
- * { dir, t, price, from: the swing's candle }, null without the swing).
+ * { dir, t, price, from: the swing's candle }, null without the swing). `run`: the CHoCHs in a
+ * row with no BOS between them.
  */
 export function structureBreak(state, dir, t = null, swing = null) {
   const broke = swing && Number.isFinite(swing.price) && Number.isFinite(swing.t) ? { dir, t, price: swing.price, from: swing.t } : null;
   if (state.trend === -dir) {
+    state.run = (state.last === 'choch' ? state.run ?? 0 : 0) + 1;
+    state.last = 'choch';
     state.choch = dir;
     state.chochT = t;
     state.chochBreak = broke;
     if (t != null) (state.chochs ??= []).push(t);
   } else {
+    state.run = 0;
+    state.last = 'bos';
     state.bos = dir;
     state.bosT = t;
     state.bosBreak = broke;
@@ -95,13 +107,36 @@ export function addFractalCandle(st, bar, strength) {
  * Fractal structure of finished candles ({ t, h, l, c }, oldest first): the swing high and low
  * now ({ price, t, broken }), the SMC labels of the breaks so far ({ trend, bos, choch }:
  * +1 / −1, 0 = none yet; chochT / bosT = the time of the candle of the latest CHoCH / BOS, null
- * none yet; chochs = the times of all CHoCHs, oldest first; chochBreak / bosBreak = the swing the
- * latest CHoCH / BOS broke, { dir, t, price, from }, null none yet) and the last candles
+ * none yet; chochs = the times of all CHoCHs, oldest first; run = the CHoCHs in a row with no BOS
+ * between them, last = 'bos' | 'choch' | null the kind of the latest break; chochBreak / bosBreak =
+ * the swing the latest CHoCH / BOS broke, { dir, t, price, from }, null none yet) and the last candles
  * (`recent`). A swing at candle j is known once `strength` candles closed after it; a later close
  * beyond it breaks it (once).
  */
 export function fractalStructure(candles, { strength = INTERNAL_PIVOT } = {}) {
-  const st = { high: null, low: null, trend: 0, bos: 0, choch: 0, chochT: null, bosT: null, chochs: [], chochBreak: null, bosBreak: null, recent: [] };
+  const st = { high: null, low: null, trend: 0, bos: 0, choch: 0, chochT: null, bosT: null, chochs: [], run: 0, last: null,
+    chochBreak: null, bosBreak: null, recent: [] };
   for (const b of candles ?? []) addFractalCandle(st, b, strength);
   return st;
+}
+
+/**
+ * What the floating window shows of a structure state, or null: the directions of the latest BOS
+ * and CHoCH, the times of their candles (a BOS before the CHoCH is old), the swings they broke and
+ * `run` (the CHoCHs in a row with no BOS: 2 or more = a whipsaw).
+ */
+export const shownStructure = (x) => (x ? { bos: x.bos, choch: x.choch, bosT: x.bosT ?? null, chochT: x.chochT ?? null,
+  run: Number.isInteger(x.run) ? x.run : 0, bosBreak: x.bosBreak ?? null, chochBreak: x.chochBreak ?? null } : null);
+
+/**
+ * Both structures of one timeframe's FINISHED candles ({ t, h, l, c }, oldest first), as the floating
+ * window shows them: { internal, external }, each a shownStructure; both null without candles.
+ * The very same reading the M5 engine does (src/session/context.js), so every timeframe follows the same rules.
+ */
+export function structureOf(candles) {
+  if (!Array.isArray(candles) || !candles.length) return { internal: null, external: null };
+  return {
+    internal: shownStructure(fractalStructure(candles, { strength: INTERNAL_PIVOT })),
+    external: shownStructure(fractalStructure(candles, { strength: EXTERNAL_PIVOT })),
+  };
 }
