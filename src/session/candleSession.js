@@ -1,11 +1,5 @@
 import { timeframe } from '../config.js';
-
-/**
- * What the floating window shows of a structure state, or null: the directions of the latest BOS
- * and CHoCH, the times of their candles (a BOS before the CHoCH is old) and the swings they broke.
- */
-const shownStructure = (x) => (x ? { bos: x.bos, choch: x.choch, bosT: x.bosT ?? null, chochT: x.chochT ?? null,
-  bosBreak: x.bosBreak ?? null, chochBreak: x.chochBreak ?? null } : null);
+import { shownStructure } from '../analyzers/structure.js';
 
 /**
  * One candle of one timeframe = one session. Nothing is carried over to the next one.
@@ -13,9 +7,9 @@ const shownStructure = (x) => (x ? { bos: x.bos, choch: x.choch, bosT: x.bosT ??
  * chart, and what the finished candles before it show, all from the context and fixed inside
  * the candle:
  *   smc        the E / I structure ({ bos, choch } each the direction of the latest one,
- *              +1 / −1, 0 = none yet; bosT / chochT the times of their candles; bosBreak /
- *              chochBreak the swings they broke, src/analyzers/structure.js; null without
- *              finished candles)
+ *              +1 / −1, 0 = none yet; bosT / chochT the times of their candles; run the CHoCHs in a
+ *              row with no BOS; bosBreak / chochBreak the swings they broke,
+ *              src/analyzers/structure.js shownStructure; null without finished candles)
  *   ranges     the consolidation ranges of the trend now (src/analyzers/range.js)
  *   breakouts  their breakouts: { external, internal }, each { up, down } since the latest E / I
  *              CHoCH, or null (no such CHoCH yet)

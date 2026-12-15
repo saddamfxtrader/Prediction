@@ -5,7 +5,7 @@ import { drawPip, CORNER_CSS } from './pipDraw.js';
  * iOS Safari can float a <video> above other apps. We paint the window on a canvas, stream
  * the canvas into a hidden video and put that video in Picture-in-Picture.
  * The floating window is a live picture (it cannot be tapped into); closing it returns.
- * What it shows: the M5 chart and the M5 E / I structure (src/ui/pipDraw.js),
+ * What it shows: the M5 chart and the E / I structure of M1, M5 and M15 (src/ui/pipDraw.js),
  * painted edge to edge and clear of the rounded corners.
  */
 const FPS_MS = 500;
