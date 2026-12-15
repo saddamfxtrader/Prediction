@@ -24,7 +24,7 @@
  *    BOS from before the latest CHoCH is old: grey, as in the E row. Shown while its breaking
  *    candle is on the chart; the swing may be off the left edge (the line starts there). No I.
  *  - At the very bottom one line: the E / I structure of M1, M5 and M15 (each from its own
- *    finished candles, src/analyzers/structure.js), "E 1▲ 5▽ 15▲ · I 1▼ 5▼ 15▲": per timeframe one mark,
+ *    finished candles, src/analyzers/structure.js), "I 1▼ 5▼ 15▲ · E 1▲ 5▽ 15▲" (I, the small swings, on the left, E, the large ones, on the right): per timeframe one mark,
  *    the way of its latest break and whether that break is a BOS or a CHoCH. A filled ▲ / ▼ (green
  *    bullish, red bearish): the latest break is a BOS, the direction is confirmed. A hollow △ / ▽:
  *    the latest break is a CHoCH, the turn is not yet confirmed by a BOS in its new direction. A
@@ -189,8 +189,9 @@ function row(c, parts, r) {
  * The E / I line's rows from the structure of each timeframe: byTf = { M1, M5, M15 }, each
  * { internal, external } (src/analyzers/structure.js shownStructure: the latest CHoCH and BOS of
  * each, +1 / −1, 0 none yet, bosT / chochT the times of their candles, run the CHoCHs in a row
- * with no BOS), or null when that timeframe's data is not known. Returns the rows E (external)
- * and I (internal), each { key, cells: [M1, M5, M15], pill }:
+ * with no BOS), or null when that timeframe's data is not known. Returns the rows in the
+ * order the line shows them, left to right: I (internal), then E (external), each
+ * { key, cells: [M1, M5, M15], pill }:
  *   cell  { tf, dir (+1 / −1, 0 none), state, whipsaw }. state: 'bos' the latest break is a BOS, so
  *         the direction is confirmed (also a trend whose first break was a BOS and has had no CHoCH);
  *         'choch' the latest break is a CHoCH and no BOS has followed it its way yet (a BOS from
@@ -219,7 +220,7 @@ export function smcOf(byTf = null) {
     if (leans(cells.slice(1))) return { from: 1, to: 2, dir: cells[1].dir, sure: sure(cells.slice(1)) };
     return null;
   };
-  return [['E', 'external'], ['I', 'internal']].map(([key, level]) => {
+  return [['I', 'internal'], ['E', 'external']].map(([key, level]) => {
     const cells = SMC_ROW.map((tf) => cellOf(tf, level));
     return { key, cells, pill: pillOf(cells) };
   });
@@ -243,7 +244,7 @@ export function structureLines(x) {
 /** The E / I line's colour of a side: bullish green, bearish red, none grey. */
 const smcColor = (dir) => COLORS[dir > 0 ? 'bull' : dir < 0 ? 'bear' : 'na'];
 
-/** "E 1▲ 5▽~ 15▲ · I 1▼ 5▼ 15▲" as parts: a row's tag, its three cells, and the pill behind some of them. */
+/** "I 1▼ 5▼ 15▲ · E 1▲ 5▽~ 15▲" as parts: a row's tag, its three cells, and the pill behind some of them. */
 function smcParts(rows) {
   const parts = [];
   rows.forEach((r, i) => {
