@@ -13,8 +13,9 @@ const BAD = /undefined|NaN|Infinity|null|\[object/;
 
 /**
  * A 2D context that records calls. Text width = 0.6 × font size per character. Paths are kept too:
- * `shapes` holds every fill / stroke of a path ({ kind, color, alpha, lineWidth, pts }, the points
- * of its moveTo / lineTo / arcTo, a rect's two corners) and `bars` every fillRect with its colour.
+ * `shapes` holds every fill / stroke of a path ({ kind, color, alpha, lineWidth, pts, arcs }, the points
+ * of its moveTo / lineTo / arcTo, a rect's two corners, and its arcs { x, y, r, a0, a1 }) and `bars`
+ * every fillRect with its colour.
  */
 function recorder() {
   const calls = [];
@@ -22,6 +23,7 @@ function recorder() {
   const shapes = [];
   const bars = [];
   let path = [];
+  let arcs = [];
   const ctx = {
     font: '10px sans-serif', fillStyle: '', strokeStyle: '', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter',
     textAlign: 'left', textBaseline: 'alphabetic', globalAlpha: 1, calls, texts, shapes, bars,
@@ -38,12 +40,13 @@ function recorder() {
     ctx[name] = (...args) => { calls.push([name, ...args]); };
   }
   ctx.fillRect = (x, y, w, h) => { bars.push({ x, y, w, h, color: ctx.fillStyle, alpha: ctx.globalAlpha }); calls.push(['fillRect', x, y, w, h]); };
-  ctx.beginPath = () => { path = []; calls.push(['beginPath']); };
+  ctx.beginPath = () => { path = []; arcs = []; calls.push(['beginPath']); };
+  ctx.arc = (x, y, r, a0, a1) => { arcs.push({ x, y, r, a0, a1 }); calls.push(['arc', x, y, r, a0, a1]); };
   ctx.moveTo = (x, y) => { path.push([x, y]); calls.push(['moveTo', x, y]); };
   ctx.lineTo = (x, y) => { path.push([x, y]); calls.push(['lineTo', x, y]); };
   ctx.arcTo = (x1, y1, x2, y2, r) => { path.push([x1, y1], [x2, y2]); calls.push(['arcTo', x1, y1, x2, y2, r]); };
-  ctx.fill = () => { shapes.push({ kind: 'fill', color: ctx.fillStyle, alpha: ctx.globalAlpha, pts: path.slice() }); calls.push(['fill']); };
-  ctx.stroke = () => { shapes.push({ kind: 'stroke', color: ctx.strokeStyle, alpha: ctx.globalAlpha, lineWidth: ctx.lineWidth, pts: path.slice() }); calls.push(['stroke']); };
+  ctx.fill = () => { shapes.push({ kind: 'fill', color: ctx.fillStyle, alpha: ctx.globalAlpha, pts: path.slice(), arcs: arcs.slice() }); calls.push(['fill']); };
+  ctx.stroke = () => { shapes.push({ kind: 'stroke', color: ctx.strokeStyle, alpha: ctx.globalAlpha, lineWidth: ctx.lineWidth, pts: path.slice(), arcs: arcs.slice() }); calls.push(['stroke']); };
   // a rectangle added to the path, with the colour it will be filled in (the charts' candles)
   ctx.rect = (...args) => { path.push([args[0], args[1]], [args[0] + args[2], args[1] + args[3]]); calls.push(['rect', ...args, ctx.fillStyle, ctx.globalAlpha]); };
   return ctx;
@@ -68,7 +71,8 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { drawPip, pipLayout, cornerPad, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, cornerPad, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS } = await import('../src/ui/pipDraw.js');
+const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
 const { VideoPip, pictureSize, windowCssWidth } = await import('../src/ui/videoPip.js');
 
 const SHAPES = [16 / 9, 2, 2.39, 1.5, 1.3, 1, 0.75, 0.5625, 1 / 2.39];
@@ -99,7 +103,7 @@ const SMC = {
 /** 3 min 42 s left until the running candle closes. */
 const LEFT = 222;
 const model = (extra = {}) => ({ live: true, chart: chartOf(candles(60), running, 'M5', [], LEFT), smc: smcOf(SMC), ...extra });
-/** The prices written on the chart: "99,990" → 99990. */
+/** The prices written on the chart ("99,990"): none, since the lowest price gave its place to the volatility. */
 const pricesOf = (c) => c.texts.filter((t) => /^\d{1,3}(,\d{3})+$/.test(t.str)).map((t) => Number(t.str.replace(/,/g, '')));
 
 test('layout: the chart and one line under it fill the picture inside the corner margin, at every shape', () => {
@@ -200,14 +204,13 @@ test('drawing: only the M5 chart and the E / I line, clear of the corners, at ev
       assert.ok(!strs.some((x) => /M15|%/.test(x)), `${name}: nothing of M15 is drawn`);
       if (name === 'empty') assert.ok(strs.includes('no data yet'));
       if (name === 'data') {
-        // the chart: its label, the time left until the running candle closes, the lowest price shown
+        // the chart: its label and the time left until the running candle closes; no price is written
         assert.deepEqual(strs.slice(0, 2), ['M5', '3:42']);
-        assert.deepEqual(pricesOf(c), [Number(strs[2].replace(',', ''))], 'one price: the lowest');
-        assert.ok(pricesOf(c)[0] <= 99_990, strs[2]);
+        assert.deepEqual(pricesOf(c), [], 'no price any more');
         // the line: I and its three timeframes (the whipsaw's ~ after its M15), then E and its three
-        assert.deepEqual(strs.slice(3), ['I', '1', '5', '15', '~', '·', 'E', '1', '5', '15']);
+        assert.deepEqual(strs.slice(2), ['I', '1', '5', '15', '~', '·', 'E', '1', '5', '15']);
       }
-      if (name === 'no structure') assert.deepEqual(strs.slice(3), ['I', '1', '5', '15', '·', 'E', '1', '5', '15']);
+      if (name === 'no structure') assert.deepEqual(strs.slice(2), ['I', '1', '5', '15', '·', 'E', '1', '5', '15']);
     }
   }
 });
@@ -350,7 +353,7 @@ test('E / I line: the widest line (six hollow marks, six ~, two pills) is still 
       const c = checkDrawing(model({ smc }), aspect, 80, label);
       const S = pipLayout(width, height, 80).smc;
       const mid = S.y + S.h / 2;
-      const row = c.texts.slice(3);
+      const row = c.texts.slice(2);
       assert.ok(row.length >= 9, label);
       // every text of the line is on the line's level: the tags a little above it, the rest on it
       for (const t of row) {
@@ -479,9 +482,7 @@ test('chart, top right: the time left until the M5 candle closes, in place of th
   assert.equal(left.size, label.size, 'as big as the label');
   assert.equal(left.color, COLORS.text);
   assert.ok(left.x0 > label.x1, 'clear of the label');
-  const prices = c.texts.filter((t) => /^\d{1,3}(,\d{3})+$/.test(t.str));
-  assert.equal(prices.length, 1, 'no highest price any more');
-  assert.ok(prices[0].y0 > left.y1 + 0.5 * L.chart.h, 'only the lowest, at the bottom');
+  assert.deepEqual(pricesOf(c), [], 'no highest price, no lowest price: none is written');
   // it counts down with the clock: each second a new picture
   const later = recorder();
   drawPip(later, model({ chart: chartOf(candles(60), running, 'M5', [], 9) }), { width: 1280, height: 720 });
@@ -489,7 +490,8 @@ test('chart, top right: the time left until the M5 candle closes, in place of th
   // no time: nothing at the top right
   const none = recorder();
   drawPip(none, model({ chart: chartOf(candles(60), running) }), { width: 1280, height: 720 });
-  assert.deepEqual(none.texts.map((t) => t.str).slice(0, 2), ['M5', c.texts[2].str]);
+  assert.equal(none.texts[0].str, 'M5');
+  assert.ok(!none.texts.some((t) => /^\d+:\d\d$/.test(t.str)), 'no time, no text at the top right');
   for (const aspect of SHAPES) checkDrawing(model({ chart: chartOf(candles(60), running, 'M5', [], 300) }), aspect, 80, `time @ ${aspect.toFixed(2)}`);
 });
 
@@ -829,15 +831,18 @@ test('every range since the latest E CHoCH at once, each as it was found; bad on
 
 test('ranges off the chart: begun earlier = from the left edge and whole on the scale; running = drawn however long ago; broken earlier = not drawn', () => {
   // the chart shows candles 22 .. 59 and the running one at 1280 × 720
-  // the scale: its lowest price is written at the bottom right, its highest is the top of the area
+  // the scale: the range's highest price is the top of the area, its lowest the bottom of it
   const topIs = (lines, A) => Math.abs(Math.min(...lines.map((e) => e.y + e.h / 2)) - A.y) < 1e-6;
+  const bottomIs = (lines, A) => Math.abs(Math.max(...lines.map((e) => e.y + e.h / 2)) - (A.y + A.h)) < 1e-6;
+  /** The lowest point of the candles drawn (their wicks' bottoms). */
+  const candlesBottom = (c) => Math.max(...c.calls.filter(([n]) => n === 'rect').map(([, , y, , h]) => y + h));
   const old = { ...rangeOf(15, 12), hi: 100_400, lo: 99_500, poc: 99_900 };
   const c = painter();
   const L = drawPip(c, withRanges([old]), { width: 1280, height: 720 });
   const right = L.chart.x + L.chart.w;
   const edges = c.paints.filter((p) => p.op === 'fillRect' && p.color === COLORS.info);
   assert.equal(edges.length, 2);
-  assert.ok(topIs(edges, areaOf(L)) && pricesOf(c)[0] === 99_500, 'the scale holds the whole range');
+  assert.ok(topIs(edges, areaOf(L)) && bottomIs(edges, areaOf(L)), 'the scale holds the whole range');
   for (const e of edges) assert.ok(Math.abs(e.x - L.chart.x) < 1e-6 && Math.abs(e.x + e.w - right) < 1e-6, 'from the left edge to the right one');
   assert.equal(barsOf(c).length, 24, 'some of its own candles are shown: its profile, from the left edge');
   // still running, its own candles all off the chart: its lines across the whole chart, no profile
@@ -847,13 +852,14 @@ test('ranges off the chart: begun earlier = from the left edge and whole on the 
   assert.equal(lines.length, 3, 'its high, its low and its POC');
   for (const e of lines) assert.ok(Math.abs(e.x - LO.chart.x) < 1e-6 && Math.abs(e.x + e.w - right) < 1e-6, 'across the whole chart');
   assert.equal(barsOf(long).length, 0, 'no profile');
-  assert.ok(topIs(lines, areaOf(LO)) && pricesOf(long)[0] === 99_500);
+  assert.ok(topIs(lines, areaOf(LO)) && bottomIs(lines, areaOf(LO)), 'the scale holds the whole range');
   assert.ok(!long.calls.some(([n]) => n === 'moveTo'), 'no mark');
   // broken before the first candle shown: nothing of it, the scale is the candles' own
   const gone = painter();
-  drawPip(gone, withRanges([{ ...rangeOf(5, 4), hi: 100_400, lo: 99_500, out: { t: CHART[12].t, dir: 1 } }]), { width: 1280, height: 720 });
+  const LG0 = drawPip(gone, withRanges([{ ...rangeOf(5, 4), hi: 100_400, lo: 99_500, out: { t: CHART[12].t, dir: 1 } }]), { width: 1280, height: 720 });
   assert.ok(!gone.paints.some((p) => p.op === 'fillRect' && [COLORS.poc, COLORS.vol, COLORS.info, COLORS.bull].includes(p.color)), 'nothing of it is drawn');
-  assert.ok(pricesOf(gone)[0] > 99_500, 'the scale is the candles\' own');
+  const AG = areaOf(LG0);
+  assert.ok(Math.abs(candlesBottom(gone) - (AG.y + AG.h)) < 1e-6, 'the scale is the candles\' own: the lowest candle reaches the bottom');
   // its candles off the chart, its breakout on it: its lines from the left edge to the breakout
   // candle's middle, the mark, the whole box on the scale; no profile
   const late = painter();
@@ -864,7 +870,7 @@ test('ranges off the chart: begun earlier = from the left edge and whole on the 
   for (const e of drawn) assert.ok(Math.abs(e.x - LL.chart.x) < 1e-6 && Math.abs(e.x + e.w - mid) < 1e-6, 'from the left edge to the breakout');
   assert.equal(barsOf(late).length, 0, 'no profile');
   assert.ok(!dotted(late));
-  assert.ok(topIs(drawn, A) && pricesOf(late)[0] === 99_500);
+  assert.ok(topIs(drawn, A) && bottomIs(drawn, A), 'the scale holds the whole range');
   assert.equal(late.calls.filter(([n]) => n === 'moveTo').length, 1, 'its mark');
 });
 
@@ -947,4 +953,552 @@ test('chart lines: two words that would cover each other, the BOS word moves to 
   assert.ok(chW.y1 <= bos.y + 1e-6, 'the CHoCH word over the lines');
   assert.ok(bosW.y0 >= bos.y + bos.h - 1e-6, 'the BOS word under its line');
   checkDrawing(withLines(x), 16 / 9, 80, 'two words');
+});
+
+// ---------- the status badge (top centre) and the volatility line (bottom right) ----------
+
+/** The volatility as the picture takes it (volOf's value): level 0 QUIET … 5 WILD, trend ±1 / 0, a burst or not. */
+const VOLS = (level, trend = 0, spike = false) => ({ level, trend, spike });
+const full = (status = 'live', vol = VOLS(2), extra = {}) => model({ status, vol, ...extra });
+const STATES = ['live', 'loading', 'sync', 'stale', 'offline'];
+/** "#22c58b" → "rgba(34,197,139": the start of that colour at any opacity. */
+const rgbaOf = (hex) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255}`; };
+const box = (pts) => {
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+};
+/** The chart's top row (label, time, badge) and its strip under the candles (the volatility), at a picture's layout. */
+const rowsOf = (L) => {
+  const ls = 0.7 * L.line, ps = 0.6 * L.line, A = areaOf(L);
+  return { ls, ps, A, top: { y0: L.chart.y, y1: A.y }, strip: { y0: A.y + A.h, y1: L.chart.y + L.chart.h } };
+};
+/** The shapes drawn inside a horizontal band (all their points and arcs). */
+const shapesIn = (c, band) => c.shapes.filter((sh) => {
+  const ys = [...sh.pts.map((p) => p[1]), ...sh.arcs.flatMap((a) => [a.y - a.r, a.y + a.r])];
+  return ys.length && ys.every((y) => y >= band.y0 - 1e-6 && y <= band.y1 + 1e-6);
+});
+/** The badge's pill: the one rounded fill of the status colour at 17 % in the top row, with its box. */
+const pillOf = (c, L, st) => {
+  const pill = shapesIn(c, rowsOf(L).top).find((sh) => sh.kind === 'fill' && sh.pts.length === 9 && sh.color.startsWith(rgbaOf(STATUS[st].color)));
+  return pill ? { ...box(pill.pts), shape: pill } : null;
+};
+const draw = (m, width = 1280, height = 720, radius = 0) => {
+  const c = recorder();
+  const L = drawPip(c, m, { width, height, radius });
+  return { c, L };
+};
+/** The sRGB relative luminance contrast of two #rrggbb colours (WCAG). */
+const contrast = (a, b) => {
+  const lum = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    const [r, g, bl] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const hueOf = (hex) => {
+  const n = parseInt(hex.slice(1), 16), [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (!d) return { h: 0, s: 0 };
+  const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: h * 60, s: d / (1 - Math.abs(mx + mn - 1)) };
+};
+
+test('status: from what the feed knows: offline, loading, sync, stale, live; live exactly when the picture is not dimmed', () => {
+  const live = { connection: 'live', session: true, synced: true, stale: false };
+  assert.equal(statusOf(live), 'live');
+  assert.equal(statusOf({ ...live, stale: true }), 'stale', 'connected, no trade for a while');
+  assert.equal(statusOf({ ...live, synced: false }), 'sync', 'rebuilding the candles');
+  assert.equal(statusOf({ ...live, synced: false, stale: true }), 'sync');
+  assert.equal(statusOf({ ...live, session: false }), 'loading', 'connected, no candle yet');
+  assert.equal(statusOf({ ...live, connection: 'connecting' }), 'loading');
+  assert.equal(statusOf({ ...live, connection: 'connecting', session: false }), 'loading');
+  assert.equal(statusOf({ ...live, connection: 'offline' }), 'offline');
+  assert.equal(statusOf({ connection: 'offline' }), 'offline', 'closed wins over everything');
+  assert.equal(statusOf({ connection: 'offline', session: true, synced: true, stale: true }), 'offline');
+  assert.equal(statusOf({}), 'loading', 'nothing known yet');
+  assert.equal(statusOf(), 'loading');
+  assert.equal(statusOf({ connection: 'whatever', session: true, synced: true }), 'loading', 'an unknown connection is not live');
+  // main.js's isLive, the dimming: connection live, synced, not stale, a candle exists
+  const dimmed = (x) => !(x.connection === 'live' && x.synced && !x.stale && x.session);
+  for (const connection of ['connecting', 'live', 'offline']) for (const session of [true, false]) for (const synced of [true, false]) for (const stale of [true, false]) {
+    const x = { connection, session, synced, stale };
+    assert.equal(statusOf(x) === 'live', !dimmed(x), JSON.stringify(x));
+    assert.ok(STATUS[statusOf(x)], JSON.stringify(x));
+  }
+});
+
+test('status: one word and one colour each, told apart by more than the colour', () => {
+  assert.deepEqual(Object.keys(STATUS), STATES);
+  assert.deepEqual(STATES.map((k) => STATUS[k].word), ['LIVE', 'LOADING', 'SYNC', 'STALE', 'OFFLINE']);
+  assert.equal(STATUS.live.color, COLORS.bull, 'green: connected, trades coming');
+  assert.equal(STATUS.offline.color, COLORS.bear, 'red: closed');
+  assert.equal(STATUS.loading.color, STATUS.sync.color, 'amber while it is catching up');
+  assert.notEqual(STATUS.stale.color, STATUS.loading.color, 'orange is not amber');
+  assert.equal(new Set(STATES.map((k) => STATUS[k].word)).size, 5, 'five words');
+  for (const k of STATES) assert.ok(contrast(STATUS[k].color, COLORS.bg) >= 3, `${k} is clear on the background`);
+  assert.ok(Object.isFrozen(STATUS));
+  // each state also has a shape of its own (a dot, a turning ring, a ring with a hand, a cross)
+  const kinds = new Set();
+  for (const st of STATES) {
+    const { c, L } = draw(full(st));
+    const own = shapesIn(c, rowsOf(L).top).filter((sh) => sh !== pillOf(c, L, st)?.shape);
+    assert.ok(own.length >= 1, st);
+    kinds.add(own.map((sh) => `${sh.kind}:${sh.arcs.length}:${sh.pts.length}`).join('|'));
+  }
+  assert.ok(kinds.size >= 4, `the shapes differ: ${[...kinds]}`);
+});
+
+test('badge: the top centre, between the label and the time, a pill with its shape and its word, at every shape', () => {
+  for (const aspect of SHAPES) {
+    const { width, height } = pictureSize(aspect);
+    for (const st of STATES) {
+      const label = `${st} @ ${aspect.toFixed(2)}`;
+      const c = checkDrawing(full(st), aspect, 80, label);
+      const L = pipLayout(width, height, 80), R = rowsOf(L);
+      const word = c.texts.find((t) => t.str === STATUS[st].word), name = c.texts.find((t) => t.str === 'M5'), left = c.texts.find((t) => t.str === '3:42');
+      const pill = pillOf(c, L, st);
+      assert.ok(pill, `${label}: the pill is drawn`);
+      const cx = L.chart.x + L.chart.w / 2;
+      assert.ok(Math.abs((pill.x0 + pill.x1) / 2 - cx) < 1e-6, `${label}: centred on the chart`);
+      assert.ok(pill.x0 >= name.x1 - 1e-6 && pill.x1 <= left.x0 + 1e-6, `${label}: between the label and the time`);
+      assert.ok(pill.y0 >= L.chart.y - 1e-6 && pill.y1 <= R.A.y + 1e-6, `${label}: in the top row, over the candles' area`);
+      assert.ok(Math.abs((pill.y0 + pill.y1) / 2 - (name.y0 + name.y1) / 2) < 1e-6, `${label}: on the label's line`);
+      if (word) {
+        assert.ok(word.x0 >= pill.x0 && word.x1 <= pill.x1, `${label}: the word is inside the pill`);
+        assert.equal(word.color, STATUS[st].color);
+        assert.equal(word.alpha, 1);
+      }
+      // nothing of it outside the corner margin
+      for (const sh of shapesIn(c, R.top)) {
+        const b = box([...sh.pts, ...sh.arcs.flatMap((a) => [[a.x - a.r, a.y - a.r], [a.x + a.r, a.y + a.r]])]);
+        assert.ok(b.x0 >= L.pad - 0.5 && b.x1 <= width - L.pad + 0.5 && b.y0 >= L.pad - 0.5, `${label}: inside the margin`);
+      }
+    }
+  }
+});
+
+test('badge: the state\'s colour, the word and the pill (tinted fill, line of the same colour)', () => {
+  for (const st of STATES) {
+    const { c, L } = draw(full(st));
+    const word = c.texts.find((t) => t.str === STATUS[st].word);
+    const { ls } = rowsOf(L);
+    assert.ok(word, st);
+    assert.equal(word.color, STATUS[st].color);
+    assert.ok(Math.abs(word.size - 0.6 * ls) < 0.06, `${st}: ${word.size} (the font size has one decimal)`);
+    assert.equal(word.alpha, 1);
+    const pill = pillOf(c, L, st);
+    assert.ok(pill, st);
+    assert.equal(pill.shape.color, `${rgbaOf(STATUS[st].color)},0.17)`);
+    const edge = shapesIn(c, rowsOf(L).top).find((sh) => sh.kind === 'stroke' && sh.pts.length === 9);
+    assert.ok(edge && edge.color === `${rgbaOf(STATUS[st].color)},0.65)`, `${st}: the pill's line`);
+    assert.deepEqual(box(edge.pts), { x0: pill.x0, x1: pill.x1, y0: pill.y0, y1: pill.y1 });
+    // its shape is in the state's colour, left of the word
+    const mine = shapesIn(c, rowsOf(L).top).filter((sh) => sh.color.startsWith(rgbaOf(STATUS[st].color)) || sh.color === STATUS[st].color);
+    assert.ok(mine.some((sh) => sh.color === STATUS[st].color), `${st}: a shape in the colour itself`);
+  }
+});
+
+test('badge: shapes drawn as paths: a dot, a turning open ring, a ring with a hand, a cross', () => {
+  const at = (st, left) => draw(model({ status: st, chart: chartOf(candles(60), running, 'M5', [], left) }));
+  const own = (c, L, st) => shapesIn(c, rowsOf(L).top).filter((sh) => sh !== pillOf(c, L, st)?.shape && !(sh.kind === 'stroke' && sh.pts.length === 9));
+  // LIVE: a solid dot, a soft halo behind it on the beat
+  const { c: on, L } = at('live', 222);
+  const dot = own(on, L, 'live');
+  assert.equal(dot.length, 2, 'halo and dot');
+  assert.ok(dot.every((sh) => sh.kind === 'fill' && sh.arcs.length === 1 && Math.abs(sh.arcs[0].a1 - sh.arcs[0].a0 - 2 * Math.PI) < 1e-9), 'two circles');
+  const [halo, core] = dot;
+  assert.equal(core.color, STATUS.live.color);
+  assert.ok(Math.abs(halo.arcs[0].r / core.arcs[0].r - 1.6) < 1e-9 && halo.color === `${rgbaOf(STATUS.live.color)},0.3)`);
+  assert.equal(core.arcs[0].x, halo.arcs[0].x);
+  // LOADING / SYNC: an open ring (three quarters), whose gap is a quarter further each second
+  const starts = [222, 223, 224, 225, 226].map((t) => {
+    const { c, L: LL } = at('loading', t);
+    const [ring, ...rest] = own(c, LL, 'loading');
+    assert.equal(rest.length, 0);
+    assert.equal(ring.kind, 'stroke');
+    assert.equal(ring.color, STATUS.loading.color);
+    const a = ring.arcs[0];
+    assert.ok(Math.abs(a.a1 - a.a0 - 1.5 * Math.PI) < 1e-9, 'three quarters: open');
+    return a.a0;
+  });
+  assert.deepEqual(starts.map((x) => Math.round((x / (Math.PI / 2)) * 1e6) / 1e6), [2, 3, 0, 1, 2], 'a quarter turn each second');
+  assert.equal(at('sync', 222).c.shapes.length, at('loading', 222).c.shapes.length);
+  // STALE: a closed ring with a clock hand (two short lines)
+  const { c: st, L: LS } = at('stale', 222);
+  const stale = own(st, LS, 'stale');
+  assert.equal(stale.length, 2);
+  assert.ok(stale.every((sh) => sh.kind === 'stroke' && sh.color === STATUS.stale.color));
+  assert.ok(Math.abs(stale[0].arcs[0].a1 - stale[0].arcs[0].a0 - 2 * Math.PI) < 1e-9, 'a closed ring');
+  assert.equal(stale[1].pts.length, 3, 'the hand: up from the middle, then a short one to the right');
+  // OFFLINE: a cross (two crossing lines)
+  const { c: off, L: LO } = at('offline', 222);
+  const cross = own(off, LO, 'offline');
+  assert.equal(cross.length, 1);
+  assert.equal(cross[0].kind, 'stroke');
+  assert.equal(cross[0].pts.length, 4);
+  const [a, b, c2, d] = cross[0].pts;
+  assert.ok(a[0] < b[0] && a[1] < b[1] && c2[0] > d[0] && c2[1] < d[1], 'one ↘ line and one ↙ line');
+  assert.ok(Math.abs((a[0] + b[0]) / 2 - (c2[0] + d[0]) / 2) < 1e-9 && Math.abs((a[1] + b[1]) / 2 - (c2[1] + d[1]) / 2) < 1e-9, 'crossing in the middle');
+  // none of them is a font glyph
+  for (const k of STATES) assert.ok(!draw(full(k)).c.texts.some((t) => /[●○✕✖⏱◔◌•]/.test(t.str)));
+});
+
+test('badge: LIVE\'s dot lights on the even second of the market clock and dims on the odd one; a picture that stops stops it', () => {
+  const dotAt = (left) => {
+    const { c, L } = draw(model({ status: 'live', chart: chartOf(candles(60), running, 'M5', [], left) }));
+    const own = shapesIn(c, rowsOf(L).top).filter((sh) => sh.arcs.length === 1 && sh.pts.length === 0);
+    return { own, L };
+  };
+  const secs = [300, 299, 298, 297, 222, 221, 61, 60, 1, 0];
+  for (const t of secs) {
+    const { own } = dotAt(t);
+    if (t % 2 === 0) {
+      assert.equal(own.length, 2, `${t}: halo and a full dot`);
+      assert.equal(own[1].color, STATUS.live.color);
+    } else {
+      assert.equal(own.length, 1, `${t}: only a smaller, dimmer dot`);
+      assert.equal(own[0].color, `${rgbaOf(STATUS.live.color)},0.5)`);
+      assert.ok(own[0].arcs[0].r < dotAt(t + 1).own[1].arcs[0].r, `${t}: smaller`);
+    }
+  }
+  // the beat is the second's parity: the same second, the same picture, call after call
+  const one = draw(full('live')), two = draw(full('live'));
+  assert.deepEqual(one.c.calls, two.c.calls, 'a pure function of the model: it stops with the picture');
+  // the only thing that changes the badge from one second to the next is that second (no other redraw is asked for)
+  const s1 = draw(model({ status: 'live', chart: chartOf(candles(60), running, 'M5', [], 222) }));
+  const s2 = draw(model({ status: 'live', chart: chartOf(candles(60), running, 'M5', [], 221) }));
+  assert.notDeepEqual(s1.c.calls, s2.c.calls);
+  // no time (no beat to follow): the dot stays lit rather than showing a wrong state
+  const none = draw(model({ status: 'live', chart: chartOf(candles(60), running) }));
+  assert.equal(shapesIn(none.c, rowsOf(none.L).top).filter((sh) => sh.arcs.length === 1 && sh.pts.length === 0).length, 2);
+  // the other states do not beat
+  for (const st of ['stale', 'offline', 'loading', 'sync']) {
+    const { c, L } = draw(model({ status: st, chart: chartOf(candles(60), running, 'M5', [], 222) }));
+    assert.ok(!shapesIn(c, rowsOf(L).top).some((sh) => sh.color === `${rgbaOf(STATUS[st].color)},0.3)`), `${st}: no halo`);
+  }
+});
+
+test('badge: at full brightness when the picture is dimmed, also with no candle yet ("no data yet")', () => {
+  const { c, L } = draw(full('offline', VOLS(2), { live: false }));
+  const word = c.texts.find((t) => t.str === 'OFFLINE'), name = c.texts.find((t) => t.str === 'M5');
+  assert.equal(word.alpha, 1);
+  assert.equal(name.alpha, 0.55, 'the rest of the picture is dimmed');
+  assert.ok(shapesIn(c, rowsOf(L).top).every((sh) => sh.alpha === 1), 'its shapes too');
+  assert.ok(c.texts.filter((t) => t !== word).every((t) => t.alpha === 0.55));
+  assert.ok(!c.texts.some((t) => t.str === 'M5' && t.alpha === 1));
+  // the global alpha is put back: the candles, drawn after the badge, are still dimmed
+  const candleRects = c.calls.filter(([n]) => n === 'rect');
+  assert.ok(candleRects.length > 50 && candleRects.every((r) => r.at(-1) === 0.55), 'the candles are dimmed');
+  // no candle yet: the badge, "no data yet", nothing else of the chart
+  for (const st of ['loading', 'offline', 'sync']) {
+    for (const aspect of SHAPES) {
+      const m = { live: false, status: st };
+      const cc = checkDrawing(m, aspect, 80, `no session: ${st} @ ${aspect.toFixed(2)}`);
+      const strs = cc.texts.map((t) => t.str);
+      assert.ok(strs.includes('no data yet'), st);
+      assert.ok(strs.includes(STATUS[st].word) || st !== 'loading' || aspect < 1, `${st}`);
+    }
+    const { c: e, L: LE } = draw({ live: false, status: st });
+    assert.ok(e.texts.some((t) => t.str === STATUS[st].word && t.alpha === 1), `${st}: its word`);
+    assert.ok(pillOf(e, LE, st), `${st}: its pill`);
+    assert.ok(e.texts.some((t) => t.str === 'no data yet' && t.alpha === 0.55));
+  }
+  // no status: no badge (the picture of before)
+  for (const m of [{}, model(), { live: false }, { live: true, status: 'nonsense' }, { status: null }]) {
+    const { c: n, L: LN } = draw(m);
+    assert.ok(!n.texts.some((t) => Object.values(STATUS).some((s) => s.word === t.str)));
+    assert.equal(shapesIn(n, rowsOf(LN).top).length, 0);
+  }
+});
+
+test('badge: a crowded top row shrinks the word first, then keeps only the shape, then nothing; it never covers the label or the time', () => {
+  // the label may take 40 % of the width and the time as much as is left: a long label and a very long time crowd the middle
+  const modes = new Set();
+  for (const [width, height] of [[1280, 720], [720, 1280], [500, 1195], [1280, 536]]) {
+    const seq = [];
+    for (const label of ['M5', 'M5 PERPETUAL FUTURES BTC LONGER LABEL STILL']) {
+      for (let k = 2; k <= 15; k++) {
+        const { c, L } = draw(model({ status: 'offline', chart: chartOf(candles(60), running, label, [], 10 ** k) }), width, height, 0);
+        const name = c.texts[0], word = c.texts.find((t) => t.str === 'OFFLINE'), left = c.texts.find((t) => /^\d+:\d\d$/.test(t.str));
+        const pill = pillOf(c, L, 'offline');
+        const mode = !pill ? 'none' : word ? 'word' : 'shape';
+        modes.add(mode);
+        if (label === 'M5') seq.push(mode);
+        const tag = `${width}x${height} ${label.length} 1e${k}`;
+        if (pill) {
+          assert.ok(pill.x0 >= name.x1 - 1e-6 && pill.x1 <= left.x0 + 1e-6, `${tag}: clear of the label and the time (${mode})`);
+          assert.ok(pill.x0 >= L.chart.x && pill.x1 <= L.chart.x + L.chart.w, `${tag}: inside the chart`);
+          if (word) assert.ok(word.x0 >= pill.x0 && word.x1 <= pill.x1, `${tag}: the word inside its pill`);
+        } else {
+          assert.ok(!word, `${tag}: no word without its pill`);
+        }
+        for (const t of c.texts) assert.ok(Number.isFinite(t.x0) && Number.isFinite(t.x1) && !BAD.test(t.str), `${tag}: ${t.str}`);
+        for (const sh of shapesIn(c, rowsOf(L).top)) for (const [x, y] of sh.pts) assert.ok(Number.isFinite(x) && Number.isFinite(y), tag);
+      }
+    }
+    const rank = { word: 0, shape: 1, none: 2 };
+    assert.ok(seq.every((m, i) => i === 0 || rank[m] >= rank[seq[i - 1]]), `${width}x${height}: as the time grows: word → shape → nothing, never back: ${seq}`);
+  }
+  assert.deepEqual([...modes].sort(), ['none', 'shape', 'word']);
+  // the word shrinks (a smaller size than the 0.6 × a row line) before it gives way to the shape alone
+  const shrunk = draw(model({ status: 'offline', chart: chartOf(candles(60), running, 'M5 PERPETUAL FUTURES BTC LONGER LABEL STILL', [], 300) }), 720, 1280, 0);
+  const sw = shrunk.c.texts.find((t) => t.str === 'OFFLINE'), plain = draw(full('offline'), 720, 1280, 0).c.texts.find((t) => t.str === 'OFFLINE');
+  assert.ok(sw && sw.size < plain.size - 1, `shrunk: ${sw?.size} < ${plain.size}`);
+  // the states' words at every shape with the long label: never over each other
+  for (const st of STATES) for (const aspect of SHAPES) {
+    const { width, height } = pictureSize(aspect);
+    const { c, L } = draw(model({ status: st, vol: VOLS(2), chart: chartOf(candles(60), running, 'M5 PERPETUAL FUTURES BTC LONGER LABEL STILL', [], 300) }), width, height, 80);
+    const word = c.texts.find((t) => t.str === STATUS[st].word), name = c.texts[0], tm = c.texts.find((t) => t.str === '5:00');
+    const pill = pillOf(c, L, st);
+    if (pill) assert.ok(pill.x0 >= name.x1 - 1e-6 && pill.x1 <= tm.x0 + 1e-6, `${st} @ ${aspect}`);
+    if (word) assert.ok(word.x1 <= tm.x0 && word.x0 >= name.x1, `${st} @ ${aspect}`);
+  }
+});
+
+test('volatility: five rising bars, the level\'s word, bottom right under the candles, one line, in the place of the lowest price', () => {
+  for (const aspect of SHAPES) {
+    const { width, height } = pictureSize(aspect);
+    for (let level = 0; level < VOL_LEVELS.length; level++) {
+      for (const trend of [1, 0, -1]) for (const spike of [false, true]) {
+        const label = `vol ${VOL_LEVELS[level]} ${trend} ${spike} @ ${aspect.toFixed(2)}`;
+        const c = checkDrawing(full('live', VOLS(level, trend, spike)), aspect, 80, label);
+        const L = pipLayout(width, height, 80), R = rowsOf(L);
+        const word = c.texts.find((t) => t.str === VOL_LEVELS[level]), tag = c.texts.find((t) => t.str === 'VOL');
+        assert.ok(word && tag, label);
+        assert.equal(word.color, VOL_COLORS[level], label);
+        assert.equal(tag.color, COLORS.muted, label);
+        assert.ok(tag.size < word.size, `${label}: the tag is the smaller`);
+        assert.ok(word.size <= 0.38 * L.line + 0.06, `${label}: the tiny size, shrunk at most`);
+        assert.ok(tag.x1 < word.x0, label);
+        // in the strip under the candles, on its line, the right end at the chart's right edge
+        const mid = (word.y0 + word.y1) / 2;
+        assert.ok(Math.abs(mid - (R.A.y + R.A.h + R.ps * 0.6)) < 1e-6, `${label}: the strip's line`);
+        assert.ok(word.y0 >= R.strip.y0 - 1e-6 && word.y1 <= R.strip.y1 + 1e-6, `${label}: inside the strip`);
+        const parts = shapesIn(c, R.strip);
+        const xs = [...parts.flatMap((sh) => [...sh.pts.map((p) => p[0]), ...sh.arcs.flatMap((a) => [a.x - a.r, a.x + a.r])]), word.x0, word.x1, tag.x0];
+        assert.ok(Math.max(...xs) <= L.chart.x + L.chart.w + 0.5, `${label}: not past the right edge`);
+        // right-aligned: the arrows end at the edge; the dot of "neither" sits in the middle of the same cell, so the line does not jump between them
+        assert.ok(L.chart.x + L.chart.w - Math.max(...xs) < (trend ? 0.3 : 1.4) * word.size, `${label}: right-aligned`);
+        assert.ok(Math.max(...xs) - Math.min(...xs) <= 0.9 * L.chart.w + 0.5, `${label}: one line, at most 90 % of the chart's width`);
+      }
+    }
+  }
+  // the old lowest price is gone from the bottom right
+  const c = recorder();
+  drawPip(c, full(), { width: 1280, height: 720 });
+  assert.deepEqual(pricesOf(c), []);
+});
+
+test('volatility: the bars: as many filled as the level has (QUIET 1 … WILD 5), the rest dim, growing in height', () => {
+  const { c: _c } = draw(full());
+  for (let level = 0; level < VOL_LEVELS.length; level++) {
+    const { c, L } = draw(full('live', VOLS(level)));
+    const R = rowsOf(L);
+    const bars = shapesIn(c, R.strip).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => ({ ...box(sh.pts), color: sh.color })).sort((a, b) => a.x0 - b.x0);
+    assert.equal(bars.length, 5, VOL_LEVELS[level]);
+    const filled = bars.filter((b) => b.color === VOL_COLORS[level]);
+    assert.equal(filled.length, Math.min(5, level + 1), `${VOL_LEVELS[level]}: filled bars`);
+    assert.deepEqual(bars.map((b) => b.color === VOL_COLORS[level]), bars.map((_, i) => i < level + 1), 'the filled ones are the left ones');
+    assert.ok(bars.filter((b) => b.color !== VOL_COLORS[level]).every((b) => b.color === 'rgba(255,255,255,0.16)'), 'the empty ones are dim');
+    for (let i = 1; i < 5; i++) assert.ok(bars[i].y1 - bars[i].y0 > bars[i - 1].y1 - bars[i - 1].y0, 'rising');
+    assert.ok(bars.every((b) => Math.abs(b.y1 - bars[0].y1) < 1e-6), 'on one base line');
+    const tag = c.texts.find((t) => t.str === 'VOL'), word = c.texts.find((t) => t.str === VOL_LEVELS[level]);
+    assert.ok(bars[0].x0 >= tag.x1 && bars[4].x1 <= word.x0, 'between the tag and the word');
+    // clear of the text's own line
+    assert.ok(bars[4].y0 >= R.strip.y0 - 1e-6 && bars[0].y1 <= R.strip.y1 + 1e-6, 'inside the strip');
+  }
+});
+
+test('volatility: expanding = two arrows pointing out, contracting = two pointing in, neither = a dot; not the ▲ ▼ of the rows', () => {
+  const trendOfLine = (trend) => {
+    const { c, L } = draw(full('live', VOLS(3, trend)));
+    const R = rowsOf(L);
+    const word = c.texts.find((t) => t.str === 'ACTIVE');
+    const strokes = shapesIn(c, R.strip).filter((sh) => sh.kind === 'stroke' && sh.pts.length === 5);
+    const dots = shapesIn(c, R.strip).filter((sh) => sh.kind === 'fill' && sh.arcs.length === 1);
+    return { strokes, dots, word, c, L };
+  };
+  const up = trendOfLine(1), down = trendOfLine(-1), flat = trendOfLine(0);
+  for (const [name, t, tone] of [['expanding', up, COLORS.text], ['contracting', down, COLORS.muted]]) {
+    assert.equal(t.strokes.length, 2, `${name}: two arrows`);
+    assert.ok(t.strokes.every((sh) => sh.color === tone), `${name}: ${tone}`);
+    assert.ok(t.strokes.every((sh) => sh.pts[0][1] === sh.pts[1][1]), `${name}: shafts are level`);
+    assert.ok(t.strokes[0].pts[0][0] > t.word.x1 - 1e-6, `${name}: after the word`);
+    assert.equal(t.dots.length, 0, `${name}: no dot`);
+  }
+  // an arrow's head (the apex: the 4th point) sits at the end of its shaft: out ← → / in → ←
+  const side = (sh) => (sh.pts[3][0] < Math.min(sh.pts[0][0], sh.pts[1][0]) + 1e-6 ? 'left' : 'right');
+  const [u1, u2] = [...up.strokes].sort((a, b) => a.pts[0][0] - b.pts[0][0]);
+  const [d1, d2] = [...down.strokes].sort((a, b) => a.pts[0][0] - b.pts[0][0]);
+  assert.deepEqual([side(u1), side(u2)], ['left', 'right'], 'expanding: ← →');
+  assert.deepEqual([side(d1), side(d2)], ['right', 'left'], 'contracting: → ←');
+  assert.ok(u2.pts[0][0] > u1.pts[1][0], 'two separate arrows');
+  // neither: a small muted dot, no arrow
+  assert.equal(flat.strokes.length, 0);
+  assert.equal(flat.dots.length, 1);
+  assert.equal(flat.dots[0].color, `${rgbaOf(COLORS.muted)},0.8)`);
+  // none of it is a triangle (the E / I rows' marks are 3-point paths) or a font arrow
+  for (const t of [up, down, flat]) {
+    assert.ok(!shapesIn(t.c, rowsOf(t.L).strip).some((sh) => sh.pts.length === 3));
+    assert.ok(!t.c.texts.some((x) => /[▲▼△▽←→↑↓⇢⇠]/.test(x.str)));
+  }
+  // the arrows are the same size whatever the direction
+  assert.ok(Math.abs((up.strokes[0].pts[1][0] - up.strokes[0].pts[0][0]) - (down.strokes[0].pts[1][0] - down.strokes[0].pts[0][0])) < 1e-6);
+});
+
+test('volatility: a burst of the running candle puts a small bolt before the word, in the level\'s colour', () => {
+  for (let level = 3; level < 6; level++) {
+    const bolt = (spike) => {
+      const { c, L } = draw(full('live', VOLS(level, 1, spike)));
+      const R = rowsOf(L);
+      const word = c.texts.find((t) => t.str === VOL_LEVELS[level]);
+      const shapes = shapesIn(c, R.strip).filter((sh) => sh.kind === 'fill' && sh.pts.length === 6);
+      return { shapes, word, c, L };
+    };
+    const on = bolt(true), off = bolt(false);
+    assert.equal(off.shapes.length, 0, 'no burst, no bolt');
+    assert.equal(on.shapes.length, 1);
+    const sh = on.shapes[0], b = box(sh.pts);
+    assert.equal(sh.color, VOL_COLORS[level]);
+    assert.ok(b.x1 <= on.word.x0 + 1e-6 && b.x0 > on.c.texts.find((t) => t.str === 'VOL').x1, 'between the bars and the word');
+    const bars = shapesIn(on.c, rowsOf(on.L).strip).filter((s) => s.pts.length === 9);
+    assert.ok(b.x0 >= Math.max(...bars.map((s) => box(s.pts).x1)) - 0.2 * on.word.size, 'after the bars');
+    assert.ok(Math.abs(on.word.x0 - off.word.x0) < 1e-6, 'right-aligned: the word stays, the line grows to the left');
+    assert.ok(on.c.texts.find((t) => t.str === 'VOL').x0 < off.c.texts.find((t) => t.str === 'VOL').x0, 'the tag moved left');
+  }
+});
+
+test('volatility: unknown, or the data not live: "VOL --", never a guess; nothing without the key', () => {
+  const dash = (m) => {
+    const { c, L } = draw(m);
+    const R = rowsOf(L);
+    return { c, L, R, strs: c.texts.map((t) => t.str) };
+  };
+  const cases = [
+    ['null', full('live', null)],
+    ['not live', full('stale', VOLS(4, 1, true), { live: false })],
+    ['bad level', full('live', { level: 9, trend: 1, spike: false })],
+    ['no level', full('live', {})],
+    ['NaN level', full('live', { level: NaN })],
+    ['fraction', full('live', { level: 2.5 })],
+  ];
+  for (const [name, m] of cases) {
+    const { c, L, R, strs } = dash(m);
+    assert.ok(strs.includes('VOL') && strs.includes('--'), name);
+    assert.ok(!strs.some((x) => VOL_LEVELS.includes(x)), `${name}: no level word`);
+    assert.equal(c.texts.find((t) => t.str === '--').color, COLORS.na, `${name}: grey`);
+    assert.equal(shapesIn(c, R.strip).length, 0, `${name}: no bars`);
+    const d = c.texts.find((t) => t.str === '--');
+    assert.ok(Math.abs(d.x1 - (L.chart.x + L.chart.w)) < 1e-6, `${name}: at the right edge`);
+    for (const aspect of SHAPES) checkDrawing(m, aspect, 80, `${name} @ ${aspect.toFixed(2)}`);
+  }
+  // not live: even a known level is not shown
+  const { strs, c } = dash(full('live', VOLS(5, 1, true), { live: false }));
+  assert.ok(strs.includes('--') && !strs.includes('WILD'));
+  assert.ok(c.texts.find((t) => t.str === '--').alpha === 0.55);
+  // no key: no line at all (and no price either)
+  const none = dash(model({ status: 'live' }));
+  assert.ok(!none.strs.includes('VOL') && !none.strs.includes('--'));
+  assert.equal(shapesIn(none.c, none.R.strip).length, 0);
+  assert.deepEqual(pricesOf(none.c), []);
+});
+
+test('volatility: volOf keeps a whole level 0–5, the trend as −1 / 0 / 1 and a burst only when true; anything else is unknown', () => {
+  assert.deepEqual(volOf({ level: 3, trend: 1, spike: true }), { level: 3, trend: 1, spike: true });
+  assert.deepEqual(volOf({ level: 0, trend: -5, spike: false }), { level: 0, trend: -1, spike: false });
+  assert.deepEqual(volOf({ level: 5, trend: 0.2, spike: 1 }), { level: 5, trend: 1, spike: false }, 'only true is a burst');
+  assert.deepEqual(volOf({ level: 2 }), { level: 2, trend: 0, spike: false });
+  for (const x of [null, undefined, {}, { level: -1 }, { level: 6 }, { level: 1.5 }, { level: '2' }, { level: NaN }, { level: Infinity }, 3, 'x']) assert.equal(volOf(x), null, String(x));
+  assert.equal(VOL_LEVELS.length, 6);
+});
+
+test('volatility: colours: no green or red (those mean bullish and bearish), told apart, clear on the dark background', () => {
+  assert.equal(VOL_COLORS.length, VOL_LEVELS.length);
+  assert.ok(Object.isFrozen(VOL_COLORS));
+  assert.equal(new Set(VOL_COLORS).size, 6);
+  for (const [i, col] of VOL_COLORS.entries()) {
+    const { h, s } = hueOf(col);
+    assert.ok(s < 0.25 || h < 15 === false && (h < 60 || h > 190), `${VOL_LEVELS[i]} ${col}: hue ${h.toFixed(0)}, not green or red`);
+    assert.ok(!(h >= 70 && h <= 170 && s > 0.25), `${col}: not green`);
+    assert.ok(!((h <= 12 || h >= 345) && s > 0.25), `${col}: not red`);
+    assert.ok(contrast(col, COLORS.bg) >= 3, `${VOL_LEVELS[i]}: contrast ${contrast(col, COLORS.bg).toFixed(1)}`);
+    assert.notEqual(col.toLowerCase(), COLORS.bull);
+    assert.notEqual(col.toLowerCase(), COLORS.bear);
+  }
+  // cool when slow, warm when restless: QUIET and SLOW are on the blue side, ACTIVE … WILD are not
+  assert.ok(hueOf(VOL_COLORS[0]).h > 190 && hueOf(VOL_COLORS[1]).h > 190);
+  assert.ok(hueOf(VOL_COLORS[3]).h < 60 && hueOf(VOL_COLORS[4]).h < 60);
+  // every colour drawn on the strip is one of the ramp, the muted greys or the dim bars: never the candles' green and red
+  for (let level = 0; level < 6; level++) {
+    const { c, L } = draw(full('live', VOLS(level, 1, true)));
+    const colors = [...shapesIn(c, rowsOf(L).strip).map((sh) => sh.color), ...c.texts.filter((t) => t.y0 >= rowsOf(L).strip.y0 - 1e-6 && t.y1 <= rowsOf(L).strip.y1 + 1e-6 && t.x0 > L.pad).map((t) => t.color)];
+    assert.ok(colors.length >= 8, 'bars, bolt, arrows and texts');
+    assert.ok(!colors.some((x) => x === COLORS.bull || x === COLORS.bear || x.startsWith(rgbaOf(COLORS.bull)) || x.startsWith(rgbaOf(COLORS.bear))), `level ${level}: no green or red in the strip`);
+  }
+});
+
+test('volatility: shrinks as a whole to fit a narrow picture, never past 90 % of the chart or the corner margin', () => {
+  for (const width of [900, 500, 360, 260, 190, 120]) {
+    const height = Math.round(width * 1.4);
+    for (const spike of [false, true]) {
+      const { c, L } = draw(full('live', VOLS(4, 1, spike)), width, height, 0);
+      const R = rowsOf(L);
+      const parts = shapesIn(c, R.strip);
+      const texts = c.texts.filter((t) => t.y0 >= R.strip.y0 - 1e-6 && t.y1 <= R.strip.y1 + 1e-6 && ['VOL', 'VOLATILE'].includes(t.str));
+      assert.equal(texts.length, 2, `${width}`);
+      const xs = [...parts.flatMap((sh) => [...sh.pts.map((p) => p[0]), ...sh.arcs.flatMap((a) => [a.x - a.r, a.x + a.r])]), ...texts.flatMap((t) => [t.x0, t.x1])];
+      assert.ok(Math.max(...xs) - Math.min(...xs) <= 0.9 * L.chart.w + 0.5, `${width}: ${Math.max(...xs) - Math.min(...xs)} of ${L.chart.w}`);
+      assert.ok(Math.min(...xs) >= L.chart.x - 0.5 && Math.max(...xs) <= L.chart.x + L.chart.w + 0.5, `${width}: inside the chart`);
+      for (const [i, a] of texts.entries()) for (const b of texts.slice(i + 1)) assert.ok(a.x1 <= b.x0 || b.x1 <= a.x0, `${width}: the texts do not overlap`);
+    }
+  }
+});
+
+test('badge and volatility: nothing else moved: the chart, the E / I line, the corners and the picture size', () => {
+  for (const aspect of SHAPES) {
+    const { width, height } = pictureSize(aspect);
+    const plain = recorder(), more = recorder();
+    const L0 = drawPip(plain, model(), { width, height, radius: 80 });
+    const L1 = drawPip(more, full('live', VOLS(4, 1, true)), { width, height, radius: 80 });
+    assert.deepEqual(L1, L0, 'the same layout');
+    // the E / I line and its texts are drawn exactly as before
+    const row = (c) => c.texts.filter((t) => t.y0 >= L0.smc.y - 1e-6).map((t) => [t.str, t.x0, t.y0, t.color]);
+    assert.deepEqual(row(more), row(plain), `E / I line @ ${aspect.toFixed(2)}`);
+    // the candles, in the same places
+    const rects = (c) => c.calls.filter(([n]) => n === 'rect');
+    assert.deepEqual(rects(more), rects(plain), `candles @ ${aspect.toFixed(2)}`);
+    // the label and the time stay where they were
+    for (const str of ['M5', '3:42']) {
+      const a = plain.texts.find((t) => t.str === str), b = more.texts.find((t) => t.str === str);
+      assert.deepEqual([a.x0, a.y0, a.size], [b.x0, b.y0, b.size], str);
+    }
+  }
+});
+
+test('floating window: the badge and the volatility repaint only when they change', async () => {
+  let t = 0, m = full('live', VOLS(2));
+  const pip = new VideoPip(() => {}, { source: () => m, now: () => t });
+  try {
+    await pip.open();
+    const before = pip.canvas.ctx.calls.length;
+    t += 500;
+    m = full('live', VOLS(2)); // a new object, the same picture
+    pip.refresh();
+    assert.equal(pip.canvas.ctx.calls.length, before, 'unchanged: not painted again');
+    t += 500;
+    m = full('stale', VOLS(2));
+    pip.refresh();
+    const afterStatus = pip.canvas.ctx.calls.length;
+    assert.ok(afterStatus > before, 'the state changed: painted');
+    assert.ok(pip.canvas.ctx.texts.some((x) => x.str === 'STALE'));
+    t += 500;
+    m = full('stale', VOLS(3, 1, true));
+    pip.refresh();
+    assert.ok(pip.canvas.ctx.calls.length > afterStatus, 'the volatility changed: painted');
+    assert.ok(pip.canvas.ctx.texts.some((x) => x.str === 'ACTIVE'));
+  } finally {
+    await pip.close();
+  }
 });

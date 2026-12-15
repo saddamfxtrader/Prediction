@@ -5,6 +5,7 @@ import { CandleSession } from '../src/session/candleSession.js';
 import { RenderLoop } from '../src/ui/renderLoop.js';
 import { aggregateBars } from '../src/data/barBuilder.js';
 import { fractalStructure, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../src/analyzers/structure.js';
+import { volatilityHistory } from '../src/analyzers/volatility.js';
 import { CHART_CANDLES } from '../src/config.js';
 
 const M = 60_000;
@@ -79,6 +80,10 @@ test('a new candle starts without the exchange: context prefetched, completed fr
   // the chart's finished candles: the newest is the old candle, rebuilt from the kept seconds
   assert.equal(m5.ctx.recent.length, CHART_CANDLES);
   assert.deepEqual(m5.ctx.recent.at(-1), { t: open0, o: local.o, h: local.h, l: local.l, c: local.c });
+  // the market's volatility: from the same finished candles, once per candle, no request of its own
+  assert.ok(m5.ctx.vol, 'enough candles for it');
+  assert.deepEqual(m5.ctx.vol, volatilityHistory(finished));
+  assert.equal(m5.ctx.vol.level >= 0 && m5.ctx.vol.level <= 5, true);
 });
 
 test('without kept seconds the rollover asks the exchange as before', async () => {

@@ -2,7 +2,8 @@ import { MarketDataManager } from './data/marketData.js';
 import { FloatingWindow } from './ui/floatingWindow.js';
 import { RenderLoop } from './ui/renderLoop.js';
 import { SessionBar } from './ui/sessionBar.js';
-import { chartOf, smcOf, trendOf } from './ui/pipDraw.js';
+import { chartOf, smcOf, trendOf, statusOf, volOf } from './ui/pipDraw.js';
+import { volatilityNow, elapsedShare } from './analyzers/volatility.js';
 import { TrendFeed } from './data/trendFeed.js';
 import { StructureFeed } from './data/structureFeed.js';
 import { BreakoutSound } from './ui/sound.js';
@@ -39,17 +40,23 @@ const structures = new StructureFeed({ now: () => market.now(), onChange: () => 
  * The floating window's picture: the M5 chart with its running candle, the ranges of the trend
  * now, the lines of the latest E CHoCH and BOS and the time left until that candle closes (on the
  * market's clock), the E / I structure of M1, M5 and M15 on one line, and right above that line the
- * trend strength of M1, M5 and M15.
+ * trend strength of M1, M5 and M15. Also the status badge (the data's state, also without a candle
+ * yet) and the market's volatility under the chart: the level of the finished candles (computed
+ * once per candle, in the engine's context) lifted by how far the running candle has gone so far.
+ * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {
   const e = market.engines.M5, ses = e.session, live = isLive(e);
-  if (!ses) return { live: false };
+  const status = statusOf({ connection: e.status.connection, session: Boolean(ses), synced: e.synced, stale: e.isStale() });
+  if (!ses) return { live: false, status };
   const c = live ? e.price : ses.current;
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c };
-  const recent = e.ctx?.openTime === ses.openTime ? e.ctx.recent : [];
+  const fresh = e.ctx?.openTime === ses.openTime;
+  const recent = fresh ? e.ctx.recent : [];
   const left = (ses.openTime + e.tf.ms - market.now()) / 1000;
-  return { live, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc.external), smc: smcOf({ ...structures.value(), M5: ses.smc }),
-    trend: trendOf(trends.value()) };
+  const vol = live ? volOf(volatilityNow(fresh ? e.ctx.vol : null, running, elapsedShare(left * 1000, e.tf.ms))) : null;
+  return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc.external), smc: smcOf({ ...structures.value(), M5: ses.smc }),
+    trend: trendOf(trends.value()), vol };
 }
 
 floating = new FloatingWindow(win, { pipSource: pipModel });

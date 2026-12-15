@@ -2,9 +2,23 @@
  * Paints the phone's floating window (video Picture-in-Picture) on a 2D canvas.
  * Only canvas calls: no DOM, so tests can run it on a recording fake context.
  *  - The M5 live candle chart fills the picture: its label (top left), the time left until the
- *    running candle closes (top right, "3:42"), the lowest price shown (bottom right), the
- *    candles (green up, red down, grey unchanged; the running one on the right moves with the
- *    price) and a faint thin line at the price now.
+ *    running candle closes (top right, "3:42"), the candles (green up, red down, grey unchanged;
+ *    the running one on the right moves with the price) and a faint thin line at the price now.
+ *  - Top centre, between the label and the time left, a small status badge (statusOf): a shape and
+ *    a word, LIVE (a green dot that lights and dims every second, from the market clock's second:
+ *    a picture that stops makes the dot stop), LOADING / SYNC (an amber open ring that turns a
+ *    quarter each second), STALE (an orange ring with a clock hand: connected, but no trade for a
+ *    while), OFFLINE (a red cross). It is also there while there is no candle yet ("no data yet"),
+ *    and it stays at full brightness when the rest of the picture is dimmed. Shapes are paths, not
+ *    font glyphs. The word shrinks to fit between the label and the time; then only the shape stays.
+ *  - Bottom right, under the chart, one small line in the place the lowest price used to be: the
+ *    market's volatility (src/analyzers/volatility.js): "VOL", five rising bars (as many filled as
+ *    the level has, QUIET 1 … WILD 5), the level's word (QUIET · SLOW · NORMAL · ACTIVE · VOLATILE ·
+ *    WILD) and whether it is expanding (outward arrows) or contracting (inward arrows; a dot: neither).
+ *    A small bolt before the word: a burst of the running candle is lifting the level now. It has no
+ *    direction, so no green or red: cool slate and blue when slow, white at normal, then yellow,
+ *    orange and magenta when restless (every pair told apart with every kind of colour vision).
+ *    "--" when the data is not live or too short, never a guess.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a thin line at its high and at its low (the box of its candle bodies: it never grows) and
  *    its POC, a stronger amber line (its strongest price), from its first candle on. While it
@@ -45,6 +59,7 @@
  *  - Data that is not live (offline, stale, syncing): the whole picture is dimmed.
  */
 import { trendReading, TREND_LEAN } from '../analyzers/trend.js';
+import { VOL_LEVELS } from '../analyzers/volatility.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -417,24 +432,200 @@ function structureWord(c, b, { x0, x1 }, py, area, line, taken) {
   }
 }
 
-/** Whole-number price for the chart's scale: "97,512". */
-const priceText = (x) => (Number.isFinite(x) ? Math.round(x).toLocaleString('en-US') : '');
-
 /** Seconds left as minutes and seconds: 222 → "3:42", 300 → "5:00". */
 export const leftText = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/** The data's state for the badge: its word and colour (statusOf). */
+export const STATUS = Object.freeze({
+  live: { word: 'LIVE', color: COLORS.bull },
+  loading: { word: 'LOADING', color: COLORS.poc },
+  sync: { word: 'SYNC', color: COLORS.poc },
+  stale: { word: 'STALE', color: '#ffa04d' },
+  offline: { word: 'OFFLINE', color: COLORS.bear },
+});
+
+/**
+ * The state of the data, for the badge, from what the feed knows: { connection ('connecting' |
+ * 'live' | 'offline'), session (a running candle exists), synced, stale (no trade for CONFIG.staleMs) }.
+ *   offline  the socket is closed
+ *   loading  not connected yet, or connected and no candle yet
+ *   sync     a candle exists but is being rebuilt (the first seconds after a (re)connect, a gap)
+ *   stale    connected and synced, but no trade came for a while
+ *   live     connected, synced, trades coming: exactly when the picture is not dimmed (`live`)
+ * A failed sync that is retried (engine.error) is still loading / sync: it is not given up.
+ */
+export function statusOf({ connection, session, synced, stale } = {}) {
+  if (connection === 'offline') return 'offline';
+  if (connection !== 'live' || !session) return 'loading';
+  if (!synced) return 'sync';
+  return stale ? 'stale' : 'live';
+}
+
+/**
+ * The volatility's colours by level (QUIET … WILD): slate, blue, white, yellow, orange, magenta. No
+ * green or red: they mean bullish and bearish in this picture, and volatility has no side. Cool for
+ * a slow market, warm for a restless one; calm levels are nearly neutral on purpose (nothing to see),
+ * and each level's name and its filled bars say the same without the colour.
+ */
+export const VOL_COLORS = Object.freeze(['#7184a6', '#4fb0ff', '#e4e9f2', '#ffd54a', '#ff7a1a', '#e65cff']);
+/** Tall bars of the level meter, as a share of its height, and the empty ones' colour. */
+const VOL_BARS = Object.freeze([0.4, 0.55, 0.7, 0.85, 1]);
+const VOL_DIM = 'rgba(255,255,255,0.16)';
+
+/**
+ * The volatility line's value as it can be drawn, or null (unknown: "--"): { level (0–5, an index of
+ * VOL_LEVELS), trend (+1 expanding, −1 contracting, 0), spike (a burst of the running candle) }.
+ */
+export function volOf(v) {
+  if (!(Number.isInteger(v?.level) && v.level >= 0 && v.level < VOL_LEVELS.length)) return null;
+  return { level: v.level, trend: v.trend > 0 ? 1 : v.trend < 0 ? -1 : 0, spike: v.spike === true };
+}
+
+const TAU = Math.PI * 2;
+
+/**
+ * The state's shape of diameter d centred on (x, y), drawn as paths: LIVE a solid dot, with a soft halo
+ * while it is lit (beat) and smaller and dimmer while it is not; LOADING / SYNC an open ring whose gap
+ * turns a quarter each second (spin = the second); STALE a ring with a clock hand; OFFLINE a cross.
+ */
+function statusShape(c, kind, x, y, d, color, beat, spin) {
+  const r = d / 2, lw = Math.max(1.6, 0.17 * d);
+  c.lineCap = 'round';
+  if (kind === 'live') {
+    if (beat) { c.beginPath(); c.arc(x, y, r * 1.6, 0, TAU); c.fillStyle = alpha(color, 0.3); c.fill(); }
+    c.beginPath(); c.arc(x, y, beat ? r : r * 0.7, 0, TAU); c.fillStyle = beat ? color : alpha(color, 0.5); c.fill();
+  } else if (kind === 'loading' || kind === 'sync') {
+    const a0 = (spin % 4) * (Math.PI / 2);
+    c.beginPath(); c.arc(x, y, r * 0.88, a0, a0 + 1.5 * Math.PI); c.strokeStyle = color; c.lineWidth = lw; c.stroke();
+  } else if (kind === 'stale') {
+    c.beginPath(); c.arc(x, y, r * 0.85, 0, TAU); c.strokeStyle = color; c.lineWidth = lw; c.stroke();
+    c.beginPath(); c.moveTo(x, y - r * 0.5); c.lineTo(x, y); c.lineTo(x + r * 0.36, y + r * 0.22); c.strokeStyle = color; c.lineWidth = lw * 0.8; c.stroke();
+  } else {
+    const q = r * 0.62;
+    c.beginPath(); c.moveTo(x - q, y - q); c.lineTo(x + q, y + q); c.moveTo(x + q, y - q); c.lineTo(x - q, y + q);
+    c.strokeStyle = color; c.lineWidth = lw * 1.15; c.stroke();
+  }
+}
+
+/**
+ * The badge in the free span [x0, x1] of the top row, centred on its middle, on the line cy of
+ * text size ls: a tinted pill with the state's shape and word. Too narrow: the pill (shape and word)
+ * shrinks to 0.66, then only the shape stays in a small pill, then nothing. Always at full
+ * brightness, also when the picture is dimmed. beat: the dot is lit (the market clock's second is
+ * even); spin: the second, for the turning ring.
+ */
+function statusBadge(c, st, x0, x1, cy, ls, beat, spin) {
+  const S = STATUS[st];
+  if (!S || !(x1 > x0)) return;
+  const hw = (x1 - x0) / 2, cx = (x0 + x1) / 2;
+  const hp = 0.86 * ls, size = 0.6 * ls, d = 0.4 * ls, padX = 0.34 * ls, gap = 0.26 * ls;
+  const fullW = 2 * padX + d + gap + measure(c, S.word, size);
+  let k = Math.min(1, (2 * hw) / fullW), word = true;
+  if (k < 0.66) { // the word does not fit: the shape alone
+    word = false;
+    k = Math.min(1, (2 * hw) / (2 * padX + d));
+    if (k < 0.7) return;
+  }
+  const was = c.globalAlpha;
+  c.globalAlpha = 1;
+  const w = (word ? fullW : 2 * padX + d) * k, h = hp * k, left = cx - w / 2;
+  roundRect(c, left, cy - h / 2, w, h, h / 2);
+  c.fillStyle = alpha(S.color, 0.17);
+  c.fill();
+  c.strokeStyle = alpha(S.color, 0.65);
+  c.lineWidth = Math.max(1.5, 0.05 * ls);
+  c.stroke();
+  statusShape(c, st, left + (padX + d / 2) * k, cy, d * k, S.color, beat, spin);
+  if (word) text(c, S.word, left + (padX + d + gap) * k, cy, size * k, S.color);
+  c.globalAlpha = was;
+}
+
+/** The badge of a chart whose label ended at labelW and whose time left took leftW (0: none), in its box r with text size ls. */
+function statusAt(c, ch, r, ls, labelW, leftW, st) {
+  if (!STATUS[st]) return;
+  const cx = r.x + r.w / 2, gap = 0.5 * ls;
+  const lim = Math.min(cx - (r.x + labelW + gap), r.x + r.w - leftW - gap - cx); // half the free span around the middle
+  const left = Number.isFinite(ch.left) ? ch.left : null;
+  statusBadge(c, st, cx - lim, cx + lim, r.y + ls * 0.6, ls, left == null || left % 2 === 0, left ?? 0);
+}
+
+/**
+ * Two small arrows of text size s from x on, a width of 2.6 s: outward ← → = expanding, inward → ← =
+ * contracting, a dot = neither (clearly not the ▲ / ▼ of the rows below). Open strokes, no font.
+ */
+function trendArrows(c, x, cy, s, trend, color) {
+  const w = 2.6 * s;
+  if (!trend) { c.beginPath(); c.arc(x + w / 2, cy, 0.14 * s, 0, TAU); c.fillStyle = alpha(COLORS.muted, 0.8); c.fill(); return w; }
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  const arrow = (x1, x2, headLeft) => { // a shaft x1 → x2 with its head at the left or the right end
+    const hx = headLeft ? x1 : x2, dir = headLeft ? 1 : -1;
+    c.beginPath();
+    c.moveTo(x1, cy); c.lineTo(x2, cy);
+    c.moveTo(hx + dir * 0.34 * s, cy - 0.34 * s); c.lineTo(hx, cy); c.lineTo(hx + dir * 0.34 * s, cy + 0.34 * s);
+    c.strokeStyle = color; c.lineWidth = Math.max(1.6, 0.17 * s); c.stroke();
+  };
+  arrow(x + 0.1 * s, x + 1.15 * s, trend > 0);
+  arrow(x + 1.45 * s, x + 2.5 * s, trend < 0);
+  return w;
+}
+
+/** A small lightning bolt of height 1.3 s from x on, centred on cy: a burst now. */
+function bolt(c, x, cy, s, color) {
+  c.beginPath();
+  c.moveTo(x + 0.62 * s, cy - 0.62 * s); c.lineTo(x + 0.1 * s, cy + 0.08 * s); c.lineTo(x + 0.42 * s, cy + 0.08 * s);
+  c.lineTo(x + 0.2 * s, cy + 0.66 * s); c.lineTo(x + 0.8 * s, cy - 0.1 * s); c.lineTo(x + 0.46 * s, cy - 0.1 * s);
+  c.closePath();
+  c.fillStyle = color;
+  c.fill();
+}
+
+/**
+ * The volatility line: one line, right-aligned at `right` on the line cy, text size `size`, shrunk
+ * together to fit maxW. "VOL", five rising bars, the level's word, a bolt on a burst, and the arrows.
+ * vol: volOf's value, or null: "VOL --" in grey.
+ */
+function volLine(c, vol, right, cy, size, maxW) {
+  const lab = 'VOL', labS = 0.8 * size, gap = 0.45 * size;
+  const col = vol ? VOL_COLORS[vol.level] : COLORS.na, word = vol ? VOL_LEVELS[vol.level] : '--';
+  const labW = measure(c, lab, labS), wordW = measure(c, word, size);
+  const meterW = 5 * 0.2 * size + 4 * 0.1 * size, arrowW = 2.6 * size * 0.9, boltW = 1.2 * size;
+  const parts = vol ? [labW, meterW, wordW, arrowW] : [labW, wordW];
+  const total = parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1) + (vol?.spike ? boltW : 0);
+  const k = Math.min(1, maxW / total), s = size * k, g = gap * k;
+  let x = right - total * k;
+  text(c, lab, x, cy, labS * k, COLORS.muted);
+  x += labW * k + g;
+  if (vol) {
+    const fill = Math.min(5, vol.level + 1);
+    VOL_BARS.forEach((h, i) => {
+      const bw = 0.2 * s, bh = 0.92 * s * h;
+      roundRect(c, x + i * 0.3 * s, cy + 0.46 * s - bh, bw, bh, bw * 0.3);
+      c.fillStyle = i < fill ? col : VOL_DIM;
+      c.fill();
+    });
+    x += meterW * k + g;
+    if (vol.spike) { bolt(c, x - 0.1 * s, cy, 0.9 * s, col); x += boltW * k; }
+  }
+  x += text(c, word, x, cy, s, col) + g;
+  if (vol) trendArrows(c, x, cy, s * 0.9, vol.trend, vol.trend > 0 ? COLORS.text : COLORS.muted);
+}
 
 /**
  * The candle chart in box r: as many of the newest candles as fit at `slot` px each, and the
  * ranges and the latest E CHoCH / BOS lines among them. No candles: "no data yet".
  * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left, lines } (chartOf).
+ * ex: { status (statusOf: the badge, none without it), vol (volOf's value or null: the volatility
+ * line, "--" for null; none when undefined) }. The badge is also drawn without candles.
  */
-function candleChart(c, ch, r, line) {
+function candleChart(c, ch, r, line, ex = {}) {
   const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line);
   const area = { x: r.x, y: r.y + ls * 1.2, w: r.w, h: r.h - ls * 1.2 - ps * 1.2 };
   const labelW = text(c, ch.label, r.x, r.y + ls * 0.6, ls, COLORS.info, { maxW: r.w * 0.4 });
   const list = (ch.candles ?? []).slice(-Math.max(1, Math.floor(area.w / slot)));
   if (!list.length || !(area.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
+    statusAt(c, ch, r, ls, labelW, 0, ex.status);
     return;
   }
   // newest candle at the right edge
@@ -458,9 +649,11 @@ function candleChart(c, ch, r, line) {
   for (const { b } of marks) { hi = Math.max(hi, b.price); lo = Math.min(lo, b.price); } // and a line drawn
   if (!(hi > lo)) { hi += 1; lo -= 1; }
   const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
-  // top right: the time left until the running candle closes
-  if (Number.isFinite(ch.left)) text(c, leftText(ch.left), r.x + r.w, r.y + ls * 0.6, ls, COLORS.text, { align: 'right', maxW: Math.max(0, r.w - labelW - ls) });
-  text(c, priceText(lo), r.x + r.w, area.y + area.h + ps * 0.6, ps, COLORS.muted, { align: 'right', maxW: r.w * 0.9 });
+  // top right: the time left until the running candle closes; between it and the label: the status badge
+  const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), r.x + r.w, r.y + ls * 0.6, ls, COLORS.text, { align: 'right', maxW: Math.max(0, r.w - labelW - ls) }) : 0;
+  statusAt(c, ch, r, ls, labelW, leftW, ex.status);
+  // bottom right, in the strip under the candles: the market's volatility, one small line
+  if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, area.y + area.h + ps * 0.6, 0.38 * line, r.w * 0.9);
   for (const d of drawn) rangeBack(c, d.r, d.x0, d.x1, d.xEnd, py, line, slot);
   // the candles: one path and one fill per colour
   const body = Math.max(1, slot * 0.66), wick = Math.max(1, body / 4);
@@ -654,7 +847,10 @@ function trendRow(c, t, r) {
 }
 
 /**
- * Paints the whole floating window. model: { live, chart (chartOf), smc (smcOf), trend, lines }.
+ * Paints the whole floating window. model: { live, status, chart (chartOf), smc (smcOf), trend, vol, lines }.
+ * status (optional, statusOf): the badge at the top; also drawn without a chart ("no data yet").
+ * vol (optional, volOf's value, or null): the volatility line under the chart, "--" for null and
+ * whenever the data is not live; none when the key is missing.
  * trend (optional, trendOf): the trend-strength row, right above the E / I line.
  * lines (optional): more lines of text above those, the lowest first, each a list of
  * parts ({ text, color } or { segs: [{ text, color }] }); the E / I line stays at the very bottom.
@@ -670,7 +866,10 @@ export function drawPip(c, model, { width, height, radius = 0 } = {}) {
   c.fillStyle = COLORS.bg;
   c.fillRect(0, 0, width, height);
   c.globalAlpha = model.live ? 1 : FROZEN;
-  candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.line);
+  candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.line, {
+    status: model.status,
+    vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
+  });
   row(c, smcParts(model.smc ?? smcOf(null)), L.smc);
   if (trend) trendRow(c, trend, L.rows[1]);
   extra.forEach((parts, k) => row(c, parts, L.rows[k + 1 + (trend ? 1 : 0)]));
