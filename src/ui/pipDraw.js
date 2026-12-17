@@ -66,10 +66,25 @@
  *    developing). Then M1 · M5 · M15: a label and a chip (tinted by the side of its RSI 14) of RSI
  *    3 · 7 · 14 (amber at their adaptive zone) over their slopes (filled strong, hollow weak, a bar
  *    flat), edged by a divergence of that timeframe (solid confirmed, dashed developing), in one line
- *    of their own (a volume engine to come adds its own line above it, where the reading was). The
- *    stochastic, M1's timing, M15's context, FUEL and the divergence's kind are computed, not drawn:
- *    the picture is too small to show them at a size that reads. The lines of the engines touch (no
- *    gap); the picture is made taller for them (src/ui/videoPip.js), so the chart keeps its height.
+ *    of their own. The stochastic, M1's timing, M15's context, FUEL and the divergence's kind are
+ *    computed, not drawn: the picture is too small to show them at a size that reads.
+ *  - Above the RSI line, right under the chart, the volume engine FLOW (src/analyzers/volume.js; only
+ *    with model.flow), at the RSI line's sizes. At the left, right under the RSI reading and as
+ *    wide, the M5 flow state (HEAVY BUYING, SELLING FADES, BUYING CLIMAX, SELLERS ABSORBED, LIGHT
+ *    PULLBACK, HEAVY PULLBACK, BUYING RESUMES, THIN MARKET, MIXED FLOW, FLOW UNKNOWN: green / red a
+ *    side, amber a push running out, grey none) with its sign (chevrons, a climax bar, a lid, a step,
+ *    low bars), under it "M5 SPOT" (Binance Spot only), three dots and its stage, the chip edged by
+ *    the bounce the volume backs (solid confirmed, dashed developing). Then participation: "×1.4"
+ *    (the volume against what is normal for this hour of the day, UTC) over five circles (0.5, 0.8,
+ *    1.5 and 2.5 times light one more), one neutral colour (it has no side), the chip edged dashed
+ *    while it is the running candle's pace. Then the push: taker buying against selling of the last
+ *    finished M5 candle as a bar from the middle (green right, red left, full at ±0.5), a chevron at
+ *    its tip pointing out when it grew, in when it shrank, the chip edged by a delta divergence. At
+ *    the right M1 and M15's push as a mark (filled strong, hollow weak, a bar none), a pill behind
+ *    them when M1, M5 and M15 push the same way. "––" and NO DATA when unknown. RVOL of M1 and M15,
+ *    their divergence and the trade size are computed, not drawn.
+ *  - The lines of the engines touch (no gap); the picture is made taller for them
+ *    (src/ui/videoPip.js), so the chart keeps its height.
  *  - Phones round the window's corners: everything stays inside a margin the rounding cannot
  *    reach (cornerPad). Every text is measured and shrunk to its own box.
  *  - Data that is not live (offline, stale, syncing): the whole picture is dimmed.
@@ -905,10 +920,21 @@ const SIDED = new Set(['strong', 'lead', 'weakening', 'early', 'exhausted', 'pul
 const DIV_STAGES = new Set(['dev', 'pend', 'conf', 'weak', 'void']);
 const TIMINGS = new Set(['ready', 'wait', 'late']), CONTEXTS = new Set(['with', 'neutral', 'against']);
 
-/** How much taller a picture of base height `base` is made for the RSI engine's line, so its chart keeps its height (the engines' lines touch: one gap less). */
-export function rsiExtra(width, base) {
+/**
+ * How much taller a picture of base height `base` is made for `lines` engine lines (RSI, volume)
+ * above the trend line, so its chart keeps its height: a line each, one gap less (the engines'
+ * lines touch each other and the line under them, so the first one takes the place of a gap).
+ */
+export function engineExtra(width, base, lines = 1) {
+  const n = Math.max(0, Math.floor(lines) || 0);
+  if (!n) return 0;
   const { line, gap } = lineOf(width, base);
-  return line - gap;
+  return n * line - gap;
+}
+
+/** How much taller a picture is made for the RSI engine's line alone (engineExtra of one line). */
+export function rsiExtra(width, base) {
+  return engineExtra(width, base, 1);
 }
 
 /**
@@ -1086,8 +1112,215 @@ function rsiTfRow(c, rsi, r) {
   RSI_ROW.forEach((id, i) => rsiTf(c, id, rsi[id], x + i * (W.tf + W.gap) * k, r, k, W));
 }
 
+/* ---------- the volume engine, FLOW (src/analyzers/volume.js) ---------- */
+
+/** Participation has no side: one neutral ink (no green or red, not the volatility's cool-to-warm colours). */
+export const FLOW_NEUTRAL = COLORS.text;
+const flowSide = rsiSide;
+const buyOrSell = (s) => (s > 0 ? 'BUYING' : 'SELLING');
+/** The M5 states' words, colour and sign: green / red a side, amber a push running out, slate none. */
+export const FLOW_STATES = Object.freeze({
+  heavy: { word: (s) => `HEAVY ${buyOrSell(s)}`, color: (s) => flowSide(s), icon: 'chev2' },
+  fades: { word: (s) => `${buyOrSell(s)} FADES`, color: () => RSI_COLORS.warn, icon: 'chev1' },
+  climax: { word: (s) => `${buyOrSell(s)} CLIMAX`, color: () => RSI_COLORS.warn, icon: 'spike' },
+  absorbed: { word: (s) => `${who(s)} ABSORBED`, color: () => RSI_COLORS.warn, icon: 'lid' },
+  light: { word: () => 'LIGHT PULLBACK', color: (s) => flowSide(s), icon: 'step' },
+  heavyPull: { word: () => 'HEAVY PULLBACK', color: () => RSI_COLORS.warn, icon: 'step' },
+  resumes: { word: (s) => `${buyOrSell(s)} RESUMES`, color: (s) => flowSide(s), icon: 'chev2' },
+  thin: { word: () => 'THIN MARKET', color: () => RSI_COLORS.na, icon: 'thin' },
+  mixed: { word: () => 'MIXED FLOW', color: () => RSI_COLORS.na, icon: null },
+});
+/** A stage's word and how many of the three dots are lit (as the RSI reading's). */
+export const FLOW_STAGES = Object.freeze({
+  dev: ['DEVELOPING', 1], pend: ['PENDING', 2], conf: ['CONFIRMED', 3], fade: ['FADING', 2], void: ['INVALIDATED', 0], none: ['NO SIDE', 0],
+});
+const FLOW_SIDED = new Set(['heavy', 'fades', 'climax', 'absorbed', 'light', 'heavyPull', 'resumes']);
+/** RVOL (tenths) where one more of the five circles lights: 0.5, 0.8, 1.5 and 2.5 times normal. */
+export const FLOW_CIRCLES = Object.freeze([5, 8, 15, 25]);
+
 /**
- * Paints the whole floating window. model: { live, status, chart (chartOf), smc (smcOf), trend, vol, lines, rsi }.
+ * The volume engine's value as it can be drawn (src/analyzers/volume.js flowModel), anything else
+ * unknown: { m5: { state, side, stage, bounce: { dir, stage } or null } or null, M5: { r (RVOL in
+ * tenths), live, d (delta in 0.05 steps, −20 … 20), trend (−1 … 1), div: { dir, stage } or null } or
+ * null, M1: { d } or null, M15: { d } or null }.
+ */
+export function flowOf(x) {
+  const dir = (v) => (v === 1 || v === -1 ? v : 0);
+  const steps = (v) => (Number.isInteger(v) ? Math.max(-20, Math.min(20, v)) : null);
+  const edge = (e) => (e && dir(e.dir) && FLOW_STAGES[e.stage] && e.stage !== 'void' && e.stage !== 'none' ? { dir: e.dir, stage: e.stage } : null);
+  const m = x?.m5;
+  const m5 = m && FLOW_STATES[m.state] && FLOW_STAGES[m.stage] && (!FLOW_SIDED.has(m.state) || dir(m.side))
+    ? { state: m.state, side: FLOW_SIDED.has(m.state) ? m.side : 0, stage: m.stage, bounce: edge(m.bounce) } : null;
+  const f = x?.M5;
+  const M5 = f ? {
+    r: Number.isInteger(f.r) && f.r >= 0 ? Math.min(999, f.r) : null, live: f.live === true, d: steps(f.d),
+    trend: dir(f.trend), div: edge(f.div),
+  } : null;
+  const tf = (t) => (t && steps(t.d) != null ? { d: steps(t.d) } : null);
+  return { m5, M5, M1: tf(x?.M1), M15: tf(x?.M15) };
+}
+
+/** "×" before a ratio, drawn (not a font's sign). */
+function times(c, x, cy, s, color) {
+  const d = 0.22 * s;
+  c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.11 * s); c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x - d, cy - d); c.lineTo(x + d, cy + d); c.moveTo(x + d, cy - d); c.lineTo(x - d, cy + d); c.stroke();
+}
+/** n chevrons of size s centred at (x, cy), pointing up (dir > 0) or down. */
+function chevrons(c, x, cy, s, dir, color, n) {
+  c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.13 * s); c.lineCap = 'round'; c.lineJoin = 'round';
+  for (let i = 0; i < n; i++) {
+    const y = cy + dir * (i - (n - 1) / 2) * 0.32 * s;
+    c.beginPath(); c.moveTo(x - 0.32 * s, y + dir * 0.17 * s); c.lineTo(x, y - dir * 0.17 * s); c.lineTo(x + 0.32 * s, y + dir * 0.17 * s); c.stroke();
+  }
+}
+/**
+ * A state's sign from x (its left), size s: two chevrons (a push), one (fading), a tall bar among
+ * short ones with a burst (a climax), bars under a lid on the side the push went (absorbed), a step
+ * (a pullback), three low bars (thin).
+ */
+function flowSign(c, kind, x, cy, s, dir, color) {
+  if (kind === 'chev2' || kind === 'chev1') { chevrons(c, x + 0.35 * s, cy, s, dir || 1, color, kind === 'chev2' ? 2 : 1); return; }
+  if (kind === 'step') { stepArrow(c, x, cy, 0.75 * s, dir || 1, color); return; }
+  c.fillStyle = color;
+  if (kind === 'spike') {
+    const bw = 0.14 * s, base = cy + 0.42 * s;
+    for (const [dx, hh] of [[0, 0.3], [0.22, 0.82], [0.44, 0.38]]) c.fillRect(x + dx * s, base - hh * s, bw, hh * s);
+    c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.08 * s); c.lineCap = 'round';
+    const tx = x + 0.29 * s, ty = base - 0.95 * s;
+    c.beginPath(); c.moveTo(tx - 0.2 * s, ty + 0.02 * s); c.lineTo(tx - 0.32 * s, ty - 0.06 * s); c.moveTo(tx + 0.2 * s, ty + 0.02 * s); c.lineTo(tx + 0.32 * s, ty - 0.06 * s); c.stroke();
+  } else if (kind === 'lid') {
+    const bw = 0.16 * s, top = cy - 0.36 * s, bot = cy + 0.42 * s, up = dir >= 0;
+    const y0 = up ? top + 0.14 * s : top, y1 = up ? bot : bot - 0.14 * s;
+    for (const dx of [0.1, 0.32, 0.54]) c.fillRect(x + dx * s, y0, bw, y1 - y0);
+    c.fillRect(x, up ? top - 0.04 * s : bot - 0.04 * s, 0.8 * s, 0.1 * s);
+  } else if (kind === 'thin') {
+    for (const dx of [0, 0.24, 0.48]) c.fillRect(x + dx * s, cy + 0.2 * s, 0.14 * s, 0.2 * s);
+  }
+}
+/** A chip of the line r from x, w wide (as the RSI line's): fill, an edge (solid, or dashed while developing), or a dashed grey edge when unknown. */
+function flowChip(c, x, r, w, { fill = null, edge = null, unknown = false } = {}) {
+  const h = r.h, y0 = r.y + 0.06 * h, ch = 0.88 * h, rad = 0.2 * h;
+  roundRect(c, x, y0, w, ch, rad);
+  if (fill) { c.fillStyle = fill; c.fill(); }
+  if (edge) {
+    roundRect(c, x, y0, w, ch, rad);
+    if (edge.dashed) dashed(c, h, edge.color);
+    else { c.strokeStyle = edge.color; c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke(); }
+  } else if (unknown) { roundRect(c, x, y0, w, ch, rad); dashed(c, h, alpha(RSI_COLORS.na, 0.6)); }
+}
+/** The edge of a bounce or a divergence ({ dir, stage }): its side's colour, dashed until confirmed. */
+const flowEdge = (e) => (e ? { color: flowSide(e.dir), dashed: !(e.stage === 'conf' || e.stage === 'fade') } : null);
+const ratioText = (r) => (r == null ? '––' : r >= 100 ? String(Math.round(r / 10)) : (r / 10).toFixed(1));
+const circlesLit = (r) => (r == null ? 0 : 1 + FLOW_CIRCLES.filter((x) => r >= x).length);
+
+/** The line's widths at line height h, unshrunk: the state chip (as wide as the RSI reading's, at least), the participation chip, M1 / M15. */
+function flowWidths(c, h) {
+  const words = Object.values(FLOW_STATES).flatMap((S) => [S.word(1), S.word(-1)]).concat('FLOW UNKNOWN');
+  const top = Math.max(...words.map((w) => measure(c, w, RSI_SIZE.word * h)));
+  const stages = Object.values(FLOW_STAGES).map(([w]) => w).concat('NO DATA');
+  const low = measure(c, 'M5', RSI_SIZE.small * h) + 0.12 * h + measure(c, 'SPOT', RSI_SIZE.small * h) + 0.24 * h + dotsW(h)
+    + Math.max(...stages.map((w) => measure(c, w, RSI_SIZE.small * h)));
+  const state = Math.max(rsiWidths(c, h).state, 0.78 * h + Math.max(top, low) + 0.2 * h);
+  return { state, part: 1.25 * h, tf: measure(c, 'M15', RSI_SIZE.label * h) + 0.6 * h, gap: 0.24 * h, push: 2 * h };
+}
+
+/** The M5 state chip from x: sign, state, and "M5 SPOT", three stage dots and the stage; edged by the bounce the volume backs. */
+function flowState(c, m, x, r, k, w) {
+  const T = RSI_COLORS, h = r.h, S = m ? FLOW_STATES[m.state] : null, col = S ? S.color(m.side) : T.na;
+  const [stage, lit] = m ? FLOW_STAGES[m.stage] : ['NO DATA', 0];
+  flowChip(c, x, r, w, { fill: alpha(col, 0.14), edge: flowEdge(m?.bounce), unknown: !m });
+  if (S) flowSign(c, S.icon, x + 0.14 * h * k, r.y + h / 2, 0.55 * h * k, m.side, col);
+  const tx = x + 0.78 * h * k, sy = r.y + 0.72 * h, ss = RSI_SIZE.small * h * k;
+  text(c, S ? S.word(m.side) : 'FLOW UNKNOWN', tx, r.y + 0.36 * h, RSI_SIZE.word * h * k, col);
+  let sx = tx + text(c, 'M5', tx, sy, ss, T.info) + 0.12 * h * k;
+  sx += text(c, 'SPOT', sx, sy, ss, T.label) + 0.12 * h * k;
+  for (let i = 0; i < 3; i++) dot(c, sx + (0.07 + 0.16 * i) * h * k, sy, 0.07 * h * k, i < lit ? col : T.dim);
+  text(c, stage, sx + (dotsW(h) + 0.12 * h) * k, sy, ss, T.muted);
+}
+
+/** Participation: "×1.4" over five circles, neutral; the chip's edge dashed while it is the running candle's pace. */
+function flowPart(c, f, x, r, k, w) {
+  const h = r.h, r10 = f?.r ?? null, cx = x + w / 2, s = RSI_SIZE.num * h * k, y = r.y + 0.37 * h;
+  flowChip(c, x, r, w, { fill: alpha(RSI_COLORS.na, 0.12), edge: f?.live ? { color: alpha(FLOW_NEUTRAL, 0.55), dashed: true } : null, unknown: r10 == null });
+  const str = ratioText(r10), tw = measure(c, str, s), cw = r10 == null ? 0 : 0.52 * s, x0 = cx - (tw + cw) / 2;
+  if (r10 != null) times(c, x0 + 0.24 * s, y, s, FLOW_NEUTRAL);
+  text(c, str, x0 + cw, y, s, r10 == null ? RSI_COLORS.na : FLOW_NEUTRAL);
+  const lit = circlesLit(r10), u = h * k;
+  for (let i = 0; i < 5; i++) dot(c, cx - 0.45 * u + (0.07 + 0.19 * i) * u, r.y + 0.74 * h, 0.07 * u, i < lit ? FLOW_NEUTRAL : RSI_COLORS.dim, i >= lit);
+}
+
+/**
+ * The push: the last finished M5 candle's taker buying against selling as a bar from the middle
+ * (green right: buyers, red left: sellers; full at ±0.5), and at its tip a chevron, pointing out
+ * when the push grew against the candles before, in when it shrank. The chip is edged by a delta
+ * divergence (solid confirmed, dashed developing, in its side's colour).
+ */
+function flowPush(c, f, x, r, k, w) {
+  const h = r.h, cx = x + w / 2, cy = r.y + h / 2, half = Math.max(0, w / 2 - 0.45 * h * k), th = 0.2 * h * k;
+  flowChip(c, x, r, w, { fill: alpha(RSI_COLORS.na, 0.12), edge: flowEdge(f?.div), unknown: f?.d == null });
+  c.fillStyle = 'rgba(255,255,255,0.10)';
+  roundRect(c, cx - half, cy - th / 2, 2 * half, th, th / 2);
+  c.fill();
+  const d = f?.d;
+  if (d != null && d !== 0) {
+    const sg = Math.sign(d), len = (Math.min(10, Math.abs(d)) / 10) * half;
+    c.fillStyle = flowSide(sg);
+    c.fillRect(sg > 0 ? cx : cx - len, cy - th / 2, len, th);
+    if (f.trend) {
+      const tip = cx + sg * (len + 0.9 * th), a = 0.75 * th, out = f.trend > 0 ? sg : -sg;
+      c.strokeStyle = flowSide(sg); c.lineWidth = Math.max(1.5, 0.32 * th); c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(tip - out * a * 0.6, cy - a); c.lineTo(tip + out * a * 0.6, cy); c.lineTo(tip - out * a * 0.6, cy + a); c.stroke();
+    }
+  }
+  c.fillStyle = FLOW_NEUTRAL;
+  c.fillRect(cx - 0.75, cy - th * 0.9, 1.5, th * 1.8);
+}
+
+/** One timeframe's push (M1, M15): its label and a mark, solid strong (0.15+), hollow weak, a bar none, "––" unknown. */
+function flowTf(c, id, f, x, r, k) {
+  const h = r.h, mid = r.y + h / 2, ms = 0.36 * h * k;
+  const lw = text(c, id, x, mid, RSI_SIZE.label * h * k, RSI_COLORS.label) + 0.08 * h * k;
+  if (f == null) { text(c, '––', x + lw, mid, RSI_SIZE.num * h * k, RSI_COLORS.na); return; }
+  const a = Math.abs(f.d);
+  if (a < 1) bar(c, x + lw + ms / 2, mid, ms, alpha(RSI_COLORS.na, 0.8));
+  else mark(c, x + lw + ms / 2, mid, ms, f.d > 0, a < 3, flowSide(Math.sign(f.d)));
+}
+
+/** The way all three timeframes push (each at least 0.05 the same way), or 0. */
+function flowAligned(f) {
+  const ways = [f.M1?.d, f.M5?.d, f.M15?.d].map((d) => (d != null && Math.abs(d) >= 1 ? Math.sign(d) : 0));
+  return ways[0] && ways.every((w) => w === ways[0]) ? ways[0] : 0;
+}
+
+/**
+ * The volume line r: the M5 state chip at the left (right under the RSI reading, as wide), then
+ * participation, the push (it takes the room left), and M1 · M15 at the right, a pill behind them
+ * when all three timeframes push the same way. Shrunk together only when wider than the line.
+ */
+function flowRow(c, f, r) {
+  const h = r.h, W = flowWidths(c, h);
+  const push = Math.max(W.push, r.w - W.state - W.part - 2 * W.tf - 4 * W.gap);
+  const total = W.state + W.part + push + 2 * W.tf + 4 * W.gap, k = Math.min(1, r.w / total);
+  let x = r.x;
+  flowState(c, f.m5, x, r, k, W.state * k);
+  x += (W.state + W.gap) * k;
+  flowPart(c, f.M5, x, r, k, W.part * k);
+  x += (W.part + W.gap) * k;
+  flowPush(c, f.M5, x, r, k, push * k);
+  x = r.x + r.w - (2 * W.tf + W.gap) * k;
+  const way = flowAligned(f);
+  if (way) {
+    roundRect(c, x - 0.12 * h * k, r.y + 0.14 * h, (2 * W.tf + W.gap + 0.12 * h) * k, 0.72 * h, 0.36 * h);
+    c.fillStyle = alpha(flowSide(way), 0.25);
+    c.fill();
+  }
+  flowTf(c, 'M1', f.M1, x, r, k);
+  flowTf(c, 'M15', f.M15, x + (W.tf + W.gap) * k, r, k);
+}
+
+/**
+ * Paints the whole floating window. model: { live, status, chart (chartOf), smc (smcOf), trend, vol, lines, rsi, flow }.
  * status (optional, statusOf): the badge at the top; also drawn without a chart ("no data yet").
  * vol (optional, volOf's value, or null): the volatility line under the chart, "--" for null and
  * whenever the data is not live; none when the key is missing.
@@ -1096,17 +1329,20 @@ function rsiTfRow(c, rsi, r) {
  * parts ({ text, color } or { segs: [{ text, color }] }); the E / I line stays at the very bottom.
  * rsi (optional, src/analyzers/rsi.js rsiModel; null: unknown): M1 · M5 · M15 in a line above
  * those, and the M5 reading in the chart's bottom left corner; none when the key is missing.
+ * flow (optional, src/analyzers/volume.js flowModel; null: unknown): the volume line above the RSI
+ * line (above the lines under it without RSI); none when the key is missing.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
- * height the lines and the chart are sized for: a picture made taller for the RSI engine keeps them).
+ * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * Returns the layout used.
  */
 export function drawPip(c, model, { width, height, radius = 0, base = height } = {}) {
   const extra = (Array.isArray(model.lines) ? model.lines : []).filter((p) => Array.isArray(p) && p.length);
   const trend = model.trend && Array.isArray(model.trend.tfs) ? model.trend : null;
   const rsi = model.rsi === undefined ? null : rsiOf(model.rsi);
+  const flow = model.flow === undefined ? null : flowOf(model.flow);
   const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
   const below = 1 + (trend ? 1 : 0) + extra.length;
-  const L = pipLayout(width, height, radius, below + (rsi ? 1 : 0), b);
+  const L = pipLayout(width, height, radius, below + (rsi ? 1 : 0) + (flow ? 1 : 0), b);
   // the M5 reading sits in the chart, at the left of the strip under the candles (made a line high)
   const reading = rsi ? rsiReadingBox(c, L.chart, L.line) : null;
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -1126,6 +1362,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height } =
     rsiTfRow(c, rsi, L.rows[below]);
     rsiState(c, rsi.m5, reading.r.x, reading.r, reading.k, reading.W);
   }
+  if (flow) flowRow(c, flow, L.rows[below + (rsi ? 1 : 0)]);
   c.globalAlpha = 1;
   return L;
 }
