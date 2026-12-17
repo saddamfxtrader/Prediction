@@ -6,6 +6,7 @@ import { RenderLoop } from '../src/ui/renderLoop.js';
 import { aggregateBars } from '../src/data/barBuilder.js';
 import { fractalStructure, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../src/analyzers/structure.js';
 import { volatilityHistory } from '../src/analyzers/volatility.js';
+import { rsiHistory } from '../src/analyzers/rsi.js';
 import { CHART_CANDLES } from '../src/config.js';
 
 const M = 60_000;
@@ -84,6 +85,10 @@ test('a new candle starts without the exchange: context prefetched, completed fr
   assert.ok(m5.ctx.vol, 'enough candles for it');
   assert.deepEqual(m5.ctx.vol, volatilityHistory(finished));
   assert.equal(m5.ctx.vol.level >= 0 && m5.ctx.vol.level <= 5, true);
+  // the RSI engine's M5 history: the same finished candles, once per candle, no request of its own
+  assert.ok(m5.ctx.rsi, 'enough candles for it');
+  assert.deepEqual(m5.ctx.rsi, rsiHistory(finished, 5 * M));
+  assert.equal(m5.ctx.rsi.t, open0, 'up to the candle that just closed');
 });
 
 test('without kept seconds the rollover asks the exchange as before', async () => {

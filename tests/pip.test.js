@@ -71,9 +71,9 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { drawPip, pipLayout, cornerPad, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, cornerPad, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiLines, rsiExtra, rsiOf, RSI_STATES, RSI_STAGES } = await import('../src/ui/pipDraw.js');
 const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
-const { VideoPip, pictureSize, windowCssWidth } = await import('../src/ui/videoPip.js');
+const { VideoPip, pictureSize, pictureFrame, baseAspect, windowCssWidth } = await import('../src/ui/videoPip.js');
 
 const SHAPES = [16 / 9, 2, 2.39, 1.5, 1.3, 1, 0.75, 0.5625, 1 / 2.39];
 const M5 = 300_000, T = Date.UTC(2026, 0, 5, 10);
@@ -140,7 +140,7 @@ test('layout: more lines go above the E / I line, which stays one line at the ve
     for (let k = 1; k < 3; k++) {
       const [below, above] = [three.rows[k - 1], three.rows[k]];
       assert.deepEqual([above.x, above.w, above.h], [below.x, below.w, below.h]);
-      assert.ok(above.y + above.h < below.y, 'above the one before, with a gap');
+      assert.equal(above.y + above.h, below.y, 'right above the one before: the lines touch');
     }
     assert.ok(three.chart.y + three.chart.h < three.rows[2].y && three.chart.h > 0, 'the chart above all of them');
     assert.ok(three.chart.h < one.chart.h);
@@ -171,10 +171,10 @@ test('picture size: about the same pixel count at every shape, within Android li
 });
 
 /** Every text inside the corner-safe area, no two texts overlapping, no bad text or coordinates. */
-function checkDrawing(m, aspect, radius, label) {
-  const { width, height } = pictureSize(aspect);
+function checkDrawing(m, aspect, radius, label, frame = pictureSize(aspect)) {
+  const { width, height, base = height } = frame;
   const c = recorder();
-  const L = drawPip(c, m, { width, height, radius });
+  const L = drawPip(c, m, { width, height, radius, base });
   const e = 0.5;
   for (const t of c.texts) {
     assert.doesNotMatch(t.str, BAD, `${label}: ${t.str}`);
@@ -1501,4 +1501,197 @@ test('floating window: the badge and the volatility repaint only when they chang
   } finally {
     await pip.close();
   }
+});
+
+// ---------- the RSI engine's lines (src/analyzers/rsi.js rsiModel) ----------
+
+const { trendOf } = await import('../src/ui/pipDraw.js');
+/** The RSI values of one timeframe as rsiModel gives them. */
+const tfRsi = (r, side, extra = {}) => ({ r, slope: [1, 0, -1], zone: [0, 0, 0], side, div: null, sto: { dir: 1, extreme: false }, ...extra });
+const DIV = (kind, dir, stage, layers = [3, 7, 14]) => ({ kind, dir, layers, stage });
+/** Readings for every state and stage the picture shows, unknown ones and the widest. */
+const RSI_CASES = {
+  exhausted: { M1: tfRsi([29, 42, 48], 0, { div: DIV('H', 1, 'weak', [3]), sto: { dir: 1, extreme: true } }), M5: tfRsi([43, 47, 45], -1, { slope: [-2, -1, 0], div: DIV('R', 1, 'conf') }), M15: tfRsi([48, 40, 40], -1), m5: { state: 'exhausted', side: -1, stage: 'conf', bounce: { type: 'exh', dir: 1, stage: 'conf' }, fuel: 7, timing: 'wait', context: 'against' } },
+  early: { M1: tfRsi([64, 51, 45], 1), M5: tfRsi([21, 30, 34], -1, { zone: [0, 0, -1], div: DIV('R', 1, 'dev', [3, 7]) }), M15: tfRsi([30, 34, 39], -1), m5: { state: 'early', side: -1, stage: 'str', bounce: { type: 'exh', dir: 1, stage: 'str' }, fuel: 31, timing: 'ready', context: 'with' } },
+  pullback: { M1: tfRsi([19, 35, 47], -1), M5: tfRsi([24, 44, 56], 1, { div: DIV('H', 1, 'pend', [3, 7]) }), M15: tfRsi([55, 58, 61], 1), m5: { state: 'pullback', side: 1, stage: 'pend', bounce: { type: 'pb', dir: 1, stage: 'pend' }, fuel: 62, timing: 'wait', context: 'with' } },
+  recovering: { M1: tfRsi([60, 55, 52], 1), M5: tfRsi([58, 52, 57], 1, { div: DIV('H', 1, 'conf', [7]) }), M15: tfRsi([55, 58, 61], 1), m5: { state: 'recovering', side: 1, stage: 'conf', bounce: { type: 'pb', dir: 1, stage: 'conf' }, fuel: 55, timing: 'late', context: 'neutral' } },
+  resumed: { M1: null, M5: tfRsi([12, 25, 33], -1, { zone: [-1, -1, 0], div: DIV('R', 1, 'void', [3]) }), M15: tfRsi([40, 44, 47], -1), m5: { state: 'resumed', side: -1, stage: 'void', bounce: null, fuel: 80, timing: null, context: null } },
+  strong: { M1: tfRsi([71, 64, 58], 1), M5: tfRsi([99, 99, 99], 1, { zone: [1, 1, 1] }), M15: tfRsi([66, 58, 55], 1), m5: { state: 'strong', side: 1, stage: 'trend', bounce: null, fuel: 99, timing: 'late', context: 'with' } },
+  weakening: { M1: tfRsi([58, 49, 44], 1), M5: tfRsi([34, 33, 36], -1), M15: tfRsi([33, 36, 40], -1), m5: { state: 'weakening', side: -1, stage: 'watch', bounce: null, fuel: 46, timing: 'wait', context: 'with' } },
+  lead: { M1: tfRsi([50, 50, 50], 0), M5: tfRsi([55, 53, 54], 1), M15: tfRsi([50, 50, 50], 0), m5: { state: 'lead', side: 1, stage: 'trend', bounce: null, fuel: 20, timing: 'wait', context: 'neutral' } },
+  mixed: { M1: tfRsi([50, 50, 50], 0), M5: tfRsi([0, 0, 0], 0, { sto: null }), M15: null, m5: { state: 'mixed', side: 0, stage: 'none', bounce: null, fuel: null, timing: null, context: null } },
+  unknown: null,
+  'M5 unknown': { M1: tfRsi([50, 50, 50], 0), M5: null, M15: null, m5: null },
+  junk: { M1: { r: [NaN, 1, 2] }, M5: { r: [1, 2, 3], slope: 'x', div: { kind: 'Z' } }, M15: 'x', m5: { state: 'nope', side: 7, fuel: 1e9 } },
+};
+const withRsi = (rsi, extra = {}) => model({ trend: trendOf({ M1: null, M5: null, M15: null }), rsi, ...extra });
+/** The RSI lines of a layout drawn with 2 lines below them (E / I and trend). */
+const rsiRowsOf = (L) => L.rows.slice(2);
+const textsIn = (c, r) => c.texts.filter((t) => t.y0 >= r.y - 1e-6 && t.y1 <= r.y + r.h + 1e-6);
+
+test('RSI lines: every state, unknown and broken values, at every shape: inside the corners, no overlap, no text under 8 px', () => {
+  for (const aspect of SHAPES) {
+    const frame = pictureFrame(aspect, true);
+    for (const [name, rsi] of Object.entries(RSI_CASES)) {
+      const c = checkDrawing(withRsi(rsi), aspect, (CORNER_CSS * frame.width) / 260, `${name} @ ${aspect.toFixed(2)}`, frame);
+      const strs = c.texts.map((t) => t.str);
+      assert.ok(strs.includes('M5') && strs.includes('M15'), `${name}: the cards are drawn`);
+      // the RSI lines write whole numbers of two digits at most: never a price
+      assert.ok(strs.every((x) => !/\d{3}/.test(x) || /^\d:\d\d$/.test(x)), `${name}: ${strs.filter((x) => /\d{3}/.test(x))}`);
+    }
+  }
+});
+
+test('RSI lines: the M5 reading\'s words, its stage and its bounce; unknown: "RSI UNKNOWN", "NO DATA", dashed cells', () => {
+  const words = (rsi, width = 1280) => {
+    const frame = pictureFrame(width / 720, true), c = recorder();
+    drawPip(c, withRsi(rsi), { ...frame, radius: 0 });
+    return c.texts.map((t) => t.str);
+  };
+  assert.ok(words(RSI_CASES.exhausted).includes('SELLERS EXHAUSTED'));
+  assert.ok(words(RSI_CASES.exhausted).includes('CONFIRMED'));
+  assert.ok(words(RSI_CASES.exhausted).includes('EXHAUSTION BOUNCE'));
+  assert.ok(words(RSI_CASES.exhausted).includes('SELL FUEL'));
+  assert.ok(words(RSI_CASES.pullback).includes('BUYERS PULLBACK'));
+  assert.ok(words(RSI_CASES.pullback).includes('PENDING'));
+  assert.ok(words(RSI_CASES.pullback).includes('PULLBACK BOUNCE'));
+  assert.ok(words(RSI_CASES.early).includes('STRENGTHENING'));
+  assert.ok(words(RSI_CASES.resumed).includes('INVALIDATED'));
+  assert.ok(words(RSI_CASES.resumed).includes('NO BOUNCE SETUP'));
+  assert.ok(words(RSI_CASES.strong).includes('STRONG BUYERS'));
+  assert.ok(words(RSI_CASES.mixed).includes('MIXED MOMENTUM'));
+  for (const rsi of [RSI_CASES.unknown, RSI_CASES['M5 unknown'], RSI_CASES.junk]) {
+    const w = words(rsi);
+    assert.ok(w.includes('RSI UNKNOWN') && w.includes('NO DATA'));
+    assert.ok(w.includes('––'), 'unknown cells');
+    assert.ok(!w.some((x) => /FUEL|BOUNCE$/.test(x)));
+  }
+  for (const [state, S] of Object.entries(RSI_STATES)) for (const side of [1, -1]) assert.match(S.word(side), /^[A-Z][A-Z ]+$/, state);
+  assert.deepEqual(Object.keys(RSI_STAGES), ['dev', 'str', 'pend', 'conf', 'weak', 'void', 'trend', 'watch', 'none']);
+});
+
+test('RSI lines: a developing divergence or bounce looks different from a confirmed one (outline only, no fill)', () => {
+  const chips = (stage) => {
+    const rsi = { ...RSI_CASES.exhausted, M5: { ...RSI_CASES.exhausted.M5, div: DIV('R', 1, stage) }, m5: { ...RSI_CASES.exhausted.m5, stage, bounce: { type: 'exh', dir: 1, stage } } };
+    const frame = pictureFrame(16 / 9, true), c = recorder();
+    const L = drawPip(c, withRsi(rsi), { ...frame, radius: 0 });
+    const band = (r) => ({ y0: r.y, y1: r.y + r.h });
+    const [cards, banner] = rsiRowsOf(L);
+    const fills = (r) => shapesIn(c, band(r)).filter((sh) => sh.kind === 'fill' && sh.color.startsWith(rgbaOf(COLORS.bull))).length;
+    return { card: fills(cards), banner: fills(banner) };
+  };
+  const conf = chips('conf'), dev = chips('dev');
+  assert.ok(conf.card > dev.card, 'the M5 card\'s divergence chip: filled when confirmed');
+  assert.ok(conf.banner > dev.banner, 'the bounce: filled when confirmed');
+});
+
+test('RSI lines: above the trend line, touching; landscape: cards, then the M5 line; portrait: M15, M1, M5, then the M5 line; the top one kept empty', () => {
+  for (const aspect of SHAPES) {
+    const frame = pictureFrame(aspect, true), c = recorder();
+    const L = drawPip(c, withRsi(RSI_CASES.exhausted), { ...frame, radius: 0 });
+    const rows = rsiRowsOf(L), portrait = frame.width < frame.base;
+    assert.equal(rows.length, portrait ? 5 : 3, `${aspect}`);
+    assert.equal(rows.length, rsiLines(frame.width, frame.base));
+    for (let k = 1; k < L.rows.length; k++) assert.equal(L.rows[k].y + L.rows[k].h, L.rows[k - 1].y, 'the lines touch');
+    const ids = (r) => textsIn(c, r).map((t) => t.str).filter((x) => /^M(1|5|15)$/.test(x));
+    if (portrait) {
+      assert.deepEqual([ids(rows[0]), ids(rows[1]), ids(rows[2])], [['M15'], ['M1'], ['M5']]);
+      assert.ok(textsIn(c, rows[3]).some((t) => t.str === 'SELLERS EXHAUSTED'));
+    } else {
+      assert.deepEqual(ids(rows[0]), ['M1', 'M5', 'M15']);
+      assert.ok(textsIn(c, rows[1]).some((t) => t.str === 'SELLERS EXHAUSTED'));
+    }
+    // the line kept for a volume engine: nothing drawn in it
+    const top = rows.at(-1), band = { y0: top.y + 0.5, y1: top.y + top.h - 0.5 };
+    assert.deepEqual(textsIn(c, top), []);
+    assert.deepEqual(shapesIn(c, band), []);
+    assert.ok(c.bars.every((b) => b.w >= frame.width || b.y + b.h <= band.y0 || b.y >= band.y1), 'no bar in it');
+    assert.ok(L.chart.y + L.chart.h < top.y, 'the chart above all of them');
+  }
+});
+
+test('taller picture: the chart and the lines under it keep the size they have today; only a picture that cannot grow (1:2.39) gives up chart', () => {
+  for (const aspect of SHAPES) {
+    const { width, height } = pictureSize(aspect), frame = pictureFrame(aspect, true), radius = (CORNER_CSS * width) / 260;
+    assert.equal(frame.width, width);
+    assert.equal(frame.base, height);
+    const L = drawPip(recorder(), withRsi(RSI_CASES.exhausted), { ...frame, radius });
+    const { line, gap } = lineOf(width, height), pad = L.pad;
+    assert.equal(L.line, line, 'lines as tall as at the base shape');
+    assert.equal(pad, pipLayout(width, height, radius).pad);
+    // today's chart: the base height less the margins, the E / I and trend lines, the gap between them and the chart's gap
+    const today = height - 2 * pad - 2 * line - 2 * gap;
+    if (frame.height === height + rsiExtra(width, height)) assert.equal(L.chart.h, today, `${aspect.toFixed(2)}`);
+    else {
+      assert.equal(frame.height, Math.floor(width * 2.39), 'never taller than a window can be');
+      assert.ok(L.chart.h < today && L.chart.h > 0.3 * height, `${aspect.toFixed(2)}: ${L.chart.h}`);
+    }
+  }
+  // 16:9: 1280 × 941, the chart 444 px as today (at the corner of a 260 px window)
+  const f = pictureFrame(16 / 9, true);
+  assert.deepEqual(f, { width: 1280, height: 941, base: 720 });
+  assert.equal(drawPip(recorder(), withRsi(null), { ...f, radius: (CORNER_CSS * 1280) / 260 }).chart.h, 444);
+  // without the RSI engine: the picture is as before
+  for (const aspect of SHAPES) assert.deepEqual(pictureFrame(aspect), { ...pictureSize(aspect), base: pictureSize(aspect).height });
+});
+
+test('taller picture: the window\'s shape gives back the base shape (no resize loop); the picture\'s shape grows with it', () => {
+  let last = 0;
+  for (let a = 1 / 2.39; a <= 2.39; a *= 1.07) {
+    const f = pictureFrame(a, true), shape = f.width / f.height;
+    assert.ok(shape >= last - 1e-12, 'the picture widens as the base does');
+    last = shape;
+    const back = baseAspect(shape, true), g = pictureFrame(back, true);
+    assert.ok(Math.abs(g.width / g.height - shape) / shape < 0.005, `${a.toFixed(3)}: ${back.toFixed(3)}`);
+  }
+  assert.equal(baseAspect(1.3), 1.3, 'without the RSI engine: the window\'s shape itself');
+  assert.equal(baseAspect(9), 2.39);
+  assert.equal(baseAspect(0.1, true), 1 / 2.39);
+});
+
+test('floating window: with the RSI engine the picture is taller; a phone that follows it keeps it, one that keeps 16:9 gets a full 16:9 picture', async () => {
+  // a phone that sizes its window to the picture (Android): 1280 × 941
+  FakeVideo.window = { width: 400, height: (400 * 941) / 1280 };
+  let pip = new VideoPip(() => {}, { source: () => withRsi(RSI_CASES.exhausted) });
+  try {
+    await pip.open();
+    assert.equal(pip.aspect, 16 / 9);
+    assert.deepEqual([pip.canvas.width, pip.canvas.height], [1280, 941]);
+  } finally {
+    await pip.close();
+  }
+  // a phone that keeps its 16:9 window: the base made wider, so the taller picture is 16:9 again
+  FakeVideo.window = { width: 400, height: 225 };
+  pip = new VideoPip(() => {}, { source: () => withRsi(RSI_CASES.exhausted) });
+  try {
+    await pip.open();
+    const shape = pip.canvas.width / pip.canvas.height, aspect = pip.aspect;
+    assert.ok(Math.abs(shape - 16 / 9) / (16 / 9) < 0.01, `${shape}`);
+    await pip.close();
+    await pip.open(); // the same window again: nothing changes
+    assert.equal(pip.aspect, aspect);
+    assert.ok(checkDrawing(withRsi(RSI_CASES.exhausted), aspect, 0, 'kept 16:9', pictureFrame(aspect, true)));
+  } finally {
+    await pip.close();
+  }
+  // a model without the RSI engine: as before
+  pip = new VideoPip(() => {}, { source: () => model() });
+  try {
+    await pip.open();
+    assert.equal(pip.aspect, 16 / 9);
+    assert.deepEqual([pip.canvas.width, pip.canvas.height], [1280, 720]);
+  } finally {
+    await pip.close();
+  }
+});
+
+test('RSI values the picture takes: whole numbers and known words only, anything else unknown', () => {
+  assert.deepEqual(rsiOf(null), { M1: null, M5: null, M15: null, m5: null });
+  const junk = rsiOf(RSI_CASES.junk);
+  assert.deepEqual(junk, { M1: null, M5: { r: [1, 2, 3], slope: [0, 0, 0], zone: [0, 0, 0], side: 0, div: null, sto: null }, M15: null, m5: null });
+  const ok = rsiOf(RSI_CASES.exhausted);
+  assert.deepEqual(ok, RSI_CASES.exhausted);
+  assert.deepEqual(rsiOf({ M5: { r: [150, -3, 49.6] } }).M5.r, [99, 0, 50]);
+  assert.equal(rsiOf({ m5: { ...RSI_CASES.exhausted.m5, side: 0 } }).m5, null, 'a state about a side needs its side');
+  assert.equal(rsiOf({ m5: { ...RSI_CASES.exhausted.m5, fuel: 120 } }).m5.fuel, null);
 });
