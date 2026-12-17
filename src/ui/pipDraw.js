@@ -54,6 +54,22 @@
  *    Micro · Middle · Main (longer: more weight), each in its own side's colour. An amber edge: Micro
  *    and Middle both against Main (a reversal may be starting). At the end how many of the three
  *    timeframes lean bullish ▲ / bearish ▼, filled when all three lean the same way.
+ *  - Above those, the RSI engine of M1, M5 and M15 (src/analyzers/rsi.js; only with model.rsi), its
+ *    text as big as the trend line's (labels 0.32 of the line, numbers and state 0.4, nothing under
+ *    0.3). The M5 reading sits in the chart's bottom left corner, in the strip under the candles
+ *    (made one line high for it, the volatility at its right); the state of its
+ *    momentum (STRONG SELLERS, BUYERS WEAKENING, SELLERS EARLY EXH, SELLERS EXHAUSTED, BUYERS
+ *    PULLBACK, BUYERS RECOVERING, BUYERS LEAD, SELLERS RESUMED, MIXED MOMENTUM, RSI UNKNOWN: green /
+ *    red a side, amber a side running out, grey none), under it "M5", three dots and its stage
+ *    (DEVELOPING 1, STRENGTHENING / PENDING / FADING 2, CONFIRMED 3), and the bounce it sets up as a
+ *    sign (a U-turn: exhaustion, a step: pullback) and the chip's edge (solid confirmed, dashed
+ *    developing). Then M1 · M5 · M15: a label and a chip (tinted by the side of its RSI 14) of RSI
+ *    3 · 7 · 14 (amber at their adaptive zone) over their slopes (filled strong, hollow weak, a bar
+ *    flat), edged by a divergence of that timeframe (solid confirmed, dashed developing), in one line
+ *    of their own (a volume engine to come adds its own line above it, where the reading was). The
+ *    stochastic, M1's timing, M15's context, FUEL and the divergence's kind are computed, not drawn:
+ *    the picture is too small to show them at a size that reads. The lines of the engines touch (no
+ *    gap); the picture is made taller for them (src/ui/videoPip.js), so the chart keeps its height.
  *  - Phones round the window's corners: everything stays inside a margin the rounding cannot
  *    reach (cornerPad). Every text is measured and shrunk to its own box.
  *  - Data that is not live (offline, stale, syncing): the whole picture is dimmed.
@@ -81,17 +97,27 @@ export function cornerPad(radius) {
   return Math.ceil(Math.max(0, radius) * (1 - Math.SQRT1_2)) + 2;
 }
 
+/** A line's height and the gap under the chart, for a picture `width` wide whose chart and first lines are `base` high. */
+export function lineOf(width, base) {
+  const line = Math.round(Math.min(base * 0.11, width * 0.075));
+  return { line, gap: Math.round(0.2 * line) };
+}
+
 /**
  * The chart's box and `rows` lines of text under it, inside the corner margin; `line` = a line's
  * height. rows: the boxes of the lines, the lowest first: `smc` (the E / I line) is always the
- * lowest, at the very bottom; more lines go above it.
+ * lowest, at the very bottom; more lines go above it. The lines touch each other (the engines have
+ * no gap between them); a gap stays between the chart and the top line. base: the height the line
+ * size and the margin are taken from (default the picture's): a picture made taller for more lines
+ * (src/ui/videoPip.js) keeps the lines and the chart of its base.
  */
-export function pipLayout(width, height, radius = 0, rows = 1) {
-  const pad = Math.max(cornerPad(radius), Math.round(Math.min(width, height) * 0.015));
-  const line = Math.round(Math.min(height * 0.11, width * 0.075));
-  const W = width - 2 * pad, bottom = height - pad, gap = Math.round(0.2 * line);
+export function pipLayout(width, height, radius = 0, rows = 1, base = height) {
+  const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
+  const pad = Math.max(cornerPad(radius), Math.round(Math.min(width, b) * 0.015));
+  const { line, gap } = lineOf(width, b);
+  const W = width - 2 * pad, bottom = height - pad;
   const n = Math.max(1, Math.floor(rows) || 1);
-  const lines = Array.from({ length: n }, (_, k) => ({ x: pad, y: bottom - (k + 1) * line - k * gap, w: W, h: line }));
+  const lines = Array.from({ length: n }, (_, k) => ({ x: pad, y: bottom - (k + 1) * line, w: W, h: line }));
   return {
     pad, line,
     chart: { x: pad, y: pad, w: W, h: lines.at(-1).y - gap - pad },
@@ -616,11 +642,12 @@ function volLine(c, vol, right, cy, size, maxW) {
  * ranges and the latest E CHoCH / BOS lines among them. No candles: "no data yet".
  * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left, lines } (chartOf).
  * ex: { status (statusOf: the badge, none without it), vol (volOf's value or null: the volatility
- * line, "--" for null; none when undefined) }. The badge is also drawn without candles.
+ * line, "--" for null; none when undefined), strip (the strip's height, 0.72 line by default),
+ * reserve (width kept free at the strip's left) }. The badge is also drawn without candles.
  */
 function candleChart(c, ch, r, line, ex = {}) {
-  const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line);
-  const area = { x: r.x, y: r.y + ls * 1.2, w: r.w, h: r.h - ls * 1.2 - ps * 1.2 };
+  const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line), strip = ex.strip ?? ps * 1.2;
+  const area = { x: r.x, y: r.y + ls * 1.2, w: r.w, h: r.h - ls * 1.2 - strip };
   const labelW = text(c, ch.label, r.x, r.y + ls * 0.6, ls, COLORS.info, { maxW: r.w * 0.4 });
   const list = (ch.candles ?? []).slice(-Math.max(1, Math.floor(area.w / slot)));
   if (!list.length || !(area.h > 0)) {
@@ -653,7 +680,7 @@ function candleChart(c, ch, r, line, ex = {}) {
   const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), r.x + r.w, r.y + ls * 0.6, ls, COLORS.text, { align: 'right', maxW: Math.max(0, r.w - labelW - ls) }) : 0;
   statusAt(c, ch, r, ls, labelW, leftW, ex.status);
   // bottom right, in the strip under the candles: the market's volatility, one small line
-  if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, area.y + area.h + ps * 0.6, 0.38 * line, r.w * 0.9);
+  if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, area.y + area.h + strip / 2, 0.38 * line, Math.min(r.w * 0.9, r.w - (ex.reserve ?? 0)));
   for (const d of drawn) rangeBack(c, d.r, d.x0, d.x1, d.xEnd, py, line, slot);
   // the candles: one path and one fill per colour
   const body = Math.max(1, slot * 0.66), wick = Math.max(1, body / 4);
@@ -846,21 +873,242 @@ function trendRow(c, t, r) {
   for (const [str, col] of badge) x += text(c, str, x, mid, bad0 * k, col);
 }
 
+/* ---------- the RSI engine (src/analyzers/rsi.js) ---------- */
+
+/** The RSI lines' colours: green / red a side (as the E / I line), amber a side running out, slate none; labels quiet. */
+export const RSI_COLORS = Object.freeze({
+  bull: COLORS.bull, bear: COLORS.bear, warn: COLORS.poc, na: COLORS.na, text: COLORS.text, muted: COLORS.muted,
+  label: TREND_COLORS.label, info: COLORS.info, dim: 'rgba(255,255,255,0.16)',
+});
+const rsiSide = (d) => RSI_COLORS[d > 0 ? 'bull' : d < 0 ? 'bear' : 'na'];
+/** The timeframes, left to right, as on the lines below. */
+export const RSI_ROW = Object.freeze(['M1', 'M5', 'M15']);
+const who = (s) => (s > 0 ? 'BUYERS' : 'SELLERS');
+/** The M5 state's words and colour (side: the side it is about). */
+export const RSI_STATES = Object.freeze({
+  strong: { word: (s) => `STRONG ${who(s)}`, color: (s) => rsiSide(s) },
+  lead: { word: (s) => `${who(s)} LEAD`, color: (s) => rsiSide(s) },
+  weakening: { word: (s) => `${who(s)} WEAKENING`, color: () => RSI_COLORS.warn },
+  early: { word: (s) => `${who(s)} EARLY EXH`, color: () => RSI_COLORS.warn },
+  exhausted: { word: (s) => `${who(s)} EXHAUSTED`, color: () => RSI_COLORS.warn },
+  pullback: { word: (s) => `${who(s)} PULLBACK`, color: (s) => rsiSide(s) },
+  recovering: { word: (s) => `${who(s)} RECOVERING`, color: (s) => rsiSide(s) },
+  resumed: { word: (s) => `${who(s)} RESUMED`, color: () => RSI_COLORS.na },
+  mixed: { word: () => 'MIXED MOMENTUM', color: () => RSI_COLORS.na },
+});
+/** A stage's word and how many of the three dots are lit. */
+export const RSI_STAGES = Object.freeze({
+  dev: ['DEVELOPING', 1], str: ['STRENGTHENING', 2], pend: ['PENDING', 2], conf: ['CONFIRMED', 3], weak: ['FADING', 2],
+  void: ['INVALIDATED', 0], trend: ['TREND', 0], watch: ['WATCH', 0], none: ['NO SIDE', 0],
+});
+const SIDED = new Set(['strong', 'lead', 'weakening', 'early', 'exhausted', 'pullback', 'recovering', 'resumed']);
+const DIV_STAGES = new Set(['dev', 'pend', 'conf', 'weak', 'void']);
+const TIMINGS = new Set(['ready', 'wait', 'late']), CONTEXTS = new Set(['with', 'neutral', 'against']);
+
+/** How much taller a picture of base height `base` is made for the RSI engine's line, so its chart keeps its height (the engines' lines touch: one gap less). */
+export function rsiExtra(width, base) {
+  const { line, gap } = lineOf(width, base);
+  return line - gap;
+}
+
 /**
- * Paints the whole floating window. model: { live, status, chart (chartOf), smc (smcOf), trend, vol, lines }.
+ * The RSI engine's value as it can be drawn (src/analyzers/rsi.js rsiModel), anything else unknown:
+ * { M1, M5, M15 } each { r: [RSI 3, 7, 14] 0–99, slope: [−2..2] ×3, zone: [−1..1] ×3, side, div:
+ * { kind 'R' | 'H', dir, layers, stage } or null, sto: { dir, extreme } or null } or null, and m5:
+ * { state, side, stage, bounce: { type, dir, stage } or null, fuel 0–99 or null, timing, context } or null.
+ */
+export function rsiOf(x) {
+  const dir = (v) => (v === 1 || v === -1 ? v : 0);
+  const three = (a, lim) => (Array.isArray(a) && a.length === 3 ? a.map((v) => (Number.isInteger(v) ? Math.max(-lim, Math.min(lim, v)) : 0)) : [0, 0, 0]);
+  const tf = (t) => {
+    if (!(t && Array.isArray(t.r) && t.r.length === 3 && t.r.every(Number.isFinite))) return null;
+    const d = t.div;
+    const div = d && (d.kind === 'R' || d.kind === 'H') && dir(d.dir) && DIV_STAGES.has(d.stage)
+      ? { kind: d.kind, dir: d.dir, layers: (Array.isArray(d.layers) ? d.layers : []).filter((n) => n === 3 || n === 7 || n === 14), stage: d.stage } : null;
+    return {
+      r: t.r.map((v) => Math.max(0, Math.min(99, Math.round(v)))), slope: three(t.slope, 2), zone: three(t.zone, 1), side: dir(t.side), div,
+      sto: t.sto ? { dir: dir(t.sto.dir), extreme: t.sto.extreme === true } : null,
+    };
+  };
+  const m = x?.m5;
+  let m5 = null;
+  if (m && RSI_STATES[m.state] && RSI_STAGES[m.stage] && (!SIDED.has(m.state) || dir(m.side))) {
+    const b = m.bounce;
+    m5 = {
+      state: m.state, side: SIDED.has(m.state) ? m.side : 0, stage: m.stage,
+      bounce: b && (b.type === 'exh' || b.type === 'pb') && dir(b.dir) && RSI_STAGES[b.stage] ? { type: b.type, dir: b.dir, stage: b.stage } : null,
+      fuel: Number.isInteger(m.fuel) && m.fuel >= 0 && m.fuel <= 99 ? m.fuel : null,
+      timing: TIMINGS.has(m.timing) ? m.timing : null, context: CONTEXTS.has(m.context) ? m.context : null,
+    };
+  }
+  return { M1: tf(x?.M1), M5: tf(x?.M5), M15: tf(x?.M15), m5 };
+}
+
+/** A dot of radius rad at (x, y): filled, or a ring. */
+function dot(c, x, y, rad, color, hollow = false) {
+  c.beginPath();
+  c.arc(x, y, rad, 0, TAU);
+  if (hollow) { c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.35 * rad); c.stroke(); } else { c.fillStyle = color; c.fill(); }
+}
+
+/** A dashed outline (or a solid one where the canvas has no dashes) of the current path. */
+function dashed(c, s, color) {
+  c.setLineDash?.([0.16 * s, 0.11 * s]);
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(1.5, 0.06 * s);
+  c.stroke();
+  c.setLineDash?.([]);
+}
+
+/** Exhaustion bounce: a U-turn of size s from x (down then up for dir > 0, up then down for dir < 0). */
+function uturn(c, x, y, s, dir, color) {
+  const w = 0.7 * s, h = 0.8 * s, rad = w / 2, top = y - h / 2, bot = y + h / 2, a = 0.22 * s;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(1.5, 0.12 * s);
+  c.beginPath();
+  if (dir > 0) { c.moveTo(x, top); c.arc(x + rad, bot - rad, rad, Math.PI, 0, true); c.lineTo(x + w, top + 0.1 * s); }
+  else { c.moveTo(x, bot); c.arc(x + rad, top + rad, rad, Math.PI, 2 * Math.PI, false); c.lineTo(x + w, bot - 0.1 * s); }
+  c.stroke();
+  const hy = dir > 0 ? top : bot;
+  c.beginPath();
+  c.moveTo(x + w - a, hy + dir * a); c.lineTo(x + w, hy); c.lineTo(x + w + a, hy + dir * a);
+  c.stroke();
+}
+
+/** Pullback bounce: a step of size s from x (a small dip, then on the way of dir). */
+function stepArrow(c, x, y, s, dir, color) {
+  const w = 0.95 * s, h = 0.7 * s, y0 = y + (dir * h) / 2, y1 = y - (dir * h) / 2, a = 0.26 * s;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(1.5, 0.12 * s);
+  c.beginPath();
+  c.moveTo(x, y0 - dir * 0.15 * s); c.lineTo(x + 0.3 * w, y0 - dir * 0.45 * s); c.lineTo(x + 0.5 * w, y0 - dir * 0.25 * s); c.lineTo(x + w, y1);
+  c.stroke();
+  c.beginPath();
+  c.moveTo(x + w - a, y1); c.lineTo(x + w, y1); c.lineTo(x + w, y1 + dir * a);
+  c.stroke();
+}
+
+/**
+ * The RSI line's sizes, × the line's height: the same as the trend line's (its labels 0.32, its
+ * numbers 0.42), nothing smaller than 0.3, so the RSI reads as easily as the lines under it.
+ */
+const RSI_SIZE = Object.freeze({ label: 0.32, num: 0.4, word: 0.4, small: 0.3 });
+/** The three stage dots' width at line height h (radius 0.07 h, 0.16 h apart). */
+const dotsW = (h) => 2 * 0.16 * h + 2 * 0.07 * h;
+
+/**
+ * Widths at line height h, unshrunk: one timeframe (its label and its chip of three numbers) and
+ * the M5 reading's chip, as wide as its longest words (so the line does not move when they change).
+ */
+function rsiWidths(c, h) {
+  const lw = measure(c, 'M15', RSI_SIZE.label * h) + 0.14 * h;
+  const nw = measure(c, '00', RSI_SIZE.num * h);
+  const chip = 2 * 0.14 * h + 3 * nw + 2 * 0.2 * h;
+  const words = Object.values(RSI_STATES).flatMap((S) => [S.word(1), S.word(-1)]).concat('RSI UNKNOWN');
+  const top = Math.max(...words.map((w) => measure(c, w, RSI_SIZE.word * h)));
+  const stages = Object.values(RSI_STAGES).map(([w]) => w).concat('NO DATA');
+  const low = measure(c, 'M5', RSI_SIZE.small * h) + 0.24 * h + dotsW(h) + Math.max(...stages.map((w) => measure(c, w, RSI_SIZE.small * h)));
+  return { lw, nw, chip, tf: lw + chip, state: 0.78 * h + Math.max(top, low) + 0.2 * h, gap: 0.24 * h };
+}
+
+/**
+ * One timeframe from x in line r, shrunk by k: its label, then a chip (as the trend line's) with
+ * RSI 3 · 7 · 14 (amber at its own zone) over each one's slope (solid ▲ / ▼ fast, hollow slow, a
+ * bar flat). The chip is tinted by RSI 14's side, deeper the farther from 50; edged in the colour of
+ * a divergence of that timeframe, solid once confirmed, dashed while it is being made. Unknown:
+ * a dashed edge and "––".
+ */
+function rsiTf(c, id, t, x, r, k, W) {
+  const T = RSI_COLORS, h = r.h, mid = r.y + h / 2;
+  text(c, id, x, mid, RSI_SIZE.label * h * k, T.label, { maxW: W.lw * k });
+  x += W.lw * k;
+  const w = W.chip * k, y0 = r.y + 0.06 * h, ch = 0.88 * h, rad = 0.2 * h;
+  roundRect(c, x, y0, w, ch, rad);
+  if (t) {
+    c.fillStyle = t.side ? alpha(rsiSide(t.side), 0.16 + 0.4 * Math.min(1, Math.abs(t.r[2] - 50) / 25)) : alpha(T.na, 0.14);
+    c.fill();
+    const d = t.div;
+    if (d && d.stage !== 'void') {
+      roundRect(c, x, y0, w, ch, rad);
+      if (d.stage === 'conf' || d.stage === 'weak') { c.strokeStyle = rsiSide(d.dir); c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke(); } else dashed(c, h, rsiSide(d.dir));
+    }
+  } else dashed(c, h, alpha(T.na, 0.6));
+  const ns = RSI_SIZE.num * h * k, nw = W.nw * k;
+  for (let i = 0; i < 3; i++) {
+    const cx = x + (0.14 * h + i * (W.nw + 0.2 * h)) * k + nw / 2;
+    if (!t) { text(c, '––', cx, mid, ns, T.na, { align: 'center' }); continue; }
+    text(c, String(t.r[i]).padStart(2, '0'), cx, r.y + 0.37 * h, ns, t.zone[i] ? T.warn : T.text, { align: 'center' });
+    const sl = t.slope[i], my = r.y + 0.76 * h, ms = 0.3 * h * k;
+    if (sl) mark(c, cx, my, ms, sl > 0, Math.abs(sl) < 2, rsiSide(sl));
+    else bar(c, cx, my, ms, alpha(T.na, 0.8));
+  }
+}
+
+/**
+ * The M5 reading's chip from x in line r, shrunk by k: its state (as big as the numbers), and under
+ * it "M5", three stage dots and the stage. A bounce setup: its sign at the left (a U-turn:
+ * exhaustion bounce, a step: pullback bounce, the way it points) and the chip edged in its colour,
+ * solid once confirmed, dashed while it is being made. Unknown: "RSI UNKNOWN", "NO DATA".
+ */
+function rsiState(c, m, x, r, k, W) {
+  const T = RSI_COLORS, h = r.h, y0 = r.y + 0.06 * h, ch = 0.88 * h, rad = 0.2 * h, w = W.state * k;
+  const S = m ? RSI_STATES[m.state] : null, col = S ? S.color(m.side) : T.na;
+  const [stage, lit] = m ? RSI_STAGES[m.stage] : ['NO DATA', 0];
+  roundRect(c, x, y0, w, ch, rad);
+  c.fillStyle = alpha(col, 0.14);
+  c.fill();
+  const b = m?.bounce;
+  if (b) {
+    const bc = rsiSide(b.dir);
+    roundRect(c, x, y0, w, ch, rad);
+    if (b.stage === 'conf' || b.stage === 'weak') { c.strokeStyle = bc; c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke(); } else dashed(c, h, bc);
+    (b.type === 'exh' ? uturn : stepArrow)(c, x + 0.16 * h * k, r.y + h / 2, 0.5 * h * k, b.dir, bc);
+  } else if (!m) dashed(c, h, alpha(T.na, 0.6));
+  const tx = x + 0.78 * h * k, sy = r.y + 0.72 * h, ss = RSI_SIZE.small * h * k;
+  text(c, S ? S.word(m.side) : 'RSI UNKNOWN', tx, r.y + 0.36 * h, RSI_SIZE.word * h * k, col);
+  let sx = tx + text(c, 'M5', tx, sy, ss, T.info) + 0.12 * h * k;
+  for (let i = 0; i < 3; i++) dot(c, sx + (0.07 + 0.16 * i) * h * k, sy, 0.07 * h * k, i < lit && m.stage !== 'void' ? col : T.dim);
+  sx += (dotsW(h) + 0.12 * h) * k;
+  text(c, stage, sx, sy, ss, T.muted);
+}
+
+/** The M5 reading's place: the left of the strip under the candles, one line high (r), its chip shrunk by k to at most 0.62 of the chart's width. */
+function rsiReadingBox(c, chart, line) {
+  const W = rsiWidths(c, line), k = Math.min(1, (0.62 * chart.w) / W.state);
+  return { W, k, w: W.state * k, r: { x: chart.x, y: chart.y + chart.h - line, w: chart.w, h: line } };
+}
+
+/** M1 · M5 · M15 in line r, at the size of the lines under it, centred; shrunk together only when wider than the line. */
+function rsiTfRow(c, rsi, r) {
+  const W = rsiWidths(c, r.h), total = 3 * W.tf + 2 * W.gap, k = Math.min(1, r.w / total), x = r.x + (r.w - total * k) / 2;
+  RSI_ROW.forEach((id, i) => rsiTf(c, id, rsi[id], x + i * (W.tf + W.gap) * k, r, k, W));
+}
+
+/**
+ * Paints the whole floating window. model: { live, status, chart (chartOf), smc (smcOf), trend, vol, lines, rsi }.
  * status (optional, statusOf): the badge at the top; also drawn without a chart ("no data yet").
  * vol (optional, volOf's value, or null): the volatility line under the chart, "--" for null and
  * whenever the data is not live; none when the key is missing.
  * trend (optional, trendOf): the trend-strength row, right above the E / I line.
  * lines (optional): more lines of text above those, the lowest first, each a list of
  * parts ({ text, color } or { segs: [{ text, color }] }); the E / I line stays at the very bottom.
- * opts: width, height (picture px), radius (the window's corner radius in picture px).
+ * rsi (optional, src/analyzers/rsi.js rsiModel; null: unknown): M1 · M5 · M15 in a line above
+ * those, and the M5 reading in the chart's bottom left corner; none when the key is missing.
+ * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
+ * height the lines and the chart are sized for: a picture made taller for the RSI engine keeps them).
  * Returns the layout used.
  */
-export function drawPip(c, model, { width, height, radius = 0 } = {}) {
+export function drawPip(c, model, { width, height, radius = 0, base = height } = {}) {
   const extra = (Array.isArray(model.lines) ? model.lines : []).filter((p) => Array.isArray(p) && p.length);
   const trend = model.trend && Array.isArray(model.trend.tfs) ? model.trend : null;
-  const L = pipLayout(width, height, radius, 1 + (trend ? 1 : 0) + extra.length);
+  const rsi = model.rsi === undefined ? null : rsiOf(model.rsi);
+  const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
+  const below = 1 + (trend ? 1 : 0) + extra.length;
+  const L = pipLayout(width, height, radius, below + (rsi ? 1 : 0), b);
+  // the M5 reading sits in the chart, at the left of the strip under the candles (made a line high)
+  const reading = rsi ? rsiReadingBox(c, L.chart, L.line) : null;
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha = 1;
   c.fillStyle = COLORS.bg;
@@ -869,10 +1117,15 @@ export function drawPip(c, model, { width, height, radius = 0 } = {}) {
   candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.line, {
     status: model.status,
     vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
+    ...(reading && { strip: L.line, reserve: reading.w + 0.3 * L.line }),
   });
   row(c, smcParts(model.smc ?? smcOf(null)), L.smc);
   if (trend) trendRow(c, trend, L.rows[1]);
   extra.forEach((parts, k) => row(c, parts, L.rows[k + 1 + (trend ? 1 : 0)]));
+  if (rsi) {
+    rsiTfRow(c, rsi, L.rows[below]);
+    rsiState(c, rsi.m5, reading.r.x, reading.r, reading.k, reading.W);
+  }
   c.globalAlpha = 1;
   return L;
 }
