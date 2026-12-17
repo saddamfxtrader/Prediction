@@ -73,7 +73,7 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { drawPip, pipLayout, cornerPad, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiLines, rsiExtra, rsiOf, RSI_STATES, RSI_STAGES, RSI_COLORS, RSI_ONE_LINE } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, cornerPad, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_STAGES, RSI_COLORS } = await import('../src/ui/pipDraw.js');
 const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
 const { VideoPip, pictureSize, pictureFrame, baseAspect, windowCssWidth } = await import('../src/ui/videoPip.js');
 
@@ -1529,6 +1529,10 @@ const RSI_CASES = {
 const withRsi = (rsi, extra = {}) => model({ trend: trendOf({ M1: null, M5: null, M15: null }), rsi, ...extra });
 /** The RSI lines of a layout drawn with 2 lines below them (E / I and trend). */
 const rsiRowsOf = (L) => L.rows.slice(2);
+/** The M5 reading's place: the left of the strip under the candles, one line high. */
+const readingOf = (L) => ({ x: L.chart.x, y: L.chart.y + L.chart.h - L.line, w: L.chart.w, h: L.line });
+/** From the M5 reading's strip down to the bottom of the RSI line. */
+const rsiBandOf = (L) => { const r = rsiRowsOf(L)[0], top = readingOf(L).y; return { y0: top, y1: r.y + r.h, y: top, h: r.y + r.h - top }; };
 const textsIn = (c, r) => c.texts.filter((t) => t.y0 >= r.y - 1e-6 && t.y1 <= r.y + r.h + 1e-6);
 
 test('RSI lines: every state, unknown and broken values, at every shape: inside the corners, no overlap, no text under 8 px', () => {
@@ -1576,7 +1580,7 @@ test('RSI line: a divergence or bounce being made is edged dashed, a confirmed o
     const rsi = { ...RSI_CASES.exhausted, M1: tfRsi([29, 42, 48], 0), M5: { ...RSI_CASES.exhausted.M5, div: stage && DIV('R', 1, stage) }, m5: { ...RSI_CASES.exhausted.m5, bounce: stage && { type: 'exh', dir: 1, stage } } };
     const frame = pictureFrame(aspect, true), c = recorder();
     const L = drawPip(c, withRsi(rsi), { ...frame, radius: 0 });
-    const rows = rsiRowsOf(L), band = { y0: rows.at(-1).y, y1: rows[0].y + rows[0].h };
+    const band = rsiBandOf(L);
     // the chips' edges (rounded rectangles, as the badge's pill), not the slopes' hollow marks or the bounce's sign
     const bull = shapesIn(c, band).filter((sh) => sh.kind === 'stroke' && sh.color === COLORS.bull && sh.pts.length === 9);
     return { solid: bull.filter((sh) => !sh.dashed).length, dashed: bull.filter((sh) => sh.dashed).length };
@@ -1593,8 +1597,8 @@ test('RSI line: as easy to read as the trend line under it: its numbers and stat
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, true), c = recorder();
     const L = drawPip(c, withRsi(RSI_CASES.exhausted), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
-    const rows = rsiRowsOf(L), band = { y: rows.at(-1).y, h: rows[0].y + rows[0].h - rows.at(-1).y };
-    const sizes = textsIn(c, band).map((t) => ({ str: t.str, k: t.size / L.line }));
+    const vol = new Set(['VOL', ...VOL_LEVELS]);
+    const sizes = textsIn(c, rsiBandOf(L)).filter((t) => !vol.has(t.str)).map((t) => ({ str: t.str, k: t.size / L.line }));
     assert.ok(sizes.length >= 13, `${aspect}`);
     const small = sizes.filter((t) => t.k < 0.25);
     assert.deepEqual(small, [], `${aspect.toFixed(2)}`);
@@ -1607,26 +1611,34 @@ test('RSI line: as easy to read as the trend line under it: its numbers and stat
   }
 });
 
-test('RSI line: above the trend line, touching; one line (the M5 reading, M1, M5, M15) from 1.7 : 1, else two (M1, M5, M15 and the reading above); no empty line', () => {
+test('RSI: M1 · M5 · M15 in one line above the trend line, touching; the M5 reading in the chart\'s bottom left corner, under the candles, the volatility at its right', () => {
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, true), c = recorder();
-    const L = drawPip(c, withRsi(RSI_CASES.exhausted), { ...frame, radius: 0 });
-    const rows = rsiRowsOf(L), one = frame.width >= RSI_ONE_LINE * frame.base;
-    assert.equal(rows.length, one ? 1 : 2, `${aspect}`);
-    assert.equal(rows.length, rsiLines(frame.width, frame.base));
+    const L = drawPip(c, withRsi(RSI_CASES.exhausted, { vol: VOLS(2) }), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
+    const rows = rsiRowsOf(L), at = `${aspect.toFixed(2)}`;
+    assert.equal(rows.length, 1, at);
     for (let k = 1; k < L.rows.length; k++) assert.equal(L.rows[k].y + L.rows[k].h, L.rows[k - 1].y, 'the lines touch');
-    const labels = (r) => textsIn(c, r).filter((t) => t.color === RSI_COLORS.label).sort((a, b) => a.x0 - b.x0).map((t) => t.str);
-    const state = (r) => textsIn(c, r).find((t) => t.str === 'SELLERS EXHAUSTED');
-    assert.deepEqual(labels(rows[0]), ['M1', 'M5', 'M15']);
-    if (one) assert.ok(state(rows[0]).x1 < textsIn(c, rows[0]).find((t) => t.str === 'M1').x0, 'the reading first');
-    else assert.ok(state(rows[1]) && !state(rows[0]));
-    for (const r of rows) assert.ok(textsIn(c, r).length >= 3, 'no empty line');
-    assert.ok(L.chart.y + L.chart.h < rows.at(-1).y, 'the chart above them');
+    const labels = textsIn(c, rows[0]).filter((t) => t.color === RSI_COLORS.label).sort((a, b) => a.x0 - b.x0).map((t) => t.str);
+    assert.deepEqual(labels, ['M1', 'M5', 'M15'], at);
+    assert.ok(!textsIn(c, rows[0]).some((t) => t.str === 'SELLERS EXHAUSTED'), 'the reading is not in the line');
+    // the reading: inside the chart, at its left edge and its bottom
+    const R = readingOf(L), word = textsIn(c, R).find((t) => t.str === 'SELLERS EXHAUSTED');
+    assert.ok(word && textsIn(c, R).some((t) => t.str === 'CONFIRMED'), at);
+    assert.ok(R.y >= L.chart.y && R.y + R.h === L.chart.y + L.chart.h, 'in the chart, at its bottom');
+    assert.ok(word.x0 > L.chart.x && word.x1 < L.chart.x + 0.62 * L.chart.w + 1e-6, 'at its left');
+    // the candles end above it (one path of rectangles per colour)
+    const rects = c.calls.filter((x) => x[0] === 'rect');
+    assert.ok(rects.length > 0 && rects.every(([, , y, , h]) => y + h <= R.y + 1e-6), `${at}: no candle in the strip`);
+    // the volatility: in the same strip, right of the reading, at the chart's right edge
+    const volW = textsIn(c, R).filter((t) => t.str === 'VOL' || VOL_LEVELS.includes(t.str));
+    assert.equal(volW.length, 2, at);
+    assert.ok(volW.every((t) => t.x0 > word.x1), `${at}: the volatility right of the reading`);
+    assert.ok(L.chart.y + L.chart.h < rows[0].y, 'the chart above the line');
   }
-  assert.equal(rsiLines(1280, 720), 1);
-  assert.equal(rsiLines(1224, 720), 1);
-  assert.equal(rsiLines(1223, 720), 2);
-  assert.equal(rsiLines(720, 1280), 2);
+  // without the RSI engine the strip under the candles is as before
+  const c = recorder(), L = drawPip(c, model({ vol: VOLS(2) }), { width: 1280, height: 720 });
+  const R = rowsOf(L), vol = c.texts.find((t) => t.str === 'VOL');
+  assert.ok(Math.abs((vol.y0 + vol.y1) / 2 - (R.A.y + R.A.h + R.ps * 0.6)) < 1e-6);
 });
 
 test('taller picture: the chart and the lines under it keep the size they have today; only a picture that cannot grow (1:2.39) gives up chart', () => {
@@ -1646,7 +1658,7 @@ test('taller picture: the chart and the lines under it keep the size they have t
       assert.ok(L.chart.h < today && L.chart.h > 0.3 * height, `${aspect.toFixed(2)}: ${L.chart.h}`);
     }
   }
-  // 16:9: 1280 × 783 (one RSI line), the chart 444 px as today (at the corner of a 260 px window)
+  // 16:9: 1280 × 783 (the RSI line), the chart 444 px as today (at the corner of a 260 px window)
   const f = pictureFrame(16 / 9, true);
   assert.deepEqual(f, { width: 1280, height: 783, base: 720 });
   assert.equal(drawPip(recorder(), withRsi(null), { ...f, radius: (CORNER_CSS * 1280) / 260 }).chart.h, 444);
