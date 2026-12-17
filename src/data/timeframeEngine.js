@@ -2,6 +2,7 @@ import { SecondBarBuilder, aggregateBars } from './barBuilder.js';
 import { CandleSession, replay } from '../session/candleSession.js';
 import { buildContext } from '../session/context.js';
 import { volatilityHistory } from '../analyzers/volatility.js';
+import { rsiHistory } from '../analyzers/rsi.js';
 import { candleStart, secondStart } from '../core/utils.js';
 import { CHART_CANDLES } from '../config.js';
 
@@ -138,7 +139,9 @@ export class TimeframeEngine {
     const recent = bars.candles.filter((b) => b.t < openTime).slice(-CHART_CANDLES).map(({ t, o, h, l, c }) => ({ t, o, h, l, c }));
     // the market's volatility from the same finished candles, once per candle (no extra request)
     const vol = volatilityHistory(bars.candles.filter((b) => b.t < openTime));
-    const ctx = { openTime, context, open: official?.t === openTime ? official.o : null, local: !!local, recent, vol };
+    // the RSI engine's history from the same finished candles, once per candle (no extra request)
+    const rsi = rsiHistory(bars.candles.filter((b) => b.t < openTime), tf.ms);
+    const ctx = { openTime, context, open: official?.t === openTime ? official.o : null, local: !!local, recent, vol, rsi };
     if (ctx.open != null || ctx.local) this.ctx = ctx;
     if (local) this.pre = null;
     return ctx;
