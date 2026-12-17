@@ -7,6 +7,7 @@ import { volatilityNow, elapsedShare } from './analyzers/volatility.js';
 import { TrendFeed } from './data/trendFeed.js';
 import { StructureFeed } from './data/structureFeed.js';
 import { RsiFeed } from './data/rsiFeed.js';
+import { VolumeFeed } from './data/volumeFeed.js';
 import { BreakoutSound } from './ui/sound.js';
 
 /*
@@ -38,6 +39,8 @@ const trends = new TrendFeed({ now: () => market.now(), onChange: () => loop.cha
 const structures = new StructureFeed({ now: () => market.now(), onChange: () => loop.change() });
 /** The RSI engine of M1, M5 and M15: reads the candles above and the kept seconds, asks for nothing. */
 const rsiFeed = new RsiFeed({ structures, seconds: market.seconds });
+/** The volume engine (FLOW): the same candles' volumes and the kept seconds, asks for nothing. */
+const volumeFeed = new VolumeFeed({ structures, seconds: market.seconds });
 
 /**
  * The floating window's picture: the M5 chart with its running candle, the ranges of the trend
@@ -47,13 +50,14 @@ const rsiFeed = new RsiFeed({ structures, seconds: market.seconds });
  * yet) and the market's volatility under the chart: the level of the finished candles (computed
  * once per candle, in the engine's context) lifted by how far the running candle has gone so far.
  * Above the trend strength, the RSI engine of M1, M5 and M15 (src/data/rsiFeed.js; unknown while
- * there is no candle, so the picture keeps its shape from the start).
+ * there is no candle, so the picture keeps its shape from the start), and above it the volume
+ * engine's line (src/data/volumeFeed.js, the same way).
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {
   const e = market.engines.M5, ses = e.session, live = isLive(e);
   const status = statusOf({ connection: e.status.connection, session: Boolean(ses), synced: e.synced, stale: e.isStale() });
-  if (!ses) return { live: false, status, rsi: null };
+  if (!ses) return { live: false, status, rsi: null, flow: null };
   const c = live ? e.price : ses.current;
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c };
   const fresh = e.ctx?.openTime === ses.openTime;
@@ -62,7 +66,7 @@ function pipModel() {
   const vol = live ? volOf(volatilityNow(fresh ? e.ctx.vol : null, running, elapsedShare(left * 1000, e.tf.ms))) : null;
   const rsi = rsiFeed.value({ now: market.now(), price: c, m5: fresh ? { history: e.ctx.rsi, recent, running } : null, bias: ses.smc.external });
   return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc.external), smc: smcOf({ ...structures.value(), M5: ses.smc }),
-    trend: trendOf(trends.value()), vol, rsi };
+    trend: trendOf(trends.value()), vol, rsi, flow: volumeFeed.value({ now: market.now() }) };
 }
 
 floating = new FloatingWindow(win, { pipSource: pipModel });
