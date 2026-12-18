@@ -11,6 +11,9 @@
  *    while), OFFLINE (a red cross). It is also there while there is no candle yet ("no data yet"),
  *    and it stays at full brightness when the rest of the picture is dimmed. Shapes are paths, not
  *    font glyphs. The word shrinks to fit between the label and the time; then only the shape stays.
+ *  - The top line (label, badge, time left) sits at the top edge (1.5% of the shorter side away),
+ *    moved in from the sides just as far as the rounded corners need there (cornerInset): the label
+ *    a little right, the time a little left. The candles start right under it.
  *  - Bottom right, under the chart, one small line in the place the lowest price used to be: the
  *    market's volatility (src/analyzers/volatility.js): "VOL", five rising bars (as many filled as
  *    the level has, QUIET 1 … WILD 5), the level's word (QUIET · SLOW · NORMAL · ACTIVE · VOLATILE ·
@@ -18,7 +21,8 @@
  *    A small bolt before the word: a burst of the running candle is lifting the level now. It has no
  *    direction, so no green or red: cool slate and blue when slow, white at normal, then yellow,
  *    orange and magenta when restless (every pair told apart with every kind of colour vision).
- *    "--" when the data is not live or too short, never a guess.
+ *    "--" when the data is not live or too short, never a guess. The strip under the candles is
+ *    0.72 of a line high and holds this line alone.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a thin line at its high and at its low (the box of its candle bodies: it never grows) and
  *    its POC, a stronger amber line (its strongest price), from its first candle on. While it
@@ -48,29 +52,33 @@
  *    confirmed); when only M5 and M15 agree, a lighter pill behind those two (M1 against them is
  *    then most likely a pullback). Marks are paths, so they do not depend on the phone's fonts. It
  *    always stays one line: its text shrinks to fit. More lines (model.lines) go above it, never below.
+ *    It sits at the bottom edge (1.5% of the shorter side away), its box moved in from the sides as
+ *    far as the rounded corners need at its height (cornerInset); the lines above it touch it.
  *  - Right above it, one line: the trend strength of M1, M5 and M15 (src/analyzers/trend.js), per
  *    timeframe one chip: its reading (Micro, Middle and Main weighted together, trendReading) as an
  *    arrow and a number, the chip as deep as the trend is strong, and under it three short bars,
  *    Micro · Middle · Main (longer: more weight), each in its own side's colour. An amber edge: Micro
  *    and Middle both against Main (a reversal may be starting). At the end how many of the three
- *    timeframes lean bullish ▲ / bearish ▼, filled when all three lean the same way.
+ *    timeframes lean bullish ▲ / bearish ▼, filled when all three lean the same way. The line is
+ *    TREND_H (0.84) of a line high and its chips 1.45 lines wide: little room around the text,
+ *    which keeps its size.
  *  - Above those, the RSI engine of M1, M5 and M15 (src/analyzers/rsi.js; only with model.rsi), its
  *    text as big as the trend line's (labels 0.32 of the line, numbers and state 0.4, nothing under
- *    0.3). The M5 reading sits in the chart's bottom left corner, in the strip under the candles
- *    (made one line high for it, the volatility at its right); the state of its
+ *    0.3), in one line. At its left the M5 reading: the state of its
  *    momentum (STRONG SELLERS, BUYERS WEAKENING, SELLERS EARLY EXH, SELLERS EXHAUSTED, BUYERS
  *    PULLBACK, BUYERS RECOVERING, BUYERS LEAD, SELLERS RESUMED, MIXED MOMENTUM, RSI UNKNOWN: green /
  *    red a side, amber a side running out, grey none), under it "M5", three dots and its stage
  *    (DEVELOPING 1, STRENGTHENING / PENDING / FADING 2, CONFIRMED 3), and the bounce it sets up as a
  *    sign (a U-turn: exhaustion, a step: pullback) and the chip's edge (solid confirmed, dashed
- *    developing). Then M1 · M5 · M15: a label and a chip (tinted by the side of its RSI 14) of RSI
- *    3 · 7 · 14 (amber at their adaptive zone) over their slopes (filled strong, hollow weak, a bar
- *    flat), edged by a divergence of that timeframe (solid confirmed, dashed developing), in one line
- *    of their own. The stochastic, M1's timing, M15's context, FUEL and the divergence's kind are
+ *    developing). Then, centred in the room at its right, M1 · M5 · M15: a label and a chip (tinted
+ *    by the side of its RSI 14) of RSI 3 · 7 · 14 (amber at their adaptive zone) over their slopes
+ *    (filled strong, hollow weak, a bar flat), edged by a divergence of that timeframe (solid
+ *    confirmed, dashed developing). When the whole line does not fit at full size the labels go
+ *    (the chips stay, in the same order); when it still does not fit, all of it shrinks. The stochastic, M1's timing, M15's context, FUEL and the divergence's kind are
  *    computed, not drawn: the picture is too small to show them at a size that reads.
  *  - Above the RSI line, right under the chart, the volume engine FLOW (src/analyzers/volume.js; only
- *    with model.flow), at the RSI line's sizes. At the left, right under the RSI reading and as
- *    wide, the M5 flow state (HEAVY BUYING, SELLING FADES, BUYING CLIMAX, SELLERS ABSORBED, LIGHT
+ *    with model.flow), at the RSI line's sizes (both shrink by the same factor). At the left, right
+ *    over the RSI reading and as wide, the M5 flow state (HEAVY BUYING, SELLING FADES, BUYING CLIMAX, SELLERS ABSORBED, LIGHT
  *    PULLBACK, HEAVY PULLBACK, BUYING RESUMES, THIN MARKET, MIXED FLOW, FLOW UNKNOWN: green / red a
  *    side, amber a push running out, grey none) with its sign (chevrons, a climax bar, a lid, a step,
  *    low bars), under it "M5 SPOT" (Binance Spot only), three dots and its stage, the chip edged by
@@ -85,8 +93,9 @@
  *    their divergence and the trade size are computed, not drawn.
  *  - The lines of the engines touch (no gap); the picture is made taller for them
  *    (src/ui/videoPip.js), so the chart keeps its height.
- *  - Phones round the window's corners: everything stays inside a margin the rounding cannot
- *    reach (cornerPad). Every text is measured and shrunk to its own box.
+ *  - Phones round the window's corners: the chart stays inside a margin the rounding cannot reach
+ *    (cornerPad); the top and bottom lines reach the edges and are moved in only as far as the
+ *    rounding needs at their height (cornerInset). Every text is measured and shrunk to its own box.
  *  - Data that is not live (offline, stale, syncing): the whole picture is dimmed.
  */
 import { trendReading, TREND_LEAN } from '../analyzers/trend.js';
@@ -112,6 +121,18 @@ export function cornerPad(radius) {
   return Math.ceil(Math.max(0, radius) * (1 - Math.SQRT1_2)) + 2;
 }
 
+/**
+ * How far from a side a point `d` px from the top (or the bottom) must be to stay inside a rounded
+ * corner of radius r, with the 2 px cornerPad keeps: 0 where the edge is straight (d ≥ r). Near
+ * the top and the bottom a thing moved in from the side can go closer to the edge.
+ */
+export function cornerInset(radius, d) {
+  const R = Math.max(0, radius);
+  if (!(d < R)) return 0;
+  const s = (R - 2) ** 2 - (R - d) ** 2;
+  return s > 0 ? Math.ceil(R - Math.sqrt(s)) : Math.ceil(R);
+}
+
 /** A line's height and the gap under the chart, for a picture `width` wide whose chart and first lines are `base` high. */
 export function lineOf(width, base) {
   const line = Math.round(Math.min(base * 0.11, width * 0.075));
@@ -119,23 +140,39 @@ export function lineOf(width, base) {
 }
 
 /**
- * The chart's box and `rows` lines of text under it, inside the corner margin; `line` = a line's
- * height. rows: the boxes of the lines, the lowest first: `smc` (the E / I line) is always the
- * lowest, at the very bottom; more lines go above it. The lines touch each other (the engines have
- * no gap between them); a gap stays between the chart and the top line. base: the height the line
- * size and the margin are taken from (default the picture's): a picture made taller for more lines
- * (src/ui/videoPip.js) keeps the lines and the chart of its base.
+ * The picture's boxes; `line` = a line's height.
+ *  - pad: the side margin, clear of the rounded corners (cornerPad); edge: the small margin at the
+ *    top and the bottom, where the window's edge is straight.
+ *  - head: the chart's top line (its label, the badge, the time left), up at the top edge, moved in
+ *    from the sides as far as the corners need (cornerInset), the same on both sides.
+ *  - chart: the candles and the strip under them, from under the head (never above pad, so its
+ *    corners are clear of the rounded ones) down to a gap above the top line.
+ *  - rows: `rows` lines of text, the lowest first, down at the bottom edge, touching each other;
+ *    `smc` (the E / I line) is always the lowest. heights: each line's height × line (default 1).
+ *    A line near the bottom is moved in from the sides as far as the corners need at its bottom.
+ * base: the height the line size and the margins are taken from (default the picture's): a picture
+ * made taller for more lines (src/ui/videoPip.js) keeps the lines and the chart of its base.
  */
-export function pipLayout(width, height, radius = 0, rows = 1, base = height) {
+export function pipLayout(width, height, radius = 0, rows = 1, base = height, heights = []) {
   const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
-  const pad = Math.max(cornerPad(radius), Math.round(Math.min(width, b) * 0.015));
+  const edge = Math.max(2, Math.round(Math.min(width, b) * 0.015));
+  const pad = Math.max(cornerPad(radius), edge);
   const { line, gap } = lineOf(width, b);
-  const W = width - 2 * pad, bottom = height - pad;
   const n = Math.max(1, Math.floor(rows) || 1);
-  const lines = Array.from({ length: n }, (_, k) => ({ x: pad, y: bottom - (k + 1) * line, w: W, h: line }));
+  const lines = [];
+  let y = height - edge;
+  for (let k = 0; k < n; k++) {
+    const f = heights?.[k], h = Number.isFinite(f) && f > 0 ? Math.round(f * line) : line;
+    const x = Math.max(pad, cornerInset(radius, height - y));
+    lines.push({ x, y: y - h, w: width - 2 * x, h });
+    y -= h;
+  }
+  const ls = 0.7 * line, hx = Math.max(pad, cornerInset(radius, edge));
+  const top = Math.max(pad, edge + 1.1 * ls);
   return {
-    pad, line,
-    chart: { x: pad, y: pad, w: W, h: lines.at(-1).y - gap - pad },
+    pad, edge, line,
+    head: { x: hx, y: edge, w: width - 2 * hx, h: ls },
+    chart: { x: pad, y: top, w: width - 2 * pad, h: y - gap - top },
     smc: lines[0],
     rows: lines,
   };
@@ -219,8 +256,12 @@ function row(c, parts, r) {
   // a pill reaches 0.12 s beyond its first and last mark: a line that may carry pills keeps that room at both ends, so a pill stays in the box and the size does not jump when one comes
   const edge = parts.some((p) => p.pills) ? 0.12 * s0 : 0;
   const total = w0.reduce((a, b) => a + b, 0) + gap0 * (parts.length - 1) + 2 * edge;
-  const k = Math.min(1, r.w / total), s = s0 * k, y = r.y + r.h / 2;
-  let x = r.x + (r.w - total * k) / 2 + edge * k;
+  // shrunk: measured again at the smaller size (a font's size is rounded), so it still fits
+  const wide = (kk) => parts.reduce((a, p) => a + segsOf(p).reduce((b, g) => b + segW(g, s0 * kk), 0), 0) + (gap0 * (parts.length - 1) + 2 * edge) * kk;
+  let k = Math.min(1, r.w / total);
+  for (let i = 0; i < 3 && k < 1 && wide(k) > r.w; i++) k *= r.w / wide(k);
+  const s = s0 * k, y = r.y + r.h / 2;
+  let x = r.x + (r.w - (k < 1 ? wide(k) : total)) / 2 + edge * k;
   parts.forEach((p) => {
     const segs = segsOf(p), at = [];
     let xs = x;
@@ -581,13 +622,13 @@ function statusBadge(c, st, x0, x1, cy, ls, beat, spin) {
   c.globalAlpha = was;
 }
 
-/** The badge of a chart whose label ended at labelW and whose time left took leftW (0: none), in its box r with text size ls. */
+/** The badge of a chart whose label ended at labelW and whose time left took leftW (0: none), in its top line r with text size ls. */
 function statusAt(c, ch, r, ls, labelW, leftW, st) {
   if (!STATUS[st]) return;
   const cx = r.x + r.w / 2, gap = 0.5 * ls;
   const lim = Math.min(cx - (r.x + labelW + gap), r.x + r.w - leftW - gap - cx); // half the free span around the middle
   const left = Number.isFinite(ch.left) ? ch.left : null;
-  statusBadge(c, st, cx - lim, cx + lim, r.y + ls * 0.6, ls, left == null || left % 2 === 0, left ?? 0);
+  statusBadge(c, st, cx - lim, cx + lim, r.y + r.h / 2, ls, left == null || left % 2 === 0, left ?? 0);
 }
 
 /**
@@ -653,21 +694,22 @@ function volLine(c, vol, right, cy, size, maxW) {
 }
 
 /**
- * The candle chart in box r: as many of the newest candles as fit at `slot` px each, and the
- * ranges and the latest E CHoCH / BOS lines among them. No candles: "no data yet".
+ * The candle chart: its top line in box `head` (the label at the left, the time left at the right,
+ * the badge between them), and in box r as many of the newest candles as fit at `slot` px each, the
+ * ranges and the latest E CHoCH / BOS lines among them, over a strip 0.72 line high (the
+ * volatility). No candles: "no data yet".
  * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left, lines } (chartOf).
  * ex: { status (statusOf: the badge, none without it), vol (volOf's value or null: the volatility
- * line, "--" for null; none when undefined), strip (the strip's height, 0.72 line by default),
- * reserve (width kept free at the strip's left) }. The badge is also drawn without candles.
+ * line, "--" for null; none when undefined) }. The badge is also drawn without candles.
  */
-function candleChart(c, ch, r, line, ex = {}) {
-  const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line), strip = ex.strip ?? ps * 1.2;
-  const area = { x: r.x, y: r.y + ls * 1.2, w: r.w, h: r.h - ls * 1.2 - strip };
-  const labelW = text(c, ch.label, r.x, r.y + ls * 0.6, ls, COLORS.info, { maxW: r.w * 0.4 });
+function candleChart(c, ch, r, head, line, ex = {}) {
+  const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line), strip = ps * 1.2;
+  const area = { x: r.x, y: r.y, w: r.w, h: r.h - strip }, hy = head.y + head.h / 2;
+  const labelW = text(c, ch.label, head.x, hy, ls, COLORS.info, { maxW: head.w * 0.4 });
   const list = (ch.candles ?? []).slice(-Math.max(1, Math.floor(area.w / slot)));
   if (!list.length || !(area.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
-    statusAt(c, ch, r, ls, labelW, 0, ex.status);
+    statusAt(c, ch, head, ls, labelW, 0, ex.status);
     return;
   }
   // newest candle at the right edge
@@ -692,10 +734,10 @@ function candleChart(c, ch, r, line, ex = {}) {
   if (!(hi > lo)) { hi += 1; lo -= 1; }
   const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
   // top right: the time left until the running candle closes; between it and the label: the status badge
-  const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), r.x + r.w, r.y + ls * 0.6, ls, COLORS.text, { align: 'right', maxW: Math.max(0, r.w - labelW - ls) }) : 0;
-  statusAt(c, ch, r, ls, labelW, leftW, ex.status);
+  const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), head.x + head.w, hy, ls, COLORS.text, { align: 'right', maxW: Math.max(0, head.w - labelW - ls) }) : 0;
+  statusAt(c, ch, head, ls, labelW, leftW, ex.status);
   // bottom right, in the strip under the candles: the market's volatility, one small line
-  if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, area.y + area.h + strip / 2, 0.38 * line, Math.min(r.w * 0.9, r.w - (ex.reserve ?? 0)));
+  if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, area.y + area.h + strip / 2, 0.38 * line, r.w * 0.9);
   for (const d of drawn) rangeBack(c, d.r, d.x0, d.x1, d.xEnd, py, line, slot);
   // the candles: one path and one fill per colour
   const body = Math.max(1, slot * 0.66), wick = Math.max(1, body / 4);
@@ -840,23 +882,27 @@ function depthBars(c, tf, cx, y, u, h) {
   });
 }
 
+/** The trend-strength line's height and its chips' width, × a line's height: snug around the reading and its three bars. */
+export const TREND_H = 0.84;
+const TREND_CHIP = 1.45;
+
 /**
- * The trend-strength row in box r, one line (trendOf): per timeframe its label and one chip, the
- * reading over three depth bars; the chip tinted by the reading's side, the deeper the stronger
- * (slate: sideways), an amber edge when a reversal may be starting (Micro and Middle both against
- * Main), a dashed edge and "––" when unknown. At the end how many timeframes lean bullish ▲ and
- * bearish ▼, on a filled pill when all three lean the same way. Shrunk together to fit, as the
- * E / I line.
+ * The trend-strength row in box r, TREND_H of a line high (trendOf): per timeframe its label and
+ * one chip, the reading over three depth bars; the chip tinted by the reading's side, the deeper the
+ * stronger (slate: sideways), an amber edge when a reversal may be starting (Micro and Middle both
+ * against Main), a dashed edge and "––" when unknown. At the end how many timeframes lean bullish ▲
+ * and bearish ▼, on a filled pill when all three lean the same way. Its texts at the sizes of a full
+ * line (`line` high); shrunk together to fit, as the E / I line.
  */
-function trendRow(c, t, r) {
-  const T = TREND_COLORS, h = r.h;
+function trendRow(c, t, r, line = r.h) {
+  const T = TREND_COLORS, h = line;
   const lab0 = 0.32 * h, num0 = 0.42 * h, bad0 = 0.4 * h;
-  const lw = measure(c, 'M15', lab0) + 0.14 * h, chip = 1.8 * h, gap = 0.24 * h;
+  const lw = measure(c, 'M15', lab0) + 0.14 * h, chip = TREND_CHIP * h, gap = 0.24 * h;
   const badge = [[String(t.up), t.up || t.aligned ? T.text : T.label], ['▲', T.bull], ['  ', T.text], [String(t.down), t.down || t.aligned ? T.text : T.label], ['▼', T.bear]];
   const bw = badge.reduce((a, [s]) => a + measure(c, s, bad0), 0), pad = 0.25 * bad0;
   const total = 3 * (lw + chip) + 3 * gap + 2 * pad + bw;
   const k = Math.min(1, r.w / total);
-  const mid = r.y + h / 2, cy = r.y + 0.06 * h, ch = 0.88 * h, rad = 0.2 * h;
+  const mid = r.y + r.h / 2, cy = r.y + 0.04 * h, ch = r.h - 0.08 * h, rad = 0.2 * h;
   let x = r.x + (r.w - total * k) / 2;
   for (const tf of t.tfs) {
     text(c, tf.id, x, mid, lab0 * k, T.label, { maxW: lw * k });
@@ -875,8 +921,8 @@ function trendRow(c, t, r) {
       roundRect(c, x, cy, w, ch, rad);
       c.strokeStyle = T.warn; c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke();
     }
-    readingText(c, rd, x + w / 2, r.y + 0.35 * h, num0 * k);
-    depthBars(c, tf, x + w / 2, r.y + 0.75 * h, h * k, h);
+    readingText(c, rd, x + w / 2, mid - 0.12 * h, num0 * k);
+    depthBars(c, tf, x + w / 2, mid + 0.21 * h, h * k, h);
     x += w + gap * k;
   }
   if (t.aligned) {
@@ -1046,10 +1092,12 @@ function rsiWidths(c, h) {
  * a divergence of that timeframe, solid once confirmed, dashed while it is being made. Unknown:
  * a dashed edge and "––".
  */
-function rsiTf(c, id, t, x, r, k, W) {
+function rsiTf(c, id, t, x, r, k, W, label = true) {
   const T = RSI_COLORS, h = r.h, mid = r.y + h / 2;
-  text(c, id, x, mid, RSI_SIZE.label * h * k, T.label, { maxW: W.lw * k });
-  x += W.lw * k;
+  if (label) {
+    text(c, id, x, mid, RSI_SIZE.label * h * k, T.label, { maxW: W.lw * k });
+    x += W.lw * k;
+  }
   const w = W.chip * k, y0 = r.y + 0.06 * h, ch = 0.88 * h, rad = 0.2 * h;
   roundRect(c, x, y0, w, ch, rad);
   if (t) {
@@ -1100,16 +1148,27 @@ function rsiState(c, m, x, r, k, W) {
   text(c, stage, sx, sy, ss, T.muted);
 }
 
-/** The M5 reading's place: the left of the strip under the candles, one line high (r), its chip shrunk by k to at most 0.62 of the chart's width. */
-function rsiReadingBox(c, chart, line) {
-  const W = rsiWidths(c, line), k = Math.min(1, (0.62 * chart.w) / W.state);
-  return { W, k, w: W.state * k, r: { x: chart.x, y: chart.y + chart.h - line, w: chart.w, h: line } };
+/**
+ * How the RSI line r is laid out: the M5 reading's chip (as wide as the volume line's state chip
+ * above it) and M1 · M5 · M15 with their labels while all of it fits at full size, else the three
+ * chips alone (in the order of the lines under it), shrunk by k only when even that is too wide.
+ */
+function rsiFit(c, r) {
+  const W = { ...rsiWidths(c, r.h), state: flowWidths(c, r.h).state };
+  const tfs = (label) => 3 * (label ? W.tf : W.chip) + 2 * W.gap;
+  const label = W.state + W.gap + tfs(true) <= r.w;
+  return { W, label, tfs: tfs(label), k: Math.min(1, r.w / (W.state + W.gap + tfs(label))) };
 }
 
-/** M1 · M5 · M15 in line r, at the size of the lines under it, centred; shrunk together only when wider than the line. */
-function rsiTfRow(c, rsi, r) {
-  const W = rsiWidths(c, r.h), total = 3 * W.tf + 2 * W.gap, k = Math.min(1, r.w / total), x = r.x + (r.w - total * k) / 2;
-  RSI_ROW.forEach((id, i) => rsiTf(c, id, rsi[id], x + i * (W.tf + W.gap) * k, r, k, W));
+/**
+ * The RSI line r, one line: the M5 reading's chip at the left (right under the volume line's state),
+ * then M1 · M5 · M15 centred in the room left (rsiFit), all shrunk by k.
+ */
+function rsiRow(c, rsi, r, fit, k = fit.k) {
+  const { W, label } = fit;
+  rsiState(c, rsi.m5, r.x, r, k, W);
+  const x0 = r.x + (W.state + W.gap) * k, x = x0 + (r.x + r.w - x0 - fit.tfs * k) / 2;
+  RSI_ROW.forEach((id, i) => rsiTf(c, id, rsi[id], x + i * ((label ? W.tf : W.chip) + W.gap) * k, r, k, W, label));
 }
 
 /* ---------- the volume engine, FLOW (src/analyzers/volume.js) ---------- */
@@ -1294,14 +1353,20 @@ function flowAligned(f) {
 }
 
 /**
- * The volume line r: the M5 state chip at the left (right under the RSI reading, as wide), then
+ * The volume line r: the M5 state chip at the left (right over the RSI reading, as wide), then
  * participation, the push (it takes the room left), and M1 · M15 at the right, a pill behind them
- * when all three timeframes push the same way. Shrunk together only when wider than the line.
+ * when all three timeframes push the same way. Shrunk together only when wider than the line, or
+ * by the RSI line's k under it (k), so the two state chips stay one over the other.
  */
-function flowRow(c, f, r) {
-  const h = r.h, W = flowWidths(c, h);
+function flowFit(c, r) {
+  const W = flowWidths(c, r.h);
   const push = Math.max(W.push, r.w - W.state - W.part - 2 * W.tf - 4 * W.gap);
-  const total = W.state + W.part + push + 2 * W.tf + 4 * W.gap, k = Math.min(1, r.w / total);
+  return { W, push, k: Math.min(1, r.w / (W.state + W.part + push + 2 * W.tf + 4 * W.gap)) };
+}
+function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
+  const h = r.h, { W } = fit;
+  // shrunk more than it needs (to stay as wide as the RSI line under it): the push takes the room
+  const push = k < fit.k ? (r.w / k) - W.state - W.part - 2 * W.tf - 4 * W.gap : fit.push;
   let x = r.x;
   flowState(c, f.m5, x, r, k, W.state * k);
   x += (W.state + W.gap) * k;
@@ -1324,11 +1389,11 @@ function flowRow(c, f, r) {
  * status (optional, statusOf): the badge at the top; also drawn without a chart ("no data yet").
  * vol (optional, volOf's value, or null): the volatility line under the chart, "--" for null and
  * whenever the data is not live; none when the key is missing.
- * trend (optional, trendOf): the trend-strength row, right above the E / I line.
+ * trend (optional, trendOf): the trend-strength row, right above the E / I line, TREND_H of a line high.
  * lines (optional): more lines of text above those, the lowest first, each a list of
  * parts ({ text, color } or { segs: [{ text, color }] }); the E / I line stays at the very bottom.
- * rsi (optional, src/analyzers/rsi.js rsiModel; null: unknown): M1 · M5 · M15 in a line above
- * those, and the M5 reading in the chart's bottom left corner; none when the key is missing.
+ * rsi (optional, src/analyzers/rsi.js rsiModel; null: unknown): a line above those, the M5
+ * reading at its left, then M1 · M5 · M15; none when the key is missing.
  * flow (optional, src/analyzers/volume.js flowModel; null: unknown): the volume line above the RSI
  * line (above the lines under it without RSI); none when the key is missing.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
@@ -1341,28 +1406,27 @@ export function drawPip(c, model, { width, height, radius = 0, base = height } =
   const rsi = model.rsi === undefined ? null : rsiOf(model.rsi);
   const flow = model.flow === undefined ? null : flowOf(model.flow);
   const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
+  const heights = [1, ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : [])];
   const below = 1 + (trend ? 1 : 0) + extra.length;
-  const L = pipLayout(width, height, radius, below + (rsi ? 1 : 0) + (flow ? 1 : 0), b);
-  // the M5 reading sits in the chart, at the left of the strip under the candles (made a line high)
-  const reading = rsi ? rsiReadingBox(c, L.chart, L.line) : null;
+  const L = pipLayout(width, height, radius, heights.length, b, heights);
+  // the RSI and volume lines: their state chips one over the other, as wide (the same k)
+  const rsiAt = rsi ? L.rows[below] : null, flowAt = flow ? L.rows[below + (rsi ? 1 : 0)] : null;
+  const rf = rsi ? rsiFit(c, rsiAt) : null, ff = flow ? flowFit(c, flowAt) : null;
+  const k = Math.min(rf?.k ?? 1, ff?.k ?? 1);
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha = 1;
   c.fillStyle = COLORS.bg;
   c.fillRect(0, 0, width, height);
   c.globalAlpha = model.live ? 1 : FROZEN;
-  candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.line, {
+  candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.head, L.line, {
     status: model.status,
     vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
-    ...(reading && { strip: L.line, reserve: reading.w + 0.3 * L.line }),
   });
   row(c, smcParts(model.smc ?? smcOf(null)), L.smc);
-  if (trend) trendRow(c, trend, L.rows[1]);
-  extra.forEach((parts, k) => row(c, parts, L.rows[k + 1 + (trend ? 1 : 0)]));
-  if (rsi) {
-    rsiTfRow(c, rsi, L.rows[below]);
-    rsiState(c, rsi.m5, reading.r.x, reading.r, reading.k, reading.W);
-  }
-  if (flow) flowRow(c, flow, L.rows[below + (rsi ? 1 : 0)]);
+  if (trend) trendRow(c, trend, L.rows[1], L.line);
+  extra.forEach((parts, i) => row(c, parts, L.rows[i + 1 + (trend ? 1 : 0)]));
+  if (rsi) rsiRow(c, rsi, rsiAt, rf, k);
+  if (flow) flowRow(c, flow, flowAt, ff, k);
   c.globalAlpha = 1;
   return L;
 }

@@ -73,7 +73,7 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { drawPip, pipLayout, cornerPad, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_STAGES, RSI_COLORS, engineExtra, flowOf, FLOW_STATES, FLOW_STAGES, FLOW_NEUTRAL } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, cornerPad, cornerInset, TREND_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_STAGES, RSI_COLORS, engineExtra, flowOf, FLOW_STATES, FLOW_STAGES, FLOW_NEUTRAL } = await import('../src/ui/pipDraw.js');
 const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
 const { VideoPip, pictureSize, pictureFrame, baseAspect, windowCssWidth } = await import('../src/ui/videoPip.js');
 
@@ -108,28 +108,57 @@ const model = (extra = {}) => ({ live: true, chart: chartOf(candles(60), running
 /** The prices written on the chart ("99,990"): none, since the lowest price gave its place to the volatility. */
 const pricesOf = (c) => c.texts.filter((t) => /^\d{1,3}(,\d{3})+$/.test(t.str)).map((t) => Number(t.str.replace(/,/g, '')));
 
-test('layout: the chart and one line under it fill the picture inside the corner margin, at every shape', () => {
+test('layout: the chart and one line under it fill the picture, the top line and the E / I line out at the edges, moved in from the rounded corners, at every shape', () => {
   for (const aspect of SHAPES) {
     const { width, height } = pictureSize(aspect);
     for (const radius of [0, 60, 140]) {
-      const L = pipLayout(width, height, radius);
-      assert.deepEqual(Object.keys(L).sort(), ['chart', 'line', 'pad', 'rows', 'smc']);
+      const L = pipLayout(width, height, radius), at = `${aspect.toFixed(2)}, r ${radius}`;
+      assert.deepEqual(Object.keys(L).sort(), ['chart', 'edge', 'head', 'line', 'pad', 'rows', 'smc']);
       assert.deepEqual(L.rows, [L.smc], 'one line: the E / I line');
-      for (const r of [L.chart, L.smc]) {
-        assert.equal(r.x, L.pad);
-        assert.equal(r.w, width - 2 * L.pad);
-        assert.ok(r.h > 0, `${aspect}`);
+      // the margins: a small one at the straight edges, the side margin clear of the rounded corners
+      assert.equal(L.edge, Math.round(Math.min(width, height) * 0.015), at);
+      assert.equal(L.pad, Math.max(cornerPad(radius), L.edge), at);
+      // the top line (label, badge, time) up at the top edge; the E / I line down at the bottom edge
+      assert.deepEqual([L.head.y, L.head.h], [L.edge, 0.7 * L.line], at);
+      assert.equal(L.smc.y + L.smc.h, height - L.edge, at);
+      assert.equal(L.smc.h, L.line);
+      // each moved in from the sides (the same on both) as far as the rounded corners need at the edge, and no farther
+      for (const r of [L.head, L.smc]) {
+        assert.equal(r.x, Math.max(L.pad, cornerInset(radius, L.edge)), at);
+        assert.equal(r.w, width - 2 * r.x, at);
       }
-      assert.equal(L.chart.y, L.pad);
+      // the chart: as wide as the side margin lets it, from under the top line (never above the
+      // side margin, so its own corners are clear) down to a gap over the E / I line
+      assert.deepEqual([L.chart.x, L.chart.w], [L.pad, width - 2 * L.pad], at);
+      assert.equal(L.chart.y, Math.max(L.pad, L.head.y + 1.1 * L.head.h), at);
       assert.ok(L.smc.y > L.chart.y + L.chart.h, 'a gap under the chart');
-      assert.equal(L.smc.y + L.smc.h, height - L.pad);
-      assert.ok(L.chart.h > height / 2, `the chart is most of the picture at ${aspect}`);
-      // the content rectangle's corner lies inside the rounded corner, so nothing is cut
-      assert.ok(Math.SQRT2 * Math.max(0, radius - L.pad) <= radius, `corner safe at ${aspect}, r ${radius}`);
+      assert.ok(L.chart.h > height / 2, `the chart is most of the picture at ${at}`);
+      // nothing of the boxes is cut by a rounded corner
+      const corners = [
+        [L.head.x, L.head.y], [L.head.x + L.head.w, L.head.y],
+        [L.chart.x, L.chart.y], [L.chart.x + L.chart.w, L.chart.y], [L.chart.x, L.chart.y + L.chart.h],
+        [L.smc.x, L.smc.y + L.smc.h], [L.smc.x + L.smc.w, L.smc.y + L.smc.h],
+      ];
+      for (const [px, py] of corners) assert.ok(clearOfCorners(px, py, width, height, radius), `${at}: (${px}, ${py})`);
     }
   }
   assert.equal(cornerPad(0), 2);
   assert.ok(cornerPad(100) >= 100 * (1 - Math.SQRT1_2));
+  // moved in as far as needed and no farther: one px less and the rounding would cut it
+  assert.equal(cornerInset(0, 5), 0);
+  for (const R of [30, 60, 100, 153]) {
+    assert.equal(cornerInset(R, R), 0, 'where the edge is straight: not at all');
+    for (const d of [0, 1, 2, 5, 10, 0.3 * R, 0.7 * R, R - 1]) {
+      const x = cornerInset(R, d);
+      assert.ok(clearOfCorners(x, d, 1e4, 1e4, R), `${R} ${d}`);
+      assert.ok(x === 0 || !clearOfCorners(x - 1, d, 1e4, 1e4, R), `${R} ${d}: no farther than needed`);
+    }
+    assert.ok(cornerInset(R, cornerPad(R)) <= cornerPad(R), 'at the side margin\'s height, the side margin is enough');
+  }
+  // the phone's 16:9 window (28 px corners in a 260 px window, 1280 × 720): the top line and the E / I
+  // line 11 px from the edges (were 43, the side margin), moved in 47 px more from the sides (90)
+  const P = pipLayout(1280, 720, (CORNER_CSS * 1280) / 260);
+  assert.deepEqual([P.edge, P.pad, P.head.x, P.smc.x], [11, 43, 90, 90]);
 });
 
 test('layout: more lines go above the E / I line, which stays one line at the very bottom', () => {
@@ -141,11 +170,19 @@ test('layout: more lines go above the E / I line, which stays one line at the ve
     assert.equal(three.rows.length, 3);
     for (let k = 1; k < 3; k++) {
       const [below, above] = [three.rows[k - 1], three.rows[k]];
-      assert.deepEqual([above.x, above.w, above.h], [below.x, below.w, below.h]);
+      assert.equal(above.h, below.h);
       assert.equal(above.y + above.h, below.y, 'right above the one before: the lines touch');
+      // moved in from the sides only as far as the rounded corners need at its own bottom
+      assert.equal(above.x, Math.max(three.pad, cornerInset(80, height - below.y)));
+      assert.ok(above.x <= below.x && above.w === width - 2 * above.x);
     }
     assert.ok(three.chart.y + three.chart.h < three.rows[2].y && three.chart.h > 0, 'the chart above all of them');
     assert.ok(three.chart.h < one.chart.h);
+    // a line may be lower than a line (the trend line, TREND_H): the ones above it come down by as much
+    const short = pipLayout(width, height, 80, 3, height, [1, TREND_H, 1]);
+    assert.equal(short.rows[1].h, Math.round(TREND_H * short.line));
+    assert.equal(short.rows[2].y + short.rows[2].h, short.rows[1].y, 'still touching');
+    assert.equal(short.chart.h - three.chart.h, short.line - short.rows[1].h, 'the chart gets the room');
   }
   assert.deepEqual(pipLayout(1280, 720, 0, 0), pipLayout(1280, 720, 0), 'at least the E / I line');
   // drawn: a line of another strategy (model.lines) above the E / I line, nothing else moves
@@ -172,7 +209,21 @@ test('picture size: about the same pixel count at every shape, within Android li
   assert.deepEqual(pictureSize(0), pictureSize(16 / 9));
 });
 
-/** Every text inside the corner-safe area, no two texts overlapping, no bad text or coordinates. */
+/**
+ * True when the point is inside a W × H picture whose corners the window rounds with radius R, 2 px
+ * clear of the rounding (as cornerPad and cornerInset keep it); the straight edges are not checked here.
+ */
+function clearOfCorners(px, py, W, H, R) {
+  const cx = Math.min(Math.max(px, R), W - R), cy = Math.min(Math.max(py, R), H - R);
+  if (cx === px || cy === py) return true;
+  return Math.hypot(px - cx, py - cy) <= R - 2 + 1e-6;
+}
+
+/**
+ * Every text inside the area the window cannot cut: within the side margin (pad), within the small
+ * margin at the top and the bottom edge (edge), and clear of the rounded corners; no two texts
+ * overlapping, no bad text or coordinates.
+ */
 function checkDrawing(m, aspect, radius, label, frame = pictureSize(aspect)) {
   const { width, height, base = height } = frame;
   const c = recorder();
@@ -182,7 +233,10 @@ function checkDrawing(m, aspect, radius, label, frame = pictureSize(aspect)) {
     assert.doesNotMatch(t.str, BAD, `${label}: ${t.str}`);
     assert.equal(t.baseline, 'middle');
     assert.ok(t.x0 >= L.pad - e && t.x1 <= width - L.pad + e, `${label}: "${t.str}" off the sides`);
-    assert.ok(t.y0 >= L.pad - e && t.y1 <= height - L.pad + e, `${label}: "${t.str}" off the top/bottom`);
+    assert.ok(t.y0 >= L.edge - e && t.y1 <= height - L.edge + e, `${label}: "${t.str}" off the top/bottom`);
+    for (const [px, py] of [[t.x0, t.y0], [t.x1, t.y0], [t.x0, t.y1], [t.x1, t.y1]]) {
+      assert.ok(clearOfCorners(px, py, width, height, radius), `${label}: "${t.str}" cut by a rounded corner`);
+    }
     assert.ok(t.size >= 8, `${label}: "${t.str}" shrunk to ${t.size.toFixed(1)}px`);
   }
   for (let i = 0; i < c.texts.length; i++) {
@@ -479,7 +533,8 @@ test('chart, top right: the time left until the M5 candle closes, in place of th
   const L = drawPip(c, model(), { width: 1280, height: 720 });
   const label = c.texts.find((t) => t.str === 'M5'), left = c.texts.find((t) => t.str === '3:42');
   assert.ok(left, 'the time left');
-  assert.ok(Math.abs(left.x1 - (L.chart.x + L.chart.w)) < 1e-6, 'at the right edge');
+  assert.ok(Math.abs(left.x1 - (L.head.x + L.head.w)) < 1e-6, 'at the right end of the top line');
+  assert.ok(Math.abs(label.x0 - L.head.x) < 1e-6, 'the label at its left end');
   assert.ok(Math.abs((left.y0 + left.y1) / 2 - (label.y0 + label.y1) / 2) < 1e-6, 'on the label\'s line, at the top');
   assert.equal(left.size, label.size, 'as big as the label');
   assert.equal(left.color, COLORS.text);
@@ -647,7 +702,7 @@ const outAt = (i, dir) => ({ out: { t: CHART[i].t, dir } });
 // the E / I line is left unknown here (six level bars, no path): these tests count the chart's own paths
 const withRanges = (ranges, extra = {}) => model({ chart: chartOf(CHART, running, 'M5', ranges, LEFT), smc: smcOf(null), ...extra });
 /** The chart's candle area, as candleChart lays it out. */
-const areaOf = (L) => { const ls = 0.7 * L.line, ps = 0.6 * L.line; return { x: L.chart.x, y: L.chart.y + ls * 1.2, w: L.chart.w, h: L.chart.h - ls * 1.2 - ps * 1.2 }; };
+const areaOf = (L) => { const ps = 0.6 * L.line; return { x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h - ps * 1.2 }; };
 /** Left and right edge of CHART candle j's slot (60 finished + the running one at the right edge). */
 const slotOf = (A, slot, j) => [A.x + A.w - (61 - j) * slot, A.x + A.w - (60 - j) * slot];
 /** The width of a range's edge at a picture's line size: 2 px at 1280 × 720. */
@@ -969,10 +1024,10 @@ const box = (pts) => {
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
 };
-/** The chart's top row (label, time, badge) and its strip under the candles (the volatility), at a picture's layout. */
+/** The chart's top row (label, time, badge: from the top line down to the candles) and its strip under the candles (the volatility), at a picture's layout. */
 const rowsOf = (L) => {
   const ls = 0.7 * L.line, ps = 0.6 * L.line, A = areaOf(L);
-  return { ls, ps, A, top: { y0: L.chart.y, y1: A.y }, strip: { y0: A.y + A.h, y1: L.chart.y + L.chart.h } };
+  return { ls, ps, A, top: { y0: L.head.y, y1: A.y }, strip: { y0: A.y + A.h, y1: L.chart.y + L.chart.h } };
 };
 /** The shapes drawn inside a horizontal band (all their points and arcs). */
 const shapesIn = (c, band) => c.shapes.filter((sh) => {
@@ -1065,17 +1120,18 @@ test('badge: the top centre, between the label and the time, a pill with its sha
       const cx = L.chart.x + L.chart.w / 2;
       assert.ok(Math.abs((pill.x0 + pill.x1) / 2 - cx) < 1e-6, `${label}: centred on the chart`);
       assert.ok(pill.x0 >= name.x1 - 1e-6 && pill.x1 <= left.x0 + 1e-6, `${label}: between the label and the time`);
-      assert.ok(pill.y0 >= L.chart.y - 1e-6 && pill.y1 <= R.A.y + 1e-6, `${label}: in the top row, over the candles' area`);
+      assert.ok(pill.y0 >= L.head.y - 1e-6 && pill.y1 <= R.A.y + 1e-6, `${label}: in the top row, over the candles' area`);
       assert.ok(Math.abs((pill.y0 + pill.y1) / 2 - (name.y0 + name.y1) / 2) < 1e-6, `${label}: on the label's line`);
       if (word) {
         assert.ok(word.x0 >= pill.x0 && word.x1 <= pill.x1, `${label}: the word is inside the pill`);
         assert.equal(word.color, STATUS[st].color);
         assert.equal(word.alpha, 1);
       }
-      // nothing of it outside the corner margin
+      // nothing of it outside the margins or cut by a rounded corner
       for (const sh of shapesIn(c, R.top)) {
         const b = box([...sh.pts, ...sh.arcs.flatMap((a) => [[a.x - a.r, a.y - a.r], [a.x + a.r, a.y + a.r]])]);
-        assert.ok(b.x0 >= L.pad - 0.5 && b.x1 <= width - L.pad + 0.5 && b.y0 >= L.pad - 0.5, `${label}: inside the margin`);
+        assert.ok(b.x0 >= L.head.x - 0.5 && b.x1 <= L.head.x + L.head.w + 0.5 && b.y0 >= L.edge - 0.5, `${label}: inside the margin`);
+        for (const [px, py] of [[b.x0, b.y0], [b.x1, b.y0]]) assert.ok(clearOfCorners(px, py, width, height, 80), `${label}: clear of the corners`);
       }
     }
   }
@@ -1529,10 +1585,10 @@ const RSI_CASES = {
 const withRsi = (rsi, extra = {}) => model({ trend: trendOf({ M1: null, M5: null, M15: null }), rsi, ...extra });
 /** The RSI lines of a layout drawn with 2 lines below them (E / I and trend). */
 const rsiRowsOf = (L) => L.rows.slice(2);
-/** The M5 reading's place: the left of the strip under the candles, one line high. */
-const readingOf = (L) => ({ x: L.chart.x, y: L.chart.y + L.chart.h - L.line, w: L.chart.w, h: L.line });
-/** From the M5 reading's strip down to the bottom of the RSI line. */
-const rsiBandOf = (L) => { const r = rsiRowsOf(L)[0], top = readingOf(L).y; return { y0: top, y1: r.y + r.h, y: top, h: r.y + r.h - top }; };
+/** The M5 reading's place: the left end of the RSI line. */
+const readingOf = (L) => rsiRowsOf(L)[0];
+/** The RSI line, as a band. */
+const rsiBandOf = (L) => { const r = rsiRowsOf(L)[0]; return { ...r, y0: r.y, y1: r.y + r.h }; };
 const textsIn = (c, r) => c.texts.filter((t) => t.y0 >= r.y - 1e-6 && t.y1 <= r.y + r.h + 1e-6);
 
 test('RSI lines: every state, unknown and broken values, at every shape: inside the corners, no overlap, no text under 8 px', () => {
@@ -1599,7 +1655,7 @@ test('RSI line: as easy to read as the trend line under it: its numbers and stat
     const L = drawPip(c, withRsi(RSI_CASES.exhausted), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
     const vol = new Set(['VOL', ...VOL_LEVELS]);
     const sizes = textsIn(c, rsiBandOf(L)).filter((t) => !vol.has(t.str)).map((t) => ({ str: t.str, k: t.size / L.line }));
-    assert.ok(sizes.length >= 13, `${aspect}`);
+    assert.ok(sizes.length >= 12, `${aspect}`); // the reading's three, nine numbers (and three labels where they fit)
     const small = sizes.filter((t) => t.k < 0.25);
     assert.deepEqual(small, [], `${aspect.toFixed(2)}`);
     if (aspect === 16 / 9) {
@@ -1611,57 +1667,67 @@ test('RSI line: as easy to read as the trend line under it: its numbers and stat
   }
 });
 
-test('RSI: M1 · M5 · M15 in one line above the trend line, touching; the M5 reading in the chart\'s bottom left corner, under the candles, the volatility at its right', () => {
+test('RSI: one line above the trend line, touching it: the M5 reading at its left end, then M1 · M5 · M15 (with their labels while all of it fits); the strip under the candles holds the volatility alone', () => {
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, true), c = recorder();
     const L = drawPip(c, withRsi(RSI_CASES.exhausted, { vol: VOLS(2) }), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
-    const rows = rsiRowsOf(L), at = `${aspect.toFixed(2)}`;
+    const rows = rsiRowsOf(L), r = rows[0], at = `${aspect.toFixed(2)}`;
     assert.equal(rows.length, 1, at);
     for (let k = 1; k < L.rows.length; k++) assert.equal(L.rows[k].y + L.rows[k].h, L.rows[k - 1].y, 'the lines touch');
-    const labels = textsIn(c, rows[0]).filter((t) => t.color === RSI_COLORS.label).sort((a, b) => a.x0 - b.x0).map((t) => t.str);
-    assert.deepEqual(labels, ['M1', 'M5', 'M15'], at);
-    assert.ok(!textsIn(c, rows[0]).some((t) => t.str === 'SELLERS EXHAUSTED'), 'the reading is not in the line');
-    // the reading: inside the chart, at its left edge and its bottom
-    const R = readingOf(L), word = textsIn(c, R).find((t) => t.str === 'SELLERS EXHAUSTED');
-    assert.ok(word && textsIn(c, R).some((t) => t.str === 'CONFIRMED'), at);
-    assert.ok(R.y >= L.chart.y && R.y + R.h === L.chart.y + L.chart.h, 'in the chart, at its bottom');
-    assert.ok(word.x0 > L.chart.x && word.x1 < L.chart.x + 0.62 * L.chart.w + 1e-6, 'at its left');
-    // the candles end above it (one path of rectangles per colour)
+    assert.equal(r.h, L.line, 'a full line');
+    const T = textsIn(c, r);
+    // four chips: the reading's at the line's left end, then M1 · M5 · M15 (their numbers in that order)
+    const chips = shapesIn(c, rsiBandOf(L)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => box(sh.pts)).sort((a, b) => a.x0 - b.x0);
+    assert.equal(chips.length, 4, at);
+    assert.ok(Math.abs(chips[0].x0 - r.x) < 1e-6, `${at}: the reading at the left end`);
+    const inChip = (b) => T.filter((t) => t.x0 >= b.x0 && t.x1 <= b.x1).map((t) => t.str);
+    assert.ok(inChip(chips[0]).includes('SELLERS EXHAUSTED') && inChip(chips[0]).includes('CONFIRMED'), at);
+    assert.deepEqual(chips.slice(1).map((b) => inChip(b).filter((x) => /^\d\d$/.test(x))), [['29', '42', '48'], ['43', '47', '45'], ['48', '40', '40']], at);
+    // the labels: all three (each right before its chip) or none
+    const labels = T.filter((t) => t.color === RSI_COLORS.label).sort((a, b) => a.x0 - b.x0);
+    assert.ok(labels.length === 0 || labels.length === 3, at);
+    labels.forEach((t, i) => {
+      assert.equal(t.str, ['M1', 'M5', 'M15'][i]);
+      assert.ok(t.x1 <= chips[i + 1].x0 + 1e-6 && t.x0 > chips[i].x1, `${at}: ${t.str} before its chip`);
+    });
+    if (aspect === 16 / 9) assert.equal(labels.length, 3, 'with the labels at 16:9');
+    if (aspect <= 1) assert.equal(labels.length, 0, `${at}: the chips alone where the labels do not fit`);
+    // the three centred in the room right of the reading (the gap after the reading on the left)
+    const left = (labels[0]?.x0 ?? chips[1].x0) - chips[0].x1, right = r.x + r.w - chips[3].x1;
+    assert.ok(left >= right - 1e-6 && left - right <= 0.25 * L.line, `${at}: centred (${left.toFixed(1)} / ${right.toFixed(1)})`);
+    // nothing of it in the chart any more: the candles over a strip 0.72 of a line high with the volatility alone
+    assert.ok(!c.texts.some((t) => t.str === 'SELLERS EXHAUSTED' && t.y1 <= L.chart.y + L.chart.h), at);
+    const R = rowsOf(L), vol = c.texts.find((t) => t.str === 'VOL');
+    assert.ok(Math.abs((vol.y0 + vol.y1) / 2 - (R.A.y + R.A.h + R.ps * 0.6)) < 1e-6, `${at}: the volatility on the strip's line`);
     const rects = c.calls.filter((x) => x[0] === 'rect');
-    assert.ok(rects.length > 0 && rects.every(([, , y, , h]) => y + h <= R.y + 1e-6), `${at}: no candle in the strip`);
-    // the volatility: in the same strip, right of the reading, at the chart's right edge
-    const volW = textsIn(c, R).filter((t) => t.str === 'VOL' || VOL_LEVELS.includes(t.str));
-    assert.equal(volW.length, 2, at);
-    assert.ok(volW.every((t) => t.x0 > word.x1), `${at}: the volatility right of the reading`);
-    assert.ok(L.chart.y + L.chart.h < rows[0].y, 'the chart above the line');
+    assert.ok(rects.length > 0 && rects.every(([, , y, , h]) => y + h <= R.A.y + R.A.h + 1e-6), `${at}: no candle in the strip`);
+    assert.ok(L.chart.y + L.chart.h < r.y, 'the chart above the line');
   }
-  // without the RSI engine the strip under the candles is as before
-  const c = recorder(), L = drawPip(c, model({ vol: VOLS(2) }), { width: 1280, height: 720 });
-  const R = rowsOf(L), vol = c.texts.find((t) => t.str === 'VOL');
-  assert.ok(Math.abs((vol.y0 + vol.y1) / 2 - (R.A.y + R.A.h + R.ps * 0.6)) < 1e-6);
 });
 
-test('taller picture: the chart and the lines under it keep the size they have today; only a picture that cannot grow (1:2.39) gives up chart', () => {
+test('taller picture: the engine\'s line is added under the chart, which keeps its height (one gap less, as since the RSI engine came); only a picture that cannot grow (1:2.39) gives up chart', () => {
   for (const aspect of SHAPES) {
     const { width, height } = pictureSize(aspect), frame = pictureFrame(aspect, true), radius = (CORNER_CSS * width) / 260;
     assert.equal(frame.width, width);
     assert.equal(frame.base, height);
     const L = drawPip(recorder(), withRsi(RSI_CASES.exhausted), { ...frame, radius });
-    const { line, gap } = lineOf(width, height), pad = L.pad;
+    const { line, gap } = lineOf(width, height);
     assert.equal(L.line, line, 'lines as tall as at the base shape');
-    assert.equal(pad, pipLayout(width, height, radius).pad);
-    // today's chart: the base height less the margins, the E / I and trend lines, the gap between them and the chart's gap
-    const today = height - 2 * pad - 2 * line - 2 * gap;
-    if (frame.height === height + rsiExtra(width, height)) assert.equal(L.chart.h, today, `${aspect.toFixed(2)}`);
+    // the base picture: the chart over the trend line and the E / I line
+    const base = pipLayout(width, height, radius, 2, height, [1, TREND_H]);
+    assert.deepEqual([L.pad, L.edge, L.head, L.chart.y], [base.pad, base.edge, base.head, base.chart.y]);
+    if (frame.height === height + rsiExtra(width, height)) assert.equal(L.chart.h, base.chart.h - gap, `${aspect.toFixed(2)}`);
     else {
       assert.equal(frame.height, Math.floor(width * 2.39), 'never taller than a window can be');
-      assert.ok(L.chart.h < today && L.chart.h > 0.3 * height, `${aspect.toFixed(2)}: ${L.chart.h}`);
+      assert.ok(L.chart.h < base.chart.h - gap && L.chart.h > 0.3 * height, `${aspect.toFixed(2)}: ${L.chart.h}`);
     }
   }
-  // 16:9: 1280 × 783 (the RSI line), the chart 444 px as today (at the corner of a 260 px window)
+  // 16:9: 1280 × 783 (the RSI line); the candles 403 px high (were 299: the top line and the E / I
+  // line out at the edges, the strip back to 0.72 of a line without the reading, the trend line lower)
   const f = pictureFrame(16 / 9, true);
   assert.deepEqual(f, { width: 1280, height: 783, base: 720 });
-  assert.equal(drawPip(recorder(), withRsi(null), { ...f, radius: (CORNER_CSS * 1280) / 260 }).chart.h, 444);
+  const L16 = drawPip(recorder(), withRsi(null), { ...f, radius: (CORNER_CSS * 1280) / 260 });
+  assert.equal(Math.round(areaOf(L16).h), 403);
   // without the RSI engine: the picture is as before
   for (const aspect of SHAPES) assert.deepEqual(pictureFrame(aspect), { ...pictureSize(aspect), base: pictureSize(aspect).height });
 });
@@ -1832,7 +1898,7 @@ test('volume line: as easy to read as the lines under it: numbers and state ≥ 
   }
 });
 
-test('volume line: right under the chart, above the RSI line, touching it; its state right under the RSI reading, as wide; M1 and M15 at the right', () => {
+test('volume line: right under the chart, above the RSI line, touching it; its state right over the RSI reading, as wide; M1 and M15 at the right', () => {
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, 2), c = recorder();
     const L = drawPip(c, withFlow(FLOW_CASES.climax, RSI_CASES.exhausted, { vol: VOLS(2) }), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
@@ -1840,18 +1906,16 @@ test('volume line: right under the chart, above the RSI line, touching it; its s
     assert.equal(L.rows.length, 4, at);
     for (let k = 1; k < L.rows.length; k++) assert.equal(L.rows[k].y + L.rows[k].h, L.rows[k - 1].y, 'the lines touch');
     assert.ok(L.chart.y + L.chart.h < F.y, 'the chart above it');
-    // the RSI line under it, unchanged
-    const rsiLabels = textsIn(c, L.rows[2]).filter((t) => t.color === RSI_COLORS.label).map((t) => t.str);
-    assert.deepEqual(rsiLabels, ['M1', 'M5', 'M15'], at);
-    // the state chip: at the left, the RSI reading's chip right above it
+    // the RSI line under it, the reading at its left end
+    assert.ok(textsIn(c, L.rows[2]).some((t) => t.str === 'SELLERS EXHAUSTED'), at);
+    // the state chip: at the left, right over the RSI reading's chip, as wide, at every shape
     const T = textsIn(c, F).sort((a, b) => a.x0 - b.x0), word = T[0], reading = textsIn(c, readingOf(L)).find((t) => t.str === 'SELLERS EXHAUSTED');
     assert.equal(word.str, 'SELLING CLIMAX', at);
-    assert.ok(Math.abs(word.x0 - reading.x0) < 0.02 * L.line + 1, `${at}: under the reading (${word.x0} vs ${reading.x0})`);
-    const chipW = (band, x) => shapesIn(c, bandOf(band)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9 && Math.min(...sh.pts.map((p) => p[0])) <= x + 1)
-      .map((sh) => Math.max(...sh.pts.map((p) => p[0])) - Math.min(...sh.pts.map((p) => p[0]))).sort((a, b) => b - a)[0];
-    const wF = chipW(F, F.x), wR = chipW(readingOf(L), L.chart.x);
-    assert.ok(Math.abs(wF - wR) <= 0.12 * wR, `${at}: as wide (${wF.toFixed(0)} vs ${wR.toFixed(0)})`);
-    if (aspect >= 1) assert.ok(Math.abs(wF - wR) < 1, `${at}: the same width`);
+    assert.ok(Math.abs(word.x0 - reading.x0) < 1e-6, `${at}: over the reading (${word.x0} vs ${reading.x0})`);
+    const chipAt = (band, x) => shapesIn(c, bandOf(band)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => box(sh.pts)).find((b) => Math.abs(b.x0 - x) < 1e-6);
+    const cF = chipAt(F, F.x), cR = chipAt(readingOf(L), L.rows[2].x);
+    assert.ok(cF && cR, at);
+    assert.ok(Math.abs(cF.x1 - cR.x1) < 1e-6, `${at}: as wide (${(cF.x1 - cF.x0).toFixed(0)} vs ${(cR.x1 - cR.x0).toFixed(0)})`);
     // in order, M15 at the right edge
     assert.deepEqual(T.map((t) => t.str), ['SELLING CLIMAX', 'M5', 'SPOT', 'CONFIRMED', '7.3', 'M1', 'M15'].sort((a, b) => T.findIndex((t) => t.str === a) - T.findIndex((t) => t.str === b)));
     const m15 = T.find((t) => t.str === 'M15');
@@ -1876,13 +1940,13 @@ test('volume line: participation in one neutral colour (no side), five circles: 
   assert.deepEqual([4, 5, 7, 8, 14, 15, 24, 25, 80].map(lit), [1, 2, 2, 3, 3, 4, 4, 5, 5]);
 });
 
-test('taller picture for two engine lines: the chart keeps today\'s height; one line exactly as before; only 1:2.39 gives up chart', () => {
+test('taller picture for two engine lines: the chart keeps its height (one gap less, as with one line); one line exactly as before; only 1:2.39 gives up chart', () => {
   for (const aspect of SHAPES) {
     const one = pictureFrame(aspect, 1);
     assert.deepEqual(one, pictureFrame(aspect, true), 'one line: as the RSI engine\'s picture');
     const { width, height } = pictureSize(aspect), frame = pictureFrame(aspect, 2), radius = (CORNER_CSS * width) / 260;
     const L = drawPip(recorder(), withFlow(FLOW_CASES.climax), { ...frame, radius });
-    const { line, gap } = lineOf(width, height), today = height - 2 * L.pad - 2 * line - 2 * gap;
+    const { line, gap } = lineOf(width, height), today = pipLayout(width, height, radius, 2, height, [1, TREND_H]).chart.h - gap;
     assert.equal(engineExtra(width, height, 2), 2 * line - gap);
     assert.equal(engineExtra(width, height, 1), rsiExtra(width, height));
     assert.equal(engineExtra(width, height, 0), 0);
@@ -1967,10 +2031,8 @@ test('RSI drawing unchanged by the volume line: the same texts at the same sizes
     assert.equal(b.L.rows[2].h, a.L.rows[2].h);
     const sh = ({ c, L }) => shapesIn(c, bandOf(L.rows[2])).map((s) => [s.kind, s.color, s.dashed ?? false, s.pts.length, s.arcs.length]);
     assert.deepEqual(sh(b), sh(a), `RSI shapes @ ${at}`);
-    // the M5 reading in the chart: where it was (the chart keeps its place and height), unless 1:2.39 had to give up chart
-    const reading = ({ c, L }) => textsIn(c, readingOf(L)).filter((t) => !VOL_LEVELS.includes(t.str) && t.str !== 'VOL').map((t) => [t.str, +t.x0.toFixed(6), t.size, t.color]);
-    assert.deepEqual(reading(b), reading(a), `reading @ ${at}`);
-    if (b.L.chart.h === a.L.chart.h) assert.deepEqual(readingOf(b.L), readingOf(a.L), at);
+    // the M5 reading is in that line (its left end), so it is the same too
+    assert.ok(row(a).some(([str]) => str === 'SELLERS EXHAUSTED'), at);
   }
 });
 
@@ -1991,5 +2053,79 @@ test('floating window: the volume line repaints only when its values change', as
     assert.ok(pip.canvas.ctx.texts.some((x) => x.str === '2.2'));
   } finally {
     await pip.close();
+  }
+});
+
+// ---------- the room for the chart: the top line and the lowest line out at the edges, a snug trend line ----------
+
+test('top line: the label, the badge and the time up at the top edge, moved in from the rounded corners (the label to the right, the time to the left); the candles start right under them', () => {
+  for (const aspect of SHAPES) {
+    const frame = pictureFrame(aspect, 2), radius = (CORNER_CSS * frame.width) / 260, at = aspect.toFixed(2);
+    const c = checkDrawing(withFlow(FLOW_CASES.climax, RSI_CASES.exhausted, { status: 'live', vol: VOLS(2) }), aspect, radius, `top @ ${at}`, frame);
+    const L = drawPip(recorder(), withFlow(FLOW_CASES.climax, RSI_CASES.exhausted, { status: 'live' }), { ...frame, radius });
+    const name = c.texts.find((t) => t.str === 'M5'), time = c.texts.find((t) => t.str === '3:42'), word = c.texts.find((t) => t.str === 'LIVE');
+    assert.ok(Math.abs(name.y0 - L.edge) < 1e-6 && Math.abs(time.y0 - L.edge) < 1e-6, `${at}: up at the top edge`);
+    assert.ok(Math.abs(name.x0 - L.head.x) < 1e-6 && Math.abs(time.x1 - (frame.width - L.head.x)) < 1e-6, `${at}: moved in as far as the corners need`);
+    assert.ok(L.head.x > L.pad, `${at}: moved in from the side margin`);
+    assert.ok(Math.abs((word.y0 + word.y1) / 2 - (name.y0 + name.y1) / 2) < 1e-6, `${at}: the badge on their line`);
+    // the candles from right under the top line
+    const rects = c.calls.filter((x) => x[0] === 'rect');
+    assert.ok(rects.every(([, , y]) => y >= L.chart.y - 1e-6) && L.chart.y <= name.y1 + 0.1 * 0.7 * L.line + 1e-6 + Math.max(0, L.pad - name.y1), at);
+  }
+});
+
+test('lowest line: the E / I line down at the bottom edge, moved in from the rounded corners; the lines above it come down with it', () => {
+  for (const aspect of SHAPES) {
+    const frame = pictureFrame(aspect, 2), radius = (CORNER_CSS * frame.width) / 260, at = aspect.toFixed(2);
+    const c = recorder(), L = drawPip(c, withFlow(FLOW_CASES.climax), { ...frame, radius });
+    assert.equal(L.smc.y + L.smc.h, frame.height - L.edge, at);
+    assert.ok(L.edge < L.pad || radius === 0, `${at}: lower than the side margin would have put it`);
+    for (let k = 1; k < L.rows.length; k++) assert.equal(L.rows[k].y + L.rows[k].h, L.rows[k - 1].y, `${at}: touching`);
+    // its marks and texts inside its box, which is clear of the corners
+    const { marks, pills } = smcShapes(c, L);
+    for (const sh of [...marks, ...pills]) {
+      assert.ok(sh.x0 >= L.smc.x - 0.5 && sh.x1 <= L.smc.x + L.smc.w + 0.5, at);
+      for (const [px, py] of [[sh.x0, sh.y1], [sh.x1, sh.y1]]) assert.ok(clearOfCorners(px, py, frame.width, frame.height, radius), `${at}: a mark cut by a corner`);
+    }
+  }
+});
+
+test('trend line: snug around its readings: TREND_H (0.84) of a line high, chips 1.45 lines wide; its texts as big as a full line\'s; the reading and its bars inside the chip', () => {
+  const value = {
+    M1: { micro: { bull: 72, bear: 8 }, middle: { bull: 58, bear: 15 }, main: { bull: 41, bear: 22 } },
+    M5: { micro: { bull: 18, bear: 64 }, middle: { bull: 35, bear: 40 }, main: null },
+    M15: { micro: { bull: 55, bear: 20 }, middle: { bull: 61, bear: 14 }, main: { bull: 74, bear: 6 } },
+  };
+  assert.equal(TREND_H, 0.84);
+  for (const aspect of SHAPES) {
+    const frame = pictureSize(aspect), radius = (CORNER_CSS * frame.width) / 260, at = aspect.toFixed(2);
+    const c = checkDrawing(model({ trend: trendOf(value) }), aspect, radius, `trend @ ${at}`, frame);
+    const L = pipLayout(frame.width, frame.height, radius, 2, frame.height, [1, TREND_H]);
+    const r = L.rows[1], line = L.line;
+    assert.equal(r.h, Math.round(TREND_H * line), at);
+    const T = textsIn(c, r);
+    const nums = T.filter((t) => /^\d\d$/.test(t.str)), labels = T.filter((t) => /^M\d+$/.test(t.str));
+    assert.equal(nums.length, 3, at);
+    assert.equal(labels.length, 3, at);
+    const chips = shapesIn(c, bandOf(r)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => box(sh.pts)).filter((b) => b.x1 - b.x0 > line);
+    assert.equal(chips.length, 3, at);
+    const k = (chips[0].x1 - chips[0].x0) / (1.45 * line);
+    assert.ok(k <= 1 + 1e-9 && k > 0.5, `${at}: 1.45 lines wide, shrunk only to fit (${k})`);
+    for (const b of chips) {
+      assert.ok(Math.abs(b.y0 - (r.y + 0.04 * line)) < 1e-6 && Math.abs(b.y1 - (r.y + r.h - 0.04 * line)) < 1e-6, `${at}: 0.04 of a line inside the line at the top and the bottom`);
+      const own = nums.filter((t) => t.x0 >= b.x0 && t.x1 <= b.x1);
+      assert.equal(own.length, 1, `${at}: one reading per chip`);
+      assert.ok(own[0].y0 >= b.y0 - 1e-6 && own[0].y1 <= b.y1 + 1e-6, `${at}: the reading inside its chip`);
+      // a known depth is a filled bar (with a thin dark edge), an unknown one an outline: one box each
+      const seen = new Map();
+      for (const sh of shapesIn(c, bandOf(r)).filter((x) => x.pts.length === 9)) { const bx = box(sh.pts); if (bx.x1 - bx.x0 < 0.5 * line && bx.x0 >= b.x0 && bx.x1 <= b.x1) seen.set(bx.x0.toFixed(3), bx); }
+      const bars = [...seen.values()];
+      assert.equal(bars.length, 3, `${at}: Micro · Middle · Main inside its chip`);
+      assert.ok(bars.every((x) => x.y0 > own[0].y1 - 0.1 * line && x.y1 <= b.y1 + 1e-6), `${at}: under the reading`);
+    }
+    // as big as before (a full line's sizes), shrunk only where the line is too narrow
+    for (const t of nums) assert.ok(Math.abs(t.size - Math.round(0.42 * line * k * 10) / 10) < 0.11, `${at}: ${t.size}`);
+    for (const t of labels) assert.ok(t.size <= 0.32 * line + 0.06 && t.size >= 0.32 * line * k - 0.11, `${at}: ${t.size}`);
+    if (aspect === 16 / 9) assert.ok(Math.abs(k - 1) < 1e-9 && nums.every((t) => Math.abs(t.size - 0.42 * line) < 0.06), `full size at 16:9 (${k})`);
   }
 });
