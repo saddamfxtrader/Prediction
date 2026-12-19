@@ -1,0 +1,28 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>look</title>
+<style>body{margin:0;background:#111;color:#ccc;font:12px system-ui} .row{display:flex;gap:8px;padding:8px;flex-wrap:wrap} canvas{display:block;width:640px} .cap{padding:2px 8px}</style></head>
+<body><div id="out"></div>
+<script type="module">
+import { makeSim } from './lib/sim.js';
+import { modelsAt, paint, frameOf } from './lib/pictures.js';
+const q = new URLSearchParams(location.search);
+const data = await (await fetch('./data/candles.json')).json();
+const sim = makeSim(data);
+const shots = (q.get('T') ?? '').split(',').filter(Boolean);
+const m = +(q.get('m') ?? 3), shape = q.get('shape') ?? '16:9', live = q.get('frozen') !== '1';
+const out = document.getElementById('out');
+for (const iso of shots) {
+  const T = Date.parse(iso);
+  const models = modelsAt(sim, T, m, { live });
+  const row = document.createElement('div'); row.className = 'row';
+  for (const which of (q.get('which') ?? 'before,after').split(',')) {
+    const cv = document.createElement('canvas'); row.append(cv);
+    paint(cv, which, models, frameOf(shape));
+    cv.style.width = (q.get('w') ?? 640) + 'px';
+  }
+  const cap = document.createElement('div'); cap.className = 'cap';
+  cap.textContent = iso + ' ' + JSON.stringify(models.reading?.lines.map((L) => [L.id.slice(0, 1), L.st, L.touches.length, L.live, L.main ? 'M' : 'e', 'brk' + L.brk, 'rt' + L.rt, 'f' + L.fails]));
+  out.append(row, cap);
+}
+window.ready = true;
+</script></body></html>

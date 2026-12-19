@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Micro-Trendline Engine · M5 — মকআপ</title>
+<meta name="claude:search" content="An interactive replay of a BTCUSDT M5 candlestick chart with automatically drawn micro trendlines. Step candle by candle or minute by minute, compare the chart before and after side by side, switch window shapes and the frozen state, and see each line's birth, touches, breaks, false breaks and retests. A trading chart mockup and price-action trendline replay.">
+<style>
+  :root { --bg:#07090d; --panel:#0e131b; --line:#1d2633; --text:#e9eef6; --muted:#98a3b6; --aqua:#3ee0cf; --bull:#22c58b; --bear:#ff5367; --amber:#f5b83d; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Noto Sans Bengali", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding:18px 22px 10px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:20px; letter-spacing:.2px; }
+  header h1 b { color:var(--aqua); }
+  header .sub { color:var(--muted); font-size:13px; }
+  .tag { display:inline-block; padding:1px 8px; border:1px solid #2c3a4d; border-radius:99px; font-size:12px; color:var(--muted); margin-left:6px; }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 380px; gap:18px; padding:16px 22px 28px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  .stage { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-start; }
+  .pic { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:10px; }
+  .pic h3 { margin:0 0 8px; font-size:13px; color:var(--muted); font-weight:600; display:flex; justify-content:space-between; gap:8px; }
+  .pic h3 .k { color:var(--text); }
+  .pic.after h3 .k { color:var(--aqua); }
+  canvas.p { display:block; border-radius:10px; background:#05070b; }
+  .side { display:flex; flex-direction:column; gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .card h4 { margin:0 0 8px; font-size:13px; color:var(--muted); font-weight:600; letter-spacing:.2px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  button, select { font:inherit; color:var(--text); background:#141b26; border:1px solid #27344a; border-radius:9px; padding:5px 10px; cursor:pointer; }
+  button:hover { border-color:#3b4e6b; }
+  button.on { border-color:var(--aqua); color:var(--aqua); background:#0f2224; }
+  .row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  input[type=range] { width:100%; accent-color: var(--aqua); }
+  .time { font-variant-numeric: tabular-nums; font-size:13px; color:var(--muted); }
+  .time b { color:var(--text); }
+  ul.lines, ul.ev { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  ul.lines li { display:grid; grid-template-columns: 22px 1fr auto; gap:8px; align-items:center; padding:6px 8px; background:#111824; border-radius:9px; }
+  ul.lines .dir { font-size:16px; text-align:center; }
+  ul.lines .st { font-size:12px; color:var(--muted); }
+  ul.ev li { font-size:13px; padding:4px 8px; border-left:3px solid #2c3a4d; background:#0f151f; border-radius:0 8px 8px 0; }
+  ul.ev li.b { border-color:var(--bear); } ul.ev li.g { border-color:var(--bull); } ul.ev li.a { border-color:var(--aqua); } ul.ev li.y { border-color:var(--amber); }
+  .muted { color:var(--muted); font-size:12.5px; }
+  .ok { color:var(--bull); font-weight:700; } .bad { color:var(--bear); font-weight:700; }
+  .legend { display:grid; grid-template-columns: 150px 1fr; gap:6px 10px; align-items:center; }
+  .legend canvas { width:150px; height:58px; border-radius:8px; border:1px solid var(--line); }
+  .legend div { font-size:12.5px; }
+  .legend b { color:var(--text); }
+  kbd { font:11px ui-monospace, monospace; border:1px solid #2c3a4d; border-radius:4px; padding:0 4px; color:var(--muted); }
+  .phone { outline: 6px solid #1a2230; outline-offset:0; border-radius:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><b>Micro-Trendline</b> Engine · M5 <span class="tag">মকআপ v1 · ধাপ ১</span></h1>
+  <span class="sub">আসল BTCUSDT ডেটা (Binance) · ছবি আঁকে অ্যাপের নিজের <code>drawPip</code> · লাইন খোঁজে আসল ইঞ্জিন, প্রতি ক্যান্ডেলে নতুন করে</span>
+</header>
+<main>
+  <section>
+    <div class="stage" id="stage">
+      <div class="pic before" id="picBefore"><h3><span class="k">আগে</span><span>trendline ছাড়া (আগের চার্টের সাথে হুবহু এক)</span></h3><canvas class="p" id="cvBefore"></canvas></div>
+      <div class="pic after"><h3><span class="k">পরে</span><span>একই ছবি + Micro-Trendline</span></h3><canvas class="p" id="cvAfter"></canvas></div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="row" style="justify-content:space-between">
+        <div class="time" id="time">লোড হচ্ছে…</div>
+        <div class="row">
+          <button id="bCandleBack" title="এক ক্যান্ডেল পেছনে">« ক্যান্ডেল</button>
+          <button id="bMinBack" title="এক মিনিট পেছনে">‹ মিনিট</button>
+          <button id="bPlay">▶ চালাও</button>
+          <button id="bMinFwd" title="এক মিনিট সামনে">মিনিট ›</button>
+          <button id="bCandleFwd" title="এক ক্যান্ডেল সামনে">ক্যান্ডেল »</button>
+          <select id="speed"><option value="900">ধীরে</option><option value="450" selected>মাঝারি</option><option value="150">দ্রুত</option></select>
+          <select id="stepKind"><option value="candle">ক্যান্ডেল ধরে</option><option value="minute">মিনিট ধরে</option></select>
+        </div>
+      </div>
+      <input type="range" id="slider" min="0" max="1" value="0">
+      <div class="muted">কিবোর্ড: <kbd>←</kbd>/<kbd>→</kbd> মিনিট, <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ক্যান্ডেল, <kbd>Space</kbd> চালাও/থামাও। চলতি ক্যান্ডেল প্রতি মিনিটে আসল M1 দামে বাড়ে; শেষ মিনিটের পর ক্যান্ডেল বন্ধ হয় আর লাইনের নিশ্চিত অবস্থা বদলায়।</div>
+    </div>
+  </section>
+  <aside class="side">
+    <div class="card">
+      <h4>বাজার-অবস্থা (আসল মুহূর্ত)</h4>
+      <div class="chips" id="picks"></div>
+    </div>
+    <div class="card">
+      <h4>উইন্ডো</h4>
+      <div class="row" id="shapes"></div>
+      <div class="row" style="margin-top:8px" id="modes"></div>
+    </div>
+    <div class="card">
+      <h4>এই মুহূর্তে চার্টে যে লাইন</h4>
+      <ul class="lines" id="lines"></ul>
+    </div>
+    <div class="card">
+      <h4>এই ক্লোজে ইঞ্জিনে যা ঘটল</h4>
+      <ul class="ev" id="events"></ul>
+    </div>
+    <div class="card">
+      <h4>সততা-পরীক্ষা (এই পাতায়, এখনই)</h4>
+      <div id="repaint" class="muted"></div>
+      <div id="pixel" class="muted" style="margin-top:6px"><span class="ok">✓ trendline না থাকলে ছবি হুবহু আগের মতো</span>: "আগে"-র ছবি এই কোডেই আঁকা, শুধু <code>trendlines</code> key ছাড়া। ট্রেন্ডলাইন যোগের আগের <code>pipDraw.js</code>-এর সাথে পিক্সেল ধরে মেলানো: <code>node mockups/trendlines/tools/pixel-check.mjs</code></div>
+    </div>
+    <div class="card">
+      <h4>চিহ্নের অর্থ (আসল আঁকার কোডে আঁকা)</h4>
+      <div class="legend" id="legend"></div>
+    </div>
+  </aside>
+</main>
+<script type="module">
+import { makeSim } from './lib/sim.js';
+import { modelsAt, paint, frameOf, historyAt } from './lib/pictures.js';
+import { drawLegend } from './lib/legend.js';
+import { trendlineReading } from '../../src/analyzers/trendlines.js';
+
+const $ = (id) => document.getElementById(id);
+const M5 = 300_000;
+const data = await (await fetch('./data/candles.json')).json();
+const picks = await (await fetch('./data/picks.json')).json().catch(() => ({}));
+const sim = makeSim(data);
+const m5 = sim.C.M5, first = m5.findIndex((b) => b.t >= data.M1[0][0] + 1000 * 60_000);
+const q = new URLSearchParams(location.search);
+const S = {
+  i: Math.max(first, m5.length - 2), m: 1, shape: q.get('shape') ?? '16:9', live: q.get('frozen') !== '1', phone: q.get('phone') === '1',
+  view: q.get('view') ?? 'both', playing: false, prev: null, prevKey: null,
+};
+{ // start at the clean up-trend moment (the first quick jump), or the moment asked in the address
+  const k = m5.findIndex((b) => b.t === (q.get('T') ? Date.parse(q.get('T')) : picks.up?.T));
+  if (k >= 0) S.i = k;
+}
+if (q.get('m')) S.m = Math.min(5, Math.max(1, +q.get('m')));
+const slider = $('slider');
+/** The pictures' width: side by side when both fit (a scrollbar appearing later narrows the stage: fit again). */
+function fit() {
+  const frame = frameOf(S.shape);
+  const room = $('stage').clientWidth - 2, n = S.view === 'both' ? 2 : 1;
+  const byW = Math.floor((room - 14 * (n - 1)) / n - 22), byH = 760 * (frame.width / frame.height);
+  const w = S.phone ? 260 : Math.max(240, Math.min(byW, byH, frame.width / 1.4));
+  for (const id of ['cvBefore', 'cvAfter']) { $(id).style.width = `${Math.round(w)}px`; $(id).classList.toggle('phone', S.phone); }
+}
+const stageWatch = new ResizeObserver(() => fit());
+stageWatch.observe($('stage'));
+slider.min = first; slider.max = m5.length - 2; slider.value = S.i;
+
+// ---- the quick jumps: real moments found by tools/scan.mjs ----
+const PICKS = { up: 'পরিষ্কার ঊর্ধ্বমুখী', down: 'পরিষ্কার নিম্নমুখী', chop: 'Choppy / sideways', breakout: 'তীব্র breakout', falsebreak: 'False break', retest: 'Retest' };
+for (const [k, name] of Object.entries(PICKS)) {
+  if (!picks[k]) continue;
+  const b = document.createElement('button');
+  b.textContent = name;
+  b.onclick = () => { const j = m5.findIndex((x) => x.t === picks[k].T); if (j >= 0) { S.i = j; S.m = 3; S.prev = null; render(); } };
+  $('picks').append(b);
+}
+const shapeBtns = [['16:9', '16:9'], ['1:1', 'বর্গ'], ['9:16', '9:16']];
+for (const [v, name] of shapeBtns) {
+  const b = document.createElement('button'); b.textContent = name; b.dataset.v = v;
+  b.onclick = () => { S.shape = v; render(); }; $('shapes').append(b);
+}
+const phoneBtn = document.createElement('button'); phoneBtn.textContent = 'ছোট ফোন (260 px)'; phoneBtn.onclick = () => { S.phone = !S.phone; render(); }; $('shapes').append(phoneBtn);
+const liveBtn = document.createElement('button'); liveBtn.onclick = () => { S.live = !S.live; render(); }; $('modes').append(liveBtn);
+const viewBtn = document.createElement('button'); viewBtn.onclick = () => { S.view = S.view === 'both' ? 'after' : 'both'; render(); }; $('modes').append(viewBtn);
+
+// ---- legend ----
+const LEG = [
+  ['forming', '<b>গঠনরত</b>: ২ টাচ, পাতলা ড্যাশ। তৃতীয় টাচে নিশ্চিত হবে (ড্যাশ = এখনো developing, অ্যাপের বাকি অংশের মতোই)'],
+  ['active', '<b>সক্রিয়</b>: ৩ টাচ, ভরাট লাইন। প্রতি টাচে লাইনের ওপর একটি বিন্দু'],
+  ['strong', '<b>শক্তিশালী</b>: ৪+ টাচ, মোটা লাইন আর নরম আভা'],
+  ['touch', '<b>এখন ছুঁয়েছে</b> (চলতি ক্যান্ডেল): লাইনের ওপর শ্বাস-নেওয়া রিং, প্রতি সেকেন্ডে বড়-ছোট'],
+  ['pierce', '<b>এখন ভাঙছে?</b> (চলতি ক্যান্ডেল): ফাঁপা ◇ ভাঙার দিকের রঙে। বন্ধ না হওয়া পর্যন্ত ভাঙন নয়'],
+  ['broken', '<b>ভেঙেছে</b> (বন্ধ ক্যান্ডেলে): ভরাট ◆; লাইন ম্লান, ভাঙনের পর ধূসর বিন্দু-রেখা দেখায় লাইন এখন কোথায়'],
+  ['fail', '<b>False break</b>: ফিরে এসেছে, ধূসর ফাঁপা ◇ যেখানে ভেঙেছিল; লাইন আবার ভরাট'],
+  ['retest', '<b>Retest</b>: ভাঙা লাইনে অন্য দিক থেকে ফিরে এসে মানল, রিং ◯; পরের অংশ ড্যাশ'],
+];
+for (const [k, txt] of LEG) {
+  const cv = document.createElement('canvas'); cv.width = 300; cv.height = 116; drawLegend(cv, k);
+  const d = document.createElement('div'); d.innerHTML = txt;
+  $('legend').append(cv, d);
+}
+
+// ---- honesty checks ----
+const geometry = new Map(); let checked = 0, moved = 0, shrunk = 0;
+/** At load: the 600 closes before the newest one, each read whole again (999 candles), as the app would. */
+function sweep() {
+  const from = Math.max(first, m5.length - 602);
+  const seen = new Map();
+  for (let j = from; j < m5.length - 1; j++) {
+    for (const L of historyAt(sim, m5[j].t).lines) {
+      const was = seen.get(L.id), t0 = m5[j].t - (L.ai < 0 ? 0 : 0);
+      const g = `${L.ap}|${L.slope}`;
+      if (was) { checked++; if (was.g !== g) moved++; if (L.touches.length < was.n) shrunk++; }
+      seen.set(L.id, { g, n: L.touches.length });
+    }
+  }
+  for (const [id, v] of seen) geometry.set(id, v.g);
+}
+sweep();
+function checkRepaint(H) {
+  for (const L of H.lines) {
+    const g = `${L.ap}|${L.slope}`;
+    if (geometry.has(L.id)) { checked++; if (geometry.get(L.id) !== g) moved++; }
+    geometry.set(L.id, g);
+  }
+  $('repaint').innerHTML = moved ? `<span class="bad">✗ ${moved}টি লাইন সরে গেছে</span>` :
+    `<span class="ok">✓ কোনো লাইন সরেনি${shrunk ? '' : ', কোনো টাচ মুছে যায়নি'}</span> · খোলার সময় শেষ ৬০০টি ক্লোজ, প্রতিটিতে ইঞ্জিন শেষ ৯৯৯টি বন্ধ ক্যান্ডেল নতুন করে পড়েছে (অ্যাপ যেভাবে পড়বে): ${geometry.size}টি লাইন ${checked} বার মিলিয়ে দেখা হলো, প্রতিবার একই দুই বিন্দু। আপনি সামনে-পেছনে গেলে এই পরীক্ষা চলতেই থাকে।`;
+}
+
+// ---- events of this close: the engine at this close against the one before ----
+const SIDE = (d) => (d > 0 ? 'support ↗' : 'resistance ↘');
+function eventsOf(Hp, Hn) {
+  const out = [], before = new Map((Hp?.lines ?? []).map((L) => [L.id, L]));
+  for (const L of Hn.lines) {
+    const P = before.get(L.id);
+    if (!P) { out.push(['a', `নতুন ${SIDE(L.d)} লাইনের জন্ম (${L.touches.length} টাচ)`, L.id]); continue; }
+    if (L.touches.length > P.touches.length) out.push(['a', `${SIDE(L.d)}: নতুন টাচ, মোট ${L.touches.length}`, L.id]);
+    if (P.st === 'active' && L.st === 'broken') out.push([L.d > 0 ? 'b' : 'g', `${SIDE(L.d)} ভেঙেছে (বন্ধ ক্যান্ডেলে)`, L.id]);
+    if (P.st === 'broken' && L.st === 'active') out.push(['y', `${SIDE(L.d)}: false break, দাম ফিরে এসেছে, লাইন আবার সক্রিয়`, L.id]);
+    if (P.st === 'broken' && L.st === 'broken' && !P.sure && L.sure) out.push([L.d > 0 ? 'b' : 'g', `${SIDE(L.d)}: ভাঙন সত্যি, দাম ফেরেনি`, L.id]);
+    if (P.st !== 'retest' && L.st === 'retest') out.push([L.d > 0 ? 'b' : 'g', `${SIDE(L.d)}: retest, ভাঙা লাইন অন্য দিক থেকে মানল`, L.id]);
+    if (L.pierces.length > P.pierces.length && L.st === 'active') out.push(['y', `${SIDE(L.d)}: সামান্য পেরিয়ে বন্ধ (pierce), এখনো ভাঙন নয়`, L.id]);
+    before.delete(L.id);
+  }
+  for (const L of before.values()) out.push(['', `${SIDE(L.d)} লাইনের বিলুপ্তি (পুরোনো/দূরে/ফিরে-পার)`, L.id]);
+  return out;
+}
+
+const ST = { forming: 'গঠনরত', active: 'সক্রিয়', strong: 'শক্তিশালী', broken: 'ভাঙা', retest: 'retest' };
+const LIVE = { touch: 'এখন ছুঁয়েছে', pierce: 'এখন সামান্য পেরিয়েছে', break: 'এখন ভাঙছে?', retest: 'এখন retest হচ্ছে' };
+const fmt = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
+const bd = (t) => new Date(t + 6 * 3600_000).toISOString().slice(11, 16);
+
+function render() {
+  const T = m5[S.i].t, key = `${T}`;
+  if (S.prevKey !== key) S.prev = null;
+  const frame = frameOf(S.shape, 260);
+  const models = modelsAt(sim, T, S.m, { live: S.live, prev: S.prev });
+  S.prev = models.reading; S.prevKey = key;
+  paint($('cvBefore'), 'before', models, frame);
+  paint($('cvAfter'), 'after', models, frame);
+  fit();
+  $('picBefore').style.display = S.view === 'both' ? '' : 'none';
+  slider.value = S.i;
+  const left = 300 - S.m * 60;
+  $('time').innerHTML = `ক্যান্ডেল <b>${fmt(T)} UTC</b> (বাংলাদেশ ${bd(T)}) · চলতি ক্যান্ডেলের <b>${S.m}</b> মিনিট গেছে, বাকি ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  for (const b of $('shapes').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === S.shape || (b === phoneBtn && S.phone));
+  liveBtn.textContent = S.live ? 'ডেটা: লাইভ' : 'ডেটা: থেমে আছে (ঝাপসা)'; liveBtn.classList.toggle('on', !S.live);
+  viewBtn.textContent = S.view === 'both' ? 'পাশাপাশি' : 'শুধু "পরে"'; viewBtn.classList.toggle('on', S.view !== 'both');
+  // lines now
+  const R = models.reading;
+  $('lines').innerHTML = (R?.lines ?? []).map((L) => `<li><span class="dir" style="color:${L.d > 0 ? 'var(--bull)' : 'var(--bear)'}">${L.d > 0 ? '↗' : '↘'}</span>
+    <span>${L.d > 0 ? 'Support' : 'Resistance'} · <b>${ST[L.st]}</b> · ${L.touches.length} টাচ${L.main ? '' : ' <span class="st">(পাশের লাইন)</span>'}<br><span class="st">${L.live ? `⟶ ${LIVE[L.live]} (developing, বন্ধ হলে নিশ্চিত)` : 'চলতি ক্যান্ডেলে কিছু ঘটছে না'}</span></span>
+    <span class="st">${L.b0} ক্যান্ডেল আগে শুরু</span></li>`).join('') || '<li style="grid-template-columns:1fr"><span class="muted">কোনো লাইন দেখানোর মতো নয় (choppy বা দূরে)। চার্ট আজকের মতোই।</span></li>';
+  const Hn = historyAt(sim, T), Hp = historyAt(sim, T - M5);
+  checkRepaint(Hn);
+  const shownIds = new Set([...(R?.lines ?? []), ...(trendlineReading(Hp, null)?.lines ?? [])].map((L) => L.id));
+  const ev = eventsOf(Hp, Hn), seen = ev.filter((e) => shownIds.has(e[2])), hidden = ev.length - seen.length;
+  $('events').innerHTML = (seen.map(([k, t]) => `<li class="${k}">${t}</li>`).join('') || '<li>দেখানো লাইনে কিছু বদলায়নি</li>')
+    + (hidden ? `<li class="muted">আরও ${hidden}টি ঘটনা এমন লাইনে, যা চার্টে দেখানোর মতো নয় (ইঞ্জিন সেগুলোও হিসাব রাখে)</li>` : '');
+  history.replaceState(null, '', `?T=${new Date(T).toISOString()}&m=${S.m}&shape=${S.shape}${S.live ? '' : '&frozen=1'}${S.phone ? '&phone=1' : ''}${S.view !== 'both' ? `&view=${S.view}` : ''}`);
+  window.ready = true;
+}
+const stepMin = (k) => { S.m += k; if (S.m > 5) { if (S.i < m5.length - 2) { S.i++; S.m = 1; } else S.m = 5; } if (S.m < 1) { if (S.i > first) { S.i--; S.m = 5; } else S.m = 1; } render(); };
+const stepCandle = (k) => { S.i = Math.min(m5.length - 2, Math.max(first, S.i + k)); S.m = 1; render(); };
+$('bMinBack').onclick = () => stepMin(-1); $('bMinFwd').onclick = () => stepMin(1);
+$('bCandleBack').onclick = () => stepCandle(-1); $('bCandleFwd').onclick = () => stepCandle(1);
+slider.oninput = () => { S.i = +slider.value; S.m = 1; render(); };
+let timer = null;
+const play = () => { S.playing = !S.playing; $('bPlay').textContent = S.playing ? '❚❚ থামাও' : '▶ চালাও'; clearInterval(timer); if (S.playing) timer = setInterval(() => ($('stepKind').value === 'minute' ? stepMin(1) : stepCandle(1)), +$('speed').value); };
+$('bPlay').onclick = play;
+addEventListener('keydown', (e) => {
+  if (e.key === ' ') { e.preventDefault(); play(); }
+  if (e.key === 'ArrowRight') e.shiftKey ? stepCandle(1) : stepMin(1);
+  if (e.key === 'ArrowLeft') e.shiftKey ? stepCandle(-1) : stepMin(-1);
+});
+render();
+</script>
+</body>
+</html>

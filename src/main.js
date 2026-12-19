@@ -9,6 +9,7 @@ import { StructureFeed } from './data/structureFeed.js';
 import { RsiFeed } from './data/rsiFeed.js';
 import { VolumeFeed } from './data/volumeFeed.js';
 import { LevelFeed } from './data/levelFeed.js';
+import { TrendlineFeed } from './data/trendlineFeed.js';
 import { BreakoutSound } from './ui/sound.js';
 
 /*
@@ -44,6 +45,8 @@ const rsiFeed = new RsiFeed({ structures, seconds: market.seconds });
 const volumeFeed = new VolumeFeed({ structures, seconds: market.seconds });
 /** The key-level engine: the same finished candles and the M5 ranges, asks for nothing. */
 const levelFeed = new LevelFeed({ structures });
+/** The micro-trendline engine: the M5 engine's finished candles (its context) and the running candle, asks for nothing. */
+const trendlineFeed = new TrendlineFeed();
 
 /**
  * The floating window's picture: the M5 chart with its running candle, the ranges of the trend
@@ -55,7 +58,8 @@ const levelFeed = new LevelFeed({ structures });
  * Above the trend strength, the RSI engine of M1, M5 and M15 (src/data/rsiFeed.js; unknown while
  * there is no candle, so the picture keeps its shape from the start), and above it the volume
  * engine's line (src/data/volumeFeed.js, the same way). The key level (src/data/levelFeed.js): the one
- * level that matters now, null when there is none; it is drawn as one line in the chart.
+ * level that matters now, null when there is none; it is drawn as one line in the chart. The micro
+ * trendlines (src/data/trendlineFeed.js): short diagonal lines of the small legs, null when there are none.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {
@@ -71,7 +75,8 @@ function pipModel() {
   const rsi = rsiFeed.value({ now: market.now(), price: c, m5: fresh ? { history: e.ctx.rsi, recent, running } : null, bias: ses.smc.external });
   return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc.external), smc: smcOf({ ...structures.value(), M5: ses.smc }),
     trend: trendOf(trends.value()), vol, rsi, flow: volumeFeed.value({ now: market.now() }),
-    level: levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges }) };
+    level: levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges }),
+    trendlines: trendlineFeed.value({ history: fresh ? e.ctx.tl : null, running }) };
 }
 
 floating = new FloatingWindow(win, { pipSource: pipModel });
