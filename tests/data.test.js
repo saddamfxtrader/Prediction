@@ -108,7 +108,10 @@ test('without kept seconds the rollover asks the exchange as before', async () =
   clearTimeout(e.retryTimer);
 });
 
-test('the clock is checked again when trades come from the future, at most every 30 s', async () => {
+test('the clock is checked again when trades come from the future, at most every 30 s', async (t) => {
+  // Our clock stands still in this test: with a running one a millisecond could pass between
+  // stamping a trade and the feed reading the clock, and the latency would be 1 instead of 0.
+  t.mock.method(Date, 'now', () => T);
   let shift = 0; // the exchange clock runs `shift` ms ahead of ours
   const ex = exchange({ serverTime: () => Date.now() + shift });
   const feed = new MarketDataManager({ onChange: () => {}, exchange: ex });
@@ -119,7 +122,9 @@ test('the clock is checked again when trades come from the future, at most every
   assert.equal(ex.calls.filter((c) => c === 'serverTime').length, 0);
   shift = 3000;
   trade(Date.now() + 3000); // 3 s ahead of our clock
-  await waitFor(() => Math.abs(feed.offset - 3000) < 200);
+  assert.equal(feed.status.latency, 0, 'a trade from the future is not shown as a negative delay');
+  for (let i = 0; i < 100 && feed.offset !== 3000; i++) await new Promise((r) => setImmediate(r)); // its answer arrives
+  assert.equal(feed.offset, 3000);
   trade(Date.now() + 3000);
   assert.equal(ex.calls.filter((c) => c === 'serverTime').length, 1, 'not again within 30 s');
   assert.equal(feed.status.latency, 0, 'latency is never shown negative');
