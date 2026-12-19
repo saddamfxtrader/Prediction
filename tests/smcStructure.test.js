@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fractalStructure, addFractalCandle, structureBreak, structureOf, shownStructure, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../src/analyzers/structure.js';
+import { fractalStructure, addFractalCandle, structureBreak, structureOf, shownStructure, lastRead, readingOf, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../src/analyzers/structure.js';
+import { atrSeries } from '../src/analyzers/range.js';
 import { buildContext } from '../src/session/context.js';
 import { rangeStructure } from '../src/analyzers/range.js';
 import { CandleSession } from '../src/session/candleSession.js';
@@ -30,7 +31,7 @@ const candles = (step = H) => SHAPE.map(([h, l, c], i) => candle(i, h, l, c, ste
 const CANDLES = candles();
 const state = (x) => ({ high: x.high, low: x.low, trend: x.trend, bos: x.bos, choch: x.choch });
 /** What the floating window gets of a structure (src/session/candleSession.js). */
-const shown = (x) => ({ bos: x.bos, choch: x.choch, bosT: x.bosT, chochT: x.chochT, run: x.run, bosBreak: x.bosBreak, chochBreak: x.chochBreak });
+const shown = (x, reading = { chochAge: null, bosAge: null, flip: null }) => ({ bos: x.bos, choch: x.choch, bosT: x.bosT, chochT: x.chochT, run: x.run, bosBreak: x.bosBreak, chochBreak: x.chochBreak, ...reading });
 
 /**
  * A chart of `n` candles of length `step`: large waves (a top every 40 candles, ±600) with
@@ -104,17 +105,60 @@ test('whipsaw, on candles: BOS up, CHoCH down, CHoCH up with no BOS = run 2; the
 
 test('shownStructure: what the floating window reads of a structure, nothing else', () => {
   const x = fractalStructure(CANDLES);
-  assert.deepEqual(shownStructure(x), { bos: 1, choch: -1, bosT: 8 * H, chochT: 11 * H, run: 1, bosBreak: x.bosBreak, chochBreak: x.chochBreak });
-  assert.deepEqual(Object.keys(shownStructure(x)).sort(), ['bos', 'bosBreak', 'bosT', 'choch', 'chochBreak', 'chochT', 'run']);
+  // without the newest candle the measured numbers are not known: null, never a guess
+  assert.deepEqual(shownStructure(x), { bos: 1, choch: -1, bosT: 8 * H, chochT: 11 * H, run: 1, bosBreak: x.bosBreak, chochBreak: x.chochBreak, chochAge: null, bosAge: null, flip: null });
+  assert.deepEqual(Object.keys(shownStructure(x)).sort(), ['bos', 'bosAge', 'bosBreak', 'bosT', 'choch', 'chochAge', 'chochBreak', 'chochT', 'flip', 'run']);
   assert.equal(shownStructure(null), null);
   assert.equal(shownStructure(undefined), null);
-  // what is not there is null (times, breaks) or 0 (run)
-  assert.deepEqual(shownStructure({ bos: 0, choch: 0 }), { bos: 0, choch: 0, bosT: null, chochT: null, run: 0, bosBreak: null, chochBreak: null });
+  // what is not there is null (times, breaks, numbers) or 0 (run)
+  assert.deepEqual(shownStructure({ bos: 0, choch: 0 }), { bos: 0, choch: 0, bosT: null, chochT: null, run: 0, bosBreak: null, chochBreak: null, chochAge: null, bosAge: null, flip: null });
   assert.equal(shownStructure({ bos: 1, choch: 1, run: NaN }).run, 0);
   assert.equal(shownStructure({ bos: 1, choch: 1, run: 1.5 }).run, 0);
   assert.equal(shownStructure({ bos: 1, choch: 1, run: 3 }).run, 3);
+  // with the newest finished candle: how long ago each break was (candles: the BOS at 8, the CHoCH at 11, the newest candle is 11)
+  const last = { t: 11 * H, c: 86, atr: 10, ms: H };
+  const m = shownStructure(x, last);
+  assert.deepEqual([m.bosAge, m.chochAge], [3, 0]);
+  assert.equal(m.bos, 1);
   // the same as the engine hands its window
   assert.deepEqual(shown(x), shownStructure(x));
+});
+
+test('readingOf: ages in candles since the break, the distance to the next CHoCH swing in ATRs; unknown is null', () => {
+  const x = { trend: 1, chochT: 10 * H, bosT: 4 * H, low: { price: 90, t: 6 * H, broken: false }, high: { price: 130, t: 8 * H, broken: false } };
+  const last = { t: 12 * H, c: 100, atr: 5, ms: H };
+  // an up trend turns at a close under its swing LOW: 10 under the close = 2 ATR
+  assert.deepEqual(readingOf(x, last), { chochAge: 2, bosAge: 8, flip: 2 });
+  // a down trend turns at a close over its swing HIGH: 30 over the close = 6 ATR
+  assert.deepEqual(readingOf({ ...x, trend: -1 }, last), { chochAge: 2, bosAge: 8, flip: 6 });
+  // the newest finished candle is the break's own: 0
+  assert.equal(readingOf({ ...x, chochT: 12 * H }, last).chochAge, 0);
+  // candles are counted by time: a missing candle still counts, and a time in a candle's middle rounds to its candle
+  assert.equal(readingOf({ ...x, chochT: 9 * H }, { ...last, t: 12 * H }).chochAge, 3);
+  assert.equal(readingOf({ ...x, chochT: 10 * H + 100 }, last).chochAge, 2);
+  // a break from the future never gives a negative age
+  assert.equal(readingOf({ ...x, chochT: 13 * H }, last).chochAge, 0);
+  // not known: no break yet, no trend, no such swing, a broken swing, no ATR, no candle length, no candle
+  assert.deepEqual(readingOf({ trend: 0, chochT: null, bosT: null }, last), { chochAge: null, bosAge: null, flip: null });
+  assert.equal(readingOf({ ...x, trend: 0 }, last).flip, null);
+  assert.equal(readingOf({ ...x, low: null }, last).flip, null);
+  assert.equal(readingOf({ ...x, low: { price: 90, t: 6 * H, broken: true } }, last).flip, null);
+  assert.equal(readingOf(x, { ...last, atr: null }).flip, null);
+  assert.equal(readingOf(x, { ...last, atr: 0 }).flip, null);
+  assert.deepEqual(readingOf(x, { ...last, ms: null }), { chochAge: null, bosAge: null, flip: 2 }, 'no candle length: no ages, the distance still is');
+  assert.deepEqual(readingOf(x, null), { chochAge: null, bosAge: null, flip: null });
+  assert.deepEqual(readingOf(null, last), { chochAge: null, bosAge: null, flip: null });
+});
+
+test('lastRead: the newest finished candle and the ATR of its timeframe; null without a candle, the ATR null while there are too few', () => {
+  const chart = waves(60, 60_000, 0, 10);
+  const r = lastRead(chart);
+  assert.deepEqual([r.t, r.c], [chart.at(-1).t, chart.at(-1).c]);
+  assert.equal(r.atr, atrSeries(chart).at(-1), 'the same ATR the ranges use (Wilder, 14 candles)');
+  assert.ok(r.atr > 0);
+  assert.equal(lastRead(chart.slice(0, 5)).atr, null, 'fewer candles than the ATR needs');
+  for (const x of [[], null, undefined, [{ t: 1, h: NaN, l: 1, c: 1 }], [{ t: NaN, h: 2, l: 1, c: 1 }]]) assert.equal(lastRead(x), null);
+  assert.equal(JSON.stringify(chart), JSON.stringify(waves(60, 60_000, 0, 10)), 'the candles are not changed');
 });
 
 test('structureOf: the internal and the external structure of any timeframe\'s finished candles (M1, M5, M15 are read alike)', () => {
@@ -123,9 +167,18 @@ test('structureOf: the internal and the external structure of any timeframe\'s f
   assert.deepEqual(structureOf(undefined), { internal: null, external: null });
   const chart = waves(300, 60_000, 0, 10);
   const input = JSON.stringify(chart);
-  const both = structureOf(chart);
-  assert.deepEqual(both.internal, shownStructure(fractalStructure(chart, { strength: INTERNAL_PIVOT })));
-  assert.deepEqual(both.external, shownStructure(fractalStructure(chart, { strength: EXTERNAL_PIVOT })));
+  const both = structureOf(chart, 60_000), last = { ...lastRead(chart), ms: 60_000 };
+  assert.deepEqual(both.internal, shownStructure(fractalStructure(chart, { strength: INTERNAL_PIVOT }), last));
+  assert.deepEqual(both.external, shownStructure(fractalStructure(chart, { strength: EXTERNAL_PIVOT }), last));
+  // the measured numbers: the ages of the latest breaks (the chart ends at candle 299) and the distance to the next CHoCH swing
+  for (const x of [both.internal, both.external]) {
+    const ago = (t) => (t == null ? null : (chart.at(-1).t - t) / 60_000); // no such break yet: no age
+    assert.equal(x.bosAge, ago(x.bosT));
+    assert.equal(x.chochAge, ago(x.chochT));
+    assert.ok(Number.isInteger(x.bosAge) && x.bosAge >= 0 && Number.isFinite(x.flip) && x.flip > 0);
+  }
+  // without the candle length the ages are not known, the rest is the same
+  assert.deepEqual(structureOf(chart).internal, { ...both.internal, bosAge: null, chochAge: null });
   assert.equal(JSON.stringify(chart), input, 'the candles are not changed');
   assert.ok(both.internal.bos !== 0 && both.external.bos !== 0, 'a rising wave market has breaks on both levels');
   // the candle's length does not matter, only the candles: M1, M5 and M15 shaped alike read alike
@@ -206,7 +259,8 @@ test('context: both from this timeframe\'s own finished candles', () => {
     const own = waves(300, tf.ms);
     const running = { ...waves(1, tf.ms, 300)[0], h: 200_000, l: 1, c: 150_000 }; // not finished: not read
     const ctx = buildContext({ openTime: open, candles: [...own, running] });
-    assert.deepEqual(Object.keys(ctx).sort(), ['external', 'internal', 'range'], id);
+    assert.deepEqual(Object.keys(ctx).sort(), ['external', 'internal', 'last', 'range'], id);
+    assert.deepEqual(ctx.last, lastRead(own), `${id}: the newest finished candle (not the running one), for the numbers beside the structures`);
     assert.deepEqual(ctx.internal, fractalStructure(own, { strength: INTERNAL_PIVOT }), id);
     assert.deepEqual(ctx.external, fractalStructure(own, { strength: EXTERNAL_PIVOT }), id);
     // the ranges kept and their breakouts since the latest E and I CHoCH, of the same finished candles
@@ -217,7 +271,7 @@ test('context: both from this timeframe\'s own finished candles', () => {
     assert.ok(ctx.external.high && ctx.external.low, `${id}: large swings found`);
   }
   const empty = buildContext({ openTime: 12 * H, candles: [] });
-  assert.deepEqual([empty.internal, empty.external, empty.range], [null, null, null]);
+  assert.deepEqual([empty.internal, empty.external, empty.range, empty.last], [null, null, null, null]);
 });
 
 test('inside the candle the structure stays as the finished candles left it; the close counts at the next candle', () => {
@@ -239,7 +293,11 @@ test('inside the candle the structure stays as the finished candles left it; the
     s.addBar({ t: open + i * 1000, o, h: Math.max(o, c), l: Math.min(o, c), c, v: 0.1, bv: 0.04, n: 2 });
     o = c;
   }
-  assert.deepEqual(s.smc.internal, shown(ctx.internal));
+  // the candle's numbers come from the finished candles too: the newest one (candle 8) is where the BOS was made
+  // (nine candles are too few for an ATR: the distance to the next CHoCH swing is not known, null, never a guess)
+  assert.equal(ctx.internal.bosT, 8 * tf.ms);
+  assert.equal(ctx.last.atr, null);
+  assert.deepEqual(s.smc.internal, shown(ctx.internal, { chochAge: null, bosAge: 0, flip: null }));
   assert.deepEqual(s.smc.internal.bos, 1);
   assert.equal(JSON.stringify(ctx.internal), before, 'the context is not changed');
   // the candle closes there: at the next candle its close (100 800) has broken the swing low = CHoCH down

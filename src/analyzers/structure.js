@@ -36,7 +36,15 @@
  * The same rules read every timeframe: the floating window's E / I line shows M1, M5 and M15, each
  * from its own finished candles with the same swing sizes, exactly as that timeframe's chart
  * shows them (`structureOf`, shown by src/ui/pipDraw.js `smcOf`).
+ *
+ * Beside the marks the window shows two measured numbers of each structure (`readingOf`), both from
+ * the newest FINISHED candle of the timeframe only, so they change when a candle closes and never
+ * inside one: how many candles ago the latest CHoCH / BOS broke (`chochAge`, `bosAge`: 0 = the newest
+ * finished candle itself), and how far the close is from the swing whose break would be the next
+ * CHoCH (`flip`, in ATRs of that timeframe: about 2 of them for I and 4–5 for E, half a one is
+ * close). They describe where price is; they are not a forecast of anything.
  */
+import { atrSeries } from './range.js';
 
 /** Candles on each side of an internal swing (a 5-candle fractal). */
 export const INTERNAL_PIVOT = 2;
@@ -121,22 +129,56 @@ export function fractalStructure(candles, { strength = INTERNAL_PIVOT } = {}) {
 }
 
 /**
+ * The newest candle of FINISHED candles ({ t, h, l, c }, oldest first) as the numbers beside a
+ * structure are read from it: { t (its open time), c (its close), atr (the average true range of the
+ * timeframe's last RANGE_ATR candles, null while there are too few) }, or null without a candle.
+ */
+export function lastRead(candles) {
+  const b = Array.isArray(candles) ? candles.at(-1) : null;
+  if (!finiteBar(b) || !Number.isFinite(b.t)) return null;
+  const atr = atrSeries(candles).at(-1);
+  return { t: b.t, c: b.c, atr: Number.isFinite(atr) && atr > 0 ? atr : null };
+}
+
+/**
+ * The measured numbers of a structure state `x` (fractalStructure) at the newest finished candle
+ * `last` ({ t, c, atr, ms }: lastRead plus the timeframe's candle length in ms):
+ *   chochAge / bosAge  candles since the candle of the latest CHoCH / BOS (0 = the newest finished candle);
+ *                      null when there is none yet
+ *   flip               how far the close is from the swing whose break would be the next CHoCH (the
+ *                      swing low of an up trend, the swing high of a down one), in ATRs; null without
+ *                      a trend, without that swing (or when it is already broken), or without an ATR
+ * Anything not known is null, never a guess.
+ */
+export function readingOf(x, last) {
+  const ok = last && Number.isFinite(last.t) && Number.isFinite(last.ms) && last.ms > 0;
+  const age = (t) => (ok && Number.isFinite(t) ? Math.max(0, Math.round((last.t - t) / last.ms)) : null);
+  const swing = x?.trend > 0 ? x.low : x?.trend < 0 ? x.high : null;
+  const flip = last && Number.isFinite(last.c) && last.atr > 0 && swing && !swing.broken && Number.isFinite(swing.price)
+    ? Math.abs(last.c - swing.price) / last.atr : null;
+  return { chochAge: age(x?.chochT), bosAge: age(x?.bosT), flip };
+}
+
+/**
  * What the floating window shows of a structure state, or null: the directions of the latest BOS
  * and CHoCH, the times of their candles (a BOS before the CHoCH is old), the swings they broke and
- * `run` (the CHoCHs in a row with no BOS: 2 or more = a whipsaw).
+ * `run` (the CHoCHs in a row with no BOS: 2 or more = a whipsaw), then the measured numbers
+ * `chochAge`, `bosAge` and `flip` (readingOf, from `last`; all null when `last` is not given).
  */
-export const shownStructure = (x) => (x ? { bos: x.bos, choch: x.choch, bosT: x.bosT ?? null, chochT: x.chochT ?? null,
-  run: Number.isInteger(x.run) ? x.run : 0, bosBreak: x.bosBreak ?? null, chochBreak: x.chochBreak ?? null } : null);
+export const shownStructure = (x, last = null) => (x ? { bos: x.bos, choch: x.choch, bosT: x.bosT ?? null, chochT: x.chochT ?? null,
+  run: Number.isInteger(x.run) ? x.run : 0, bosBreak: x.bosBreak ?? null, chochBreak: x.chochBreak ?? null, ...readingOf(x, last) } : null);
 
 /**
  * Both structures of one timeframe's FINISHED candles ({ t, h, l, c }, oldest first), as the floating
  * window shows them: { internal, external }, each a shownStructure; both null without candles.
+ * ms: the timeframe's candle length, for the ages (without it they are null).
  * The very same reading the M5 engine does (src/session/context.js), so every timeframe follows the same rules.
  */
-export function structureOf(candles) {
+export function structureOf(candles, ms = null) {
   if (!Array.isArray(candles) || !candles.length) return { internal: null, external: null };
+  const read = lastRead(candles), last = read && { ...read, ms };
   return {
-    internal: shownStructure(fractalStructure(candles, { strength: INTERNAL_PIVOT })),
-    external: shownStructure(fractalStructure(candles, { strength: EXTERNAL_PIVOT })),
+    internal: shownStructure(fractalStructure(candles, { strength: INTERNAL_PIVOT }), last),
+    external: shownStructure(fractalStructure(candles, { strength: EXTERNAL_PIVOT }), last),
   };
 }

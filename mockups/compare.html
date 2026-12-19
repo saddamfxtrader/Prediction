@@ -1,0 +1,67 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>E / I line mockups, side by side</title>
+<style>
+  :root { --bg: #0f1520; --card: #151d2b; --line: #263042; --text: #e6ebf5; --muted: #9aa5b8; --amber: #f5b83d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 Inter, FreeSans, system-ui, sans-serif; }
+  #sheet { width: 1400px; padding: 28px 24px 32px; }
+  h1 { margin: 0 0 4px; font-size: 32px; }
+  .tag { color: #c9d2e3; margin-bottom: 14px; }
+  h2 { font-size: 20px; margin: 26px 0 8px; color: #cfd8ea; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  h2 small { color: var(--muted); font-weight: 400; font-size: 15px; margin-left: 8px; }
+  .pair { display: grid; grid-template-columns: 150px 1fr; gap: 6px 10px; align-items: center; margin: 3px 0; }
+  .pair .lab { color: var(--muted); font-size: 15px; text-align: right; line-height: 1.25; }
+  .pair .lab b { color: var(--text); font-size: 17px; }
+  .pair .lab.star b { color: var(--amber); }
+  .pair img { display: block; border: 1px solid #1b2433; background: #05070b; }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #182133; color: #cfd8ea; }
+  td.y { color: #35d39a; } td.n { color: #ff7a8a; } td.m { color: var(--amber); }
+  tr.rec td, tr.rec th { background: rgba(245,184,61,.08); }
+</style>
+<body>
+<div id="sheet"></div>
+<script type="module">
+import * as P from './lib/pictures.js';
+const el = (tag, attrs = {}, html = '') => { const e = document.createElement(tag); Object.assign(e, attrs); if (html) e.innerHTML = html; return e; };
+const root = document.getElementById('sheet');
+const pic = (src) => { const i = new Image(); i.src = src; return i; };
+const NAMES = { before: ['আগে', 'এখনকার লাইন'], A: ['A', 'সময়-কার্ড'], B: ['B', 'হোল্ড-গেজ'], C: ['C', 'ট্রিগার-দূরত্ব (ধরন অনুযায়ী)'], D: ['D ★', 'স্টেট-কার্ড (সুপারিশ)'] };
+const rows = (id, opts) => {
+  const box = el('div');
+  for (const design of ['before', 'A', 'B', 'C', 'D']) {
+    const r = el('div', { className: 'pair' });
+    r.append(el('div', { className: `lab${design === 'D' ? ' star' : ''}` }, `<b>${NAMES[design][0]}</b><br>${NAMES[design][1]}`), pic(P.crop(id, design, opts)));
+    box.append(r);
+  }
+  return box;
+};
+
+root.append(el('h1', {}, 'চারটি নকশা পাশাপাশি'));
+root.append(el('div', { className: 'tag' }, 'সবগুলো আসল BTC/USDT ক্যান্ডেল থেকে পড়া, আসল রং-ফন্ট-মাপে, ১২৮০ চওড়া ছবির সবচেয়ে নিচের লাইন। প্রতিটির মোট প্রস্থ আগের লাইনের চেয়ে কম।'));
+root.append(el('h2', {}, 'মিশ্র মুহূর্ত <small>ফাঁপা-ভরাট মেশানো, একটি দোলাচল</small>'));
+root.append(rows('mixed', { rows: 1 }));
+root.append(el('h2', {}, 'তাজা CHoCH <small>এইমাত্র ভেঙেছে (বয়স ০)</small>'));
+root.append(rows('fresh', { rows: 1 }));
+root.append(el('h2', {}, 'সব নিশ্চিত <small>ছয়টিই নিম্নমুখী BOS</small>'));
+root.append(rows('aligned', { rows: 1 }));
+root.append(el('h2', {}, 'ডেটা নেই <small>M1 অজানা, M15 নতুন</small>'));
+root.append(rows('nodata', { rows: 1 }));
+root.append(el('h2', {}, 'ছোট ফোন-উইন্ডো <small>১২৮০ চওড়া ছবি ৪০%-এ, ২ গুণ বড় করে দেখানো (ফোনে আসল আকার এই ছোট)</small>'));
+root.append(rows('mixed', { rows: 1, scale: 0.4, zoom: 2 }));
+
+root.append(el('h2', {}, 'এক নজরে তুলনা'));
+root.append(el('div', {}, `
+<table>
+<tr><th></th><th>কোন তথ্য (প্রতি ঘরে)</th><th>আকার</th><th>প্রস্থ (আগের তুলনায়)*</th><th>রং ছাড়া পড়া যায়?</th><th>প্রধান দুর্বলতা</th></tr>
+<tr><th>A</th><td>CHoCH দিক + বয়স, BOS দিক + বয়স</td><td>চিহ্ন + সংখ্যা (১২টি)</td><td class="y">≈১১.১–১১.৩ s (আগে ১১.৯–১৪.৮ s)</td><td class="m">আংশিক: বর্তমান = বড়, বয়স = সংখ্যা</td><td>ভিড়; বয়স ঝুঁকি বলে না</td></tr>
+<tr><th>B</th><td>CHoCH দিক + টিকে আছে কি, BOS দিক + টিকে আছে কি</td><td>চিহ্ন + তিন-অবস্থার বার</td><td class="y">≈১১.১–১১.৫ s</td><td class="y">হ্যাঁ (বারের আকার)</td><td>সূক্ষ্ম, বয়স নেই</td></tr>
+<tr><th>C</th><td>CHoCH দিক + পরের CHoCH কত দূরে, BOS দিক + পরের BOS কত দূরে</td><td>চিহ্ন + বার, ধরন অনুযায়ী সাজানো</td><td class="y">≈১০.৪–১০.৭ s</td><td class="m">আংশিক: CHoCH-বারের রং উল্টো দিকের</td><td>BOS-লেভেল ৩৫% সময় নেই; কার্ড-ধারণা দুর্বল</td></tr>
+<tr class="rec"><th>D ★</th><td>CHoCH দিক, BOS দিক (বর্তমানটি বড়), বর্তমানটির বয়স, ঘুরে যাওয়া কত দূরে</td><td>চিহ্ন + ৬টি সংখ্যা + বার</td><td class="y">≈১১.১–১১.৩ s</td><td class="y">হ্যাঁ (আকার, সংখ্যা, বার-দৈর্ঘ্য)</td><td>অন্য অর্ধেকের বয়স নেই; বার ক্যান্ডেল-বন্ধে বদলায়</td></tr>
+</table>
+<div style="color:#9aa5b8;font-size:14px;margin-top:6px">* s = পুরোনো চিহ্নের আকারের একক (লাইনের উচ্চতার ০.৭২ গুণ)। পিক্সেল গুনে মাপা (১২৮০×৭২০ ও ৭২০×১২৮০ দুই ছবিতেই একই): আগের লাইন ১১.৯ s (কোনো ~ না থাকলে) থেকে ১৪.৮ s (পাঁচটি ~ থাকলে)। নতুন নকশাগুলো সবসময় প্রায় একই প্রস্থের: ~ বা সংখ্যায় কিছু সরে না, আর ৭২০ চওড়া সরু ছবিতেও ছোট হতে হয় না।</div>
+`));
+window.sheetReady = true;
+</script>

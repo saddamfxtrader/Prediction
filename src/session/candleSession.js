@@ -8,7 +8,8 @@ import { shownStructure } from '../analyzers/structure.js';
  * the candle:
  *   smc        the E / I structure ({ bos, choch } each the direction of the latest one,
  *              +1 / −1, 0 = none yet; bosT / chochT the times of their candles; run the CHoCHs in a
- *              row with no BOS; bosBreak / chochBreak the swings they broke,
+ *              row with no BOS; bosBreak / chochBreak the swings they broke; chochAge / bosAge the
+ *              candles since them and flip the distance to the next CHoCH swing in ATRs,
  *              src/analyzers/structure.js shownStructure; null without finished candles)
  *   ranges     the consolidation ranges of the trend now (src/analyzers/range.js)
  *   breakouts  their breakouts: { external, internal }, each { up, down } since the latest E / I
@@ -28,7 +29,8 @@ export class CandleSession {
     this.close = null;
     this.bars = 0;
     this.lastBarT = openTime - 1000;
-    this.smc = { internal: shownStructure(context?.internal), external: shownStructure(context?.external) };
+    const last = context?.last ? { ...context.last, ms: tf.ms } : null;
+    this.smc = { internal: shownStructure(context?.internal, last), external: shownStructure(context?.external, last) };
     this.ranges = context?.range?.ranges ?? [];
     this.breakouts = context?.range?.count ?? null;
     this.breakout = context?.range?.breakout ?? null;

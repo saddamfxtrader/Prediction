@@ -100,7 +100,7 @@ test('first load: the whole history of each timeframe, only finished candles, th
   for (const id of ['M1', 'M15']) {
     const tf = STRUCTURE_TIMEFRAMES.find((t) => t.id === id);
     const own = finished(tf.interval, e.now);
-    assert.deepEqual(v[id], structureOf(own), `${id}: its own finished candles`);
+    assert.deepEqual(v[id], structureOf(own, tf.ms), `${id}: its own finished candles`);
     assert.equal(e.feed.state[id].candles.length, STRUCTURE_KEPT);
     assert.equal(e.feed.state[id].candles.at(-1).t, openOf(tf.interval, e.now) - tf.ms, `${id}: the running candle is not counted`);
     assert.ok(v[id].internal && v[id].external);
@@ -114,10 +114,17 @@ test('each close asks only for the few new candles; the reading is always the wh
   await e.step();
   e.asked.length = 0;
   // the next 400 minutes, a minute at a time: 26 closes of M15
+  const before = {};
   for (let i = 0; i < 400; i++) {
     await e.step(MIN);
-    for (const [id, interval] of [['M1', '1m'], ['M15', '15m']]) {
-      assert.deepEqual(e.feed.value()[id], structureOf(finished(interval, e.now)), `${id} after ${i + 1} min`);
+    // ages are counted in the timeframe's own candles: a break that stands is one candle older at each close (a minute for M1, a quarter hour for M15)
+    for (const id of ['M1', 'M15']) {
+      const x = e.feed.value()[id].internal, old = before[id];
+      if (old && x.bosT === old.bosT) assert.equal(x.bosAge, old.bosAge + (e.feed.state[id].last === old.last ? 0 : 1), `${id} after ${i + 1} min: one candle older per close`);
+      before[id] = { bosT: x.bosT, bosAge: x.bosAge, last: e.feed.state[id].last };
+    }
+    for (const [id, interval, ms] of [['M1', '1m', 60_000], ['M15', '15m', 900_000]]) {
+      assert.deepEqual(e.feed.value()[id], structureOf(finished(interval, e.now), ms), `${id} after ${i + 1} min`);
     }
   }
   assert.equal(e.asks('1m').length, 400, 'M1: once a minute');
@@ -166,7 +173,7 @@ test('a candle the exchange does not have yet: the old reading stays, asked agai
   e.ex.lag = 0;
   await e.step(1000);
   assert.equal(e.asks('1m').length, 2, 'asked again');
-  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now)));
+  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now), 60_000));
 });
 
 test('a failed request is asked again after STRUCTURE_RETRY_MS; a rate limit waits a minute; one timeframe failing does not stop the other', async () => {
@@ -183,7 +190,7 @@ test('a failed request is asked again after STRUCTURE_RETRY_MS; a rate limit wai
   // M15 closes meanwhile and is read although M1 is failing
   e.now = T0 + 15 * MIN + 2_000;
   await e.step();
-  assert.deepEqual(e.feed.value().M15, structureOf(finished('15m', e.now)));
+  assert.deepEqual(e.feed.value().M15, structureOf(finished('15m', e.now), 900_000));
   // a rate limit: a minute
   const limited = new Error('429');
   limited.rateLimited = true;
@@ -196,7 +203,7 @@ test('a failed request is asked again after STRUCTURE_RETRY_MS; a rate limit wai
   e.ex.fail = null;
   await e.step(1000);
   assert.equal(e.asks('1m').length, n + 1, 'a minute later');
-  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now)), 'and read');
+  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now), 60_000), 'and read');
 });
 
 test('two candles old, a reading is not shown any more; a new one shows again', async () => {
@@ -212,8 +219,8 @@ test('two candles old, a reading is not shown any more; a new one shows again', 
   assert.equal(e.feed.value().M15, null, 'more than two M15 candles old');
   e.ex.fail = null;
   await e.step();
-  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now)), 'back: the missed candles read, the whole history\'s reading');
-  assert.deepEqual(e.feed.value().M15, structureOf(finished('15m', e.now)));
+  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now), 60_000), 'back: the missed candles read, the whole history\'s reading');
+  assert.deepEqual(e.feed.value().M15, structureOf(finished('15m', e.now), 900_000));
 });
 
 test('a long time away: only the missing candles and the overlap are asked for, and the reading is still the whole history\'s', async () => {
@@ -222,12 +229,12 @@ test('a long time away: only the missing candles and the overlap are asked for, 
   e.asked.length = 0;
   await e.step(90 * MIN); // away for an hour and a half
   assert.deepEqual(e.asks('1m'), [90 + STRUCTURE_OVERLAP + 1], 'the 90 closes it missed, the overlap and the running candle');
-  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now)));
-  assert.deepEqual(e.feed.value().M15, structureOf(finished('15m', e.now)));
+  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now), 60_000));
+  assert.deepEqual(e.feed.value().M15, structureOf(finished('15m', e.now), 900_000));
   e.asked.length = 0;
   await e.step(7 * 24 * 60 * MIN); // away for a week: most of the history is missing, so all of it again
   assert.deepEqual(e.asks('1m'), [STRUCTURE_CANDLES]);
-  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now)));
+  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now), 60_000));
 });
 
 test('new candles that do not join the history: it is dropped and read whole', async () => {
@@ -242,7 +249,7 @@ test('new candles that do not join the history: it is dropped and read whole', a
   e.ex.short = false;
   await e.step();
   assert.deepEqual(e.asks('1m'), [10 + STRUCTURE_OVERLAP + 1, STRUCTURE_CANDLES], 'then asked for the whole history');
-  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now)));
+  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now), 60_000));
   assert.equal(e.feed.state.M1.candles.length, STRUCTURE_KEPT);
 });
 
@@ -273,7 +280,7 @@ test('a garbage answer does not stop the feed or show a wrong reading', async ()
   assert.equal(e.changes, 0);
   e.feed.rest = { klines: real };
   await e.step(STRUCTURE_RETRY_MS);
-  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now)));
+  assert.deepEqual(e.feed.value().M1, structureOf(finished('1m', e.now), 60_000));
 });
 
 test('start(): ticks at once and every second after that; the timer can be stopped', async () => {

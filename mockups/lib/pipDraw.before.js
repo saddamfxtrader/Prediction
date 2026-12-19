@@ -1,0 +1,1605 @@
+/*
+ * FROZEN COPY of src/ui/pipDraw.js as it was before the new E / I line (step 1 of the redesign). The mockups draw the
+ * old line ("before") and the four designs on top of this; the app itself now draws the new line (design D).
+ */
+/*
+ * Paints the phone's floating window (video Picture-in-Picture) on a 2D canvas.
+ * Only canvas calls: no DOM, so tests can run it on a recording fake context.
+ *  - The M5 live candle chart fills the picture: its label (top left), the time left until the
+ *    running candle closes (top right, "3:42"), the candles (green up, red down, grey unchanged;
+ *    the running one on the right moves with the price) and a faint thin line at the price now.
+ *  - Top centre, between the label and the time left, a small status badge (statusOf): a shape and
+ *    a word, LIVE (a green dot that lights and dims every second, from the market clock's second:
+ *    a picture that stops makes the dot stop), LOADING / SYNC (an amber open ring that turns a
+ *    quarter each second), STALE (an orange ring with a clock hand: connected, but no trade for a
+ *    while), OFFLINE (a red cross). It is also there while there is no candle yet ("no data yet"),
+ *    and it stays at full brightness when the rest of the picture is dimmed. Shapes are paths, not
+ *    font glyphs. The word shrinks to fit between the label and the time; then only the shape stays.
+ *  - The top line (label, badge, time left) sits at the top edge (1.5% of the shorter side away),
+ *    moved in from the sides just as far as the rounded corners need there (cornerInset): the label
+ *    a little right, the time a little left. The candles start right under it.
+ *  - Bottom right, under the chart, one small line in the place the lowest price used to be: the
+ *    market's volatility (src/analyzers/volatility.js): "VOL", five rising bars (as many filled as
+ *    the level has, QUIET 1 … WILD 5), the level's word (QUIET · SLOW · NORMAL · ACTIVE · VOLATILE ·
+ *    WILD) and whether it is expanding (outward arrows) or contracting (inward arrows; a dot: neither).
+ *    A small bolt before the word: a burst of the running candle is lifting the level now. It has no
+ *    direction, so no green or red: cool slate and blue when slow, white at normal, then yellow,
+ *    orange and magenta when restless (every pair told apart with every kind of colour vision).
+ *    "--" when the data is not live or too short, never a guess. The strip under the candles is
+ *    0.72 of a line high and holds this line alone.
+ *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
+ *    a thin line at its high and at its low (the box of its candle bodies: it never grows) and
+ *    its POC, a stronger amber line (its strongest price), from its first candle on. While it
+ *    runs the three reach the right edge (the running candle): every candle that closes inside
+ *    adds its volume, so the POC moves to where it traded the most. Once a body closes beyond,
+ *    they end at the middle of that breakout candle and the POC stays where it was. A small
+ *    volume profile from its left edge (white bars, the fullest one amber) while its own candles
+ *    are shown. Blue edges while it runs; after a breakout the broken edge turns green (above)
+ *    or red (below), the other one grey, and a small ▲ / ▼ marks the breakout candle. A failed
+ *    breakout (price closed back before it went far) is a hollow grey △ / ▽ on its candle, the
+ *    same range running on (one place, one range: no second box). When E CH
+ *    turns, those of the old trend are gone (the ones since the I CHoCH that began the new
+ *    trend's move stay). No table.
+ *  - On the chart, the latest E CHoCH and the latest E BOS (src/analyzers/structure.js): two thin
+ *    lines at the swing each one broke, from that swing's candle to the candle that closed beyond
+ *    it, with a small "CHoCH▲" / "BOS▼" over an up break (under a down one). Green up, red down; a
+ *    BOS from before the latest CHoCH is old: grey, as in the E row. Shown while its breaking
+ *    candle is on the chart; the swing may be off the left edge (the line starts there). No I.
+ *  - At the very bottom one line: the E / I structure of M1, M5 and M15 (each from its own
+ *    finished candles, src/analyzers/structure.js), "I 1▼ 5▼ 15▲ · E 1▲ 5▽ 15▲" (I, the small swings, on the left, E, the large ones, on the right): per timeframe one mark,
+ *    the way of its latest break and whether that break is a BOS or a CHoCH. A filled ▲ / ▼ (green
+ *    bullish, red bearish): the latest break is a BOS, the direction is confirmed. A hollow △ / ▽:
+ *    the latest break is a CHoCH, the turn is not yet confirmed by a BOS in its new direction. A
+ *    small amber ~ after a hollow one: a whipsaw, a CHoCH that came right after another CHoCH with
+ *    no BOS between (the turn before it failed). – grey: no break yet, or no data. When all three
+ *    timeframes of a row lean the same way a pill is drawn behind them (stronger when all are
+ *    confirmed); when only M5 and M15 agree, a lighter pill behind those two (M1 against them is
+ *    then most likely a pullback). Marks are paths, so they do not depend on the phone's fonts. It
+ *    always stays one line: its text shrinks to fit. More lines (model.lines) go above it, never below.
+ *    It sits at the bottom edge (1.5% of the shorter side away), its box moved in from the sides as
+ *    far as the rounded corners need at its height (cornerInset); the lines above it touch it.
+ *  - Right above it, one line: the trend strength of M1, M5 and M15 (src/analyzers/trend.js), per
+ *    timeframe one chip: its reading (Micro, Middle and Main weighted together, trendReading) as an
+ *    arrow and a number, the chip as deep as the trend is strong, and under it three short bars,
+ *    Micro · Middle · Main (longer: more weight), each in its own side's colour. An amber edge: Micro
+ *    and Middle both against Main (a reversal may be starting). At the end how many of the three
+ *    timeframes lean bullish ▲ / bearish ▼, filled when all three lean the same way. The line is
+ *    TREND_H (0.84) of a line high and its chips 1.45 lines wide: little room around the text,
+ *    which keeps its size.
+ *  - Above those, the RSI engine of M1, M5 and M15 (src/analyzers/rsi.js; only with model.rsi), its
+ *    text as big as the trend line's (labels 0.32 of the line, numbers and state 0.4, nothing under
+ *    0.3), in one line. At its left the M5 reading: the state of its
+ *    momentum (STRONG SELLERS, BUYERS WEAKENING, SELLERS EARLY EXH, SELLERS EXHAUSTED, BUYERS
+ *    PULLBACK, BUYERS RECOVERING, BUYERS LEAD, SELLERS RESUMED, MIXED MOMENTUM, RSI UNKNOWN: green /
+ *    red a side, amber a side running out, grey none), under it "M5", three dots and its stage
+ *    (DEVELOPING 1, STRENGTHENING / PENDING / FADING 2, CONFIRMED 3), and the bounce it sets up as a
+ *    sign (a U-turn: exhaustion, a step: pullback) and the chip's edge (solid confirmed, dashed
+ *    developing). Then, centred in the room at its right, M1 · M5 · M15: a label and a chip (tinted
+ *    by the side of its RSI 14) of RSI 3 · 7 · 14 (amber at their adaptive zone) over their slopes
+ *    (filled strong, hollow weak, a bar flat), edged by a divergence of that timeframe (solid
+ *    confirmed, dashed developing). When the whole line does not fit at full size the labels go
+ *    (the chips stay, in the same order); when it still does not fit, all of it shrinks. The stochastic, M1's timing, M15's context, FUEL and the divergence's kind are
+ *    computed, not drawn: the picture is too small to show them at a size that reads.
+ *  - Above the RSI line, right under the chart, the volume engine FLOW (src/analyzers/volume.js; only
+ *    with model.flow), at the RSI line's sizes (both shrink by the same factor). At the left, right
+ *    over the RSI reading and as wide, the M5 flow state (HEAVY BUYING, SELLING FADES, BUYING CLIMAX, SELLERS ABSORBED, LIGHT
+ *    PULLBACK, HEAVY PULLBACK, BUYING RESUMES, THIN MARKET, MIXED FLOW, FLOW UNKNOWN: green / red a
+ *    side, amber a push running out, grey none) with its sign (chevrons, a climax bar, a lid, a step,
+ *    low bars), under it "M5 SPOT" (Binance Spot only), three dots and its stage, the chip edged by
+ *    the bounce the volume backs (solid confirmed, dashed developing). Then participation: "×1.4"
+ *    (the volume against what is normal for this hour of the day, UTC) over five circles (0.5, 0.8,
+ *    1.5 and 2.5 times light one more), one neutral colour (it has no side), the chip edged dashed
+ *    while it is the running candle's pace. Then the push: taker buying against selling of the last
+ *    finished M5 candle as a bar from the middle (green right, red left, full at ±0.5), a chevron at
+ *    its tip pointing out when it grew, in when it shrank, the chip edged by a delta divergence. At
+ *    the right M1 and M15's push as a mark (filled strong, hollow weak, a bar none), a pill behind
+ *    them when M1, M5 and M15 push the same way. "––" and NO DATA when unknown. RVOL of M1 and M15,
+ *    their divergence and the trade size are computed, not drawn.
+ *  - The lines of the engines touch (no gap); the picture is made taller for them
+ *    (src/ui/videoPip.js), so the chart keeps its height.
+ *  - Phones round the window's corners: the chart stays inside a margin the rounding cannot reach
+ *    (cornerPad); the top and bottom lines reach the edges and are moved in only as far as the
+ *    rounding needs at their height (cornerInset). Every text is measured and shrunk to its own box.
+ *  - Data that is not live (offline, stale, syncing): the whole picture is dimmed.
+ */
+import { trendReading, TREND_LEAN } from '../../src/analyzers/trend.js';
+import { VOL_LEVELS } from '../../src/analyzers/volatility.js';
+import { ROLES as LEVEL_ROLES, STATES as LEVEL_STATES } from '../../src/analyzers/levels.js';
+
+export const COLORS = {
+  bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
+  text: '#eef1f7', muted: '#aab2c3', bg: '#05070b', line: '#263042', poc: '#f5b83d', vol: '#ffffff',
+};
+/** Corner radius of a phone's floating window in CSS px (Android about 28): the margin is sized from it. */
+export const CORNER_CSS = 28;
+/** Opacity of the picture when its data is not live. */
+const FROZEN = 0.55;
+/** The timeframes of the E / I line, left to right: the order of the trend-strength row above it (TREND_ROW). */
+const SMC_ROW = Object.freeze(['M1', 'M5', 'M15']);
+/** Their short tags on the line. */
+const SMC_TAG = Object.freeze({ M1: '1', M5: '5', M15: '15' });
+/** Pill opacity behind a row's marks, [waiting for a BOS, confirmed]: all three timeframes lean one way, or only M5 and M15. */
+const PILL_ALPHA = Object.freeze({ all: [0.15, 0.32], big: [0.09, 0.2] });
+
+/** Margin that keeps a rectangle clear of a rounded corner of radius r (plus 2 px). */
+export function cornerPad(radius) {
+  return Math.ceil(Math.max(0, radius) * (1 - Math.SQRT1_2)) + 2;
+}
+
+/**
+ * How far from a side a point `d` px from the top (or the bottom) must be to stay inside a rounded
+ * corner of radius r, with the 2 px cornerPad keeps: 0 where the edge is straight (d ≥ r). Near
+ * the top and the bottom a thing moved in from the side can go closer to the edge.
+ */
+export function cornerInset(radius, d) {
+  const R = Math.max(0, radius);
+  if (!(d < R)) return 0;
+  const s = (R - 2) ** 2 - (R - d) ** 2;
+  return s > 0 ? Math.ceil(R - Math.sqrt(s)) : Math.ceil(R);
+}
+
+/** A line's height and the gap under the chart, for a picture `width` wide whose chart and first lines are `base` high. */
+export function lineOf(width, base) {
+  const line = Math.round(Math.min(base * 0.11, width * 0.075));
+  return { line, gap: Math.round(0.2 * line) };
+}
+
+/**
+ * The picture's boxes; `line` = a line's height.
+ *  - pad: the side margin, clear of the rounded corners (cornerPad); edge: the small margin at the
+ *    top and the bottom, where the window's edge is straight.
+ *  - head: the chart's top line (its label, the badge, the time left), up at the top edge, moved in
+ *    from the sides as far as the corners need (cornerInset), the same on both sides.
+ *  - chart: the candles and the strip under them, from under the head (never above pad, so its
+ *    corners are clear of the rounded ones) down to a gap above the top line.
+ *  - rows: `rows` lines of text, the lowest first, down at the bottom edge, touching each other;
+ *    `smc` (the E / I line) is always the lowest. heights: each line's height × line (default 1).
+ *    A line near the bottom is moved in from the sides as far as the corners need at its bottom.
+ * base: the height the line size and the margins are taken from (default the picture's): a picture
+ * made taller for more lines (src/ui/videoPip.js) keeps the lines and the chart of its base.
+ */
+export function pipLayout(width, height, radius = 0, rows = 1, base = height, heights = []) {
+  const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
+  const edge = Math.max(2, Math.round(Math.min(width, b) * 0.015));
+  const pad = Math.max(cornerPad(radius), edge);
+  const { line, gap } = lineOf(width, b);
+  const n = Math.max(1, Math.floor(rows) || 1);
+  const lines = [];
+  let y = height - edge;
+  for (let k = 0; k < n; k++) {
+    const f = heights?.[k], h = Number.isFinite(f) && f > 0 ? Math.round(f * line) : line;
+    const x = Math.max(pad, cornerInset(radius, height - y));
+    lines.push({ x, y: y - h, w: width - 2 * x, h });
+    y -= h;
+  }
+  const ls = 0.7 * line, hx = Math.max(pad, cornerInset(radius, edge));
+  const top = Math.max(pad, edge + 1.1 * ls);
+  return {
+    pad, edge, line,
+    head: { x: hx, y: edge, w: width - 2 * hx, h: ls },
+    chart: { x: pad, y: top, w: width - 2 * pad, h: y - gap - top },
+    smc: lines[0],
+    rows: lines,
+  };
+}
+
+const font = (size) => `800 ${Math.max(1, size).toFixed(1)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+/** Measured text widths by font and text: the same texts are measured every half second. */
+const widths = new Map();
+function measure(c, str, size) {
+  c.font = font(size);
+  const key = `${c.font}|${str}`;
+  if (!widths.has(key)) {
+    if (widths.size >= 2000) widths.clear();
+    widths.set(key, c.measureText(str).width);
+  }
+  return widths.get(key);
+}
+
+/** One line of text (middle baseline), shrunk to maxW; returns the width drawn. */
+function text(c, str, x, y, size, color, { align = 'left', maxW = Infinity } = {}) {
+  let s = size, w = measure(c, str, s);
+  if (w > maxW && maxW > 0) { s = Math.floor(((size * maxW) / w) * 10) / 10; w = measure(c, str, s); }
+  c.fillStyle = color;
+  c.textAlign = align;
+  c.textBaseline = 'middle';
+  c.fillText(str, x, y);
+  return Math.min(w, maxW);
+}
+
+/** "#rrggbb" at opacity a. */
+const alpha = (hex, a) => {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+};
+
+/** A mark's cell: its width in text-size units (the path itself is 0.78 × 0.62, with room at the sides). */
+const TRI = Object.freeze({ advance: 0.95, w: 0.78, h: 0.62 });
+
+/** A short bar of text size s centred on (cx, y): no break yet, or no data (drawn level with the triangles, not as a font's dash). */
+function bar(c, cx, y, s, color) {
+  const w = 0.5 * s, h = Math.max(1.5, 0.11 * s);
+  c.fillStyle = color;
+  c.fillRect(cx - w / 2, y - h / 2, w, h);
+}
+
+/**
+ * A triangle of text size s centred on (cx, y): solid (a confirmed direction) or hollow (a CHoCH
+ * not confirmed yet; its outline kept inside the solid one's size). Drawn as a path, so it looks the
+ * same on every phone, whatever its fonts hold.
+ */
+function mark(c, cx, y, s, up, hollow, color) {
+  const line = Math.max(1.5, 0.09 * s), inset = hollow ? line / 2 : 0;
+  const hw = (TRI.w * s) / 2 - inset * 1.3, hh = (TRI.h * s) / 2 - inset;
+  c.beginPath();
+  if (up) { c.moveTo(cx, y - hh); c.lineTo(cx + hw, y + hh); c.lineTo(cx - hw, y + hh); }
+  else { c.moveTo(cx, y + hh); c.lineTo(cx + hw, y - hh); c.lineTo(cx - hw, y - hh); }
+  c.closePath();
+  if (hollow) {
+    c.strokeStyle = color;
+    c.lineWidth = line;
+    c.lineJoin = 'round';
+    c.stroke();
+  } else {
+    c.fillStyle = color;
+    c.fill();
+  }
+}
+
+/**
+ * A centred line of parts, shrunk together when wider than the box. A part is { text, color }, or
+ * { segs: [seg] }: segs drawn touching, each { text, color, scale (its size, × the line's), dy (its
+ * height shift, × its size) }, a { tri: { up, hollow }, color } mark or a { bar: true, color }
+ * short bar (no break yet / no data): "5" then a mark. A part may
+ * carry pills: [{ from, to, color, a }], a rounded fill behind its segs from index `from` to `to`.
+ */
+function row(c, parts, r) {
+  const s0 = 0.72 * r.h, gap0 = 0.3 * s0;
+  const segsOf = (p) => p.segs ?? [p];
+  const segW = (g, s) => (g.tri || g.bar ? TRI.advance * s : measure(c, g.text, s * (g.scale ?? 1)));
+  const w0 = parts.map((p) => segsOf(p).reduce((a, g) => a + segW(g, s0), 0));
+  // a pill reaches 0.12 s beyond its first and last mark: a line that may carry pills keeps that room at both ends, so a pill stays in the box and the size does not jump when one comes
+  const edge = parts.some((p) => p.pills) ? 0.12 * s0 : 0;
+  const total = w0.reduce((a, b) => a + b, 0) + gap0 * (parts.length - 1) + 2 * edge;
+  // shrunk: measured again at the smaller size (a font's size is rounded), so it still fits
+  const wide = (kk) => parts.reduce((a, p) => a + segsOf(p).reduce((b, g) => b + segW(g, s0 * kk), 0), 0) + (gap0 * (parts.length - 1) + 2 * edge) * kk;
+  let k = Math.min(1, r.w / total);
+  for (let i = 0; i < 3 && k < 1 && wide(k) > r.w; i++) k *= r.w / wide(k);
+  const s = s0 * k, y = r.y + r.h / 2;
+  let x = r.x + (r.w - (k < 1 ? wide(k) : total)) / 2 + edge * k;
+  parts.forEach((p) => {
+    const segs = segsOf(p), at = [];
+    let xs = x;
+    for (const g of segs) { at.push(xs); xs += segW(g, s); }
+    for (const pl of p.pills ?? []) {
+      const pad = 0.12 * s, x0 = at[pl.from] - pad, x1 = at[pl.to] + segW(segs[pl.to], s) + pad;
+      roundRect(c, x0, r.y + 0.07 * r.h, x1 - x0, 0.86 * r.h, 0.22 * r.h);
+      c.fillStyle = alpha(pl.color, pl.a);
+      c.fill();
+    }
+    segs.forEach((g, j) => {
+      const gy = y + (g.dy ?? 0) * s;
+      if (g.tri) mark(c, at[j] + segW(g, s) / 2, gy, s * (g.scale ?? 1), g.tri.up, g.tri.hollow, g.color);
+      else if (g.bar) bar(c, at[j] + segW(g, s) / 2, gy, s * (g.scale ?? 1), g.color);
+      else if (g.text.trim()) text(c, g.text, at[j], gy, s * (g.scale ?? 1), g.color); // a blank only takes room
+    });
+    x = xs + gap0 * k;
+  });
+}
+
+/**
+ * The E / I line's rows from the structure of each timeframe: byTf = { M1, M5, M15 }, each
+ * { internal, external } (src/analyzers/structure.js shownStructure: the latest CHoCH and BOS of
+ * each, +1 / −1, 0 none yet, bosT / chochT the times of their candles, run the CHoCHs in a row
+ * with no BOS), or null when that timeframe's data is not known. Returns the rows in the
+ * order the line shows them, left to right: I (internal), then E (external), each
+ * { key, cells: [M1, M5, M15], pill }:
+ *   cell  { tf, dir (+1 / −1, 0 none), state, whipsaw }. state: 'bos' the latest break is a BOS, so
+ *         the direction is confirmed (also a trend whose first break was a BOS and has had no CHoCH);
+ *         'choch' the latest break is a CHoCH and no BOS has followed it its way yet (a BOS from
+ *         before the CHoCH, against it or its way but older, does not confirm it); 'none' no break yet;
+ *         'na' unknown. whipsaw: a 'choch' that followed another CHoCH with no BOS between (run ≥ 2).
+ *   pill  { from, to, dir, sure } or null: all three timeframes lean one way (from 0 to 2), else only
+ *         M5 and M15 do (from 1 to 2: M1 against them is most likely a pullback). sure: every
+ *         timeframe under it is confirmed. An unknown timeframe leans no way.
+ */
+export function smcOf(byTf = null) {
+  const dir = (x) => (x === 1 || x === -1 ? x : 0);
+  const cellOf = (tf, level) => {
+    const x = byTf?.[tf]?.[level];
+    if (!x) return { tf, dir: 0, state: 'na', whipsaw: false };
+    const choch = dir(x.choch), bos = dir(x.bos);
+    if (!choch && !bos) return { tf, dir: 0, state: 'none', whipsaw: false };
+    if (!choch) return { tf, dir: bos, state: 'bos', whipsaw: false };
+    const older = Number.isFinite(x.bosT) && Number.isFinite(x.chochT) && x.bosT < x.chochT;
+    const confirmed = bos === choch && !older;
+    return { tf, dir: choch, state: confirmed ? 'bos' : 'choch', whipsaw: !confirmed && Number.isInteger(x.run) && x.run >= 2 };
+  };
+  const leans = (xs) => xs[0].dir !== 0 && xs.every((x) => x.dir === xs[0].dir);
+  const sure = (xs) => xs.every((x) => x.state === 'bos');
+  const pillOf = (cells) => {
+    if (leans(cells)) return { from: 0, to: 2, dir: cells[0].dir, sure: sure(cells) };
+    if (leans(cells.slice(1))) return { from: 1, to: 2, dir: cells[1].dir, sure: sure(cells.slice(1)) };
+    return null;
+  };
+  return [['I', 'internal'], ['E', 'external']].map(([key, level]) => {
+    const cells = SMC_ROW.map((tf) => cellOf(tf, level));
+    return { key, cells, pill: pillOf(cells) };
+  });
+}
+
+/**
+ * The chart's lines of a structure (the E one): its latest BOS and CHoCH as { kind, dir, price,
+ * from, t, old }: the swing broken (price, its candle `from`) and the candle that closed beyond it
+ * (t). The BOS is old (grey) when it came before the CHoCH, as in its row. Nothing unknown.
+ */
+export function structureLines(x) {
+  const ok = (b) => b && (b.dir === 1 || b.dir === -1) && [b.price, b.from, b.t].every(Number.isFinite) && b.from <= b.t ? b : null;
+  const ch = ok(x?.chochBreak), bos = ok(x?.bosBreak);
+  const line = (kind, b, old) => ({ kind, dir: b.dir, price: b.price, from: b.from, t: b.t, old });
+  return [
+    ...(bos ? [line('BOS', bos, Boolean(ch) && (bos.t < ch.t || bos.dir !== ch.dir))] : []),
+    ...(ch ? [line('CHoCH', ch, false)] : []),
+  ];
+}
+
+/** The E / I line's colour of a side: bullish green, bearish red, none grey. */
+const smcColor = (dir) => COLORS[dir > 0 ? 'bull' : dir < 0 ? 'bear' : 'na'];
+
+/** "I 1▼ 5▼ 15▲ · E 1▲ 5▽~ 15▲" as parts: a row's tag, its three cells, and the pill behind some of them. */
+function smcParts(rows) {
+  const parts = [];
+  rows.forEach((r, i) => {
+    if (i) parts.push({ text: '·', color: COLORS.muted });
+    parts.push({ text: r.key, color: COLORS.muted });
+    const segs = [], span = [];
+    r.cells.forEach((cell, k) => {
+      if (k) segs.push({ text: ' ', color: COLORS.muted, scale: 0.8 });
+      const from = segs.length;
+      segs.push({ text: SMC_TAG[cell.tf], color: COLORS.muted, scale: 0.72, dy: -0.18 });
+      if (cell.state === 'bos' || cell.state === 'choch') segs.push({ tri: { up: cell.dir > 0, hollow: cell.state === 'choch' }, color: smcColor(cell.dir) });
+      else segs.push({ bar: true, color: COLORS.na });
+      if (cell.whipsaw) segs.push({ text: '~', color: COLORS.poc, scale: 0.85 });
+      span.push([from, segs.length - 1]);
+    });
+    const pill = r.pill ? [{ from: span[r.pill.from][0], to: span[r.pill.to][1], color: smcColor(r.pill.dir),
+      a: PILL_ALPHA[r.pill.from === 0 ? 'all' : 'big'][r.pill.sure ? 1 : 0] }] : [];
+    parts.push({ segs, pills: pill });
+  });
+  return parts;
+}
+
+/** A range as the chart can draw it (src/analyzers/range.js), or null. */
+function rangeOk(r) {
+  return r && [r.start, r.end, r.hi, r.lo, r.poc].every(Number.isFinite) && r.hi > r.lo && r.end >= r.start ? r : null;
+}
+
+/**
+ * The chart: the finished candles of the context and the running one ({ t, o, h, l, c }), newest
+ * last, the ranges kept (src/analyzers/range.js `ranges`), the whole seconds left until the
+ * running candle closes (left; null without a running candle or a time) and the lines of the
+ * latest CHoCH and BOS of `structure` (the E one, src/analyzers/structure.js; structureLines).
+ */
+export function chartOf(recent, live, label = 'M5', ranges = [], left = null, structure = null) {
+  const ok = (b) => b && [b.o, b.h, b.l, b.c].every(Number.isFinite);
+  const run = ok(live) ? live : null;
+  const closed = (recent ?? []).filter((b) => ok(b) && (!run || b.t < run.t));
+  const boxes = (Array.isArray(ranges) ? ranges : []).map(rangeOk).filter(Boolean);
+  const secs = run && Number.isFinite(left) ? Math.max(0, Math.ceil(left)) : null;
+  return { label, candles: run ? [...closed, run] : closed, price: run?.c ?? null, running: Boolean(run), ranges: boxes, left: secs,
+    lines: structureLines(structure) };
+}
+
+/**
+ * Where a range lies among the candles shown (list, newest last), as candle indices: its own
+ * candles i0 .. i1 (i0 < 0: it began before the first one shown; i1 < 0: all of it is off the
+ * left edge) and its breakout candle (iOut, −1 none or not shown). A running range lasts up to
+ * the candle now, so it is shown however long ago it began; a broken one only when its
+ * breakout candle is not off the left edge. null when nothing of it is shown.
+ */
+function rangeSpan(list, r) {
+  if (!list.length) return null;
+  const first = list[0].t;
+  const out = r.out && (r.out.dir === 1 || r.out.dir === -1) && Number.isFinite(r.out.t) ? r.out : null;
+  if (out && out.t < first) return null;
+  const i0 = r.start < first ? -1 : list.findIndex((b) => b.t >= r.start);
+  if (r.start >= first && i0 < 0) return null;
+  let i1 = -1;
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].t <= r.end) { i1 = i; break; }
+  if (i0 > i1 && i1 >= 0) return null;
+  const iOut = out ? list.findIndex((b) => b.t === out.t) : -1;
+  return { i0, i1, iOut, out };
+}
+
+/**
+ * Line widths: a range's edges thin, its POC stronger, the price now as thin as the edges
+ * (2, 3 and 2 px in a 1280 × 720 picture).
+ */
+const rangeLines = (line) => ({ edge: Math.max(1, 0.025 * line), poc: Math.max(1.5, 0.038 * line), price: Math.max(1, 0.025 * line) });
+
+/**
+ * A range, behind the candles: while its own candles (x0 .. x1) are shown, its volume profile
+ * (white bars from its left edge, plain to see; the fullest one, the POC's, amber), and over it a
+ * thin line at its high and at its low from its first candle shown (x0) to xEnd (the right edge
+ * while it runs, the breakout candle's middle once broken).
+ */
+function rangeBack(c, r, x0, x1, xEnd, py, line, slot) {
+  const { edge } = rangeLines(line);
+  const yT = py(r.hi), yB = py(r.lo), dir = r.out?.dir ?? 0;
+  if (x1 > x0) { // its own candles are shown (none: no profile)
+    const bins = Array.isArray(r.profile) ? r.profile : [];
+    const binH = (yB - yT) / Math.max(1, bins.length), gap = Math.min(2, binH * 0.25);
+    const maxW = Math.min(0.45 * (xEnd - x0), 5 * slot);
+    bins.forEach((v, k) => {
+      const w = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) * maxW : 0;
+      if (w < 0.5) return;
+      c.fillStyle = k === r.pocBin ? COLORS.poc : COLORS.vol;
+      c.fillRect(x0 + edge, yB - (k + 1) * binH + gap / 2, w, Math.max(1, binH - gap));
+    });
+  }
+  const grey = alpha(COLORS.na, 0.55);
+  c.fillStyle = dir < 0 ? grey : dir > 0 ? COLORS.bull : COLORS.info;
+  c.fillRect(x0, yT - edge / 2, xEnd - x0, edge);
+  c.fillStyle = dir > 0 ? grey : dir < 0 ? COLORS.bear : COLORS.info;
+  c.fillRect(x0, yB - edge / 2, xEnd - x0, edge);
+}
+
+/**
+ * A small ▲ (up) or ▼ (down) beyond the breakout candle, inside the area: the other side when no
+ * room. A failed breakout (failed): the same triangle hollow and grey, △ / ▽ ("it did not hold",
+ * as grey is old or void in the E / I row).
+ */
+function breakoutMark(c, b, mid, dir, py, area, line, failed = false) {
+  const s = 0.3 * line, w = 0.62 * s, gap = 0.12 * line;
+  const above = py(b.h) - gap - s, below = py(b.l) + gap;
+  let y = dir > 0 ? (above >= area.y ? above : below) : (below + s <= area.y + area.h ? below : above);
+  y = Math.min(Math.max(y, area.y), area.y + area.h - s); // y = the triangle's top
+  c.beginPath();
+  if (dir > 0) { c.moveTo(mid, y); c.lineTo(mid + w, y + s); c.lineTo(mid - w, y + s); }
+  else { c.moveTo(mid, y + s); c.lineTo(mid + w, y); c.lineTo(mid - w, y); }
+  c.closePath();
+  if (failed) {
+    c.strokeStyle = alpha(COLORS.na, 0.95);
+    c.lineWidth = failedLine(line);
+    c.lineJoin = 'round';
+    c.stroke();
+  } else {
+    c.fillStyle = COLORS[dir > 0 ? 'bull' : 'bear'];
+    c.fill();
+  }
+}
+
+/** The outline of a failed breakout's mark: 2.8 px in a 1280 × 720 picture. */
+const failedLine = (line) => Math.max(1.5, 0.035 * line);
+
+/** A range's failed breakouts that can be drawn ({ t, dir }). */
+const failedOf = (r) => (Array.isArray(r.failed) ? r.failed : []).filter((f) => f && (f.dir === 1 || f.dir === -1) && Number.isFinite(f.t));
+
+/**
+ * A structure line's width and its word's size: 3 px and 28 px in a 1280 × 720 picture (thinner
+ * than a range's POC is strong, its word smaller than the E / I line's text).
+ */
+const structureStyle = (line) => ({ width: Math.max(1.5, 0.04 * line), size: 0.36 * line, gap: 0.08 * line });
+
+/**
+ * Where a structure line lies among the candles shown (list, newest last): x0 at its swing's
+ * candle (the left edge when that is off the chart), x1 at the candle that broke it. null when
+ * the breaking candle is not shown.
+ */
+function lineSpan(list, b, midOf, area) {
+  const i1 = list.findIndex((x) => x.t === b.t);
+  if (i1 < 0) return null;
+  const i0 = b.from < list[0].t ? -1 : list.findIndex((x) => x.t >= b.from);
+  return { x0: i0 < 0 ? area.x : midOf(Math.min(i0, i1)), x1: midOf(i1) };
+}
+
+/** A structure line over the candles: a thin line at the swing's price from x0 to x1. */
+function structureLine(c, b, { x0, x1 }, py, line) {
+  const { width } = structureStyle(line);
+  c.fillStyle = b.old ? COLORS.na : COLORS[b.dir > 0 ? 'bull' : 'bear'];
+  c.fillRect(x0, py(b.price) - width / 2, Math.max(width, x1 - x0), width);
+}
+
+/**
+ * A structure line's word ("CHoCH▲", "BOS▼") centred on it, over an up break and under a down
+ * one, inside the area: on the other side when that would cover a word already placed (taken),
+ * none when both would. Adds its box to taken.
+ */
+function structureWord(c, b, { x0, x1 }, py, area, line, taken) {
+  const { size, gap } = structureStyle(line);
+  const word = `${b.kind}${b.dir > 0 ? '▲' : '▼'}`, w = measure(c, word, size), y = py(b.price);
+  const x = Math.min(Math.max((x0 + x1) / 2, area.x + w / 2), area.x + area.w - w / 2);
+  for (const side of b.dir > 0 ? [-1, 1] : [1, -1]) {
+    const ty = Math.min(Math.max(y + side * (gap + size / 2), area.y + size / 2), area.y + area.h - size / 2);
+    const box = { x0: x - w / 2, x1: x + w / 2, y0: ty - size / 2, y1: ty + size / 2 };
+    if (taken.some((o) => Math.min(o.x1, box.x1) > Math.max(o.x0, box.x0) && Math.min(o.y1, box.y1) > Math.max(o.y0, box.y0))) continue;
+    text(c, word, x, ty, size, b.old ? COLORS.na : COLORS[b.dir > 0 ? 'bull' : 'bear'], { align: 'center' });
+    taken.push(box);
+    return;
+  }
+}
+
+/** Seconds left as minutes and seconds: 222 → "3:42", 300 → "5:00". */
+export const leftText = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+/** The data's state for the badge: its word and colour (statusOf). */
+export const STATUS = Object.freeze({
+  live: { word: 'LIVE', color: COLORS.bull },
+  loading: { word: 'LOADING', color: COLORS.poc },
+  sync: { word: 'SYNC', color: COLORS.poc },
+  stale: { word: 'STALE', color: '#ffa04d' },
+  offline: { word: 'OFFLINE', color: COLORS.bear },
+});
+
+/**
+ * The state of the data, for the badge, from what the feed knows: { connection ('connecting' |
+ * 'live' | 'offline'), session (a running candle exists), synced, stale (no trade for CONFIG.staleMs) }.
+ *   offline  the socket is closed
+ *   loading  not connected yet, or connected and no candle yet
+ *   sync     a candle exists but is being rebuilt (the first seconds after a (re)connect, a gap)
+ *   stale    connected and synced, but no trade came for a while
+ *   live     connected, synced, trades coming: exactly when the picture is not dimmed (`live`)
+ * A failed sync that is retried (engine.error) is still loading / sync: it is not given up.
+ */
+export function statusOf({ connection, session, synced, stale } = {}) {
+  if (connection === 'offline') return 'offline';
+  if (connection !== 'live' || !session) return 'loading';
+  if (!synced) return 'sync';
+  return stale ? 'stale' : 'live';
+}
+
+/**
+ * The volatility's colours by level (QUIET … WILD): slate, blue, white, yellow, orange, magenta. No
+ * green or red: they mean bullish and bearish in this picture, and volatility has no side. Cool for
+ * a slow market, warm for a restless one; calm levels are nearly neutral on purpose (nothing to see),
+ * and each level's name and its filled bars say the same without the colour.
+ */
+export const VOL_COLORS = Object.freeze(['#7184a6', '#4fb0ff', '#e4e9f2', '#ffd54a', '#ff7a1a', '#e65cff']);
+/** Tall bars of the level meter, as a share of its height, and the empty ones' colour. */
+const VOL_BARS = Object.freeze([0.4, 0.55, 0.7, 0.85, 1]);
+const VOL_DIM = 'rgba(255,255,255,0.16)';
+
+/**
+ * The volatility line's value as it can be drawn, or null (unknown: "--"): { level (0–5, an index of
+ * VOL_LEVELS), trend (+1 expanding, −1 contracting, 0), spike (a burst of the running candle) }.
+ */
+export function volOf(v) {
+  if (!(Number.isInteger(v?.level) && v.level >= 0 && v.level < VOL_LEVELS.length)) return null;
+  return { level: v.level, trend: v.trend > 0 ? 1 : v.trend < 0 ? -1 : 0, spike: v.spike === true };
+}
+
+const TAU = Math.PI * 2;
+
+/**
+ * The state's shape of diameter d centred on (x, y), drawn as paths: LIVE a solid dot, with a soft halo
+ * while it is lit (beat) and smaller and dimmer while it is not; LOADING / SYNC an open ring whose gap
+ * turns a quarter each second (spin = the second); STALE a ring with a clock hand; OFFLINE a cross.
+ */
+function statusShape(c, kind, x, y, d, color, beat, spin) {
+  const r = d / 2, lw = Math.max(1.6, 0.17 * d);
+  c.lineCap = 'round';
+  if (kind === 'live') {
+    if (beat) { c.beginPath(); c.arc(x, y, r * 1.6, 0, TAU); c.fillStyle = alpha(color, 0.3); c.fill(); }
+    c.beginPath(); c.arc(x, y, beat ? r : r * 0.7, 0, TAU); c.fillStyle = beat ? color : alpha(color, 0.5); c.fill();
+  } else if (kind === 'loading' || kind === 'sync') {
+    const a0 = (spin % 4) * (Math.PI / 2);
+    c.beginPath(); c.arc(x, y, r * 0.88, a0, a0 + 1.5 * Math.PI); c.strokeStyle = color; c.lineWidth = lw; c.stroke();
+  } else if (kind === 'stale') {
+    c.beginPath(); c.arc(x, y, r * 0.85, 0, TAU); c.strokeStyle = color; c.lineWidth = lw; c.stroke();
+    c.beginPath(); c.moveTo(x, y - r * 0.5); c.lineTo(x, y); c.lineTo(x + r * 0.36, y + r * 0.22); c.strokeStyle = color; c.lineWidth = lw * 0.8; c.stroke();
+  } else {
+    const q = r * 0.62;
+    c.beginPath(); c.moveTo(x - q, y - q); c.lineTo(x + q, y + q); c.moveTo(x + q, y - q); c.lineTo(x - q, y + q);
+    c.strokeStyle = color; c.lineWidth = lw * 1.15; c.stroke();
+  }
+}
+
+/**
+ * The badge in the free span [x0, x1] of the top row, centred on its middle, on the line cy of
+ * text size ls: a tinted pill with the state's shape and word. Too narrow: the pill (shape and word)
+ * shrinks to 0.66, then only the shape stays in a small pill, then nothing. Always at full
+ * brightness, also when the picture is dimmed. beat: the dot is lit (the market clock's second is
+ * even); spin: the second, for the turning ring.
+ */
+function statusBadge(c, st, x0, x1, cy, ls, beat, spin) {
+  const S = STATUS[st];
+  if (!S || !(x1 > x0)) return;
+  const hw = (x1 - x0) / 2, cx = (x0 + x1) / 2;
+  const hp = 0.86 * ls, size = 0.6 * ls, d = 0.4 * ls, padX = 0.34 * ls, gap = 0.26 * ls;
+  const fullW = 2 * padX + d + gap + measure(c, S.word, size);
+  let k = Math.min(1, (2 * hw) / fullW), word = true;
+  if (k < 0.66) { // the word does not fit: the shape alone
+    word = false;
+    k = Math.min(1, (2 * hw) / (2 * padX + d));
+    if (k < 0.7) return;
+  }
+  const was = c.globalAlpha;
+  c.globalAlpha = 1;
+  const w = (word ? fullW : 2 * padX + d) * k, h = hp * k, left = cx - w / 2;
+  roundRect(c, left, cy - h / 2, w, h, h / 2);
+  c.fillStyle = alpha(S.color, 0.17);
+  c.fill();
+  c.strokeStyle = alpha(S.color, 0.65);
+  c.lineWidth = Math.max(1.5, 0.05 * ls);
+  c.stroke();
+  statusShape(c, st, left + (padX + d / 2) * k, cy, d * k, S.color, beat, spin);
+  if (word) text(c, S.word, left + (padX + d + gap) * k, cy, size * k, S.color);
+  c.globalAlpha = was;
+}
+
+/** The badge of a chart whose label ended at labelW and whose time left took leftW (0: none), in its top line r with text size ls. */
+function statusAt(c, ch, r, ls, labelW, leftW, st) {
+  if (!STATUS[st]) return;
+  const cx = r.x + r.w / 2, gap = 0.5 * ls;
+  const lim = Math.min(cx - (r.x + labelW + gap), r.x + r.w - leftW - gap - cx); // half the free span around the middle
+  const left = Number.isFinite(ch.left) ? ch.left : null;
+  statusBadge(c, st, cx - lim, cx + lim, r.y + r.h / 2, ls, left == null || left % 2 === 0, left ?? 0);
+}
+
+/**
+ * Two small arrows of text size s from x on, a width of 2.6 s: outward ← → = expanding, inward → ← =
+ * contracting, a dot = neither (clearly not the ▲ / ▼ of the rows below). Open strokes, no font.
+ */
+function trendArrows(c, x, cy, s, trend, color) {
+  const w = 2.6 * s;
+  if (!trend) { c.beginPath(); c.arc(x + w / 2, cy, 0.14 * s, 0, TAU); c.fillStyle = alpha(COLORS.muted, 0.8); c.fill(); return w; }
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  const arrow = (x1, x2, headLeft) => { // a shaft x1 → x2 with its head at the left or the right end
+    const hx = headLeft ? x1 : x2, dir = headLeft ? 1 : -1;
+    c.beginPath();
+    c.moveTo(x1, cy); c.lineTo(x2, cy);
+    c.moveTo(hx + dir * 0.34 * s, cy - 0.34 * s); c.lineTo(hx, cy); c.lineTo(hx + dir * 0.34 * s, cy + 0.34 * s);
+    c.strokeStyle = color; c.lineWidth = Math.max(1.6, 0.17 * s); c.stroke();
+  };
+  arrow(x + 0.1 * s, x + 1.15 * s, trend > 0);
+  arrow(x + 1.45 * s, x + 2.5 * s, trend < 0);
+  return w;
+}
+
+/** A small lightning bolt of height 1.3 s from x on, centred on cy: a burst now. */
+function bolt(c, x, cy, s, color) {
+  c.beginPath();
+  c.moveTo(x + 0.62 * s, cy - 0.62 * s); c.lineTo(x + 0.1 * s, cy + 0.08 * s); c.lineTo(x + 0.42 * s, cy + 0.08 * s);
+  c.lineTo(x + 0.2 * s, cy + 0.66 * s); c.lineTo(x + 0.8 * s, cy - 0.1 * s); c.lineTo(x + 0.46 * s, cy - 0.1 * s);
+  c.closePath();
+  c.fillStyle = color;
+  c.fill();
+}
+
+/**
+ * The volatility line: one line, right-aligned at `right` on the line cy, text size `size`, shrunk
+ * together to fit maxW. "VOL", five rising bars, the level's word, a bolt on a burst, and the arrows.
+ * vol: volOf's value, or null: "VOL --" in grey.
+ */
+function volLine(c, vol, right, cy, size, maxW) {
+  const lab = 'VOL', labS = 0.8 * size, gap = 0.45 * size;
+  const col = vol ? VOL_COLORS[vol.level] : COLORS.na, word = vol ? VOL_LEVELS[vol.level] : '--';
+  const labW = measure(c, lab, labS), wordW = measure(c, word, size);
+  const meterW = 5 * 0.2 * size + 4 * 0.1 * size, arrowW = 2.6 * size * 0.9, boltW = 1.2 * size;
+  const parts = vol ? [labW, meterW, wordW, arrowW] : [labW, wordW];
+  const total = parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1) + (vol?.spike ? boltW : 0);
+  const k = Math.min(1, maxW / total), s = size * k, g = gap * k;
+  let x = right - total * k;
+  text(c, lab, x, cy, labS * k, COLORS.muted);
+  x += labW * k + g;
+  if (vol) {
+    const fill = Math.min(5, vol.level + 1);
+    VOL_BARS.forEach((h, i) => {
+      const bw = 0.2 * s, bh = 0.92 * s * h;
+      roundRect(c, x + i * 0.3 * s, cy + 0.46 * s - bh, bw, bh, bw * 0.3);
+      c.fillStyle = i < fill ? col : VOL_DIM;
+      c.fill();
+    });
+    x += meterW * k + g;
+    if (vol.spike) { bolt(c, x - 0.1 * s, cy, 0.9 * s, col); x += boltW * k; }
+  }
+  x += text(c, word, x, cy, s, col) + g;
+  if (vol) trendArrows(c, x, cy, s * 0.9, vol.trend, vol.trend > 0 ? COLORS.text : COLORS.muted);
+}
+
+/**
+ * The candle chart: its top line in box `head` (the label at the left, the time left at the right,
+ * the badge between them), and in box r as many of the newest candles as fit at `slot` px each, the
+ * ranges and the latest E CHoCH / BOS lines among them, over a strip 0.72 line high (the
+ * volatility). No candles: "no data yet".
+ * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left, lines } (chartOf).
+ * ex: { level (levelOf: the key level; null: none now; undefined: no level engine, the chart as ever), status (statusOf: the badge, none without it), vol (volOf's value or null: the volatility
+ * line, "--" for null; none when undefined) }. The badge is also drawn without candles.
+ */
+function candleChart(c, ch, r, head, line, ex = {}) {
+  const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line), strip = ps * 1.2;
+  const area = { x: r.x, y: r.y, w: r.w, h: r.h - strip }, hy = head.y + head.h / 2;
+  const labelW = text(c, ch.label, head.x, hy, ls, COLORS.info, { maxW: head.w * 0.4 });
+  const LV = ex.level; // undefined: no level engine (the chart as ever); null: none now; else the key level (levelOf)
+  const gut = LV === undefined ? 0 : Math.round(LEVEL_GUTTER * area.w); // the narrow price column at the right, kept while the engine runs
+  const list = (ch.candles ?? []).slice(-Math.max(1, Math.floor((area.w - gut) / slot)));
+  if (!list.length || !(area.h > 0)) {
+    text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
+    statusAt(c, ch, head, ls, labelW, 0, ex.status);
+    return;
+  }
+  // newest candle at the right edge
+  const right = area.x + area.w - gut;
+  const midOf = (i) => right - (list.length - 1 - i) * slot - slot / 2;
+  // the ranges seen: from their first candle shown (x0; own candles up to x1) on to the right
+  // edge while they run, to the breakout candle's middle once broken (xEnd)
+  const drawn = (ch.ranges ?? []).map((r) => {
+    const span = rangeSpan(list, r);
+    if (!span) return null;
+    const x0 = Math.max(area.x, span.i0 < 0 ? area.x : midOf(span.i0) - slot / 2);
+    const x1 = span.i1 < 0 ? area.x : midOf(span.i1) + slot / 2;
+    const xEnd = span.iOut >= 0 ? midOf(span.iOut) : span.out ? x1 : right;
+    return xEnd > x0 ? { r, span, x0, x1, xEnd } : null;
+  }).filter(Boolean);
+  // the latest E CHoCH and BOS whose breaking candle is shown
+  const marks = (ch.lines ?? []).map((b) => ({ b, span: lineSpan(list, b, midOf, area) })).filter((m) => m.span);
+  let hi = -Infinity, lo = Infinity;
+  for (const b of list) { if (b.h > hi) hi = b.h; if (b.l < lo) lo = b.l; }
+  for (const { r: rg } of drawn) { hi = Math.max(hi, rg.hi); lo = Math.min(lo, rg.lo); } // a box drawn is whole on the scale
+  for (const { b } of marks) { hi = Math.max(hi, b.price); lo = Math.min(lo, b.price); } // and a line drawn
+  const lvP = LV ? levelPlan(LV, hi, lo) : null; // the key level: on the scale (within LEVEL_CAP_ATR of the candles), else only a tag at the edge
+  if (lvP?.scale) { hi = Math.max(hi, LV.price); lo = Math.min(lo, LV.price); }
+  if (!(hi > lo)) { hi += 1; lo -= 1; }
+  const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
+  // top right: the time left until the running candle closes; between it and the label: the status badge
+  const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), head.x + head.w, hy, ls, COLORS.text, { align: 'right', maxW: Math.max(0, head.w - labelW - ls) }) : 0;
+  statusAt(c, ch, head, ls, labelW, leftW, ex.status);
+  // bottom right, in the strip under the candles: the market's volatility, one small line
+  if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, area.y + area.h + strip / 2, 0.38 * line, r.w * 0.9);
+  for (const d of drawn) rangeBack(c, d.r, d.x0, d.x1, d.xEnd, py, line, slot);
+  if (lvP?.scale) levelLine(c, LV, py(LV.price), area.x, area.x + area.w, line); // behind the candles
+  // the candles: one path and one fill per colour
+  const body = Math.max(1, slot * 0.66), wick = Math.max(1, body / 4);
+  const bars = { bull: [], bear: [], na: [] };
+  list.forEach((b, i) => {
+    const mid = midOf(i);
+    const top = py(Math.max(b.o, b.c)), bot = py(Math.min(b.o, b.c));
+    bars[b.c > b.o ? 'bull' : b.c < b.o ? 'bear' : 'na'].push(
+      [mid - wick / 2, py(b.h), wick, Math.max(1, py(b.l) - py(b.h))],
+      [mid - body / 2, top, body, Math.max(1, bot - top)],
+    );
+  });
+  for (const [tone, rects] of Object.entries(bars)) {
+    if (!rects.length) continue;
+    c.fillStyle = COLORS[tone];
+    c.beginPath();
+    for (const [x, y, w, h] of rects) c.rect(x, y, w, h);
+    c.fill();
+  }
+  // over the candles: each range's POC line (its strongest price), the hollow marks of its failed
+  // breakouts and the mark on its breakout candle
+  const { poc } = rangeLines(line);
+  for (const { r: rg, span, x0, xEnd } of drawn) {
+    c.fillStyle = COLORS.poc;
+    c.fillRect(x0, py(rg.poc) - poc / 2, xEnd - x0, poc);
+    for (const f of failedOf(rg)) {
+      const k = list.findIndex((b) => b.t === f.t);
+      if (k >= 0) breakoutMark(c, list[k], midOf(k), f.dir, py, area, line, true);
+    }
+    if (span.iOut >= 0) breakoutMark(c, list[span.iOut], midOf(span.iOut), span.out.dir, py, area, line);
+  }
+  // the latest E BOS and CHoCH lines (the CHoCH on top), then their words (the CHoCH's first)
+  for (const { b, span } of marks) structureLine(c, b, span, py, line);
+  const taken = [];
+  const wordArea = gut ? { ...area, w: area.w - gut } : area; // the words stay out of the price column
+  for (const { b, span } of [...marks].reverse()) structureWord(c, b, span, py, wordArea, line, taken);
+  // the price now: a faint thin line across the chart
+  if (Number.isFinite(ch.price) && ch.running) {
+    const was = c.globalAlpha, { price } = rangeLines(line);
+    c.globalAlpha = was * 0.35;
+    c.fillStyle = COLORS.text;
+    c.fillRect(area.x, py(ch.price) - price / 2, area.w, price);
+    c.globalAlpha = was;
+  }
+  if (LV) levelLabel(c, LV, lvP, { py, area, gut, line, strip, r });
+}
+
+/*
+ * The key level (src/analyzers/levels.js): ONE horizontal line across the chart, behind the candles,
+ * its price and role in a narrow column at the right, the rest in the strip under the chart.
+ *  - The line is violet and dashed (a dash pattern and a width per state, so it is told from the
+ *    blue range lines, the amber POC and the green / red structure lines without the colour: with
+ *    some kinds of colour vision violet and blue look alike). Behind the candles: it never hides one.
+ *  - The column (LEVEL_GUTTER of the chart's width, at the right, kept while the engine runs so
+ *    the candles do not change width when a level comes and goes) holds the price and the role with
+ *    its three importance dots, on the side of the line away from the price now. No candle, price
+ *    line, range, structure line or word, top line or strip is ever there.
+ *  - The strip's free left side holds the names it is made of, the importance, the state and the
+ *    distance in ATR; shortened (the distance first, then the names), never smaller than 0.3 line.
+ *  - The level is on the price scale when it is within the candles or LEVEL_CAP_ATR of them; farther
+ *    out only a tag at the top (or bottom) of the column with an arrow and its distance in ATR,
+ *    so one far level never flattens the candles.
+ */
+export const LEVEL_COLORS = Object.freeze({ line: '#b48cff', ink: '#f3edff', dim: '#8d7bb8' });
+/** The price column's share of the chart's width. */
+export const LEVEL_GUTTER = 0.135;
+/** A level this far (ATR) beyond the candles still widens the price scale to its true place; farther it gets only a tag. */
+export const LEVEL_CAP_ATR = 1;
+/** The line per state: width (in lines), dash pattern (at 79 px a line), opacity. */
+const LEVEL_STYLE = Object.freeze({
+  FRESH: { w: 0.030, dash: [14, 9], a: 0.85 }, TESTED: { w: 0.030, dash: [14, 9], a: 0.85 }, APPROACH: { w: 0.032, dash: [14, 9], a: 0.95 },
+  TESTING: { w: 0.048, dash: [16, 6], a: 1 }, REJECT: { w: 0.048, dash: [16, 6], a: 1 }, SWEPT: { w: 0.040, dash: [14, 5, 3, 5], a: 1 },
+  RETEST: { w: 0.040, dash: [16, 6], a: 1 }, BROKEN: { w: 0.030, dash: [3, 8], a: 0.6 },
+});
+
+/** The picture's key level from the engine's value ({ price, role, tags, str, st, dev, d, a }), or null when it is not whole. */
+export function levelOf(m) {
+  if (!m || typeof m !== 'object') return null;
+  const tags = Array.isArray(m.tags) ? m.tags.filter((t) => typeof t === 'string' && t).slice(0, 3) : [];
+  const ok = Number.isFinite(m.price) && m.price > 0 && Number.isFinite(m.a) && m.a > 0 && Number.isFinite(m.d)
+    && LEVEL_ROLES.includes(m.role) && LEVEL_STATES.includes(m.st) && tags.length > 0 && Number.isInteger(m.str) && m.str >= 1 && m.str <= 3;
+  return ok ? { price: m.price, role: m.role, tags, str: m.str, st: m.st, dev: m.dev === true, d: m.d, a: m.a } : null;
+}
+
+const levelPrice = (p) => Math.round(p).toLocaleString('en-US');
+/** Where a level is against the candles' price span: on the scale, or (farther than LEVEL_CAP_ATR beyond) only a tag; side +1 above, −1 below. */
+function levelPlan(lv, hi, lo) {
+  const side = lv.price > hi ? 1 : lv.price < lo ? -1 : 0;
+  const out = side > 0 ? (lv.price - hi) / lv.a : side < 0 ? (lo - lv.price) / lv.a : 0;
+  return { side, out, scale: side === 0 || out <= LEVEL_CAP_ATR };
+}
+
+/** The level's line across x0 .. x1 at y. */
+function levelLine(c, lv, y, x0, x1, line) {
+  const S = LEVEL_STYLE[lv.st] ?? LEVEL_STYLE.FRESH, u = line / 79;
+  c.save();
+  c.setLineDash(S.dash.map((d) => d * u));
+  c.lineCap = 'butt';
+  c.lineWidth = Math.max(1.5, S.w * line);
+  c.strokeStyle = alpha(lv.st === 'BROKEN' ? LEVEL_COLORS.dim : LEVEL_COLORS.line, S.a);
+  c.beginPath();
+  c.moveTo(x0, y);
+  c.lineTo(x1, y);
+  c.stroke();
+  c.restore();
+}
+
+/** Three importance dots of text size s from x (cy: their middle), n of them filled; the width is 1.38 s. */
+function levelDots(c, x, cy, s, n) {
+  for (let i = 0; i < 3; i++) {
+    c.beginPath();
+    c.arc(x + (0.23 + 0.46 * i) * s, cy, 0.15 * s, 0, TAU);
+    if (i < n) { c.fillStyle = LEVEL_COLORS.line; c.fill(); } else { c.strokeStyle = LEVEL_COLORS.dim; c.lineWidth = Math.max(1.2, 0.07 * s); c.stroke(); }
+  }
+}
+
+/** A small triangle (pointing up or down) of height s centred on (x, y). */
+function levelArrow(c, x, y, s, up) {
+  c.beginPath();
+  c.moveTo(x, y + (up ? -s / 2 : s / 2));
+  c.lineTo(x + 0.62 * s, y + (up ? s / 2 : -s / 2));
+  c.lineTo(x - 0.62 * s, y + (up ? s / 2 : -s / 2));
+  c.closePath();
+  c.fillStyle = LEVEL_COLORS.line;
+  c.fill();
+}
+
+/**
+ * The column: the price over / under the line and the role with its dots (right-aligned at xr, inside
+ * gw), or, for a level off the scale, the tag at the edge. Every text is at least 0.3 line: what does
+ * not fit at that size is left out (the arrow, then "ATR" after the distance) or moves to a row of its own.
+ */
+function levelColumn(c, lv, P, { py, area, gut, line }) {
+  const fs = 0.34 * line, fmin = 0.3 * line, gw = gut - 8, xr = area.x + area.w - 3;
+  const word = levelPrice(lv.price), ww = measure(c, word, 1) || 1;
+  const s1 = Math.min(1.12 * fs, (0.98 * gw) / ww), s2 = Math.min(s1, Math.max(0.8 * s1, fmin));
+  /** The role (and its tail or the dots) in one row at y: its width at s2, and the size it is drawn in (never shrunk below fmin: null when it does not fit). */
+  const fit = (str, tail) => {
+    const rw = measure(c, str, s2), dw = tail ? measure(c, tail, s2) : 1.38 * s2, gap = 0.3 * s2;
+    const k = Math.min(1, gw / (rw + gap + dw));
+    return k * s2 >= fmin - 1e-6 ? { k, rw, dw, gap } : null;
+  };
+  const role = (y, tail) => {
+    const f = fit(lv.role, tail);
+    if (!f) { // the column is too narrow even for the role and the dots at 0.3 line: the role alone, as big as the column lets it
+      text(c, lv.role, xr, y, s2, LEVEL_COLORS.line, { align: 'right', maxW: gw });
+      return;
+    }
+    text(c, lv.role, xr - (f.rw + f.gap + f.dw) * f.k, y, s2 * f.k, LEVEL_COLORS.line);
+    if (tail) text(c, tail, xr, y, s2 * f.k, LEVEL_COLORS.line, { align: 'right' });
+    else levelDots(c, xr - f.dw * f.k, y, s2 * f.k, lv.str);
+  };
+  if (P.scale) {
+    const dir = lv.role === 'RES' || lv.role === 'BSL' ? -1 : 1; // away from the price now
+    const cy = Math.min(Math.max(py(lv.price), area.y + 2.3 * s1), area.y + area.h - 2.3 * s1);
+    text(c, word, xr, cy + dir * 0.85 * s1, s1, LEVEL_COLORS.ink, { align: 'right', maxW: gw });
+    role(cy + dir * 1.95 * s1);
+    return;
+  }
+  // off the scale: a tag at the top (or the bottom) edge: the price (with an arrow if it fits at 0.3 line), then
+  // the role with the distance in ATR; when they do not fit side by side, the role with its dots and the distance each in a row
+  const up = P.side > 0, sign = up ? '+' : '−', dist = Math.abs(lv.d).toFixed(1);
+  const tail = [`${sign}${dist}ATR`, `${sign}${dist}`].find((t) => fit(lv.role, t));
+  const rows = tail ? 2 : 3, row = (i) => (up ? area.y + (1.1 + 1.15 * i) * s1 : area.y + area.h - (1.1 + 1.15 * (rows - 1 - i)) * s1);
+  const arrow = (0.98 * (gw - 1.2 * s1)) / ww >= fmin; // room for the arrow beside the price at 0.3 line or more
+  if (arrow) levelArrow(c, area.x + area.w - gut + 5 + 0.45 * s1, row(0), 0.8 * s1, up);
+  text(c, word, xr, row(0), arrow ? Math.min(s1, (0.98 * (gw - 1.2 * s1)) / ww) : s1, LEVEL_COLORS.ink, { align: 'right' });
+  if (tail) role(row(1), tail);
+  else {
+    role(row(1));
+    const size = (t) => Math.min(s2, (0.98 * gw) / (measure(c, t, 1) || 1));
+    const t3 = [`${sign}${dist} ATR`, `${sign}${dist}`].find((t) => size(t) >= fmin - 1e-6) ?? `${sign}${dist}`;
+    text(c, t3, xr, row(2), size(t3), LEVEL_COLORS.line, { align: 'right' });
+  }
+}
+
+/** The strip's reading at its left: the names, the dots, the state and the distance, shortened to maxW (never below 0.3 line). */
+function levelStrip(c, lv, x, y, line, maxW) {
+  const fs = 0.38 * line, gap = 0.6 * fs, floor = (0.3 * line) / fs;
+  const state = lv.st === 'REJECT' && lv.dev ? 'REJECT?' : lv.st;
+  const dist = `${Math.abs(lv.d).toFixed(1)} ATR`;
+  const stateColor = lv.st === 'BROKEN' ? LEVEL_COLORS.dim : LEVEL_COLORS.line;
+  for (const [names, far] of [[lv.tags, true], [lv.tags, false], [lv.tags.slice(0, 2), false], [lv.tags.slice(0, 1), false]]) {
+    const parts = [{ s: names.join('·'), col: LEVEL_COLORS.dim }, { dots: true }, { s: state, col: stateColor }, ...(far ? [{ s: dist, col: COLORS.muted }] : [])];
+    const ws = parts.map((p) => (p.dots ? 1.38 * fs : measure(c, p.s, fs)));
+    const total = ws.reduce((a, b) => a + b, 0) + gap * (parts.length - 1), k = Math.min(1, maxW / total);
+    if (k < floor) continue;
+    let px = x;
+    parts.forEach((p, i) => {
+      if (p.dots) levelDots(c, px, y, fs * k, lv.str);
+      else text(c, p.s, px, y, fs * k, p.col);
+      px += (ws[i] + gap) * k;
+    });
+    return;
+  }
+}
+
+/** The level's column and strip reading (the line is drawn earlier, behind the candles). */
+function levelLabel(c, lv, P, G) {
+  if (!lv) return;
+  levelColumn(c, lv, P, G);
+  levelStrip(c, lv, G.r.x, G.area.y + G.area.h + G.strip / 2, G.line, G.r.w * 0.5);
+}
+
+/** The trend-strength row's timeframes, in order (src/data/trendFeed.js). */
+export const TREND_ROW = Object.freeze(['M1', 'M5', 'M15']);
+/** A depth or a reading whose bullish − bearish is this many points or more leans that way (src/analyzers/trend.js). */
+export { TREND_LEAN };
+/**
+ * The trend-strength row's own colours: bullish teal and bearish coral (told apart with every kind
+ * of colour vision, unlike green / red; ▲ / ▼ say it too), slate for no side, amber for a reversal
+ * starting. Numbers in the text ink, the labels quiet: a colour always means a side.
+ */
+export const TREND_COLORS = Object.freeze({
+  bull: '#12b5a0', bear: '#ff5c5c', na: '#8a93a6', warn: '#f5b83d', text: '#f2f5fa', label: '#7f8aa3',
+});
+const DEPTHS = ['micro', 'middle', 'main'];
+
+/**
+ * The trend-strength row of the engine's value ({ M1, M5, M15 }, each { micro, middle, main } of
+ * { bull, bear, agree } or null; src/analyzers/trend.js): per timeframe its three depths (tiles:
+ * { bull, bear } whole 0–99, with agree 0–1 when known, or null) and its reading (trendReading:
+ * { bull, bear, net, dir, state, lean, weight }, or null with fewer than two depths known); up /
+ * down: how many timeframes lean bullish / bearish, known: how many have a reading, aligned: all
+ * three have one and lean the same way.
+ */
+export function trendOf(value) {
+  const pct = (x) => (Number.isInteger(x) && x >= 0 && x <= 99 ? x : null);
+  const tile = (d) => {
+    if (!(d && pct(d.bull) != null && pct(d.bear) != null)) return null;
+    const t = { bull: d.bull, bear: d.bear };
+    if (Number.isFinite(d.agree) && d.agree >= 0 && d.agree <= 1) t.agree = d.agree;
+    return t;
+  };
+  const tfs = TREND_ROW.map((id) => {
+    const tiles = DEPTHS.map((k) => tile(value?.[id]?.[k]));
+    return { id, tiles, reading: trendReading({ micro: tiles[0], middle: tiles[1], main: tiles[2] }) };
+  });
+  const read = tfs.map((t) => t.reading).filter(Boolean);
+  const up = read.filter((x) => x.dir > 0).length, down = read.filter((x) => x.dir < 0).length;
+  return { tfs, up, down, known: read.length, aligned: read.length === TREND_ROW.length && (up === read.length || down === read.length) };
+}
+
+/** A rounded rectangle's path. */
+function roundRect(c, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+/** The side's colour: bullish, bearish, none. */
+const sideColor = (dir) => TREND_COLORS[dir > 0 ? 'bull' : dir < 0 ? 'bear' : 'na'];
+
+/** A solid ▲ (up) or ▼ of height s centred on (x, y). */
+function triangle(c, x, y, s, up, color) {
+  const w = 0.62 * s;
+  c.beginPath();
+  if (up) { c.moveTo(x, y - s / 2); c.lineTo(x + w, y + s / 2); c.lineTo(x - w, y + s / 2); }
+  else { c.moveTo(x, y + s / 2); c.lineTo(x + w, y - s / 2); c.lineTo(x - w, y - s / 2); }
+  c.closePath();
+  c.fillStyle = color;
+  c.fill();
+}
+
+/**
+ * A reading centred on (cx, y): ▲ / ▼ in its side's colour and |net| in the text ink ("▲ 52");
+ * sideways: "≈" and the number, both slate ("≈ 08"); unknown: "––".
+ */
+function readingText(c, rd, cx, y, size) {
+  const T = TREND_COLORS;
+  if (!rd) { text(c, '––', cx, y, size, T.na, { align: 'center' }); return; }
+  const n = String(Math.abs(rd.net)).padStart(2, '0');
+  const aw = 0.75 * size, gap = 0.18 * size, x0 = cx - (aw + gap + measure(c, n, size)) / 2;
+  if (rd.dir) triangle(c, x0 + aw / 2, y, 0.62 * size, rd.dir > 0, sideColor(rd.dir));
+  else text(c, '≈', x0 + aw / 2, y, size, T.na, { align: 'center', maxW: aw });
+  text(c, n, x0 + aw + gap, y, size, rd.dir ? T.text : T.na);
+}
+
+/**
+ * Micro · Middle · Main as three short bars centred on (cx, y), longer the more weight the depth
+ * has, each in its own side's colour (slate: no side; an outline: unknown). u: the row's height × k.
+ */
+function depthBars(c, tf, cx, y, u, h) {
+  const T = TREND_COLORS, len = [0.2, 0.3, 0.42].map((f) => f * u), gap = 0.07 * u, th = 0.13 * h;
+  let x = cx - (len[0] + len[1] + len[2] + 2 * gap) / 2;
+  DEPTHS.forEach((d, i) => {
+    roundRect(c, x, y - th / 2, len[i], th, th / 2);
+    const lean = tf.reading?.lean?.[d] ?? null;
+    if (!tf.tiles[i]) {
+      c.strokeStyle = alpha(T.na, 0.7); c.lineWidth = Math.max(1, 0.02 * h); c.stroke();
+    } else {
+      c.fillStyle = lean ? sideColor(lean) : alpha(T.na, 0.6); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = Math.max(1, 0.02 * h); c.stroke(); // stays apart from a chip of its colour
+    }
+    x += len[i] + gap;
+  });
+}
+
+/** The trend-strength line's height and its chips' width, × a line's height: snug around the reading and its three bars. */
+export const TREND_H = 0.84;
+const TREND_CHIP = 1.45;
+
+/**
+ * The trend-strength row in box r, TREND_H of a line high (trendOf): per timeframe its label and
+ * one chip, the reading over three depth bars; the chip tinted by the reading's side, the deeper the
+ * stronger (slate: sideways), an amber edge when a reversal may be starting (Micro and Middle both
+ * against Main), a dashed edge and "––" when unknown. At the end how many timeframes lean bullish ▲
+ * and bearish ▼, on a filled pill when all three lean the same way. Its texts at the sizes of a full
+ * line (`line` high); shrunk together to fit, as the E / I line.
+ */
+function trendRow(c, t, r, line = r.h) {
+  const T = TREND_COLORS, h = line;
+  const lab0 = 0.32 * h, num0 = 0.42 * h, bad0 = 0.4 * h;
+  const lw = measure(c, 'M15', lab0) + 0.14 * h, chip = TREND_CHIP * h, gap = 0.24 * h;
+  const badge = [[String(t.up), t.up || t.aligned ? T.text : T.label], ['▲', T.bull], ['  ', T.text], [String(t.down), t.down || t.aligned ? T.text : T.label], ['▼', T.bear]];
+  const bw = badge.reduce((a, [s]) => a + measure(c, s, bad0), 0), pad = 0.25 * bad0;
+  const total = 3 * (lw + chip) + 3 * gap + 2 * pad + bw;
+  const k = Math.min(1, r.w / total);
+  const mid = r.y + r.h / 2, cy = r.y + 0.04 * h, ch = r.h - 0.08 * h, rad = 0.2 * h;
+  let x = r.x + (r.w - total * k) / 2;
+  for (const tf of t.tfs) {
+    text(c, tf.id, x, mid, lab0 * k, T.label, { maxW: lw * k });
+    x += lw * k;
+    const w = chip * k, rd = tf.reading;
+    roundRect(c, x, cy, w, ch, rad);
+    if (rd) {
+      c.fillStyle = alpha(sideColor(rd.dir), rd.dir ? 0.16 + 0.5 * Math.min(1, Math.abs(rd.net) / 80) : 0.14);
+      c.fill();
+    } else {
+      c.setLineDash?.([0.06 * h, 0.05 * h]);
+      c.strokeStyle = alpha(T.na, 0.6); c.lineWidth = Math.max(1, 0.025 * h); c.stroke();
+      c.setLineDash?.([]);
+    }
+    if (rd?.state === 'reversal') {
+      roundRect(c, x, cy, w, ch, rad);
+      c.strokeStyle = T.warn; c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke();
+    }
+    readingText(c, rd, x + w / 2, mid - 0.12 * h, num0 * k);
+    depthBars(c, tf, x + w / 2, mid + 0.21 * h, h * k, h);
+    x += w + gap * k;
+  }
+  if (t.aligned) {
+    roundRect(c, x, cy, (bw + 2 * pad) * k, ch, rad);
+    c.fillStyle = alpha(T[t.up ? 'bull' : 'bear'], 0.32);
+    c.fill();
+  }
+  x += pad * k;
+  for (const [str, col] of badge) x += text(c, str, x, mid, bad0 * k, col);
+}
+
+/* ---------- the RSI engine (src/analyzers/rsi.js) ---------- */
+
+/** The RSI lines' colours: green / red a side (as the E / I line), amber a side running out, slate none; labels quiet. */
+export const RSI_COLORS = Object.freeze({
+  bull: COLORS.bull, bear: COLORS.bear, warn: COLORS.poc, na: COLORS.na, text: COLORS.text, muted: COLORS.muted,
+  label: TREND_COLORS.label, info: COLORS.info, dim: 'rgba(255,255,255,0.16)',
+});
+const rsiSide = (d) => RSI_COLORS[d > 0 ? 'bull' : d < 0 ? 'bear' : 'na'];
+/** The timeframes, left to right, as on the lines below. */
+export const RSI_ROW = Object.freeze(['M1', 'M5', 'M15']);
+const who = (s) => (s > 0 ? 'BUYERS' : 'SELLERS');
+/** The M5 state's words and colour (side: the side it is about). */
+export const RSI_STATES = Object.freeze({
+  strong: { word: (s) => `STRONG ${who(s)}`, color: (s) => rsiSide(s) },
+  lead: { word: (s) => `${who(s)} LEAD`, color: (s) => rsiSide(s) },
+  weakening: { word: (s) => `${who(s)} WEAKENING`, color: () => RSI_COLORS.warn },
+  early: { word: (s) => `${who(s)} EARLY EXH`, color: () => RSI_COLORS.warn },
+  exhausted: { word: (s) => `${who(s)} EXHAUSTED`, color: () => RSI_COLORS.warn },
+  pullback: { word: (s) => `${who(s)} PULLBACK`, color: (s) => rsiSide(s) },
+  recovering: { word: (s) => `${who(s)} RECOVERING`, color: (s) => rsiSide(s) },
+  resumed: { word: (s) => `${who(s)} RESUMED`, color: () => RSI_COLORS.na },
+  mixed: { word: () => 'MIXED MOMENTUM', color: () => RSI_COLORS.na },
+});
+/** A stage's word and how many of the three dots are lit. */
+export const RSI_STAGES = Object.freeze({
+  dev: ['DEVELOPING', 1], str: ['STRENGTHENING', 2], pend: ['PENDING', 2], conf: ['CONFIRMED', 3], weak: ['FADING', 2],
+  void: ['INVALIDATED', 0], trend: ['TREND', 0], watch: ['WATCH', 0], none: ['NO SIDE', 0],
+});
+const SIDED = new Set(['strong', 'lead', 'weakening', 'early', 'exhausted', 'pullback', 'recovering', 'resumed']);
+const DIV_STAGES = new Set(['dev', 'pend', 'conf', 'weak', 'void']);
+const TIMINGS = new Set(['ready', 'wait', 'late']), CONTEXTS = new Set(['with', 'neutral', 'against']);
+
+/**
+ * How much taller a picture of base height `base` is made for `lines` engine lines (RSI, volume)
+ * above the trend line, so its chart keeps its height: a line each, one gap less (the engines'
+ * lines touch each other and the line under them, so the first one takes the place of a gap).
+ */
+export function engineExtra(width, base, lines = 1) {
+  const n = Math.max(0, Math.floor(lines) || 0);
+  if (!n) return 0;
+  const { line, gap } = lineOf(width, base);
+  return n * line - gap;
+}
+
+/** How much taller a picture is made for the RSI engine's line alone (engineExtra of one line). */
+export function rsiExtra(width, base) {
+  return engineExtra(width, base, 1);
+}
+
+/**
+ * The RSI engine's value as it can be drawn (src/analyzers/rsi.js rsiModel), anything else unknown:
+ * { M1, M5, M15 } each { r: [RSI 3, 7, 14] 0–99, slope: [−2..2] ×3, zone: [−1..1] ×3, side, div:
+ * { kind 'R' | 'H', dir, layers, stage } or null, sto: { dir, extreme } or null } or null, and m5:
+ * { state, side, stage, bounce: { type, dir, stage } or null, fuel 0–99 or null, timing, context } or null.
+ */
+export function rsiOf(x) {
+  const dir = (v) => (v === 1 || v === -1 ? v : 0);
+  const three = (a, lim) => (Array.isArray(a) && a.length === 3 ? a.map((v) => (Number.isInteger(v) ? Math.max(-lim, Math.min(lim, v)) : 0)) : [0, 0, 0]);
+  const tf = (t) => {
+    if (!(t && Array.isArray(t.r) && t.r.length === 3 && t.r.every(Number.isFinite))) return null;
+    const d = t.div;
+    const div = d && (d.kind === 'R' || d.kind === 'H') && dir(d.dir) && DIV_STAGES.has(d.stage)
+      ? { kind: d.kind, dir: d.dir, layers: (Array.isArray(d.layers) ? d.layers : []).filter((n) => n === 3 || n === 7 || n === 14), stage: d.stage } : null;
+    return {
+      r: t.r.map((v) => Math.max(0, Math.min(99, Math.round(v)))), slope: three(t.slope, 2), zone: three(t.zone, 1), side: dir(t.side), div,
+      sto: t.sto ? { dir: dir(t.sto.dir), extreme: t.sto.extreme === true } : null,
+    };
+  };
+  const m = x?.m5;
+  let m5 = null;
+  if (m && RSI_STATES[m.state] && RSI_STAGES[m.stage] && (!SIDED.has(m.state) || dir(m.side))) {
+    const b = m.bounce;
+    m5 = {
+      state: m.state, side: SIDED.has(m.state) ? m.side : 0, stage: m.stage,
+      bounce: b && (b.type === 'exh' || b.type === 'pb') && dir(b.dir) && RSI_STAGES[b.stage] ? { type: b.type, dir: b.dir, stage: b.stage } : null,
+      fuel: Number.isInteger(m.fuel) && m.fuel >= 0 && m.fuel <= 99 ? m.fuel : null,
+      timing: TIMINGS.has(m.timing) ? m.timing : null, context: CONTEXTS.has(m.context) ? m.context : null,
+    };
+  }
+  return { M1: tf(x?.M1), M5: tf(x?.M5), M15: tf(x?.M15), m5 };
+}
+
+/** A dot of radius rad at (x, y): filled, or a ring. */
+function dot(c, x, y, rad, color, hollow = false) {
+  c.beginPath();
+  c.arc(x, y, rad, 0, TAU);
+  if (hollow) { c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.35 * rad); c.stroke(); } else { c.fillStyle = color; c.fill(); }
+}
+
+/** A dashed outline (or a solid one where the canvas has no dashes) of the current path. */
+function dashed(c, s, color) {
+  c.setLineDash?.([0.16 * s, 0.11 * s]);
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(1.5, 0.06 * s);
+  c.stroke();
+  c.setLineDash?.([]);
+}
+
+/** Exhaustion bounce: a U-turn of size s from x (down then up for dir > 0, up then down for dir < 0). */
+function uturn(c, x, y, s, dir, color) {
+  const w = 0.7 * s, h = 0.8 * s, rad = w / 2, top = y - h / 2, bot = y + h / 2, a = 0.22 * s;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(1.5, 0.12 * s);
+  c.beginPath();
+  if (dir > 0) { c.moveTo(x, top); c.arc(x + rad, bot - rad, rad, Math.PI, 0, true); c.lineTo(x + w, top + 0.1 * s); }
+  else { c.moveTo(x, bot); c.arc(x + rad, top + rad, rad, Math.PI, 2 * Math.PI, false); c.lineTo(x + w, bot - 0.1 * s); }
+  c.stroke();
+  const hy = dir > 0 ? top : bot;
+  c.beginPath();
+  c.moveTo(x + w - a, hy + dir * a); c.lineTo(x + w, hy); c.lineTo(x + w + a, hy + dir * a);
+  c.stroke();
+}
+
+/** Pullback bounce: a step of size s from x (a small dip, then on the way of dir). */
+function stepArrow(c, x, y, s, dir, color) {
+  const w = 0.95 * s, h = 0.7 * s, y0 = y + (dir * h) / 2, y1 = y - (dir * h) / 2, a = 0.26 * s;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(1.5, 0.12 * s);
+  c.beginPath();
+  c.moveTo(x, y0 - dir * 0.15 * s); c.lineTo(x + 0.3 * w, y0 - dir * 0.45 * s); c.lineTo(x + 0.5 * w, y0 - dir * 0.25 * s); c.lineTo(x + w, y1);
+  c.stroke();
+  c.beginPath();
+  c.moveTo(x + w - a, y1); c.lineTo(x + w, y1); c.lineTo(x + w, y1 + dir * a);
+  c.stroke();
+}
+
+/**
+ * The RSI line's sizes, × the line's height: the same as the trend line's (its labels 0.32, its
+ * numbers 0.42), nothing smaller than 0.3, so the RSI reads as easily as the lines under it.
+ */
+const RSI_SIZE = Object.freeze({ label: 0.32, num: 0.4, word: 0.4, small: 0.3 });
+/** The three stage dots' width at line height h (radius 0.07 h, 0.16 h apart). */
+const dotsW = (h) => 2 * 0.16 * h + 2 * 0.07 * h;
+
+/**
+ * Widths at line height h, unshrunk: one timeframe (its label and its chip of three numbers) and
+ * the M5 reading's chip, as wide as its longest words (so the line does not move when they change).
+ */
+function rsiWidths(c, h) {
+  const lw = measure(c, 'M15', RSI_SIZE.label * h) + 0.14 * h;
+  const nw = measure(c, '00', RSI_SIZE.num * h);
+  const chip = 2 * 0.14 * h + 3 * nw + 2 * 0.2 * h;
+  const words = Object.values(RSI_STATES).flatMap((S) => [S.word(1), S.word(-1)]).concat('RSI UNKNOWN');
+  const top = Math.max(...words.map((w) => measure(c, w, RSI_SIZE.word * h)));
+  const stages = Object.values(RSI_STAGES).map(([w]) => w).concat('NO DATA');
+  const low = measure(c, 'M5', RSI_SIZE.small * h) + 0.24 * h + dotsW(h) + Math.max(...stages.map((w) => measure(c, w, RSI_SIZE.small * h)));
+  return { lw, nw, chip, tf: lw + chip, state: 0.78 * h + Math.max(top, low) + 0.2 * h, gap: 0.24 * h };
+}
+
+/**
+ * One timeframe from x in line r, shrunk by k: its label, then a chip (as the trend line's) with
+ * RSI 3 · 7 · 14 (amber at its own zone) over each one's slope (solid ▲ / ▼ fast, hollow slow, a
+ * bar flat). The chip is tinted by RSI 14's side, deeper the farther from 50; edged in the colour of
+ * a divergence of that timeframe, solid once confirmed, dashed while it is being made. Unknown:
+ * a dashed edge and "––".
+ */
+function rsiTf(c, id, t, x, r, k, W, label = true) {
+  const T = RSI_COLORS, h = r.h, mid = r.y + h / 2;
+  if (label) {
+    text(c, id, x, mid, RSI_SIZE.label * h * k, T.label, { maxW: W.lw * k });
+    x += W.lw * k;
+  }
+  const w = W.chip * k, y0 = r.y + 0.06 * h, ch = 0.88 * h, rad = 0.2 * h;
+  roundRect(c, x, y0, w, ch, rad);
+  if (t) {
+    c.fillStyle = t.side ? alpha(rsiSide(t.side), 0.16 + 0.4 * Math.min(1, Math.abs(t.r[2] - 50) / 25)) : alpha(T.na, 0.14);
+    c.fill();
+    const d = t.div;
+    if (d && d.stage !== 'void') {
+      roundRect(c, x, y0, w, ch, rad);
+      if (d.stage === 'conf' || d.stage === 'weak') { c.strokeStyle = rsiSide(d.dir); c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke(); } else dashed(c, h, rsiSide(d.dir));
+    }
+  } else dashed(c, h, alpha(T.na, 0.6));
+  const ns = RSI_SIZE.num * h * k, nw = W.nw * k;
+  for (let i = 0; i < 3; i++) {
+    const cx = x + (0.14 * h + i * (W.nw + 0.2 * h)) * k + nw / 2;
+    if (!t) { text(c, '––', cx, mid, ns, T.na, { align: 'center' }); continue; }
+    text(c, String(t.r[i]).padStart(2, '0'), cx, r.y + 0.37 * h, ns, t.zone[i] ? T.warn : T.text, { align: 'center' });
+    const sl = t.slope[i], my = r.y + 0.76 * h, ms = 0.3 * h * k;
+    if (sl) mark(c, cx, my, ms, sl > 0, Math.abs(sl) < 2, rsiSide(sl));
+    else bar(c, cx, my, ms, alpha(T.na, 0.8));
+  }
+}
+
+/**
+ * The M5 reading's chip from x in line r, shrunk by k: its state (as big as the numbers), and under
+ * it "M5", three stage dots and the stage. A bounce setup: its sign at the left (a U-turn:
+ * exhaustion bounce, a step: pullback bounce, the way it points) and the chip edged in its colour,
+ * solid once confirmed, dashed while it is being made. Unknown: "RSI UNKNOWN", "NO DATA".
+ */
+function rsiState(c, m, x, r, k, W) {
+  const T = RSI_COLORS, h = r.h, y0 = r.y + 0.06 * h, ch = 0.88 * h, rad = 0.2 * h, w = W.state * k;
+  const S = m ? RSI_STATES[m.state] : null, col = S ? S.color(m.side) : T.na;
+  const [stage, lit] = m ? RSI_STAGES[m.stage] : ['NO DATA', 0];
+  roundRect(c, x, y0, w, ch, rad);
+  c.fillStyle = alpha(col, 0.14);
+  c.fill();
+  const b = m?.bounce;
+  if (b) {
+    const bc = rsiSide(b.dir);
+    roundRect(c, x, y0, w, ch, rad);
+    if (b.stage === 'conf' || b.stage === 'weak') { c.strokeStyle = bc; c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke(); } else dashed(c, h, bc);
+    (b.type === 'exh' ? uturn : stepArrow)(c, x + 0.16 * h * k, r.y + h / 2, 0.5 * h * k, b.dir, bc);
+  } else if (!m) dashed(c, h, alpha(T.na, 0.6));
+  const tx = x + 0.78 * h * k, sy = r.y + 0.72 * h, ss = RSI_SIZE.small * h * k;
+  text(c, S ? S.word(m.side) : 'RSI UNKNOWN', tx, r.y + 0.36 * h, RSI_SIZE.word * h * k, col);
+  let sx = tx + text(c, 'M5', tx, sy, ss, T.info) + 0.12 * h * k;
+  for (let i = 0; i < 3; i++) dot(c, sx + (0.07 + 0.16 * i) * h * k, sy, 0.07 * h * k, i < lit && m.stage !== 'void' ? col : T.dim);
+  sx += (dotsW(h) + 0.12 * h) * k;
+  text(c, stage, sx, sy, ss, T.muted);
+}
+
+/**
+ * How the RSI line r is laid out: the M5 reading's chip (as wide as the volume line's state chip
+ * above it) and M1 · M5 · M15 with their labels while all of it fits at full size, else the three
+ * chips alone (in the order of the lines under it), shrunk by k only when even that is too wide.
+ */
+function rsiFit(c, r) {
+  const W = { ...rsiWidths(c, r.h), state: flowWidths(c, r.h).state };
+  const tfs = (label) => 3 * (label ? W.tf : W.chip) + 2 * W.gap;
+  const label = W.state + W.gap + tfs(true) <= r.w;
+  return { W, label, tfs: tfs(label), k: Math.min(1, r.w / (W.state + W.gap + tfs(label))) };
+}
+
+/**
+ * The RSI line r, one line: the M5 reading's chip at the left (right under the volume line's state),
+ * then M1 · M5 · M15 centred in the room left (rsiFit), all shrunk by k.
+ */
+function rsiRow(c, rsi, r, fit, k = fit.k) {
+  const { W, label } = fit;
+  rsiState(c, rsi.m5, r.x, r, k, W);
+  const x0 = r.x + (W.state + W.gap) * k, x = x0 + (r.x + r.w - x0 - fit.tfs * k) / 2;
+  RSI_ROW.forEach((id, i) => rsiTf(c, id, rsi[id], x + i * ((label ? W.tf : W.chip) + W.gap) * k, r, k, W, label));
+}
+
+/* ---------- the volume engine, FLOW (src/analyzers/volume.js) ---------- */
+
+/** Participation has no side: one neutral ink (no green or red, not the volatility's cool-to-warm colours). */
+export const FLOW_NEUTRAL = COLORS.text;
+const flowSide = rsiSide;
+const buyOrSell = (s) => (s > 0 ? 'BUYING' : 'SELLING');
+/** The M5 states' words, colour and sign: green / red a side, amber a push running out, slate none. */
+export const FLOW_STATES = Object.freeze({
+  heavy: { word: (s) => `HEAVY ${buyOrSell(s)}`, color: (s) => flowSide(s), icon: 'chev2' },
+  fades: { word: (s) => `${buyOrSell(s)} FADES`, color: () => RSI_COLORS.warn, icon: 'chev1' },
+  climax: { word: (s) => `${buyOrSell(s)} CLIMAX`, color: () => RSI_COLORS.warn, icon: 'spike' },
+  absorbed: { word: (s) => `${who(s)} ABSORBED`, color: () => RSI_COLORS.warn, icon: 'lid' },
+  light: { word: () => 'LIGHT PULLBACK', color: (s) => flowSide(s), icon: 'step' },
+  heavyPull: { word: () => 'HEAVY PULLBACK', color: () => RSI_COLORS.warn, icon: 'step' },
+  resumes: { word: (s) => `${buyOrSell(s)} RESUMES`, color: (s) => flowSide(s), icon: 'chev2' },
+  thin: { word: () => 'THIN MARKET', color: () => RSI_COLORS.na, icon: 'thin' },
+  mixed: { word: () => 'MIXED FLOW', color: () => RSI_COLORS.na, icon: null },
+});
+/** A stage's word and how many of the three dots are lit (as the RSI reading's). */
+export const FLOW_STAGES = Object.freeze({
+  dev: ['DEVELOPING', 1], pend: ['PENDING', 2], conf: ['CONFIRMED', 3], fade: ['FADING', 2], void: ['INVALIDATED', 0], none: ['NO SIDE', 0],
+});
+const FLOW_SIDED = new Set(['heavy', 'fades', 'climax', 'absorbed', 'light', 'heavyPull', 'resumes']);
+/** RVOL (tenths) where one more of the five circles lights: 0.5, 0.8, 1.5 and 2.5 times normal. */
+export const FLOW_CIRCLES = Object.freeze([5, 8, 15, 25]);
+
+/**
+ * The volume engine's value as it can be drawn (src/analyzers/volume.js flowModel), anything else
+ * unknown: { m5: { state, side, stage, bounce: { dir, stage } or null } or null, M5: { r (RVOL in
+ * tenths), live, d (delta in 0.05 steps, −20 … 20), trend (−1 … 1), div: { dir, stage } or null } or
+ * null, M1: { d } or null, M15: { d } or null }.
+ */
+export function flowOf(x) {
+  const dir = (v) => (v === 1 || v === -1 ? v : 0);
+  const steps = (v) => (Number.isInteger(v) ? Math.max(-20, Math.min(20, v)) : null);
+  const edge = (e) => (e && dir(e.dir) && FLOW_STAGES[e.stage] && e.stage !== 'void' && e.stage !== 'none' ? { dir: e.dir, stage: e.stage } : null);
+  const m = x?.m5;
+  const m5 = m && FLOW_STATES[m.state] && FLOW_STAGES[m.stage] && (!FLOW_SIDED.has(m.state) || dir(m.side))
+    ? { state: m.state, side: FLOW_SIDED.has(m.state) ? m.side : 0, stage: m.stage, bounce: edge(m.bounce) } : null;
+  const f = x?.M5;
+  const M5 = f ? {
+    r: Number.isInteger(f.r) && f.r >= 0 ? Math.min(999, f.r) : null, live: f.live === true, d: steps(f.d),
+    trend: dir(f.trend), div: edge(f.div),
+  } : null;
+  const tf = (t) => (t && steps(t.d) != null ? { d: steps(t.d) } : null);
+  return { m5, M5, M1: tf(x?.M1), M15: tf(x?.M15) };
+}
+
+/** "×" before a ratio, drawn (not a font's sign). */
+function times(c, x, cy, s, color) {
+  const d = 0.22 * s;
+  c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.11 * s); c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x - d, cy - d); c.lineTo(x + d, cy + d); c.moveTo(x + d, cy - d); c.lineTo(x - d, cy + d); c.stroke();
+}
+/** n chevrons of size s centred at (x, cy), pointing up (dir > 0) or down. */
+function chevrons(c, x, cy, s, dir, color, n) {
+  c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.13 * s); c.lineCap = 'round'; c.lineJoin = 'round';
+  for (let i = 0; i < n; i++) {
+    const y = cy + dir * (i - (n - 1) / 2) * 0.32 * s;
+    c.beginPath(); c.moveTo(x - 0.32 * s, y + dir * 0.17 * s); c.lineTo(x, y - dir * 0.17 * s); c.lineTo(x + 0.32 * s, y + dir * 0.17 * s); c.stroke();
+  }
+}
+/**
+ * A state's sign from x (its left), size s: two chevrons (a push), one (fading), a tall bar among
+ * short ones with a burst (a climax), bars under a lid on the side the push went (absorbed), a step
+ * (a pullback), three low bars (thin).
+ */
+function flowSign(c, kind, x, cy, s, dir, color) {
+  if (kind === 'chev2' || kind === 'chev1') { chevrons(c, x + 0.35 * s, cy, s, dir || 1, color, kind === 'chev2' ? 2 : 1); return; }
+  if (kind === 'step') { stepArrow(c, x, cy, 0.75 * s, dir || 1, color); return; }
+  c.fillStyle = color;
+  if (kind === 'spike') {
+    const bw = 0.14 * s, base = cy + 0.42 * s;
+    for (const [dx, hh] of [[0, 0.3], [0.22, 0.82], [0.44, 0.38]]) c.fillRect(x + dx * s, base - hh * s, bw, hh * s);
+    c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.08 * s); c.lineCap = 'round';
+    const tx = x + 0.29 * s, ty = base - 0.95 * s;
+    c.beginPath(); c.moveTo(tx - 0.2 * s, ty + 0.02 * s); c.lineTo(tx - 0.32 * s, ty - 0.06 * s); c.moveTo(tx + 0.2 * s, ty + 0.02 * s); c.lineTo(tx + 0.32 * s, ty - 0.06 * s); c.stroke();
+  } else if (kind === 'lid') {
+    const bw = 0.16 * s, top = cy - 0.36 * s, bot = cy + 0.42 * s, up = dir >= 0;
+    const y0 = up ? top + 0.14 * s : top, y1 = up ? bot : bot - 0.14 * s;
+    for (const dx of [0.1, 0.32, 0.54]) c.fillRect(x + dx * s, y0, bw, y1 - y0);
+    c.fillRect(x, up ? top - 0.04 * s : bot - 0.04 * s, 0.8 * s, 0.1 * s);
+  } else if (kind === 'thin') {
+    for (const dx of [0, 0.24, 0.48]) c.fillRect(x + dx * s, cy + 0.2 * s, 0.14 * s, 0.2 * s);
+  }
+}
+/** A chip of the line r from x, w wide (as the RSI line's): fill, an edge (solid, or dashed while developing), or a dashed grey edge when unknown. */
+function flowChip(c, x, r, w, { fill = null, edge = null, unknown = false } = {}) {
+  const h = r.h, y0 = r.y + 0.06 * h, ch = 0.88 * h, rad = 0.2 * h;
+  roundRect(c, x, y0, w, ch, rad);
+  if (fill) { c.fillStyle = fill; c.fill(); }
+  if (edge) {
+    roundRect(c, x, y0, w, ch, rad);
+    if (edge.dashed) dashed(c, h, edge.color);
+    else { c.strokeStyle = edge.color; c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke(); }
+  } else if (unknown) { roundRect(c, x, y0, w, ch, rad); dashed(c, h, alpha(RSI_COLORS.na, 0.6)); }
+}
+/** The edge of a bounce or a divergence ({ dir, stage }): its side's colour, dashed until confirmed. */
+const flowEdge = (e) => (e ? { color: flowSide(e.dir), dashed: !(e.stage === 'conf' || e.stage === 'fade') } : null);
+const ratioText = (r) => (r == null ? '––' : r >= 100 ? String(Math.round(r / 10)) : (r / 10).toFixed(1));
+const circlesLit = (r) => (r == null ? 0 : 1 + FLOW_CIRCLES.filter((x) => r >= x).length);
+
+/** The line's widths at line height h, unshrunk: the state chip (as wide as the RSI reading's, at least), the participation chip, M1 / M15. */
+function flowWidths(c, h) {
+  const words = Object.values(FLOW_STATES).flatMap((S) => [S.word(1), S.word(-1)]).concat('FLOW UNKNOWN');
+  const top = Math.max(...words.map((w) => measure(c, w, RSI_SIZE.word * h)));
+  const stages = Object.values(FLOW_STAGES).map(([w]) => w).concat('NO DATA');
+  const low = measure(c, 'M5', RSI_SIZE.small * h) + 0.12 * h + measure(c, 'SPOT', RSI_SIZE.small * h) + 0.24 * h + dotsW(h)
+    + Math.max(...stages.map((w) => measure(c, w, RSI_SIZE.small * h)));
+  const state = Math.max(rsiWidths(c, h).state, 0.78 * h + Math.max(top, low) + 0.2 * h);
+  return { state, part: 1.25 * h, tf: measure(c, 'M15', RSI_SIZE.label * h) + 0.6 * h, gap: 0.24 * h, push: 2 * h };
+}
+
+/** The M5 state chip from x: sign, state, and "M5 SPOT", three stage dots and the stage; edged by the bounce the volume backs. */
+function flowState(c, m, x, r, k, w) {
+  const T = RSI_COLORS, h = r.h, S = m ? FLOW_STATES[m.state] : null, col = S ? S.color(m.side) : T.na;
+  const [stage, lit] = m ? FLOW_STAGES[m.stage] : ['NO DATA', 0];
+  flowChip(c, x, r, w, { fill: alpha(col, 0.14), edge: flowEdge(m?.bounce), unknown: !m });
+  if (S) flowSign(c, S.icon, x + 0.14 * h * k, r.y + h / 2, 0.55 * h * k, m.side, col);
+  const tx = x + 0.78 * h * k, sy = r.y + 0.72 * h, ss = RSI_SIZE.small * h * k;
+  text(c, S ? S.word(m.side) : 'FLOW UNKNOWN', tx, r.y + 0.36 * h, RSI_SIZE.word * h * k, col);
+  let sx = tx + text(c, 'M5', tx, sy, ss, T.info) + 0.12 * h * k;
+  sx += text(c, 'SPOT', sx, sy, ss, T.label) + 0.12 * h * k;
+  for (let i = 0; i < 3; i++) dot(c, sx + (0.07 + 0.16 * i) * h * k, sy, 0.07 * h * k, i < lit ? col : T.dim);
+  text(c, stage, sx + (dotsW(h) + 0.12 * h) * k, sy, ss, T.muted);
+}
+
+/** Participation: "×1.4" over five circles, neutral; the chip's edge dashed while it is the running candle's pace. */
+function flowPart(c, f, x, r, k, w) {
+  const h = r.h, r10 = f?.r ?? null, cx = x + w / 2, s = RSI_SIZE.num * h * k, y = r.y + 0.37 * h;
+  flowChip(c, x, r, w, { fill: alpha(RSI_COLORS.na, 0.12), edge: f?.live ? { color: alpha(FLOW_NEUTRAL, 0.55), dashed: true } : null, unknown: r10 == null });
+  const str = ratioText(r10), tw = measure(c, str, s), cw = r10 == null ? 0 : 0.52 * s, x0 = cx - (tw + cw) / 2;
+  if (r10 != null) times(c, x0 + 0.24 * s, y, s, FLOW_NEUTRAL);
+  text(c, str, x0 + cw, y, s, r10 == null ? RSI_COLORS.na : FLOW_NEUTRAL);
+  const lit = circlesLit(r10), u = h * k;
+  for (let i = 0; i < 5; i++) dot(c, cx - 0.45 * u + (0.07 + 0.19 * i) * u, r.y + 0.74 * h, 0.07 * u, i < lit ? FLOW_NEUTRAL : RSI_COLORS.dim, i >= lit);
+}
+
+/**
+ * The push: the last finished M5 candle's taker buying against selling as a bar from the middle
+ * (green right: buyers, red left: sellers; full at ±0.5), and at its tip a chevron, pointing out
+ * when the push grew against the candles before, in when it shrank. The chip is edged by a delta
+ * divergence (solid confirmed, dashed developing, in its side's colour).
+ */
+function flowPush(c, f, x, r, k, w) {
+  const h = r.h, cx = x + w / 2, cy = r.y + h / 2, half = Math.max(0, w / 2 - 0.45 * h * k), th = 0.2 * h * k;
+  flowChip(c, x, r, w, { fill: alpha(RSI_COLORS.na, 0.12), edge: flowEdge(f?.div), unknown: f?.d == null });
+  c.fillStyle = 'rgba(255,255,255,0.10)';
+  roundRect(c, cx - half, cy - th / 2, 2 * half, th, th / 2);
+  c.fill();
+  const d = f?.d;
+  if (d != null && d !== 0) {
+    const sg = Math.sign(d), len = (Math.min(10, Math.abs(d)) / 10) * half;
+    c.fillStyle = flowSide(sg);
+    c.fillRect(sg > 0 ? cx : cx - len, cy - th / 2, len, th);
+    if (f.trend) {
+      const tip = cx + sg * (len + 0.9 * th), a = 0.75 * th, out = f.trend > 0 ? sg : -sg;
+      c.strokeStyle = flowSide(sg); c.lineWidth = Math.max(1.5, 0.32 * th); c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(tip - out * a * 0.6, cy - a); c.lineTo(tip + out * a * 0.6, cy); c.lineTo(tip - out * a * 0.6, cy + a); c.stroke();
+    }
+  }
+  c.fillStyle = FLOW_NEUTRAL;
+  c.fillRect(cx - 0.75, cy - th * 0.9, 1.5, th * 1.8);
+}
+
+/** One timeframe's push (M1, M15): its label and a mark, solid strong (0.15+), hollow weak, a bar none, "––" unknown. */
+function flowTf(c, id, f, x, r, k) {
+  const h = r.h, mid = r.y + h / 2, ms = 0.36 * h * k;
+  const lw = text(c, id, x, mid, RSI_SIZE.label * h * k, RSI_COLORS.label) + 0.08 * h * k;
+  if (f == null) { text(c, '––', x + lw, mid, RSI_SIZE.num * h * k, RSI_COLORS.na); return; }
+  const a = Math.abs(f.d);
+  if (a < 1) bar(c, x + lw + ms / 2, mid, ms, alpha(RSI_COLORS.na, 0.8));
+  else mark(c, x + lw + ms / 2, mid, ms, f.d > 0, a < 3, flowSide(Math.sign(f.d)));
+}
+
+/** The way all three timeframes push (each at least 0.05 the same way), or 0. */
+function flowAligned(f) {
+  const ways = [f.M1?.d, f.M5?.d, f.M15?.d].map((d) => (d != null && Math.abs(d) >= 1 ? Math.sign(d) : 0));
+  return ways[0] && ways.every((w) => w === ways[0]) ? ways[0] : 0;
+}
+
+/**
+ * The volume line r: the M5 state chip at the left (right over the RSI reading, as wide), then
+ * participation, the push (it takes the room left), and M1 · M15 at the right, a pill behind them
+ * when all three timeframes push the same way. Shrunk together only when wider than the line, or
+ * by the RSI line's k under it (k), so the two state chips stay one over the other.
+ */
+function flowFit(c, r) {
+  const W = flowWidths(c, r.h);
+  const push = Math.max(W.push, r.w - W.state - W.part - 2 * W.tf - 4 * W.gap);
+  return { W, push, k: Math.min(1, r.w / (W.state + W.part + push + 2 * W.tf + 4 * W.gap)) };
+}
+function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
+  const h = r.h, { W } = fit;
+  // shrunk more than it needs (to stay as wide as the RSI line under it): the push takes the room
+  const push = k < fit.k ? (r.w / k) - W.state - W.part - 2 * W.tf - 4 * W.gap : fit.push;
+  let x = r.x;
+  flowState(c, f.m5, x, r, k, W.state * k);
+  x += (W.state + W.gap) * k;
+  flowPart(c, f.M5, x, r, k, W.part * k);
+  x += (W.part + W.gap) * k;
+  flowPush(c, f.M5, x, r, k, push * k);
+  x = r.x + r.w - (2 * W.tf + W.gap) * k;
+  const way = flowAligned(f);
+  if (way) {
+    roundRect(c, x - 0.12 * h * k, r.y + 0.14 * h, (2 * W.tf + W.gap + 0.12 * h) * k, 0.72 * h, 0.36 * h);
+    c.fillStyle = alpha(flowSide(way), 0.25);
+    c.fill();
+  }
+  flowTf(c, 'M1', f.M1, x, r, k);
+  flowTf(c, 'M15', f.M15, x + (W.tf + W.gap) * k, r, k);
+}
+
+/**
+ * Paints the whole floating window. model: { live, status, chart (chartOf), smc (smcOf), trend, vol, lines, rsi, flow }.
+ * status (optional, statusOf): the badge at the top; also drawn without a chart ("no data yet").
+ * vol (optional, volOf's value, or null): the volatility line under the chart, "--" for null and
+ * whenever the data is not live; none when the key is missing.
+ * trend (optional, trendOf): the trend-strength row, right above the E / I line, TREND_H of a line high.
+ * lines (optional): more lines of text above those, the lowest first, each a list of
+ * parts ({ text, color } or { segs: [{ text, color }] }); the E / I line stays at the very bottom.
+ * rsi (optional, src/analyzers/rsi.js rsiModel; null: unknown): a line above those, the M5
+ * reading at its left, then M1 · M5 · M15; none when the key is missing.
+ * flow (optional, src/analyzers/volume.js flowModel; null: unknown): the volume line above the RSI
+ * line (above the lines under it without RSI); none when the key is missing.
+ * level (optional, src/analyzers/levels.js readLevel; null: no level now): the key level, one line across
+ * the chart with its price and role in a narrow column at the right and its reading in the strip; with
+ * the key missing the chart is drawn exactly as before (levelOf).
+ * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
+ * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
+ * Returns the layout used.
+ */
+export function drawPip(c, model, { width, height, radius = 0, base = height } = {}) {
+  const extra = (Array.isArray(model.lines) ? model.lines : []).filter((p) => Array.isArray(p) && p.length);
+  const trend = model.trend && Array.isArray(model.trend.tfs) ? model.trend : null;
+  const rsi = model.rsi === undefined ? null : rsiOf(model.rsi);
+  const flow = model.flow === undefined ? null : flowOf(model.flow);
+  const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
+  const heights = [1, ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : [])];
+  const below = 1 + (trend ? 1 : 0) + extra.length;
+  const L = pipLayout(width, height, radius, heights.length, b, heights);
+  // the RSI and volume lines: their state chips one over the other, as wide (the same k)
+  const rsiAt = rsi ? L.rows[below] : null, flowAt = flow ? L.rows[below + (rsi ? 1 : 0)] : null;
+  const rf = rsi ? rsiFit(c, rsiAt) : null, ff = flow ? flowFit(c, flowAt) : null;
+  const k = Math.min(rf?.k ?? 1, ff?.k ?? 1);
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.globalAlpha = 1;
+  c.fillStyle = COLORS.bg;
+  c.fillRect(0, 0, width, height);
+  c.globalAlpha = model.live ? 1 : FROZEN;
+  candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.head, L.line, {
+    status: model.status,
+    vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
+    level: model.level === undefined ? undefined : levelOf(model.level),
+  });
+  row(c, smcParts(model.smc ?? smcOf(null)), L.smc);
+  if (trend) trendRow(c, trend, L.rows[1], L.line);
+  extra.forEach((parts, i) => row(c, parts, L.rows[i + 1 + (trend ? 1 : 0)]));
+  if (rsi) rsiRow(c, rsi, rsiAt, rf, k);
+  if (flow) flowRow(c, flow, flowAt, ff, k);
+  c.globalAlpha = 1;
+  return L;
+}

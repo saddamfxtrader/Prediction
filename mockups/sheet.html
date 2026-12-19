@@ -1,0 +1,126 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>E / I line mockup sheet</title>
+<style>
+  :root { --bg: #0f1520; --card: #151d2b; --line: #263042; --text: #e6ebf5; --muted: #9aa5b8; --amber: #f5b83d; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.5 Inter, FreeSans, system-ui, sans-serif; }
+  #sheet { width: 1400px; padding: 28px 24px 32px; }
+  h1 { margin: 0 0 4px; font-size: 34px; letter-spacing: .2px; }
+  h1 .en { color: var(--muted); font-weight: 500; font-size: 22px; margin-left: 10px; }
+  .star { display: inline-block; background: var(--amber); color: #1a1303; border-radius: 6px; padding: 1px 10px; font-size: 18px; margin-left: 12px; vertical-align: middle; }
+  .tag { color: #c9d2e3; font-size: 19px; margin-bottom: 20px; }
+  h2 { font-size: 20px; margin: 30px 0 10px; color: #cfd8ea; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  h2 small { color: var(--muted); font-weight: 400; font-size: 15px; margin-left: 8px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .anat { position: relative; margin: 74px 0 74px; }
+  .anat canvas { display: block; border-radius: 8px; background: #05070b; }
+  .lead { position: absolute; width: 0; border-left: 2px solid var(--amber); }
+  .num { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: var(--amber); color: #1a1303; font-weight: 800; text-align: center; line-height: 28px; font-size: 17px; }
+  ol.facts { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 28px; }
+  ol.facts li { display: flex; gap: 10px; }
+  ol.facts .n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--amber); color: #1a1303; font-weight: 800; text-align: center; line-height: 26px; font-size: 15px; margin-top: 1px; }
+  .pair { display: grid; grid-template-columns: 90px 1fr; gap: 6px 10px; align-items: center; margin: 4px 0; }
+  .pair .lab { color: var(--muted); font-size: 15px; text-align: right; }
+  .pair img { display: block; border: 1px solid #1b2433; background: #05070b; max-width: 100%; }
+  .case { margin: 14px 0 20px; }
+  .case .cap { color: #cfd8ea; font-size: 16px; margin: 0 0 4px 100px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  ul.pc { margin: 0; padding-left: 22px; } ul.pc li { margin: 3px 0; }
+  .pros h3 { color: #35d39a; } .cons h3 { color: #ff7a8a; }
+  h3 { margin: 0 0 6px; font-size: 18px; }
+  .note { color: var(--muted); font-size: 15px; margin-top: 8px; }
+  .phones { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  .phones .col { flex: none; }
+  .phones .t { color: var(--muted); font-size: 15px; margin: 0 0 4px; }
+  .phones img { display: block; border: 1px solid #1b2433; margin-bottom: 8px; }
+</style>
+<body>
+<div id="sheet"></div>
+<script type="module">
+import * as P from './lib/pictures.js';
+import { META, SCENARIO_LABELS } from './lib/meta.js';
+
+const q = new URLSearchParams(location.search), d = q.get('d');
+const M = META[d];
+const el = (tag, attrs = {}, html = '') => { const e = document.createElement(tag); Object.assign(e, attrs); if (html) e.innerHTML = html; return e; };
+const root = document.getElementById('sheet');
+const pic = (src, w) => { const i = new Image(); i.src = src; if (w) i.style.width = w + 'px'; return i; };
+
+// ---------- title ----------
+root.append(el('h1', {}, `${M.name}<span class="en">${M.en}</span>${d === 'D' ? '<span class="star">★ আমার সুপারিশ</span>' : ''}`));
+root.append(el('div', { className: 'tag' }, M.tagline));
+
+// ---------- anatomy: the line big, numbered callouts = the facts ----------
+root.append(el('h2', {}, `কোন তথ্য, কীভাবে <small>মিশ্র মুহূর্ত, M5-এর I ঘর। ছবিটি আসল মাপের প্রায় ১.৯ গুণ বড়</small>`));
+const { canvas, info } = P.bigLine('mixed', d, { width: 1352, height: 150 });
+const anat = el('div', { className: 'anat' });
+anat.append(canvas);
+const all = [...M.callouts, ...(M.extra ?? [])];
+for (const c of all) {
+  const idx = c.itemOverride ?? M.item;
+  const x = info.at[idx] + c.at[0] * info.s, y = info.cy + c.at[1] * info.s;
+  const top = c.where === 'top';
+  const slot = c.n >= 5 ? 0 : 0;
+  const ny = top ? -42 + slot : 150 + 42 - slot;
+  const lead = el('div', { className: 'lead' });
+  lead.style.left = x + 'px'; lead.style.top = (top ? ny : y) + 'px'; lead.style.height = Math.abs(top ? y - ny : ny - y) + 'px';
+  anat.append(lead);
+  const n = el('div', { className: 'num' }, String(c.n)); n.style.left = x + 'px'; n.style.top = ny + 'px';
+  anat.append(n);
+}
+root.append(anat);
+const ol = el('ol', { className: 'facts panel' });
+for (const c of all.sort((a, b) => a.n - b.n)) ol.append(el('li', {}, `<span class="n">${c.n}</span><span>${c.text}</span>`));
+root.append(ol);
+root.append(el('div', { className: 'note' }, 'রং: সবুজ ঊর্ধ্বমুখী, লাল নিম্নমুখী, ধূসর = অন্য/পুরোনো বা জানা নেই। বামের তিনটি কার্ড = I (ছোট সুইং), ডানের তিনটি = E (বড় সুইং), প্রতিটিতে M1 → M5 → M15 (অক্ষর ও টাইমফ্রেম-সংখ্যা ছাড়া)। pill আগের মতোই।'));
+
+// ---------- before / after in the real picture ----------
+root.append(el('h2', {}, 'আগে / পরে <small>আসল ছবির (1280×720) নিচের দুই লাইন, মিশ্র মুহূর্ত, আসল মাপে</small>'));
+const ba = el('div');
+for (const [lab, design] of [['আগে', 'before'], ['পরে', d]]) {
+  const row = el('div', { className: 'pair' }); row.append(el('div', { className: 'lab' }, lab), pic(P.crop('mixed', design, { rows: 2 })));
+  ba.append(row);
+}
+root.append(ba);
+
+// ---------- the states ----------
+root.append(el('h2', {}, 'অবস্থার উদাহরণ <small>প্রতিটি আসল BTC/USDT ক্যান্ডেল থেকে পড়া; ১২৮০ চওড়া ছবির নিচের লাইন, আসল মাপে</small>'));
+for (const id of ['aligned', 'fresh', 'whipsaw', 'nodata']) {
+  const box = el('div', { className: 'case' });
+  box.append(el('div', { className: 'cap' }, SCENARIO_LABELS[id]));
+  for (const [lab, design] of [['আগে', 'before'], ['পরে', d]]) {
+    const row = el('div', { className: 'pair' }); row.append(el('div', { className: 'lab' }, lab), pic(P.crop(id, design, { rows: 1 })));
+    box.append(row);
+  }
+  root.append(box);
+}
+
+// ---------- small phone windows ----------
+root.append(el('h2', {}, 'ছোট ফোন-উইন্ডো <small>যেখানে জায়গা সবচেয়ে কম</small>'));
+const ph = el('div', { className: 'phones' });
+const colA = el('div', { className: 'col' });
+colA.append(el('div', { className: 't' }, 'সরু (9:16) উইন্ডো: ছবি 720 চওড়া, আসল মাপে। ওপরে আগে, নিচে পরে'));
+for (const design of ['before', d]) colA.append(pic(P.crop('mixed', design, { width: 720, height: 1280, rows: 2 })));
+const colC = el('div', { className: 'col' });
+colC.append(el('div', { className: 't' }, 'আরও ছোট (১২৮০ চওড়া ছবির ৩০%), ১.৫ গুণ বড় করে: চরম পরীক্ষা'));
+for (const design of ['before', d]) colC.append(pic(P.crop('mixed', design, { rows: 1, scale: 0.3, zoom: 1.5 })));
+ph.append(colA, colC);
+root.append(ph);
+const ph2 = el('div', { className: 'phones' });
+const colB = el('div', { className: 'col' });
+colB.append(el('div', { className: 't' }, 'ফোনে ছবির আসল আকার: ১২৮০ চওড়া ছবি ৪০%-এ (≈ ফোনের উইন্ডো), এখানে ২ গুণ বড় করে দেখানো (পিক্সেল ভাঙা)'));
+for (const design of ['before', d]) colB.append(pic(P.crop('mixed', design, { rows: 2, scale: 0.4, zoom: 2 })));
+ph2.append(colB);
+root.append(ph2);
+
+// ---------- pros / cons ----------
+if (M.pros.length || M.cons.length) {
+  root.append(el('h2', {}, 'সুবিধা ও অসুবিধা'));
+  const pc = el('div', { className: 'cols' });
+  pc.append(el('div', { className: 'panel pros' }, `<h3>সুবিধা</h3><ul class="pc">${M.pros.map((t) => `<li>${t}</li>`).join('')}</ul>`));
+  pc.append(el('div', { className: 'panel cons' }, `<h3>অসুবিধা</h3><ul class="pc">${M.cons.map((t) => `<li>${t}</li>`).join('')}</ul>`));
+  root.append(pc);
+}
+window.sheetReady = true;
+</script>

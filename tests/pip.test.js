@@ -87,15 +87,17 @@ const candles = (n) => Array.from({ length: n }, (_, i) => {
 });
 const running = { t: T, o: 100_010, h: 100_060, l: 99_990, c: 100_040 };
 // A structure as the engine reports it (src/analyzers/structure.js shownStructure): the latest BOS and
-// CHoCH, +1 up / −1 down / 0 none yet, the times of their candles, and the CHoCHs in a row with no BOS.
-/** CHoCH▲ at 5, then a BOS▲ at 10: the way up is confirmed. */
-const UP = { bos: 1, choch: 1, bosT: 10, chochT: 5, run: 0 };
-/** CHoCH▼ at 5, then a BOS▼ at 10. */
-const DOWN = { bos: -1, choch: -1, bosT: 10, chochT: 5, run: 0 };
-/** BOS▼ at 5, then a CHoCH▲ at 9: it turned up, nothing has confirmed it yet. */
-const TURN_UP = { bos: -1, choch: 1, bosT: 5, chochT: 9, run: 1 };
-/** BOS▲ at 5, a CHoCH▼ at 9, a CHoCH▲ at 12: a turn that failed and came back (a whipsaw). */
-const WHIP_UP = { bos: 1, choch: 1, bosT: 5, chochT: 12, run: 2 };
+// CHoCH, +1 up / −1 down / 0 none yet, the times of their candles, and the CHoCHs in a row with no BOS,
+// then the measured numbers: candles since each break (bosAge, chochAge) and the ATRs from the close to
+// the swing whose break would be the next CHoCH (flip).
+/** CHoCH▲ at 5, then a BOS▲ at 10: the way up is confirmed; the BOS is 3 candles old, 3.2 ATRs from the CHoCH swing. */
+const UP = { bos: 1, choch: 1, bosT: 10, chochT: 5, run: 0, bosAge: 3, chochAge: 8, flip: 3.2 };
+/** CHoCH▼ at 5, then a BOS▼ at 10: 12 candles old, only 0.4 ATR from the next CHoCH swing. */
+const DOWN = { bos: -1, choch: -1, bosT: 10, chochT: 5, run: 0, bosAge: 12, chochAge: 17, flip: 0.4 };
+/** BOS▼ at 5, then a CHoCH▲ at 9: it turned up, nothing has confirmed it yet; the CHoCH is the newest candle itself (0). */
+const TURN_UP = { bos: -1, choch: 1, bosT: 5, chochT: 9, run: 1, bosAge: 7, chochAge: 0, flip: 1.5 };
+/** BOS▲ at 5, a CHoCH▼ at 9, a CHoCH▲ at 12: a turn that failed and came back (a whipsaw); far from the next swing (5 ATRs). */
+const WHIP_UP = { bos: 1, choch: 1, bosT: 5, chochT: 12, run: 2, bosAge: 120, chochAge: 2, flip: 5 };
 /** M1 · M5 · M15: E is up on all three; I is down on M1, turned up on M5, a whipsaw up on M15. */
 const SMC = {
   M1: { external: UP, internal: DOWN },
@@ -193,9 +195,13 @@ test('layout: more lines go above the E / I line, which stays one line at the ve
     const L = pipLayout(width, height, 80, 2);
     const yOf = (str) => { const t = c.texts.find((x) => x.str === str); return (t.y0 + t.y1) / 2; };
     assert.ok(Math.abs(yOf('X') - (L.rows[1].y + L.rows[1].h / 2)) < 1e-6 && Math.abs(yOf('TEST▲') - yOf('X')) < 1e-6, 'the new line');
-    for (const str of ['E', '·', 'I']) assert.ok(Math.abs(yOf(str) - (L.smc.y + L.smc.h / 2)) < 1e-6, `${str}: still at the very bottom`);
-    const { marks } = smcShapes(c, L);
-    assert.equal(marks.length, 6, 'its six marks are in the same line');
+    // the E / I line's own texts (the ages) are inside its box at the very bottom
+    const own = c.texts.filter((t) => /^\d+$/.test(t.str));
+    assert.ok(own.length >= 6);
+    for (const t of own) assert.ok(t.y0 >= L.smc.y - 1e-6 && t.y1 <= L.smc.y + L.smc.h + 1e-6, `${t.str}: still at the very bottom`);
+    const { marks, cards } = smcShapes(c, L);
+    assert.equal(cards.length, 6, 'its six cards');
+    assert.equal(marks.length, 12, 'and their twelve marks are in the same line');
   }
 });
 
@@ -263,17 +269,19 @@ test('drawing: only the M5 chart and the E / I line, clear of the corners, at ev
         // the chart: its label and the time left until the running candle closes; no price is written
         assert.deepEqual(strs.slice(0, 2), ['M5', '3:42']);
         assert.deepEqual(pricesOf(c), [], 'no price any more');
-        // the line: I and its three timeframes (the whipsaw's ~ after its M15), then E and its three
-        assert.deepEqual(strs.slice(2), ['I', '1', '5', '15', '~', '·', 'E', '1', '5', '15']);
+        // the line: no letter and no timeframe number, only the ages over the lit halves (the whipsaw's ~ after its M15's)
+        assert.deepEqual(strs.slice(2), ['12', '0', '2', '~', '3', '3', '3']);
       }
-      if (name === 'no structure') assert.deepEqual(strs.slice(2), ['I', '1', '5', '15', '·', 'E', '1', '5', '15']);
+      if (name === 'no structure') assert.deepEqual(strs.slice(2), [], 'nothing is written when nothing is known');
     }
   }
 });
 
+const CARD_BG = 'rgba(255,255,255,0.055)', TRACK = 'rgba(255,255,255,0.13)', DIVIDER = 'rgba(255,255,255,0.22)';
 /**
  * The E / I line's drawn shapes, inside the line's box: the marks (a triangle; solid = a fill, hollow = a
- * stroke), the level bars (no break / no data) and the pills (a rounded fill), each with its box.
+ * stroke), the grey dashes (no break / no data), the cards' backgrounds, the pills (a rounded fill in a
+ * side's colour at some opacity), the health bars (a track and its fill) and the divider, each with its box.
  */
 function smcShapes(c, L) {
   const inRow = (y) => y >= L.smc.y - 1e-6 && y <= L.smc.y + L.smc.h + 1e-6;
@@ -282,126 +290,231 @@ function smcShapes(c, L) {
     return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
   };
   const own = c.shapes.map((sh, i) => ({ ...sh, i })).filter((sh) => sh.pts.length && sh.pts.every(([, y]) => inRow(y)));
+  const rounded = own.filter((sh) => sh.pts.length > 3 && sh.kind === 'fill').map((sh) => ({ ...box(sh.pts), i: sh.i, color: sh.color }));
   const marks = own.filter((sh) => sh.pts.length === 3).map((sh) => ({ ...box(sh.pts), i: sh.i, up: sh.pts[0][1] < sh.pts[1][1], hollow: sh.kind === 'stroke', color: sh.color, lineWidth: sh.lineWidth }))
     .sort((p, q) => p.x0 - q.x0);
-  const pills = own.filter((sh) => sh.pts.length > 3 && sh.kind === 'fill').map((sh) => ({ ...box(sh.pts), i: sh.i, color: sh.color }))
-    .sort((p, q) => p.x0 - q.x0);
-  const bars = c.bars.filter((b) => inRow(b.y) && inRow(b.y + b.h)).map((b) => ({ x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.h, color: b.color }))
-    .sort((p, q) => p.x0 - q.x0);
-  return { marks, pills, bars };
+  const byX = (a) => a.sort((p, q) => p.x0 - q.x0);
+  const dashes = c.bars.filter((b) => inRow(b.y) && inRow(b.y + b.h) && b.color === COLORS.na).map((b) => ({ x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.h, color: b.color }));
+  const divider = c.bars.filter((b) => inRow(b.y) && inRow(b.y + b.h) && b.color === DIVIDER).map((b) => ({ x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.h }));
+  return {
+    marks, divider, dashes: byX(dashes),
+    cards: byX(rounded.filter((r) => r.color === CARD_BG)),
+    tracks: byX(rounded.filter((r) => r.color === TRACK)),
+    fills: byX(rounded.filter((r) => [COLORS.bull, COLORS.bear, COLORS.poc].includes(r.color))),
+    pills: byX(rounded.filter((r) => ![CARD_BG, TRACK, COLORS.bull, COLORS.bear, COLORS.poc].includes(r.color))),
+  };
 }
-/** The line's six cells left to right as ▲ ▼ (solid: a BOS), △ ▽ (hollow: a CHoCH), – (no break / no data). */
-function glyphs(c, L) {
-  const { marks, bars } = smcShapes(c, L);
-  return [...marks.map((m) => ({ x: m.x0, g: m.up ? (m.hollow ? '△' : '▲') : (m.hollow ? '▽' : '▼') })), ...bars.map((b) => ({ x: b.x0, g: '–' }))]
-    .sort((p, q) => p.x - q.x).map((m) => m.g);
+const GLYPH = (m) => (m.up ? (m.hollow ? '△' : '▲') : (m.hollow ? '▽' : '▼'));
+/**
+ * The line's six cards left to right (I's M1 · M5 · M15, then E's), each { x0, x1, halves: [CHoCH, BOS] } with
+ * a half { g: its mark's glyph or '–' (no break / no data), mark, dash, lit (the big one), age (the number
+ * over it), tilde }, and the card's health bar { track, fill } and its pill, if any.
+ */
+function cardsOf(c, L) {
+  const sh = smcShapes(c, L), row = c.texts.filter((t) => t.y0 >= L.smc.y - 1e-6 && t.y1 <= L.smc.y + L.smc.h + 1e-6);
+  const biggest = Math.max(0, ...sh.marks.map((m) => m.y1 - m.y0));
+  return sh.cards.map((k) => {
+    const inside = (o) => o.x0 >= k.x0 - 1e-6 && o.x1 <= k.x1 + 1e-6;
+    const mid = (k.x0 + k.x1) / 2;
+    const half = (o) => ((o.x0 + o.x1) / 2 < mid ? 0 : 1);
+    const halves = [0, 1].map((h) => {
+      const mark = sh.marks.filter(inside).find((m) => half(m) === h) ?? null, dash = sh.dashes.filter(inside).find((d) => half(d) === h) ?? null;
+      const texts = row.filter((t) => inside(t) && half(t) === h);
+      return { mark, dash, g: mark ? GLYPH(mark) : '–', lit: Boolean(mark) && mark.y1 - mark.y0 > 0.8 * biggest, age: texts.find((t) => /^(\d+|99\+)$/.test(t.str)) ?? null, tilde: texts.find((t) => t.str === '~') ?? null };
+    });
+    return { x0: k.x0, x1: k.x1, halves, track: sh.tracks.find(inside) ?? null, fill: sh.fills.find(inside) ?? null, pill: sh.pills.find((p) => p.x0 < k.x1 && p.x1 > k.x0) ?? null };
+  });
 }
 /** The row of E or I in smcOf's rows (they come in the order the line shows them: I, then E). */
 const rowOf = (rows, key) => rows.find((r) => r.key === key);
 /** "#rrggbb" at opacity a, the way the pills are painted. */
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+const draw1280 = (smc) => { const c = recorder(), L = drawPip(c, model({ smc }), { width: 1280, height: 720 }); return { c, L, s: 0.72 * L.smc.h }; };
+/** The cards of smc drawn at 1280 × 720. */
+const cardsFor = (smc) => { const { c, L } = draw1280(smc); return cardsOf(c, L); };
 
-test('E / I line: per timeframe a solid mark for a BOS, a hollow one for a CHoCH, a level bar for none; a ~ for a whipsaw', () => {
-  const c = recorder();
-  const L = drawPip(c, model(), { width: 1280, height: 720 });
-  const { marks, bars } = smcShapes(c, L);
-  // I on the left (M1 down, M5 and M15 turned up), E on the right (all up)
-  assert.deepEqual(glyphs(c, L), ['▼', '△', '△', '▲', '▲', '▲']);
-  assert.equal(bars.length, 0);
-  // the colours: green up, red down, at every mark
-  assert.deepEqual(marks.map((m) => m.color), [COLORS.bear, COLORS.bull, COLORS.bull, COLORS.bull, COLORS.bull, COLORS.bull]);
-  // a hollow mark is an outline of the same size inside the solid one's box, drawn with round joins
-  const solid = marks[3], hollow = marks[1];
-  assert.equal(solid.lineWidth, undefined);
-  assert.ok(hollow.lineWidth >= 1.5);
-  const hw = (m) => m.x1 - m.x0, hh = (m) => m.y1 - m.y0;
-  assert.ok(hw(hollow) <= hw(solid) + 1e-9 && hh(hollow) <= hh(solid) + 1e-9 && hw(hollow) > 0.8 * hw(solid), 'the same size, its outline kept inside');
-  assert.ok(marks.every((m) => Math.abs(hh(m) - hh(solid)) <= 0.5 * hh(solid)), 'one size across the line');
-  assert.equal(c.lineJoin, 'round');
-  // a triangle: up has its tip on top, down at the bottom
-  assert.ok(!marks[0].up && marks[3].up);
-  // the whipsaw: an amber ~ right after the cell it belongs to (I's M15), nothing for the others
-  const tilde = c.texts.filter((t) => t.str === '~');
-  assert.equal(tilde.length, 1);
-  assert.equal(tilde[0].color, COLORS.poc);
-  assert.ok(Math.abs(tilde[0].x0 - marks[2].x1) < 0.4 * hw(marks[2]) + 1, 'next to the M15 mark of I');
-  // the tags 1 / 5 / 15, small and muted, before each mark; E and I muted too
-  for (const t of c.texts.filter((x) => ['1', '5', '15', 'E', 'I', '·'].includes(x.str))) assert.equal(t.color, COLORS.muted, t.str);
-  const tags = c.texts.filter((t) => ['1', '5', '15'].includes(t.str));
-  assert.equal(tags.length, 6);
-  const big = c.texts.find((t) => t.str === 'E');
-  assert.ok(tags.every((t) => t.size < big.size), 'the tags are smaller than E / I');
-  tags.forEach((t, k) => assert.ok(t.x1 <= marks[k].x0 + 0.5, `tag ${t.str} comes before its mark`));
-  // I (internal) is on the left, E (external) on the right: all of I's texts and marks before E's
-  const iTag = c.texts.find((t) => t.str === 'I'), eTag = c.texts.find((t) => t.str === 'E');
-  assert.ok(iTag.x1 < marks[0].x0 && marks[2].x1 < eTag.x0 && eTag.x1 < marks[3].x0, 'I, its three marks, then E and its three');
-  // no font glyph is used for a mark: a phone without them would draw boxes
+test('E / I line: six state cards, I on the left and E on the right, M1 · M5 · M15 in each; no letters, no numbers of timeframes', () => {
+  const { c, L, s } = draw1280(smcOf(SMC));
+  const cards = cardsOf(c, L);
+  assert.equal(cards.length, 6);
+  // the order alone says which is which: I's three, a wider gap with a divider in it, E's three
+  const gaps = cards.slice(1).map((k, i) => k.x0 - cards[i].x1);
+  assert.ok(gaps.every((g, i) => (i === 2 ? g > 0.45 * s : g > 0 && g < 0.3 * s)), `the gap between I and E is the wide one: ${gaps.map((g) => (g / s).toFixed(2))}`);
+  const { divider } = smcShapes(c, L);
+  assert.equal(divider.length, 1);
+  assert.ok(divider[0].x0 > cards[2].x1 && divider[0].x1 < cards[3].x0, 'the divider between I and E');
+  // no I, E, 1, 5, 15, no dot between, and no font glyph for a mark (a phone without them would draw boxes)
+  assert.ok(!c.texts.some((t) => ['I', 'E', '1', '5', '15', '·'].includes(t.str)));
   assert.ok(!c.texts.some((t) => /[▲▼△▽–−-]/.test(t.str)));
+  // each card: CHoCH on the left (hollow), BOS on the right (solid): I's M1 is confirmed down (its CHoCH▽ older), M5 turned up
+  // (the BOS▼ before it is older), M15 turned up again after a failed turn; E is confirmed up on all three (its CHoCH▲ older)
+  assert.deepEqual(cards.map((k) => k.halves.map((h) => h.g)), [['▽', '▼'], ['△', '▼'], ['△', '▲'], ['△', '▲'], ['△', '▲'], ['△', '▲']]);
+  // the half that is the current state is the big one: the BOS when it confirms, the CHoCH while it waits
+  assert.deepEqual(cards.map((k) => k.halves.map((h) => h.lit)), [[false, true], [true, false], [true, false], [false, true], [false, true], [false, true]]);
+  const marks = cards.flatMap((k) => k.halves.map((h) => h.mark));
+  // colours: the big one green up / red down, the small reminder grey; solid is a fill, hollow a stroke with round joins
+  assert.deepEqual(cards.flatMap((k) => k.halves.map((h) => h.mark.color)), [
+    COLORS.na, COLORS.bear, COLORS.bull, COLORS.na, COLORS.bull, COLORS.na, COLORS.na, COLORS.bull, COLORS.na, COLORS.bull, COLORS.na, COLORS.bull]);
+  assert.equal(c.lineJoin, 'round');
+  const big = marks[1], small = marks[0];
+  assert.equal(big.lineWidth, undefined);
+  assert.ok(small.lineWidth >= 1.5);
+  const hh = (m) => m.y1 - m.y0;
+  assert.ok(Math.abs(hh(big) / hh(marks[2]) - 0.9 / 0.62) < 0.1 || hh(big) > 1.2 * hh(marks[0]), 'the lit mark is bigger than the grey one: size says it, not only colour');
+  // a triangle: up has its tip on top, down at the bottom
+  assert.ok(!marks[1].up && marks[2].up);
+  // the CHoCH half is always to the left of its BOS half, in every card
+  for (const k of cards) assert.ok(k.halves[0].mark.x1 <= k.halves[1].mark.x0 + 1e-6);
+  // the same size across the line: all the big ones alike, all the small ones alike
+  const bigs = marks.filter((_, i) => cards[i >> 1].halves[i & 1].lit), smalls = marks.filter((_, i) => !cards[i >> 1].halves[i & 1].lit);
+  for (const g of [bigs, smalls]) assert.ok(g.every((m) => Math.abs(hh(m) - hh(g[0])) < 0.2 * hh(g[0])), 'one size for all the big ones, one for all the small ones (a hollow outline is kept inside the solid one\'s size)');
 });
 
-test('E / I line: no break yet or no data is a level grey bar, never a font\'s dash', () => {
-  const none = { bos: 0, choch: 0, bosT: null, chochT: null, run: 0 };
-  for (const [name, smc] of [['no structure', smcOf(null)], ['no break yet', smcOf({ M1: { external: none, internal: none }, M5: { external: none, internal: none }, M15: { external: none, internal: none } })]]) {
-    const c = recorder();
-    const L = drawPip(c, model({ smc }), { width: 1280, height: 720 });
-    const { marks, bars, pills } = smcShapes(c, L);
-    assert.equal(marks.length, 0, name);
-    assert.equal(pills.length, 0, name);
-    assert.deepEqual(glyphs(c, L), ['–', '–', '–', '–', '–', '–'], name);
-    assert.ok(bars.every((b) => b.color === COLORS.na), name);
-    // level with the middle of a triangle's height, so the line reads as one
-    for (const b of bars) assert.ok(Math.abs((b.y0 + b.y1) / 2 - (L.smc.y + L.smc.h / 2)) < 1e-6, `${name}: centred`);
-    assert.ok(!c.texts.some((t) => /[–−-]/.test(t.str)));
+test('E / I line: over the big half how many candles ago that break was (0 = the newest candle, "99+" beyond), over no other half', () => {
+  const { c, L, s } = draw1280(smcOf(SMC));
+  const cards = cardsOf(c, L);
+  // I: M1 BOS 12, M5 CHoCH 0, M15 CHoCH 2; E: BOS 3 three times
+  assert.deepEqual(cards.map((k) => k.halves.map((h) => h.age?.str ?? null)), [[null, '12'], ['0', null], ['2', null], [null, '3'], [null, '3'], [null, '3']]);
+  for (const k of cards) for (const h of k.halves) if (h.age) {
+    assert.equal(h.age.color, COLORS.text);
+    assert.ok(Math.abs((h.age.x0 + h.age.x1) / 2 - (h.mark.x0 + h.mark.x1) / 2) < 0.5, 'centred over its mark');
+    assert.ok(h.age.y1 <= h.mark.y0 + 0.15 * s, 'over it');
+    assert.ok(Math.abs(h.age.size - 0.46 * s) < 0.2, `the number's size ${h.age.size}`);
   }
-  // a mix: M1 of E has no data, M15 of I has no break yet
-  const c = recorder();
-  const L = drawPip(c, model({ smc: smcOf({ M1: null, M5: SMC.M5, M15: { external: UP, internal: none } }) }), { width: 1280, height: 720 });
-  assert.deepEqual(glyphs(c, L), ['–', '△', '–', '–', '▲', '▲']);
+  // 99 is written, 100 and more are "99+" (a little smaller, so it keeps its room); no age known: no number
+  const ages = (bosAge) => cardsFor(smcOf({ M1: { external: { ...UP, bosAge }, internal: UP } }))[3].halves[1].age;
+  assert.equal(ages(99).str, '99');
+  const long = ages(100);
+  assert.equal(long.str, '99+');
+  assert.ok(Math.abs(long.size - 0.42 * s) < 0.2 && long.x1 - long.x0 <= 1.68 * s / 2, 'it fits over its half');
+  assert.equal(ages(1e9).str, '99+');
+  assert.equal(ages(null), null);
+  assert.equal(ages(undefined), null);
+  assert.equal(ages(NaN), null);
+  assert.equal(ages(-3), null);
+  assert.equal(ages(2.6).str, '3', 'whole candles');
+  // a CHoCH waiting for its BOS shows the CHoCH's age, not the older BOS's
+  const turn = cardsFor(smcOf({ M1: { external: { ...TURN_UP, chochAge: 5, bosAge: 30 }, internal: UP } }))[3];
+  assert.deepEqual(turn.halves.map((h) => h.age?.str ?? null), ['5', null]);
 });
 
-test('E / I line: a pill behind the marks that lean one way: over all three, or over M5 and M15 only', () => {
-  const c = recorder();
-  const L = drawPip(c, model(), { width: 1280, height: 720 });
-  const { marks, pills } = smcShapes(c, L);
+test('E / I line: under each card one bar, how far the close is from the swing whose break would be the next CHoCH: longer = farther, amber when near; E\'s is twice as long a scale as I\'s', () => {
+  const { c, L, s } = draw1280(smcOf(SMC));
+  const cards = cardsOf(c, L);
+  const W = 1.5 * s;
+  for (const k of cards) {
+    assert.ok(k.track && k.fill, 'a track and a fill');
+    assert.ok(Math.abs(k.track.x1 - k.track.x0 - W) < 1e-6, 'a full bar is 1.5 s long');
+    assert.ok(Math.abs((k.track.x0 + k.track.x1) / 2 - (k.x0 + k.x1) / 2) < 0.5, 'centred under its card');
+    assert.ok(k.fill.x0 >= k.track.x0 - 1e-6 && k.fill.x1 <= k.track.x1 + 1e-6, 'the fill in its track');
+    assert.ok(k.track.y0 > Math.max(...k.halves.map((h) => h.mark.y1)) - 0.1 * s, 'under the marks');
+    assert.ok(k.track.y1 <= L.smc.y + L.smc.h && k.track.y0 >= L.smc.y, 'inside the line');
+  }
+  // the share: flip / (4 ATRs for I, 8 for E), at least a tenth; the colour of the card's side, amber within a eighth of the full bar
+  const share = (k) => (k.fill.x1 - k.fill.x0) / W;
+  assert.deepEqual(cards.map((k) => k.fill.color), [COLORS.poc, COLORS.bull, COLORS.bull, COLORS.bull, COLORS.bull, COLORS.bull], 'I M1 is 0.4 ATR from the swing: amber');
+  assert.deepEqual(cards.map((k) => Math.round(share(k) * 1000) / 1000), [0.1, 0.375, 1, 0.4, 0.4, 0.4]);
+  // the same distance is half as long on E's scale
+  const same = cardsFor(smcOf({ M1: { external: UP, internal: UP } }));
+  assert.ok(Math.abs(share(same[0]) - 3.2 / 4) < 1e-9 && Math.abs(share(same[3]) - 3.2 / 8) < 1e-9);
+  // amber from 0.5 ATR on I's scale, 1 ATR on E's; a bear's bar is red
+  const flips = (i, e) => cardsFor(smcOf({ M1: { internal: { ...UP, flip: i }, external: { ...DOWN, flip: e } } }));
+  assert.deepEqual([flips(0.5, 1)[0].fill.color, flips(0.51, 1.01)[0].fill.color, flips(0.5, 1)[3].fill.color, flips(0.5, 1.01)[3].fill.color], [COLORS.poc, COLORS.bull, COLORS.poc, COLORS.bear]);
+  // none when it is not known (no ATR, no swing yet, no break), and no bar for an unknown timeframe
+  for (const f of [null, undefined, NaN, -1, 'x']) assert.equal(flips(f, f)[0].fill, null, String(f));
+  assert.equal(flips(null, null)[0].track, null, 'no track either');
+  // a far-off swing is a full bar, no more
+  assert.ok(Math.abs(share(flips(40, 99)[0]) - 1) < 1e-9 && Math.abs(share(flips(40, 99)[3]) - 1) < 1e-9, 'beyond the scale: a full bar');
+});
+
+test('E / I line: no break yet or no data is a grey dash in each half, nothing else: no number, no bar, no pill', () => {
+  const none = { bos: 0, choch: 0, bosT: null, chochT: null, run: 0, bosAge: null, chochAge: null, flip: null };
+  for (const [name, smc] of [['no structure', smcOf(null)], ['no break yet', smcOf({ M1: { external: none, internal: none }, M5: { external: none, internal: none }, M15: { external: none, internal: none } })]]) {
+    const { c, L, s } = draw1280(smc);
+    const sh = smcShapes(c, L), cards = cardsOf(c, L);
+    assert.equal(sh.marks.length, 0, name);
+    assert.equal(sh.pills.length, 0, name);
+    assert.equal(sh.fills.length + sh.tracks.length, 0, `${name}: no bar`);
+    assert.equal(cards.length, 6, `${name}: the cards are there`);
+    assert.deepEqual(cards.map((k) => k.halves.map((h) => h.g)), Array(6).fill(['–', '–']), name);
+    assert.ok(sh.dashes.every((b) => b.color === COLORS.na), name);
+    assert.equal(sh.dashes.length, 12);
+    // level with the middle of a triangle's height, so the line reads as one
+    for (const b of sh.dashes) assert.ok(Math.abs((b.y0 + b.y1) / 2 - (L.smc.y + L.smc.h / 2 + 0.04 * s)) < 1e-6, `${name}: centred`);
+    assert.deepEqual(c.texts.filter((t) => t.y0 >= L.smc.y - 1e-6), [], `${name}: no text, a font's dash least of all`);
+  }
+  // a mix: M1 of E has no data, M15 of I has no break yet; the cards of the others are whole
+  const { c, L } = draw1280(smcOf({ M1: null, M5: SMC.M5, M15: { external: UP, internal: none } }));
+  const cards = cardsOf(c, L);
+  assert.deepEqual(cards.map((k) => k.halves.map((h) => h.g)), [['–', '–'], ['△', '▼'], ['–', '–'], ['–', '–'], ['△', '▲'], ['△', '▲']]);
+  assert.deepEqual(cards.map((k) => [Boolean(k.fill), Boolean(k.track)]), [[false, false], [true, true], [false, false], [false, false], [true, true], [true, true]]);
+});
+
+test('E / I line: a small amber ~ inside the big hollow mark of a whipsaw, nowhere else', () => {
+  const { c, L, s } = draw1280(smcOf(SMC));
+  const cards = cardsOf(c, L);
+  const tildes = c.texts.filter((t) => t.str === '~');
+  assert.equal(tildes.length, 1);
+  assert.equal(tildes[0].color, COLORS.poc);
+  const k = cards[2], m = k.halves[0].mark; // I's M15: a CHoCH after a CHoCH
+  assert.equal(k.halves[0].tilde, tildes[0]);
+  assert.equal(k.halves[0].lit && m.hollow, true);
+  const cx = (tildes[0].x0 + tildes[0].x1) / 2, cy = (tildes[0].y0 + tildes[0].y1) / 2;
+  assert.ok(cx > m.x0 && cx < m.x1 && cy > m.y0 - 0.1 * s && cy < m.y1 + 0.1 * s, 'inside its mark: it takes no room of its own');
+  assert.ok(tildes[0].size < 0.6 * s);
+  // the line is as wide with it as without it
+  const plain = draw1280(smcOf({ ...SMC, M15: { ...SMC.M15, internal: { ...TURN_UP, flip: 5 } } }));
+  assert.deepEqual(smcShapes(plain.c, plain.L).cards.map((x) => [x.x0, x.x1]), cards.map((x) => [x.x0, x.x1]));
+  // a CHoCH that is not a whipsaw, a confirmed BOS and a small grey half carry none
+  assert.equal(c.texts.filter((t) => t.str === '~').length, 1);
+});
+
+test('E / I line: a pill behind the cards that lean one way: over all three, or over M5 and M15 only', () => {
+  const { c, L } = draw1280(smcOf(SMC));
+  const sh = smcShapes(c, L), cards = cardsOf(c, L);
+  const { marks, pills } = sh;
   assert.equal(pills.length, 2);
   const [i, e] = pills; // I is on the left, E on the right
   // I: M1 is down (a pullback against M5 and M15, which are up and wait for a BOS): a lighter pill over M5 and M15
   assert.equal(i.color, rgba(COLORS.bull, 0.09));
-  assert.ok(i.x0 > marks[0].x1, 'I: M1 is left out');
-  assert.ok(i.x0 < marks[1].x0 && i.x1 > marks[2].x1, 'I: over M5 and M15');
-  const tilde = c.texts.find((t) => t.str === '~');
-  assert.ok(i.x1 >= tilde.x1 - 0.5, 'I: the ~ is inside it');
-  assert.ok(i.x1 < marks[3].x0, 'I: not over E');
+  assert.ok(i.x0 > cards[0].x1, 'I: M1 is left out');
+  assert.ok(i.x0 < cards[1].x0 && i.x1 > cards[2].x1, 'I: over M5 and M15');
+  assert.ok(i.x1 < cards[3].x0, 'I: not over E');
   // E: M1 · M5 · M15 all up and all confirmed: one pill over the three, the strong one
   assert.equal(e.color, rgba(COLORS.bull, 0.32));
-  assert.ok(e.x0 < marks[3].x0 && e.x1 > marks[5].x1, 'E: over the three marks');
-  assert.ok(e.x0 > marks[2].x1, 'E: not over I');
-  // a pill is drawn first, so the marks stay on top
-  assert.ok(i.i < marks[1].i && e.i < marks[3].i);
+  assert.ok(e.x0 < cards[3].x0 && e.x1 > cards[5].x1, 'E: over the three cards');
+  assert.ok(e.x0 > cards[2].x1, 'E: not over I');
+  // the card backgrounds, then the pills, then the marks: a pill never covers a mark
+  const bgLast = Math.max(...sh.cards.map((k) => k.i));
+  assert.ok(pills.every((p) => p.i > bgLast) && marks.every((m) => m.i > Math.max(...pills.map((p) => p.i))), 'the pills lie under the marks');
   // inside the line, rounded
   for (const p of pills) assert.ok(p.y0 >= L.smc.y - 1e-6 && p.y1 <= L.smc.y + L.smc.h + 1e-6 && p.y1 - p.y0 > 0.7 * L.smc.h, 'inside the line, nearly its height');
   // the colour follows the side: all down is red
   const down = smcOf({ M1: { external: DOWN, internal: DOWN }, M5: { external: DOWN, internal: DOWN }, M15: { external: DOWN, internal: DOWN } });
-  const d = recorder();
-  drawPip(d, model({ smc: down }), { width: 1280, height: 720 });
-  assert.deepEqual(smcShapes(d, L).pills.map((p) => p.color), [rgba(COLORS.bear, 0.32), rgba(COLORS.bear, 0.32)]);
+  const d = draw1280(down);
+  assert.deepEqual(smcShapes(d.c, d.L).pills.map((p) => p.color), [rgba(COLORS.bear, 0.32), rgba(COLORS.bear, 0.32)]);
   // not all the cells confirmed (a CHoCH under it): the pill is lighter
   const wait = smcOf({ M1: { external: UP, internal: UP }, M5: { external: UP, internal: UP }, M15: { external: TURN_UP, internal: UP } });
-  const w = recorder();
-  drawPip(w, model({ smc: wait }), { width: 1280, height: 720 });
-  assert.deepEqual(smcShapes(w, L).pills.map((p) => p.color), [rgba(COLORS.bull, 0.32), rgba(COLORS.bull, 0.15)], 'I confirmed on the left, E waiting on the right');
+  const w = draw1280(wait);
+  assert.deepEqual(smcShapes(w.c, w.L).pills.map((p) => p.color), [rgba(COLORS.bull, 0.32), rgba(COLORS.bull, 0.15)], 'I confirmed on the left, E waiting on the right');
   // none when the timeframes do not lean one way
-  const split = smcOf({ M1: { external: UP, internal: UP }, M5: { external: DOWN, internal: UP }, M15: { external: UP, internal: DOWN } });
-  const sp = recorder();
-  drawPip(sp, model({ smc: split }), { width: 1280, height: 720 });
-  assert.equal(smcShapes(sp, L).pills.length, 0);
+  const split = draw1280(smcOf({ M1: { external: UP, internal: UP }, M5: { external: DOWN, internal: UP }, M15: { external: UP, internal: DOWN } }));
+  assert.equal(smcShapes(split.c, split.L).pills.length, 0);
 });
 
-test('E / I line: the widest line (six hollow marks, six ~, two pills) is still one line inside its box, at every shape', () => {
-  const W = { bos: 1, choch: 1, bosT: 5, chochT: 12, run: 2 };
+test('E / I line: the same width in every state, never wider than the old line (11.85 text sizes at least), one line inside its box at every shape', () => {
+  const W = { bos: 1, choch: 1, bosT: 5, chochT: 12, run: 2, bosAge: 120, chochAge: 99, flip: 0 };
   const widest = smcOf({ M1: { external: W, internal: W }, M5: { external: W, internal: W }, M15: { external: W, internal: W } });
   assert.deepEqual(widest.map((r) => r.cells.map((x) => x.whipsaw)), [[true, true, true], [true, true, true]]);
-  const states = [['widest', widest], ['data', smcOf(SMC)], ['unknown', smcOf(null)]];
+  const states = [['widest', widest], ['data', smcOf(SMC)], ['unknown', smcOf(null)], ['no break', smcOf({ M1: { external: { bos: 0, choch: 0 }, internal: { bos: 0, choch: 0 } } })]];
+  const extentOf = (c, L) => { const k = smcShapes(c, L).cards; return [k[0].x0, k.at(-1).x1]; };
+  // the old line was 11.85 sizes wide with no whipsaw and up to 14.8 with five; the new one is the same in every state
+  const base = draw1280(widest), [bx0, bx1] = extentOf(base.c, base.L);
+  assert.ok((bx1 - bx0) / base.s < 11.85, `${((bx1 - bx0) / base.s).toFixed(2)} sizes wide`);
+  for (const [name, smc] of states) {
+    const one = draw1280(smc), [x0, x1] = extentOf(one.c, one.L);
+    assert.ok(Math.abs(x0 - bx0) < 1e-6 && Math.abs(x1 - bx1) < 1e-6, `${name}: the same width`);
+  }
   for (const aspect of SHAPES) {
     const { width, height } = pictureSize(aspect);
     for (const [name, smc] of states) {
@@ -410,23 +523,26 @@ test('E / I line: the widest line (six hollow marks, six ~, two pills) is still 
       const S = pipLayout(width, height, 80).smc;
       const mid = S.y + S.h / 2;
       const row = c.texts.slice(2);
-      assert.ok(row.length >= 9, label);
-      // every text of the line is on the line's level: the tags a little above it, the rest on it
+      // every text of the line is inside its box, on the line's level or above it (the numbers), never below
       for (const t of row) {
-        assert.ok((t.y0 + t.y1) / 2 <= mid + 1e-6 && (t.y0 + t.y1) / 2 >= mid - 0.2 * S.h, `${label}: "${t.str}" on the line`);
+        assert.ok(t.y1 <= S.y + S.h + 1e-6 && t.y0 >= S.y - 1e-6, `${label}: "${t.str}" in the line's height`);
         assert.ok(t.x0 >= S.x - 0.5 && t.x1 <= S.x + S.w + 0.5, `${label}: "${t.str}" fits the width`);
       }
-      const { marks, bars, pills } = smcShapes(c, { smc: S });
-      assert.equal(marks.length + bars.length, 6, label);
-      for (const sh of [...marks, ...bars, ...pills]) {
-        assert.ok(sh.x0 >= S.x - 0.5 && sh.x1 <= S.x + S.w + 0.5, `${label}: a shape off the line's width`);
-        assert.ok(sh.y0 >= S.y - 1e-6 && sh.y1 <= S.y + S.h + 1e-6, `${label}: a shape off the line's height`);
+      const sh = smcShapes(c, { smc: S });
+      assert.equal(sh.cards.length, 6, label);
+      assert.equal(sh.marks.length + sh.dashes.length, 12, label);
+      for (const shape of [...sh.marks, ...sh.dashes, ...sh.pills, ...sh.cards, ...sh.tracks, ...sh.fills]) {
+        assert.ok(shape.x0 >= S.x - 0.5 && shape.x1 <= S.x + S.w + 0.5, `${label}: a shape off the line's width`);
+        assert.ok(shape.y0 >= S.y - 1e-6 && shape.y1 <= S.y + S.h + 1e-6, `${label}: a shape off the line's height`);
       }
-      // the marks do not run into each other, nor into a text, and keep to their order
-      const all = [...marks, ...bars].sort((p, q) => p.x0 - q.x0);
-      for (let k = 1; k < all.length; k++) assert.ok(all[k].x0 >= all[k - 1].x1 - 1e-6, `${label}: marks overlap`);
-      for (const t of row.filter((x) => x.str !== '~')) for (const m of all) {
-        assert.ok(t.x1 <= m.x0 + 0.5 || t.x0 >= m.x1 - 0.5, `${label}: "${t.str}" runs into a mark`);
+      assert.ok(Math.abs(mid - (S.y + S.h / 2)) < 1e-9);
+      // the cards keep their order and do not run into each other
+      for (let k = 1; k < sh.cards.length; k++) assert.ok(sh.cards[k].x0 >= sh.cards[k - 1].x1 - 1e-6, `${label}: cards overlap`);
+      // a card's marks stay in their half and do not touch each other or a number of another half
+      const cards = cardsOf(c, { smc: S });
+      for (const k of cards) {
+        assert.ok(k.halves[0].mark ? k.halves[0].mark.x1 <= k.halves[1].mark?.x0 + 1e-6 || !k.halves[1].mark : true, `${label}: marks overlap`);
+        for (const h of k.halves) if (h.mark) assert.ok(h.mark.x0 >= k.x0 && h.mark.x1 <= k.x1, `${label}: a mark leaves its card`);
       }
     }
   }
@@ -468,6 +584,36 @@ test('E / I cells: BOS when the latest break confirms its way, CHoCH while it do
   is({ bos: NaN, choch: '1' }, 0, 'none');
   is(null, 0, 'na');
   is(undefined, 0, 'na');
+});
+
+test('E / I cells: both halves\' ways, the age of the state\'s break and the distance to the next CHoCH swing; unknown is null', () => {
+  const none = { bos: 0, choch: 0, bosT: null, chochT: null, run: 0 };
+  const cell = (x) => rowOf(smcOf({ M1: { external: x }, M5: null, M15: null }), 'E').cells[0];
+  const fields = (x) => { const k = cell(x); return [k.choch, k.bos, k.age, k.flip]; };
+  // confirmed (BOS): the BOS's age; the CHoCH half keeps its way
+  assert.deepEqual(fields(UP), [1, 1, 3, 3.2]);
+  assert.deepEqual(fields(DOWN), [-1, -1, 12, 0.4]);
+  // waiting (CHoCH): the CHoCH's age (0 = the newest candle); the BOS half keeps the older BOS's way, which is against it
+  assert.deepEqual(fields(TURN_UP), [1, -1, 0, 1.5]);
+  assert.deepEqual(fields(WHIP_UP), [1, 1, 2, 5]);
+  // a trend whose first break was a BOS: no CHoCH half
+  assert.deepEqual(fields({ bos: 1, choch: 0, bosT: 5, chochT: null, run: 0, bosAge: 7, chochAge: null, flip: 1 }), [0, 1, 7, 1]);
+  // no break yet, no data: nothing to measure
+  assert.deepEqual(fields(none), [0, 0, null, null]);
+  assert.deepEqual(fields(null), [0, 0, null, null]);
+  assert.deepEqual(fields({ ...none, flip: 2, bosAge: 3 }), [0, 0, null, null], 'a number without a break is not shown');
+  // numbers that are not known stay null: never zero, never a guess
+  for (const bad of [null, undefined, NaN, -1, '3', Infinity]) {
+    assert.equal(cell({ ...UP, bosAge: bad }).age, null, `age ${String(bad)}`);
+    assert.equal(cell({ ...UP, flip: bad }).flip, null, `flip ${String(bad)}`);
+  }
+  assert.equal(cell({ ...UP, bosAge: 2.6 }).age, 3, 'whole candles');
+  assert.equal(cell({ ...UP, flip: 0 }).flip, 0, 'right at the swing is a distance of 0, not unknown');
+  // the cell says the same as before about its state
+  for (const x of [UP, DOWN, TURN_UP, WHIP_UP]) {
+    const bare = cell({ ...x, bosAge: null, chochAge: null, flip: null });
+    assert.deepEqual([cell(x).dir, cell(x).state, cell(x).whipsaw], [bare.dir, bare.state, bare.whipsaw]);
+  }
 });
 
 test('E / I rows: I (internal) on the left, E (external) on the right; M1, M5, M15 left to right; an unknown timeframe is "na"', () => {
@@ -665,7 +811,7 @@ test('OPPO A6 (ColorOS): square window, 44 px corners at 2×: nothing is cut', a
     assert.ok(L.pad >= cornerPad(R), `pad ${L.pad} < ${cornerPad(R)}`);
     ctx.texts.length = 0; // only the last picture
     pip.refresh(true);
-    assert.ok(ctx.texts.length >= 10);
+    assert.ok(ctx.texts.length >= 9, 'the label, the time and the E / I line\'s seven numbers');
     for (const t of ctx.texts) {
       for (const [px, py] of [[t.x0, t.y0], [t.x1, t.y0], [t.x0, t.y1], [t.x1, t.y1]]) {
         assert.ok(insideRounded(px, py, width, height, R), `"${t.str}" is cut by the rounded corner`);
@@ -699,8 +845,8 @@ function rangeOf(i0 = 48, n = 6, extra = {}) {
   return { start: own[0].t, end: own.at(-1).t, n, hi, lo, poc: lo + (8.5 / 24) * (hi - lo), pocBin: 8, profile, out: null, ...extra };
 }
 const outAt = (i, dir) => ({ out: { t: CHART[i].t, dir } });
-// the E / I line is left unknown here (six level bars, no path): these tests count the chart's own paths
-const withRanges = (ranges, extra = {}) => model({ chart: chartOf(CHART, running, 'M5', ranges, LEFT), smc: smcOf(null), ...extra });
+// the E / I line is left out here (no rows, nothing drawn): these tests count the chart's own paths and fills
+const withRanges = (ranges, extra = {}) => model({ chart: chartOf(CHART, running, 'M5', ranges, LEFT), smc: [], ...extra });
 /** The chart's candle area, as candleChart lays it out. */
 const areaOf = (L) => { const ps = 0.6 * L.line; return { x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h - ps * 1.2 }; };
 /** Left and right edge of CHART candle j's slot (60 finished + the running one at the right edge). */
@@ -1607,8 +1753,8 @@ test('RSI lines: every state, unknown and broken values, at every shape: inside 
 test('RSI line: the M5 reading\'s words and its stage, nothing more; unknown: "RSI UNKNOWN", "NO DATA", "––"', () => {
   const words = (rsi, width = 1280) => {
     const frame = pictureFrame(width / 720, true), c = recorder();
-    drawPip(c, withRsi(rsi), { ...frame, radius: 0 });
-    return c.texts.map((t) => t.str);
+    const L = drawPip(c, withRsi(rsi), { ...frame, radius: 0 });
+    return c.texts.filter((t) => t.y0 < L.smc.y - 1e-6).map((t) => t.str); // not the E / I line's own numbers
   };
   assert.ok(words(RSI_CASES.exhausted).includes('SELLERS EXHAUSTED'));
   assert.ok(words(RSI_CASES.exhausted).includes('CONFIRMED'));

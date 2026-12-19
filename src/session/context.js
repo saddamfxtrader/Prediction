@@ -1,4 +1,4 @@
-import { fractalStructure, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../analyzers/structure.js';
+import { fractalStructure, lastRead, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../analyzers/structure.js';
 import { rangeStructure } from '../analyzers/range.js';
 
 /**
@@ -11,16 +11,20 @@ import { rangeStructure } from '../analyzers/range.js';
  *              latest external CHoCH), their breakouts since the latest external and internal
  *              CHoCH and the latest breakout
  *              ({ ranges, count: { external, internal }, breakout }, src/analyzers/range.js)
+ *   last       the newest finished candle as the numbers beside the structures are read from it
+ *              ({ t, c, atr }, src/analyzers/structure.js lastRead: the ages and the distance to the
+ *              next CHoCH swing the floating window shows)
  * All null without finished candles.
  */
 export function buildContext({ openTime, candles = [] }) {
   const done = candles.filter((b) => b.t < openTime);
-  if (!done.length) return { internal: null, external: null, range: null };
+  if (!done.length) return { internal: null, external: null, range: null, last: null };
   const external = fractalStructure(done, { strength: EXTERNAL_PIVOT });
   const internal = fractalStructure(done, { strength: INTERNAL_PIVOT });
   return {
     internal,
     external,
     range: rangeStructure(done, { external: external.chochs, internal: internal.chochs }),
+    last: lastRead(done),
   };
 }
