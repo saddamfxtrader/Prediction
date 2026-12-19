@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>Micro-Trendline · মকআপ শিট</title>
+<style>
+  :root { --bg:#07090d; --panel:#0e131b; --line:#1d2633; --text:#e9eef6; --muted:#98a3b6; --aqua:#3ee0cf; --bull:#22c58b; --bear:#ff5367; --amber:#f5b83d; --violet:#b48cff; --blue:#5b9dff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#000; color:var(--text); font:15px/1.55 "Noto Sans Bengali", system-ui, sans-serif; }
+  #sheet { width:1600px; background:var(--bg); padding:28px 30px 34px; }
+  h1 { margin:0 0 4px; font-size:26px; } h1 b { color:var(--aqua); }
+  h2 { margin:22px 0 10px; font-size:18px; color:var(--text); }
+  .sub { color:var(--muted); font-size:14px; }
+  .tag { display:inline-block; padding:1px 9px; border:1px solid #2c3a4d; border-radius:99px; font-size:12.5px; color:var(--muted); margin-left:8px; vertical-align:middle; }
+  .grid { display:grid; gap:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px; }
+  .cap { font-size:13.5px; color:var(--muted); margin-top:6px; }
+  .cap b { color:var(--text); }
+  .k { font-weight:700; } .aqua { color:var(--aqua); } .bull { color:var(--bull); } .bear { color:var(--bear); } .amber { color:var(--amber); }
+  canvas { display:block; border-radius:10px; }
+  .card canvas { max-width:100%; height:auto; }
+  .row2 { display:grid; grid-template-columns: 210px 1fr 1fr; gap:14px; align-items:center; }
+  .lbl { font-size:15px; } .lbl b { display:block; font-size:16px; margin-bottom:4px; }
+  .hd { display:grid; grid-template-columns: 210px 1fr 1fr; gap:14px; color:var(--muted); font-size:13.5px; margin-bottom:-4px; }
+  .hd span:nth-child(3) { color:var(--aqua); }
+  table { border-collapse:collapse; width:100%; font-size:13.5px; }
+  td, th { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  .sw { display:inline-block; width:34px; height:5px; border-radius:3px; vertical-align:middle; margin-right:6px; }
+  .legend { display:grid; grid-template-columns: 250px 1fr 250px 1fr; gap:12px 14px; align-items:center; }
+  .legend canvas { width:250px; height:96px; border:1px solid var(--line); }
+  .note { border-left:3px solid var(--aqua); padding:8px 12px; background:#0c1820; border-radius:0 10px 10px 0; color:#cfe9e6; font-size:14px; }
+</style>
+<svg width="0" height="0" style="position:absolute">
+  <filter id="deut"><feColorMatrix type="matrix" values="0.367 0.861 -0.228 0 0  0.280 0.673 0.047 0 0  -0.012 0.043 0.969 0 0  0 0 0 1 0"/></filter>
+  <filter id="prot"><feColorMatrix type="matrix" values="0.152 1.053 -0.205 0 0  0.115 0.786 0.099 0 0  -0.004 -0.048 1.052 0 0  0 0 0 1 0"/></filter>
+  <filter id="trit"><feColorMatrix type="matrix" values="1.256 -0.077 -0.179 0 0  -0.078 0.931 0.148 0 0  0.005 0.691 0.304 0 0  0 0 0 1 0"/></filter>
+</svg>
+</head>
+<body>
+<div id="sheet"></div>
+<script type="module">
+import { makeSim } from './lib/sim.js';
+import { modelsAt, paint, frameOf, historyAt } from './lib/pictures.js';
+import { drawLegend } from './lib/legend.js';
+import { trendlineReading } from '../../src/analyzers/trendlines.js';
+
+const q = new URLSearchParams(location.search), which = q.get('s') ?? 'overview';
+const data = await (await fetch('./data/candles.json')).json();
+const picks = await (await fetch('./data/picks.json')).json();
+const stories = await (await fetch('./data/stories.json')).json();
+const measures = await (await fetch('./data/measures.json')).json();
+const sim = makeSim(data);
+const $sheet = document.getElementById('sheet');
+const M5 = 300_000;
+const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const hm = (t) => new Date(t).toISOString().slice(11, 16);
+const day = (t) => new Date(t).toISOString().slice(0, 10);
+const bdt = (t) => new Date(t + 6 * 3600_000).toISOString().slice(11, 16);
+
+/** A picture as a canvas (the whole picture, or a crop of it), shown `w` CSS px wide. */
+function picture(T, m, side, { shape = '16:9', live = true, w = 640, crop = null, css = 260, prev = null } = {}) {
+  const models = modelsAt(sim, T, m, { live, prev });
+  const frame = frameOf(shape, css), cv = document.createElement('canvas');
+  const L = paint(cv, side, models, frame);
+  let out = cv;
+  if (crop) {
+    const r = crop(L, frame);
+    out = document.createElement('canvas');
+    out.width = Math.round(r.w); out.height = Math.round(r.h);
+    out.getContext('2d').drawImage(cv, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+  }
+  out.style.width = `${w}px`;
+  return { cv: out, models, L };
+}
+/** The chart part of a picture (from the top to under its strip). */
+const chartOnly = (L) => ({ x: 0, y: 0, w: L.chart.x * 2 + L.chart.w, h: L.chart.y + L.chart.h + 4 });
+/** The right part of the chart around the running candle: the last `k` candles and the price column. */
+const rightPart = (L) => { const x = L.chart.x + 0.4 * L.chart.w; return { x, y: 0, w: L.chart.x * 2 + L.chart.w - x, h: L.chart.y + L.chart.h + 4 }; };
+
+const header = (title, sub) => { $sheet.append(h('h1', '', title), h('div', 'sub', sub)); };
+const sheets = {};
+
+// ============ 00 · overview: before / after at six real moments ============
+sheets.overview = () => {
+  header('<b>Micro-Trendline</b> Engine · M5 <span class="tag">মকআপ v1 · ধাপ ১ · আগে ও পরে</span>',
+    'আসল BTCUSDT M5 (Binance) · প্রতিটি ছবি অ্যাপের নিজের <code>drawPip</code> দিয়ে আঁকা, সব স্তরসহ (রেঞ্জ, POC, CHoCH/BOS, Key Level, VOL, E/I, Trend, RSI, FLOW) · লাইন খুঁজেছে আসল ইঞ্জিন, সেই মুহূর্তের শেষ ৯৯৯টি বন্ধ ক্যান্ডেল থেকে, ঠিক অ্যাপ যেভাবে খুঁজবে · প্রতিটি ছবি 16:9, চলতি ক্যান্ডেলের ৩ মিনিট পরে');
+  const S = [
+    ['up', 'পরিষ্কার ঊর্ধ্বমুখী', 'একটি rising support, ৫ টাচ (শক্তিশালী: মোটা লাইন, আভা)। ধূসর ফাঁপা ◇: আগের একটি false break। দাম লাইনের ওপর চলছে।'],
+    ['down', 'পরিষ্কার নিম্নমুখী', 'একটি falling resistance, ৬ টাচ। প্রতিটি বিন্দু একবার করে মানা। লাইন Key Level (বেগুনি ড্যাশ) থেকে আলাদা: তির্যক, অ্যাকোয়া।'],
+    ['chop', 'Choppy / sideways', 'কোনো লাইন নেই। ইঞ্জিন দুর্বল ও এলোমেলো লাইন দেখায় না; রেঞ্জ বক্সই এখানে বাজারের ছবি। চার্ট আজকের মতোই।'],
+    ['breakout', 'তীব্র breakout', 'Resistance বন্ধ ক্যান্ডেলে ভেঙেছে: সবুজ ◆ ভাঙনের ক্যান্ডেলে, লাইন ম্লান, ভাঙনের পরে ধূসর বিন্দু-রেখা দেখায় ভাঙা লাইন এখন কোথায়।'],
+    ['falsebreak', 'False break', 'ধূসর ফাঁপা ◇: এক ক্যান্ডেল আগে লাইন পেরিয়ে বন্ধ হয়েছিল, পরের ক্যান্ডেলেই ফিরেছে, লাইন আবার ভরাট। এখন চলতি ক্যান্ডেল আবার ঠেলছে।'],
+    ['retest', 'Retest', 'নিম্নমুখী resistance (৯ টাচ) ভেঙেছে, তারপর দাম ফিরে এসে ভাঙা লাইনকে নিচ থেকে ছুঁয়ে মেনেছে: সবুজ রিং ◯। নিচে নতুন rising support (৩ টাচ)।'],
+  ];
+  const g = h('div', 'grid');
+  g.append(h('div', 'hd', '<span></span><span>আগে · trendline ছাড়া (আগের চার্টের সাথে হুবহু এক)</span><span>পরে · Micro-Trendline সহ</span>'));
+  for (const [k, name, desc] of S) {
+    const T = picks[k].T, row = h('div', 'row2');
+    const lbl = h('div', 'lbl', `<b>${name}</b>${desc}<div class="cap">${day(T)} · ${hm(T)} UTC (বাংলাদেশ ${bdt(T)})</div>`);
+    row.append(lbl, picture(T, 3, 'before', { w: 670 }).cv, picture(T, 3, 'after', { w: 670 }).cv);
+    g.append(row);
+  }
+  $sheet.append(g);
+};
+
+// ============ 01 · one line's life, close by close (no repaint) ============
+sheets.life = () => {
+  header('একটি লাইনের জীবন, ক্লোজ ধরে <span class="tag">আসল ডেটা · প্রতি ফ্রেমে ইঞ্জিন নতুন করে চালানো · ক্যাপশন ইঞ্জিনের আসল অবস্থা থেকে</span>',
+    'প্রতিটি ফ্রেম একটি ক্যান্ডেল বন্ধ হওয়ার ঠিক পরের ছবি (চলতি ক্যান্ডেলের ১ মিনিট), শুধু চার্টের অংশ। শুধু সেই ক্লোজগুলো, যেখানে লাইনের অবস্থা বদলেছে।');
+  lifeOf(stories.life, 'ক. একা একটি লাইন: জন্ম, শক্তিশালী, ভাঙন, retest, বিদায়');
+  if (stories.life2) lifeOf(stories.life2, 'খ. false break সহ: ভাঙল, ফিরল, আরও টাচ, আবার ভাঙল, retest');
+};
+function lifeOf(life, title) {
+  const C = life.closes;
+  const ST = { forming: 'গঠনরত', active: 'সক্রিয়', strong: 'শক্তিশালী' };
+  // the frames: every close where the story line's state, touches, break or retest changed, and the close after its end
+  const frames = [];
+  let was = null;
+  for (const c of C) {
+    const k = `${c.st}|${c.n}|${c.sure}|${c.fails}|${c.rt != null}`;
+    if (k !== was) frames.push(c.T);
+    was = k;
+  }
+  frames.push(C.at(-1).T + M5);
+  const pickN = frames.length > 10 ? [...frames.slice(0, 9), frames.at(-1)] : frames;
+  if (pickN.length % 2) pickN.splice(pickN.length - 1, 0, C.at(-1).T); // an even grid: the last close before the end too
+  $sheet.append(h('h2', '', `${title} <span class="tag">${day(life.from)} · ${hm(life.from)}–${hm(life.to + M5)} UTC</span>`));
+  const g = h('div', 'grid'); g.style.gridTemplateColumns = 'repeat(2, 1fr)';
+  const geo = [];
+  let prevL = null;
+  pickN.forEach((T, i) => {
+    const p = picture(T, 1, 'after', { w: 755, crop: chartOnly });
+    const H = historyAt(sim, T), HL = H.lines.find((x) => x.id === life.id);
+    if (pickN.indexOf(T) !== i) return;
+    if (HL) geo.push(`${HL.ap}|${HL.slope}`);
+    const L = p.models.reading?.lines.find((x) => x.id === life.id), side = life.id[0] === 'S' ? 'support' : 'resistance';
+    let txt;
+    if (!L) txt = `লাইনটি শেষ: retest-এর পর নির্দিষ্ট সময় (TL_KEEP) পেরিয়েছে, চার্ট থেকে সরে গেল`;
+    else if (L.st === 'broken') txt = L.sure ? `ভাঙন সত্যি, দাম ফেরেনি: ভরাট ◆; ভাঙনের পরে ধূসর বিন্দু-রেখা দেখায় লাইন এখন কোথায়` : `বন্ধ ক্যান্ডেল লাইনের ওপারে: ভাঙন, কিন্তু ◇ ফাঁপা, কারণ ৩ ক্যান্ডেলের মধ্যে দাম ফিরলে এটি false break`;
+    else if (L.st === 'retest') txt = prevL?.st === 'retest' ? `retest হয়ে গেছে, লাইন আরও কয়েক ক্যান্ডেল থাকে (TL_KEEP), তারপর বিদায়` : `Retest: ভাঙা লাইনে অন্য দিক থেকে ফিরে এসে মানল, রিং ◯; পরের অংশ এখন ড্যাশ`;
+    else if (prevL && prevL.st === 'broken') txt = `দাম ফিরে এল: false break, ধূসর ফাঁপা ◇ যেখানে ভেঙেছিল, লাইন আবার ${ST[L.st]}`;
+    else if (!prevL) txt = `চার্টে আসে: ${ST[L.st]} ${side}, ${L.touches.length} টাচ (প্রতিটি টাচে একটি বিন্দু)`;
+    else txt = `নতুন টাচ: ${L.touches.length}টি বিন্দু, ${ST[L.st]}${L.st === 'strong' && prevL.st !== 'strong' ? ' (লাইন মোটা, আভা)' : ''}`;
+    const others = (p.models.reading?.lines.length ?? 0) - (L ? 1 : 0);
+    const card = h('div', 'card');
+    card.append(p.cv, h('div', 'cap', `<b>${i + 1}. ${hm(T)}</b> · ${txt}${others ? ` <span class="muted">· ফ্রেমে আরও ${others}টি লাইন (নিজের নিয়মে)</span>` : ''}`));
+    g.append(card);
+    prevL = L ?? prevL;
+  });
+  $sheet.append(g);
+  const H0 = historyAt(sim, C[0].T), L0 = H0.lines.find((x) => x.id === life.id);
+  const same = geo.every((x) => x === geo[0]);
+  const [ta, tb] = life.id.slice(1).split('-').map(Number), kind = life.id[0] === 'S' ? 'low' : 'high';
+  $sheet.append(h('div', 'note', `<b class="${same ? 'bull' : 'bear'}">${same ? '✓ রিপেইন্ট নেই' : '✗ সরে গেছে'}</b> · লাইনের দুই বিন্দু: ${hm(ta)}-এর ${kind} ${L0.ap.toFixed(2)} আর ${hm(tb)}-এর ${kind} ${L0.bp.toFixed(2)}। ওপরের ${geo.length}টি ফ্রেমে (প্রতিটিতে ইঞ্জিন সেই মুহূর্তের শেষ ৯৯৯টি বন্ধ ক্যান্ডেল থেকে নতুন করে চালানো) এই দুই বিন্দু আর ঢাল হুবহু একই। নতুন ক্যান্ডেল লাইনে শুধু টাচ যোগ করে, ভাঙে বা শেষ করে, কখনো সরায় না। চার্ট বাঁয়ে সরে বলে লাইনও প্রতি ক্লোজে ঠিক এক ক্যান্ডেল বাঁয়ে সরে।`));
+}
+
+// ============ 02 · the running candle (developing) against the close (confirmed) ============
+sheets.live = () => {
+  header('চলতি ক্যান্ডেল বনাম বন্ধ ক্যান্ডেল <span class="tag">developing কখনো জমা থাকে না</span>',
+    'চলতি ক্যান্ডেল মিনিট ধরে আসল M1 দামে গড়ে উঠছে। চলতি ক্যান্ডেলে যা দেখা যায় তা শুধু developing চিহ্ন (ফাঁপা, শ্বাস-নেওয়া); নিশ্চিত অবস্থা বদলায় কেবল ক্যান্ডেল বন্ধ হলে। ছবি চার্টের ডান ৬০%, বড় করে।');
+  const LIVE = { touch: 'ছুঁয়েছে (রিং)', pierce: 'সামান্য পেরিয়েছে (ফাঁপা ◇)', break: 'ভাঙছে? (ফাঁপা ◇)', retest: 'retest (রিং)' };
+  for (const [k, title, end] of [
+    ['held', 'ক. চার মিনিট "ভাঙছে?", শেষে ফিরে এসে বন্ধ: লাইন টিকে গেল', 'বন্ধ হলো লাইনের ওপরে: ভাঙন নয়, বরং একটি নতুন টাচ (বিন্দু)। developing ◇ মুছে গেছে, কিছুই জমা থাকেনি।'],
+    ['broke', 'খ. ছুঁয়ে, পেরিয়ে, শেষে নিচে বন্ধ: ভাঙন নিশ্চিত হলো', 'বন্ধ হলো লাইনের নিচে: এখন ভাঙন (◆, প্রথমে ফাঁপা যতক্ষণ ফিরে আসার সুযোগ আছে), লাইন ম্লান।'],
+  ]) {
+    const st = stories[k];
+    $sheet.append(h('h2', '', `${title} <span class="tag">${day(st.T)} · ${hm(st.T)} UTC-র ক্যান্ডেল</span>`));
+    const g = h('div', 'grid'); g.style.gridTemplateColumns = 'repeat(3, 1fr)';
+    let prev = null;
+    for (let m = 1; m <= 5; m++) {
+      const p = picture(st.T, m, 'after', { w: 500, crop: rightPart, prev });
+      prev = p.models.reading;
+      const L = prev.lines.find((x) => x.id === st.id);
+      const card = h('div', 'card'); card.append(p.cv, h('div', 'cap', `<b>${m} মিনিট গেছে</b> · বাকি ${5 - m}:00 · চলতি ক্যান্ডেল: ${L?.live ? `<span class="amber">${LIVE[L.live]}</span>` : 'লাইনে কিছু নয়'}`));
+      g.append(card);
+    }
+    const p = picture(st.T + M5, 1, 'after', { w: 500, crop: rightPart });
+    const card = h('div', 'card'); card.style.borderColor = '#2b6e66';
+    card.append(p.cv, h('div', 'cap', `<b class="aqua">বন্ধ হওয়ার পর (পরের ক্যান্ডেলের ১ মিনিট)</b> · ${end}`));
+    g.append(card);
+    $sheet.append(g);
+  }
+  $sheet.append(h('div', 'note', 'নিয়ম: developing চিহ্ন (রিং, ফাঁপা ◇) শুধু চলতি ক্যান্ডেলের, প্রতি ফ্রেমে নতুন করে মাপা, আর একবার দেখা দিলে দাম ০.১ ATR ফিরে না আসা পর্যন্ত থাকে (সীমানায় দাম দুললে ঝিকমিক করে না)। লাইন, টাচ, ভাঙন, retest: সব শুধু বন্ধ ক্যান্ডেলে, অ্যাপের দর্শন মেনে।'));
+};
+
+// ============ 03 · window shapes, the small phone, live and dimmed ============
+sheets.sizes = () => {
+  const T = picks.retest.T;
+  header('উইন্ডোর আকার, ছোট ফোন, লাইভ ও ঝাপসা <span class="tag">একই মুহূর্ত, অ্যাপের আসল লেআউট</span>',
+    `${day(T)} · ${hm(T)} UTC · প্রথম সারি ফোনের আসল মাপে (উইন্ডো ২৬০ CSS px চওড়া; এই PNG ২× ঘনত্বে, ফোনের পর্দার মতোই)। দ্বিতীয় সারি বড় করা উইন্ডো। তৃতীয় সারি ডেটা লাইভ না থাকলে (পুরো ছবি ঝাপসা, লাইনও একই হারে)।`);
+  const shapes = [['16:9', 260], ['1:1', 260], ['9:16', 260]];
+  const r1 = h('div', 'grid'); r1.style.gridTemplateColumns = 'repeat(6, auto)'; r1.style.justifyContent = 'start'; r1.style.alignItems = 'end';
+  for (const [s, w] of shapes) for (const side of ['before', 'after']) {
+    const fw = s === '16:9' ? w : s === '1:1' ? w * 0.75 : w * 0.56;
+    const card = h('div', 'card'); card.append(picture(T, 3, side, { shape: s, w: Math.round(fw) }).cv, h('div', 'cap', `${s} · ${side === 'after' ? '<span class="aqua">পরে</span>' : 'আগে'}`));
+    r1.append(card);
+  }
+  $sheet.append(h('h2', '', 'ফোনের আসল মাপে'), r1);
+  const r2 = h('div', 'grid'); r2.style.gridTemplateColumns = '1.78fr 1fr 0.56fr'; r2.style.alignItems = 'start';
+  for (const [s] of shapes) { const card = h('div', 'card'); card.append(picture(T, 3, 'after', { shape: s, w: s === '16:9' ? 720 : s === '1:1' ? 405 : 228 }).cv, h('div', 'cap', `${s} · বড় করা`)); r2.append(card); }
+  $sheet.append(h('h2', '', 'বড় করা উইন্ডো (পরে)'), r2);
+  const r3 = h('div', 'grid'); r3.style.gridTemplateColumns = '1fr 1fr';
+  for (const side of ['before', 'after']) { const card = h('div', 'card'); card.append(picture(T, 3, side, { live: false, w: 730 }).cv, h('div', 'cap', `ডেটা লাইভ নয় · ${side === 'after' ? '<span class="aqua">পরে</span>: লাইন ঝাপসা ছবির সাথে সমানভাবে ম্লান, ব্যাজ পুরো উজ্জ্বল' : 'আগে'}`)); r3.append(card); }
+  $sheet.append(h('h2', '', 'ঝাপসা অবস্থা (FROZEN)'), r3);
+};
+
+// ============ 04 · legend, colours against the chart's other layers, colour vision ============
+sheets.legend = () => {
+  header('চিহ্নের অর্থ ও রঙ-নিরাপত্তা <span class="tag">সব ছবি আসল আঁকার কোডে</span>',
+    'ছবিতে কোনো লেখা নেই (ভিডিওতে হোভার/ট্যাপ নেই): অর্থ বোঝায় আকার, ড্যাশ আর পুরুত্ব। অ্যাকোয়া রঙ চার্টে আর কারো নেই, আর trendline-ই চার্টের একমাত্র তির্যক লাইন।');
+  const LEG = [
+    ['forming', 'গঠনরত (২ টাচ)', 'পাতলা ড্যাশ। তৃতীয় টাচে নিশ্চিত হবে। অ্যাপে যা developing, তা-ই ড্যাশ। choppy বাজারে দেখানো হয় না।'],
+    ['active', 'সক্রিয় (৩ টাচ)', 'ভরাট লাইন। প্রতিটি টাচে লাইনের ওপর একটি বিন্দু: কতবার মানা হলো, এক নজরে গোনা যায়।'],
+    ['strong', 'শক্তিশালী (৪+ টাচ)', 'মোটা লাইন আর নরম আভা। ছোট পর্দাতেও সবার আগে চোখে পড়ে।'],
+    ['touch', 'এখন ছুঁয়েছে (চলতি ক্যান্ডেল)', 'লাইনের ওপর রিং, LIVE বিন্দুর মতো প্রতি সেকেন্ডে বড়-ছোট (২ fps-এ যথেষ্ট)।'],
+    ['pierce', 'এখন ভাঙছে? (চলতি ক্যান্ডেল)', 'ফাঁপা ◇, ভাঙার দিকের রঙে (support ভাঙা = লাল, resistance ভাঙা = সবুজ)। বন্ধ না হলে ভাঙন নয়।'],
+    ['broken', 'ভেঙেছে (বন্ধ ক্যান্ডেলে)', '◇ ফাঁপা থাকে যতক্ষণ false break হতে পারে, তারপর ভরাট ◆। লাইন ম্লান; ভাঙনের পরে ধূসর বিন্দু-রেখা।'],
+    ['fail', 'False break', 'দাম ১ ATR যাওয়ার আগেই ৩ ক্যান্ডেলের মধ্যে ফিরেছে: ধূসর ফাঁপা ◇ ভাঙনের জায়গায়, লাইন আবার ভরাট (রেঞ্জের failed breakout-এর মতোই)।'],
+    ['retest', 'Retest', 'ভাঙা লাইনে অন্য দিক থেকে ফিরে এসে মানল: রিং ◯ ভাঙার দিকের রঙে, ভাঙনের পরের অংশ ড্যাশ।'],
+  ];
+  const g = h('div', 'legend');
+  for (const [k, name, txt] of LEG) { const cv = document.createElement('canvas'); cv.width = 500; cv.height = 192; drawLegend(cv, k); g.append(cv, h('div', '', `<b>${name}</b><div class="cap">${txt}</div>`)); }
+  $sheet.append(g);
+  $sheet.append(h('h2', '', 'চার্টের অন্য স্তর থেকে কীভাবে আলাদা'));
+  const t = h('table');
+  t.innerHTML = `<tr><th>স্তর</th><th>রঙ</th><th>আকার / দিক</th><th>ধরন</th></tr>
+  <tr><td><b class="aqua">Micro-Trendline</b></td><td><span class="sw" style="background:#3ee0cf"></span>অ্যাকোয়া</td><td><b>তির্যক</b> (চার্টের একমাত্র)</td><td>ভরাট / ড্যাশ (গঠনরত) / বিন্দু-রেখা (ভাঙা); টাচে বিন্দু; ◆ ◇ ◯</td></tr>
+  <tr><td>Range-এর কিনারা</td><td><span class="sw" style="background:#5b9dff"></span>নীল (ভাঙলে সবুজ/লাল/ধূসর)</td><td>আনুভূমিক বক্স</td><td>সরু ভরাট; ▲▼ / △▽</td></tr>
+  <tr><td>POC</td><td><span class="sw" style="background:#f5b83d"></span>অ্যাম্বার</td><td>আনুভূমিক</td><td>মোটা ভরাট, volume profile</td></tr>
+  <tr><td>CHoCH / BOS</td><td><span class="sw" style="background:#22c58b"></span><span class="sw" style="background:#ff5367"></span>সবুজ / লাল</td><td>আনুভূমিক</td><td>সরু ভরাট + লেখা "CHoCH▲"</td></tr>
+  <tr><td>Key Level</td><td><span class="sw" style="background:#b48cff"></span>বেগুনি</td><td>আনুভূমিক, পুরো চওড়া</td><td>লম্বা ড্যাশ + ডানের কলামে দাম</td></tr>
+  <tr><td>বর্তমান দাম</td><td><span class="sw" style="background:rgba(238,241,247,.35)"></span>হালকা সাদা</td><td>আনুভূমিক, পুরো চওড়া</td><td>খুব সরু, ম্লান</td></tr>`;
+  $sheet.append(t);
+  $sheet.append(h('h2', '', 'রঙ-অন্ধ চোখে (সিমুলেশন): সাধারণ · ডিউটারান · প্রোটান · ট্রাইটান'));
+  const T = picks.retest.T, g2 = h('div', 'grid'); g2.style.gridTemplateColumns = 'repeat(4, 1fr)';
+  for (const [f, name] of [['', 'সাধারণ'], ['deut', 'ডিউটারান'], ['prot', 'প্রোটান'], ['trit', 'ট্রাইটান']]) {
+    const p = picture(T, 3, 'after', { w: 372, crop: chartOnly });
+    if (f) p.cv.style.filter = `url(#${f})`;
+    const card = h('div', 'card'); card.append(p.cv, h('div', 'cap', name)); g2.append(card);
+  }
+  $sheet.append(g2, h('div', 'note', 'সব দৃষ্টিতে trendline চেনা যায় তার <b>তির্যক</b> আকারে; বাকি সব লাইন আনুভূমিক। ভাঙন ◆, false break ◇, retest ◯, টাচ বিন্দু: আকারেই আলাদা, রঙ শুধু বাড়তি সাহায্য।'));
+};
+
+sheets[which]();
+await document.fonts.ready;
+window.sheetReady = true;
+</script>
+</body>
+</html>

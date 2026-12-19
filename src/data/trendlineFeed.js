@@ -1,0 +1,32 @@
+import { trendlineReading } from '../analyzers/trendlines.js';
+
+/*
+ * The micro-trendline engine's data (src/analyzers/trendlines.js), read from what the page already
+ * has: no request, no connection of its own.
+ *  - The history: trendlineHistory of the M5 engine's finished candles, made once per candle in
+ *    the engine's context (src/data/timeframeEngine.js, the same download the chart's candles come
+ *    from), so the lines are born, touched, broken and retested only when a candle closes.
+ *  - The running M5 candle: only the developing marks (touching, piercing, breaking now) follow it.
+ * The last reading of the same candle is kept, so a developing mark holds until the price is
+ * clearly back (no flicker on the edge); a new candle starts afresh.
+ */
+export class TrendlineFeed {
+  constructor() {
+    this.prev = null;
+  }
+
+  /**
+   * The picture's trendlines (trendlineReading: { t, a, lines }), or null: none (no history yet, as
+   * before the engine's context of the running candle arrived). history: the engine's history of the
+   * finished candles (trendlineHistory); running: the running M5 candle ({ h, l, c }).
+   */
+  value({ history = null, running = null } = {}) {
+    if (!history) {
+      this.prev = null;
+      return null;
+    }
+    const reading = trendlineReading(history, running, this.prev?.t === history.t ? this.prev : null);
+    this.prev = reading;
+    return reading;
+  }
+}

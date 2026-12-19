@@ -1,0 +1,40 @@
+{
+ "candles": 6000,
+ "from": "2026-11-28T23:45:00.000Z",
+ "to": "2026-12-19T19:40:00.000Z",
+ "closes": 5001,
+ "lines": 692,
+ "perDay": 33.2,
+ "touchesDist": {
+  "2": 179,
+  "3": 266,
+  "4": 136,
+  "5": 57,
+  "6": 31,
+  "7": 14,
+  "8": 5,
+  "9": 3,
+  "11": 1
+ },
+ "touchesAfterBirth": 663,
+ "heldShare": 0.422,
+ "breaks": 750,
+ "falseBreaks": 148,
+ "falseShare": 0.197,
+ "realBreaks": 602,
+ "retests": 267,
+ "retestShare": 0.444,
+ "shownPerClose": {
+  "0": 947,
+  "1": 2280,
+  "2": 1476,
+  "3": 298
+ },
+ "mainChangesPer100": 4.7,
+ "mainLinesChoppy": 0.71,
+ "mainLinesTrending": 0.49,
+ "choppyCloses": 1533,
+ "trendingCloses": 1398,
+ "touchTolATR": 0.2,
+ "failBars": 3
+}
