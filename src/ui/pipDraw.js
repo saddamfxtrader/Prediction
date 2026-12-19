@@ -41,19 +41,25 @@
  *    it, with a small "CHoCH▲" / "BOS▼" over an up break (under a down one). Green up, red down; a
  *    BOS from before the latest CHoCH is old: grey, as in the E row. Shown while its breaking
  *    candle is on the chart; the swing may be off the left edge (the line starts there). No I.
- *  - At the very bottom one line: the E / I structure of M1, M5 and M15 (each from its own
- *    finished candles, src/analyzers/structure.js), "I 1▼ 5▼ 15▲ · E 1▲ 5▽ 15▲" (I, the small swings, on the left, E, the large ones, on the right): per timeframe one mark,
- *    the way of its latest break and whether that break is a BOS or a CHoCH. A filled ▲ / ▼ (green
- *    bullish, red bearish): the latest break is a BOS, the direction is confirmed. A hollow △ / ▽:
- *    the latest break is a CHoCH, the turn is not yet confirmed by a BOS in its new direction. A
- *    small amber ~ after a hollow one: a whipsaw, a CHoCH that came right after another CHoCH with
- *    no BOS between (the turn before it failed). – grey: no break yet, or no data. When all three
- *    timeframes of a row lean the same way a pill is drawn behind them (stronger when all are
- *    confirmed); when only M5 and M15 agree, a lighter pill behind those two (M1 against them is
- *    then most likely a pullback). Marks are paths, so they do not depend on the phone's fonts. It
- *    always stays one line: its text shrinks to fit. More lines (model.lines) go above it, never below.
- *    It sits at the bottom edge (1.5% of the shorter side away), its box moved in from the sides as
- *    far as the rounded corners need at its height (cornerInset); the lines above it touch it.
+ *  - At the very bottom one line: the structure of M1, M5 and M15 (each from its own finished candles,
+ *    src/analyzers/structure.js), I (the small swings) on the left, E (the large ones) on the right, a thin
+ *    divider between; inside each, M1 · M5 · M15 left to right (no letters, no numbers: the order is the
+ *    legend). Per timeframe one STATE CARD, two halves: CHoCH on the left (a hollow △ / ▽), BOS on the right
+ *    (a filled ▲ / ▼), green bullish, red bearish, a grey bar for none yet or no data. The half that is the
+ *    current state is big and lit: the latest break is a BOS = the direction is confirmed (the right half);
+ *    it is a CHoCH = the turn is not yet confirmed by a BOS in its new direction (the left half); the other
+ *    half is a small grey reminder of the latest break of its kind. Over the lit half a number: how many
+ *    candles ago that break happened (0 = the newest finished candle, "99+" beyond). Under the card one bar
+ *    ("health"): how far the close is from the swing whose break would be the next CHoCH, the card's trend
+ *    turning: long = far, short = near, amber when within half an ATR (I; one ATR for E, whose bar is twice as
+ *    long, 8 ATRs against 4). It is measured, not a forecast. A small amber ~ inside a hollow lit mark: a
+ *    whipsaw, a CHoCH that came right after another CHoCH with no BOS between (the turn before it failed).
+ *    When all three timeframes of a group lean the same way a pill is drawn behind their cards (stronger when
+ *    all are confirmed); when only M5 and M15 agree, a lighter pill behind those two (M1 against them is then
+ *    most likely a pullback). Marks are paths, so they do not depend on the phone's fonts. The line is as
+ *    wide in every state and always stays one line: it shrinks to fit. More lines (model.lines) go above it,
+ *    never below. It sits at the bottom edge (1.5% of the shorter side away), its box moved in from the sides
+ *    as far as the rounded corners need at its height (cornerInset); the lines above it touch it.
  *  - Right above it, one line: the trend strength of M1, M5 and M15 (src/analyzers/trend.js), per
  *    timeframe one chip: its reading (Micro, Middle and Main weighted together, trendReading) as an
  *    arrow and a number, the chip as deep as the trend is strong, and under it three short bars,
@@ -112,8 +118,6 @@ export const CORNER_CSS = 28;
 const FROZEN = 0.55;
 /** The timeframes of the E / I line, left to right: the order of the trend-strength row above it (TREND_ROW). */
 const SMC_ROW = Object.freeze(['M1', 'M5', 'M15']);
-/** Their short tags on the line. */
-const SMC_TAG = Object.freeze({ M1: '1', M5: '5', M15: '15' });
 /** Pill opacity behind a row's marks, [waiting for a BOS, confirmed]: all three timeframes lean one way, or only M5 and M15. */
 const PILL_ALPHA = Object.freeze({ all: [0.15, 0.32], big: [0.09, 0.2] });
 
@@ -287,29 +291,37 @@ function row(c, parts, r) {
  * The E / I line's rows from the structure of each timeframe: byTf = { M1, M5, M15 }, each
  * { internal, external } (src/analyzers/structure.js shownStructure: the latest CHoCH and BOS of
  * each, +1 / −1, 0 none yet, bosT / chochT the times of their candles, run the CHoCHs in a row
- * with no BOS), or null when that timeframe's data is not known. Returns the rows in the
- * order the line shows them, left to right: I (internal), then E (external), each
- * { key, cells: [M1, M5, M15], pill }:
- *   cell  { tf, dir (+1 / −1, 0 none), state, whipsaw }. state: 'bos' the latest break is a BOS, so
- *         the direction is confirmed (also a trend whose first break was a BOS and has had no CHoCH);
- *         'choch' the latest break is a CHoCH and no BOS has followed it its way yet (a BOS from
- *         before the CHoCH, against it or its way but older, does not confirm it); 'none' no break yet;
- *         'na' unknown. whipsaw: a 'choch' that followed another CHoCH with no BOS between (run ≥ 2).
+ * with no BOS, chochAge / bosAge the candles since them, flip the ATRs to the next CHoCH swing), or
+ * null when that timeframe's data is not known. Returns the rows in the order the line shows them,
+ * left to right: I (internal), then E (external), each { key, cells: [M1, M5, M15], pill }:
+ *   cell  { tf, dir (+1 / −1, 0 none), state, whipsaw, choch, bos, age, flip }. state: 'bos' the latest
+ *         break is a BOS, so the direction is confirmed (also a trend whose first break was a BOS and has
+ *         had no CHoCH); 'choch' the latest break is a CHoCH and no BOS has followed it its way yet (a BOS
+ *         from before the CHoCH, against it or its way but older, does not confirm it); 'none' no break
+ *         yet; 'na' unknown. whipsaw: a 'choch' that followed another CHoCH with no BOS between (run ≥ 2).
+ *         choch / bos: the way of the latest CHoCH / BOS (+1 / −1, 0 none yet), the two halves of the card.
+ *         age: candles since the break of the state (the BOS for 'bos', the CHoCH for 'choch'; 0 = the
+ *         newest finished candle), null for 'none' / 'na' or when not known. flip: ATRs from the close to
+ *         the swing whose break would be the next CHoCH, null when not known.
  *   pill  { from, to, dir, sure } or null: all three timeframes lean one way (from 0 to 2), else only
  *         M5 and M15 do (from 1 to 2: M1 against them is most likely a pullback). sure: every
  *         timeframe under it is confirmed. An unknown timeframe leans no way.
  */
 export function smcOf(byTf = null) {
   const dir = (x) => (x === 1 || x === -1 ? x : 0);
+  const count = (n) => (Number.isFinite(n) && n >= 0 ? Math.round(n) : null);
   const cellOf = (tf, level) => {
     const x = byTf?.[tf]?.[level];
-    if (!x) return { tf, dir: 0, state: 'na', whipsaw: false };
+    const blank = { tf, dir: 0, state: 'na', whipsaw: false, choch: 0, bos: 0, age: null, flip: null };
+    if (!x) return blank;
     const choch = dir(x.choch), bos = dir(x.bos);
-    if (!choch && !bos) return { tf, dir: 0, state: 'none', whipsaw: false };
-    if (!choch) return { tf, dir: bos, state: 'bos', whipsaw: false };
+    if (!choch && !bos) return { ...blank, state: 'none' };
+    const flip = Number.isFinite(x.flip) && x.flip >= 0 ? x.flip : null;
+    if (!choch) return { tf, dir: bos, state: 'bos', whipsaw: false, choch, bos, age: count(x.bosAge), flip };
     const older = Number.isFinite(x.bosT) && Number.isFinite(x.chochT) && x.bosT < x.chochT;
     const confirmed = bos === choch && !older;
-    return { tf, dir: choch, state: confirmed ? 'bos' : 'choch', whipsaw: !confirmed && Number.isInteger(x.run) && x.run >= 2 };
+    return { tf, dir: choch, state: confirmed ? 'bos' : 'choch', whipsaw: !confirmed && Number.isInteger(x.run) && x.run >= 2, choch, bos,
+      age: count(confirmed ? x.bosAge : x.chochAge), flip };
   };
   const leans = (xs) => xs[0].dir !== 0 && xs.every((x) => x.dir === xs[0].dir);
   const sure = (xs) => xs.every((x) => x.state === 'bos');
@@ -342,27 +354,92 @@ export function structureLines(x) {
 /** The E / I line's colour of a side: bullish green, bearish red, none grey. */
 const smcColor = (dir) => COLORS[dir > 0 ? 'bull' : dir < 0 ? 'bear' : 'na'];
 
-/** "I 1▼ 5▼ 15▲ · E 1▲ 5▽~ 15▲" as parts: a row's tag, its three cells, and the pill behind some of them. */
-function smcParts(rows) {
-  const parts = [];
-  rows.forEach((r, i) => {
-    if (i) parts.push({ text: '·', color: COLORS.muted });
-    parts.push({ text: r.key, color: COLORS.muted });
-    const segs = [], span = [];
-    r.cells.forEach((cell, k) => {
-      if (k) segs.push({ text: ' ', color: COLORS.muted, scale: 0.8 });
-      const from = segs.length;
-      segs.push({ text: SMC_TAG[cell.tf], color: COLORS.muted, scale: 0.72, dy: -0.18 });
-      if (cell.state === 'bos' || cell.state === 'choch') segs.push({ tri: { up: cell.dir > 0, hollow: cell.state === 'choch' }, color: smcColor(cell.dir) });
-      else segs.push({ bar: true, color: COLORS.na });
-      if (cell.whipsaw) segs.push({ text: '~', color: COLORS.poc, scale: 0.85 });
-      span.push([from, segs.length - 1]);
-    });
-    const pill = r.pill ? [{ from: span[r.pill.from][0], to: span[r.pill.to][1], color: smcColor(r.pill.dir),
-      a: PILL_ALPHA[r.pill.from === 0 ? 'all' : 'big'][r.pill.sure ? 1 : 0] }] : [];
-    parts.push({ segs, pills: pill });
+/** The state cards of the E / I line, in text-size units (s = 0.72 × the line's height, the size of the marks). */
+const SMC_CARD = Object.freeze({
+  half: 0.84, // a card's half: CHoCH on the left, BOS on the right
+  gap: 0.2, // between the cards of a group
+  group: 0.6, // between I and E, with a thin divider in it
+  edge: 0.12, // room a pill may reach beyond its first and last card: always kept, so the size never jumps when one comes
+  lit: 0.9, // the mark of the half that is the current state
+  small: 0.62, // the mark of the other half (grey)
+  bg: 'rgba(255,255,255,0.055)',
+  divider: 'rgba(255,255,255,0.22)',
+  track: 'rgba(255,255,255,0.13)',
+});
+/** What a full health bar stands for, in ATRs of the timeframe: E's swings are about twice I's. Within 1/8 of it the bar is amber. */
+const SMC_FLIP_FULL = Object.freeze({ I: 4, E: 8 });
+/** An age above this is written "99+". */
+const SMC_AGE_MAX = 99;
+/** The line's width in text-size units: six cards, the gaps in each group, the one between the groups, the pills' room: the same in every state. */
+const SMC_WIDTH = 6 * 2 * SMC_CARD.half + 4 * SMC_CARD.gap + SMC_CARD.group + 2 * SMC_CARD.edge;
+
+/**
+ * The contents of one state card: its two halves, CHoCH (hollow mark) on the left and BOS (solid) on the
+ * right, drawn from `x0` (its left edge) at the line's middle `y`, text size s. The half that is the current state is big, lit
+ * and has the age over it; the other is a small grey reminder; a grey bar where there is no break yet / no data.
+ * Under the card the health bar (the distance to the next CHoCH swing, `full` ATRs = a full bar).
+ */
+function smcCard(c, cell, x0, y, s, full) {
+  const { half, lit, small } = SMC_CARD;
+  [['choch', true], ['bos', false]].forEach(([kind, hollow], i) => {
+    const dir = cell[kind], on = cell.state === kind, cx = x0 + (i + 0.5) * half * s;
+    if (!dir) { bar(c, cx, y + 0.04 * s, 0.92 * s, COLORS.na); return; }
+    const my = y + (on ? 0.1 : 0.14) * s;
+    mark(c, cx, my, (on ? lit : small) * s, dir > 0, hollow, on ? smcColor(dir) : COLORS.na);
+    if (!on) return;
+    if (cell.age != null) {
+      const long = cell.age > SMC_AGE_MAX;
+      text(c, long ? `${SMC_AGE_MAX}+` : String(cell.age), cx, y - 0.4 * s, (long ? 0.42 : 0.46) * s, COLORS.text, { align: 'center' });
+    }
+    if (kind === 'choch' && cell.whipsaw) text(c, '~', cx, my + (dir > 0 ? 0.085 : -0.085) * lit * s, 0.5 * lit * s, COLORS.poc, { align: 'center' });
   });
-  return parts;
+  if (cell.flip != null && cell.dir) {
+    const w = 1.5 * s, h = 0.13 * s, bx = x0 + (2 * half * s - w) / 2, by = y + 0.52 * s;
+    const f = Math.max(0.1, Math.min(1, cell.flip / full));
+    roundRect(c, bx, by, w, h, h / 2);
+    c.fillStyle = SMC_CARD.track;
+    c.fill();
+    roundRect(c, bx, by, w * f, h, h / 2);
+    c.fillStyle = cell.flip <= full / 8 ? COLORS.poc : smcColor(cell.dir);
+    c.fill();
+  }
+}
+
+/**
+ * The E / I line: I's three state cards, a divider, E's three (M1 · M5 · M15 each), centred in the box and
+ * shrunk together when it is wider (one line, always). A pill (all three timeframes lean one way, or only
+ * M5 and M15) lies behind its cards' marks: the backgrounds and pills are drawn first, then the marks.
+ */
+function smcLine(c, rows, r) {
+  const { half, gap, group, edge } = SMC_CARD, cardW = 2 * half;
+  const s0 = 0.72 * r.h, k = Math.min(1, r.w / (SMC_WIDTH * s0)), s = s0 * k, y = r.y + r.h / 2;
+  let x = r.x + (r.w - SMC_WIDTH * s) / 2 + edge * s;
+  const groups = rows.map((row, ri) => {
+    if (ri) x += group * s;
+    const at = row.cells.map((_, i) => x + i * (cardW + gap) * s);
+    x += (3 * cardW + 2 * gap) * s;
+    return { row, at, full: SMC_FLIP_FULL[row.key] };
+  });
+  for (const { at } of groups) {
+    for (const x0 of at) {
+      roundRect(c, x0 - 0.02 * s, r.y + 0.09 * r.h, cardW * s + 0.04 * s, 0.82 * r.h, 0.2 * r.h);
+      c.fillStyle = SMC_CARD.bg;
+      c.fill();
+    }
+  }
+  if (groups.length > 1) {
+    const gx = groups[0].at[2] + cardW * s + ((groups[1].at[0] - groups[0].at[2] - cardW * s) / 2);
+    c.fillStyle = SMC_CARD.divider;
+    c.fillRect(gx - 0.02 * s, r.y + 0.2 * r.h, 0.04 * s, 0.6 * r.h);
+  }
+  for (const { row, at } of groups) {
+    if (!row.pill) continue;
+    const pad = 0.12 * s, x0 = at[row.pill.from] - pad, x1 = at[row.pill.to] + cardW * s + pad;
+    roundRect(c, x0, r.y + 0.07 * r.h, x1 - x0, 0.86 * r.h, 0.22 * r.h);
+    c.fillStyle = alpha(smcColor(row.pill.dir), PILL_ALPHA[row.pill.from === 0 ? 'all' : 'big'][row.pill.sure ? 1 : 0]);
+    c.fill();
+  }
+  for (const { row, at, full } of groups) row.cells.forEach((cell, i) => smcCard(c, cell, at[i], y, s, full));
 }
 
 /** A range as the chart can draw it (src/analyzers/range.js), or null. */
@@ -1591,7 +1668,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height } =
     vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
     level: model.level === undefined ? undefined : levelOf(model.level),
   });
-  row(c, smcParts(model.smc ?? smcOf(null)), L.smc);
+  smcLine(c, model.smc ?? smcOf(null), L.smc);
   if (trend) trendRow(c, trend, L.rows[1], L.line);
   extra.forEach((parts, i) => row(c, parts, L.rows[i + 1 + (trend ? 1 : 0)]));
   if (rsi) rsiRow(c, rsi, rsiAt, rf, k);

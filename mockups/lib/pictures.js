@@ -2,7 +2,7 @@
  * MOCKUPS ONLY. Draws the app's real picture (src/ui/pipDraw.js drawPip) for a scenario of real BTC
  * data, with the lowest line either the app's own ("before") or one of the mockup designs.
  */
-import { drawPip, smcOf, chartOf, trendOf } from '../../src/ui/pipDraw.js';
+import { drawPip, smcOf, chartOf, trendOf } from './pipDraw.before.js';
 import { drawDesign } from './designs.js';
 
 export const data = await (await fetch('data/scenarios.json')).json();

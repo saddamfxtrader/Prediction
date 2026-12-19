@@ -64,6 +64,6 @@ test('context: only the E / I structure and the range of the timeframe\'s own fi
   const tf = TIMEFRAMES.M5;
   const candles = Array.from({ length: 20 }, (_, i) => ({ t: T - (19 - i) * tf.ms, o: 100, h: 140, l: 60, c: 100, v: 10, bv: 6 }));
   const c = buildContext({ openTime: T, candles });
-  assert.deepEqual(Object.keys(c).sort(), ['external', 'internal', 'range']);
+  assert.deepEqual(Object.keys(c).sort(), ['external', 'internal', 'last', 'range']);
   assert.ok(c.internal && c.external && c.range);
 });

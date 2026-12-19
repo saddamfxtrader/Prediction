@@ -14,7 +14,7 @@
  * marks use. All four are fixed in width (a ~ or a number never moves anything). Like the old line the
  * whole thing shrinks together when the box is narrower.
  */
-import { COLORS } from '../../src/ui/pipDraw.js';
+import { COLORS } from './pipDraw.before.js';
 
 export const DESIGN_IDS = ['A', 'B', 'C', 'D'];
 

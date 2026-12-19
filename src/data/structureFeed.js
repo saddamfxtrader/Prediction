@@ -100,7 +100,7 @@ export class StructureFeed {
       if (last == null || last < open - tf.ms) throw new Error('no finished candle yet');
       s.candles = candles;
       s.last = last;
-      s.structure = structureOf(candles);
+      s.structure = structureOf(candles, tf.ms);
       s.due = 0;
       this.onChange();
     } catch (e) {
