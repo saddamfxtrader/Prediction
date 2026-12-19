@@ -32,7 +32,7 @@ function recorder() {
     fillText(str, x, y) {
       const size = this.size(), w = String(str).length * 0.6 * size;
       const x0 = this.textAlign === 'right' ? x - w : this.textAlign === 'center' ? x - w / 2 : x;
-      texts.push({ str: String(str), x0, x1: x0 + w, y0: y - size / 2, y1: y + size / 2, size, baseline: this.textBaseline, alpha: this.globalAlpha, color: this.fillStyle });
+      texts.push({ str: String(str), x0, x1: x0 + w, y0: y - size / 2, y1: y + size / 2, size, align: this.textAlign, baseline: this.textBaseline, alpha: this.globalAlpha, color: this.fillStyle });
       calls.push(['fillText', x, y]);
     },
   };
@@ -73,7 +73,7 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { drawPip, pipLayout, cornerPad, cornerInset, TREND_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_STAGES, RSI_COLORS, engineExtra, flowOf, FLOW_STATES, FLOW_STAGES, FLOW_NEUTRAL } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_STAGES, RSI_COLORS, engineExtra, flowOf, FLOW_STATES, FLOW_STAGES, FLOW_NEUTRAL } = await import('../src/ui/pipDraw.js');
 const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
 const { VideoPip, pictureSize, pictureFrame, baseAspect, windowCssWidth } = await import('../src/ui/videoPip.js');
 
@@ -123,7 +123,8 @@ test('layout: the chart and one line under it fill the picture, the top line and
       // the top line (label, badge, time) up at the top edge; the E / I line down at the bottom edge
       assert.deepEqual([L.head.y, L.head.h], [L.edge, 0.7 * L.line], at);
       assert.equal(L.smc.y + L.smc.h, height - L.edge, at);
-      assert.equal(L.smc.h, L.line);
+      assert.equal(L.smc.h, Math.round(SMC_H * L.line), 'lower than a line: the age is beside the mark, not over it');
+      assert.ok(L.smc.h < L.line && L.smc.h >= 0.7 * L.line, at);
       // each moved in from the sides (the same on both) as far as the rounded corners need at the edge, and no farther
       for (const r of [L.head, L.smc]) {
         assert.equal(r.x, Math.max(L.pad, cornerInset(radius, L.edge)), at);
@@ -172,16 +173,17 @@ test('layout: more lines go above the E / I line, which stays one line at the ve
     assert.equal(three.rows.length, 3);
     for (let k = 1; k < 3; k++) {
       const [below, above] = [three.rows[k - 1], three.rows[k]];
-      assert.equal(above.h, below.h);
+      assert.equal(above.h, three.line, 'a whole line, the E / I line under it being lower');
       assert.equal(above.y + above.h, below.y, 'right above the one before: the lines touch');
       // moved in from the sides only as far as the rounded corners need at its own bottom
       assert.equal(above.x, Math.max(three.pad, cornerInset(80, height - below.y)));
       assert.ok(above.x <= below.x && above.w === width - 2 * above.x);
     }
+    assert.equal(three.rows[0].h, Math.round(SMC_H * three.line), 'the E / I line keeps its own height');
     assert.ok(three.chart.y + three.chart.h < three.rows[2].y && three.chart.h > 0, 'the chart above all of them');
     assert.ok(three.chart.h < one.chart.h);
     // a line may be lower than a line (the trend line, TREND_H): the ones above it come down by as much
-    const short = pipLayout(width, height, 80, 3, height, [1, TREND_H, 1]);
+    const short = pipLayout(width, height, 80, 3, height, [SMC_H, TREND_H, 1]);
     assert.equal(short.rows[1].h, Math.round(TREND_H * short.line));
     assert.equal(short.rows[2].y + short.rows[2].h, short.rows[1].y, 'still touching');
     assert.equal(short.chart.h - three.chart.h, short.line - short.rows[1].h, 'the chart gets the room');
@@ -308,7 +310,8 @@ const GLYPH = (m) => (m.up ? (m.hollow ? '△' : '▲') : (m.hollow ? '▽' : '�
 /**
  * The line's six cards left to right (I's M1 · M5 · M15, then E's), each { x0, x1, halves: [CHoCH, BOS] } with
  * a half { g: its mark's glyph or '–' (no break / no data), mark, dash, lit (the big one), age (the number
- * over it), tilde }, and the card's health bar { track, fill } and its pill, if any.
+ * beside it: the card's number, written next to the lit mark, between the two halves), tilde }, and the card's
+ * health bar { track, fill } and its pill, if any.
  */
 function cardsOf(c, L) {
   const sh = smcShapes(c, L), row = c.texts.filter((t) => t.y0 >= L.smc.y - 1e-6 && t.y1 <= L.smc.y + L.smc.h + 1e-6);
@@ -317,10 +320,11 @@ function cardsOf(c, L) {
     const inside = (o) => o.x0 >= k.x0 - 1e-6 && o.x1 <= k.x1 + 1e-6;
     const mid = (k.x0 + k.x1) / 2;
     const half = (o) => ((o.x0 + o.x1) / 2 < mid ? 0 : 1);
+    const number = row.find((t) => inside(t) && /^(\d+|99\+)$/.test(t.str));
     const halves = [0, 1].map((h) => {
       const mark = sh.marks.filter(inside).find((m) => half(m) === h) ?? null, dash = sh.dashes.filter(inside).find((d) => half(d) === h) ?? null;
-      const texts = row.filter((t) => inside(t) && half(t) === h);
-      return { mark, dash, g: mark ? GLYPH(mark) : '–', lit: Boolean(mark) && mark.y1 - mark.y0 > 0.8 * biggest, age: texts.find((t) => /^(\d+|99\+)$/.test(t.str)) ?? null, tilde: texts.find((t) => t.str === '~') ?? null };
+      const texts = row.filter((t) => inside(t) && half(t) === h), lit = Boolean(mark) && mark.y1 - mark.y0 > 0.8 * biggest;
+      return { mark, dash, g: mark ? GLYPH(mark) : '–', lit, age: lit ? number ?? null : null, tilde: texts.find((t) => t.str === '~') ?? null };
     });
     return { x0: k.x0, x1: k.x1, halves, track: sh.tracks.find(inside) ?? null, fill: sh.fills.find(inside) ?? null, pill: sh.pills.find((p) => p.x0 < k.x1 && p.x1 > k.x0) ?? null };
   });
@@ -329,7 +333,8 @@ function cardsOf(c, L) {
 const rowOf = (rows, key) => rows.find((r) => r.key === key);
 /** "#rrggbb" at opacity a, the way the pills are painted. */
 const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
-const draw1280 = (smc) => { const c = recorder(), L = drawPip(c, model({ smc }), { width: 1280, height: 720 }); return { c, L, s: 0.72 * L.smc.h }; };
+/** s: the text size of the E / I line, from the whole line (its box is SMC_H of it): the marks and numbers are as big as before. */
+const draw1280 = (smc) => { const c = recorder(), L = drawPip(c, model({ smc }), { width: 1280, height: 720 }); return { c, L, s: 0.72 * L.line }; };
 /** The cards of smc drawn at 1280 × 720. */
 const cardsFor = (smc) => { const { c, L } = draw1280(smc); return cardsOf(c, L); };
 
@@ -339,7 +344,7 @@ test('E / I line: six state cards, I on the left and E on the right, M1 · M5 ·
   assert.equal(cards.length, 6);
   // the order alone says which is which: I's three, a wider gap with a divider in it, E's three
   const gaps = cards.slice(1).map((k, i) => k.x0 - cards[i].x1);
-  assert.ok(gaps.every((g, i) => (i === 2 ? g > 0.45 * s : g > 0 && g < 0.3 * s)), `the gap between I and E is the wide one: ${gaps.map((g) => (g / s).toFixed(2))}`);
+  assert.ok(gaps.every((g, i) => (i === 2 ? g > 0.35 * s : g > 0 && g < 0.2 * s)), `the gap between I and E is the wide one: ${gaps.map((g) => (g / s).toFixed(2))}`);
   const { divider } = smcShapes(c, L);
   assert.equal(divider.length, 1);
   assert.ok(divider[0].x0 > cards[2].x1 && divider[0].x1 < cards[3].x0, 'the divider between I and E');
@@ -370,23 +375,33 @@ test('E / I line: six state cards, I on the left and E on the right, M1 · M5 ·
   for (const g of [bigs, smalls]) assert.ok(g.every((m) => Math.abs(hh(m) - hh(g[0])) < 0.2 * hh(g[0])), 'one size for all the big ones, one for all the small ones (a hollow outline is kept inside the solid one\'s size)');
 });
 
-test('E / I line: over the big half how many candles ago that break was (0 = the newest candle, "99+" beyond), over no other half', () => {
+test('E / I line: beside the big half how many candles ago that break was (0 = the newest candle, "99+" beyond), beside no other half; not over it, so the line stays low', () => {
   const { c, L, s } = draw1280(smcOf(SMC));
   const cards = cardsOf(c, L);
   // I: M1 BOS 12, M5 CHoCH 0, M15 CHoCH 2; E: BOS 3 three times
   assert.deepEqual(cards.map((k) => k.halves.map((h) => h.age?.str ?? null)), [[null, '12'], ['0', null], ['2', null], [null, '3'], [null, '3'], [null, '3']]);
   for (const k of cards) for (const h of k.halves) if (h.age) {
     assert.equal(h.age.color, COLORS.text);
-    assert.ok(Math.abs((h.age.x0 + h.age.x1) / 2 - (h.mark.x0 + h.mark.x1) / 2) < 0.5, 'centred over its mark');
-    assert.ok(h.age.y1 <= h.mark.y0 + 0.15 * s, 'over it');
-    assert.ok(Math.abs(h.age.size - 0.46 * s) < 0.2, `the number's size ${h.age.size}`);
+    // beside the lit mark, in the room between the card's two halves: after a CHoCH (left half), before a BOS (right half), close to it
+    const left = h === k.halves[0], gap = left ? h.age.x0 - h.mark.x1 : h.mark.x0 - h.age.x1;
+    assert.ok(gap > 0.02 * s && gap < 0.25 * s, `${h.age.str}: next to its mark, ${(gap / s).toFixed(2)} s away`);
+    assert.ok(left ? h.age.x1 <= k.halves[1].mark.x0 - 0.05 * s : h.age.x0 >= k.halves[0].mark.x1 + 0.05 * s, 'it does not reach the other half\'s mark');
+    // level with the mark, not over it
+    const my = (h.mark.y0 + h.mark.y1) / 2, ay = (h.age.y0 + h.age.y1) / 2;
+    assert.ok(Math.abs(ay - my) < 0.12 * s, `${h.age.str}: level with its mark`);
+    assert.ok(h.age.y1 > h.mark.y0 && h.age.y0 < h.mark.y1, 'in the mark\'s own height: nothing above it');
+    assert.equal(h.age.align, left ? 'left' : 'right', 'written from the mark outwards: its digits stay next to it');
+    assert.ok(Math.abs(h.age.size - 0.46 * s) < 0.2, `the number's size ${h.age.size}: unchanged, as big as before`);
   }
+  // nothing is above the marks any more: no text higher than the marks' top (the line has no head room)
+  const markTop = Math.min(...cards.flatMap((k) => k.halves.map((h) => h.mark?.y0 ?? Infinity)));
+  for (const t of c.texts.filter((x) => x.y0 >= L.smc.y - 1e-6)) assert.ok(t.y0 >= markTop - 0.15 * s, `"${t.str}" is not over the marks`);
   // 99 is written, 100 and more are "99+" (a little smaller, so it keeps its room); no age known: no number
   const ages = (bosAge) => cardsFor(smcOf({ M1: { external: { ...UP, bosAge }, internal: UP } }))[3].halves[1].age;
   assert.equal(ages(99).str, '99');
   const long = ages(100);
   assert.equal(long.str, '99+');
-  assert.ok(Math.abs(long.size - 0.42 * s) < 0.2 && long.x1 - long.x0 <= 1.68 * s / 2, 'it fits over its half');
+  assert.ok(Math.abs(long.size - 0.38 * s) < 0.2 && long.x1 - long.x0 <= 0.77 * s, 'it fits in its room beside the mark');
   assert.equal(ages(1e9).str, '99+');
   assert.equal(ages(null), null);
   assert.equal(ages(undefined), null);
@@ -401,10 +416,10 @@ test('E / I line: over the big half how many candles ago that break was (0 = the
 test('E / I line: under each card one bar, how far the close is from the swing whose break would be the next CHoCH: longer = farther, amber when near; E\'s is twice as long a scale as I\'s', () => {
   const { c, L, s } = draw1280(smcOf(SMC));
   const cards = cardsOf(c, L);
-  const W = 1.5 * s;
+  const W = 1.76 * s;
   for (const k of cards) {
     assert.ok(k.track && k.fill, 'a track and a fill');
-    assert.ok(Math.abs(k.track.x1 - k.track.x0 - W) < 1e-6, 'a full bar is 1.5 s long');
+    assert.ok(Math.abs(k.track.x1 - k.track.x0 - W) < 1e-6, 'a full bar is 1.76 s long');
     assert.ok(Math.abs((k.track.x0 + k.track.x1) / 2 - (k.x0 + k.x1) / 2) < 0.5, 'centred under its card');
     assert.ok(k.fill.x0 >= k.track.x0 - 1e-6 && k.fill.x1 <= k.track.x1 + 1e-6, 'the fill in its track');
     assert.ok(k.track.y0 > Math.max(...k.halves.map((h) => h.mark.y1)) - 0.1 * s, 'under the marks');
@@ -440,7 +455,7 @@ test('E / I line: no break yet or no data is a grey dash in each half, nothing e
     assert.ok(sh.dashes.every((b) => b.color === COLORS.na), name);
     assert.equal(sh.dashes.length, 12);
     // level with the middle of a triangle's height, so the line reads as one
-    for (const b of sh.dashes) assert.ok(Math.abs((b.y0 + b.y1) / 2 - (L.smc.y + L.smc.h / 2 + 0.04 * s)) < 1e-6, `${name}: centred`);
+    for (const b of sh.dashes) assert.ok(Math.abs((b.y0 + b.y1) / 2 - (L.smc.y + L.smc.h / 2 - 0.15 * s)) < 1e-6, `${name}: centred`);
     assert.deepEqual(c.texts.filter((t) => t.y0 >= L.smc.y - 1e-6), [], `${name}: no text, a font's dash least of all`);
   }
   // a mix: M1 of E has no data, M15 of I has no break yet; the cards of the others are whole
@@ -502,15 +517,16 @@ test('E / I line: a pill behind the cards that lean one way: over all three, or 
   assert.equal(smcShapes(split.c, split.L).pills.length, 0);
 });
 
-test('E / I line: the same width in every state, never wider than the old line (11.85 text sizes at least), one line inside its box at every shape', () => {
+test('E / I line: the same width in every state, never wider than the very old line at its widest (14.8 text sizes), one line inside its box at every shape', () => {
   const W = { bos: 1, choch: 1, bosT: 5, chochT: 12, run: 2, bosAge: 120, chochAge: 99, flip: 0 };
   const widest = smcOf({ M1: { external: W, internal: W }, M5: { external: W, internal: W }, M15: { external: W, internal: W } });
   assert.deepEqual(widest.map((r) => r.cells.map((x) => x.whipsaw)), [[true, true, true], [true, true, true]]);
   const states = [['widest', widest], ['data', smcOf(SMC)], ['unknown', smcOf(null)], ['no break', smcOf({ M1: { external: { bos: 0, choch: 0 }, internal: { bos: 0, choch: 0 } } })]];
   const extentOf = (c, L) => { const k = smcShapes(c, L).cards; return [k[0].x0, k.at(-1).x1]; };
-  // the old line was 11.85 sizes wide with no whipsaw and up to 14.8 with five; the new one is the same in every state
+  // the very old line was 11.85 sizes wide with no whipsaw and up to 14.8 with five (the age over the mark made the
+  // cards narrower, 11.7); with the age beside the mark the line is as wide as that widest old one, and the same in every state
   const base = draw1280(widest), [bx0, bx1] = extentOf(base.c, base.L);
-  assert.ok((bx1 - bx0) / base.s < 11.85, `${((bx1 - bx0) / base.s).toFixed(2)} sizes wide`);
+  assert.ok((bx1 - bx0) / base.s < 14.8 && (bx1 - bx0) / base.s > 14, `${((bx1 - bx0) / base.s).toFixed(2)} sizes wide`);
   for (const [name, smc] of states) {
     const one = draw1280(smc), [x0, x1] = extentOf(one.c, one.L);
     assert.ok(Math.abs(x0 - bx0) < 1e-6 && Math.abs(x1 - bx1) < 1e-6, `${name}: the same width`);
@@ -546,6 +562,34 @@ test('E / I line: the same width in every state, never wider than the old line (
       }
     }
   }
+});
+
+test('E / I line: lower than a line, so the chart (and every engine line over it) gets the room; the marks and numbers keep their size', () => {
+  for (const aspect of SHAPES) {
+    const { width, height } = pictureSize(aspect), radius = (CORNER_CSS * width) / 260, at = aspect.toFixed(2);
+    // the same picture with the E / I line a whole line high (what it was): the chart was smaller, the other lines were higher
+    for (const rows of [[SMC_H], [SMC_H, TREND_H], [SMC_H, TREND_H, 1, 1]]) {
+      const now = pipLayout(width, height, radius, rows.length, height, rows), was = pipLayout(width, height, radius, rows.length, height, [1, ...rows.slice(1)]);
+      assert.equal(now.chart.h - was.chart.h, was.smc.h - now.smc.h, `${at}: the chart gets all the room the line gave up`);
+      assert.ok(now.chart.h > was.chart.h && now.chart.y === was.chart.y, `${at}: the chart is bigger, from the same top`);
+      for (let k = 1; k < rows.length; k++) assert.equal(now.rows[k].y - was.rows[k].y, was.smc.h - now.smc.h, `${at}: the lines above come down by as much`);
+      assert.equal(now.rows[0].y + now.rows[0].h, was.rows[0].y + was.rows[0].h, `${at}: still at the bottom edge`);
+    }
+    // the marks and the numbers: the size the whole line gave them (0.72 of it), not 0.72 of the lower box
+    const c = recorder(), L = drawPip(c, model({ smc: smcOf(SMC) }), { width, height, radius });
+    const s = 0.72 * L.line, sh = smcShapes(c, L), cards = cardsOf(c, L);
+    const lit = cards.flatMap((k) => k.halves.filter((h) => h.lit));
+    assert.equal(lit.length, 6, at);
+    for (const h of lit.filter((x) => !x.mark.hollow)) assert.ok(Math.abs(h.mark.y1 - h.mark.y0 - 0.9 * 0.62 * s) < 0.02 * s, `${at}: a lit solid mark is 0.9 s × 0.62`);
+    for (const h of lit.filter((x) => x.age)) assert.ok(Math.abs(h.age.size - 0.46 * s) < 0.11, `${at}: a number is 0.46 s (${h.age.size} vs ${(0.46 * s).toFixed(1)})`);
+    assert.equal(sh.marks.length, 12, at);
+    // and all of it inside the lower line, with some room over and under
+    for (const m of sh.marks) assert.ok(m.y0 > L.smc.y + 0.03 * L.smc.h && m.y1 < L.smc.y + L.smc.h - 0.03 * L.smc.h, `${at}: a mark inside the line`);
+    for (const k of cards) assert.ok(k.track.y0 > Math.max(...k.halves.map((h) => h.mark.y1)) && k.track.y1 < L.smc.y + L.smc.h, `${at}: the bar under the marks, inside the line`);
+  }
+  // 16:9, a phone's window: the line 60 px high (was 79) and the chart 19 px higher
+  const R = (CORNER_CSS * 1280) / 260, P = pipLayout(1280, 720, R, 2, 720, [SMC_H, TREND_H]), Q = pipLayout(1280, 720, R, 2, 720, [1, TREND_H]);
+  assert.deepEqual([P.smc.h, Q.smc.h, Math.round(P.chart.h - Q.chart.h)], [60, 79, 19]);
 });
 
 test('E / I cells: BOS when the latest break confirms its way, CHoCH while it does not, a whipsaw after two CHoCHs in a row', () => {
@@ -1860,7 +1904,7 @@ test('taller picture: the engine\'s line is added under the chart, which keeps i
     const { line, gap } = lineOf(width, height);
     assert.equal(L.line, line, 'lines as tall as at the base shape');
     // the base picture: the chart over the trend line and the E / I line
-    const base = pipLayout(width, height, radius, 2, height, [1, TREND_H]);
+    const base = pipLayout(width, height, radius, 2, height, [SMC_H, TREND_H]);
     assert.deepEqual([L.pad, L.edge, L.head, L.chart.y], [base.pad, base.edge, base.head, base.chart.y]);
     if (frame.height === height + rsiExtra(width, height)) assert.equal(L.chart.h, base.chart.h - gap, `${aspect.toFixed(2)}`);
     else {
@@ -1868,12 +1912,13 @@ test('taller picture: the engine\'s line is added under the chart, which keeps i
       assert.ok(L.chart.h < base.chart.h - gap && L.chart.h > 0.3 * height, `${aspect.toFixed(2)}: ${L.chart.h}`);
     }
   }
-  // 16:9: 1280 × 783 (the RSI line); the candles 403 px high (were 299: the top line and the E / I
-  // line out at the edges, the strip back to 0.72 of a line without the reading, the trend line lower)
+  // 16:9: 1280 × 783 (the RSI line); the candles 422 px high (were 403 with a whole line for the E / I line,
+  // 299 before that: the top line and the E / I line out at the edges, the strip back to 0.72 of a line
+  // without the reading, the trend line lower, the E / I line lower: its age is beside the mark)
   const f = pictureFrame(16 / 9, true);
   assert.deepEqual(f, { width: 1280, height: 783, base: 720 });
   const L16 = drawPip(recorder(), withRsi(null), { ...f, radius: (CORNER_CSS * 1280) / 260 });
-  assert.equal(Math.round(areaOf(L16).h), 403);
+  assert.equal(Math.round(areaOf(L16).h), 422);
   // without the RSI engine: the picture is as before
   for (const aspect of SHAPES) assert.deepEqual(pictureFrame(aspect), { ...pictureSize(aspect), base: pictureSize(aspect).height });
 });
@@ -2092,7 +2137,7 @@ test('taller picture for two engine lines: the chart keeps its height (one gap l
     assert.deepEqual(one, pictureFrame(aspect, true), 'one line: as the RSI engine\'s picture');
     const { width, height } = pictureSize(aspect), frame = pictureFrame(aspect, 2), radius = (CORNER_CSS * width) / 260;
     const L = drawPip(recorder(), withFlow(FLOW_CASES.climax), { ...frame, radius });
-    const { line, gap } = lineOf(width, height), today = pipLayout(width, height, radius, 2, height, [1, TREND_H]).chart.h - gap;
+    const { line, gap } = lineOf(width, height), today = pipLayout(width, height, radius, 2, height, [SMC_H, TREND_H]).chart.h - gap;
     assert.equal(engineExtra(width, height, 2), 2 * line - gap);
     assert.equal(engineExtra(width, height, 1), rsiExtra(width, height));
     assert.equal(engineExtra(width, height, 0), 0);
@@ -2246,7 +2291,7 @@ test('trend line: snug around its readings: TREND_H (0.84) of a line high, chips
   for (const aspect of SHAPES) {
     const frame = pictureSize(aspect), radius = (CORNER_CSS * frame.width) / 260, at = aspect.toFixed(2);
     const c = checkDrawing(model({ trend: trendOf(value) }), aspect, radius, `trend @ ${at}`, frame);
-    const L = pipLayout(frame.width, frame.height, radius, 2, frame.height, [1, TREND_H]);
+    const L = pipLayout(frame.width, frame.height, radius, 2, frame.height, [SMC_H, TREND_H]);
     const r = L.rows[1], line = L.line;
     assert.equal(r.h, Math.round(TREND_H * line), at);
     const T = textsIn(c, r);

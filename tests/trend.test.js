@@ -4,7 +4,7 @@ import {
   trendStrength, trendTools, windowStrength, trendReading, TREND_MIN_CANDLES, TREND_BANDS, TREND_WEIGHTS, TREND_FLOOR,
 } from '../src/analyzers/trend.js';
 import { TrendFeed, TREND_TIMEFRAMES, TREND_RETRY_MS } from '../src/data/trendFeed.js';
-import { drawPip, pipLayout, trendOf, chartOf, smcOf, TREND_LEAN, TREND_H } from '../src/ui/pipDraw.js';
+import { drawPip, pipLayout, trendOf, chartOf, smcOf, TREND_LEAN, TREND_H, SMC_H } from '../src/ui/pipDraw.js';
 
 /*
  * The trend-strength engine (src/analyzers/trend.js), its one reading per timeframe
@@ -312,7 +312,7 @@ test('row: drawn right above the E / I line, one line, inside the picture, no te
       const base = { live: true, chart: chartOf([], null), smc: smcOf(null) };
       const c = recorder();
       const L = drawPip(c, { ...base, trend: trendOf(value) }, { width, height, radius: 100 });
-      assert.deepEqual(L, pipLayout(width, height, 100, 2, height, [1, TREND_H]), 'two lines, the trend line TREND_H of a line high');
+      assert.deepEqual(L, pipLayout(width, height, 100, 2, height, [SMC_H, TREND_H]), 'two lines, the trend line TREND_H of a line high');
       assert.equal(L.rows[1].h, Math.round(0.84 * L.line));
       const row = L.rows[1];
       const mine = c.texts.filter((t) => t.y0 >= row.y - 1e-6 && t.y1 <= row.y + row.h + 1e-6);

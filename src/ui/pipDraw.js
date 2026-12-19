@@ -48,8 +48,12 @@
  *    (a filled ▲ / ▼), green bullish, red bearish, a grey bar for none yet or no data. The half that is the
  *    current state is big and lit: the latest break is a BOS = the direction is confirmed (the right half);
  *    it is a CHoCH = the turn is not yet confirmed by a BOS in its new direction (the left half); the other
- *    half is a small grey reminder of the latest break of its kind. Over the lit half a number: how many
- *    candles ago that break happened (0 = the newest finished candle, "99+" beyond). Under the card one bar
+ *    half is a small grey reminder of the latest break of its kind. Beside the lit mark, in the room between
+ *    the card's two halves, a number: how many candles ago that break happened (0 = the newest finished
+ *    candle, "99+" beyond), level with the mark and written from it outwards (after a CHoCH, before a BOS);
+ *    not over it, so the line needs no head room and is SMC_H (0.76) of a line high: the chart and the
+ *    lines above get the room, while the marks and the numbers keep the size they had in a whole line
+ *    (0.72 of it). Under the card one bar
  *    ("health"): how far the close is from the swing whose break would be the next CHoCH, the card's trend
  *    turning: long = far, short = near, amber when within half an ATR (I; one ATR for E, whose bar is twice as
  *    long, 8 ATRs against 4). It is measured, not a forecast. A small amber ~ inside a hollow lit mark: a
@@ -153,7 +157,8 @@ export function lineOf(width, base) {
  *  - chart: the candles and the strip under them, from under the head (never above pad, so its
  *    corners are clear of the rounded ones) down to a gap above the top line.
  *  - rows: `rows` lines of text, the lowest first, down at the bottom edge, touching each other;
- *    `smc` (the E / I line) is always the lowest. heights: each line's height × line (default 1).
+ *    `smc` (the E / I line) is always the lowest. heights: each line's height × line (default 1,
+ *    the E / I line's SMC_H).
  *    A line near the bottom is moved in from the sides as far as the corners need at its bottom.
  * base: the height the line size and the margins are taken from (default the picture's): a picture
  * made taller for more lines (src/ui/videoPip.js) keeps the lines and the chart of its base.
@@ -167,7 +172,7 @@ export function pipLayout(width, height, radius = 0, rows = 1, base = height, he
   const lines = [];
   let y = height - edge;
   for (let k = 0; k < n; k++) {
-    const f = heights?.[k], h = Number.isFinite(f) && f > 0 ? Math.round(f * line) : line;
+    const f = heights?.[k] ?? (k === 0 ? SMC_H : 1), h = Number.isFinite(f) && f > 0 ? Math.round(f * line) : line;
     const x = Math.max(pad, cornerInset(radius, height - y));
     lines.push({ x, y: y - h, w: width - 2 * x, h });
     y -= h;
@@ -354,14 +359,26 @@ export function structureLines(x) {
 /** The E / I line's colour of a side: bullish green, bearish red, none grey. */
 const smcColor = (dir) => COLORS[dir > 0 ? 'bull' : dir < 0 ? 'bear' : 'na'];
 
-/** The state cards of the E / I line, in text-size units (s = 0.72 × the line's height, the size of the marks). */
+/**
+ * The E / I line's height in lines (SMC_H of `line`). The age is written beside the lit mark, not over it, so
+ * the line needs no head room: it is lower than a line and the chart above it (and every engine line, which
+ * keeps its own height) gets the room. The marks and the numbers keep their size: it is taken from the whole
+ * line (smcLine), not from this lower height.
+ */
+export const SMC_H = 0.76;
+
+/** The state cards of the E / I line, in text-size units (s = 0.72 × a whole line, the size of the marks). */
 const SMC_CARD = Object.freeze({
-  half: 0.84, // a card's half: CHoCH on the left, BOS on the right
-  gap: 0.2, // between the cards of a group
-  group: 0.6, // between I and E, with a thin divider in it
+  room: 0.76, // a half's room: the lit mark is 0.70 wide
+  num: 0.74, // the room between the two halves, where the age is written next to the lit mark
+  air: 0.07, // between the age and the marks beside it
+  gap: 0.14, // between the cards of a group
+  group: 0.44, // between I and E, with a thin divider in it
   edge: 0.12, // room a pill may reach beyond its first and last card: always kept, so the size never jumps when one comes
   lit: 0.9, // the mark of the half that is the current state
   small: 0.62, // the mark of the other half (grey)
+  markY: -0.09, // the lit mark's centre above the line's middle (the small one is 0.04 lower, a dash 0.06 higher)
+  barY: 0.27, // the top of the health bar under it
   bg: 'rgba(255,255,255,0.055)',
   divider: 'rgba(255,255,255,0.22)',
   track: 'rgba(255,255,255,0.13)',
@@ -370,31 +387,35 @@ const SMC_CARD = Object.freeze({
 const SMC_FLIP_FULL = Object.freeze({ I: 4, E: 8 });
 /** An age above this is written "99+". */
 const SMC_AGE_MAX = 99;
+/** A card's width in text-size units. */
+const SMC_CARD_W = 2 * SMC_CARD.room + SMC_CARD.num;
 /** The line's width in text-size units: six cards, the gaps in each group, the one between the groups, the pills' room: the same in every state. */
-const SMC_WIDTH = 6 * 2 * SMC_CARD.half + 4 * SMC_CARD.gap + SMC_CARD.group + 2 * SMC_CARD.edge;
+const SMC_WIDTH = 6 * SMC_CARD_W + 4 * SMC_CARD.gap + SMC_CARD.group + 2 * SMC_CARD.edge;
 
 /**
  * The contents of one state card: its two halves, CHoCH (hollow mark) on the left and BOS (solid) on the
  * right, drawn from `x0` (its left edge) at the line's middle `y`, text size s. The half that is the current state is big, lit
- * and has the age over it; the other is a small grey reminder; a grey bar where there is no break yet / no data.
- * Under the card the health bar (the distance to the next CHoCH swing, `full` ATRs = a full bar).
+ * and has the age written beside it, in the room between the halves, next to the lit mark; the other is a small grey
+ * reminder; a grey bar where there is no break yet / no data. Under the card the health bar (the distance to the
+ * next CHoCH swing, `full` ATRs = a full bar).
  */
 function smcCard(c, cell, x0, y, s, full) {
-  const { half, lit, small } = SMC_CARD;
+  const { room, num, air, lit, small, markY } = SMC_CARD;
   [['choch', true], ['bos', false]].forEach(([kind, hollow], i) => {
-    const dir = cell[kind], on = cell.state === kind, cx = x0 + (i + 0.5) * half * s;
-    if (!dir) { bar(c, cx, y + 0.04 * s, 0.92 * s, COLORS.na); return; }
-    const my = y + (on ? 0.1 : 0.14) * s;
+    const dir = cell[kind], on = cell.state === kind, cx = x0 + (i ? room + num + room / 2 : room / 2) * s;
+    if (!dir) { bar(c, cx, y + (markY - 0.06) * s, 0.92 * s, COLORS.na); return; }
+    const my = y + (markY + (on ? 0 : 0.04)) * s;
     mark(c, cx, my, (on ? lit : small) * s, dir > 0, hollow, on ? smcColor(dir) : COLORS.na);
     if (!on) return;
     if (cell.age != null) {
-      const long = cell.age > SMC_AGE_MAX;
-      text(c, long ? `${SMC_AGE_MAX}+` : String(cell.age), cx, y - 0.4 * s, (long ? 0.42 : 0.46) * s, COLORS.text, { align: 'center' });
+      // written from the lit mark towards the other half, as far as that half's small mark lets it
+      const long = cell.age > SMC_AGE_MAX, near = TRI.w * lit / 2 + air, reach = room + num - TRI.w * (lit + small) / 2 - 2 * air;
+      text(c, long ? `${SMC_AGE_MAX}+` : String(cell.age), cx + (i ? -near : near) * s, my + 0.02 * s, (long ? 0.38 : 0.46) * s, COLORS.text, { align: i ? 'right' : 'left', maxW: reach * s });
     }
     if (kind === 'choch' && cell.whipsaw) text(c, '~', cx, my + (dir > 0 ? 0.085 : -0.085) * lit * s, 0.5 * lit * s, COLORS.poc, { align: 'center' });
   });
   if (cell.flip != null && cell.dir) {
-    const w = 1.5 * s, h = 0.13 * s, bx = x0 + (2 * half * s - w) / 2, by = y + 0.52 * s;
+    const w = 1.76 * s, h = 0.12 * s, bx = x0 + (SMC_CARD_W * s - w) / 2, by = y + SMC_CARD.barY * s;
     const f = Math.max(0.1, Math.min(1, cell.flip / full));
     roundRect(c, bx, by, w, h, h / 2);
     c.fillStyle = SMC_CARD.track;
@@ -409,10 +430,12 @@ function smcCard(c, cell, x0, y, s, full) {
  * The E / I line: I's three state cards, a divider, E's three (M1 · M5 · M15 each), centred in the box and
  * shrunk together when it is wider (one line, always). A pill (all three timeframes lean one way, or only
  * M5 and M15) lies behind its cards' marks: the backgrounds and pills are drawn first, then the marks.
+ * `line`: the whole line's height the size is taken from (the box r is SMC_H of it): the marks and the numbers
+ * are as big as they were when the box was a whole line high.
  */
-function smcLine(c, rows, r) {
-  const { half, gap, group, edge } = SMC_CARD, cardW = 2 * half;
-  const s0 = 0.72 * r.h, k = Math.min(1, r.w / (SMC_WIDTH * s0)), s = s0 * k, y = r.y + r.h / 2;
+function smcLine(c, rows, r, line = r.h) {
+  const { gap, group, edge } = SMC_CARD, cardW = SMC_CARD_W;
+  const s0 = 0.72 * line, k = Math.min(1, r.w / (SMC_WIDTH * s0)), s = s0 * k, y = r.y + r.h / 2;
   let x = r.x + (r.w - SMC_WIDTH * s) / 2 + edge * s;
   const groups = rows.map((row, ri) => {
     if (ri) x += group * s;
@@ -422,7 +445,7 @@ function smcLine(c, rows, r) {
   });
   for (const { at } of groups) {
     for (const x0 of at) {
-      roundRect(c, x0 - 0.02 * s, r.y + 0.09 * r.h, cardW * s + 0.04 * s, 0.82 * r.h, 0.2 * r.h);
+      roundRect(c, x0 - 0.02 * s, r.y + 0.04 * r.h, cardW * s + 0.04 * s, 0.92 * r.h, 0.2 * r.h);
       c.fillStyle = SMC_CARD.bg;
       c.fill();
     }
@@ -434,8 +457,8 @@ function smcLine(c, rows, r) {
   }
   for (const { row, at } of groups) {
     if (!row.pill) continue;
-    const pad = 0.12 * s, x0 = at[row.pill.from] - pad, x1 = at[row.pill.to] + cardW * s + pad;
-    roundRect(c, x0, r.y + 0.07 * r.h, x1 - x0, 0.86 * r.h, 0.22 * r.h);
+    const pad = 0.08 * s, x0 = at[row.pill.from] - pad, x1 = at[row.pill.to] + cardW * s + pad;
+    roundRect(c, x0, r.y + 0.02 * r.h, x1 - x0, 0.96 * r.h, 0.22 * r.h);
     c.fillStyle = alpha(smcColor(row.pill.dir), PILL_ALPHA[row.pill.from === 0 ? 'all' : 'big'][row.pill.sure ? 1 : 0]);
     c.fill();
   }
@@ -1651,7 +1674,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height } =
   const rsi = model.rsi === undefined ? null : rsiOf(model.rsi);
   const flow = model.flow === undefined ? null : flowOf(model.flow);
   const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
-  const heights = [1, ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : [])];
+  const heights = [SMC_H, ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : [])];
   const below = 1 + (trend ? 1 : 0) + extra.length;
   const L = pipLayout(width, height, radius, heights.length, b, heights);
   // the RSI and volume lines: their state chips one over the other, as wide (the same k)
@@ -1668,7 +1691,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height } =
     vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
     level: model.level === undefined ? undefined : levelOf(model.level),
   });
-  smcLine(c, model.smc ?? smcOf(null), L.smc);
+  smcLine(c, model.smc ?? smcOf(null), L.smc, L.line);
   if (trend) trendRow(c, trend, L.rows[1], L.line);
   extra.forEach((parts, i) => row(c, parts, L.rows[i + 1 + (trend ? 1 : 0)]));
   if (rsi) rsiRow(c, rsi, rsiAt, rf, k);
