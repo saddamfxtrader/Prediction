@@ -8,6 +8,7 @@ import { TrendFeed } from './data/trendFeed.js';
 import { StructureFeed } from './data/structureFeed.js';
 import { RsiFeed } from './data/rsiFeed.js';
 import { VolumeFeed } from './data/volumeFeed.js';
+import { LevelFeed } from './data/levelFeed.js';
 import { BreakoutSound } from './ui/sound.js';
 
 /*
@@ -41,6 +42,8 @@ const structures = new StructureFeed({ now: () => market.now(), onChange: () => 
 const rsiFeed = new RsiFeed({ structures, seconds: market.seconds });
 /** The volume engine (FLOW): the same candles' volumes and the kept seconds, asks for nothing. */
 const volumeFeed = new VolumeFeed({ structures, seconds: market.seconds });
+/** The key-level engine: the same finished candles and the M5 ranges, asks for nothing. */
+const levelFeed = new LevelFeed({ structures });
 
 /**
  * The floating window's picture: the M5 chart with its running candle, the ranges of the trend
@@ -51,7 +54,8 @@ const volumeFeed = new VolumeFeed({ structures, seconds: market.seconds });
  * once per candle, in the engine's context) lifted by how far the running candle has gone so far.
  * Above the trend strength, the RSI engine of M1, M5 and M15 (src/data/rsiFeed.js; unknown while
  * there is no candle, so the picture keeps its shape from the start), and above it the volume
- * engine's line (src/data/volumeFeed.js, the same way).
+ * engine's line (src/data/volumeFeed.js, the same way). The key level (src/data/levelFeed.js): the one
+ * level that matters now, null when there is none; it is drawn as one line in the chart.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {
@@ -66,7 +70,8 @@ function pipModel() {
   const vol = live ? volOf(volatilityNow(fresh ? e.ctx.vol : null, running, elapsedShare(left * 1000, e.tf.ms))) : null;
   const rsi = rsiFeed.value({ now: market.now(), price: c, m5: fresh ? { history: e.ctx.rsi, recent, running } : null, bias: ses.smc.external });
   return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc.external), smc: smcOf({ ...structures.value(), M5: ses.smc }),
-    trend: trendOf(trends.value()), vol, rsi, flow: volumeFeed.value({ now: market.now() }) };
+    trend: trendOf(trends.value()), vol, rsi, flow: volumeFeed.value({ now: market.now() }),
+    level: levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges }) };
 }
 
 floating = new FloatingWindow(win, { pipSource: pipModel });

@@ -100,6 +100,7 @@
  */
 import { trendReading, TREND_LEAN } from '../analyzers/trend.js';
 import { VOL_LEVELS } from '../analyzers/volatility.js';
+import { ROLES as LEVEL_ROLES, STATES as LEVEL_STATES } from '../analyzers/levels.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -699,21 +700,23 @@ function volLine(c, vol, right, cy, size, maxW) {
  * ranges and the latest E CHoCH / BOS lines among them, over a strip 0.72 line high (the
  * volatility). No candles: "no data yet".
  * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left, lines } (chartOf).
- * ex: { status (statusOf: the badge, none without it), vol (volOf's value or null: the volatility
+ * ex: { level (levelOf: the key level; null: none now; undefined: no level engine, the chart as ever), status (statusOf: the badge, none without it), vol (volOf's value or null: the volatility
  * line, "--" for null; none when undefined) }. The badge is also drawn without candles.
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
   const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line), strip = ps * 1.2;
   const area = { x: r.x, y: r.y, w: r.w, h: r.h - strip }, hy = head.y + head.h / 2;
   const labelW = text(c, ch.label, head.x, hy, ls, COLORS.info, { maxW: head.w * 0.4 });
-  const list = (ch.candles ?? []).slice(-Math.max(1, Math.floor(area.w / slot)));
+  const LV = ex.level; // undefined: no level engine (the chart as ever); null: none now; else the key level (levelOf)
+  const gut = LV === undefined ? 0 : Math.round(LEVEL_GUTTER * area.w); // the narrow price column at the right, kept while the engine runs
+  const list = (ch.candles ?? []).slice(-Math.max(1, Math.floor((area.w - gut) / slot)));
   if (!list.length || !(area.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
     statusAt(c, ch, head, ls, labelW, 0, ex.status);
     return;
   }
   // newest candle at the right edge
-  const right = area.x + area.w;
+  const right = area.x + area.w - gut;
   const midOf = (i) => right - (list.length - 1 - i) * slot - slot / 2;
   // the ranges seen: from their first candle shown (x0; own candles up to x1) on to the right
   // edge while they run, to the breakout candle's middle once broken (xEnd)
@@ -731,6 +734,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   for (const b of list) { if (b.h > hi) hi = b.h; if (b.l < lo) lo = b.l; }
   for (const { r: rg } of drawn) { hi = Math.max(hi, rg.hi); lo = Math.min(lo, rg.lo); } // a box drawn is whole on the scale
   for (const { b } of marks) { hi = Math.max(hi, b.price); lo = Math.min(lo, b.price); } // and a line drawn
+  const lvP = LV ? levelPlan(LV, hi, lo) : null; // the key level: on the scale (within LEVEL_CAP_ATR of the candles), else only a tag at the edge
+  if (lvP?.scale) { hi = Math.max(hi, LV.price); lo = Math.min(lo, LV.price); }
   if (!(hi > lo)) { hi += 1; lo -= 1; }
   const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
   // top right: the time left until the running candle closes; between it and the label: the status badge
@@ -739,6 +744,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // bottom right, in the strip under the candles: the market's volatility, one small line
   if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, area.y + area.h + strip / 2, 0.38 * line, r.w * 0.9);
   for (const d of drawn) rangeBack(c, d.r, d.x0, d.x1, d.xEnd, py, line, slot);
+  if (lvP?.scale) levelLine(c, LV, py(LV.price), area.x, area.x + area.w, line); // behind the candles
   // the candles: one path and one fill per colour
   const body = Math.max(1, slot * 0.66), wick = Math.max(1, body / 4);
   const bars = { bull: [], bear: [], na: [] };
@@ -772,7 +778,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // the latest E BOS and CHoCH lines (the CHoCH on top), then their words (the CHoCH's first)
   for (const { b, span } of marks) structureLine(c, b, span, py, line);
   const taken = [];
-  for (const { b, span } of [...marks].reverse()) structureWord(c, b, span, py, area, line, taken);
+  const wordArea = gut ? { ...area, w: area.w - gut } : area; // the words stay out of the price column
+  for (const { b, span } of [...marks].reverse()) structureWord(c, b, span, py, wordArea, line, taken);
   // the price now: a faint thin line across the chart
   if (Number.isFinite(ch.price) && ch.running) {
     const was = c.globalAlpha, { price } = rangeLines(line);
@@ -781,6 +788,164 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     c.fillRect(area.x, py(ch.price) - price / 2, area.w, price);
     c.globalAlpha = was;
   }
+  if (LV) levelLabel(c, LV, lvP, { py, area, gut, line, strip, r });
+}
+
+/*
+ * The key level (src/analyzers/levels.js): ONE horizontal line across the chart, behind the candles,
+ * its price and role in a narrow column at the right, the rest in the strip under the chart.
+ *  - The line is violet and dashed (a dash pattern and a width per state, so it is told from the
+ *    blue range lines, the amber POC and the green / red structure lines without the colour: with
+ *    some kinds of colour vision violet and blue look alike). Behind the candles: it never hides one.
+ *  - The column (LEVEL_GUTTER of the chart's width, at the right, kept while the engine runs so
+ *    the candles do not change width when a level comes and goes) holds the price and the role with
+ *    its three importance dots, on the side of the line away from the price now. No candle, price
+ *    line, range, structure line or word, top line or strip is ever there.
+ *  - The strip's free left side holds the names it is made of, the importance, the state and the
+ *    distance in ATR; shortened (the distance first, then the names), never smaller than 0.3 line.
+ *  - The level is on the price scale when it is within the candles or LEVEL_CAP_ATR of them; farther
+ *    out only a tag at the top (or bottom) of the column with an arrow and its distance in ATR,
+ *    so one far level never flattens the candles.
+ */
+export const LEVEL_COLORS = Object.freeze({ line: '#b48cff', ink: '#f3edff', dim: '#8d7bb8' });
+/** The price column's share of the chart's width. */
+export const LEVEL_GUTTER = 0.135;
+/** A level this far (ATR) beyond the candles still widens the price scale to its true place; farther it gets only a tag. */
+export const LEVEL_CAP_ATR = 1;
+/** The line per state: width (in lines), dash pattern (at 79 px a line), opacity. */
+const LEVEL_STYLE = Object.freeze({
+  FRESH: { w: 0.030, dash: [14, 9], a: 0.85 }, TESTED: { w: 0.030, dash: [14, 9], a: 0.85 }, APPROACH: { w: 0.032, dash: [14, 9], a: 0.95 },
+  TESTING: { w: 0.048, dash: [16, 6], a: 1 }, REJECT: { w: 0.048, dash: [16, 6], a: 1 }, SWEPT: { w: 0.040, dash: [14, 5, 3, 5], a: 1 },
+  RETEST: { w: 0.040, dash: [16, 6], a: 1 }, BROKEN: { w: 0.030, dash: [3, 8], a: 0.6 },
+});
+
+/** The picture's key level from the engine's value ({ price, role, tags, str, st, dev, d, a }), or null when it is not whole. */
+export function levelOf(m) {
+  if (!m || typeof m !== 'object') return null;
+  const tags = Array.isArray(m.tags) ? m.tags.filter((t) => typeof t === 'string' && t).slice(0, 3) : [];
+  const ok = Number.isFinite(m.price) && m.price > 0 && Number.isFinite(m.a) && m.a > 0 && Number.isFinite(m.d)
+    && LEVEL_ROLES.includes(m.role) && LEVEL_STATES.includes(m.st) && tags.length > 0 && Number.isInteger(m.str) && m.str >= 1 && m.str <= 3;
+  return ok ? { price: m.price, role: m.role, tags, str: m.str, st: m.st, dev: m.dev === true, d: m.d, a: m.a } : null;
+}
+
+const levelPrice = (p) => Math.round(p).toLocaleString('en-US');
+/** Where a level is against the candles' price span: on the scale, or (farther than LEVEL_CAP_ATR beyond) only a tag; side +1 above, −1 below. */
+function levelPlan(lv, hi, lo) {
+  const side = lv.price > hi ? 1 : lv.price < lo ? -1 : 0;
+  const out = side > 0 ? (lv.price - hi) / lv.a : side < 0 ? (lo - lv.price) / lv.a : 0;
+  return { side, out, scale: side === 0 || out <= LEVEL_CAP_ATR };
+}
+
+/** The level's line across x0 .. x1 at y. */
+function levelLine(c, lv, y, x0, x1, line) {
+  const S = LEVEL_STYLE[lv.st] ?? LEVEL_STYLE.FRESH, u = line / 79;
+  c.save();
+  c.setLineDash(S.dash.map((d) => d * u));
+  c.lineCap = 'butt';
+  c.lineWidth = Math.max(1.5, S.w * line);
+  c.strokeStyle = alpha(lv.st === 'BROKEN' ? LEVEL_COLORS.dim : LEVEL_COLORS.line, S.a);
+  c.beginPath();
+  c.moveTo(x0, y);
+  c.lineTo(x1, y);
+  c.stroke();
+  c.restore();
+}
+
+/** Three importance dots of text size s from x (cy: their middle), n of them filled; the width is 1.38 s. */
+function levelDots(c, x, cy, s, n) {
+  for (let i = 0; i < 3; i++) {
+    c.beginPath();
+    c.arc(x + (0.23 + 0.46 * i) * s, cy, 0.15 * s, 0, TAU);
+    if (i < n) { c.fillStyle = LEVEL_COLORS.line; c.fill(); } else { c.strokeStyle = LEVEL_COLORS.dim; c.lineWidth = Math.max(1.2, 0.07 * s); c.stroke(); }
+  }
+}
+
+/** A small triangle (pointing up or down) of height s centred on (x, y). */
+function levelArrow(c, x, y, s, up) {
+  c.beginPath();
+  c.moveTo(x, y + (up ? -s / 2 : s / 2));
+  c.lineTo(x + 0.62 * s, y + (up ? s / 2 : -s / 2));
+  c.lineTo(x - 0.62 * s, y + (up ? s / 2 : -s / 2));
+  c.closePath();
+  c.fillStyle = LEVEL_COLORS.line;
+  c.fill();
+}
+
+/**
+ * The column: the price over / under the line and the role with its dots (right-aligned at xr, inside
+ * gw), or, for a level off the scale, the tag at the edge. Every text is at least 0.3 line: what does
+ * not fit at that size is left out (the arrow, then "ATR" after the distance) or moves to a row of its own.
+ */
+function levelColumn(c, lv, P, { py, area, gut, line }) {
+  const fs = 0.34 * line, fmin = 0.3 * line, gw = gut - 8, xr = area.x + area.w - 3;
+  const word = levelPrice(lv.price), ww = measure(c, word, 1) || 1;
+  const s1 = Math.min(1.12 * fs, (0.98 * gw) / ww), s2 = Math.min(s1, Math.max(0.8 * s1, fmin));
+  /** The role (and its tail or the dots) in one row at y: its width at s2, and the size it is drawn in (never shrunk below fmin: null when it does not fit). */
+  const fit = (str, tail) => {
+    const rw = measure(c, str, s2), dw = tail ? measure(c, tail, s2) : 1.38 * s2, gap = 0.3 * s2;
+    const k = Math.min(1, gw / (rw + gap + dw));
+    return k * s2 >= fmin - 1e-6 ? { k, rw, dw, gap } : null;
+  };
+  const role = (y, tail) => {
+    const f = fit(lv.role, tail);
+    if (!f) { // the column is too narrow even for the role and the dots at 0.3 line: the role alone, as big as the column lets it
+      text(c, lv.role, xr, y, s2, LEVEL_COLORS.line, { align: 'right', maxW: gw });
+      return;
+    }
+    text(c, lv.role, xr - (f.rw + f.gap + f.dw) * f.k, y, s2 * f.k, LEVEL_COLORS.line);
+    if (tail) text(c, tail, xr, y, s2 * f.k, LEVEL_COLORS.line, { align: 'right' });
+    else levelDots(c, xr - f.dw * f.k, y, s2 * f.k, lv.str);
+  };
+  if (P.scale) {
+    const dir = lv.role === 'RES' || lv.role === 'BSL' ? -1 : 1; // away from the price now
+    const cy = Math.min(Math.max(py(lv.price), area.y + 2.3 * s1), area.y + area.h - 2.3 * s1);
+    text(c, word, xr, cy + dir * 0.85 * s1, s1, LEVEL_COLORS.ink, { align: 'right', maxW: gw });
+    role(cy + dir * 1.95 * s1);
+    return;
+  }
+  // off the scale: a tag at the top (or the bottom) edge: the price (with an arrow if it fits at 0.3 line), then
+  // the role with the distance in ATR; when they do not fit side by side, the role with its dots and the distance each in a row
+  const up = P.side > 0, sign = up ? '+' : '−', dist = Math.abs(lv.d).toFixed(1);
+  const tail = [`${sign}${dist}ATR`, `${sign}${dist}`].find((t) => fit(lv.role, t));
+  const rows = tail ? 2 : 3, row = (i) => (up ? area.y + (1.1 + 1.15 * i) * s1 : area.y + area.h - (1.1 + 1.15 * (rows - 1 - i)) * s1);
+  const arrow = (0.98 * (gw - 1.2 * s1)) / ww >= fmin; // room for the arrow beside the price at 0.3 line or more
+  if (arrow) levelArrow(c, area.x + area.w - gut + 5 + 0.45 * s1, row(0), 0.8 * s1, up);
+  text(c, word, xr, row(0), arrow ? Math.min(s1, (0.98 * (gw - 1.2 * s1)) / ww) : s1, LEVEL_COLORS.ink, { align: 'right' });
+  if (tail) role(row(1), tail);
+  else {
+    role(row(1));
+    const size = (t) => Math.min(s2, (0.98 * gw) / (measure(c, t, 1) || 1));
+    const t3 = [`${sign}${dist} ATR`, `${sign}${dist}`].find((t) => size(t) >= fmin - 1e-6) ?? `${sign}${dist}`;
+    text(c, t3, xr, row(2), size(t3), LEVEL_COLORS.line, { align: 'right' });
+  }
+}
+
+/** The strip's reading at its left: the names, the dots, the state and the distance, shortened to maxW (never below 0.3 line). */
+function levelStrip(c, lv, x, y, line, maxW) {
+  const fs = 0.38 * line, gap = 0.6 * fs, floor = (0.3 * line) / fs;
+  const state = lv.st === 'REJECT' && lv.dev ? 'REJECT?' : lv.st;
+  const dist = `${Math.abs(lv.d).toFixed(1)} ATR`;
+  const stateColor = lv.st === 'BROKEN' ? LEVEL_COLORS.dim : LEVEL_COLORS.line;
+  for (const [names, far] of [[lv.tags, true], [lv.tags, false], [lv.tags.slice(0, 2), false], [lv.tags.slice(0, 1), false]]) {
+    const parts = [{ s: names.join('·'), col: LEVEL_COLORS.dim }, { dots: true }, { s: state, col: stateColor }, ...(far ? [{ s: dist, col: COLORS.muted }] : [])];
+    const ws = parts.map((p) => (p.dots ? 1.38 * fs : measure(c, p.s, fs)));
+    const total = ws.reduce((a, b) => a + b, 0) + gap * (parts.length - 1), k = Math.min(1, maxW / total);
+    if (k < floor) continue;
+    let px = x;
+    parts.forEach((p, i) => {
+      if (p.dots) levelDots(c, px, y, fs * k, lv.str);
+      else text(c, p.s, px, y, fs * k, p.col);
+      px += (ws[i] + gap) * k;
+    });
+    return;
+  }
+}
+
+/** The level's column and strip reading (the line is drawn earlier, behind the candles). */
+function levelLabel(c, lv, P, G) {
+  if (!lv) return;
+  levelColumn(c, lv, P, G);
+  levelStrip(c, lv, G.r.x, G.area.y + G.area.h + G.strip / 2, G.line, G.r.w * 0.5);
 }
 
 /** The trend-strength row's timeframes, in order (src/data/trendFeed.js). */
@@ -1396,6 +1561,9 @@ function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
  * reading at its left, then M1 · M5 · M15; none when the key is missing.
  * flow (optional, src/analyzers/volume.js flowModel; null: unknown): the volume line above the RSI
  * line (above the lines under it without RSI); none when the key is missing.
+ * level (optional, src/analyzers/levels.js readLevel; null: no level now): the key level, one line across
+ * the chart with its price and role in a narrow column at the right and its reading in the strip; with
+ * the key missing the chart is drawn exactly as before (levelOf).
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * Returns the layout used.
@@ -1421,6 +1589,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height } =
   candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.head, L.line, {
     status: model.status,
     vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
+    level: model.level === undefined ? undefined : levelOf(model.level),
   });
   row(c, smcParts(model.smc ?? smcOf(null)), L.smc);
   if (trend) trendRow(c, trend, L.rows[1], L.line);
