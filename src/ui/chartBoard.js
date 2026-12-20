@@ -8,7 +8,7 @@ import { drawPip, lineOf, chartView, pipLayout, SMC_H, TREND_H } from './pipDraw
  *  - Only on the chart: a layer lies exactly over the chart's box (from under its top line down to its bottom,
  *    the floating VOL / key-level line included) and takes the touches there. The top line, the engines' lines
  *    under the chart, the session card and the rest of the page scroll and behave as ever.
- *  - One finger (or the mouse) dragged right: older candles come in from the left; dragged left: back towards
+ *  - One finger (or the mouse) dragged right on the candles: older candles come in from the left; dragged left: back towards
  *    the newest. Let go while moving: it glides on and slows down. Two fingers apart: zoomed in (fewer, wider
  *    candles), together: zoomed out (more, narrower), around the point between the fingers, which may also move
  *    the chart. The mouse wheel zooms around the pointer; a sideways swipe of a touchpad scrolls.
@@ -21,7 +21,14 @@ import { drawPip, lineOf, chartView, pipLayout, SMC_H, TREND_H } from './pipDraw
  *    picture filled the space left under the session card (that space at least the floating window's widest
  *    shape, at most its tallest), and the lines under it at their own size right under it: the picture ends
  *    above the window's bottom, so the page needs no scrolling on a phone.
- *  - A price scale of round numbers in the column right of the candles (pipDraw draws it with a view only).
+ *  - A price scale of round numbers in the column right of the candles (pipDraw draws it with a view only),
+ *    the column only as wide as a price needs (narrower than the floating window's).
+ *  - One finger dragged up or down on the price scale moves everything on the chart up or down together
+ *    (candles, ranges, structure lines and words, the key level, trendlines, patterns, marks, the price line and
+ *    the scale's labels): the chart's vertical position, nothing else (not the candles' times, not the zoom).
+ *    The top line, the floating VOL / key-level line at the chart's bottom and the lines under it stay put.
+ *  - Scrolled back (older candles), a small round button by the price scale takes the chart back to the
+ *    newest candle and the price now (its vertical position too) in a quick glide; at the newest it hides.
  *  - Not drawn while the page is hidden or the window is popped out (Document Picture-in-Picture keeps the
  *    session card alone, as before).
  */
@@ -62,6 +69,10 @@ export function boardHeight(w, fill, dpr = 1) {
 const GLIDE_DECAY = 0.996, GLIDE_STOP = 0.002;
 /** The mouse wheel's zoom: a factor e^(−k · Δy px). */
 const WHEEL_ZOOM = 0.002;
+/** The back-to-the-newest button: shown once the newest candle is this many candles right of the edge; its glide (ms). */
+export const LIVE_SHOW = 0.5, LIVE_MS = 260;
+/** The button's size and its distance from the price scale and the floating line (CSS px). */
+const LIVE_SIZE = 34, LIVE_GAP = 8;
 
 /**
  * How many candles the newest one is moved right of the chart's edge, for the candles now (newest last):
@@ -101,7 +112,7 @@ export class ChartBoard {
     this.el = el;
     this.body = body;
     this.model = null;
-    this.view = { zoom: 1, back: null };
+    this.view = { zoom: 1, back: null, lift: 0 };
     this.info = null; // the view as last drawn (pipDraw's L.view)
     this.pointers = new Map();
     this.css = { w: 0, h: 0 };
@@ -110,15 +121,26 @@ export class ChartBoard {
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', 'M5 chart: drag to scroll back, pinch or wheel to zoom');
     this.ctx = this.canvas.getContext('2d');
+    // the touch layers: over the candles (scroll, zoom) and over the price scale (the chart up or down)
     this.touch = document.createElement('div');
     this.touch.className = 'board-touch';
-    el.append(this.canvas, this.touch);
-    const t = this.touch;
-    t.addEventListener('pointerdown', (e) => this.#down(e));
-    t.addEventListener('pointermove', (e) => this.#move(e));
-    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) t.addEventListener(ev, (e) => this.#up(e));
-    t.addEventListener('wheel', (e) => this.#wheel(e), { passive: false });
-    t.addEventListener('gesturestart', (e) => e.preventDefault()); // older Safari: no page zoom on the chart
+    this.scale = document.createElement('div');
+    this.scale.className = 'board-scale';
+    // the button back to the newest candle, shown while scrolled back
+    this.live = document.createElement('button');
+    this.live.type = 'button';
+    this.live.className = 'board-live';
+    this.live.setAttribute('aria-label', 'Back to the newest candle');
+    this.live.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5 8 8l-4.5 4.5M8.5 3.5 13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    this.live.addEventListener('click', () => this.#toLive());
+    el.append(this.canvas, this.touch, this.scale, this.live);
+    for (const t of [this.touch, this.scale]) {
+      t.addEventListener('pointerdown', (e) => this.#down(e));
+      t.addEventListener('pointermove', (e) => this.#move(e));
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) t.addEventListener(ev, (e) => this.#up(e));
+      t.addEventListener('wheel', (e) => this.#wheel(e), { passive: false });
+      t.addEventListener('gesturestart', (e) => e.preventDefault()); // older Safari: no page zoom on the chart
+    }
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this.#size()) : null;
     ro?.observe(el);
     if (body) ro?.observe(body);
@@ -164,13 +186,25 @@ export class ChartBoard {
     if (!this.model || !this.css.w || !this.#shown()) return;
     const { width, height } = this.canvas;
     const slot0 = Math.max(5, 0.4 * lineOf(width, height).line);
-    const view = { slot: slot0 * this.view.zoom, offset: offsetIn(this.view.back, this.#candles()) };
+    const view = { slot: slot0 * this.view.zoom, offset: offsetIn(this.view.back, this.#candles()), lift: this.view.lift };
     let L;
     try { L = drawPip(this.ctx, this.model, { width, height, radius: RADIUS_CSS * this.dpr, base: height, view }); } catch { return; }
     this.info = L.view ?? null;
-    // the touch layer exactly over the chart's box
-    const k = 1 / this.dpr, s = this.touch.style;
-    s.left = `${L.chart.x * k}px`; s.top = `${L.chart.y * k}px`; s.width = `${L.chart.w * k}px`; s.height = `${L.chart.h * k}px`;
+    if (!this.info) return;
+    // the touch layers exactly over the chart's box: the candles, and the price scale's column right of them
+    const k = 1 / this.dpr, I = this.info, place = (el, x0, x1) => {
+      const s = el.style;
+      s.left = `${x0 * k}px`; s.top = `${L.chart.y * k}px`; s.width = `${(x1 - x0) * k}px`; s.height = `${L.chart.h * k}px`;
+    };
+    place(this.touch, L.chart.x, I.x1);
+    place(this.scale, I.x1, L.chart.x + L.chart.w);
+    // the button: by the price scale, above the floating line; shown while scrolled back
+    const b = this.live.style;
+    b.left = `${I.x1 * k - LIVE_GAP - LIVE_SIZE}px`; b.top = `${I.yf * k - LIVE_GAP - LIVE_SIZE}px`;
+    const show = I.offset > LIVE_SHOW;
+    if (show !== ('show' in this.live.dataset)) {
+      if (show) this.live.dataset.show = ''; else delete this.live.dataset.show;
+    }
   }
 
   /** Draws at the next frame (gestures: many moves, one drawing a frame). */
@@ -178,12 +212,12 @@ export class ChartBoard {
     this.frame ??= requestAnimationFrame(() => this.#draw());
   }
 
-  /** Sets the view (offset in candles, slot in picture px), kept within its limits as the chart has them. */
-  #set(offset, slot) {
+  /** Sets the view (offset in candles, slot in picture px, lift in the chart's heights), kept within its limits as the chart has them. */
+  #set(offset, slot, lift = this.info?.lift) {
     const I = this.info;
     if (!I) return;
-    const V = chartView({ offset, slot }, I.n, I.x1 - I.x0, I.slot0);
-    this.view = { zoom: V.slot / I.slot0, back: backOf(V.offset, this.#candles()) };
+    const V = chartView({ offset, slot, lift }, I.n, I.x1 - I.x0, I.slot0);
+    this.view = { zoom: V.slot / I.slot0, back: backOf(V.offset, this.#candles()), lift: V.lift };
     this.info = { ...I, ...V };
     this.#redraw();
     return V;
@@ -198,18 +232,21 @@ export class ChartBoard {
   #down(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
-    this.touch.setPointerCapture?.(e.pointerId);
+    const on = e.currentTarget ?? this.touch;
+    on.setPointerCapture?.(e.pointerId);
     this.#stopGlide();
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    this.touch.dataset.drag = '';
+    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, scale: on === this.scale });
+    on.dataset.drag = '';
     this.#start();
   }
 
-  /** A gesture (re)starts from the pointers now: one = a drag, two = a pinch. */
+  /** A gesture (re)starts from the pointers now: one = a drag (on the price scale: the chart up or down), two = a pinch. */
   #start() {
     const I = this.info, pts = [...this.pointers.values()];
     if (!I || !pts.length) { this.gesture = null; return; }
-    if (pts.length === 1) {
+    if (pts.length === 1 && pts[0].scale) {
+      this.gesture = { kind: 'lift', y: pts[0].y, lift: I.lift };
+    } else if (pts.length === 1) {
       this.gesture = { kind: 'drag', x: pts[0].x, offset: I.offset, samples: [{ t: performance.now(), offset: I.offset }] };
     } else {
       const [a, b] = pts, cx = (a.x + b.x) / 2;
@@ -220,11 +257,14 @@ export class ChartBoard {
   #move(e) {
     if (!this.pointers.has(e.pointerId)) return;
     e.preventDefault();
-    this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.pointers.set(e.pointerId, { ...this.pointers.get(e.pointerId), x: e.clientX, y: e.clientY });
     const g = this.gesture, I = this.info;
     if (!g || !I) return;
     const px = this.canvas.width / (this.canvas.getBoundingClientRect().width || 1); // picture px per CSS px
-    if (g.kind === 'drag') {
+    if (g.kind === 'lift') { // the finger's way down over the chart's height: everything on it follows the finger
+      const p = this.pointers.values().next().value;
+      this.#set(I.offset, I.slot, g.lift + ((p.y - g.y) * px) / Math.max(1, I.y1 - I.y0));
+    } else if (g.kind === 'drag') {
       const p = this.pointers.values().next().value;
       const V = this.#set(g.offset + ((p.x - g.x) * px) / I.slot, I.slot);
       const now = performance.now();
@@ -243,6 +283,7 @@ export class ChartBoard {
     const g = this.gesture;
     if (this.pointers.size) { this.#start(); return; } // a finger of two lifted: the other one drags on
     delete this.touch.dataset.drag;
+    delete this.scale.dataset.drag;
     this.gesture = null;
     if (g?.kind !== 'drag' || e.type === 'pointercancel') return;
     // a fling: the speed of the last 100 ms, if the finger was still moving when it lifted
@@ -262,6 +303,21 @@ export class ChartBoard {
       v = next.v;
       if (!V || !v || V.offset <= 0 || V.offset >= V.maxOffset) { this.glideFrame = null; return; } // stopped, or at an end
       this.glideFrame = requestAnimationFrame(step);
+    };
+    this.glideFrame = requestAnimationFrame(step);
+  }
+
+  /** Back to the newest candle and the price now (the chart's vertical position too), in a quick glide (none if motion is reduced). */
+  #toLive() {
+    const I = this.info;
+    if (!I) return;
+    this.#stopGlide();
+    const from = { offset: I.offset, lift: I.lift }, t0 = performance.now();
+    const still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const step = (t) => {
+      const k = still ? 1 : Math.min(1, Math.max(0, (t - t0) / LIVE_MS)), e = 1 - (1 - k) ** 3; // ease out
+      this.#set(from.offset * (1 - e), this.info.slot, from.lift * (1 - e));
+      this.glideFrame = k < 1 ? requestAnimationFrame(step) : null;
     };
     this.glideFrame = requestAnimationFrame(step);
   }

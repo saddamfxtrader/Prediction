@@ -1,9 +1,12 @@
 /*
  * Dev check of the dashboard's chart: the real app (index.html, live Binance data) in Chromium as a phone
  * (Pixel 7: touch, 412 px wide), driven with real touch input (Chrome's own touch events, as a finger makes):
- *   1. at the start: the chart under the session card, the newest candle at the right edge;
- *   2. one finger dragged right on the chart: older candles;
+ *   1. at the start: the chart under the session card, the newest candle at the right edge, no button;
+ *   2. one finger dragged right on the chart: older candles, the button back to the newest shows;
+ *   2b. one finger dragged down on the price scale: the chart moves down, the lines under it stay, the page
+ *       does not scroll;
  *   3. two fingers spread apart: zoomed in; 4. pinched together: zoomed out;
+ *   4b. the button tapped: back to the newest candle (one more drag left changes nothing), the button hides;
  *   5. one finger dragged left: back to the newest, where it stops (one more drag left changes nothing);
  *   6. one finger dragged on the engines' lines under the chart: the chart does not move.
  * Every step is a screenshot (png/live-*.png) and the chart's pixels are compared with the step before
@@ -50,7 +53,8 @@ try {
   await page.waitForTimeout(8000); // the context and the engines' lines settle
   const cdp = await ctx.newCDPSession(page);
   const box = async (sel) => page.locator(sel).boundingBox();
-  const chart = await box('.board-touch'), board = await box('.board'), sessions = await box('.sessions');
+  const candles = await box('.board-touch'), scale = await box('.board-scale'), board = await box('.board'), sessions = await box('.sessions');
+  const chart = { x: candles.x, y: candles.y, width: candles.width + scale.width, height: candles.height }; // the candles and the price scale
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
   /** A gesture: each finger from its start to its end point, in steps. */
   async function gesture(paths, steps = 14) {
@@ -61,6 +65,17 @@ try {
     await touch('touchEnd', []);
     await page.waitForTimeout(700);
   }
+  const tap = async ([x, y]) => { await touch('touchStart', [[x, y]]); await page.waitForTimeout(60); await touch('touchEnd', []); await page.waitForTimeout(700); };
+  /** The button back to the newest: shown (as the page has it and as it is seen), its box. */
+  const button = () => page.evaluate(() => {
+    const b = document.querySelector('.board-live'), st = getComputedStyle(b), r = b.getBoundingClientRect();
+    return { shown: 'show' in b.dataset, seen: st.visibility === 'visible' && Number(st.opacity) > 0.99, box: { x: r.x, y: r.y, width: r.width, height: r.height } };
+  });
+  /** The lines under the chart (the canvas below the chart's box), to see that they stay. */
+  const rowPixels = () => page.evaluate(({ y }) => {
+    const cv = document.querySelector('.board canvas'), r = cv.getBoundingClientRect(), k = cv.width / r.width, y0 = Math.round((y - r.top) * k);
+    return Array.from(cv.getContext('2d').getImageData(0, y0, cv.width, cv.height - y0).data.filter((_, i) => i % 16 === 0));
+  }, { y: chart.y + chart.height + 2 });
   const shot = async (name) => {
     await page.waitForTimeout(100);
     const png = await page.screenshot({ path: path.join(out, `live-${name}.png`) });
@@ -75,13 +90,21 @@ try {
   const cy = chart.y + chart.height * 0.45, left = chart.x + chart.width * 0.2, rightX = chart.x + chart.width * 0.7;
   const diffShare = (a, b) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0) / a.length;
 
-  results.push({ step: '1 start', board, sessions, chart, boardUnderSessions: board.y >= sessions.y + sessions.height - 1 });
+  results.push({ step: '1 start', board, sessions, chart, scaleWidth: scale.width, candlesWidth: candles.width, boardUnderSessions: board.y >= sessions.y + sessions.height - 1, button: await button() });
   await shot('1-start');
   let before = await chartPixels();
   await gesture([[[left, cy], [rightX, cy]]]);
   await shot('2-drag-right-older');
   let now = await chartPixels();
-  results.push({ step: '2 drag right', chartChanged: diffShare(before, now) });
+  results.push({ step: '2 drag right', chartChanged: diffShare(before, now), button: await button() });
+  before = now;
+  // one finger down the price scale: the chart moves down; the lines under it stay; the page does not scroll
+  const sx = scale.x + scale.width / 2, rows0 = await rowPixels(), scroll0 = await page.evaluate(() => [scrollY, document.querySelector('.body')?.scrollTop ?? 0]);
+  await gesture([[[sx, cy - 60], [sx, cy + 60]]]);
+  await shot('2b-scale-drag-down');
+  now = await chartPixels();
+  const scroll1 = await page.evaluate(() => [scrollY, document.querySelector('.body')?.scrollTop ?? 0]);
+  results.push({ step: '2b scale drag', chartChanged: diffShare(before, now), rowsChanged: diffShare(rows0, await rowPixels()), pageScrolled: scroll0.join() !== scroll1.join() });
   before = now;
   const cx = chart.x + chart.width / 2;
   await gesture([[[cx - 30, cy], [cx - 120, cy]], [[cx + 30, cy], [cx + 120, cy]]]);
@@ -94,6 +117,15 @@ try {
   await shot('4-pinch-in-zoom-out');
   now = await chartPixels();
   results.push({ step: '4 pinch in', chartChanged: diffShare(before, now) });
+  before = now;
+  // the button: back to the newest candle and the price now; it hides there
+  const b = await button();
+  await tap([b.box.x + b.box.width / 2, b.box.y + b.box.height / 2]);
+  await shot('4b-button-back-to-newest');
+  now = await chartPixels();
+  const after = await button();
+  await gesture([[[rightX, cy], [left, cy]]]);
+  results.push({ step: '4b button', shownBefore: b, chartChanged: diffShare(before, now), buttonAfter: after, furtherDragLeftChanged: diffShare(now, await chartPixels()) });
   // back to the newest: drag left a long way
   for (let i = 0; i < 6; i++) await gesture([[[rightX, cy], [left, cy]]], 8);
   await shot('5-drag-left-newest');
@@ -122,9 +154,17 @@ try {
 const at = (step) => results.find((r) => r.step === step) ?? {};
 const fails = [
   !at('1 start').boardUnderSessions && 'the chart is not under the session card',
+  at('1 start').button?.shown !== false && 'the button shows at the newest',
   !(at('2 drag right').chartChanged > 0.05) && 'the drag right did not move the chart',
+  !(at('2 drag right').button?.shown && at('2 drag right').button?.seen) && 'no button when scrolled back',
+  !(at('2b scale drag').chartChanged > 0.05) && 'a drag on the price scale did not move the chart',
+  !(at('2b scale drag').rowsChanged < 0.02) && 'a drag on the price scale moved the lines under the chart',
+  at('2b scale drag').pageScrolled !== false && 'a drag on the price scale scrolled the page',
   !(at('3 pinch out').chartChanged > 0.05) && 'the pinch out did not zoom',
   !(at('4 pinch in').chartChanged > 0.05) && 'the pinch in did not zoom',
+  !(at('4b button').chartChanged > 0.05) && 'the button did not move the chart',
+  !(at('4b button').furtherDragLeftChanged < 0.02) && 'the button did not take the chart to the newest candle',
+  !(at('4b button').buttonAfter?.shown === false && at('4b button').buttonAfter?.seen === false) && 'the button did not hide at the newest',
   !(at('5 back to the newest').furtherDragLeftChanged < 0.02) && 'the drag left did not stop at the newest candle',
   !(at('6 drag on the lines').chartChanged < 0.02) && 'a drag on the engines\' lines moved the chart',
   at('pop out button').text?.trim() !== 'Pop out' && 'the Pop out button is gone',
