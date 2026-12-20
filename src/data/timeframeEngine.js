@@ -5,6 +5,9 @@ import { volatilityHistory } from '../analyzers/volatility.js';
 import { rsiHistory } from '../analyzers/rsi.js';
 import { trendlineHistory } from '../analyzers/trendlines.js';
 import { doubleHistory } from '../analyzers/doubles.js';
+import { hsHistory } from '../analyzers/headShoulders.js';
+import { flagHistory } from '../analyzers/flags.js';
+import { engulfHistory } from '../analyzers/engulfing.js';
 import { candleStart, secondStart } from '../core/utils.js';
 import { CHART_CANDLES } from '../config.js';
 
@@ -148,6 +151,9 @@ export class TimeframeEngine {
     const ctx = { openTime, context, open: official?.t === openTime ? official.o : null, local: !!local, recent, vol, rsi, tl };
     // the double tops and bottoms of the same finished candles, once per candle (no extra request)
     ctx.dbl = doubleHistory(bars.candles.filter((b) => b.t < openTime));
+    // the head & shoulders, the flags and the engulfing candles of the same finished candles, once per candle (no extra request)
+    const shut = bars.candles.filter((b) => b.t < openTime);
+    Object.assign(ctx, { hs: hsHistory(shut), flag: flagHistory(shut), eng: engulfHistory(shut) });
     if (ctx.open != null || ctx.local) this.ctx = ctx;
     if (local) this.pre = null;
     return ctx;

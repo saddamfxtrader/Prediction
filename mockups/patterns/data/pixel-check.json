@@ -1,0 +1,15 @@
+{
+ "at": "2026-12-20T06:25:27.160Z",
+ "base": "e528d2c7fd0db7476ca69edd9359fd32d3dc719a",
+ "pictures": 5976,
+ "bytes": 0,
+ "withPat": 70,
+ "kinds": {
+  "flag": 30,
+  "eg": 25,
+  "hs": 24
+ },
+ "pixels": 1042878400,
+ "control": 70,
+ "worst": null
+}

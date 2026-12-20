@@ -1,0 +1,23 @@
+{
+ "hs": {
+  "windows": 83386,
+  "checks": 5709,
+  "differ": 0,
+  "missing": 0,
+  "msPerWindow": 0.298
+ },
+ "flag": {
+  "windows": 83386,
+  "checks": 14909,
+  "differ": 0,
+  "missing": 0,
+  "msPerWindow": 0.294
+ },
+ "eg": {
+  "windows": 83386,
+  "checks": 22763,
+  "differ": 0,
+  "missing": 0,
+  "msPerWindow": 0.134
+ }
+}
