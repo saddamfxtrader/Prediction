@@ -1,0 +1,78 @@
+{
+ "colour": "#eedd88",
+ "table": {
+  "বুলিশ (সবুজ)": {
+   "normal": 57,
+   "protan": 24,
+   "deutan": 35,
+   "tritan": 61
+  },
+  "বেয়ারিশ (লাল)": {
+   "normal": 79,
+   "protan": 49,
+   "deutan": 26,
+   "tritan": 74
+  },
+  "Range (নীল)": {
+   "normal": 102,
+   "protan": 98,
+   "deutan": 105,
+   "tritan": 58
+  },
+  "POC (অ্যাম্বার)": {
+   "normal": 30,
+   "protan": 27,
+   "deutan": 25,
+   "tritan": 23
+  },
+  "Key Level (বেগুনি)": {
+   "normal": 108,
+   "protan": 100,
+   "deutan": 98,
+   "tritan": 31
+  },
+  "Micro-Trendline (অ্যাকোয়া)": {
+   "normal": 62,
+   "protan": 43,
+   "deutan": 52,
+   "tritan": 64
+  },
+  "ধূসর (na)": {
+   "normal": 61,
+   "protan": 62,
+   "deutan": 62,
+   "tritan": 36
+  },
+  "লেখা": {
+   "normal": 48,
+   "protan": 49,
+   "deutan": 47,
+   "tritan": 21
+  },
+  "VOL (সাদা)": {
+   "normal": 46,
+   "protan": 48,
+   "deutan": 45,
+   "tritan": 21
+  }
+ },
+ "min": {
+  "normal": {
+   "layer": "POC (অ্যাম্বার)",
+   "dE": 30
+  },
+  "protan": {
+   "layer": "বুলিশ (সবুজ)",
+   "dE": 24
+  },
+  "deutan": {
+   "layer": "POC (অ্যাম্বার)",
+   "dE": 25
+  },
+  "tritan": {
+   "layer": "লেখা",
+   "dE": 21
+  }
+ },
+ "note": "CIE76 ΔE in Lab; Machado 2009 severity 1 simulation"
+}

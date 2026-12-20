@@ -1,0 +1,82 @@
+{
+ "data": {
+  "from": "2026-03-01T00:00:00.000Z",
+  "to": "2026-12-18T23:55:00.000Z",
+  "m5": 84384,
+  "days": 293
+ },
+ "life": {
+  "born": 1432,
+  "perDay": 4.89,
+  "tops": 748,
+  "bottoms": 684,
+  "confirmed": 431,
+  "confirmedPct": 30.1,
+  "void": {
+   "over": 416,
+   "third": 305,
+   "time": 280
+  },
+  "failed": 229,
+  "failedPctOfConfirmed": 53.1,
+  "hit": 198,
+  "hitPctOfConfirmed": 45.9,
+  "stall": 4,
+  "confirmedAtBirth": 138
+ },
+ "shape": {
+  "spanCandles": [
+   6,
+   9,
+   19
+  ],
+  "heightATR": [
+   1.62,
+   2.47,
+   3.85
+  ],
+  "armedToConfirm": [
+   1,
+   4,
+   8
+  ]
+ },
+ "shown": {
+  "closes": 83385,
+  "nonePct": 84.2,
+  "armedPct": 6.6,
+  "confirmedPct": 1.7,
+  "finishedPct": 7.4,
+  "devPctOfMinutes": 12.1,
+  "devEpisodes": 4944,
+  "devBecamePattern": 1295,
+  "devBecamePct": 26.2,
+  "bornShown": 1203,
+  "bornSeenFormingPct": 86.5,
+  "livePctOfMinutes": {
+   "break": 0.4,
+   "over": 0.3,
+   "back": 0.2,
+   "hit": 0.1
+  },
+  "changesPer100Closes": 3.2,
+  "boxedPct": 0.2,
+  "aliveShownByEfficiency": {
+   "low": {
+    "closes": 25917,
+    "pct": 11.8
+   },
+   "mid": {
+    "closes": 35055,
+    "pct": 8.7
+   },
+   "high": {
+    "closes": 22413,
+    "pct": 3.8
+   }
+  }
+ },
+ "speed": {
+  "historyMsPerClose": 0.389
+ }
+}

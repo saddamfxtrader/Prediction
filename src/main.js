@@ -10,6 +10,7 @@ import { RsiFeed } from './data/rsiFeed.js';
 import { VolumeFeed } from './data/volumeFeed.js';
 import { LevelFeed } from './data/levelFeed.js';
 import { TrendlineFeed } from './data/trendlineFeed.js';
+import { DoubleFeed } from './data/doubleFeed.js';
 import { BreakoutSound } from './ui/sound.js';
 
 /*
@@ -47,6 +48,8 @@ const volumeFeed = new VolumeFeed({ structures, seconds: market.seconds });
 const levelFeed = new LevelFeed({ structures });
 /** The micro-trendline engine: the M5 engine's finished candles (its context) and the running candle, asks for nothing. */
 const trendlineFeed = new TrendlineFeed();
+/** The double top / bottom engine: the M5 engine's finished candles (its context) and the running candle, asks for nothing. */
+const doubleFeed = new DoubleFeed();
 
 /**
  * The floating window's picture: the M5 chart with its running candle, the ranges of the trend
@@ -60,6 +63,7 @@ const trendlineFeed = new TrendlineFeed();
  * engine's line (src/data/volumeFeed.js, the same way). The key level (src/data/levelFeed.js): the one
  * level that matters now, null when there is none; it is drawn as one line in the chart. The micro
  * trendlines (src/data/trendlineFeed.js): short diagonal lines of the small legs, null when there are none.
+ * The double top / bottom (src/data/doubleFeed.js): at most one M or W on the chart, null when there is none.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {
@@ -76,7 +80,8 @@ function pipModel() {
   return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc.external), smc: smcOf({ ...structures.value(), M5: ses.smc }),
     trend: trendOf(trends.value()), vol, rsi, flow: volumeFeed.value({ now: market.now() }),
     level: levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges }),
-    trendlines: trendlineFeed.value({ history: fresh ? e.ctx.tl : null, running }) };
+    trendlines: trendlineFeed.value({ history: fresh ? e.ctx.tl : null, running }),
+    doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }) };
 }
 
 floating = new FloatingWindow(win, { pipSource: pipModel });

@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Double Top / Bottom Engine · M5 — মকআপ</title>
+<meta name="claude:search" content="An interactive replay of a BTCUSDT M5 candlestick chart with automatically detected double tops (M) and double bottoms (W). Step candle by candle or minute by minute, compare the chart before and after side by side, switch window shapes, the small phone size and the frozen state, and follow each pattern's birth, confirmation, failure, void and end with an in-page no-repaint check.">
+<style>
+  :root { --bg:#07090d; --panel:#0e131b; --line:#1d2633; --text:#e9eef6; --muted:#98a3b6; --gold:#eedd88; --bull:#22c58b; --bear:#ff5367; --amber:#f5b83d; --na:#8a93a6; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Noto Sans Bengali", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding:16px 18px 10px; border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:baseline; flex-wrap:wrap; }
+  header h1 { margin:0; font-size:19px; letter-spacing:.2px; }
+  header h1 b { color:var(--gold); }
+  header .sub { color:var(--muted); font-size:13px; }
+  .tag { display:inline-block; padding:1px 8px; border:1px solid #2c3a4d; border-radius:99px; font-size:12px; color:var(--muted); margin-left:6px; }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 380px; gap:16px; padding:14px 18px 26px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; padding:10px; } header { padding:12px 10px 8px; } }
+  .stage { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start; }
+  .pic { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:8px; }
+  .pic h3 { margin:0 0 6px; font-size:13px; color:var(--muted); font-weight:600; display:flex; justify-content:space-between; gap:8px; }
+  .pic h3 .k { color:var(--text); }
+  .pic.after h3 .k { color:var(--gold); }
+  canvas.p { display:block; border-radius:10px; background:#05070b; max-width:100%; }
+  .side { display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+  .card h4 { margin:0 0 8px; font-size:13px; color:var(--muted); font-weight:600; letter-spacing:.2px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  button, select { font:inherit; color:var(--text); background:#141b26; border:1px solid #27344a; border-radius:9px; padding:6px 10px; cursor:pointer; touch-action:manipulation; }
+  button:hover { border-color:#3b4e6b; }
+  button.on { border-color:var(--gold); color:var(--gold); background:#1f1d12; }
+  .row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  input[type=range] { width:100%; accent-color: var(--gold); margin:10px 0 4px; }
+  .time { font-variant-numeric: tabular-nums; font-size:13px; color:var(--muted); }
+  .time b { color:var(--text); }
+  ul.ev { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+  ul.ev li { font-size:13px; padding:4px 8px; border-left:3px solid #2c3a4d; background:#0f151f; border-radius:0 8px 8px 0; }
+  ul.ev li.y { border-color:var(--gold); } ul.ev li.n { border-color:var(--na); }
+  .now { font-size:13.5px; }
+  .now b { color:var(--gold); }
+  .muted { color:var(--muted); font-size:12.5px; }
+  .ok { color:var(--bull); font-weight:700; } .bad { color:var(--bear); font-weight:700; }
+  .legend { display:grid; grid-template-columns: 150px 1fr; gap:6px 10px; align-items:center; }
+  .legend canvas { width:150px; height:66px; border-radius:8px; border:1px solid var(--line); }
+  .legend div { font-size:12.5px; }
+  .legend b { color:var(--text); }
+  kbd { font:11px ui-monospace, monospace; border:1px solid #2c3a4d; border-radius:4px; padding:0 4px; color:var(--muted); }
+  .phone { outline: 6px solid #1a2230; outline-offset:0; border-radius:14px; }
+  .note { border-left:3px solid var(--gold); padding:6px 10px; background:#16140c; border-radius:0 10px 10px 0; color:#efe8c8; font-size:12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1><b>Double Top / Bottom</b> Engine · M5 <span class="tag">মকআপ · ধাপ ১</span></h1>
+  <span class="sub">আসল BTCUSDT ডেটা (Binance) · ছবি আঁকে অ্যাপের নিজের <code>drawPip</code> · প্যাটার্ন খোঁজে আসল ইঞ্জিন, প্রতি ক্যান্ডেলে শেষ ৯৯৯টি বন্ধ ক্যান্ডেল নতুন করে পড়ে</span>
+</header>
+<main>
+  <section>
+    <div class="stage" id="stage">
+      <div class="pic before" id="picBefore"><h3><span class="k">আগে</span><span>আজকের অ্যাপ (হুবহু)</span></h3><canvas class="p" id="cvBefore"></canvas></div>
+      <div class="pic after"><h3><span class="k">পরে</span><span>একই ছবি + Double Top / Bottom</span></h3><canvas class="p" id="cvAfter"></canvas></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="time" id="time">লোড হচ্ছে…</div>
+      <div class="row" style="margin-top:8px">
+        <button id="bCandleBack" title="এক ক্যান্ডেল পেছনে">« ক্যান্ডেল</button>
+        <button id="bMinBack" title="এক মিনিট পেছনে">‹ মিনিট</button>
+        <button id="bPlay">▶ চালাও</button>
+        <button id="bMinFwd" title="এক মিনিট সামনে">মিনিট ›</button>
+        <button id="bCandleFwd" title="এক ক্যান্ডেল সামনে">ক্যান্ডেল »</button>
+        <select id="speed"><option value="900">ধীরে</option><option value="450" selected>মাঝারি</option><option value="150">দ্রুত</option></select>
+        <select id="stepKind"><option value="candle">ক্যান্ডেল ধরে</option><option value="minute">মিনিট ধরে</option></select>
+        <button id="bNext" title="পরের যে ক্লোজে প্যাটার্নের অবস্থা বদলায়">পরের ঘটনা ⇥</button>
+      </div>
+      <input type="range" id="slider" min="0" max="1" value="0">
+      <div class="muted">কিবোর্ড: <kbd>←</kbd>/<kbd>→</kbd> মিনিট, <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> ক্যান্ডেল, <kbd>Space</kbd> চালাও/থামাও, <kbd>N</kbd> পরের ঘটনা। চলতি ক্যান্ডেল প্রতি মিনিটে আসল M1 দামে বাড়ে; শেষ মিনিটের পর ক্যান্ডেল বন্ধ হয়, আর তখনই প্যাটার্নের অবস্থা বদলাতে পারে।</div>
+    </div>
+  </section>
+  <aside class="side">
+    <div class="card">
+      <h4>আসল মুহূর্তে যাও (ইঞ্জিনের খুঁজে পাওয়া)</h4>
+      <div class="chips" id="picks"></div>
+    </div>
+    <div class="card">
+      <h4>উইন্ডো</h4>
+      <div class="row" id="shapes"></div>
+      <div class="row" style="margin-top:8px" id="modes"></div>
+    </div>
+    <div class="card">
+      <h4>এই মুহূর্তে চার্টে</h4>
+      <div class="now" id="now"></div>
+    </div>
+    <div class="card">
+      <h4>এই ক্লোজে ইঞ্জিনে যা ঘটল</h4>
+      <ul class="ev" id="events"></ul>
+    </div>
+    <div class="card">
+      <h4>সততা-পরীক্ষা (এই পাতায়, এখনই)</h4>
+      <div id="repaint" class="muted"></div>
+      <div id="pixel" class="muted" style="margin-top:6px"></div>
+    </div>
+    <div class="card">
+      <h4>চিহ্নের অর্থ (প্যাটার্নের আসল আঁকার কোডে)</h4>
+      <div class="legend" id="legend"></div>
+      <div class="note" style="margin-top:8px">এটি বাজারের গঠন দেখায়, পূর্বাভাস নয়। আসল ডেটার পরীক্ষায় (development আর আলাদা রাখা hold-out) নিশ্চিত প্যাটার্নের পরের দাম এলোমেলো placebo-র চেয়ে ভালো ছিল না। তাই কোনো Buy/Sell, entry, SL/TP নেই; মাপা দূরত্ব শুধু জ্যামিতি।</div>
+    </div>
+  </aside>
+</main>
+<script type="module">
+import { makeSim } from '../trendlines/lib/sim.js';
+import { modelsAt, paint, frameOf, historiesAt } from './lib/pictures.js';
+import { drawLegend } from './lib/legend.js';
+import { doubleReading } from '../../src/analyzers/doubles.js';
+
+const $ = (id) => document.getElementById(id);
+const M5 = 300_000;
+const data = await (await fetch('./data/candles.json')).json();
+const stories = await (await fetch('./data/stories.json')).json().catch(() => ({}));
+const pixel = await (await fetch('./data/pixel-check.json')).json().catch(() => null);
+const sim = makeSim(data);
+const m5 = sim.C.M5, first = m5.findIndex((b) => b.t >= data.replayFrom);
+const last = m5.length - 2; // the newest candle that has every minute (its close is known)
+const q = new URLSearchParams(location.search);
+const S = { i: last, m: 1, shape: q.get('shape') ?? '16:9', live: q.get('frozen') !== '1', phone: q.get('phone') === '1', view: q.get('view') ?? 'both', playing: false };
+const at = (iso) => m5.findIndex((b) => b.t === Date.parse(iso));
+{ const k = at(q.get('T') ?? stories.top?.T); if (k >= first) { S.i = k; S.m = stories.top?.m ?? 3; } }
+if (q.get('m')) S.m = Math.min(5, Math.max(1, +q.get('m')));
+const slider = $('slider');
+slider.min = first; slider.max = last; slider.value = S.i;
+const bn = (s) => String(s).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
+const price = (p) => bn(Math.round(p).toLocaleString('en-US'));
+
+/** The pictures' width: side by side when both fit. */
+function fit() {
+  const frame = frameOf(S.shape);
+  const room = $('stage').clientWidth - 2, n = S.view === 'both' && room > 700 ? 2 : 1;
+  const byW = Math.floor((room - 12 * (n - 1)) / n - 18), byH = 720 * (frame.width / frame.height);
+  const w = S.phone ? 260 : Math.max(220, Math.min(byW, byH, frame.width / 1.4));
+  for (const id of ['cvBefore', 'cvAfter']) { $(id).style.width = `${Math.round(w)}px`; $(id).classList.toggle('phone', S.phone); }
+}
+new ResizeObserver(() => fit()).observe($('stage'));
+
+// ---- quick jumps: the real moments tools/find-stories.mjs found by what the engine read ----
+const PICKS = [['top', 'পরিষ্কার Double Top'], ['bottom', 'পরিষ্কার Double Bottom'], ['failed', 'নিশ্চিত হয়ে ব্যর্থ'], ['void', 'বাতিল'], ['chop', 'কোনো প্যাটার্ন নেই'], ['crowd', 'ভিড়ের মুহূর্ত'], ['dev', 'গঠনরত (চলতি)'], ['liveBreak', 'neckline ভাঙছে (চলতি)'], ['life', 'একটি প্যাটার্নের জীবন (শুরু থেকে)']];
+for (const [k, name] of PICKS) {
+  const st = stories[k]; if (!st) continue;
+  const b = document.createElement('button'); b.textContent = name;
+  b.onclick = () => { const j = at(st.T ?? st.first); if (j >= 0) { S.i = j; S.m = st.m ?? 1; render(); } };
+  $('picks').append(b);
+}
+for (const [v, name] of [['16:9', '16:9'], ['1:1', 'বর্গ'], ['9:16', '9:16']]) {
+  const b = document.createElement('button'); b.textContent = name; b.dataset.v = v;
+  b.onclick = () => { S.shape = v; render(); }; $('shapes').append(b);
+}
+const phoneBtn = document.createElement('button'); phoneBtn.textContent = 'ছোট ফোন (260 px)'; phoneBtn.onclick = () => { S.phone = !S.phone; render(); }; $('shapes').append(phoneBtn);
+const liveBtn = document.createElement('button'); liveBtn.onclick = () => { S.live = !S.live; render(); }; $('modes').append(liveBtn);
+const viewBtn = document.createElement('button'); viewBtn.onclick = () => { S.view = S.view === 'both' ? 'after' : 'both'; render(); }; $('modes').append(viewBtn);
+
+// ---- legend ----
+const LEG = [
+  ['dev', {}, '<b>গঠনরত</b> (চলতি): পুরো M ড্যাশে, দ্বিতীয় "=" ফাঁপা ও শ্বাস-নেওয়া। কখনো জমা থাকে না'],
+  ['armed', {}, '<b>দাঁড়িয়েছে</b>: দুই চূড়া নিশ্চিত; ভরাট রেখা, হালকা আভা, neckline ড্যাশে ডানে'],
+  ['confirmed', {}, '<b>নিশ্চিত</b>: বন্ধ ক্যান্ডেল neckline ভেঙেছে; ভরাট শেভরন, মাপা দূরত্ব ড্যাশে'],
+  ['done', {}, '<b>শেষ</b>: মাপা দূরত্ব ছুঁয়েছে (টিক ভরাট) বা সময় শেষ; সব ম্লান'],
+  ['failed', {}, '<b>ব্যর্থ</b>: নিশ্চিত হয়ে আবার ভেতরে বন্ধ; ধূসর, শেভরন ফাঁপা'],
+  ['void', {}, '<b>বাতিল</b>: চূড়া ছাড়িয়ে, তৃতীয় চূড়া, বা সময় শেষ; ধূসর ড্যাশ, ×'],
+  ['break', {}, '<b>ভাঙছে?</b> (চলতি): ফাঁপা শেভরন চলতি ক্যান্ডেলে'],
+  ['hit', {}, '<b>মাপা দূরত্ব ছুঁচ্ছে</b> (চলতি): রিং'],
+  ['confirmed', { bottom: true }, '<b>Double Bottom (W)</b>: একই ভাষা উল্টো দিকে'],
+];
+for (const [k, o, txt] of LEG) {
+  const cv = document.createElement('canvas'); cv.width = 300; cv.height = 132; drawLegend(cv, k, { ...o, line: 40 });
+  const d = document.createElement('div'); d.innerHTML = txt;
+  $('legend').append(cv, d);
+}
+$('pixel').innerHTML = pixel ? `<span class="${pixel.bytes === 0 ? 'ok' : 'bad'}">${pixel.bytes === 0 ? '✓' : '✗'} প্যাটার্ন না থাকলে ছবি হুবহু আজকের মতো</span>: ${bn(pixel.pictures.toLocaleString('en-US'))}টি ছবি (৩ আকার, লাইভ ও ঝাপসা, প্যাটার্ন-ছাড়া ৭ রকম মডেল) আজকের <code>pipDraw.js</code> আর পরিকল্পিত নতুন লাইনসহ ফাইলে আঁকা; ভিন্ন বাইট: <b>${bn(pixel.bytes)}</b>। নিয়ন্ত্রণ: প্যাটার্নসহ ${bn(pixel.control)}/${bn(pixel.withPat)} ছবি বদলেছে (পরীক্ষা বদল দেখতে পায়)। <code>node mockups/doubles/tools/pixel-check.mjs</code>` : '';
+
+// ---- honesty check: every pattern's points must never move, its state only go forward ----
+const RANK = { armed: 0, confirmed: 1, failed: 2, done: 2, void: 2 };
+const seen = new Map(); let checked = 0, moved = 0, back = 0;
+const geoOf = (H, P) => { const t = (i) => (i == null ? null : H.t - (H.n - 1 - i) * M5); return { g: JSON.stringify([t(P.fi), t(P.ai), P.ap, t(P.mi), P.np, t(P.bi), P.bp, P.tp]), ci: t(P.ci), r: RANK[P.st] }; };
+function check(H) {
+  for (const P of H.pats) {
+    const now = geoOf(H, P), was = seen.get(P.id);
+    if (was) { checked++; if (was.g !== now.g || (was.ci != null && was.ci !== now.ci)) moved++; if (now.r < was.r) back++; }
+    seen.set(P.id, now);
+  }
+}
+for (let j = Math.max(first, last - 600); j <= last; j++) check(historiesAt(sim, m5[j].t + M5).db);
+function showRepaint() {
+  $('repaint').innerHTML = moved || back ? `<span class="bad">✗ ${bn(moved)}টি বিন্দু সরেছে, ${bn(back)}টি অবস্থা পিছিয়েছে</span>` :
+    `<span class="ok">✓ কোনো প্যাটার্ন সরেনি, কোনো অবস্থা পেছায়নি</span> · খোলার সময় শেষ ৬০০টি ক্লোজ, প্রতিটিতে ইঞ্জিন শেষ ৯৯৯টি বন্ধ ক্যান্ডেল নতুন করে পড়েছে (অ্যাপ যেভাবে পড়বে; পেজ রিলোডের মতো): ${bn(seen.size)}টি প্যাটার্ন ${bn(checked)} বার মিলিয়ে দেখা, প্রতিবার একই বিন্দু। সামনে-পেছনে গেলেও পরীক্ষা চলতে থাকে।`;
+}
+
+// ---- this close's events: the engine at this close against the one before ----
+const KIND = (P) => (P.s > 0 ? 'Double Top (M)' : 'Double Bottom (W)');
+const WHY = { over: 'দাম চূড়া ছাড়িয়ে বন্ধ', third: 'তৃতীয় চূড়া', time: 'সময়ের মধ্যে ভাঙেনি', back: 'ভেতরে ফিরে বন্ধ', hit: 'মাপা দূরত্ব ছুঁয়েছে', stall: '২৪ ক্যান্ডেলে পৌঁছায়নি' };
+function eventsOf(Hp, Hn) {
+  const out = [], before = new Map((Hp?.pats ?? []).map((P) => [P.id, P]));
+  for (const P of Hn.pats) {
+    const W = before.get(P.id);
+    if (!W) {
+      if (P.born === Hn.n - 1) out.push(['y', `${KIND(P)}-এর জন্ম: দ্বিতীয় চূড়া সুইং হিসেবে নিশ্চিত${P.st === 'confirmed' ? '; neckline আগেই ভেঙেছিল, তাই জন্মেই নিশ্চিত' : P.st !== 'armed' ? ` (জন্মেই ${P.st})` : ''}`, P.id]);
+      continue;
+    }
+    if (W.st !== P.st) {
+      if (P.st === 'confirmed') out.push(['y', `${KIND(P)} নিশ্চিত: বন্ধ ক্যান্ডেল neckline ভেঙেছে`, P.id]);
+      else if (P.st === 'failed') out.push(['n', `${KIND(P)} ব্যর্থ: ${WHY[P.why]}`, P.id]);
+      else if (P.st === 'void') out.push(['n', `${KIND(P)} বাতিল: ${WHY[P.why]}`, P.id]);
+      else if (P.st === 'done') out.push(['y', `${KIND(P)} শেষ: ${WHY[P.why]}`, P.id]);
+    }
+    before.delete(P.id);
+  }
+  for (const P of before.values()) out.push(['', `${KIND(P)} চার্টের হিসাব থেকে সরে গেল (শেষ হওয়ার কয়েক ক্যান্ডেল পরে)`, P.id]);
+  return out;
+}
+const STATE = { dev: 'গঠনরত', armed: 'দাঁড়িয়েছে', confirmed: 'নিশ্চিত', done: 'শেষ', failed: 'ব্যর্থ', void: 'বাতিল' };
+const LIVE = { break: 'চলতি ক্যান্ডেল neckline-এর ওপারে', back: 'চলতি ক্যান্ডেল ভেতরে ফিরেছে', over: 'চলতি ক্যান্ডেল চূড়া ছাড়িয়েছে', hit: 'চলতি ক্যান্ডেল মাপা দূরত্ব ছুঁয়েছে' };
+const fmt = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
+const bd = (t) => new Date(t + 6 * 3600_000).toISOString().slice(11, 16);
+
+function render() {
+  const T = m5[S.i].t;
+  const frame = frameOf(S.shape, 260);
+  let prev = null, models = null;
+  for (let k = 1; k <= S.m; k++) { models = modelsAt(sim, T, k, { live: S.live, prev }); prev = { db: models.reading, tl: models.tl }; }
+  paint($('cvBefore'), 'before', models, frame);
+  paint($('cvAfter'), 'after', models, frame);
+  fit();
+  $('picBefore').style.display = S.view === 'both' ? '' : 'none';
+  slider.value = S.i;
+  const left = 300 - S.m * 60;
+  $('time').innerHTML = `ক্যান্ডেল <b>${fmt(T)} UTC</b> (বাংলাদেশ ${bd(T)}) · চলতি ক্যান্ডেলের <b>${bn(S.m)}</b> মিনিট গেছে, বাকি ${bn(Math.floor(left / 60))}:${bn(String(left % 60).padStart(2, '0'))}`;
+  for (const b of $('shapes').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === S.shape || (b === phoneBtn && S.phone));
+  liveBtn.textContent = S.live ? 'ডেটা: লাইভ' : 'ডেটা: থেমে আছে (ঝাপসা)'; liveBtn.classList.toggle('on', !S.live);
+  viewBtn.textContent = S.view === 'both' ? 'পাশাপাশি' : 'শুধু "পরে"'; viewBtn.classList.toggle('on', S.view !== 'both');
+  const R = models.reading, P = R?.pat;
+  if (P) {
+    const t = P.s > 0 ? 'চূড়া' : 'তলা', ht = (P.s * ((P.p1p + P.p2p) / 2 - P.trp)) / R.a;
+    $('now').innerHTML = `<b>${KIND(P)}</b> · ${STATE[P.st]}${P.why ? ` (${WHY[P.why]})` : ''}<br>দুই ${t}: ${price(P.p1p)} ও ${price(P.p2p)} · neckline ${price(P.trp)} · উচ্চতা ${bn(ht.toFixed(1))} ATR${P.tp != null ? ` · মাপা দূরত্ব ${price(P.tp)}` : ''}<br><span class="muted">${P.live ? `⟶ ${LIVE[P.live]} (চলতি ক্যান্ডেলের, বন্ধ হলে তবেই নিশ্চিত)` : P.st === 'dev' ? 'দ্বিতীয় চূড়া এখনো সুইং নয়: বদলাতে বা মুছে যেতে পারে' : 'চলতি ক্যান্ডেলে কিছু ঘটছে না'}</span>`;
+  } else $('now').innerHTML = '<span class="muted">কোনো প্যাটার্ন নেই। চার্ট আজকের মতোই।</span>';
+  const Hn = historiesAt(sim, T).db, Hp = historiesAt(sim, T - M5).db;
+  check(Hn); showRepaint();
+  const shown = P?.id;
+  const ev = eventsOf(Hp, Hn);
+  $('events').innerHTML = (ev.map(([k, txt, id]) => `<li class="${k}">${txt}${id === shown ? '' : ' <span class="muted">(চার্টে এখন অন্যটি বা কিছুই না: একসাথে একটিই দেখানো হয়)</span>'}</li>`).join('') || '<li>কোনো প্যাটার্নে কিছু বদলায়নি</li>');
+  try { history.replaceState(null, '', `?T=${new Date(T).toISOString()}&m=${S.m}&shape=${S.shape}${S.live ? '' : '&frozen=1'}${S.phone ? '&phone=1' : ''}${S.view !== 'both' ? `&view=${S.view}` : ''}`); } catch { /* a sandboxed viewer may refuse the address change: the picture does not need it */ }
+  window.ready = true;
+}
+const stepMin = (k) => { S.m += k; if (S.m > 5) { if (S.i < last) { S.i++; S.m = 1; } else S.m = 5; } if (S.m < 1) { if (S.i > first) { S.i--; S.m = 5; } else S.m = 1; } render(); };
+const stepCandle = (k) => { S.i = Math.min(last, Math.max(first, S.i + k)); S.m = 1; render(); };
+const nextEvent = () => {
+  for (let j = S.i + 1; j <= last; j++) {
+    const Hn = historiesAt(sim, m5[j].t).db, Hp = historiesAt(sim, m5[j].t - M5).db;
+    const R = doubleReading(Hn, null);
+    if (eventsOf(Hp, Hn).some((e) => e[2] === R?.pat?.id)) { S.i = j; S.m = 1; render(); return; }
+  }
+};
+$('bMinBack').onclick = () => stepMin(-1); $('bMinFwd').onclick = () => stepMin(1);
+$('bCandleBack').onclick = () => stepCandle(-1); $('bCandleFwd').onclick = () => stepCandle(1);
+$('bNext').onclick = nextEvent;
+slider.oninput = () => { S.i = +slider.value; S.m = 1; render(); };
+let timer = null;
+const play = () => { S.playing = !S.playing; $('bPlay').textContent = S.playing ? '❚❚ থামাও' : '▶ চালাও'; clearInterval(timer); if (S.playing) timer = setInterval(() => ($('stepKind').value === 'minute' ? stepMin(1) : stepCandle(1)), +$('speed').value); };
+$('bPlay').onclick = play;
+addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') { e.preventDefault(); play(); }
+  if (e.key === 'ArrowRight') e.shiftKey ? stepCandle(1) : stepMin(1);
+  if (e.key === 'ArrowLeft') e.shiftKey ? stepCandle(-1) : stepMin(-1);
+  if (e.key === 'n' || e.key === 'N') nextEvent();
+});
+render();
+</script>
+</body>
+</html>

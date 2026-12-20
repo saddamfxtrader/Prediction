@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8"><title>look</title>
+<style>body{margin:0;background:#07090d;color:#ccc;font:12px system-ui} .w{display:flex;gap:10px;padding:10px;flex-wrap:wrap} canvas{width:640px;border-radius:8px}</style>
+<div class="w" id="w"></div>
+<script type="module">
+import { makeSim } from '../trendlines/lib/sim.js';
+import { modelsAt, paint, frameOf } from './lib/pictures.js';
+const q = new URLSearchParams(location.search);
+const data = await (await fetch('./data/candles.json')).json();
+const sim = makeSim(data);
+const T = Date.parse(q.get('T')), m = +(q.get('m') ?? 3), shape = q.get('shape') ?? '16:9', live = q.get('frozen') !== '1';
+const ms = modelsAt(sim, T, m, { live });
+const frame = frameOf(shape, +(q.get('css') ?? 260));
+for (const which of (q.get('which') ?? 'before,after').split(',')) {
+  const cv = document.createElement('canvas'); document.getElementById('w').append(cv);
+  if (q.get('width')) cv.style.width = q.get('width') + 'px';
+  paint(cv, which, ms, frame);
+}
+window.info = { pat: ms.reading?.pat ?? null };
+window.ready = true;
+</script>

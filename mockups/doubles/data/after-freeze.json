@@ -1,0 +1,27 @@
+{
+ "at": "2026-12-19T22:36:22.070Z",
+ "change": "openAt only (the developing mark): (1) a candle in the second top zone that a higher, still pending candle follows no longer hides the forming M; (2) a pending candle fewer than DB_SPAN[0] candles after P1 is not taken as its second top; (3) of several first tops, the one birth would choose (bornAt score) is shown, not the newest.",
+ "why": "in the replay a forming M vanished for one candle and came back as armed, or showed another first top than the pattern then born",
+ "patternsUnchanged": {
+  "at": "2026-12-19T22:34:37.313Z",
+  "frozenSha256": "f847876ffc3ec6c33261f9d2eee6b1c81524bd8fc5e9742751999fe5d98d9164",
+  "closes": 83386,
+  "patternsCompared": 14265,
+  "closesWithDifferentPatterns": 0,
+  "closesWithDifferentDevelopingCandidate": 12061,
+  "seconds": 70.5
+ },
+ "bornSeenFormingPct": {
+  "frozen": 43.3,
+  "now": 86.5,
+  "note": "of the patterns shown at their birth, the share whose forming M was on the chart in the minute before (development data)"
+ },
+ "devPctOfMinutes": {
+  "frozen": 9.7,
+  "now": 12.1
+ },
+ "devBecamePct": {
+  "frozen": 25.8,
+  "now": 26.2
+ }
+}

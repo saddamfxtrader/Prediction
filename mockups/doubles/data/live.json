@@ -1,0 +1,263 @@
+{
+ "at": "2026-12-20T03:44:47.786Z",
+ "base": "962b59420c65f3d35a3d41086f2f6fe4c382a774",
+ "minutes": 4,
+ "before": {
+  "requests": {
+   "GET data-api.binance.vision/api/v3/time": 1,
+   "GET data-api.binance.vision/api/v3/klines": 20
+  },
+  "sockets": {
+   "data-stream.binance.vision/stream": 1
+  },
+  "sent": {},
+  "log": [],
+  "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines"
+ },
+ "now": {
+  "requests": {
+   "GET data-api.binance.vision/api/v3/time": 2,
+   "GET data-api.binance.vision/api/v3/klines": 18
+  },
+  "sockets": {
+   "data-stream.binance.vision/stream": 1
+  },
+  "sent": {},
+  "log": []
+ },
+ "extra": {
+  "requests": [],
+  "sockets": [],
+  "sent": []
+ },
+ "perf": {
+  "cpu1x": {
+   "live": {
+    "without": 2.255,
+    "with": 2.255,
+    "pattern": null
+   },
+   "moments": [
+    {
+     "st": "void",
+     "without": 2.555,
+     "with": 3.08
+    },
+    {
+     "st": "dev",
+     "without": 2.225,
+     "with": 2.807
+    },
+    {
+     "st": "armed",
+     "without": 3.058,
+     "with": 3.955
+    },
+    {
+     "st": "void",
+     "without": 2.872,
+     "with": 3.182
+    },
+    {
+     "st": "dev",
+     "without": 2.96,
+     "with": 3.135
+    },
+    {
+     "st": "dev",
+     "without": 2.872,
+     "with": 3
+    }
+   ],
+   "historyMs": 0.7,
+   "readingMs": 0.0005
+  },
+  "cpu6x": {
+   "live": {
+    "without": 16.258,
+    "with": 16.275,
+    "pattern": null
+   },
+   "moments": [
+    {
+     "st": "void",
+     "without": 15.143,
+     "with": 18.498
+    },
+    {
+     "st": "dev",
+     "without": 14.59,
+     "with": 17.02
+    },
+    {
+     "st": "armed",
+     "without": 20.255,
+     "with": 26.155
+    },
+    {
+     "st": "void",
+     "without": 17.32,
+     "with": 19.208
+    },
+    {
+     "st": "dev",
+     "without": 20.25,
+     "with": 24.347
+    },
+    {
+     "st": "dev",
+     "without": 20.228,
+     "with": 18.19
+    }
+   ],
+   "historyMs": 2.1,
+   "readingMs": 0.0049
+  }
+ },
+ "samples": [
+  {
+   "at": "2026-12-20T03:39:35.378Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles",
+   "doubles": {
+    "t": "2026-12-20T03:30:00.000Z",
+    "a": 124.52,
+    "pat": null
+   },
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T03:39:55.567Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles",
+   "doubles": {
+    "t": "2026-12-20T03:30:00.000Z",
+    "a": 124.52,
+    "pat": null
+   },
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T03:40:15.567Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles",
+   "doubles": {
+    "t": "2026-12-20T03:35:00.000Z",
+    "a": 123.48,
+    "pat": null
+   },
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T03:40:35.567Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles",
+   "doubles": {
+    "t": "2026-12-20T03:35:00.000Z",
+    "a": 123.48,
+    "pat": null
+   },
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T03:40:55.369Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles",
+   "doubles": {
+    "t": "2026-12-20T03:35:00.000Z",
+    "a": 123.48,
+    "pat": null
+   },
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T03:41:15.567Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles",
+   "doubles": {
+    "t": "2026-12-20T03:35:00.000Z",
+    "a": 123.48,
+    "pat": null
+   },
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T03:41:35.567Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles",
+   "doubles": {
+    "t": "2026-12-20T03:35:00.000Z",
+    "a": 123.48,
+    "pat": null
+   },
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T03:41:55.518Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles",
+   "doubles": {
+    "t": "2026-12-20T03:35:00.000Z",
+    "a": 123.48,
+    "pat": null
+   },
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T03:42:15.567Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles",
+   "doubles": {
+    "t": "2026-12-20T03:35:00.000Z",
+    "a": 123.48,
+    "pat": null
+   },
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T03:42:35.768Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles",
+   "doubles": {
+    "t": "2026-12-20T03:35:00.000Z",
+    "a": 123.48,
+    "pat": null
+   },
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T03:42:55.768Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles",
+   "doubles": {
+    "t": "2026-12-20T03:35:00.000Z",
+    "a": 123.48,
+    "pat": null
+   },
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T03:43:15.769Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles",
+   "doubles": {
+    "t": "2026-12-20T03:35:00.000Z",
+    "a": 123.48,
+    "pat": null
+   },
+   "champagne": 0
+  }
+ ]
+}

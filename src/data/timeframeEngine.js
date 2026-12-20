@@ -4,6 +4,7 @@ import { buildContext } from '../session/context.js';
 import { volatilityHistory } from '../analyzers/volatility.js';
 import { rsiHistory } from '../analyzers/rsi.js';
 import { trendlineHistory } from '../analyzers/trendlines.js';
+import { doubleHistory } from '../analyzers/doubles.js';
 import { candleStart, secondStart } from '../core/utils.js';
 import { CHART_CANDLES } from '../config.js';
 
@@ -145,6 +146,8 @@ export class TimeframeEngine {
     // the micro trendlines of the same finished candles, once per candle (no extra request)
     const tl = trendlineHistory(bars.candles.filter((b) => b.t < openTime));
     const ctx = { openTime, context, open: official?.t === openTime ? official.o : null, local: !!local, recent, vol, rsi, tl };
+    // the double tops and bottoms of the same finished candles, once per candle (no extra request)
+    ctx.dbl = doubleHistory(bars.candles.filter((b) => b.t < openTime));
     if (ctx.open != null || ctx.local) this.ctx = ctx;
     if (local) this.pre = null;
     return ctx;

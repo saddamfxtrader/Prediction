@@ -1,0 +1,208 @@
+{
+ "readAt": "2026-12-19T22:24:14.276Z",
+ "freezeAt": "2026-12-19T22:22:14.334Z",
+ "sealedSha256": "42bce48866f546137f77a6dbc52299cda8cd67eb2cef5ff1ad772beef6b5c4f9",
+ "data": {
+  "from": "2025-09-01T00:00:00.000Z",
+  "to": "2026-02-28T23:55:00.000Z",
+  "days": 181,
+  "patterns": 921
+ },
+ "events": {
+  "real": 283,
+  "neck": 1346,
+  "moved": 355
+ },
+ "ft": {
+  "all": {
+   "real": {
+    "n": 276,
+    "pct": 52.9
+   },
+   "placebo": {
+    "n": 1668,
+    "pct": 51.9
+   },
+   "diffPP": 1,
+   "ci95": [
+    -3.3,
+    6.4
+   ]
+  },
+  "neck": {
+   "real": {
+    "n": 276,
+    "pct": 52.9
+   },
+   "placebo": {
+    "n": 1317,
+    "pct": 52.5
+   },
+   "diffPP": 0.4,
+   "ci95": [
+    -3.9,
+    5.7
+   ]
+  },
+  "moved": {
+   "real": {
+    "n": 276,
+    "pct": 52.9
+   },
+   "placebo": {
+    "n": 351,
+    "pct": 49.6
+   },
+   "diffPP": 3.3,
+   "ci95": [
+    -3.2,
+    12.5
+   ]
+  }
+ },
+ "rr2": {
+  "all": {
+   "real": {
+    "n": 277,
+    "pct": 35.4
+   },
+   "placebo": {
+    "n": 1672,
+    "pct": 36.5
+   },
+   "diffPP": -1.2,
+   "ci95": [
+    -4.5,
+    2.9
+   ]
+  },
+  "neck": {
+   "real": {
+    "n": 277,
+    "pct": 35.4
+   },
+   "placebo": {
+    "n": 1319,
+    "pct": 37
+   },
+   "diffPP": -1.6,
+   "ci95": [
+    -5.1,
+    1.7
+   ]
+  },
+  "moved": {
+   "real": {
+    "n": 277,
+    "pct": 35.4
+   },
+   "placebo": {
+    "n": 353,
+    "pct": 34.8
+   },
+   "diffPP": 0.5,
+   "ci95": [
+    -8.8,
+    9.6
+   ]
+  }
+ },
+ "own": {
+  "all": {
+   "real": {
+    "n": 280,
+    "pct": 45.7
+   },
+   "placebo": {
+    "n": 1669,
+    "pct": 47.6
+   },
+   "diffPP": -1.9,
+   "ci95": [
+    -5.2,
+    2.9
+   ]
+  },
+  "neck": {
+   "real": {
+    "n": 280,
+    "pct": 45.7
+   },
+   "placebo": {
+    "n": 1326,
+    "pct": 52.3
+   },
+   "diffPP": -6.5,
+   "ci95": [
+    -11.7,
+    -1.6
+   ]
+  },
+  "moved": {
+   "real": {
+    "n": 280,
+    "pct": 45.7
+   },
+   "placebo": {
+    "n": 343,
+    "pct": 29.4
+   },
+   "diffPP": 16.3,
+   "ci95": [
+    10.7,
+    24
+   ]
+  }
+ },
+ "describe": {
+  "ftBySide": {
+   "tops": {
+    "n": 143,
+    "pct": 57.3
+   },
+   "bottoms": {
+    "n": 133,
+    "pct": 48.1
+   }
+  },
+  "undecidedPct": {
+   "real": 2.5,
+   "placebo": 1.9
+  },
+  "atrBpsMedian": 13.4
+ },
+ "verdict": {
+  "rule": "predictive only if the development CI is above 0 AND the hold-out difference is above 0 with its own CI above 0 (data/plan.json)",
+  "development": {
+   "real": {
+    "n": 429,
+    "pct": 50.8
+   },
+   "placebo": {
+    "n": 2775,
+    "pct": 49.8
+   },
+   "diffPP": 1.1,
+   "ci95": [
+    -3,
+    4.2
+   ]
+  },
+  "holdout": {
+   "real": {
+    "n": 276,
+    "pct": 52.9
+   },
+   "placebo": {
+    "n": 1668,
+    "pct": 51.9
+   },
+   "diffPP": 1,
+   "ci95": [
+    -3.3,
+    6.4
+   ]
+  },
+  "predictive": false
+ }
+}

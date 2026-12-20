@@ -1,0 +1,29 @@
+{
+ "at": "2026-12-19T22:22:14.334Z",
+ "files": {
+  "mockups/doubles/lib/doubles.js": "f847876ffc3ec6c33261f9d2eee6b1c81524bd8fc5e9742751999fe5d98d9164",
+  "mockups/doubles/lib/candles.js": "1331d8f4af805b80a6c2239e29c2590b58a7daf1ebd295073a0769e6366a8b41",
+  "mockups/doubles/tools/test.mjs": "d4735a9ed1e683ab6f2082c3610c942ad8b4545cf82c1acae390191a159ce8b7",
+  "mockups/doubles/data/plan.json": "dbd78cd6b301ae82d9fedadc6f0d81d6b87ff97d7addf3e32bd37baf2c38c079",
+  "src/analyzers/range.js": "964d5787337a4a06f045e835d53a30a8df113aaa2555843aab148e5d20ada37e",
+  "src/analyzers/structure.js": "5c17b1be500be1fa63ee550532fe66eba38ad3f258ead1c24d663735a1442e13"
+ },
+ "development": {
+  "primary": {
+   "real": {
+    "n": 429,
+    "pct": 50.8
+   },
+   "placebo": {
+    "n": 2775,
+    "pct": 49.8
+   },
+   "diffPP": 1.1,
+   "ci95": [
+    -3,
+    4.2
+   ]
+  },
+  "verdict": "not above placebo (CI includes or is below 0)"
+ }
+}
