@@ -168,7 +168,7 @@ function render(m, aspect = 16 / 9, radius = 80, o) {
   for (const [name, ...args] of c.calls) for (const x of args) if (typeof x === 'number') assert.ok(Number.isFinite(x), `${name} got ${x}`);
   return { c, L, width, height };
 }
-const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h - 0.6 * L.line * 1.2 });
+const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h });
 
 /** The calls `a` has beyond `b`, as runs inserted into b ({ at, calls }); fails unless every call of b is in a, in order. */
 function inserted(a, b) {
@@ -372,7 +372,7 @@ test('with an engulfing its calls are only added, in one run: after the key leve
   assert.ok(runs[0].at < painted(base, isChampagne)[0], 'before the double top and the pattern');
 });
 
-test('every run is clipped to the candles\' area: never the price column, the top line or the strip under the chart', () => {
+test('every run is clipped to the candles\' area: never the price column or the top line, down behind the floating line at the chart\'s bottom', () => {
   for (const aspect of SHAPES) {
     for (const level of [undefined, LEVEL]) {
       const { L } = render(model({ level }), aspect);
@@ -384,7 +384,7 @@ test('every run is clipped to the candles\' area: never the price column, the to
         const [, x, y, w, h] = rect;
         assert.ok(Math.abs(x - A.x) < 1e-6 && Math.abs(y - A.y) < 1e-6, `${aspect.toFixed(2)}: from the candles' top left`);
         assert.ok(Math.abs(x + w - (A.x + A.w - gut)) < 1e-6, 'up to the price column (or the right edge without it)');
-        assert.ok(Math.abs(h - A.h) < 1e-6, 'down to the strip');
+        assert.ok(Math.abs(h - A.h) < 1e-6, 'down to the chart\'s bottom (behind the floating line)');
       }
     }
   }
@@ -576,12 +576,17 @@ test('the glow: a soft gradient from the head down to the neckline where the can
   assert.ok(alphaOf(top) > alphaOf(low) && alphaOf(top) <= CP_STYLE.confirmed.glow + 1e-9);
 });
 
+/**
+ * A run's calls without the fill colour the recorder notes on a clip's rectangle: that rectangle is never filled,
+ * the colour is only whatever was drawn before it (the status badge's, another one when the data is not live).
+ */
+const clipFree = (calls) => calls.map((x, i) => (x[0] === 'rect' && calls[i + 1]?.[0] === 'clip' ? x.slice(0, 5) : x));
 test('the dimmed picture (data not live): the patterns and the frame dim with it, once; no canvas opacity of their own', () => {
   for (const aspect of SHAPES) {
     for (const [sc, key, val] of [[HS, 'cp', HS.reading], [FL, 'cp', FL.reading], [EG, 'eg', EG.reading]]) {
       const k = key === 'cp' ? 'patterns' : 'engulfing';
       const a = runsOf(model({ sc, [key]: val }), aspect, k), b = runsOf(model({ sc, [key]: val, live: false }), aspect, k);
-      assert.deepEqual(b.map((r) => r.calls), a.map((r) => r.calls));
+      assert.deepEqual(b.map((r) => clipFree(r.calls)), a.map((r) => clipFree(r.calls)));
     }
   }
 });

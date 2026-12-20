@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 
 /*
  * The key level on the phone's floating window (src/ui/pipDraw.js): one dashed line behind the
- * candles, its price and role in a narrow column at the right, its reading in the strip under the
- * chart. Run on a fake 2D context that records every call, at every picture shape. With the model's
+ * candles, its price and role in a narrow column at the right, its reading on the floating line at
+ * the chart's bottom (over the candles, beside the volatility). Run on a fake 2D context that records every call, at every picture shape. With the model's
  * `level` key missing the chart must be what it always was.
  */
 
@@ -96,6 +96,7 @@ function render(m, aspect = 16 / 9, radius = 80) {
   for (const [name, ...args] of c.calls) for (const x of args) if (typeof x === 'number') assert.ok(Number.isFinite(x), `${at}: ${name} got ${x}`);
   return { c, L, width, height };
 }
+/** The chart less the floating line at its bottom (0.72 of a line): where the level's column texts stay; the line's reading lies under it, over the candles' bottom. */
 const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h - 0.6 * L.line * 1.2 });
 const slotOf = (L) => Math.max(5, 0.4 * L.line);
 const VIOLET = /180,\s*140,\s*255|141,\s*123,\s*184/; // the level's violet, and its dimmed one (broken)
@@ -301,6 +302,32 @@ test('every shape, every state and role, a level in the candles, just beyond and
       }
       assert.ok(c.texts.some((t) => t.str === Math.round(price).toLocaleString('en-US')), 'the price is written');
     }
+  }
+});
+
+test('the floating line (the reading at its left, the volatility at its right) takes no room: the candles and the level line reach the chart\'s bottom behind it, it is drawn over them, no text of the chart under it', () => {
+  const low = Math.min(...CHART.map((b) => b.l), running.l);
+  for (const aspect of SHAPES) {
+    const at = aspect.toFixed(2);
+    // a support right at the lowest low: its line lies at the very bottom of the chart, behind the floating line
+    const { c, L } = render(model(lv(low, { role: 'SUP' }), { structure: STRUCT }), aspect);
+    const bottom = L.chart.y + L.chart.h, band = { y0: bottom - 0.6 * L.line * 1.2, y1: bottom };
+    // without a level below them the lowest wick shown is the scale's bottom: the chart's bottom, under the floating line
+    const plain = render(model(null), aspect).c.rects.filter((r) => [COLORS.bull, COLORS.bear, COLORS.na].includes(r.color));
+    assert.ok(Math.abs(Math.max(...plain.map((r) => r.y + r.h)) - bottom) < 1e-6, `${at}: the lowest wick at the chart's bottom`);
+    const [line] = violetStrokes(c);
+    assert.ok(Math.abs(line.pts[0][1] - bottom) < 1e-6, `${at}: the level line at the chart's bottom, under the floating line`);
+    // the floating line: its texts in the band, drawn after every candle and the level line
+    const idx = (f) => c.calls.findIndex(f), last = (f) => c.calls.findLastIndex(f);
+    const reading = c.texts.find((t) => t.str.startsWith('PDH')), vol = c.texts.find((t) => t.str === 'VOL');
+    for (const t of [reading, vol]) assert.ok(t.y0 >= band.y0 - 1e-6 && t.y1 <= band.y1 + 1e-6, `${at}: ${t.str} on the floating line`);
+    const first = Math.min(idx((x) => x[0] === 'fillText' && x[1] === reading.str), idx((x) => x[0] === 'fillText' && x[1] === 'VOL'));
+    assert.ok(first > last((x) => x[0] === 'rect' && [COLORS.bull, COLORS.bear, COLORS.na].includes(x[5])), `${at}: over the candles`);
+    assert.ok(first > last((x) => x[0] === 'stroke' && VIOLET.test(x[1])), `${at}: over the level line`);
+    // the chart's own texts (the price and role in the column, the CHoCH / BOS words) stay where they were, above it (render: none over another)
+    for (const t of c.texts.filter((x) => /^(\d{1,3}(,\d{3})+|SUP|RES|CHoCH|BOS)/.test(x.str))) assert.ok((t.y0 + t.y1) / 2 <= band.y0 + 1e-6, `${at}: "${t.str}" above the floating line`);
+    // the picture keeps its size and the chart its box
+    assert.deepEqual(L, render(model(undefined), aspect).L);
   }
 });
 
