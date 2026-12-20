@@ -13,10 +13,15 @@ import assert from 'node:assert/strict';
  *  - every object on the candles (ranges, structure lines, trendlines) moves and scales with them;
  *  - what is off the window does not set the scale and gets no word; the price line only while on the scale;
  *  - the picture's rules hold at every shape and view (texts inside, none over another, no bad number);
- *  - the touch: one finger drags, two pinch around the point between them, the wheel zooms at the pointer,
- *    a fling glides and stops, new candles keep the candles scrolled back to in the window;
- *  - the price column only as wide as a price needs; one finger on it moves everything on the chart up or down
- *    (and nothing else); the button back to the newest candle shows while scrolled back and takes it there.
+ *  - the touch: one finger drags (every way: up or down too, on purpose or on the chart's own scale), two pinch
+ *    around the point between them, the wheel zooms at the pointer, a fling glides and stops, new candles keep
+ *    the candles scrolled back to in the window;
+ *  - the chart's own price scale (priceView: within its limits): everything on the chart moved up or down, or
+ *    stretched or squeezed around the middle, together; the top line, the floating line and the lines under it stay;
+ *  - the price column only as wide as a price needs; one finger up on it stretches the scale, down squeezes it
+ *    (and nothing else); a double tap fits it again; the button back to the newest candle shows while scrolled
+ *    back or on the chart's own scale and takes it there, the scale fitted;
+ *  - the candles close together: the gap between two a tenth of what it was, in the floating window too.
  * Run on a fake 2D context that records every call.
  */
 
@@ -49,11 +54,11 @@ function recorder() {
   return ctx;
 }
 
-const { drawPip, chartView, VIEW_MIN_SLOT, VIEW_MAX_ZOOM, VIEW_MAX_LIFT, COLORS, chartOf, smcOf, statusOf, volOf, lineOf, pipLayout, SMC_H, TREND_H, LEVEL_GUTTER,
+const { drawPip, chartView, priceView, VIEW_MIN_SLOT, VIEW_MAX_ZOOM, VIEW_MAX_STRETCH, VIEW_KEEP, CANDLE_BODY, COLORS, chartOf, smcOf, statusOf, volOf, lineOf, pipLayout, SMC_H, TREND_H, LEVEL_GUTTER,
   scaleStep, SCALE_STEPS, SCALE_SIZE, SCALE_GAP } = await import('../src/ui/pipDraw.js');
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { trendlineHistory, trendlineReading } = await import('../src/analyzers/trendlines.js');
-const { offsetIn, backOf, zoomOffset, glide, ChartBoard, boardHeight, CHART_SHARE, LIVE_SHOW } = await import('../src/ui/chartBoard.js');
+const { offsetIn, backOf, zoomOffset, glide, ChartBoard, boardHeight, CHART_SHARE, LIVE_SHOW, DRAG_SLOP, SCALE_DRAG, stretchPrice, shiftPrice } = await import('../src/ui/chartBoard.js');
 
 const SHAPES = [16 / 9, 2, 2.39, 1.5, 1.3, 1, 0.75, 0.5625, 1 / 2.39];
 const BAD = /undefined|NaN|Infinity|null|\[object/;
@@ -146,7 +151,7 @@ function render(m, view, aspect = 16 / 9, radius = 80) {
 const midOf = (L, j) => L.view.x1 - (L.view.n - 1 - j) * L.view.slot - L.view.slot / 2 + L.view.offset * L.view.slot;
 /** The candles' bodies drawn (the clip's rect and the wicks left out): { x: middle, y, h, color }. */
 const bodiesOf = (c, slot) => {
-  const body = Math.max(1, slot * 0.66);
+  const body = Math.max(1, slot * CANDLE_BODY);
   return c.rects.filter((r) => CANDLE.includes(r.color) && Math.abs(r.w - body) < e).map((r) => ({ x: r.x + r.w / 2, y: r.y, h: r.h, color: r.color }));
 };
 const colorOf = (b) => COLORS[b.c > b.o ? 'bull' : b.c < b.o ? 'bear' : 'na'];
@@ -161,11 +166,13 @@ const slot0Of = (L) => Math.max(5, 0.4 * L.line);
 test('chartView: the default is the floating window\'s candles at the newest; the slot and the offset stay within their limits', () => {
   // 1000 candles in a window 1000 px wide, the default slot 10
   let V = chartView({}, 1000, 1000, 10);
-  assert.deepEqual(V, { slot: 10, offset: 0, minSlot: 2, maxSlot: 10 * VIEW_MAX_ZOOM, maxOffset: 900, lift: 0 });
-  // moved up or down (its price scale dragged): at most VIEW_MAX_LIFT of the chart's height either way; nothing else changes
-  for (const [lift, want] of [[0.25, 0.25], [-0.4, -0.4], [5, VIEW_MAX_LIFT], [-5, -VIEW_MAX_LIFT], [NaN, 0], ['x', 0], [Infinity, 0]]) {
-    const M = chartView({ lift, offset: 30, slot: 12 }, 1000, 1000, 10);
-    assert.deepEqual([M.lift, M.offset, M.slot], [want, 30, 12], String(lift));
+  assert.deepEqual(V, { slot: 10, offset: 0, minSlot: 2, maxSlot: 10 * VIEW_MAX_ZOOM, maxOffset: 900, price: null });
+  // its own price scale (stretched, squeezed, moved up or down): kept as it is (its limits need the candles' prices:
+  // priceView, as the chart is drawn); a bad one is none (the scale fits); nothing else changes
+  for (const [price, want] of [[{ hi: 101_000, lo: 99_000 }, { hi: 101_000, lo: 99_000 }], [{ hi: 5, lo: -5 }, { hi: 5, lo: -5 }], [null, null], [undefined, null],
+    [{ hi: 1, lo: 1 }, null], [{ hi: 1, lo: 2 }, null], [{ hi: NaN, lo: 0 }, null], [{ hi: Infinity, lo: 0 }, null], [{ hi: '9', lo: 0 }, null], ['x', null]]) {
+    const M = chartView({ price, offset: 30, slot: 12 }, 1000, 1000, 10);
+    assert.deepEqual([M.price, M.offset, M.slot], [want, 30, 12], JSON.stringify(price));
   }
   // zoomed out to the end: VIEW_MIN_SLOT (here every candle would need 1 px: narrower than the least slot)
   V = chartView({ slot: 0.1 }, 1000, 1000, 10);
@@ -194,6 +201,25 @@ test('chartView: the default is the floating window\'s candles at the newest; th
 });
 
 // ---------- the drawing with a view ----------
+
+test('the candles stand close together, in the floating window and on the dashboard: the gap between two a tenth of what it was (0.034 of a slot, not 0.34), their wicks as thin as ever', () => {
+  assert.equal(CANDLE_BODY, 0.966);
+  for (const aspect of SHAPES) {
+    const slot0 = slot0Of(render(model(), {}, aspect).L);
+    for (const view of [undefined, { offset: 0 }, { offset: 9, slot: slot0 * 2.5 }, { offset: 3, slot: slot0 * 0.6 }]) {
+      const { c, L } = render(model(), view, aspect), slot = L.view?.slot ?? slot0, at = `${aspect.toFixed(2)} ${JSON.stringify(view)}`;
+      const body = Math.max(1, slot * 0.966), wick = Math.max(1, Math.max(1, slot * 0.66) / 4);
+      const bodies = c.rects.filter((r) => CANDLE.includes(r.color) && Math.abs(r.w - body) < e).sort((a, b) => a.x - b.x);
+      const wicks = c.rects.filter((r) => CANDLE.includes(r.color) && Math.abs(r.w - wick) < e);
+      assert.ok(bodies.length >= 10 && wicks.length === bodies.length, `${at}: ${bodies.length} bodies, ${wicks.length} wicks`);
+      for (let i = 1; i < bodies.length; i++) {
+        const gap = bodies[i].x - (bodies[i - 1].x + bodies[i - 1].w);
+        assert.ok(Math.abs(gap - (slot - body)) < 1e-6 && Math.abs(gap - 0.1 * 0.34 * slot) < 1e-6 * slot, `${at}: the gap ${gap.toFixed(3)} px of a ${slot.toFixed(2)} px slot`);
+      }
+    }
+  }
+});
+
 
 test('without a view the picture has no view (the floating window\'s, as ever); at the newest with the default slot the same candles, as far apart, moved right by what the narrower column gives', () => {
   for (const aspect of SHAPES) {
@@ -325,7 +351,7 @@ test('what is off the window does not set the scale and gets no word; the price 
     const all = m.chart.candles, bodies = bodiesOf(c, L.view.slot);
     const list = all.filter((b, j) => { const x = midOf(L, j); return x + L.view.slot / 2 > L.view.x0 + e && x - L.view.slot / 2 < L.view.x1 - e; });
     const hi = Math.max(...list.map((b) => b.h)), lo = Math.min(...list.map((b) => b.l));
-    const wicks = c.rects.filter((r) => CANDLE.includes(r.color) && r.w < Math.max(1, L.view.slot * 0.66) - e);
+    const wicks = c.rects.filter((r) => CANDLE.includes(r.color) && r.w < Math.max(1, L.view.slot * CANDLE_BODY) - e);
     assert.ok(Math.abs(Math.min(...wicks.map((r) => r.y)) - L.chart.y) < 1e-6, 'the highest wick at the top');
     assert.ok(Math.abs(Math.max(...wicks.map((r) => r.y + r.h)) - (L.chart.y + L.chart.h)) < 1e-6, 'the lowest wick at the bottom');
     assert.ok(bodies.length > 0 && hi > lo);
@@ -366,8 +392,67 @@ const labelScale = (c, L) => {
 };
 /** A text as a plain record (to compare pictures). */
 const plainText = (t) => `${t.str}|${t.x0.toFixed(6)}|${t.y0.toFixed(6)}|${t.size}|${t.color}`;
+/** The chart's own price scale: the fitted one of a drawn view moved down by `lift` of the chart's height (up when negative). */
+const moved = (V, lift) => { const s = V.fit.hi - V.fit.lo; return { hi: V.fit.hi + lift * s, lo: V.fit.lo + lift * s }; };
+/** The chart's own price scale: the fitted one of a drawn view, its span times k around its middle (k < 1 stretched: taller; k > 1 squeezed). */
+const stretched = (V, k) => { const m = (V.fit.hi + V.fit.lo) / 2, h = ((V.fit.hi - V.fit.lo) / 2) * k; return { hi: m + h, lo: m - h }; };
+const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+const nearPrice = (a, b, tol) => Boolean(a && b) && near(a.hi, b.hi, tol) && near(a.lo, b.lo, tol);
 
-test('the chart moved up or down: everything on it (candles, ranges, structure lines, trendlines, the key level, the price line, the scale) moves by the same px; the top line, the floating line and the lines under the chart stay; nothing else changes', () => {
+test('priceView: the chart\'s own price scale within its limits: at most VIEW_MAX_STRETCH times stretched or squeezed, moved up or down until VIEW_KEEP is left on the candles; unchanged within them', () => {
+  const fit = { hi: 100_200, lo: 100_000 }; // the candles' span: 200
+  for (const p of [{ hi: 100_200, lo: 100_000 }, { hi: 100_300, lo: 100_100 }, { hi: 100_150, lo: 100_050 }, { hi: 100_600, lo: 99_600 }, { hi: 100_110, lo: 100_090 }]) {
+    assert.deepEqual(priceView(p, fit), p, JSON.stringify(p));
+  }
+  // none, or a bad one: none (the scale fits); no candles' span: as it is
+  for (const bad of [null, undefined, {}, { hi: 1, lo: 1 }, { hi: 1, lo: 2 }, { hi: NaN, lo: 0 }, { hi: Infinity, lo: 0 }]) assert.equal(priceView(bad, fit), null);
+  assert.deepEqual(priceView({ hi: 5, lo: 1 }, null), { hi: 5, lo: 1 });
+  const at = (p, want) => assert.ok(nearPrice(priceView(p, fit), want, 1e-12), `${JSON.stringify(p)} → ${JSON.stringify(priceView(p, fit))}`);
+  assert.equal(VIEW_MAX_STRETCH, 10);
+  assert.equal(VIEW_KEEP, 0.2);
+  at({ hi: 100_101, lo: 100_099 }, { hi: 100_110, lo: 100_090 }); // stretched too far: a tenth of the span, around its middle
+  at({ hi: 110_100, lo: 90_100 }, { hi: 101_100, lo: 99_100 }); // squeezed too far: ten times the span
+  at({ hi: 100_700, lo: 100_500 }, { hi: 100_360, lo: 100_160 }); // moved down too far: 40 of the candles' 200 still in the window
+  at({ hi: 99_000, lo: 98_800 }, { hi: 100_040, lo: 99_840 }); // up too far
+  at({ hi: 100_500, lo: 100_450 }, { hi: 100_240, lo: 100_190 }); // stretched (50): a fifth of the window still on the candles
+  at({ hi: 102_000, lo: 101_000 }, { hi: 101_160, lo: 100_160 }); // squeezed (1000): a fifth of the candles' span still in the window
+});
+
+test('the price scale stretched or squeezed: everything on the chart taller or shorter by the same factor around the chart\'s middle, the scale\'s labels at their prices; the candles\' times, the top line, the floating line and the lines under the chart stay', () => {
+  const m = FULL();
+  for (const aspect of [16 / 9, 1, 1 / 2.39]) {
+    const L0 = render(m, {}, aspect).L;
+    for (const base of [{ offset: 0 }, { offset: 3, slot: slot0Of(L0) * 1.5 }]) {
+      const flat = render(m, base, aspect), fy = labelScale(flat.c, flat.L);
+      for (const k of [0.25, 0.6, 1.7, 4]) {
+        const price = stretched(flat.L.view, k), at = `${aspect.toFixed(2)} ${JSON.stringify(base)} ×${k}`;
+        const { c, L } = render(m, { ...base, price }, aspect), A = L.chart, ym = A.y + A.h / 2, to = (y) => ym + (y - ym) / k;
+        assert.deepEqual([L.view.price, L.view.fit, L.view.offset, L.view.slot], [price, flat.L.view.fit, flat.L.view.offset, flat.L.view.slot], `${at}: its own scale, nothing else`);
+        // the candles: the same ones at the same x, their heights over k, around the middle
+        const a = bodiesOf(flat.c, L.view.slot), b = bodiesOf(c, L.view.slot);
+        assert.equal(b.length, a.length, `${at}: the same candles`);
+        a.forEach((x, i) => {
+          assert.ok(Math.abs(b[i].x - x.x) < e, `${at}: candle ${i} at its time`);
+          if (x.h / k > 1 && x.h > 1) assert.ok(Math.abs(b[i].y - to(x.y)) < 1e-6 && Math.abs(b[i].h - x.h / k) < 1e-6, `${at}: candle ${i} ×${1 / k} around the middle`);
+        });
+        // the scale: every label at its price on the stretched scale
+        const labels = scaleLabels(c).filter((x) => x.t.x0 >= rightOf(L) - 1e-6);
+        assert.ok(labels.length >= 1, `${at}: the scale`);
+        for (const { value, y } of labels) assert.ok(Math.abs(y - to(fy(value))) < 1e-6, `${at}: ${value} at its price`);
+        // the labels as far apart as ever: stretched, a finer step of prices (fewer prices on the chart); squeezed, a coarser one
+        const stepOf = (ls) => Math.min(...ls.slice(1).map((x, i) => Math.abs(x.value - ls[i].value)));
+        const step = stepOf(scaleLabels(c)), step0 = stepOf(scaleLabels(flat.c));
+        assert.ok(k < 1 ? step <= step0 : step >= step0, `${at}: the step ${step0} → ${step}`);
+        // the top line, the floating line, the lines under the chart: the same texts at the same places
+        const strip = 0.6 * L.line * 1.2;
+        const fixed = (cc) => cc.texts.filter((t) => { const y = (t.y0 + t.y1) / 2; return y < A.y || y > A.y + A.h - strip; }).map(plainText).sort();
+        assert.deepEqual(fixed(c), fixed(flat.c), `${at}: what is not on the chart stays`);
+      }
+    }
+  }
+});
+
+test('the chart moved up or down (its own price scale): everything on it (candles, ranges, structure lines, trendlines, the key level, the price line, the scale) moves by the same px; the top line, the floating line and the lines under the chart stay; nothing else changes', () => {
   const m = FULL();
   for (const aspect of [16 / 9, 1, 1 / 2.39]) {
     const L0 = render(m, {}, aspect).L;
@@ -375,9 +460,10 @@ test('the chart moved up or down: everything on it (candles, ranges, structure l
       const flat = render(m, base, aspect);
       const fy = labelScale(flat.c, flat.L); // (the key level on the scale: it may reach beyond the candles)
       for (const lift of [0.04, -0.06, 0.3, -0.5]) {
-        const { c, L } = render(m, { ...base, lift }, aspect), at = `${aspect.toFixed(2)} ${JSON.stringify(base)} ${lift}`;
+        const price = moved(flat.L.view, lift);
+        const { c, L } = render(m, { ...base, price }, aspect), at = `${aspect.toFixed(2)} ${JSON.stringify(base)} ${lift}`;
         const A = L.chart, dy = lift * A.h, strip = 0.6 * L.line * 1.2, inBox = (y) => y >= A.y - e && y <= A.y + A.h + e;
-        assert.deepEqual([L.view.lift, L.view.offset, L.view.slot, L.view.x1], [lift, flat.L.view.offset, flat.L.view.slot, flat.L.view.x1], `${at}: only the vertical position`);
+        assert.deepEqual([L.view.price, L.view.fit, L.view.offset, L.view.slot, L.view.x1], [price, flat.L.view.fit, flat.L.view.offset, flat.L.view.slot, flat.L.view.x1], `${at}: only the vertical position`);
         assert.deepEqual(L.chart, flat.L.chart, `${at}: the same chart box`);
         // the candles: the same ones at the same x, dy lower (or higher)
         const a = bodiesOf(flat.c, L.view.slot), b = bodiesOf(c, L.view.slot);
@@ -418,15 +504,17 @@ test('the chart moved up or down: everything on it (candles, ranges, structure l
   }
 });
 
-test('the chart moved up or down: the scale shows the prices now in the chart, every round one; a structure line moved off the chart gets no word; the picture\'s rules hold at every shape and lift', () => {
+test('the chart moved up or down (its own price scale): the scale shows the prices now in the chart, every round one; a structure line moved off the chart gets no word; the picture\'s rules hold at every shape, every way and as far as it goes', () => {
   for (const aspect of SHAPES) {
     const slot0 = slot0Of(render(model(), {}, aspect).L);
     for (const base of [{ offset: 0 }, { offset: 12 }, { offset: 4, slot: slot0 * 3 }, { offset: 30, slot: slot0 * 0.5 }]) {
       const flat = render(model(), base, aspect);
       const S = candleScale(flat.c, flat.L, model().chart.candles);
-      for (const lift of [-VIEW_MAX_LIFT, -0.5, -0.2, 0.15, 0.45, VIEW_MAX_LIFT]) {
+      for (const [ask, lift] of [[-5, -(1 - VIEW_KEEP)], [-0.75, -0.75], [-0.5, -0.5], [-0.2, -0.2], [0.15, 0.15], [0.45, 0.45], [0.75, 0.75], [5, 1 - VIEW_KEEP]]) {
         // the plain chart: every round price whose label fits on the chart above the floating line, none by the price line
-        const { c, L } = render(model(), { ...base, lift }, aspect), at = `${aspect.toFixed(2)} ${JSON.stringify(base)} ${lift}`;
+        // (moved farther than it goes: as far as it goes, VIEW_KEEP of the chart still on the candles)
+        const { c, L } = render(model(), { ...base, price: moved(flat.L.view, ask) }, aspect), at = `${aspect.toFixed(2)} ${JSON.stringify(base)} ${lift}`;
+        assert.ok(nearPrice(L.view.price, moved(flat.L.view, lift), 1e-12), `${at}: as far as it goes`);
         const A = L.chart, dy = lift * A.h, size = SCALE_SIZE * L.line, step = scaleStep(S.pxPer, SCALE_GAP * size);
         const py = (p) => S.py(p) + dy, top = A.y, bottom = A.y + A.h - 0.6 * L.line * 1.2;
         const priceY = py(running.c), priceShown = priceY >= A.y && priceY <= A.y + A.h;
@@ -438,11 +526,12 @@ test('the chart moved up or down: the scale shows the prices now in the chart, e
         assert.deepEqual(scaleLabels(c).map((x) => x.value).sort((x, y) => x - y), want.sort((x, y) => x - y), at);
         // the price line only while the price now is on the chart
         const priceBar = c.bars.some((x) => x.color === COLORS.text && x.w === A.w);
-        assert.equal(priceBar, priceShown, `${at}: the price line`);
+        const edge = Math.min(Math.abs(priceY - A.y), Math.abs(priceY - A.y - A.h)) < 1e-6; // (the price now right at an edge: either is right)
+        if (!edge) assert.equal(priceBar, priceShown, `${at}: the price line`);
         // every object, a key level here and there: the rules hold; a word only for a structure line on the chart
         for (const price of [running.c + 30, S.lo - 0.3 * 48, S.hi + 6 * 48]) {
           const m = model({ ranges: [rangeOf(idx(20), 14), rangeOf(idx(2), 10, idx(14))], structure: STRUCT, trendlines: READING, level: lv(price) });
-          const R = render(m, { ...base, lift }, aspect), ry = labelScale(R.c, R.L);
+          const R = render(m, { ...base, price: moved(flat.L.view, ask) }, aspect), ry = labelScale(R.c, R.L);
           if (!ry) continue;
           const words = R.c.texts.filter((t) => /^(BOS|CHoCH)[▲▼]$/.test(t.str));
           const on = [STRUCT.bosBreak, STRUCT.chochBreak].filter((x) => { const y = ry(x.price); return y >= A.y - 1e-6 && y <= A.y + A.h + 1e-6; });
@@ -701,79 +790,147 @@ test('the dashboard\'s chart: scrolled back, new candles leave the same candles 
   }
 });
 
-test('the dashboard\'s chart: one finger up or down on the price scale moves the chart up or down, nothing else; the button back to the newest shows while scrolled back and takes it back, its vertical position too', () => {
+test('the dashboard\'s chart: one finger up on the price scale stretches it, down squeezes it, around the middle; a double tap fits it again; one finger on the candles moves the chart every way; the button back shows while scrolled back or on its own scale and takes it back', () => {
   const realMatch = globalThis.matchMedia;
   try {
     const P = page();
     const board = new ChartBoard(P.el, { body: P.body });
     const [canvas, touch, scale, live] = P.made;
     board.refresh(() => model());
-    const I0 = { ...board.info }, H = I0.y1 - I0.y0;
-    assert.equal(I0.lift, 0);
+    const I0 = { ...board.info }, H = I0.y1 - I0.y0, F0 = I0.fit, span0 = F0.hi - F0.lo, mid0 = (F0.hi + F0.lo) / 2;
+    assert.ok(I0.price === null && board.view.price === null && F0.hi > F0.lo, 'the scale fits the candles');
     // the button: by the price scale, above the floating line (CSS px); hidden at the newest
     assert.deepEqual([live.tag, live.type, live.className], ['button', 'button', 'board-live']);
     assert.deepEqual([live.style.left, live.style.top], [`${I0.x1 / 2 - 8 - 34}px`, `${I0.yf / 2 - 8 - 34}px`]);
     assert.ok(!('show' in live.dataset), 'hidden at the newest');
+    const spanOf = (p) => p.hi - p.lo, midOf2 = (p) => (p.hi + p.lo) / 2;
 
-    // one finger 50 CSS px down on the scale: everything 100 picture px lower (a share of the chart's height); up again: up
+    // ---- the price scale: one finger 50 CSS px down squeezes it (100 picture px: e^(SCALE_DRAG · 100 / H) times the
+    // prices), around the chart's middle; up stretches it
+    assert.equal(SCALE_DRAG, 2);
     fire(scale, 'pointerdown', { pointerId: 1, clientX: 395, clientY: 300 });
     assert.ok('drag' in scale.dataset && !('drag' in touch.dataset));
     fire(scale, 'pointermove', { pointerId: 1, clientX: 380, clientY: 350 });
     P.tick();
-    assert.ok(Math.abs(board.info.lift - 100 / H) < 1e-9, `moved down: ${board.info.lift}`);
+    assert.ok(nearPrice(board.info.price, stretchPrice(F0, 100, H), 1e-12), `squeezed: ${JSON.stringify(board.info.price)}`);
+    assert.ok(near(spanOf(board.info.price), span0 * Math.exp((2 * 100) / H), 1e-9) && near(midOf2(board.info.price), mid0, 1e-12), 'more prices, the same middle');
     assert.deepEqual([board.info.offset, board.info.slot], [I0.offset, I0.slot], 'not sideways, not zoomed');
-    assert.equal(board.view.lift, board.info.lift, 'drawn so');
+    assert.deepEqual(board.view.price, board.info.price, 'drawn so');
+    assert.ok('show' in live.dataset, 'on its own scale: the button');
     fire(scale, 'pointermove', { pointerId: 1, clientX: 380, clientY: 260 });
     P.tick();
-    assert.ok(Math.abs(board.info.lift + 80 / H) < 1e-9, `moved up: ${board.info.lift}`);
-    // as far as it goes: VIEW_MAX_LIFT of the chart's height
+    assert.ok(near(spanOf(board.info.price), span0 * Math.exp((2 * -80) / H), 1e-9) && near(midOf2(board.info.price), mid0, 1e-12), 'stretched: fewer prices, taller candles');
+    // as far as it goes: VIEW_MAX_STRETCH times either way; the way back changes it at once
     fire(scale, 'pointermove', { pointerId: 1, clientX: 380, clientY: 300 + 5000 });
     P.tick();
-    assert.equal(board.info.lift, VIEW_MAX_LIFT);
+    const most = spanOf(board.info.price);
+    assert.ok(near(most, span0 * VIEW_MAX_STRETCH, 1e-9), `squeezed to the end: ${most / span0}`);
+    fire(scale, 'pointermove', { pointerId: 1, clientX: 380, clientY: 300 + 4990 });
+    P.tick();
+    assert.ok(near(spanOf(board.info.price), most * Math.exp((2 * -20) / H), 1e-9), 'back at once');
     fire(scale, 'pointermove', { pointerId: 1, clientX: 380, clientY: 300 - 5000 });
     P.tick();
-    assert.equal(board.info.lift, -VIEW_MAX_LIFT);
-    fire(scale, 'pointermove', { pointerId: 1, clientX: 380, clientY: 330 });
+    assert.ok(near(spanOf(board.info.price), span0 / VIEW_MAX_STRETCH, 1e-9), 'stretched to the end');
+    fire(scale, 'pointermove', { pointerId: 1, clientX: 380, clientY: 300 - 5000 + 50 });
     P.tick();
-    // a second finger on the candles and off again: the first one, still on the scale, moves the chart up or down on
+    assert.ok(near(spanOf(board.info.price), (span0 / VIEW_MAX_STRETCH) * Math.exp((2 * 100) / H), 1e-9), 'and back at once');
+    // a second finger on the candles and off again: the first one, still on the scale, stretches it on
     fire(touch, 'pointerdown', { pointerId: 2, clientX: 200, clientY: 330 });
     fire(touch, 'pointerup', { pointerId: 2 });
-    const held = board.info.lift;
-    fire(scale, 'pointermove', { pointerId: 1, clientX: 300, clientY: 340 });
+    const held = { ...board.info.price };
+    fire(scale, 'pointermove', { pointerId: 1, clientX: 300, clientY: 300 - 5000 + 60 });
     P.tick();
-    assert.ok(Math.abs(board.info.lift - (held + 20 / H)) < 1e-9 && Math.abs(board.info.offset - I0.offset) < 1e-9, 'still up or down only');
-    fire(scale, 'pointermove', { pointerId: 1, clientX: 300, clientY: 330 });
-    P.tick();
+    assert.ok(nearPrice(board.info.price, stretchPrice(held, 20, H), 1e-12) && Math.abs(board.info.offset - I0.offset) < 1e-9, 'still the scale only');
     P.advance(200);
     fire(scale, 'pointerup', { pointerId: 1 });
     assert.ok(!('drag' in scale.dataset));
     assert.equal(P.pending(), 0, 'no glide after it');
-    const lift = board.info.lift;
-    assert.ok(Math.abs(lift - 60 / H) < 1e-9);
-    // the candles dragged sideways, zoomed, new candles: the chart keeps its vertical position
+    P.tick();
+    assert.ok('show' in live.dataset, 'the button while on its own scale, at the newest too');
+
+    // ---- a double tap on the scale: fitted again (one tap, or two far apart in time, change nothing)
+    const own = { ...board.info.price };
+    const tapScale = () => { fire(scale, 'pointerdown', { pointerId: 3, clientX: 395, clientY: 300 }); P.advance(60); fire(scale, 'pointerup', { pointerId: 3 }); };
+    tapScale(); P.advance(600); tapScale();
+    P.tick();
+    assert.deepEqual(board.info.price, own, 'two taps far apart: nothing');
+    P.advance(600);
+    tapScale(); P.advance(120); tapScale();
+    P.tick();
+    assert.ok(board.info.price === null && board.view.price === null, 'a double tap: the scale fits the candles');
+    assert.ok(!('show' in live.dataset), 'fitted at the newest: no button');
+
+    // ---- one finger on the candles: sideways with a little up or down (under DRAG_SLOP, or less than half the way
+    // sideways) only scrolls, the scale still fitted
+    assert.equal(DRAG_SLOP, 8);
     fire(touch, 'pointerdown', { pointerId: 1, clientX: 100, clientY: 400 });
-    fire(touch, 'pointermove', { pointerId: 1, clientX: 160, clientY: 470 });
+    fire(touch, 'pointermove', { pointerId: 1, clientX: 105, clientY: 406 });
+    fire(touch, 'pointermove', { pointerId: 1, clientX: 160, clientY: 412 });
+    fire(touch, 'pointermove', { pointerId: 1, clientX: 220, clientY: 425 });
     P.tick();
     P.advance(200);
     fire(touch, 'pointerup', { pointerId: 1 });
-    assert.ok(Math.abs(board.info.offset - 120 / I0.slot) < 1e-9);
+    assert.ok(Math.abs(board.info.offset - 240 / I0.slot) < 1e-9, 'scrolled back');
+    assert.ok(board.info.price === null && board.view.price === null, 'still fitted');
+    // up or down on purpose: the chart follows the finger (from where it went past the slop: no jump), sideways too
+    let F = { ...board.info.fit };
+    const off = board.info.offset;
+    fire(touch, 'pointerdown', { pointerId: 1, clientX: 200, clientY: 400 });
+    fire(touch, 'pointermove', { pointerId: 1, clientX: 200, clientY: 404 });
+    P.tick();
+    assert.equal(board.info.price, null, 'not yet');
+    fire(touch, 'pointermove', { pointerId: 1, clientX: 200, clientY: 420 });
+    P.tick();
+    assert.deepEqual(board.info.price, F, 'its own scale, where the fitted one was');
+    fire(touch, 'pointermove', { pointerId: 1, clientX: 230, clientY: 470 });
+    P.tick();
+    assert.ok(nearPrice(board.info.price, shiftPrice(F, 100, H), 1e-12), `50 CSS px down: the prices 100 px of the chart higher: ${JSON.stringify(board.info.price)}`);
+    assert.ok(near(spanOf(board.info.price), spanOf(F), 1e-12), 'not stretched');
+    assert.ok(Math.abs(board.info.offset - (off + 60 / I0.slot)) < 1e-9, 'and sideways with it');
+    fire(touch, 'pointermove', { pointerId: 1, clientX: 230, clientY: 380 });
+    P.tick();
+    assert.ok(nearPrice(board.info.price, shiftPrice(F, -80, H), 1e-12), 'up');
+    // as far as it goes: VIEW_KEEP of the chart still on the candles; the way back at once
+    fire(touch, 'pointermove', { pointerId: 1, clientX: 230, clientY: 400 + 5000 });
+    P.tick();
+    F = board.info.fit;
+    const far = { ...board.info.price };
+    assert.ok(near(far.lo, F.hi - VIEW_KEEP * spanOf(F), 1e-12), `moved down to the end: ${JSON.stringify(far)}`);
+    fire(touch, 'pointermove', { pointerId: 1, clientX: 230, clientY: 400 + 4990 });
+    P.tick();
+    assert.ok(nearPrice(board.info.price, shiftPrice(far, -20, H), 1e-12), 'back at once');
+    fire(touch, 'pointermove', { pointerId: 1, clientX: 230, clientY: 420 });
+    P.tick();
+    P.advance(200);
+    fire(touch, 'pointerup', { pointerId: 1 });
+    // on its own scale a drag moves up or down at once; sideways, zoomed, new candles: its prices kept
+    let p0 = { ...board.info.price };
+    fire(touch, 'pointerdown', { pointerId: 1, clientX: 100, clientY: 400 });
+    fire(touch, 'pointermove', { pointerId: 1, clientX: 100, clientY: 403 });
+    P.tick();
+    assert.ok(nearPrice(board.info.price, shiftPrice(p0, 6, H), 1e-12), 'up or down at once');
+    fire(touch, 'pointermove', { pointerId: 1, clientX: 160, clientY: 400 });
+    P.tick();
+    P.advance(200);
+    fire(touch, 'pointerup', { pointerId: 1 });
+    p0 = { ...board.info.price };
     fire(touch, 'wheel', { deltaY: -100, deltaX: 0, deltaMode: 0, clientX: 300 });
     P.tick();
     board.refresh(() => model({ candles: [...ALL, running], run: { ...running, t: running.t + M5 } }));
-    assert.equal(board.info.lift, lift, 'the vertical position kept');
+    assert.ok(nearPrice(board.view.price, p0, 1e-12), 'its prices kept');
 
-    // scrolled back: the button shows; tapped: back to the newest candle and the price now, in a quick glide
+    // ---- scrolled back on its own scale: the button; tapped: back to the newest candle, the scale fitted, in a quick glide
     assert.ok(board.info.offset > LIVE_SHOW && 'show' in live.dataset, 'shown while scrolled back');
     const from = { ...board.info };
     fire(live, 'click', {});
     let frames = 0, prev = from;
     while (P.tick() && frames < 100) {
       frames++;
-      assert.ok(board.info.offset <= prev.offset + 1e-9 && Math.abs(board.info.lift) <= Math.abs(prev.lift) + 1e-9, 'always towards the newest and the price now');
+      assert.ok(board.info.offset <= prev.offset + 1e-9, 'always towards the newest');
       prev = { ...board.info };
     }
     assert.ok(frames >= 10 && frames <= 25, `${frames} frames (about a quarter of a second)`);
-    assert.deepEqual([board.info.offset, board.info.lift, board.view.back], [0, 0, null], 'at the newest, the price now in the chart');
+    assert.deepEqual([board.info.offset, board.info.price, board.view.back, board.view.price], [0, null, null, null], 'at the newest, the scale fitted');
     assert.ok(Math.abs(board.info.slot - from.slot) < 1e-9, 'the zoom kept');
     P.tick();
     assert.ok(!('show' in live.dataset), 'hidden at the newest');

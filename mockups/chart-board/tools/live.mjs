@@ -3,10 +3,12 @@
  * (Pixel 7: touch, 412 px wide), driven with real touch input (Chrome's own touch events, as a finger makes):
  *   1. at the start: the chart under the session card, the newest candle at the right edge, no button;
  *   2. one finger dragged right on the chart: older candles, the button back to the newest shows;
- *   2b. one finger dragged down on the price scale: the chart moves down, the lines under it stay, the page
- *       does not scroll;
+ *   2b. one finger dragged down on the price scale: the scale squeezed (the candles shorter), the lines under it
+ *       stay, the page does not scroll; 2c. dragged up: stretched (taller);
+ *   2d. one finger dragged up on the candles: the chart moves up with it, the lines under it stay, the page does not scroll;
  *   3. two fingers spread apart: zoomed in; 4. pinched together: zoomed out;
- *   4b. the button tapped: back to the newest candle (one more drag left changes nothing), the button hides;
+ *   4b. the button tapped: back to the newest candle (one more drag left changes nothing) with the scale fitted, the button hides;
+ *   4c. at the newest, the price scale stretched: the button shows (its own scale); a double tap on the scale: fitted, it hides;
  *   5. one finger dragged left: back to the newest, where it stops (one more drag left changes nothing);
  *   6. one finger dragged on the engines' lines under the chart: the chart does not move.
  * Every step is a screenshot (png/live-*.png) and the chart's pixels are compared with the step before
@@ -89,6 +91,21 @@ try {
   // live data moves the running candle now and then: a scroll or a zoom changes most of the chart's pixels, a trade only a few
   const cy = chart.y + chart.height * 0.45, left = chart.x + chart.width * 0.2, rightX = chart.x + chart.width * 0.7;
   const diffShare = (a, b) => a.reduce((n, v, i) => n + (v !== b[i] ? 1 : 0), 0) / a.length;
+  /**
+   * A gesture that must leave the lines under the chart as they are: their live readings may change while it runs
+   * (a trade), so it is made up to 3 times (each going on from the last) and the least change is kept; a gesture
+   * that moved the lines would change them every time.
+   */
+  async function rowsStill(make) {
+    let least = 1, tries = 0;
+    while (tries < 3 && least >= 0.02) {
+      const r0 = await rowPixels();
+      await make();
+      least = Math.min(least, diffShare(r0, await rowPixels()));
+      tries++;
+    }
+    return { rowsChanged: least, tries };
+  }
 
   results.push({ step: '1 start', board, sessions, chart, scaleWidth: scale.width, candlesWidth: candles.width, boardUnderSessions: board.y >= sessions.y + sessions.height - 1, button: await button() });
   await shot('1-start');
@@ -99,12 +116,24 @@ try {
   results.push({ step: '2 drag right', chartChanged: diffShare(before, now), button: await button() });
   before = now;
   // one finger down the price scale: the chart moves down; the lines under it stay; the page does not scroll
-  const sx = scale.x + scale.width / 2, rows0 = await rowPixels(), scroll0 = await page.evaluate(() => [scrollY, document.querySelector('.body')?.scrollTop ?? 0]);
-  await gesture([[[sx, cy - 60], [sx, cy + 60]]]);
+  const sx = scale.x + scale.width / 2, scrolled = () => page.evaluate(() => [scrollY, document.querySelector('.body')?.scrollTop ?? 0].join());
+  let scroll0 = await scrolled();
+  let still = await rowsStill(() => gesture([[[sx, cy - 40], [sx, cy + 40]]]));
   await shot('2b-scale-drag-down');
   now = await chartPixels();
-  const scroll1 = await page.evaluate(() => [scrollY, document.querySelector('.body')?.scrollTop ?? 0]);
-  results.push({ step: '2b scale drag', chartChanged: diffShare(before, now), rowsChanged: diffShare(rows0, await rowPixels()), pageScrolled: scroll0.join() !== scroll1.join() });
+  results.push({ step: '2b scale drag down', chartChanged: diffShare(before, now), ...still, pageScrolled: scroll0 !== await scrolled() });
+  before = now;
+  still = await rowsStill(() => gesture([[[sx, cy + 60], [sx, cy - 60]]]));
+  await shot('2c-scale-drag-up');
+  now = await chartPixels();
+  results.push({ step: '2c scale drag up', chartChanged: diffShare(before, now), ...still });
+  before = now;
+  // one finger up on the candles (a little sideways too): the chart follows it up
+  scroll0 = await scrolled();
+  still = await rowsStill(() => gesture([[[left + 20, cy + 40], [left + 35, cy - 40]]]));
+  await shot('2d-drag-up-on-candles');
+  now = await chartPixels();
+  results.push({ step: '2d drag up on the candles', chartChanged: diffShare(before, now), ...still, pageScrolled: scroll0 !== await scrolled() });
   before = now;
   const cx = chart.x + chart.width / 2;
   await gesture([[[cx - 30, cy], [cx - 120, cy]], [[cx + 30, cy], [cx + 120, cy]]]);
@@ -126,6 +155,15 @@ try {
   const after = await button();
   await gesture([[[rightX, cy], [left, cy]]]);
   results.push({ step: '4b button', shownBefore: b, chartChanged: diffShare(before, now), buttonAfter: after, furtherDragLeftChanged: diffShare(now, await chartPixels()) });
+  // at the newest: the price scale stretched, the button shows; a double tap on the scale fits it, the button hides
+  await gesture([[[sx, cy + 40], [sx, cy - 40]]]);
+  const stretchedButton = await button();
+  await touch('touchStart', [[sx, cy]]); await page.waitForTimeout(50); await touch('touchEnd', []);
+  await page.waitForTimeout(120);
+  await touch('touchStart', [[sx, cy]]); await page.waitForTimeout(50); await touch('touchEnd', []);
+  await page.waitForTimeout(700);
+  await shot('4c-double-tap-scale-fitted');
+  results.push({ step: '4c double tap', stretchedButton, buttonAfter: await button() });
   // back to the newest: drag left a long way
   for (let i = 0; i < 6; i++) await gesture([[[rightX, cy], [left, cy]]], 8);
   await shot('5-drag-left-newest');
@@ -157,14 +195,21 @@ const fails = [
   at('1 start').button?.shown !== false && 'the button shows at the newest',
   !(at('2 drag right').chartChanged > 0.05) && 'the drag right did not move the chart',
   !(at('2 drag right').button?.shown && at('2 drag right').button?.seen) && 'no button when scrolled back',
-  !(at('2b scale drag').chartChanged > 0.05) && 'a drag on the price scale did not move the chart',
-  !(at('2b scale drag').rowsChanged < 0.02) && 'a drag on the price scale moved the lines under the chart',
-  at('2b scale drag').pageScrolled !== false && 'a drag on the price scale scrolled the page',
+  !(at('2b scale drag down').chartChanged > 0.05) && 'a drag down on the price scale did not squeeze the chart',
+  !(at('2b scale drag down').rowsChanged < 0.02) && 'a drag on the price scale moved the lines under the chart',
+  at('2b scale drag down').pageScrolled !== false && 'a drag on the price scale scrolled the page',
+  !(at('2c scale drag up').chartChanged > 0.05) && 'a drag up on the price scale did not stretch the chart',
+  !(at('2c scale drag up').rowsChanged < 0.02) && 'a drag up on the price scale moved the lines under the chart',
+  !(at('2d drag up on the candles').chartChanged > 0.05) && 'a drag up on the candles did not move the chart',
+  !(at('2d drag up on the candles').rowsChanged < 0.02) && 'a drag up on the candles moved the lines under the chart',
+  at('2d drag up on the candles').pageScrolled !== false && 'a drag up on the candles scrolled the page',
   !(at('3 pinch out').chartChanged > 0.05) && 'the pinch out did not zoom',
   !(at('4 pinch in').chartChanged > 0.05) && 'the pinch in did not zoom',
   !(at('4b button').chartChanged > 0.05) && 'the button did not move the chart',
   !(at('4b button').furtherDragLeftChanged < 0.02) && 'the button did not take the chart to the newest candle',
   !(at('4b button').buttonAfter?.shown === false && at('4b button').buttonAfter?.seen === false) && 'the button did not hide at the newest',
+  !(at('4c double tap').stretchedButton?.shown) && 'no button on the chart\'s own price scale',
+  at('4c double tap').buttonAfter?.shown !== false && 'a double tap on the price scale did not fit it',
   !(at('5 back to the newest').furtherDragLeftChanged < 0.02) && 'the drag left did not stop at the newest candle',
   !(at('6 drag on the lines').chartChanged < 0.02) && 'a drag on the engines\' lines moved the chart',
   at('pop out button').text?.trim() !== 'Pop out' && 'the Pop out button is gone',

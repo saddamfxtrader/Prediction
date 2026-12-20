@@ -1,13 +1,15 @@
 /*
  * Before / after photo of the dashboard: the real app as it is on a git commit (default origin/main) and as it
  * is in the working tree, opened at the same moment as a phone (Pixel 7) on live Binance data:
- *   1. before and 2. after at the start, side by side, the price column's width measured;
- *   3. after, one finger dragged right on the candles (older candles): the button back to the newest shows;
- *   4. after, then one finger dragged down on the price scale: everything on the chart moves down, the
- *      floating VOL / key-level line and the lines under the chart stay where they are (measured);
- * and a close-up of the price column and the button (step 3).
+ *   1. before and 2. after at the start, side by side: the candles close together (the gap a tenth of before);
+ *   3. after, one finger dragged 120 px up on the price scale: the scale stretched (taller candles, fewer prices);
+ *   4. after, the scale fitted again (a double tap), then dragged 120 px down: squeezed (shorter candles, more prices);
+ *   5. after, the scale fitted again (a double tap), then one finger dragged up and right on the candles: the
+ *      chart follows the finger every way;
+ * every gesture measured: what changed on the chart, what changed in the lines under it (nothing);
+ * and a close-up of the newest candles, before and after (png/candles-closeup.png).
  *   node mockups/chart-board/tools/before-after.mjs [commit]
- * Writes png/before-after.png and png/scale-closeup.png, and data/before-after.json.
+ * Writes png/before-after.png and png/candles-closeup.png, and data/before-after.json.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -54,18 +56,18 @@ try {
     return { page, ctx };
   }));
   await new Promise((r) => setTimeout(r, 8000)); // the engines' lines settle
-  /** The boxes (CSS px) and the price column's width: the scale's layer (after), or the floating window's column share (before: 0.135). */
+  /** The boxes (CSS px): the picture, the chart (the candles and the price scale), the price column. */
   const measure = (page) => page.evaluate(() => {
     const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
     const touch = box(document.querySelector('.board-touch')), scale = box(document.querySelector('.board-scale'));
-    const dpr = Math.min(3, devicePixelRatio), chart = scale ? { ...touch, w: touch.w + scale.w } : touch;
-    const column = scale ? scale.w : Math.round(0.135 * chart.w * dpr) / dpr;
-    const live = document.querySelector('.board-live');
-    return { board: box(document.querySelector('.board')), chart, column, button: live && 'show' in live.dataset ? box(live) : null };
+    return { board: box(document.querySelector('.board')), chart: { ...touch, w: touch.w + scale.w }, column: scale.w };
   });
   const clipOf = (m) => ({ x: 0, y: 0, width: 412, height: Math.ceil(m.board.y + m.board.h + 10) });
   const [b, a] = [await measure(shots[0].page), await measure(shots[1].page)];
   const pngs = [await shots[0].page.screenshot({ clip: clipOf(b) }), await shots[1].page.screenshot({ clip: clipOf(a) })];
+  // the newest candles, before and after, close up (the same moment)
+  const near = (m) => ({ x: m.chart.x + m.chart.w - m.column - 130, y: m.chart.y + m.chart.h * 0.12, width: 130, height: m.chart.h * 0.62 });
+  const close = [await shots[0].page.screenshot({ clip: near(b), scale: 'device' }), await shots[1].page.screenshot({ clip: near(a), scale: 'device' })];
 
   // the after page: real touches (Chrome's own touch events, as a finger makes)
   const page = shots[1].page, cdp = await shots[1].ctx.newCDPSession(page);
@@ -77,6 +79,7 @@ try {
     await touch('touchEnd', []);
     await page.waitForTimeout(700);
   }
+  const tap = async ([x, y]) => { await touch('touchStart', [[x, y]]); await page.waitForTimeout(50); await touch('touchEnd', []); };
   /** The canvas's pixels in a band (CSS px), every 4th: to see what moved. */
   const band = (y0, y1) => page.evaluate(([y0, y1]) => {
     const cv = document.querySelector('.board canvas'), r = cv.getBoundingClientRect(), k = cv.width / r.width;
@@ -84,56 +87,82 @@ try {
     return Array.from(cv.getContext('2d').getImageData(0, top, cv.width, h).data.filter((_, i) => i % 16 === 0));
   }, [y0, y1]);
   const share = (p, q) => p.reduce((n, v, i) => n + (v !== q[i] ? 1 : 0), 0) / p.length;
-  const C = a.chart, cy = C.y + C.h * 0.45;
-  await drag([C.x + (C.w - a.column) * 0.25, cy], [C.x + (C.w - a.column) * 0.75, cy]);
-  const s3 = await measure(page);
-  pngs.push(await page.screenshot({ clip: clipOf(s3) }));
-  const closeup = await page.screenshot({ clip: { x: C.x + C.w - 150, y: C.y + C.h - 230, width: 150, height: 230 } });
-  fs.writeFileSync(path.join(out, 'scale-closeup.png'), closeup);
-  // the floating line (its strip at the chart's bottom: 0.72 of a line, the line ~31 px on this phone; the candles show
-  // behind it, so it is not measured in pixels: the tests hold its texts in place) and the lines under the chart
-  const strip = 26, rowsTop = C.y + C.h + 2, rowsBottom = a.board.y + a.board.h;
-  const chartBefore = await band(C.y, C.y + C.h - strip), fixedBefore = await band(rowsTop, rowsBottom);
+  // the floating line (its strip at the chart's bottom; the candles show behind it, so it is not measured in pixels:
+  // the tests hold its texts in place) and the lines under the chart
+  const C = a.chart, cy = C.y + C.h * 0.45, strip = 26, rowsTop = C.y + C.h + 2, rowsBottom = a.board.y + a.board.h;
   const sx = C.x + C.w - a.column / 2;
-  await drag([sx, cy - 60], [sx, cy + 60]);
-  const s4 = await measure(page);
-  pngs.push(await page.screenshot({ clip: clipOf(s4) }));
-  const moved = { chart: share(chartBefore, await band(C.y, C.y + C.h - strip)), linesUnder: share(fixedBefore, await band(rowsTop, rowsBottom)) };
+  /**
+   * A gesture from p to q: what changed on the chart and under it. The lines under it may change meanwhile with
+   * the market (a live reading): then the gesture is undone (q back to p) and made again, up to 3 times, the least
+   * change kept; the chart is left as one gesture leaves it.
+   */
+  async function step(p, q) {
+    let chart = 0, under = 1, tries = 0;
+    for (; tries < 3 && under >= 0.005; tries++) {
+      if (tries) await drag(q, p);
+      const c0 = await band(C.y, C.y + C.h - strip), u0 = await band(rowsTop, rowsBottom);
+      await drag(p, q);
+      chart = Math.max(chart, share(c0, await band(C.y, C.y + C.h - strip)));
+      under = Math.min(under, share(u0, await band(rowsTop, rowsBottom)));
+    }
+    return { chart, under, tries };
+  }
+  const moved = {};
+  moved.stretched = await step([sx, cy + 50], [sx, cy - 70]);
+  pngs.push(await page.screenshot({ clip: clipOf(a) }));
+  await tap([sx, cy]); await page.waitForTimeout(120); await tap([sx, cy]); await page.waitForTimeout(700); // fitted again
+  moved.squeezed = await step([sx, cy - 60], [sx, cy + 60]);
+  pngs.push(await page.screenshot({ clip: clipOf(a) }));
+  await tap([sx, cy]); await page.waitForTimeout(120); await tap([sx, cy]); await page.waitForTimeout(700); // fitted again
+  moved.dragged = await step([C.x + 90, cy + 70], [C.x + 150, cy - 60]);
+  pngs.push(await page.screenshot({ clip: clipOf(a) }));
 
-  // the sheet: 2 × 2, the column's width, the button and what moved marked
-  const sheet = await browser.newPage({ viewport: { width: 900, height: 1000 }, deviceScaleFactor: 2 });
+  // the sheet: 3 + 2, what moved marked
+  const sheet = await browser.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 2 });
   const img = (buf) => `data:image/png;base64,${buf.toString('base64')}`;
-  const fmt = (v) => Math.round(v);
-  const colMark = (m) => `<div class="colmark" style="left:${m.chart.x + m.chart.w - m.column}px;top:${m.chart.y}px;width:${m.column + 6}px;height:${m.chart.h - strip}px"><span>${fmt(m.column)} px</span></div>`;
-  const btnMark = (m) => (m.button ? `<div class="btnmark" style="left:${m.button.x - 6}px;top:${m.button.y - 6}px;width:${m.button.w + 12}px;height:${m.button.h + 12}px"></div>` : '');
-  const fixMark = (m) => `<div class="fixmark" style="top:${m.chart.y + m.chart.h - strip}px;height:${m.board.y + m.board.h - (m.chart.y + m.chart.h - strip)}px"><span>stays put</span></div>
-    <div class="movemark" style="top:${m.chart.y}px;height:${m.chart.h - strip}px"><span>moves ↓</span></div>`;
+  const pct = (v) => (v < 0.005 ? 'not a pixel changed' : `${(v * 100).toFixed(1)}% of their pixels changed (live data)`);
+  const marks = (m, word) => `<div class="fixmark" style="top:${m.chart.y + m.chart.h - strip}px;height:${m.board.y + m.board.h - (m.chart.y + m.chart.h - strip)}px"><span>stays put</span></div>
+    <div class="movemark" style="top:${m.chart.y}px;height:${m.chart.h - strip}px"><span>${word}</span></div>`;
   const col = (title, buf, extra, note) => `<div class="col"><h2>${title}</h2><div class="shot"><img src="${img(buf)}">${extra}</div><p>${note}</p></div>`;
   await sheet.setContent(`<!doctype html><meta charset="utf-8"><style>
     body { margin: 0; background: #0b0f17; color: #eef1f7; font: 600 15px system-ui, sans-serif; }
-    .grid { display: grid; grid-template-columns: 412px 412px; gap: 26px 64px; padding: 18px 46px; }
+    .grid { display: grid; grid-template-columns: 412px 412px 412px; gap: 26px 64px; padding: 18px 46px; }
     h2 { margin: 0 0 8px; font-size: 18px; }
     .shot { position: relative; width: 412px; }
     .shot img { width: 412px; display: block; border: 1px solid #263042; border-radius: 6px; }
-    .colmark { position: absolute; border: 2px solid #f5b83d; border-radius: 4px; box-sizing: border-box; margin-left: -3px; padding-right: 3px; }
-    .colmark span { position: absolute; left: calc(100% + 12px); top: 40%; background: #f5b83d; color: #10131a; font-size: 12px; padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
-    .btnmark { position: absolute; border: 2px solid #f5b83d; border-radius: 50%; box-sizing: border-box; }
     .fixmark, .movemark { position: absolute; right: -40px; width: 6px; border: 2px solid #3ee0cf; border-left: 0; }
     .movemark { border-color: #f5b83d; }
     .fixmark span, .movemark span { position: absolute; left: 12px; top: 50%; transform: translate(0, -50%) rotate(90deg); transform-origin: left center; white-space: nowrap; color: #3ee0cf; font-size: 12px; }
     .movemark span { color: #f5b83d; }
+    .close { display: flex; gap: 18px; align-items: flex-start; }
+    .close figure { margin: 0; }
+    .close img { height: 360px; display: block; border: 1px solid #263042; border-radius: 6px; image-rendering: pixelated; }
+    .close figcaption { color: #aab2c3; font-size: 13px; margin-top: 6px; }
     p { color: #aab2c3; font-size: 13px; margin: 8px 0 0; line-height: 1.45; }
   </style><div class="grid">
-    ${col('1 · Before (main)', pngs[0], colMark(b), `The price column at the right: ${fmt(b.column)} px wide.`)}
-    ${col('2 · After: narrower price column', pngs[1], colMark(a), `${fmt(b.column)} → ${fmt(a.column)} px (${Math.round((1 - a.column / b.column) * 100)}% narrower): the candles get the room.`)}
-    ${col('3 · After: scrolled back (older candles)', pngs[2], btnMark(s3), 'The round button by the price scale shows; one tap: back to the newest candle and the price now. It hides there.')}
-    ${col('4 · After: price scale dragged down', pngs[3], fixMark(s4) + btnMark(s4), `Everything on the chart moved down together; the top line, the VOL / key-level line and the lines under the chart stayed put (the lines under it: ${moved.linesUnder < 0.005 ? 'not a pixel changed' : `${(moved.linesUnder * 100).toFixed(1)}% of their pixels changed, live data`}).`)}
+    ${col('1 · Before (main)', pngs[0], '', 'The candles with a gap of a third of a candle between them.')}
+    ${col('2 · After: candles close together', pngs[1], '', 'The gap between two candles a tenth of what it was: they stand side by side. The same candles, at the same places.')}
+    <div class="col"><h2>Close-up: the newest candles</h2><div class="close">
+      <figure><img src="${img(close[0])}"><figcaption>before</figcaption></figure>
+      <figure><img src="${img(close[1])}"><figcaption>after</figcaption></figure></div>
+      <p>The same moment, the same candles: only the gap between them is smaller (0.34 → 0.034 of a candle's room); the wicks as thin as before.</p></div>
+    ${col('3 · After: price scale dragged up', pngs[2], marks(a, 'stretched ↕'), `One finger 120 px up on the scale: stretched around the chart's middle, taller candles, fewer prices on the scale. The lines under the chart: ${pct(moved.stretched.under)}.`)}
+    ${col('4 · After: price scale dragged down', pngs[3], marks(a, 'squeezed ↕'), `(Fitted again with a double tap.) 120 px down: squeezed, shorter candles, more prices on the scale. The lines under the chart: ${pct(moved.squeezed.under)}.`)}
+    ${col('5 · After: one finger up and right on the candles', pngs[4], marks(a, 'moved ↗'), `(The scale fitted again with a double tap first.) The chart followed the finger up and sideways, as in TradingView. The lines under the chart: ${pct(moved.dragged.under)}.`)}
   </div>`);
   await sheet.waitForTimeout(300);
   const size = await sheet.evaluate(() => ({ w: document.querySelector('.grid').scrollWidth, h: document.querySelector('.grid').scrollHeight }));
   await sheet.setViewportSize({ width: size.w, height: size.h });
   await sheet.screenshot({ path: path.join(out, 'before-after.png'), fullPage: true });
-  const result = { at: new Date().toISOString(), ref, before: b, after: a, scrolledBack: s3, scaleDragged: s4, columnNarrower: 1 - a.column / b.column, moved, errors };
+  // the close-up alone, larger
+  const cs = await browser.newPage({ viewport: { width: 800, height: 700 }, deviceScaleFactor: 1 });
+  await cs.setContent(`<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#0b0f17;color:#aab2c3;font:600 16px system-ui,sans-serif}
+    .c{display:flex;gap:24px;padding:18px}img{height:600px;border:1px solid #263042;border-radius:6px;image-rendering:pixelated}</style>
+    <div class="c"><figure style="margin:0"><img src="${img(close[0])}"><figcaption>before (main)</figcaption></figure><figure style="margin:0"><img src="${img(close[1])}"><figcaption>after</figcaption></figure></div>`);
+  const cw = await cs.evaluate(() => ({ w: document.querySelector('.c').scrollWidth, h: document.querySelector('.c').scrollHeight }));
+  await cs.setViewportSize({ width: cw.w, height: cw.h });
+  await cs.screenshot({ path: path.join(out, 'candles-closeup.png'), fullPage: true });
+  const result = { at: new Date().toISOString(), ref, before: b, after: a, moved, errors };
   fs.writeFileSync(path.join(root, 'mockups/chart-board/data/before-after.json'), JSON.stringify(result, null, 1));
   console.log(JSON.stringify(result, null, 1));
 } finally {

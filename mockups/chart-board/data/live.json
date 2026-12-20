@@ -1,5 +1,5 @@
 {
- "at": "2026-12-20T11:32:50.077Z",
+ "at": "2026-12-20T12:59:01.594Z",
  "results": [
   {
    "step": "1 start",
@@ -37,7 +37,7 @@
   },
   {
    "step": "2 drag right",
-   "chartChanged": 0.21816754530003168,
+   "chartChanged": 0.2508426238008815,
    "button": {
     "shown": true,
     "seen": true,
@@ -50,18 +50,32 @@
    }
   },
   {
-   "step": "2b scale drag",
-   "chartChanged": 0.21857445337481635,
-   "rowsChanged": 0.007116011024805813,
+   "step": "2b scale drag down",
+   "chartChanged": 0.12259816207184628,
+   "rowsChanged": 0,
+   "tries": 1,
+   "pageScrolled": false
+  },
+  {
+   "step": "2c scale drag up",
+   "chartChanged": 0.14885993719932014,
+   "rowsChanged": 0,
+   "tries": 1
+  },
+  {
+   "step": "2d drag up on the candles",
+   "chartChanged": 0.22823221847722755,
+   "rowsChanged": 0,
+   "tries": 1,
    "pageScrolled": false
   },
   {
    "step": "3 pinch out",
-   "chartChanged": 0.17531256301673726
+   "chartChanged": 0.22435398841932416
   },
   {
    "step": "4 pinch in",
-   "chartChanged": 0.17531256301673726
+   "chartChanged": 0.22435398841932416
   },
   {
    "step": "4b button",
@@ -75,7 +89,7 @@
      "height": 34
     }
    },
-   "chartChanged": 0.20053366174055828,
+   "chartChanged": 0.2536801774551321,
    "buttonAfter": {
     "shown": false,
     "seen": false,
@@ -86,11 +100,34 @@
      "height": 27.199951171875
     }
    },
-   "furtherDragLeftChanged": 0.0070254659637599744
+   "furtherDragLeftChanged": 0.005134963846397603
+  },
+  {
+   "step": "4c double tap",
+   "stretchedButton": {
+    "shown": true,
+    "seen": true,
+    "box": {
+     "x": 321.046875,
+     "y": 544.359375,
+     "width": 34,
+     "height": 34
+    }
+   },
+   "buttonAfter": {
+    "shown": false,
+    "seen": false,
+    "box": {
+     "x": 324.4468688964844,
+     "y": 547.7593994140625,
+     "width": 27.20001220703125,
+     "height": 27.199951171875
+    }
+   }
   },
   {
    "step": "5 back to the newest",
-   "furtherDragLeftChanged": 0.0070002592688618095
+   "furtherDragLeftChanged": 0
   },
   {
    "step": "6 drag on the lines",
