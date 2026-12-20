@@ -1,0 +1,434 @@
+{
+ "at": "2026-12-20T06:33:08.238Z",
+ "base": "e528d2c7fd0db7476ca69edd9359fd32d3dc719a",
+ "minutes": 4,
+ "before": {
+  "requests": {
+   "GET data-api.binance.vision/api/v3/time": 1,
+   "GET data-api.binance.vision/api/v3/klines": 25
+  },
+  "sockets": {
+   "data-stream.binance.vision/stream": 1
+  },
+  "sent": {},
+  "log": [],
+  "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles"
+ },
+ "now": {
+  "requests": {
+   "GET data-api.binance.vision/api/v3/time": 1,
+   "GET data-api.binance.vision/api/v3/klines": 20
+  },
+  "sockets": {
+   "data-stream.binance.vision/stream": 1
+  },
+  "sent": {},
+  "log": []
+ },
+ "extra": {
+  "requests": [],
+  "sockets": [],
+  "sent": []
+ },
+ "perf": {
+  "cpu1x": {
+   "live": {
+    "without": 3.493,
+    "with": 3.245,
+    "pattern": null,
+    "engulfing": null
+   },
+   "moments": [
+    {
+     "pattern": "flag dev",
+     "engulfing": null,
+     "without": 3.52,
+     "with": 4.37
+    },
+    {
+     "pattern": "flag armed",
+     "engulfing": null,
+     "without": 3.82,
+     "with": 3.86
+    },
+    {
+     "pattern": "flag void",
+     "engulfing": null,
+     "without": 3.378,
+     "with": 4.213
+    },
+    {
+     "pattern": "hs dev",
+     "engulfing": null,
+     "without": 3.357,
+     "with": 3.532
+    },
+    {
+     "pattern": "flag dev",
+     "engulfing": null,
+     "without": 3.84,
+     "with": 4.58
+    },
+    {
+     "pattern": null,
+     "engulfing": "failed",
+     "without": 4.47,
+     "with": 4.26
+    },
+    {
+     "pattern": "hs dev",
+     "engulfing": null,
+     "without": 2.745,
+     "with": 3.385
+    },
+    {
+     "pattern": "hs dev",
+     "engulfing": null,
+     "without": 3.385,
+     "with": 4.072
+    }
+   ],
+   "engines": {
+    "hs": {
+     "historyMs": 1,
+     "readingMs": 0.0013
+    },
+    "flag": {
+     "historyMs": 0.3,
+     "readingMs": 0.001
+    },
+    "eg": {
+     "historyMs": 0.2,
+     "readingMs": 0.0003
+    }
+   }
+  },
+  "cpu6x": {
+   "live": {
+    "without": 38.417,
+    "with": 38.13,
+    "pattern": null,
+    "engulfing": null
+   },
+   "moments": [
+    {
+     "pattern": "flag dev",
+     "engulfing": null,
+     "without": 33.555,
+     "with": 39.933
+    },
+    {
+     "pattern": "flag armed",
+     "engulfing": null,
+     "without": 41.567,
+     "with": 48.725
+    },
+    {
+     "pattern": "flag void",
+     "engulfing": null,
+     "without": 42.218,
+     "with": 39.068
+    },
+    {
+     "pattern": "hs dev",
+     "engulfing": null,
+     "without": 37.183,
+     "with": 39.028
+    },
+    {
+     "pattern": "flag dev",
+     "engulfing": null,
+     "without": 39.54,
+     "with": 44.6
+    },
+    {
+     "pattern": null,
+     "engulfing": "failed",
+     "without": 50.947,
+     "with": 52.93
+    },
+    {
+     "pattern": "hs dev",
+     "engulfing": null,
+     "without": 36.065,
+     "with": 42.222
+    },
+    {
+     "pattern": "hs dev",
+     "engulfing": null,
+     "without": 37.053,
+     "with": 43.405
+    }
+   ],
+   "engines": {
+    "hs": {
+     "historyMs": 2.9,
+     "readingMs": 0.0049
+    },
+    "flag": {
+     "historyMs": 2.2,
+     "readingMs": 0.0038
+    },
+    "eg": {
+     "historyMs": 0.8,
+     "readingMs": 0.0009
+    }
+   }
+  }
+ },
+ "samples": [
+  {
+   "at": "2026-12-20T06:26:10.326Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles,patterns,engulfing",
+   "patterns": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "a": 88.87,
+    "pat": {
+     "kind": "flag",
+     "id": "U1797747000000-?",
+     "s": 1,
+     "st": "dev",
+     "why": null,
+     "live": null
+    }
+   },
+   "engulfing": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "pat": null
+   },
+   "doubles": null,
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T06:26:30.209Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles,patterns,engulfing",
+   "patterns": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "a": 88.87,
+    "pat": {
+     "kind": "flag",
+     "id": "U1797747000000-?",
+     "s": 1,
+     "st": "dev",
+     "why": null,
+     "live": null
+    }
+   },
+   "engulfing": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "pat": null
+   },
+   "doubles": null,
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T06:26:50.278Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles,patterns,engulfing",
+   "patterns": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "a": 88.87,
+    "pat": {
+     "kind": "flag",
+     "id": "U1797747000000-?",
+     "s": 1,
+     "st": "dev",
+     "why": null,
+     "live": null
+    }
+   },
+   "engulfing": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "pat": null
+   },
+   "doubles": null,
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T06:27:10.206Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles,patterns,engulfing",
+   "patterns": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "a": 88.87,
+    "pat": {
+     "kind": "flag",
+     "id": "U1797747000000-?",
+     "s": 1,
+     "st": "dev",
+     "why": null,
+     "live": null
+    }
+   },
+   "engulfing": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "pat": null
+   },
+   "doubles": null,
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T06:27:30.326Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles,patterns,engulfing",
+   "patterns": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "a": 88.87,
+    "pat": {
+     "kind": "flag",
+     "id": "U1797747000000-?",
+     "s": 1,
+     "st": "dev",
+     "why": null,
+     "live": null
+    }
+   },
+   "engulfing": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "pat": null
+   },
+   "doubles": null,
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T06:27:50.326Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles,patterns,engulfing",
+   "patterns": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "a": 88.87,
+    "pat": {
+     "kind": "flag",
+     "id": "U1797747000000-?",
+     "s": 1,
+     "st": "dev",
+     "why": null,
+     "live": null
+    }
+   },
+   "engulfing": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "pat": null
+   },
+   "doubles": null,
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T06:28:10.326Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles,patterns,engulfing",
+   "patterns": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "a": 88.87,
+    "pat": {
+     "kind": "flag",
+     "id": "U1797747000000-?",
+     "s": 1,
+     "st": "dev",
+     "why": null,
+     "live": null
+    }
+   },
+   "engulfing": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "pat": null
+   },
+   "doubles": null,
+   "champagne": 3
+  },
+  {
+   "at": "2026-12-20T06:28:30.326Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles,patterns,engulfing",
+   "patterns": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "a": 88.87,
+    "pat": null
+   },
+   "engulfing": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "pat": null
+   },
+   "doubles": null,
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T06:28:50.326Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles,patterns,engulfing",
+   "patterns": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "a": 88.87,
+    "pat": null
+   },
+   "engulfing": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "pat": null
+   },
+   "doubles": null,
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T06:29:10.326Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles,patterns,engulfing",
+   "patterns": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "a": 88.87,
+    "pat": null
+   },
+   "engulfing": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "pat": null
+   },
+   "doubles": null,
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T06:29:30.326Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles,patterns,engulfing",
+   "patterns": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "a": 88.87,
+    "pat": null
+   },
+   "engulfing": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "pat": null
+   },
+   "doubles": null,
+   "champagne": 0
+  },
+  {
+   "at": "2026-12-20T06:29:50.326Z",
+   "live": true,
+   "size": "1401×788",
+   "keys": "live,status,chart,smc,trend,vol,rsi,flow,level,trendlines,doubles,patterns,engulfing",
+   "patterns": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "a": 88.87,
+    "pat": null
+   },
+   "engulfing": {
+    "t": "2026-12-20T06:20:00.000Z",
+    "pat": null
+   },
+   "doubles": null,
+   "champagne": 0
+  }
+ ]
+}

@@ -1,0 +1,43 @@
+{
+ "written": "2026-12-20, before the follow-through of any of the three patterns (or of any placebo) was measured on any data; the sealed hold-out has not been read",
+ "what_was_seen_before": "Only frequencies on the development data (tools/scan.mjs): how many patterns per day, and how many of them end in each life state (hit / back / stall / over / time ...). Two rules were changed after that scan, on those counts only: the engulfing's body (0.6 -> 0.8 ATR) and leg (1.5 -> 2 ATR) for frequency (8.5 -> 6.0 a day), and the flag's FAILED rule (a close back at the break price -> a close back at the upper edge carried on), because the first rule called three of four confirmed flags failed on a few dollars of noise. The life-state counts are close to the secondary 'own' measure below, so on the development data the 'own' numbers are not blind; the primary measure and every placebo are. The hold-out decides.",
+ "question": {
+  "hs": "After a head & shoulders top (an inverse one) is CONFIRMED on a closed M5 candle, does price follow through in the break's way (down after a top, up after an inverse one) more often than after placebo breaks made the same way?",
+  "flag": "After a bull flag (bear flag) is CONFIRMED on a closed M5 candle, does price follow through in the break's way (up after a bull flag, down after a bear flag) more often than after placebo breaks made the same way?",
+  "eg": "After a bullish (bearish) engulfing candle closes, does price go the engulfing's way (up after a bullish one) more often than after placebo candles?"
+ },
+ "data": {
+  "development": "Binance BTCUSDT spot 1m, 2026-03-01 .. 2026-12-18 (mockups/doubles/.data/dev.json, the double tops' development data; M5 = whole groups of five 1m candles)",
+  "holdout": "Binance BTCUSDT spot 1m, 2025-03-01 .. 2025-08-31, sealed (sha256 in data/sealed.json); never read before; read once by tools/holdout.mjs after data/freeze.json pins the engines, this plan and the test"
+ },
+ "what_the_app_sees": "patterns from the engines in src/analyzers on finished M5 candles only (one long run = every rolling 999-candle window: checked by tools/repaint.mjs); the event is the close at which the app first SHOWS the pattern confirmed: the confirming candle's close, or its birth's close when it was confirmed before its last swing was known (the 2-candle fractal lag). Engulfing: its own candle's close.",
+ "primary": {
+  "name": "follow-through ±1 ATR (the double tops' own primary, unchanged)",
+  "entry": "the close of the event candle",
+  "atr": "Wilder ATR(14) of M5 at that candle (what the app has then)",
+  "win": "price reaches 1 ATR beyond the entry in the pattern's way before 1 ATR against it, within 12 M5 candles (60 min), read on the 1m path from the next candle's open; both in one minute = loss; neither = undecided (left out)",
+  "share": "wins / (wins + losses)"
+ },
+ "secondary": [
+  "2:1 — 2 ATR the pattern's way before 1 ATR against, within 24 candles",
+  "the pattern's own outcome: H&S and flags: the measured move reached before a close back at the line it broke (hit / (hit + failed)), within 24 candles; engulfing: a close beyond the two candles' far end the engulfing's way (bullish: over their high) before a close beyond their near end (under their low), within 12 candles. For a placebo the same rule on its own line, height or candles"
+ ],
+ "placebos": {
+  "hs": {
+   "neckline_moved": "every pattern born (armed), its neckline moved ±0.5 and ±1 ATR (the ATR it keeps; the same tilt; never within 0.25 ATR of its lower shoulder), confirmed by the same rule (a close 0.25 ATR beyond, or 2 closes beyond in a row) within the same arming window, void by a close beyond its right shoulder as the real one; then the same measures, the height from the head to the moved neckline (the engine's 'third shoulder' void is not modelled for a placebo; with the moved line at 0 the placebo rule gives the engine's own confirmation for every pattern that did not end 'third': checked on the development data, no outcome read)",
+   "pattern_moved": "every pattern born, moved in time by −48, −24, +24, +48 candles: a flat neckline at the extreme of the same number of candles (left foot to right shoulder) before the moved right shoulder, its height to the stretch's other extreme, confirmed by the same rule within the same arming window, void by a close beyond that other extreme; skipped when any real pattern lives in that stretch"
+  },
+  "flag": {
+   "edge_moved": "every flag born (armed), its channel moved ±0.5 and ±1 ATR (the ATR it keeps; both edges, the same slope), confirmed by the same rule over the moved upper edge within FL_ARM candles of its birth, void by a close under the moved lower edge or more than half the pole given back; then the same measures, the move the pole's length (with the move at 0 the placebo rule gives the engine's own confirmation for every flag: checked on the development data, no outcome read)",
+   "pattern_moved": "every flag born, moved in time by −48, −24, +24, +48 candles: a flat upper edge at the highest high of the same number of candles (pole's top to birth) before the moved birth, the lower edge at their lowest low, confirmed by the same rule within FL_ARM candles, void by a close under the lower edge; the move the pole's length in ATR times the ATR there; skipped when any real flag lives in that stretch"
+  },
+  "eg": {
+   "time_moved": "every engulfing, the candle −48, −24, +24, +48 candles away read as one of the same side (its two candles' high and low for the own measure); skipped when an engulfing of either side is within 2 candles of it",
+   "look_alike": "every candle pair that passes the engulfing's own candle rules 1–2 (the two bodies, it engulfs) but not rules 3–4 (no leg before it, or not at its end): the same shape out of context"
+  },
+  "ci": "real − placebo by resampling whole UTC days (day-cluster bootstrap, 2000 times, seed 7)"
+ },
+ "decision_rule": "Three primary tests, one per engine (hs, flag, eg), each real against ALL its placebos together on the primary measure. With three tests the decision uses a Bonferroni-corrected 98.3% CI (2.5% / 3 in each tail); the 95% CI is reported as well. An engine is called predictive (and only then could a signal, an entry or SL / TP even be proposed to the owner, who decides) only if its development CI (98.3%) lies above 0 AND its hold-out difference is above 0 with its own CI (98.3%) above 0. Otherwise the engine is a description of market structure, not a forecast, and the app says nothing more than it draws.",
+ "multiple_comparisons": "3 primary tests (Bonferroni as above); secondary and per-side / per-placebo numbers are reported as description only",
+ "costs": "gross numbers; a round trip of 10–20 bps is set against the typical M5 ATR in bps"
+}

@@ -1,0 +1,81 @@
+{
+ "at": "2026-12-20T06:22:42.184Z",
+ "files": {
+  "src/analyzers/headShoulders.js": "29872a5be31c0831f2bd76d4a66babb1c4326f7d8a6111313257c3378f78772f",
+  "src/analyzers/flags.js": "25972cc184aaaf1e9af7d80e3b3321512305848e985c058006b809d247c501d7",
+  "src/analyzers/engulfing.js": "8f58bb4555e6884efe4c27e745aad8e59a80605c760e9568cab12667005bd1a0",
+  "src/analyzers/range.js": "964d5787337a4a06f045e835d53a30a8df113aaa2555843aab148e5d20ada37e",
+  "src/analyzers/structure.js": "5c17b1be500be1fa63ee550532fe66eba38ad3f258ead1c24d663735a1442e13",
+  "mockups/doubles/lib/candles.js": "1331d8f4af805b80a6c2239e29c2590b58a7daf1ebd295073a0769e6366a8b41",
+  "mockups/patterns/tools/test.mjs": "d0bcb6a8f4be4e10a1b1e50d3c9c4504d80174ce78682d40446633e63d67f42a",
+  "mockups/patterns/data/plan.json": "f285dcc581dbe0c3c53dfa8b4163e5e1346af3ca1452115f195e5b358cb9edb8"
+ },
+ "development": {
+  "hs": {
+   "primary": {
+    "real": {
+     "n": 240,
+     "pct": 43.3
+    },
+    "placebo": {
+     "n": 1183,
+     "pct": 46.7
+    },
+    "diffPP": -3.3,
+    "ci95": [
+     -7.7,
+     2.2
+    ],
+    "ci983": [
+     -8.7,
+     2.9
+    ]
+   },
+   "verdict": "not above placebo (98.3% CI includes or is below 0)"
+  },
+  "flag": {
+   "primary": {
+    "real": {
+     "n": 560,
+     "pct": 46.4
+    },
+    "placebo": {
+     "n": 2660,
+     "pct": 49.3
+    },
+    "diffPP": -2.9,
+    "ci95": [
+     -7.6,
+     0.5
+    ],
+    "ci983": [
+     -8.4,
+     1.2
+    ]
+   },
+   "verdict": "not above placebo (98.3% CI includes or is below 0)"
+  },
+  "eg": {
+   "primary": {
+    "real": {
+     "n": 1736,
+     "pct": 49.8
+    },
+    "placebo": {
+     "n": 11020,
+     "pct": 50
+    },
+    "diffPP": -0.2,
+    "ci95": [
+     -3.1,
+     2.5
+    ],
+    "ci983": [
+     -3.4,
+     2.9
+    ]
+   },
+   "verdict": "not above placebo (98.3% CI includes or is below 0)"
+  }
+ }
+}

@@ -116,6 +116,8 @@ import { VOL_LEVELS } from '../analyzers/volatility.js';
 import { ROLES as LEVEL_ROLES, STATES as LEVEL_STATES } from '../analyzers/levels.js';
 import { trendlinesOf, trendBack, trendFront } from './trendDraw.js';
 import { doublesOf, doubleBack, doubleFront } from './doubleDraw.js';
+import { patternsOf, patternBack, patternFront } from './patternDraw.js';
+import { engulfOf, engulfBack } from './engulfDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -810,6 +812,8 @@ function volLine(c, vol, right, cy, size, maxW) {
  * ex.trendlines (trendlinesOf; undefined: none, the chart as ever): the micro trendlines, on the candles'
  * price scale (which they never change), behind the candles, their marks over them.
  * ex.doubles (doublesOf; undefined: none, the chart as ever): the double top / bottom, its M (W) behind the candles, its marks over them.
+ * ex.patterns (patternsOf; undefined: none, the chart as ever): the head & shoulders or flag, drawn as the double tops are.
+ * ex.engulfing (engulfOf; undefined: none, the chart as ever): the engulfing candle's frame, behind the candles.
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
   const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line), strip = ps * 1.2;
@@ -819,6 +823,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const gut = LV === undefined ? 0 : Math.round(LEVEL_GUTTER * area.w); // the narrow price column at the right, kept while the engine runs
   const TL = ex.trendlines; // undefined or null: no trendlines (the chart as ever)
   const DB = ex.doubles; // undefined: no double tops / bottoms (the chart as ever)
+  const CP = ex.patterns; // undefined: no head & shoulders / flag (the chart as ever)
+  const EG = ex.engulfing; // undefined: no engulfing (the chart as ever)
   const list = (ch.candles ?? []).slice(-Math.max(1, Math.floor((area.w - gut) / slot)));
   if (!list.length || !(area.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
@@ -855,8 +861,12 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, area.y + area.h + strip / 2, 0.38 * line, r.w * 0.9);
   for (const d of drawn) rangeBack(c, d.r, d.x0, d.x1, d.xEnd, py, line, slot);
   if (lvP?.scale) levelLine(c, LV, py(LV.price), area.x, area.x + area.w, line); // behind the candles
+  const egG = EG ? { list, running: ch.running, midOf, py, area, right, slot, line } : null;
+  if (egG) engulfBack(c, EG, egG); // the engulfing frame, behind the patterns and the candles
   const dbG = DB ? { list, running: ch.running, midOf, py, area, right, slot, line, left: ch.left } : null;
   if (dbG) doubleBack(c, DB, dbG); // the double top / bottom, behind the trendlines and the candles
+  const cpG = CP ? { list, running: ch.running, midOf, py, area, right, slot, line, left: ch.left } : null;
+  if (cpG) patternBack(c, CP, cpG); // the head & shoulders or flag, behind the trendlines and the candles
   const tlG = TL ? { list, running: ch.running, midOf, py, area, right, slot, line, left: ch.left } : null;
   if (tlG) trendBack(c, TL, tlG); // the micro trendlines, behind the candles
   // the candles: one path and one fill per colour
@@ -891,6 +901,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   }
   if (tlG) trendFront(c, TL, tlG); // their marks over the candles, under the structure lines and words
   if (dbG) doubleFront(c, DB, dbG); // its marks over the candles, under the structure lines and words
+  if (cpG) patternFront(c, CP, cpG); // the head & shoulders' or flag's marks, as the double tops'
   // the latest E BOS and CHoCH lines (the CHoCH on top), then their words (the CHoCH's first)
   for (const { b, span } of marks) structureLine(c, b, span, py, line);
   const taken = [];
@@ -1683,6 +1694,7 @@ function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
  * trendlines (optional, src/analyzers/trendlines.js trendlineReading; null: none now): the micro
  * trendlines on the chart (src/ui/trendDraw.js); with the key missing or null the chart is drawn exactly as before.
  * doubles (optional, src/analyzers/doubles.js doubleReading; null: none now): the double top / bottom on the chart (src/ui/doubleDraw.js); with the key missing or null the chart is drawn exactly as before.
+ * patterns (optional, src/data/patternFeed.js: hsReading or flagReading; null: none now): the head & shoulders or flag (src/ui/patternDraw.js); engulfing (optional, src/analyzers/engulfing.js engulfReading; null: none now): the engulfing frame (src/ui/engulfDraw.js); with the keys missing or null the chart is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * Returns the layout used.
@@ -1711,6 +1723,8 @@ export function drawPip(c, model, { width, height, radius = 0, base = height } =
     level: model.level === undefined ? undefined : levelOf(model.level),
     trendlines: model.trendlines == null ? undefined : trendlinesOf(model.trendlines),
     doubles: model.doubles == null ? undefined : doublesOf(model.doubles),
+    patterns: model.patterns == null ? undefined : patternsOf(model.patterns),
+    engulfing: model.engulfing == null ? undefined : engulfOf(model.engulfing),
   });
   smcLine(c, model.smc ?? smcOf(null), L.smc, L.line);
   if (trend) trendRow(c, trend, L.rows[1], L.line);
