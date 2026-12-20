@@ -856,8 +856,9 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     list = all.slice(-Math.max(1, Math.floor((area.w - gut) / slot)));
     objs = list;
   }
-  // (y0 .. y1: the candles' box; yf: the top of the floating line at its bottom)
-  const seenView = V ? { ...V, n: all.length, slot0, x0: area.x, x1: right, y0: area.y, y1: area.y + area.h, yf: area.y + tags.h } : undefined;
+  // (y0 .. y1: the candles' box; yf: the top of the floating line at its bottom; fit: the prices at its top and
+  // bottom were the scale fitted to what is in the window, price: those of its own scale as drawn, null when it fits)
+  const seenView = V ? { ...V, n: all.length, slot0, x0: area.x, x1: right, y0: area.y, y1: area.y + area.h, yf: area.y + tags.h, fit: null } : undefined;
   if (!list.length || !(tags.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
     statusAt(c, ch, head, ls, labelW, 0, ex.status);
@@ -887,10 +888,13 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const lvP = LV ? levelPlan(LV, hi, lo) : null; // the key level: on the scale (within LEVEL_CAP_ATR of the candles), else only a tag at the edge
   if (lvP?.scale) { hi = Math.max(hi, LV.price); lo = Math.min(lo, LV.price); }
   if (!(hi > lo)) { hi += 1; lo -= 1; }
-  // with a view, everything on the chart may be moved up or down (lift, its price scale dragged): the top line,
-  // the floating line and the lines under the chart stay where they are; what leaves the chart's box is clipped
-  const lift = V ? V.lift * area.h : 0;
-  const py = lift ? (p) => area.y + ((hi - p) / (hi - lo)) * area.h + lift : (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
+  // with a view, the chart may have a price scale of its own (priceView: stretched or squeezed on the price scale,
+  // moved up or down with a finger on the chart): everything on the chart is drawn on it; the top line, the
+  // floating line and the lines under the chart stay where they are; what leaves the chart's box is clipped
+  const fit = { hi, lo }, own = V ? priceView(V.price, fit) : null;
+  if (own) ({ hi, lo } = own);
+  if (V) Object.assign(seenView, { fit, price: own });
+  const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
   const onChart = (y) => !V || (y >= area.y && y <= area.y + area.h);
   // top right: the time left until the running candle closes; between it and the label: the status badge
   const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), head.x + head.w, hy, ls, COLORS.text, { align: 'right', maxW: Math.max(0, head.w - labelW - ls) }) : 0;
@@ -916,7 +920,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const tlG = TL ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line, left: ch.left } : null;
   if (tlG) trendBack(c, TL, tlG); // the micro trendlines, behind the candles
   // the candles: one path and one fill per colour
-  const body = Math.max(1, slot * 0.66), wick = Math.max(1, body / 4);
+  const body = Math.max(1, slot * CANDLE_BODY), wick = Math.max(1, Math.max(1, slot * WICK_BODY) / 4);
   const bars = { bull: [], bear: [], na: [] };
   list.forEach((b, i) => {
     const mid = midOf(i0 + i);
@@ -967,14 +971,13 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     c.fillRect(area.x, py(ch.price) - price / 2, area.w, price);
     c.globalAlpha = was;
   }
-  // (the chart moved so far up or down that the level's line has left it: its tag at that edge, as for a level
-  // beyond the scale, not its price at the edge as if it were there)
-  const lvAt = lvP?.scale && lift && !onChart(py(LV.price)) ? { ...lvP, scale: false, side: py(LV.price) < area.y ? 1 : -1 } : lvP;
+  // (on the chart's own price scale, the level's line off the chart: its tag at that edge, as for a level beyond
+  // the scale, not its price at the edge as if it were there)
+  const lvAt = lvP?.scale && own && !onChart(py(LV.price)) ? { ...lvP, scale: false, side: py(LV.price) < area.y ? 1 : -1 } : lvP;
   const lvBand = LV ? levelColumn(c, LV, lvAt, { py, area: tags, gut, line }) : null;
   // the dashboard's price scale: round numbers in the column, clear of the key level's texts and the floating line
-  // (moved up or down: the prices now at the box's bottom and top)
-  const atY = (y) => hi - ((y - area.y - lift) / area.h) * (hi - lo);
-  if (V) priceScale(c, { py, pxPer: area.h / (hi - lo), hi: lift ? atY(area.y) : hi, lo: lift ? atY(area.y + area.h) : lo, area: tags, gut, line, band: lvBand, priceY: priceLine ? priceY : null });
+  // (hi and lo: the prices at the box's top and bottom)
+  if (V) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area: tags, gut, line, band: lvBand, priceY: priceLine ? priceY : null });
   // the floating line at the bottom of the chart, over everything on it (it takes no room of its own: what
   // lies behind it is drawn whole and shows between its texts): the key level's reading at its left, the
   // market's volatility at its right
@@ -984,22 +987,50 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   return seenView;
 }
 
-/** How far the dashboard's chart may be moved up or down (dragged on its price scale), in the chart's heights. */
-export const VIEW_MAX_LIFT = 0.9;
+/**
+ * The candles' bodies: this share of their slot, so the gap between two candles is 0.034 of a slot (a tenth of
+ * the 0.34 it was: the candles stand close together). Their wicks as thin as ever: a quarter of the body they
+ * had (WICK_BODY of the slot).
+ */
+export const CANDLE_BODY = 0.966;
+const WICK_BODY = 0.66;
 /** A view's narrowest candle slot (picture px) and how many times the default slot it may be at the most. */
 export const VIEW_MIN_SLOT = 2;
 export const VIEW_MAX_ZOOM = 5;
+/** The dashboard's own price scale: its span at most this many times the span that fits the candles, at least its this-th part. */
+export const VIEW_MAX_STRETCH = 10;
+/** The dashboard's own price scale moved up or down: this share of its span (of the candles' span, when that is less) still shows the candles. */
+export const VIEW_KEEP = 0.2;
+
+/**
+ * The prices at the top and the bottom of the dashboard's chart on its own price scale (price: { hi, lo }; once
+ * the scale is stretched or squeezed, or the chart moved up or down, the chart keeps them while it scrolls), kept
+ * within their limits for the prices of what is in the window (fit: { hi, lo }, the scale that fits them): the
+ * span at most VIEW_MAX_STRETCH times the fitted one and at least its VIEW_MAX_STRETCH-th part (around its middle),
+ * moved up or down at most until VIEW_KEEP of the smaller of the two spans is left where they overlap (the
+ * candles are never lost). Unchanged within the limits. null for none (a missing or bad price: the scale fits).
+ */
+export function priceView(price, fit) {
+  if (!price || !(Number.isFinite(price.hi) && Number.isFinite(price.lo) && price.hi > price.lo)) return null;
+  if (!fit || !(Number.isFinite(fit.hi) && Number.isFinite(fit.lo) && fit.hi > fit.lo)) return { hi: price.hi, lo: price.lo };
+  const F = fit.hi - fit.lo, want = price.hi - price.lo;
+  const span = Math.min(F * VIEW_MAX_STRETCH, Math.max(F / VIEW_MAX_STRETCH, want));
+  const q = VIEW_KEEP * Math.min(F, span), mid0 = (price.hi + price.lo) / 2;
+  const mid = Math.min(fit.hi - q + span / 2, Math.max(fit.lo + q - span / 2, mid0));
+  if (span === want && mid === mid0) return { hi: price.hi, lo: price.lo };
+  return { hi: mid + span / 2, lo: mid - span / 2 };
+}
 
 /**
  * A scrolled and zoomed chart's view (the dashboard's chart; the floating window has none) resolved for n
  * candles on a span `width` px wide whose default slot is slot0: { slot (px per candle), offset (how many
  * candles the newest one is moved right, past the right edge: 0 = the newest at the edge, as without a view;
- * fractional), minSlot, maxSlot, maxOffset, lift (how far everything on the chart is moved down, in the
- * chart's heights; up when negative: 0 = where the price scale puts it) }. view: { slot, offset, lift }, any
- * missing for the default. Zoomed out at most until all the candles fill the span (never below VIEW_MIN_SLOT,
- * never in from the default for that), in at most VIEW_MAX_ZOOM times the default; scrolled back at most until
- * the oldest candle is at the left edge, forward at most to the newest at the right edge; moved up or down at
- * most VIEW_MAX_LIFT of the chart's height.
+ * fractional), minSlot, maxSlot, maxOffset, price (the chart's own price scale, { hi, lo }: the prices at its
+ * top and bottom; null: the scale fits what is in the window, as without a view; priceView keeps it within its
+ * limits as the chart is drawn) }. view: { slot, offset, price }, any missing for the default. Zoomed out at
+ * most until all the candles fill the span (never below VIEW_MIN_SLOT, never in from the default for that), in
+ * at most VIEW_MAX_ZOOM times the default; scrolled back at most until the oldest candle is at the left edge,
+ * forward at most to the newest at the right edge.
  */
 export function chartView(view, n, width, slot0) {
   const minSlot = Math.max(VIEW_MIN_SLOT, Math.min(slot0, width / Math.max(1, n)));
@@ -1008,8 +1039,7 @@ export function chartView(view, n, width, slot0) {
   const slot = Math.min(maxSlot, Math.max(minSlot, want));
   const maxOffset = Math.max(0, n - width / slot);
   const offset = Math.min(maxOffset, Math.max(0, Number.isFinite(view?.offset) ? view.offset : 0));
-  const lift = Math.min(VIEW_MAX_LIFT, Math.max(-VIEW_MAX_LIFT, Number.isFinite(view?.lift) ? view.lift : 0));
-  return { slot, offset, minSlot, maxSlot, maxOffset, lift };
+  return { slot, offset, minSlot, maxSlot, maxOffset, price: priceView(view?.price, null) };
 }
 
 /*
@@ -1167,7 +1197,7 @@ export function scaleStep(pxPer, gap) {
  * of the picture: the key level's price there is drawn at it too, the floating window's column holds it larger),
  * never wider than the floating window's column. The widest price: the highest of the candles, the price now and
  * the key level, its digits measured as zeros (the column keeps its width while the price moves, so the candles
- * do not shift; a label wider still, the chart moved far down, is drawn a little smaller).
+ * do not shift; a label wider still, on the chart's own scale far up, is drawn a little smaller).
  */
 function scaleGutter(c, ch, LV, line, w) {
   const most = Math.round(LEVEL_GUTTER * w);
@@ -1848,11 +1878,12 @@ function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * view (optional; only the dashboard's chart, src/ui/chartBoard.js, has one: the floating window is drawn
- * without it, exactly as ever): { offset, slot } (chartView), the chart scrolled back by `offset` candles and
- * zoomed to `slot` px per candle. Everything on the chart moves and scales with the candles; the price scale
- * fits what is in the window. The rest of the picture is the same.
+ * without it, exactly as ever): { offset, slot, price } (chartView), the chart scrolled back by `offset` candles
+ * and zoomed to `slot` px per candle, on its own price scale `price` (null: the scale fits what is in the
+ * window). Everything on the chart moves and scales with the candles. The rest of the picture is the same.
  * Returns the layout used; with a view also L.view: the view as drawn (chartView's, with n the candles, slot0
- * the default slot, x0 / x1 the left and right edge of the candles).
+ * the default slot, x0 / x1 the left and right edge of the candles, fit the prices at the chart's top and bottom
+ * on the scale that fits, price those on its own scale as drawn (priceView) or null).
  */
 export function drawPip(c, model, { width, height, radius = 0, base = height, view } = {}) {
   const extra = (Array.isArray(model.lines) ? model.lines : []).filter((p) => Array.isArray(p) && p.length);

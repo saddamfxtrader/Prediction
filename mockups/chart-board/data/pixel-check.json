@@ -1,10 +1,11 @@
 {
- "at": "2026-12-20T11:32:47.331Z",
+ "at": "2026-12-20T13:05:48.800Z",
  "base": "origin/main",
  "pictures": 996,
  "bytes": 0,
  "pixels": 1042878400,
  "control": 166,
  "controls": 166,
- "worst": null
+ "worst": null,
+ "closer": 996
 }
