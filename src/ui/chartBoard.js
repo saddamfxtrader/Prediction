@@ -1,4 +1,4 @@
-import { drawPip, lineOf, chartView } from './pipDraw.js';
+import { drawPip, lineOf, chartView, pipLayout, SMC_H, TREND_H } from './pipDraw.js';
 
 /*
  * The dashboard's chart, under the trading sessions: the floating window's picture (src/ui/pipDraw.js, the
@@ -17,8 +17,11 @@ import { drawPip, lineOf, chartView } from './pipDraw.js';
  *  - At the newest candle the chart follows the market as the floating window does; scrolled back, it keeps
  *    showing the same candles while new ones come (each new candle moves the newest one further right).
  *  - Scrolls back over every finished candle the M5 engine has downloaded (1000, about 3½ days): no new request.
- *  - Its size: the whole width, and the height left under the session card (at least the floating window's
- *    widest shape, at most its tallest), so the page needs no scrolling on a phone.
+ *  - Its size: the whole width; the chart (the candles' box) CHART_SHARE of the height it would have if the
+ *    picture filled the space left under the session card (that space at least the floating window's widest
+ *    shape, at most its tallest), and the lines under it at their own size right under it: the picture ends
+ *    above the window's bottom, so the page needs no scrolling on a phone.
+ *  - A price scale of round numbers in the column right of the candles (pipDraw draws it with a view only).
  *  - Not drawn while the page is hidden or the window is popped out (Document Picture-in-Picture keeps the
  *    session card alone, as before).
  */
@@ -29,8 +32,32 @@ const DPR_MAX = 3;
 const RADIUS_CSS = 10;
 /** The floating window's widest and tallest shapes: the chart's height stays within them. */
 const MIN_ASPECT = 1 / 2.39, MAX_ASPECT = 2.39;
-/** The least height of the chart (CSS px) on a short screen: the page scrolls then (outside the chart). */
+/** The least height of the space the picture is fitted to (CSS px) on a short screen: the page scrolls then (outside the chart). */
 const MIN_HEIGHT = 240;
+/** The chart's height: this share of the chart's height in a picture filling the space under the session card (20% lower). */
+export const CHART_SHARE = 0.8;
+/** The lines under the dashboard's chart (the E / I line, Trend Strength, RSI, Volume): the heights the picture is sized for. */
+const ROWS = [SMC_H, TREND_H, 1, 1];
+
+/** The chart's height (CSS px) in a picture w × h CSS px at dpr canvas px a CSS px, with the dashboard's lines under it. */
+function chartHeight(w, h, dpr) {
+  const W = Math.round(w * dpr), H = Math.round(h * dpr);
+  return pipLayout(W, H, RADIUS_CSS * dpr, ROWS.length, H, ROWS).chart.h / dpr;
+}
+
+/**
+ * The picture's height (CSS px) for a width and the space it would fill: its chart CHART_SHARE as high as in the
+ * filling picture, the lines under it at their own size (the chart grows with the picture's height: found by halving).
+ */
+export function boardHeight(w, fill, dpr = 1) {
+  const want = CHART_SHARE * chartHeight(w, fill, dpr);
+  let lo = 0, hi = fill;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (chartHeight(w, mid, dpr) < want) lo = mid; else hi = mid;
+  }
+  return Math.round(hi);
+}
 /** The glide after a fling: its slowing per ms, and the speed (candles per ms) under which it stops. */
 const GLIDE_DECAY = 0.996, GLIDE_STOP = 0.002;
 /** The mouse wheel's zoom: a factor e^(−k · Δy px). */
@@ -110,17 +137,19 @@ export class ChartBoard {
     return Boolean(this.el) && !document.hidden && this.el.clientWidth > 0;
   }
 
-  /** The chart's size: the whole width, the height left under the session card, within the window's shapes. */
+  /** The picture's size: the whole width; its chart CHART_SHARE of the chart filling the height left under the session card. */
   #size() {
     const w = this.el.clientWidth;
     if (!(w > 0)) return;
     const b = this.body, pad = b ? parseFloat(getComputedStyle(b).paddingBottom) || 0 : 0;
     const left = b ? b.offsetTop + b.clientHeight - pad - this.el.offsetTop : w / 1.6;
-    const h = Math.round(Math.min(w / MIN_ASPECT, Math.max(left, w * MIN_ASPECT, MIN_HEIGHT)));
+    const fill = Math.round(Math.min(w / MIN_ASPECT, Math.max(left, w * MIN_ASPECT, MIN_HEIGHT)));
+    const dpr = Math.min(DPR_MAX, Math.max(1, globalThis.devicePixelRatio || 1));
+    const h = boardHeight(w, fill, dpr);
     if (h !== this.css.h) this.el.style.height = `${h}px`;
     if (w === this.css.w && h === this.css.h) return;
     this.css = { w, h };
-    this.dpr = Math.min(DPR_MAX, Math.max(1, globalThis.devicePixelRatio || 1));
+    this.dpr = dpr;
     Object.assign(this.canvas, { width: Math.round(w * this.dpr), height: Math.round(h * this.dpr) });
     this.#draw();
   }

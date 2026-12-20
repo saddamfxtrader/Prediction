@@ -1,6 +1,7 @@
 /*
- * Pixel check: the floating window's picture is what it was before the dashboard's chart came, pixel for
- * pixel. Takes src/ui/pipDraw.js as it was at a git commit (default: where this branch left origin/main) and
+ * Pixel check: the floating window's picture is what it was before the dashboard's chart came (and every change
+ * of the dashboard since), pixel for pixel. Takes src/ui/pipDraw.js as it was at a git commit (default: where
+ * this branch left origin/main) and
  * draws the very same real moments with it and with the pipDraw.js of the working tree, in Chromium, the way
  * the floating window draws (no view): the whole model (every engine), at three window shapes, live and
  * dimmed; counts the bytes that differ. The control: the dashboard's view (scrolled back) must differ.
@@ -17,7 +18,6 @@ const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).tr
 const ref = process.argv[2] ?? git('merge-base', 'HEAD', 'origin/main');
 const moments = Number(process.argv[3] ?? 160);
 const old = git('show', `${ref}:src/ui/pipDraw.js`);
-if (old.includes('chartView')) throw new Error(`${ref} already has the view: give the commit before it`);
 const dir = path.join(root, 'mockups/chart-board/.before');
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, 'pipDraw.before.js'), old.replace(/from '\.\.\//g, "from '../../../src/").replace(/from '\.\//g, "from '../../../src/ui/"));
