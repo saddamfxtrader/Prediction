@@ -830,8 +830,9 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const area = { x: r.x, y: r.y, w: r.w, h: r.h }, tags = { ...area, h: r.h - strip }, hy = head.y + head.h / 2;
   const labelW = text(c, ch.label, head.x, hy, ls, COLORS.info, { maxW: head.w * 0.4 });
   const LV = ex.level; // undefined: no level engine (the chart as ever); null: none now; else the key level (levelOf)
-  // the narrow price column at the right, kept while the engine runs (and on the dashboard, for its price scale)
-  const gut = LV === undefined && !ex.view ? 0 : Math.round(LEVEL_GUTTER * area.w);
+  // the narrow price column at the right, kept while the engine runs; on the dashboard always (its price scale),
+  // and only as wide as a price needs there
+  const gut = ex.view ? scaleGutter(c, ch, LV, line, area.w) : LV === undefined ? 0 : Math.round(LEVEL_GUTTER * area.w);
   const TL = ex.trendlines; // undefined or null: no trendlines (the chart as ever)
   const DB = ex.doubles; // undefined: no double tops / bottoms (the chart as ever)
   const CP = ex.patterns; // undefined: no head & shoulders / flag (the chart as ever)
@@ -855,7 +856,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     list = all.slice(-Math.max(1, Math.floor((area.w - gut) / slot)));
     objs = list;
   }
-  const seenView = V ? { ...V, n: all.length, slot0, x0: area.x, x1: right } : undefined;
+  // (y0 .. y1: the candles' box; yf: the top of the floating line at its bottom)
+  const seenView = V ? { ...V, n: all.length, slot0, x0: area.x, x1: right, y0: area.y, y1: area.y + area.h, yf: area.y + tags.h } : undefined;
   if (!list.length || !(tags.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
     statusAt(c, ch, head, ls, labelW, 0, ex.status);
@@ -885,7 +887,11 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const lvP = LV ? levelPlan(LV, hi, lo) : null; // the key level: on the scale (within LEVEL_CAP_ATR of the candles), else only a tag at the edge
   if (lvP?.scale) { hi = Math.max(hi, LV.price); lo = Math.min(lo, LV.price); }
   if (!(hi > lo)) { hi += 1; lo -= 1; }
-  const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
+  // with a view, everything on the chart may be moved up or down (lift, its price scale dragged): the top line,
+  // the floating line and the lines under the chart stay where they are; what leaves the chart's box is clipped
+  const lift = V ? V.lift * area.h : 0;
+  const py = lift ? (p) => area.y + ((hi - p) / (hi - lo)) * area.h + lift : (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
+  const onChart = (y) => !V || (y >= area.y && y <= area.y + area.h);
   // top right: the time left until the running candle closes; between it and the label: the status badge
   const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), head.x + head.w, hy, ls, COLORS.text, { align: 'right', maxW: Math.max(0, head.w - labelW - ls) }) : 0;
   statusAt(c, ch, head, ls, labelW, leftW, ex.status);
@@ -895,7 +901,11 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   clipOn();
   for (const d of drawn) rangeBack(c, d.r, d.x0, d.x1, d.xEnd, py, line, slot);
   clipOff();
-  if (lvP?.scale) levelLine(c, LV, py(LV.price), area.x, area.x + area.w, line); // behind the candles
+  if (lvP?.scale) { // behind the candles (with a view, clipped to the chart's box: it may be moved off it)
+    if (V) { c.save(); c.beginPath(); c.rect(area.x, area.y, area.w, area.h); c.clip(); }
+    levelLine(c, LV, py(LV.price), area.x, area.x + area.w, line);
+    if (V) c.restore();
+  }
   clipOn();
   const egG = EG ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line } : null;
   if (egG) engulfBack(c, EG, egG); // the engulfing frame, behind the patterns and the candles
@@ -945,7 +955,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const wordArea = gut ? { ...tags, w: tags.w - gut } : tags; // the words stay out of the price column and the floating line
   for (const { b, span } of [...marks].reverse()) {
     if (!V) structureWord(c, b, span, py, wordArea, line, taken);
-    else if (inView(span.x0, span.x1)) structureWord(c, b, { x0: Math.max(span.x0, area.x), x1: Math.min(span.x1, right) }, py, wordArea, line, taken); // centred on its part in the window
+    else if (inView(span.x0, span.x1) && onChart(py(b.price))) structureWord(c, b, { x0: Math.max(span.x0, area.x), x1: Math.min(span.x1, right) }, py, wordArea, line, taken); // centred on its part in the window
   }
   // the price now: a faint thin line across the chart (with a view, only while it is on the scale of the candles shown)
   const priceY = Number.isFinite(ch.price) ? py(ch.price) : NaN;
@@ -957,9 +967,14 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     c.fillRect(area.x, py(ch.price) - price / 2, area.w, price);
     c.globalAlpha = was;
   }
-  const lvBand = LV ? levelColumn(c, LV, lvP, { py, area: tags, gut, line }) : null;
+  // (the chart moved so far up or down that the level's line has left it: its tag at that edge, as for a level
+  // beyond the scale, not its price at the edge as if it were there)
+  const lvAt = lvP?.scale && lift && !onChart(py(LV.price)) ? { ...lvP, scale: false, side: py(LV.price) < area.y ? 1 : -1 } : lvP;
+  const lvBand = LV ? levelColumn(c, LV, lvAt, { py, area: tags, gut, line }) : null;
   // the dashboard's price scale: round numbers in the column, clear of the key level's texts and the floating line
-  if (V) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area: tags, gut, line, band: lvBand, priceY: priceLine ? priceY : null });
+  // (moved up or down: the prices now at the box's bottom and top)
+  const atY = (y) => hi - ((y - area.y - lift) / area.h) * (hi - lo);
+  if (V) priceScale(c, { py, pxPer: area.h / (hi - lo), hi: lift ? atY(area.y) : hi, lo: lift ? atY(area.y + area.h) : lo, area: tags, gut, line, band: lvBand, priceY: priceLine ? priceY : null });
   // the floating line at the bottom of the chart, over everything on it (it takes no room of its own: what
   // lies behind it is drawn whole and shows between its texts): the key level's reading at its left, the
   // market's volatility at its right
@@ -969,6 +984,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   return seenView;
 }
 
+/** How far the dashboard's chart may be moved up or down (dragged on its price scale), in the chart's heights. */
+export const VIEW_MAX_LIFT = 0.9;
 /** A view's narrowest candle slot (picture px) and how many times the default slot it may be at the most. */
 export const VIEW_MIN_SLOT = 2;
 export const VIEW_MAX_ZOOM = 5;
@@ -977,10 +994,12 @@ export const VIEW_MAX_ZOOM = 5;
  * A scrolled and zoomed chart's view (the dashboard's chart; the floating window has none) resolved for n
  * candles on a span `width` px wide whose default slot is slot0: { slot (px per candle), offset (how many
  * candles the newest one is moved right, past the right edge: 0 = the newest at the edge, as without a view;
- * fractional), minSlot, maxSlot, maxOffset }. view: { slot, offset }, either missing for the default. Zoomed
- * out at most until all the candles fill the span (never below VIEW_MIN_SLOT, never in from the default for
- * that), in at most VIEW_MAX_ZOOM times the default; scrolled back at most until the oldest candle is at the
- * left edge, forward at most to the newest at the right edge.
+ * fractional), minSlot, maxSlot, maxOffset, lift (how far everything on the chart is moved down, in the
+ * chart's heights; up when negative: 0 = where the price scale puts it) }. view: { slot, offset, lift }, any
+ * missing for the default. Zoomed out at most until all the candles fill the span (never below VIEW_MIN_SLOT,
+ * never in from the default for that), in at most VIEW_MAX_ZOOM times the default; scrolled back at most until
+ * the oldest candle is at the left edge, forward at most to the newest at the right edge; moved up or down at
+ * most VIEW_MAX_LIFT of the chart's height.
  */
 export function chartView(view, n, width, slot0) {
   const minSlot = Math.max(VIEW_MIN_SLOT, Math.min(slot0, width / Math.max(1, n)));
@@ -989,7 +1008,8 @@ export function chartView(view, n, width, slot0) {
   const slot = Math.min(maxSlot, Math.max(minSlot, want));
   const maxOffset = Math.max(0, n - width / slot);
   const offset = Math.min(maxOffset, Math.max(0, Number.isFinite(view?.offset) ? view.offset : 0));
-  return { slot, offset, minSlot, maxSlot, maxOffset };
+  const lift = Math.min(VIEW_MAX_LIFT, Math.max(-VIEW_MAX_LIFT, Number.isFinite(view?.lift) ? view.lift : 0));
+  return { slot, offset, minSlot, maxSlot, maxOffset, lift };
 }
 
 /*
@@ -1140,6 +1160,23 @@ export function scaleStep(pxPer, gap) {
   for (let p = 10 ** Math.floor(Math.log10(raw)); ; p *= 10) {
     for (const k of SCALE_STEPS) if (k * p >= raw * (1 - 1e-9)) return k * p;
   }
+}
+
+/**
+ * The dashboard's price column: as wide as its widest price needs at the price scale's size (the least text size
+ * of the picture: the key level's price there is drawn at it too, the floating window's column holds it larger),
+ * never wider than the floating window's column. The widest price: the highest of the candles, the price now and
+ * the key level, its digits measured as zeros (the column keeps its width while the price moves, so the candles
+ * do not shift; a label wider still, the chart moved far down, is drawn a little smaller).
+ */
+function scaleGutter(c, ch, LV, line, w) {
+  const most = Math.round(LEVEL_GUTTER * w);
+  let top = -Infinity;
+  for (const p of [LV?.price, ch.price]) if (Number.isFinite(p)) top = Math.max(top, p);
+  for (const b of ch.candles ?? []) if (Number.isFinite(b?.h)) top = Math.max(top, b.h);
+  if (!Number.isFinite(top)) return most;
+  const word = levelPrice(top).replace(/\d/g, '0');
+  return Math.min(most, Math.ceil(measure(c, word, SCALE_SIZE * line) / 0.98) + 8);
 }
 
 /** The decimals a step's labels need (0 for BTC: its steps are whole dollars or more). */

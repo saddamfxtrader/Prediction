@@ -1,5 +1,5 @@
 {
- "at": "2026-12-20T10:38:24.159Z",
+ "at": "2026-12-20T11:32:50.077Z",
  "results": [
   {
    "step": "1 start",
@@ -18,30 +18,83 @@
    "chart": {
     "x": 14.09375,
     "y": 187.96875,
-    "width": 384,
+    "width": 383.984375,
     "height": 419.78125
    },
-   "boardUnderSessions": true
+   "scaleWidth": 35.046875,
+   "candlesWidth": 348.9375,
+   "boardUnderSessions": true,
+   "button": {
+    "shown": false,
+    "seen": false,
+    "box": {
+     "x": 324.4468688964844,
+     "y": 547.7593994140625,
+     "width": 27.20001220703125,
+     "height": 27.199951171875
+    }
+   }
   },
   {
    "step": "2 drag right",
-   "chartChanged": 0.18125774205629014
+   "chartChanged": 0.21816754530003168,
+   "button": {
+    "shown": true,
+    "seen": true,
+    "box": {
+     "x": 321.046875,
+     "y": 544.359375,
+     "width": 34,
+     "height": 34
+    }
+   }
+  },
+  {
+   "step": "2b scale drag",
+   "chartChanged": 0.21857445337481635,
+   "rowsChanged": 0.007116011024805813,
+   "pageScrolled": false
   },
   {
    "step": "3 pinch out",
-   "chartChanged": 0.2530320053006078
+   "chartChanged": 0.17531256301673726
   },
   {
    "step": "4 pinch in",
-   "chartChanged": 0.2527295249618299
+   "chartChanged": 0.17531256301673726
+  },
+  {
+   "step": "4b button",
+   "shownBefore": {
+    "shown": true,
+    "seen": true,
+    "box": {
+     "x": 321.046875,
+     "y": 544.359375,
+     "width": 34,
+     "height": 34
+    }
+   },
+   "chartChanged": 0.20053366174055828,
+   "buttonAfter": {
+    "shown": false,
+    "seen": false,
+    "box": {
+     "x": 324.4468688964844,
+     "y": 547.7593994140625,
+     "width": 27.20001220703125,
+     "height": 27.199951171875
+    }
+   },
+   "furtherDragLeftChanged": 0.0070254659637599744
   },
   {
    "step": "5 back to the newest",
-   "furtherDragLeftChanged": 0.0018148820326678765
+   "furtherDragLeftChanged": 0.0070002592688618095
   },
   {
    "step": "6 drag on the lines",
-   "chartChanged": 0.0067769999711923485
+   "chartChanged": 0
   },
   {
    "step": "pop out button",
