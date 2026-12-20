@@ -1,0 +1,52 @@
+{
+ "at": "2026-12-20T09:56:04.361Z",
+ "results": [
+  {
+   "step": "1 start",
+   "board": {
+    "x": 8,
+    "y": 159,
+    "width": 396,
+    "height": 673
+   },
+   "sessions": {
+    "x": 8,
+    "y": 51,
+    "width": 396,
+    "height": 98
+   },
+   "chart": {
+    "x": 14.09375,
+    "y": 187.96875,
+    "width": 384,
+    "height": 524.921875
+   },
+   "boardUnderSessions": true
+  },
+  {
+   "step": "2 drag right",
+   "chartChanged": 0.18330225491211713
+  },
+  {
+   "step": "3 pinch out",
+   "chartChanged": 0.17878437330939143
+  },
+  {
+   "step": "4 pinch in",
+   "chartChanged": 0.1790318496264834
+  },
+  {
+   "step": "5 back to the newest",
+   "furtherDragLeftChanged": 0.0014186723758877493
+  },
+  {
+   "step": "6 drag on the lines",
+   "chartChanged": 0.004575434234607548
+  },
+  {
+   "step": "pop out button",
+   "text": "Pop out"
+  }
+ ],
+ "errors": []
+}

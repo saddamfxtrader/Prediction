@@ -25,11 +25,11 @@ test('a trade for a second already closed by flush is counted as late; REST-cove
   assert.equal(b.late, 1);
 });
 
-test('the page holds only the trading sessions and Pop out: nothing of M15 is left', async () => {
+test('the page holds only the trading sessions, the M5 chart under them and Pop out: nothing of M15 is left', async () => {
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const refs = [...html.matchAll(/data-ref="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(refs, ['sessions']);
+  assert.deepEqual(refs, ['sessions', 'board']);
   assert.deepEqual([...html.matchAll(/<button[^>]*>([^<]*)</g)].map((m) => m[1]), ['Pop out']);
   assert.doesNotMatch(html, /<template|Records|Levels|Meter|M1\b|M15|section"/);
   const manifest = await readFile(new URL('../manifest.webmanifest', import.meta.url), 'utf8');

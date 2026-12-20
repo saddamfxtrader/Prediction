@@ -140,15 +140,17 @@ export class TimeframeEngine {
     let official = bars.candles.find((b) => b.t === openTime);
     if (!official && !local) official = (await this.feed.rest.klines(tf.interval, { startTime: openTime, limit: 1 }))[0];
     const context = buildContext({ openTime, candles: bars.candles });
-    // the newest finished candles, for the floating window's chart (no extra request)
-    const recent = bars.candles.filter((b) => b.t < openTime).slice(-CHART_CANDLES).map(({ t, o, h, l, c }) => ({ t, o, h, l, c }));
+    // every finished candle of the download, for the dashboard's chart that scrolls back (no extra request),
+    // and the newest of them for the floating window's chart
+    const history = bars.candles.filter((b) => b.t < openTime).map(({ t, o, h, l, c }) => ({ t, o, h, l, c }));
+    const recent = history.slice(-CHART_CANDLES);
     // the market's volatility from the same finished candles, once per candle (no extra request)
     const vol = volatilityHistory(bars.candles.filter((b) => b.t < openTime));
     // the RSI engine's history from the same finished candles, once per candle (no extra request)
     const rsi = rsiHistory(bars.candles.filter((b) => b.t < openTime), tf.ms);
     // the micro trendlines of the same finished candles, once per candle (no extra request)
     const tl = trendlineHistory(bars.candles.filter((b) => b.t < openTime));
-    const ctx = { openTime, context, open: official?.t === openTime ? official.o : null, local: !!local, recent, vol, rsi, tl };
+    const ctx = { openTime, context, open: official?.t === openTime ? official.o : null, local: !!local, recent, history, vol, rsi, tl };
     // the double tops and bottoms of the same finished candles, once per candle (no extra request)
     ctx.dbl = doubleHistory(bars.candles.filter((b) => b.t < openTime));
     // the head & shoulders, the flags and the engulfing candles of the same finished candles, once per candle (no extra request)

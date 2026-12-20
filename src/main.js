@@ -2,6 +2,7 @@ import { MarketDataManager } from './data/marketData.js';
 import { FloatingWindow } from './ui/floatingWindow.js';
 import { RenderLoop } from './ui/renderLoop.js';
 import { SessionBar } from './ui/sessionBar.js';
+import { ChartBoard } from './ui/chartBoard.js';
 import { chartOf, smcOf, trendOf, statusOf, volOf } from './ui/pipDraw.js';
 import { volatilityNow, elapsedShare } from './analyzers/volatility.js';
 import { TrendFeed } from './data/trendFeed.js';
@@ -16,11 +17,13 @@ import { engulfReading } from './analyzers/engulfing.js';
 import { BreakoutSound } from './ui/sound.js';
 
 /*
- * One window: the trading sessions and Pop out, on one market feed (M5 for the floating
- * window's chart and its ranges; its E / I line also shows M1 and M15). A range breakout plays its sound once.
+ * One window: the trading sessions, under them the floating window's picture as the dashboard's chart
+ * (scrolled and zoomed with a finger or the mouse, src/ui/chartBoard.js), and Pop out, on one market feed
+ * (M5 for the chart and its ranges; its E / I line also shows M1 and M15). A range breakout plays its sound once.
  */
 const win = document.getElementById('app-window');
 const sessions = new SessionBar(win.querySelector('[data-ref="sessions"]'));
+const board = new ChartBoard(win.querySelector('[data-ref="board"]'), { body: win.querySelector('.body') });
 
 /** Live data: connected, rebuilt and trading. Otherwise the floating window is dimmed. */
 const isLive = (e) => e.status.connection === 'live' && e.synced && !e.isStale() && Boolean(e.session);
@@ -34,6 +37,7 @@ const loop = new RenderLoop(() => {
   sessions.render(market.now());
   const m5 = market.engines.M5;
   breakoutSound.check(m5.session, m5.tf.ms);
+  board.refresh(boardModel);
   floating?.refreshPip();
 });
 
@@ -75,6 +79,7 @@ const patternFeed = new PatternFeed();
 function pipModel() {
   const e = market.engines.M5, ses = e.session, live = isLive(e);
   const status = statusOf({ connection: e.status.connection, session: Boolean(ses), synced: e.synced, stale: e.isStale() });
+  boardChart = null;
   if (!ses) return { live: false, status, rsi: null, flow: null };
   const c = live ? e.price : ses.current;
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c };
@@ -83,6 +88,7 @@ function pipModel() {
   const left = (ses.openTime + e.tf.ms - market.now()) / 1000;
   const vol = live ? volOf(volatilityNow(fresh ? e.ctx.vol : null, running, elapsedShare(left * 1000, e.tf.ms))) : null;
   const rsi = rsiFeed.value({ now: market.now(), price: c, m5: fresh ? { history: e.ctx.rsi, recent, running } : null, bias: ses.smc.external });
+  boardChart = { history: fresh ? e.ctx.history : [], running, ranges: ses.ranges, left, structure: ses.smc.external };
   return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc.external), smc: smcOf({ ...structures.value(), M5: ses.smc }),
     trend: trendOf(trends.value()), vol, rsi, flow: volumeFeed.value({ now: market.now() }),
     level: levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges }),
@@ -92,7 +98,26 @@ function pipModel() {
     engulfing: fresh ? engulfReading(e.ctx.eng) : null };
 }
 
-floating = new FloatingWindow(win, { pipSource: pipModel });
+/** The dashboard chart's own candles (every finished one of the download, to scroll back), from the latest picture model. */
+let boardChart = null;
+/**
+ * The picture model, made once for the floating window and the dashboard when both draw at about the same
+ * time (within 150 ms): the engines' feeds keep their last reading, so they are read once per drawing.
+ */
+let shared = { at: -Infinity, model: null };
+function sharedModel() {
+  const t = performance.now();
+  if (!shared.model || t - shared.at > 150) shared = { at: t, model: pipModel() };
+  return shared.model;
+}
+/** The dashboard's picture: the floating window's model, its chart with every finished candle (chartBoard scrolls it). */
+function boardModel() {
+  const m = sharedModel(), b = boardChart;
+  if (!m.chart || !b) return m;
+  return { ...m, chart: chartOf(b.history, b.running, 'M5', b.ranges, b.left, b.structure) };
+}
+
+floating = new FloatingWindow(win, { pipSource: sharedModel });
 market.start();
 trends.start();
 structures.start();
