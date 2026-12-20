@@ -29,8 +29,9 @@
  *    way now a hollow grey cross, a confirmed one back inside now a hollow grey chevron, the measured
  *    move reached now a hollow ring.
  *  - Behind the candles (the lines and the glow) and over them (the bars and marks), clipped to the
- *    candles' area: the price column at the right (LEVEL_GUTTER), the top line and the strip under
- *    the chart are never reached. It never changes the price scale (what is off it is cut).
+ *    candles' area: the price column at the right (LEVEL_GUTTER) and the top line are never reached;
+ *    it goes down behind the floating line at the chart's bottom (drawn over it). It never changes
+ *    the price scale (what is off it is cut).
  *  - The whole picture dimmed (data not live): it dims with it, once (its colours carry their own
  *    opacity; the canvas's own opacity is never set here).
  */
@@ -111,7 +112,7 @@ function geometry(P, G, iLast) {
   return { F, A, T, B, R, Rdash, yn, end, x, y };
 }
 
-/** Clips to the candles' area (never the price column, the top line or the strip). */
+/** Clips to the candles' area (never the price column or the top line; down behind the floating line at the chart's bottom). */
 function clipArea(c, G) {
   c.beginPath();
   c.rect(G.area.x, G.area.y, Math.max(0, G.right - G.area.x), G.area.h);

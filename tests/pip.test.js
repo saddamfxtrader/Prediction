@@ -892,7 +892,8 @@ const outAt = (i, dir) => ({ out: { t: CHART[i].t, dir } });
 // the E / I line is left out here (no rows, nothing drawn): these tests count the chart's own paths and fills
 const withRanges = (ranges, extra = {}) => model({ chart: chartOf(CHART, running, 'M5', ranges, LEFT), smc: [], ...extra });
 /** The chart's candle area, as candleChart lays it out. */
-const areaOf = (L) => { const ps = 0.6 * L.line; return { x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h - ps * 1.2 }; };
+/** The candles' area (as pipDraw): the whole chart, down behind the floating line at its bottom (the volatility). */
+const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h });
 /** Left and right edge of CHART candle j's slot (60 finished + the running one at the right edge). */
 const slotOf = (A, slot, j) => [A.x + A.w - (61 - j) * slot, A.x + A.w - (60 - j) * slot];
 /** The width of a range's edge at a picture's line size: 2 px at 1280 × 720. */
@@ -1214,10 +1215,10 @@ const box = (pts) => {
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
 };
-/** The chart's top row (label, time, badge: from the top line down to the candles) and its strip under the candles (the volatility), at a picture's layout. */
+/** The chart's top row (label, time, badge: from the top line down to the candles) and the floating line over the candles' bottom (the volatility, 0.72 of a line), at a picture's layout. */
 const rowsOf = (L) => {
   const ls = 0.7 * L.line, ps = 0.6 * L.line, A = areaOf(L);
-  return { ls, ps, A, top: { y0: L.head.y, y1: A.y }, strip: { y0: A.y + A.h, y1: L.chart.y + L.chart.h } };
+  return { ls, ps, A, top: { y0: L.head.y, y1: A.y }, strip: { y0: L.chart.y + L.chart.h - ps * 1.2, y1: L.chart.y + L.chart.h } };
 };
 /** The shapes drawn inside a horizontal band (all their points and arcs). */
 const shapesIn = (c, band) => c.shapes.filter((sh) => {
@@ -1522,7 +1523,7 @@ test('volatility: five rising bars, the level\'s word, bottom right under the ca
         assert.ok(tag.x1 < word.x0, label);
         // in the strip under the candles, on its line, the right end at the chart's right edge
         const mid = (word.y0 + word.y1) / 2;
-        assert.ok(Math.abs(mid - (R.A.y + R.A.h + R.ps * 0.6)) < 1e-6, `${label}: the strip's line`);
+        assert.ok(Math.abs(mid - (R.strip.y0 + R.ps * 0.6)) < 1e-6, `${label}: the strip's line`);
         assert.ok(word.y0 >= R.strip.y0 - 1e-6 && word.y1 <= R.strip.y1 + 1e-6, `${label}: inside the strip`);
         const parts = shapesIn(c, R.strip);
         const xs = [...parts.flatMap((sh) => [...sh.pts.map((p) => p[0]), ...sh.arcs.flatMap((a) => [a.x - a.r, a.x + a.r])]), word.x0, word.x1, tag.x0];
@@ -1885,12 +1886,15 @@ test('RSI: one line above the trend line, touching it: the M5 reading at its lef
     // the three centred in the room right of the reading (the gap after the reading on the left)
     const left = (labels[0]?.x0 ?? chips[1].x0) - chips[0].x1, right = r.x + r.w - chips[3].x1;
     assert.ok(left >= right - 1e-6 && left - right <= 0.25 * L.line, `${at}: centred (${left.toFixed(1)} / ${right.toFixed(1)})`);
-    // nothing of it in the chart any more: the candles over a strip 0.72 of a line high with the volatility alone
+    // nothing of it in the chart any more: the candles down to the chart's bottom, the volatility alone floating over them
     assert.ok(!c.texts.some((t) => t.str === 'SELLERS EXHAUSTED' && t.y1 <= L.chart.y + L.chart.h), at);
     const R = rowsOf(L), vol = c.texts.find((t) => t.str === 'VOL');
-    assert.ok(Math.abs((vol.y0 + vol.y1) / 2 - (R.A.y + R.A.h + R.ps * 0.6)) < 1e-6, `${at}: the volatility on the strip's line`);
+    assert.ok(Math.abs((vol.y0 + vol.y1) / 2 - (R.strip.y0 + R.ps * 0.6)) < 1e-6, `${at}: the volatility on the floating line's line`);
     const rects = c.calls.filter((x) => x[0] === 'rect');
-    assert.ok(rects.length > 0 && rects.every(([, , y, , h]) => y + h <= R.A.y + R.A.h + 1e-6), `${at}: no candle in the strip`);
+    assert.ok(rects.length > 0 && rects.every(([, , y, , h]) => y + h <= R.A.y + R.A.h + 1e-6), `${at}: no candle below the chart`);
+    assert.ok(Math.abs(Math.max(...rects.map(([, , y, , h]) => y + h)) - (R.A.y + R.A.h)) < 1e-6, `${at}: the lowest wick reaches the chart's bottom, behind the floating line`);
+    const volAt = c.calls.findIndex((x) => x[0] === 'fillText' && x[1] === vol.x0 && x[2] === (vol.y0 + vol.y1) / 2);
+    assert.ok(volAt > c.calls.findLastIndex((x) => x[0] === 'rect'), `${at}: the floating line drawn over the candles`);
     assert.ok(L.chart.y + L.chart.h < r.y, 'the chart above the line');
   }
 });
@@ -1912,13 +1916,14 @@ test('taller picture: the engine\'s line is added under the chart, which keeps i
       assert.ok(L.chart.h < base.chart.h - gap && L.chart.h > 0.3 * height, `${aspect.toFixed(2)}: ${L.chart.h}`);
     }
   }
-  // 16:9: 1280 × 783 (the RSI line); the candles 422 px high (were 403 with a whole line for the E / I line,
+  // 16:9: 1280 × 783 (the RSI line); the candles 479 px high (were 422 with the strip of 0.72 of a line
+  // under them: that line now floats over their bottom; 403 with a whole line for the E / I line,
   // 299 before that: the top line and the E / I line out at the edges, the strip back to 0.72 of a line
   // without the reading, the trend line lower, the E / I line lower: its age is beside the mark)
   const f = pictureFrame(16 / 9, true);
   assert.deepEqual(f, { width: 1280, height: 783, base: 720 });
   const L16 = drawPip(recorder(), withRsi(null), { ...f, radius: (CORNER_CSS * 1280) / 260 });
-  assert.equal(Math.round(areaOf(L16).h), 422);
+  assert.equal(Math.round(areaOf(L16).h), 479);
   // without the RSI engine: the picture is as before
   for (const aspect of SHAPES) assert.deepEqual(pictureFrame(aspect), { ...pictureSize(aspect), base: pictureSize(aspect).height });
 });

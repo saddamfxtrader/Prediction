@@ -14,15 +14,18 @@
  *  - The top line (label, badge, time left) sits at the top edge (1.5% of the shorter side away),
  *    moved in from the sides just as far as the rounded corners need there (cornerInset): the label
  *    a little right, the time a little left. The candles start right under it.
- *  - Bottom right, under the chart, one small line in the place the lowest price used to be: the
+ *  - Bottom right, on the floating line at the chart's bottom: the
  *    market's volatility (src/analyzers/volatility.js): "VOL", five rising bars (as many filled as
  *    the level has, QUIET 1 … WILD 5), the level's word (QUIET · SLOW · NORMAL · ACTIVE · VOLATILE ·
  *    WILD) and whether it is expanding (outward arrows) or contracting (inward arrows; a dot: neither).
  *    A small bolt before the word: a burst of the running candle is lifting the level now. It has no
  *    direction, so no green or red: cool slate and blue when slow, white at normal, then yellow,
  *    orange and magenta when restless (every pair told apart with every kind of colour vision).
- *    "--" when the data is not live or too short, never a guess. The strip under the candles is
- *    0.72 of a line high and holds this line alone.
+ *    "--" when the data is not live or too short, never a guess. The floating line is 0.72 of a line
+ *    high and takes no room of its own: the candles and everything on the chart go down behind it to
+ *    the chart's bottom, whole (nothing cut or hidden, no backdrop: they show between its texts), and
+ *    it is drawn last, over them. At its left the key level's reading (with the level engine). The
+ *    chart's own words (the key level's column, the CHoCH / BOS words) stay above it.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a thin line at its high and at its low (the box of its candle bodies: it never grows) and
  *    its POC, a stronger amber line (its strongest price), from its first candle on. While it
@@ -161,8 +164,8 @@ export function lineOf(width, base) {
  *    top and the bottom, where the window's edge is straight.
  *  - head: the chart's top line (its label, the badge, the time left), up at the top edge, moved in
  *    from the sides as far as the corners need (cornerInset), the same on both sides.
- *  - chart: the candles and the strip under them, from under the head (never above pad, so its
- *    corners are clear of the rounded ones) down to a gap above the top line.
+ *  - chart: the candles and the floating line over their bottom, from under the head (never above pad,
+ *    so its corners are clear of the rounded ones) down to a gap above the top line.
  *  - rows: `rows` lines of text, the lowest first, down at the bottom edge, touching each other;
  *    `smc` (the E / I line) is always the lowest. heights: each line's height × line (default 1,
  *    the E / I line's SMC_H).
@@ -804,8 +807,9 @@ function volLine(c, vol, right, cy, size, maxW) {
 /**
  * The candle chart: its top line in box `head` (the label at the left, the time left at the right,
  * the badge between them), and in box r as many of the newest candles as fit at `slot` px each, the
- * ranges and the latest E CHoCH / BOS lines among them, over a strip 0.72 line high (the
- * volatility). No candles: "no data yet".
+ * ranges and the latest E CHoCH / BOS lines among them, down to the box's bottom, and over them a
+ * floating line 0.72 line high at that bottom (the volatility, the key level's reading), drawn last.
+ * No candles: "no data yet".
  * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left, lines } (chartOf).
  * ex: { level (levelOf: the key level; null: none now; undefined: no level engine, the chart as ever), status (statusOf: the badge, none without it), vol (volOf's value or null: the volatility
  * line, "--" for null; none when undefined) }. The badge is also drawn without candles.
@@ -817,7 +821,10 @@ function volLine(c, vol, right, cy, size, maxW) {
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
   const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line), strip = ps * 1.2;
-  const area = { x: r.x, y: r.y, w: r.w, h: r.h - strip }, hy = head.y + head.h / 2;
+  // the candles and everything on them fill the whole box, down behind the floating line at its bottom (the
+  // volatility and the key level's reading, drawn last, over them); the chart's words (the key level's column,
+  // the CHoCH / BOS words) stay above that line (tags), so no text lies under its text
+  const area = { x: r.x, y: r.y, w: r.w, h: r.h }, tags = { ...area, h: r.h - strip }, hy = head.y + head.h / 2;
   const labelW = text(c, ch.label, head.x, hy, ls, COLORS.info, { maxW: head.w * 0.4 });
   const LV = ex.level; // undefined: no level engine (the chart as ever); null: none now; else the key level (levelOf)
   const gut = LV === undefined ? 0 : Math.round(LEVEL_GUTTER * area.w); // the narrow price column at the right, kept while the engine runs
@@ -826,7 +833,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const CP = ex.patterns; // undefined: no head & shoulders / flag (the chart as ever)
   const EG = ex.engulfing; // undefined: no engulfing (the chart as ever)
   const list = (ch.candles ?? []).slice(-Math.max(1, Math.floor((area.w - gut) / slot)));
-  if (!list.length || !(area.h > 0)) {
+  if (!list.length || !(tags.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
     statusAt(c, ch, head, ls, labelW, 0, ex.status);
     return;
@@ -857,8 +864,6 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // top right: the time left until the running candle closes; between it and the label: the status badge
   const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), head.x + head.w, hy, ls, COLORS.text, { align: 'right', maxW: Math.max(0, head.w - labelW - ls) }) : 0;
   statusAt(c, ch, head, ls, labelW, leftW, ex.status);
-  // bottom right, in the strip under the candles: the market's volatility, one small line
-  if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, area.y + area.h + strip / 2, 0.38 * line, r.w * 0.9);
   for (const d of drawn) rangeBack(c, d.r, d.x0, d.x1, d.xEnd, py, line, slot);
   if (lvP?.scale) levelLine(c, LV, py(LV.price), area.x, area.x + area.w, line); // behind the candles
   const egG = EG ? { list, running: ch.running, midOf, py, area, right, slot, line } : null;
@@ -905,7 +910,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // the latest E BOS and CHoCH lines (the CHoCH on top), then their words (the CHoCH's first)
   for (const { b, span } of marks) structureLine(c, b, span, py, line);
   const taken = [];
-  const wordArea = gut ? { ...area, w: area.w - gut } : area; // the words stay out of the price column
+  const wordArea = gut ? { ...tags, w: tags.w - gut } : tags; // the words stay out of the price column and the floating line
   for (const { b, span } of [...marks].reverse()) structureWord(c, b, span, py, wordArea, line, taken);
   // the price now: a faint thin line across the chart
   if (Number.isFinite(ch.price) && ch.running) {
@@ -915,20 +920,26 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     c.fillRect(area.x, py(ch.price) - price / 2, area.w, price);
     c.globalAlpha = was;
   }
-  if (LV) levelLabel(c, LV, lvP, { py, area, gut, line, strip, r });
+  if (LV) levelColumn(c, LV, lvP, { py, area: tags, gut, line });
+  // the floating line at the bottom of the chart, over everything on it (it takes no room of its own: what
+  // lies behind it is drawn whole and shows between its texts): the key level's reading at its left, the
+  // market's volatility at its right
+  const fy = r.y + r.h - strip / 2;
+  if (LV) levelStrip(c, LV, r.x, fy, line, r.w * 0.5);
+  if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, fy, 0.38 * line, r.w * 0.9);
 }
 
 /*
  * The key level (src/analyzers/levels.js): ONE horizontal line across the chart, behind the candles,
- * its price and role in a narrow column at the right, the rest in the strip under the chart.
+ * its price and role in a narrow column at the right, the rest on the floating line at the chart's bottom.
  *  - The line is violet and dashed (a dash pattern and a width per state, so it is told from the
  *    blue range lines, the amber POC and the green / red structure lines without the colour: with
  *    some kinds of colour vision violet and blue look alike). Behind the candles: it never hides one.
  *  - The column (LEVEL_GUTTER of the chart's width, at the right, kept while the engine runs so
  *    the candles do not change width when a level comes and goes) holds the price and the role with
- *    its three importance dots, on the side of the line away from the price now. No candle, price
- *    line, range, structure line or word, top line or strip is ever there.
- *  - The strip's free left side holds the names it is made of, the importance, the state and the
+ *    its three importance dots, on the side of the line away from the price now, above the floating
+ *    line. No candle, price line, range, structure line or word or top line is ever there.
+ *  - The floating line's free left side holds the names it is made of, the importance, the state and the
  *    distance in ATR; shortened (the distance first, then the names), never smaller than 0.3 line.
  *  - The level is on the price scale when it is within the candles or LEVEL_CAP_ATR of them; farther
  *    out only a tag at the top (or bottom) of the column with an arrow and its distance in ATR,
@@ -1047,7 +1058,7 @@ function levelColumn(c, lv, P, { py, area, gut, line }) {
   }
 }
 
-/** The strip's reading at its left: the names, the dots, the state and the distance, shortened to maxW (never below 0.3 line). */
+/** The floating line's reading at its left: the names, the dots, the state and the distance, shortened to maxW (never below 0.3 line). */
 function levelStrip(c, lv, x, y, line, maxW) {
   const fs = 0.38 * line, gap = 0.6 * fs, floor = (0.3 * line) / fs;
   const state = lv.st === 'REJECT' && lv.dev ? 'REJECT?' : lv.st;
@@ -1066,13 +1077,6 @@ function levelStrip(c, lv, x, y, line, maxW) {
     });
     return;
   }
-}
-
-/** The level's column and strip reading (the line is drawn earlier, behind the candles). */
-function levelLabel(c, lv, P, G) {
-  if (!lv) return;
-  levelColumn(c, lv, P, G);
-  levelStrip(c, lv, G.r.x, G.area.y + G.area.h + G.strip / 2, G.line, G.r.w * 0.5);
 }
 
 /** The trend-strength row's timeframes, in order (src/data/trendFeed.js). */
@@ -1689,7 +1693,7 @@ function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
  * flow (optional, src/analyzers/volume.js flowModel; null: unknown): the volume line above the RSI
  * line (above the lines under it without RSI); none when the key is missing.
  * level (optional, src/analyzers/levels.js readLevel; null: no level now): the key level, one line across
- * the chart with its price and role in a narrow column at the right and its reading in the strip; with
+ * the chart with its price and role in a narrow column at the right and its reading on the floating line; with
  * the key missing the chart is drawn exactly as before (levelOf).
  * trendlines (optional, src/analyzers/trendlines.js trendlineReading; null: none now): the micro
  * trendlines on the chart (src/ui/trendDraw.js); with the key missing or null the chart is drawn exactly as before.
