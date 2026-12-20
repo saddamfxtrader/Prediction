@@ -818,7 +818,8 @@ function volLine(c, vol, right, cy, size, maxW) {
  * ex.doubles (doublesOf; undefined: none, the chart as ever): the double top / bottom, its M (W) behind the candles, its marks over them.
  * ex.patterns (patternsOf; undefined: none, the chart as ever): the head & shoulders or flag, drawn as the double tops are.
  * ex.engulfing (engulfOf; undefined: none, the chart as ever): the engulfing candle's frame, behind the candles.
- * ex.view (chartView's input; undefined: none, the chart as ever): scrolled back and zoomed (the dashboard).
+ * ex.view (chartView's input; undefined: none, the chart as ever): scrolled back and zoomed (the dashboard), with
+ * a price scale of round numbers in the column right of the candles (kept with a view even without a level engine).
  * Returns the view as drawn (undefined without one).
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
@@ -829,7 +830,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const area = { x: r.x, y: r.y, w: r.w, h: r.h }, tags = { ...area, h: r.h - strip }, hy = head.y + head.h / 2;
   const labelW = text(c, ch.label, head.x, hy, ls, COLORS.info, { maxW: head.w * 0.4 });
   const LV = ex.level; // undefined: no level engine (the chart as ever); null: none now; else the key level (levelOf)
-  const gut = LV === undefined ? 0 : Math.round(LEVEL_GUTTER * area.w); // the narrow price column at the right, kept while the engine runs
+  // the narrow price column at the right, kept while the engine runs (and on the dashboard, for its price scale)
+  const gut = LV === undefined && !ex.view ? 0 : Math.round(LEVEL_GUTTER * area.w);
   const TL = ex.trendlines; // undefined or null: no trendlines (the chart as ever)
   const DB = ex.doubles; // undefined: no double tops / bottoms (the chart as ever)
   const CP = ex.patterns; // undefined: no head & shoulders / flag (the chart as ever)
@@ -947,14 +949,17 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   }
   // the price now: a faint thin line across the chart (with a view, only while it is on the scale of the candles shown)
   const priceY = Number.isFinite(ch.price) ? py(ch.price) : NaN;
-  if (Number.isFinite(ch.price) && ch.running && (!V || (priceY >= area.y && priceY <= area.y + area.h))) {
+  const priceLine = Number.isFinite(ch.price) && ch.running && (!V || (priceY >= area.y && priceY <= area.y + area.h));
+  if (priceLine) {
     const was = c.globalAlpha, { price } = rangeLines(line);
     c.globalAlpha = was * 0.35;
     c.fillStyle = COLORS.text;
     c.fillRect(area.x, py(ch.price) - price / 2, area.w, price);
     c.globalAlpha = was;
   }
-  if (LV) levelColumn(c, LV, lvP, { py, area: tags, gut, line });
+  const lvBand = LV ? levelColumn(c, LV, lvP, { py, area: tags, gut, line }) : null;
+  // the dashboard's price scale: round numbers in the column, clear of the key level's texts and the floating line
+  if (V) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area: tags, gut, line, band: lvBand, priceY: priceLine ? priceY : null });
   // the floating line at the bottom of the chart, over everything on it (it takes no room of its own: what
   // lies behind it is drawn whole and shows between its texts): the key level's reading at its left, the
   // market's volatility at its right
@@ -1071,6 +1076,7 @@ function levelArrow(c, x, y, s, up) {
  * The column: the price over / under the line and the role with its dots (right-aligned at xr, inside
  * gw), or, for a level off the scale, the tag at the edge. Every text is at least 0.3 line: what does
  * not fit at that size is left out (the arrow, then "ATR" after the distance) or moves to a row of its own.
+ * Returns the band its texts (and the level's line) take in the column: { y0, y1 } (the price scale keeps out of it).
  */
 function levelColumn(c, lv, P, { py, area, gut, line }) {
   const fs = 0.34 * line, fmin = 0.3 * line, gw = gut - 8, xr = area.x + area.w - 3;
@@ -1097,7 +1103,8 @@ function levelColumn(c, lv, P, { py, area, gut, line }) {
     const cy = Math.min(Math.max(py(lv.price), area.y + 2.3 * s1), area.y + area.h - 2.3 * s1);
     text(c, word, xr, cy + dir * 0.85 * s1, s1, LEVEL_COLORS.ink, { align: 'right', maxW: gw });
     role(cy + dir * 1.95 * s1);
-    return;
+    const ys = [py(lv.price), cy + dir * 0.35 * s1, cy + dir * 2.45 * s1];
+    return { y0: Math.min(...ys), y1: Math.max(...ys) };
   }
   // off the scale: a tag at the top (or the bottom) edge: the price (with an arrow if it fits at 0.3 line), then
   // the role with the distance in ATR; when they do not fit side by side, the role with its dots and the distance each in a row
@@ -1113,6 +1120,50 @@ function levelColumn(c, lv, P, { py, area, gut, line }) {
     const size = (t) => Math.min(s2, (0.98 * gw) / (measure(c, t, 1) || 1));
     const t3 = [`${sign}${dist} ATR`, `${sign}${dist}`].find((t) => size(t) >= fmin - 1e-6) ?? `${sign}${dist}`;
     text(c, t3, xr, row(2), size(t3), LEVEL_COLORS.line, { align: 'right' });
+  }
+  const ys = [row(0) - 0.5 * s1, row(rows - 1) + 0.5 * s1];
+  return { y0: Math.min(...ys), y1: Math.max(...ys) };
+}
+
+/** The price scale's steps: a round number is one of these times a power of ten. */
+export const SCALE_STEPS = Object.freeze([1, 2, 2.5, 5]);
+/** The price scale's labels: their size (in lines; the least text size of the picture) and their least distance apart (in sizes). */
+export const SCALE_SIZE = 0.3, SCALE_GAP = 4;
+
+/**
+ * The price scale's step: the least round number (SCALE_STEPS times a power of ten) whose labels lie at
+ * least `gap` px apart at `pxPer` px a price unit; null when there is no scale.
+ */
+export function scaleStep(pxPer, gap) {
+  const raw = gap / pxPer;
+  if (!(raw > 0) || !Number.isFinite(raw)) return null;
+  for (let p = 10 ** Math.floor(Math.log10(raw)); ; p *= 10) {
+    for (const k of SCALE_STEPS) if (k * p >= raw * (1 - 1e-9)) return k * p;
+  }
+}
+
+/** The decimals a step's labels need (0 for BTC: its steps are whole dollars or more). */
+function scaleDecimals(step) {
+  for (let d = 0; d < 8; d++) if (Math.abs(Math.round(step * 10 ** d) - step * 10 ** d) < 1e-6) return d;
+  return 8;
+}
+
+/**
+ * The dashboard's price scale in the column right of the candles: a label at every multiple of a round step
+ * (scaleStep) between lo and hi, right-aligned as the key level's texts, in the muted grey, at its price's
+ * height. Only labels wholly inside the area (above the floating line), clear of the key level's band and of the
+ * price line (priceY, as a trading chart hides the labels by the price now).
+ */
+function priceScale(c, { py, pxPer, hi, lo, area, gut, line, band, priceY }) {
+  const size = SCALE_SIZE * line, step = scaleStep(pxPer, SCALE_GAP * size);
+  if (!step || !(gut > 8)) return;
+  const d = scaleDecimals(step), xr = area.x + area.w - 3, half = 0.5 * size, clear = 0.3 * size;
+  for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + 1e-9 * step; k++) {
+    const p = k * step, y = py(p);
+    if (y - half < area.y || y + half > area.y + area.h) continue;
+    if (band && y + half > band.y0 - clear && y - half < band.y1 + clear) continue;
+    if (priceY != null && Math.abs(y - priceY) < half + clear) continue; // the price line would cross it
+    text(c, p.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }), xr, y, size, COLORS.muted, { align: 'right', maxW: gut - 8 });
   }
 }
 
