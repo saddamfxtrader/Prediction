@@ -115,6 +115,7 @@ import { trendReading, TREND_LEAN } from '../analyzers/trend.js';
 import { VOL_LEVELS } from '../analyzers/volatility.js';
 import { ROLES as LEVEL_ROLES, STATES as LEVEL_STATES } from '../analyzers/levels.js';
 import { trendlinesOf, trendBack, trendFront } from './trendDraw.js';
+import { doublesOf, doubleBack, doubleFront } from './doubleDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -808,6 +809,7 @@ function volLine(c, vol, right, cy, size, maxW) {
  * line, "--" for null; none when undefined) }. The badge is also drawn without candles.
  * ex.trendlines (trendlinesOf; undefined: none, the chart as ever): the micro trendlines, on the candles'
  * price scale (which they never change), behind the candles, their marks over them.
+ * ex.doubles (doublesOf; undefined: none, the chart as ever): the double top / bottom, its M (W) behind the candles, its marks over them.
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
   const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line), strip = ps * 1.2;
@@ -816,6 +818,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const LV = ex.level; // undefined: no level engine (the chart as ever); null: none now; else the key level (levelOf)
   const gut = LV === undefined ? 0 : Math.round(LEVEL_GUTTER * area.w); // the narrow price column at the right, kept while the engine runs
   const TL = ex.trendlines; // undefined or null: no trendlines (the chart as ever)
+  const DB = ex.doubles; // undefined: no double tops / bottoms (the chart as ever)
   const list = (ch.candles ?? []).slice(-Math.max(1, Math.floor((area.w - gut) / slot)));
   if (!list.length || !(area.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
@@ -852,6 +855,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, area.y + area.h + strip / 2, 0.38 * line, r.w * 0.9);
   for (const d of drawn) rangeBack(c, d.r, d.x0, d.x1, d.xEnd, py, line, slot);
   if (lvP?.scale) levelLine(c, LV, py(LV.price), area.x, area.x + area.w, line); // behind the candles
+  const dbG = DB ? { list, running: ch.running, midOf, py, area, right, slot, line, left: ch.left } : null;
+  if (dbG) doubleBack(c, DB, dbG); // the double top / bottom, behind the trendlines and the candles
   const tlG = TL ? { list, running: ch.running, midOf, py, area, right, slot, line, left: ch.left } : null;
   if (tlG) trendBack(c, TL, tlG); // the micro trendlines, behind the candles
   // the candles: one path and one fill per colour
@@ -885,6 +890,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     if (span.iOut >= 0) breakoutMark(c, list[span.iOut], midOf(span.iOut), span.out.dir, py, area, line);
   }
   if (tlG) trendFront(c, TL, tlG); // their marks over the candles, under the structure lines and words
+  if (dbG) doubleFront(c, DB, dbG); // its marks over the candles, under the structure lines and words
   // the latest E BOS and CHoCH lines (the CHoCH on top), then their words (the CHoCH's first)
   for (const { b, span } of marks) structureLine(c, b, span, py, line);
   const taken = [];
@@ -1676,6 +1682,7 @@ function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
  * the key missing the chart is drawn exactly as before (levelOf).
  * trendlines (optional, src/analyzers/trendlines.js trendlineReading; null: none now): the micro
  * trendlines on the chart (src/ui/trendDraw.js); with the key missing or null the chart is drawn exactly as before.
+ * doubles (optional, src/analyzers/doubles.js doubleReading; null: none now): the double top / bottom on the chart (src/ui/doubleDraw.js); with the key missing or null the chart is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * Returns the layout used.
@@ -1703,6 +1710,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height } =
     vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
     level: model.level === undefined ? undefined : levelOf(model.level),
     trendlines: model.trendlines == null ? undefined : trendlinesOf(model.trendlines),
+    doubles: model.doubles == null ? undefined : doublesOf(model.doubles),
   });
   smcLine(c, model.smc ?? smcOf(null), L.smc, L.line);
   if (trend) trendRow(c, trend, L.rows[1], L.line);

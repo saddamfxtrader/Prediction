@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8"><title>look</title>
+<style>body{margin:0;background:#07090d;color:#ccc;font:12px system-ui} .w{display:grid;grid-template-columns:repeat(2,640px);gap:10px;padding:10px} canvas{width:640px;border-radius:8px} p{margin:2px 0}</style>
+<div class="w" id="w"></div>
+<script type="module">
+import { makeSim } from '../trendlines/lib/sim.js';
+import { modelsAt, paint, frameOf } from './lib/pictures.js';
+const q = new URLSearchParams(location.search);
+const data = await (await fetch('./data/candles.json')).json();
+const sim = makeSim(data);
+const shape = q.get('shape') ?? '16:9', frame = frameOf(shape, +(q.get('css') ?? 260));
+const info = [];
+for (const it of q.get('m').split(',')) {
+  const [T, m, which = 'after'] = it.split('|');
+  const ms = modelsAt(sim, Date.parse(T), +m, { live: q.get('frozen') !== '1' });
+  const d = document.createElement('div'); document.getElementById('w').append(d);
+  const p = document.createElement('p'); p.textContent = `${T} m${m} ${which} ${JSON.stringify(ms.reading?.pat && { st: ms.reading.pat.st, why: ms.reading.pat.why, live: ms.reading.pat.live, s: ms.reading.pat.s })}`; d.append(p);
+  const cv = document.createElement('canvas'); d.append(cv);
+  paint(cv, which, ms, frame);
+  info.push(ms.reading?.pat ?? null);
+}
+window.info = info; window.ready = true;
+</script>

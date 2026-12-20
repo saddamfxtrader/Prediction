@@ -1,0 +1,28 @@
+{
+ "written": "2026-12-19, before any outcome of the patterns was measured on any data",
+ "question": "After a double top (bottom) is CONFIRMED on a closed M5 candle, does price follow through in the break's way more often than after a placebo break made the same way?",
+ "data": {
+  "development": "Binance BTCUSDT spot 1m, 2026-03-01 .. 2026-12-18 (M5 = whole groups of five 1m candles)",
+  "holdout": "Binance BTCUSDT spot 1m, 2025-09-01 .. 2026-02-28, sealed (sha256 in data/sealed.json); read once by tools/holdout.mjs after data/freeze.json pins the engine and this test"
+ },
+ "what_the_app_sees": "patterns from the engine on finished M5 candles only (one long run = every rolling 999-candle window, checked: 0 differences in 16,677 windows); the event is the close at which the app first SHOWS the pattern confirmed: the confirming candle's close, or its birth's close when it was confirmed while its second top was not yet a known swing (the 2-candle fractal lag)",
+ "primary": {
+  "name": "follow-through ±1 ATR",
+  "entry": "the close of that event candle",
+  "atr": "Wilder ATR(14) of M5 at that candle (what the app has then)",
+  "win": "price reaches 1 ATR beyond the entry in the break's way before 1 ATR against it, within 12 M5 candles (60 min), read on the 1m path from the next candle's open; both in one minute = loss; neither = undecided (left out)",
+  "share": "wins / (wins + losses)"
+ },
+ "secondary": [
+  "2:1 — 2 ATR the break's way before 1 ATR against, within 24 candles",
+  "the pattern's own outcome: the measured move reached before a close back inside the neckline (hit / (hit + failed)); for the neckline placebo the same rule on its own neckline and height"
+ ],
+ "placebos": {
+  "neckline_moved": "every pattern born (armed), its neckline moved ±0.5 and ±1 ATR (ATR at its birth; never within 0.25 ATR of its lower top), confirmed by the same rule (a close 0.25 ATR beyond, or 2 closes beyond in a row) within the same armed window, void by a close above its tops as the real one; then the same measures",
+  "pattern_moved": "every pattern born, moved in time by −48, −24, +24, +48 candles: its neckline = the extreme of the same number of candles (left foot to second top) before the moved second top, confirmed by the same rule within the same armed window; skipped when any real pattern lives in that stretch; then the same measures",
+  "ci": "95% CI of real − placebo by resampling whole UTC days (day-cluster bootstrap, 2000 times, seed fixed)"
+ },
+ "decision_rule": "The patterns are called predictive (and only then could a signal, an entry or SL / TP even be proposed to the owner) only if, for the primary measure against ALL placebos together, the development CI lies above 0 AND the hold-out difference is above 0 with its own CI above 0. Otherwise the engine is a description of market structure, not a forecast.",
+ "multiple_comparisons": "1 primary test; secondary and per-side / per-placebo numbers are reported as description only",
+ "costs": "gross numbers; a round trip of 10–20 bps is set against the typical M5 ATR in bps"
+}

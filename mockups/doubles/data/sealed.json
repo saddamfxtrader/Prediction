@@ -1,0 +1,10 @@
+{
+ "file": "mockups/doubles/.sealed/holdout.json",
+ "from": "2025-09-01",
+ "to": "2026-02-28",
+ "m1": 260640,
+ "gaps": 0,
+ "sha256": "42bce48866f546137f77a6dbc52299cda8cd67eb2cef5ff1ad772beef6b5c4f9",
+ "sealedAt": "2026-12-19T22:06:46.025Z",
+ "note": "not read by any tool until data/freeze.json pins the rules (tools/holdout.mjs checks the hash and the freeze)"
+}
