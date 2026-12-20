@@ -84,6 +84,10 @@ test('a new candle starts without the exchange: context prefetched, completed fr
   // the chart's finished candles: the newest is the old candle, rebuilt from the kept seconds
   assert.equal(m5.ctx.recent.length, CHART_CANDLES);
   assert.deepEqual(m5.ctx.recent.at(-1), { t: open0, o: local.o, h: local.h, l: local.l, c: local.c });
+  // the dashboard's chart: every finished candle downloaded (no request of its own), the newest the same; the
+  // floating window's are its last CHART_CANDLES
+  assert.deepEqual(m5.ctx.history, finished.map(({ t, o, h, l, c }) => ({ t, o, h, l, c })));
+  assert.deepEqual(m5.ctx.recent, m5.ctx.history.slice(-CHART_CANDLES));
   // the market's volatility: from the same finished candles, once per candle, no request of its own
   assert.ok(m5.ctx.vol, 'enough candles for it');
   assert.deepEqual(m5.ctx.vol, volatilityHistory(finished));

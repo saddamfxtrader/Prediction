@@ -818,9 +818,11 @@ function volLine(c, vol, right, cy, size, maxW) {
  * ex.doubles (doublesOf; undefined: none, the chart as ever): the double top / bottom, its M (W) behind the candles, its marks over them.
  * ex.patterns (patternsOf; undefined: none, the chart as ever): the head & shoulders or flag, drawn as the double tops are.
  * ex.engulfing (engulfOf; undefined: none, the chart as ever): the engulfing candle's frame, behind the candles.
+ * ex.view (chartView's input; undefined: none, the chart as ever): scrolled back and zoomed (the dashboard).
+ * Returns the view as drawn (undefined without one).
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
-  const ls = 0.7 * line, ps = 0.6 * line, slot = Math.max(5, 0.4 * line), strip = ps * 1.2;
+  const ls = 0.7 * line, ps = 0.6 * line, slot0 = Math.max(5, 0.4 * line), strip = ps * 1.2;
   // the candles and everything on them fill the whole box, down behind the floating line at its bottom (the
   // volatility and the key level's reading, drawn last, over them); the chart's words (the key level's column,
   // the CHoCH / BOS words) stay above that line (tags), so no text lies under its text
@@ -832,31 +834,52 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const DB = ex.doubles; // undefined: no double tops / bottoms (the chart as ever)
   const CP = ex.patterns; // undefined: no head & shoulders / flag (the chart as ever)
   const EG = ex.engulfing; // undefined: no engulfing (the chart as ever)
-  const list = (ch.candles ?? []).slice(-Math.max(1, Math.floor((area.w - gut) / slot)));
+  const all = ch.candles ?? [];
+  // the right edge of the candles (the price column is right of it)
+  const right = area.x + area.w - gut;
+  // a view (the dashboard's chart, scrolled and zoomed): its slot and offset, kept within their limits (chartView)
+  const V = ex.view ? chartView(ex.view, all.length, right - area.x, slot0) : null;
+  const slot = V ? V.slot : slot0;
+  // list: the candles shown; objs: the candles the chart's objects are placed on, list[k] = objs[i0 + k]. Without a
+  // view both are the newest candles that fit, the newest at the right edge; with one the objects keep the whole
+  // timeline (a pattern, a line or a range whose candles are partly scrolled off is still drawn, clipped at the edges)
+  let list, objs, i0 = 0;
+  if (V) {
+    const n = all.length;
+    i0 = Math.max(0, Math.floor(n - 1 - V.offset - (right - area.x) / slot) + 1);
+    list = all.slice(i0, Math.min(n, Math.ceil(n - V.offset)));
+    objs = all;
+  } else {
+    list = all.slice(-Math.max(1, Math.floor((area.w - gut) / slot)));
+    objs = list;
+  }
+  const seenView = V ? { ...V, n: all.length, slot0, x0: area.x, x1: right } : undefined;
   if (!list.length || !(tags.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
     statusAt(c, ch, head, ls, labelW, 0, ex.status);
-    return;
+    return seenView;
   }
-  // newest candle at the right edge
-  const right = area.x + area.w - gut;
-  const midOf = (i) => right - (list.length - 1 - i) * slot - slot / 2;
+  // newest candle at the right edge (moved right by the view's offset: `edge` is then off the chart)
+  const shift = V ? V.offset * slot : 0, edge = right + shift;
+  const midOf = (i) => right - (objs.length - 1 - i) * slot - slot / 2 + shift;
   // the ranges seen: from their first candle shown (x0; own candles up to x1) on to the right
   // edge while they run, to the breakout candle's middle once broken (xEnd)
   const drawn = (ch.ranges ?? []).map((r) => {
-    const span = rangeSpan(list, r);
+    const span = rangeSpan(objs, r);
     if (!span) return null;
     const x0 = Math.max(area.x, span.i0 < 0 ? area.x : midOf(span.i0) - slot / 2);
     const x1 = span.i1 < 0 ? area.x : midOf(span.i1) + slot / 2;
-    const xEnd = span.iOut >= 0 ? midOf(span.iOut) : span.out ? x1 : right;
+    const xEnd = span.iOut >= 0 ? midOf(span.iOut) : span.out ? x1 : edge;
     return xEnd > x0 ? { r, span, x0, x1, xEnd } : null;
   }).filter(Boolean);
   // the latest E CHoCH and BOS whose breaking candle is shown
-  const marks = (ch.lines ?? []).map((b) => ({ b, span: lineSpan(list, b, midOf, area) })).filter((m) => m.span);
+  const marks = (ch.lines ?? []).map((b) => ({ b, span: lineSpan(objs, b, midOf, area) })).filter((m) => m.span);
+  // with a view, only what is in the window sets the price scale and gets a word (the rest is clipped away)
+  const inView = (x0, x1) => !V || (x1 >= area.x && x0 <= right);
   let hi = -Infinity, lo = Infinity;
   for (const b of list) { if (b.h > hi) hi = b.h; if (b.l < lo) lo = b.l; }
-  for (const { r: rg } of drawn) { hi = Math.max(hi, rg.hi); lo = Math.min(lo, rg.lo); } // a box drawn is whole on the scale
-  for (const { b } of marks) { hi = Math.max(hi, b.price); lo = Math.min(lo, b.price); } // and a line drawn
+  for (const { r: rg, x0, xEnd } of drawn) if (inView(x0, xEnd)) { hi = Math.max(hi, rg.hi); lo = Math.min(lo, rg.lo); } // a box drawn is whole on the scale
+  for (const { b, span } of marks) if (inView(span.x0, span.x1)) { hi = Math.max(hi, b.price); lo = Math.min(lo, b.price); } // and a line drawn
   const lvP = LV ? levelPlan(LV, hi, lo) : null; // the key level: on the scale (within LEVEL_CAP_ATR of the candles), else only a tag at the edge
   if (lvP?.scale) { hi = Math.max(hi, LV.price); lo = Math.min(lo, LV.price); }
   if (!(hi > lo)) { hi += 1; lo -= 1; }
@@ -864,21 +887,27 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // top right: the time left until the running candle closes; between it and the label: the status badge
   const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), head.x + head.w, hy, ls, COLORS.text, { align: 'right', maxW: Math.max(0, head.w - labelW - ls) }) : 0;
   statusAt(c, ch, head, ls, labelW, leftW, ex.status);
+  // with a view, what lies on the candles is clipped to the window (a candle or a box half scrolled off is cut at the edge)
+  const clipOn = () => { if (!V) return; c.save(); c.beginPath(); c.rect(area.x, area.y, right - area.x, area.h); c.clip(); };
+  const clipOff = () => { if (V) c.restore(); };
+  clipOn();
   for (const d of drawn) rangeBack(c, d.r, d.x0, d.x1, d.xEnd, py, line, slot);
+  clipOff();
   if (lvP?.scale) levelLine(c, LV, py(LV.price), area.x, area.x + area.w, line); // behind the candles
-  const egG = EG ? { list, running: ch.running, midOf, py, area, right, slot, line } : null;
+  clipOn();
+  const egG = EG ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line } : null;
   if (egG) engulfBack(c, EG, egG); // the engulfing frame, behind the patterns and the candles
-  const dbG = DB ? { list, running: ch.running, midOf, py, area, right, slot, line, left: ch.left } : null;
+  const dbG = DB ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line, left: ch.left } : null;
   if (dbG) doubleBack(c, DB, dbG); // the double top / bottom, behind the trendlines and the candles
-  const cpG = CP ? { list, running: ch.running, midOf, py, area, right, slot, line, left: ch.left } : null;
+  const cpG = CP ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line, left: ch.left } : null;
   if (cpG) patternBack(c, CP, cpG); // the head & shoulders or flag, behind the trendlines and the candles
-  const tlG = TL ? { list, running: ch.running, midOf, py, area, right, slot, line, left: ch.left } : null;
+  const tlG = TL ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line, left: ch.left } : null;
   if (tlG) trendBack(c, TL, tlG); // the micro trendlines, behind the candles
   // the candles: one path and one fill per colour
   const body = Math.max(1, slot * 0.66), wick = Math.max(1, body / 4);
   const bars = { bull: [], bear: [], na: [] };
   list.forEach((b, i) => {
-    const mid = midOf(i);
+    const mid = midOf(i0 + i);
     const top = py(Math.max(b.o, b.c)), bot = py(Math.min(b.o, b.c));
     bars[b.c > b.o ? 'bull' : b.c < b.o ? 'bear' : 'na'].push(
       [mid - wick / 2, py(b.h), wick, Math.max(1, py(b.l) - py(b.h))],
@@ -899,21 +928,26 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     c.fillStyle = COLORS.poc;
     c.fillRect(x0, py(rg.poc) - poc / 2, xEnd - x0, poc);
     for (const f of failedOf(rg)) {
-      const k = list.findIndex((b) => b.t === f.t);
-      if (k >= 0) breakoutMark(c, list[k], midOf(k), f.dir, py, area, line, true);
+      const k = objs.findIndex((b) => b.t === f.t);
+      if (k >= 0) breakoutMark(c, objs[k], midOf(k), f.dir, py, area, line, true);
     }
-    if (span.iOut >= 0) breakoutMark(c, list[span.iOut], midOf(span.iOut), span.out.dir, py, area, line);
+    if (span.iOut >= 0) breakoutMark(c, objs[span.iOut], midOf(span.iOut), span.out.dir, py, area, line);
   }
   if (tlG) trendFront(c, TL, tlG); // their marks over the candles, under the structure lines and words
   if (dbG) doubleFront(c, DB, dbG); // its marks over the candles, under the structure lines and words
   if (cpG) patternFront(c, CP, cpG); // the head & shoulders' or flag's marks, as the double tops'
   // the latest E BOS and CHoCH lines (the CHoCH on top), then their words (the CHoCH's first)
   for (const { b, span } of marks) structureLine(c, b, span, py, line);
+  clipOff();
   const taken = [];
   const wordArea = gut ? { ...tags, w: tags.w - gut } : tags; // the words stay out of the price column and the floating line
-  for (const { b, span } of [...marks].reverse()) structureWord(c, b, span, py, wordArea, line, taken);
-  // the price now: a faint thin line across the chart
-  if (Number.isFinite(ch.price) && ch.running) {
+  for (const { b, span } of [...marks].reverse()) {
+    if (!V) structureWord(c, b, span, py, wordArea, line, taken);
+    else if (inView(span.x0, span.x1)) structureWord(c, b, { x0: Math.max(span.x0, area.x), x1: Math.min(span.x1, right) }, py, wordArea, line, taken); // centred on its part in the window
+  }
+  // the price now: a faint thin line across the chart (with a view, only while it is on the scale of the candles shown)
+  const priceY = Number.isFinite(ch.price) ? py(ch.price) : NaN;
+  if (Number.isFinite(ch.price) && ch.running && (!V || (priceY >= area.y && priceY <= area.y + area.h))) {
     const was = c.globalAlpha, { price } = rangeLines(line);
     c.globalAlpha = was * 0.35;
     c.fillStyle = COLORS.text;
@@ -927,6 +961,30 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const fy = r.y + r.h - strip / 2;
   if (LV) levelStrip(c, LV, r.x, fy, line, r.w * 0.5);
   if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, fy, 0.38 * line, r.w * 0.9);
+  return seenView;
+}
+
+/** A view's narrowest candle slot (picture px) and how many times the default slot it may be at the most. */
+export const VIEW_MIN_SLOT = 2;
+export const VIEW_MAX_ZOOM = 5;
+
+/**
+ * A scrolled and zoomed chart's view (the dashboard's chart; the floating window has none) resolved for n
+ * candles on a span `width` px wide whose default slot is slot0: { slot (px per candle), offset (how many
+ * candles the newest one is moved right, past the right edge: 0 = the newest at the edge, as without a view;
+ * fractional), minSlot, maxSlot, maxOffset }. view: { slot, offset }, either missing for the default. Zoomed
+ * out at most until all the candles fill the span (never below VIEW_MIN_SLOT, never in from the default for
+ * that), in at most VIEW_MAX_ZOOM times the default; scrolled back at most until the oldest candle is at the
+ * left edge, forward at most to the newest at the right edge.
+ */
+export function chartView(view, n, width, slot0) {
+  const minSlot = Math.max(VIEW_MIN_SLOT, Math.min(slot0, width / Math.max(1, n)));
+  const maxSlot = Math.max(minSlot, slot0 * VIEW_MAX_ZOOM);
+  const want = Number.isFinite(view?.slot) && view.slot > 0 ? view.slot : slot0;
+  const slot = Math.min(maxSlot, Math.max(minSlot, want));
+  const maxOffset = Math.max(0, n - width / slot);
+  const offset = Math.min(maxOffset, Math.max(0, Number.isFinite(view?.offset) ? view.offset : 0));
+  return { slot, offset, minSlot, maxSlot, maxOffset };
 }
 
 /*
@@ -1701,9 +1759,14 @@ function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
  * patterns (optional, src/data/patternFeed.js: hsReading or flagReading; null: none now): the head & shoulders or flag (src/ui/patternDraw.js); engulfing (optional, src/analyzers/engulfing.js engulfReading; null: none now): the engulfing frame (src/ui/engulfDraw.js); with the keys missing or null the chart is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
- * Returns the layout used.
+ * view (optional; only the dashboard's chart, src/ui/chartBoard.js, has one: the floating window is drawn
+ * without it, exactly as ever): { offset, slot } (chartView), the chart scrolled back by `offset` candles and
+ * zoomed to `slot` px per candle. Everything on the chart moves and scales with the candles; the price scale
+ * fits what is in the window. The rest of the picture is the same.
+ * Returns the layout used; with a view also L.view: the view as drawn (chartView's, with n the candles, slot0
+ * the default slot, x0 / x1 the left and right edge of the candles).
  */
-export function drawPip(c, model, { width, height, radius = 0, base = height } = {}) {
+export function drawPip(c, model, { width, height, radius = 0, base = height, view } = {}) {
   const extra = (Array.isArray(model.lines) ? model.lines : []).filter((p) => Array.isArray(p) && p.length);
   const trend = model.trend && Array.isArray(model.trend.tfs) ? model.trend : null;
   const rsi = model.rsi === undefined ? null : rsiOf(model.rsi);
@@ -1721,7 +1784,8 @@ export function drawPip(c, model, { width, height, radius = 0, base = height } =
   c.fillStyle = COLORS.bg;
   c.fillRect(0, 0, width, height);
   c.globalAlpha = model.live ? 1 : FROZEN;
-  candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.head, L.line, {
+  const seen = candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.head, L.line, {
+    view,
     status: model.status,
     vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
     level: model.level === undefined ? undefined : levelOf(model.level),
@@ -1736,5 +1800,6 @@ export function drawPip(c, model, { width, height, radius = 0, base = height } =
   if (rsi) rsiRow(c, rsi, rsiAt, rf, k);
   if (flow) flowRow(c, flow, flowAt, ff, k);
   c.globalAlpha = 1;
+  if (view) L.view = seen; // the view as drawn (within its limits), for the dashboard's gestures
   return L;
 }
