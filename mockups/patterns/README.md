@@ -60,10 +60,12 @@
 
 - `node mockups/patterns/tools/find-moments.mjs` → `data/moments.json`: রাখা আসল ক্যান্ডেলে প্রতিটি ধরন আর অবস্থার মুহূর্ত।
 - `node mockups/patterns/tools/shots.mjs <out.png> <key[:n]> ... [--before] [--css=260]`: সেই মুহূর্তগুলো অ্যাপের নিজের কোডে, দেখার জন্য।
+- `png/00-before-after.png`: তিনটি আসল মুহূর্ত (Head & Shoulders Top নিশ্চিত, Bear Flag নিশ্চিত, Bearish Engulfing), প্রতি সারিতে বাঁয়ে আগের অ্যাপ, ডানে নতুন; `node mockups/patterns/tools/shots.mjs mockups/patterns/png/00-before-after.png hs-confirmed:1 flag-confirmed:1 eg-fresh:1 --before --w=860`।
 - `node mockups/patterns/tools/make-docs.mjs`: `docs/pip-patterns.png`, `docs/pip-patterns-marks.png`, `docs/pip-engulfing.png`, `docs/pip-engulfing-marks.png`। আসল মুহূর্তের ছবি অ্যাপের আঁকার কোডে; চিহ্নের ছোট ছবি (`lib/legend.js`) বানানো ক্যান্ডেলে, কিন্তু অ্যাপের আসল `patternBack`/`patternFront`/`engulfBack` দিয়ে আঁকা।
 
 ## চ. ফাইল
 
+- `png/`: আগে ও পরে।
 - `data/`: ফল আর পরিকল্পনা (git-এ আছে)। `plan.json`, `sealed.json`, `freeze.json`, `test-dev.json`, `holdout.json`, `repaint.json`, `pixel-check.json`, `live.json`, `moments.json`।
 - `tools/`: ওপরের সব টুল। `test.mjs` placebo-সহ পরীক্ষা (development আর hold-out দুটোতেই একই `run()`)।
 - `lib/`: `pictures.js` (মুহূর্তের model), `legend.js` (চিহ্নের ছোট ছবি)।
