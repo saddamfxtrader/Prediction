@@ -1,0 +1,34 @@
+/*
+ * CONFIRMED on the card, by quarter, what price does after it, and the formula of the owner's picture (data/plan-confirmed.json). M5 closes.
+ *   node …/confirm-card.mjs → prints, data/confirmed-card.json (needs data/confirmed.json and .data/state-<tf>.i8)
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT, MS, load } from '../lib/candles.js';
+import { setup } from '../lib/setup.js';
+import { swings, score, stay } from './confirm.mjs';
+const { rule } = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/confirmed.json'))).best, S = setup('M5', { second: true }), { k, ref, n = k.n } = S, st = (tf) => { const z = fs.readFileSync(path.join(ROOT, `.data/state-${tf}.i8`)); return new Int8Array(z.buffer, z.byteOffset, z.length); };
+const X = st('M5'), Y = st('M15'), o = load('M15'), at = new Int32Array(n), P = { train: S.P.train[0], val: S.P.val[0] }, pct = (a, b) => (b ? +((100 * a) / b).toFixed(1) : null); { let j = -1; for (let i = 0; i < n; i++) { while (j + 1 < o.n && o.t[j + 1] + MS.M15 <= k.t[i] + MS.M5) j++; at[i] = Math.max(j, 0); } }
+const line = (f) => { const s = new Int8Array(n); for (let i = 21; i < n; i++) s[i] = f(i, s); return s; }, side = (i) => X[12 * i + 8], T = { main: [S.truth.main, S.truthB.main], middle: [S.truth.middle, S.truthB.middle] };
+// the card of step 4 (src/analyzers/trendBias.js), and CONFIRMED on top of it
+const card = line((i) => { const s = side(i); return s && Y[12 * at[i] + 8] !== -s && Math.abs(X[12 * i + 10]) !== 7 && X[12 * i + 4] !== -s ? s : 0; });
+const w = swings(k, ref, rule.q * S.yard.main.m), sure = line((i) => (card[i] && Math.abs(X[12 * i + 9]) >= rule.level && !(rule.calm && Math.abs(X[12 * i + 10]) === 6) && w.dir[i] === card[i] && w.back[i] < rule.back && w.age[i] <= rule.age * 110 ? card[i] : 0)), plain = line((i) => (sure[i] ? 0 : card[i]));
+const three = (s, t, [a, b]) => { let q = 0; for (let i = a; i < b; i++) if (s[i] === t[i]) q++; return pct(q, b - a); };
+const later = (s, [a, b], H) => { let g = 0, c = 0; for (let i = a + 1; i < b - H; i++) if (s[i] && s[i] !== s[i - 1]) { c++; if (s[i] * (k.c[i + H] - k.c[i]) > 0) g++; } return pct(g, c); };
+const tell = (s, d = 'main') => Object.fromEntries(Object.entries(P).map(([p, r]) => [p, { a: score(s, T[d][0], r), b: score(s, T[d][1], r), same: [three(s, T[d][0], r), three(s, T[d][1], r)], ...stay(s, r, 288), priceAfter: [later(s, r, 12), later(s, r, 55), later(s, r, 110)] }]));
+const out = { rule, card: tell(card), confirmed: tell(sure), notConfirmed: tell(plain) };
+/** Seen from the true Main trends: how many get the word at all, how late, how much of the way from its first candle to its last is behind by then; and of the times the word lights up, how many are right. */
+const reach = (s, t, [a, b]) => { let all = 0, got = 0, lit = 0, good = 0; const late = [], gone = []; for (let i = a, e; i < b; i = e) { e = i; while (e < b && t[e] === t[i]) e++; if (!t[i] || i === a || e === b) continue; all++; for (let j = i; j < e; j++) if (s[j] === t[i]) { got++; late.push(j - i); const way = t[i] * (k.c[e - 1] - k.c[i]); if (way > 0) gone.push((100 * t[i] * (k.c[j] - k.c[i])) / way); break; } } for (let i = a + 1; i < b; i++) if (s[i] && s[i] !== s[i - 1]) { lit++; if (t[i] === s[i]) good++; } const mid = (L) => L.sort((x, y) => x - y)[L.length >> 1]; return { trends: all, reached: pct(got, all), late: mid(late), gone: +mid(gone).toFixed(0), litRight: pct(good, lit), lit }; };
+out.reach = Object.fromEntries(Object.entries(P).map(([p, r]) => [p, { card: T.main.map((t) => reach(card, t, r)), confirmed: T.main.map((t) => reach(sure, t, r)) }]));
+out.quarters = S.Q.map(([a, b]) => ({ from: new Date(k.t[a]).toISOString().slice(0, 10), confirmed: [score(sure, T.main[0], [a, b]), score(sure, T.main[1], [a, b])], card: score(card, T.main[0], [a, b]) }));
+// the picture's formula, as written (E 40, S 30, R 20, A 10; a side from 60), its swings at five sizes
+const ema = (N) => { const e = new Float64Array(n); e[0] = k.c[0]; for (let i = 1; i < n; i++) e[i] = e[i - 1] + (2 / (N + 1)) * (k.c[i] - e[i - 1]); return e; }, e20 = ema(20), e50 = ema(50), rsi = new Float64Array(n), adx = new Float64Array(n);
+{ let u = 0, d = 0, tr = 0, pd = 0, md = 0; for (let i = 1; i < n; i++) { const x = k.c[i] - k.c[i - 1], up = k.h[i] - k.h[i - 1], dn = k.l[i - 1] - k.l[i], f = 13 / 14; u = u * f + Math.max(x, 0) / 14; d = d * f + Math.max(-x, 0) / 14; rsi[i] = u + d ? (100 * u) / (u + d) : 50; tr = tr * f + Math.max(k.h[i] - k.l[i], Math.abs(k.h[i] - k.c[i - 1]), Math.abs(k.l[i] - k.c[i - 1])); pd = pd * f + (up > dn && up > 0 ? up : 0); md = md * f + (dn > up && dn > 0 ? dn : 0); adx[i] = adx[i - 1] * f + (pd + md ? (100 * Math.abs(pd - md)) / (pd + md) : 0) / 14; } }
+const shape = (m) => { const s = new Int8Array(n), H = [], L = []; let d = 0, hi = 20, lo = 20; for (let i = 21; i < n; i++) { if (d >= 0 && k.h[i] >= k.h[hi]) hi = i; else if (d <= 0 && k.l[i] <= k.l[lo]) lo = i; else if (d >= 0 && k.h[hi] - k.l[i] > m * ref[i]) { H.push(hi); d = -1; lo = i; } else if (d <= 0 && k.h[i] - k.l[lo] > m * ref[i]) { L.push(lo); d = 1; hi = i; } const h = d > 0 ? [H.at(-1), hi] : H.slice(-2), l = d < 0 ? [L.at(-1), lo] : L.slice(-2); if (h.length > 1 && l.length > 1 && h[0] != null && l[0] != null) { const a = k.h[h[1]] > k.h[h[0]], b = k.l[l[1]] > k.l[l[0]]; s[i] = a && b ? 1 : !a && !b ? -1 : 0; } } return s; };
+out.picture = [1.5, 3, 5, 8, 11].map((m) => { const s = shape(m), sum = (i, r) => { const E = Math.sign(e20[i] - e50[i]); return 40 * E + 30 * s[i] + (r ? 20 * (rsi[i] > 55 ? 1 : rsi[i] < 45 ? -1 : 0) : 0) + (adx[i] >= 20 ? 10 * E : 0); }, f = (r) => line((i) => { const q = sum(i, r); return q >= 60 ? 1 : q <= -60 ? -1 : 0; }); return { swing: m, asWritten: { main: tell(f(true)), middle: tell(f(true), 'middle') }, withoutRsi: { main: tell(f(false)) } }; });
+fs.writeFileSync(path.join(ROOT, 'data/confirmed-card.json'), JSON.stringify(out));
+const f = (z) => `right ${z.a.right}/${z.b.right} opp ${z.a.opposite}/${z.b.opposite} silent ${z.a.silent}/${z.b.silent} WAIT ${(100 - z.a.shown).toFixed(1)} caught ${z.a.caught} same ${z.same} stay ${z.stay * 5}m begins ${z.begins}/day price after 1h/4.6h/9h ${z.priceAfter}`;
+for (const id of ['card', 'confirmed', 'notConfirmed']) for (const p of ['train', 'val']) console.log(id.padEnd(13), p.padEnd(6), f(out[id][p]));
+console.log('seen from the true trends', JSON.stringify(out.reach, null, 0));
+for (const q of out.quarters) console.log(q.from, 'confirmed', q.confirmed.map((z) => `${z.right} opp ${z.opposite} shown ${z.shown}`).join(' | '), 'card', q.card.right, q.card.opposite);
+for (const q of out.picture) { console.log('picture, swing', q.swing, '\n  Main train', f(q.asWritten.main.train), '\n  Main val  ', f(q.asWritten.main.val), '\n  Middle val', f(q.asWritten.middle.val), '\n  no RSI val', f(q.withoutRsi.main.val)); }

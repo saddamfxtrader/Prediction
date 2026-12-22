@@ -1,0 +1,13 @@
+{
+ "written": "2026-12-22, before the nine places were measured; a quick look at about 60 rules for M5 Main alone had been taken before it (Validation included), so M5 Main's Validation is not new",
+ "question": "a second grade for a side, CONFIRMED: said rarely, right far more often. The line, the levels and the card of step 4 stay as they are",
+ "wish": "being late does not matter, being right does (the owner, 2026-12-22)",
+ "data": "Train January .. November 2025 chooses; Validation December 2025 .. May 2026 is only read. The Final part (June .. November 2026) was opened once in step 4 and is NOT used again. The blind test of this grade is candles from 2026-12-23 on, which do not exist yet",
+ "yardsticks": "lib/truth.js (swings) and the second one of lib/setup.js (centred averages, no swings). A rule with swings in it is helped by the first, so the LOWER of the two counts",
+ "rules": "one rule for all nine places (3 timeframes x 3 depths): the depth has a side, not ending, and: its level 2 or 3; the confirmed swing (0.5, 0.7 or 1 of the depth's own swing size) goes the same way; price is less than b of that size back from the swing's best; the best is younger than a of the depth's length; the next larger depth (for Main: Main of the next timeframe) is not against it; kept or not while a looser condition holds",
+ "choice": "on Train: right minus twice opposite, averaged over the nine places, the lower of the two yardsticks; only rules shown 10 % of the time or more in every place, and with a median stay of 3 candles or more in every place",
+ "amended": "after Train, before Validation was looked at: no rule could keep a median stay of 3 candles in every place, because the Micro line itself stays 2 to 3. Now: Micro 1, Middle 2, Main 4 candles or more. Everything else as written",
+ "added": "after Validation had been read, because of a picture and not of a number: at 2026-12-09 08:50 the mockup said CONFIRMED while M5 Main was weakening (amber), two words against each other. A 589th rule: the chosen one and the side not weakening. Compared on Train as the others are",
+ "holds if": "on Validation, in each of the nine places and by both yardsticks: right 80 % or more, opposite 12 % or less, silent in 93 % of true Sideways; and more right than Strong alone",
+ "the picture's formula": "EMA20/50 (40) + structure of the last swings (30) + RSI 14 over 55 / under 45 (20) + ADX 14 of 20 or more (10), a side from 60 on: measured as written, and without RSI (RSI is not allowed as a filter of this engine), its swing size chosen in its favour"
+}

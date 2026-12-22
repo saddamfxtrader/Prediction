@@ -20,11 +20,14 @@ const SEEN = {
   '/src/ui/pipDraw.js': ['const adx = AX && adxPlace(AX, py, ADX_COLORS);', 'const adx = AX && adxPlace(AX, py, ADX_COLORS); globalThis.seenChart = { py, area, list, right, slot };'],
   '/src/ui/adxDraw.js': ['out.inks = C;', 'out.inks = C; globalThis.seenAdx = { at: out, plan, py };'],
 };
+/** The app's picture with the CONFIRMED mockup's card and lines in the place of its own (design/confirmCard.js, confirmLines.js). */
+const confirmed = () => ["from './adxDraw.js';|from '/mockups/adx-v2/design/confirmLines.js';", "from './adxCard.js';|from '/mockups/adx-v2/design/confirmCard.js';", "from './|from '/src/ui/", "from '../|from '/src/"].reduce((s, x) => { const [a, b] = x.split('|'); if (!s.includes(a)) throw new Error(`pipDraw.js changed: ${a}`); return s.replaceAll(a, b); }, fs.readFileSync(path.join(repo, 'src/ui/pipDraw.js'), 'utf8'));
 export async function page(html, { seen = false, ...opts } = {}) {
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname);
     if (p === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html); return; }
     if (p === '/mockups/adx-v2/before/pipDraw.js' && u.searchParams.get('d')) { res.writeHead(200, { 'content-type': 'text/javascript' }).end(patched(u.searchParams.get('d'))); return; }
+    if (p === '/mockups/adx-v2/confirmed/pipDraw.js') { res.writeHead(200, { 'content-type': 'text/javascript' }).end(confirmed()); return; }
     if (seen && SEEN[p]) {
       const text = fs.readFileSync(path.join(repo, p), 'utf8'), [from, to] = SEEN[p]; if (text.split(from).length !== 2) throw new Error(`${p} changed: ${from}`);
       res.writeHead(200, { 'content-type': 'text/javascript' }).end(text.replace(from, to)); return;

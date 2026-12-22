@@ -1,0 +1,48 @@
+{
+ "rule": "drawn by lot (seed 11) among the moments that fit: three to seven candles confirmed (bull, bear), a side unconfirmed for six (plain), WAIT for ten with no Main (wait)",
+ "same": {
+  "M1": {
+   "looked": 10800,
+   "differ": 0,
+   "sure": 1317
+  },
+  "M5": {
+   "looked": 10800,
+   "differ": 0,
+   "sure": 1257
+  },
+  "M15": {
+   "looked": 10800,
+   "differ": 0,
+   "sure": 1186
+  }
+ },
+ "december": {
+  "candles": 3434,
+  "confirmed": 12.2,
+  "side": 48.4,
+  "wait": 51.6
+ },
+ "pick": {
+  "bull": {
+   "t": 1796820600000,
+   "at": "2026-12-09T12:50",
+   "of": 79
+  },
+  "bear": {
+   "t": 1797552000000,
+   "at": "2026-12-18T00:00",
+   "of": 83
+  },
+  "plain": {
+   "t": 1796874600000,
+   "at": "2026-12-10T03:50",
+   "of": 657
+  },
+  "wait": {
+   "t": 1797280800000,
+   "at": "2026-12-14T20:40",
+   "of": 995
+  }
+ }
+}
