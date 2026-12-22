@@ -39,11 +39,16 @@
  *    same range running on (one place, one range: no second box). When E CH
  *    turns, those of the old trend are gone (the ones since the I CHoCH that began the new
  *    trend's move stay). No table.
- *  - On the chart, the latest E CHoCH and the latest E BOS (src/analyzers/structure.js): two thin
- *    lines at the swing each one broke, from that swing's candle to the candle that closed beyond
- *    it, with a small "CHoCH▲" / "BOS▼" over an up break (under a down one). Green up, red down; a
- *    BOS from before the latest CHoCH is old: grey, as in the E row. Shown while its breaking
- *    candle is on the chart; the swing may be off the left edge (the line starts there). No I.
+ *  - On the chart, the M5 card of the E / I line at the very bottom (cardLines, drawn by src/ui/structureDraw.js):
+ *    the latest CHoCH and the latest BOS of I and of E, each a line at the swing it broke, from that swing's
+ *    candle to the candle that closed beyond it, with a small "E CHoCH▲" / "I BOS▼" beside it. E a solid line
+ *    and a larger word, I a thin dashed one with a smaller word. Green up, red down for the card's lit half,
+ *    grey for its grey one. A break further back than the candles shown: only its word, at the left, after an
+ *    arrow. M1's and M15's structure is never on the chart.
+ *  - On the chart, the M5 card of the trend-strength line (src/ui/adxDraw.js; only with model.adx): the ADX
+ *    engine's Micro, Middle and Main as three bars, each as long as the candles it is measured on (4, 9, 14),
+ *    in the card's own colours, under or over those candles, with their names. Unknown on the card: nothing.
+ *    M1's and M15's trend strength is never on the chart.
  *  - On the chart, the micro trendlines (src/analyzers/trendlines.js, drawn by src/ui/trendDraw.js;
  *    only with model.trendlines): short aqua diagonal lines behind the candles along the swings of a
  *    small leg, their touches, breaks and retests as small marks over the candles. None: the chart as ever.
@@ -117,10 +122,12 @@
 import { trendReading, TREND_LEAN } from '../analyzers/trend.js';
 import { VOL_LEVELS } from '../analyzers/volatility.js';
 import { ROLES as LEVEL_ROLES, STATES as LEVEL_STATES } from '../analyzers/levels.js';
-import { trendlinesOf, trendBack, trendFront } from './trendDraw.js';
+import { trendlinesOf, trendBack, trendFront, trendSegments } from './trendDraw.js';
 import { doublesOf, doubleBack, doubleFront } from './doubleDraw.js';
 import { patternsOf, patternBack, patternFront } from './patternDraw.js';
 import { engulfOf, engulfBack } from './engulfDraw.js';
+import { lineSpan, structureLine, structureWords } from './structureDraw.js';
+import { adxOf, adxPlan, adxScale, adxPlace, adxBars, adxWords } from './adxDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -366,6 +373,19 @@ export function structureLines(x) {
   ];
 }
 
+/**
+ * The chart's lines of the E / I line's M5 card: the latest CHoCH and BOS of I and of E, from the very value the
+ * card is drawn from (smc: M5's { internal, external }), each as structureLines gives it with its level ('I' |
+ * 'E') and old: the card's grey half (false: its lit half, the current state of that level, smcOf). E last (on top).
+ */
+export function cardLines(smc) {
+  return smcOf({ M5: smc }).flatMap(({ key, cells }) => {
+    const { state } = cells[SMC_ROW.indexOf('M5')];
+    return structureLines(smc[key === 'I' ? 'internal' : 'external']).map((b) => ({ ...b, level: key, old: b.kind !== (state === 'bos' ? 'BOS' : 'CHoCH') }))
+      .sort((a, b) => Number(b.old) - Number(a.old));
+  });
+}
+
 /** The E / I line's colour of a side: bullish green, bearish red, none grey. */
 const smcColor = (dir) => COLORS[dir > 0 ? 'bull' : dir < 0 ? 'bear' : 'na'];
 
@@ -484,7 +504,8 @@ function rangeOk(r) {
  * The chart: the finished candles of the context and the running one ({ t, o, h, l, c }), newest
  * last, the ranges kept (src/analyzers/range.js `ranges`), the whole seconds left until the
  * running candle closes (left; null without a running candle or a time) and the lines of the
- * latest CHoCH and BOS of `structure` (the E one, src/analyzers/structure.js; structureLines).
+ * latest CHoCH and BOS of `structure`: M5's { internal, external } (what the E / I line's M5 card is drawn
+ * from: cardLines), or one structure alone (src/analyzers/structure.js; structureLines).
  */
 export function chartOf(recent, live, label = 'M5', ranges = [], left = null, structure = null) {
   const ok = (b) => b && [b.o, b.h, b.l, b.c].every(Number.isFinite);
@@ -493,7 +514,7 @@ export function chartOf(recent, live, label = 'M5', ranges = [], left = null, st
   const boxes = (Array.isArray(ranges) ? ranges : []).map(rangeOk).filter(Boolean);
   const secs = run && Number.isFinite(left) ? Math.max(0, Math.ceil(left)) : null;
   return { label, candles: run ? [...closed, run] : closed, price: run?.c ?? null, running: Boolean(run), ranges: boxes, left: secs,
-    lines: structureLines(structure) };
+    lines: structure && ('internal' in structure || 'external' in structure) ? cardLines(structure) : structureLines(structure) };
 }
 
 /**
@@ -523,6 +544,9 @@ function rangeSpan(list, r) {
  */
 const rangeLines = (line) => ({ edge: Math.max(1, 0.025 * line), poc: Math.max(1.5, 0.038 * line), price: Math.max(1, 0.025 * line) });
 
+/** The width of a range's volume profile (its fullest bar): from x0, the range drawn to xEnd. */
+const profileWidth = (x0, xEnd, slot) => Math.min(0.45 * (xEnd - x0), 5 * slot);
+
 /**
  * A range, behind the candles: while its own candles (x0 .. x1) are shown, its volume profile
  * (white bars from its left edge, plain to see; the fullest one, the POC's, amber), and over it a
@@ -535,7 +559,7 @@ function rangeBack(c, r, x0, x1, xEnd, py, line, slot) {
   if (x1 > x0) { // its own candles are shown (none: no profile)
     const bins = Array.isArray(r.profile) ? r.profile : [];
     const binH = (yB - yT) / Math.max(1, bins.length), gap = Math.min(2, binH * 0.25);
-    const maxW = Math.min(0.45 * (xEnd - x0), 5 * slot);
+    const maxW = profileWidth(x0, xEnd, slot);
     bins.forEach((v, k) => {
       const w = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) * maxW : 0;
       if (w < 0.5) return;
@@ -580,50 +604,6 @@ const failedLine = (line) => Math.max(1.5, 0.035 * line);
 
 /** A range's failed breakouts that can be drawn ({ t, dir }). */
 const failedOf = (r) => (Array.isArray(r.failed) ? r.failed : []).filter((f) => f && (f.dir === 1 || f.dir === -1) && Number.isFinite(f.t));
-
-/**
- * A structure line's width and its word's size: 3 px and 28 px in a 1280 × 720 picture (thinner
- * than a range's POC is strong, its word smaller than the E / I line's text).
- */
-const structureStyle = (line) => ({ width: Math.max(1.5, 0.04 * line), size: 0.36 * line, gap: 0.08 * line });
-
-/**
- * Where a structure line lies among the candles shown (list, newest last): x0 at its swing's
- * candle (the left edge when that is off the chart), x1 at the candle that broke it. null when
- * the breaking candle is not shown.
- */
-function lineSpan(list, b, midOf, area) {
-  const i1 = list.findIndex((x) => x.t === b.t);
-  if (i1 < 0) return null;
-  const i0 = b.from < list[0].t ? -1 : list.findIndex((x) => x.t >= b.from);
-  return { x0: i0 < 0 ? area.x : midOf(Math.min(i0, i1)), x1: midOf(i1) };
-}
-
-/** A structure line over the candles: a thin line at the swing's price from x0 to x1. */
-function structureLine(c, b, { x0, x1 }, py, line) {
-  const { width } = structureStyle(line);
-  c.fillStyle = b.old ? COLORS.na : COLORS[b.dir > 0 ? 'bull' : 'bear'];
-  c.fillRect(x0, py(b.price) - width / 2, Math.max(width, x1 - x0), width);
-}
-
-/**
- * A structure line's word ("CHoCH▲", "BOS▼") centred on it, over an up break and under a down
- * one, inside the area: on the other side when that would cover a word already placed (taken),
- * none when both would. Adds its box to taken.
- */
-function structureWord(c, b, { x0, x1 }, py, area, line, taken) {
-  const { size, gap } = structureStyle(line);
-  const word = `${b.kind}${b.dir > 0 ? '▲' : '▼'}`, w = measure(c, word, size), y = py(b.price);
-  const x = Math.min(Math.max((x0 + x1) / 2, area.x + w / 2), area.x + area.w - w / 2);
-  for (const side of b.dir > 0 ? [-1, 1] : [1, -1]) {
-    const ty = Math.min(Math.max(y + side * (gap + size / 2), area.y + size / 2), area.y + area.h - size / 2);
-    const box = { x0: x - w / 2, x1: x + w / 2, y0: ty - size / 2, y1: ty + size / 2 };
-    if (taken.some((o) => Math.min(o.x1, box.x1) > Math.max(o.x0, box.x0) && Math.min(o.y1, box.y1) > Math.max(o.y0, box.y0))) continue;
-    text(c, word, x, ty, size, b.old ? COLORS.na : COLORS[b.dir > 0 ? 'bull' : 'bear'], { align: 'center' });
-    taken.push(box);
-    return;
-  }
-}
 
 /** Seconds left as minutes and seconds: 222 → "3:42", 300 → "5:00". */
 export const leftText = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -807,12 +787,13 @@ function volLine(c, vol, right, cy, size, maxW) {
 /**
  * The candle chart: its top line in box `head` (the label at the left, the time left at the right,
  * the badge between them), and in box r as many of the newest candles as fit at `slot` px each, the
- * ranges and the latest E CHoCH / BOS lines among them, down to the box's bottom, and over them a
+ * ranges and the latest CHoCH / BOS lines among them, down to the box's bottom, and over them a
  * floating line 0.72 line high at that bottom (the volatility, the key level's reading), drawn last.
  * No candles: "no data yet".
  * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left, lines } (chartOf).
  * ex: { level (levelOf: the key level; null: none now; undefined: no level engine, the chart as ever), status (statusOf: the badge, none without it), vol (volOf's value or null: the volatility
  * line, "--" for null; none when undefined) }. The badge is also drawn without candles.
+ * ex.adx (adxOf; undefined: none, the chart as ever): the M5 card's ADX depths under or over their candles.
  * ex.trendlines (trendlinesOf; undefined: none, the chart as ever): the micro trendlines, on the candles'
  * price scale (which they never change), behind the candles, their marks over them.
  * ex.doubles (doublesOf; undefined: none, the chart as ever): the double top / bottom, its M (W) behind the candles, its marks over them.
@@ -877,17 +858,20 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     const xEnd = span.iOut >= 0 ? midOf(span.iOut) : span.out ? x1 : edge;
     return xEnd > x0 ? { r, span, x0, x1, xEnd } : null;
   }).filter(Boolean);
-  // the latest E CHoCH and BOS whose breaking candle is shown
+  // the latest CHoCH and BOS lines whose breaking candle is shown (of the M5 card's, also those further back: `early`, at the left edge)
   const marks = (ch.lines ?? []).map((b) => ({ b, span: lineSpan(objs, b, midOf, area) })).filter((m) => m.span);
+  // the M5 card's ADX depths (undefined: the chart as ever), under or over the candles they are measured on
+  const AX = ex.adx ? adxPlan(c, ex.adx, { list: objs, midOf, slot, slot0, area, right, strip, line, measure }) : null;
   // with a view, only what is in the window sets the price scale and gets a word (the rest is clipped away)
   const inView = (x0, x1) => !V || (x1 >= area.x && x0 <= right);
   let hi = -Infinity, lo = Infinity;
   for (const b of list) { if (b.h > hi) hi = b.h; if (b.l < lo) lo = b.l; }
   for (const { r: rg, x0, xEnd } of drawn) if (inView(x0, xEnd)) { hi = Math.max(hi, rg.hi); lo = Math.min(lo, rg.lo); } // a box drawn is whole on the scale
-  for (const { b, span } of marks) if (inView(span.x0, span.x1)) { hi = Math.max(hi, b.price); lo = Math.min(lo, b.price); } // and a line drawn
+  for (const { b, span } of marks) if (!span.early && inView(span.x0, span.x1)) { hi = Math.max(hi, b.price); lo = Math.min(lo, b.price); } // and a line drawn
   const lvP = LV ? levelPlan(LV, hi, lo) : null; // the key level: on the scale (within LEVEL_CAP_ATR of the candles), else only a tag at the edge
   if (lvP?.scale) { hi = Math.max(hi, LV.price); lo = Math.min(lo, LV.price); }
   if (!(hi > lo)) { hi += 1; lo -= 1; }
+  if (AX) ({ hi, lo } = adxScale(AX, { hi, lo }, { area, strip, line })); // room for the depths beside their candles, only what is missing
   // with a view, the chart may have a price scale of its own (priceView: stretched or squeezed on the price scale,
   // moved up or down with a finger on the chart): everything on the chart is drawn on it; the top line, the
   // floating line and the lines under the chart stay where they are; what leaves the chart's box is clipped
@@ -896,6 +880,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (V) Object.assign(seenView, { fit, price: own });
   const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
   const onChart = (y) => !V || (y >= area.y && y <= area.y + area.h);
+  // a break further back whose price is off the chart (or behind the floating line): no arrow at its price, only its word at that edge
+  for (const { b, span } of marks) if (span.early) span.far = !(py(b.price) >= tags.y && py(b.price) <= tags.y + tags.h);
   // top right: the time left until the running candle closes; between it and the label: the status badge
   const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), head.x + head.w, hy, ls, COLORS.text, { align: 'right', maxW: Math.max(0, head.w - labelW - ls) }) : 0;
   statusAt(c, ch, head, ls, labelW, leftW, ex.status);
@@ -910,7 +896,16 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     levelLine(c, LV, py(LV.price), area.x, area.x + area.w, line);
     if (V) c.restore();
   }
+  // the lines on the chart (what a word keeps clear of): the ranges', the key level's, the trendlines', the structure's
+  const level = (y, x0, x1, b = null) => ({ x0, x1, y0: y, y1: y, b });
+  const rules = [
+    ...drawn.flatMap(({ r: g, x0, xEnd }) => [g.hi, g.lo, g.poc].map((p) => level(py(p), x0, xEnd))),
+    ...(lvP?.scale ? [level(py(LV.price), area.x, area.x + area.w)] : []),
+    ...marks.filter(({ span }) => !span.early).map(({ b, span }) => level(py(b.price), span.x0, span.x1, b)),
+  ];
+  const adx = AX && adxPlace(AX, py, { line, tags }, rules.filter((s) => s.x1 > AX.x0 && s.x0 < AX.x1).map((s) => s.y0));
   clipOn();
+  if (adx) adxBars(c, ex.adx, adx, line, ADX_COLORS); // the depths' bars, behind everything that is drawn on the candles
   const egG = EG ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line } : null;
   if (egG) engulfBack(c, EG, egG); // the engulfing frame, behind the patterns and the candles
   const dbG = DB ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line, left: ch.left } : null;
@@ -952,15 +947,27 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (tlG) trendFront(c, TL, tlG); // their marks over the candles, under the structure lines and words
   if (dbG) doubleFront(c, DB, dbG); // its marks over the candles, under the structure lines and words
   if (cpG) patternFront(c, CP, cpG); // the head & shoulders' or flag's marks, as the double tops'
-  // the latest E BOS and CHoCH lines (the CHoCH on top), then their words (the CHoCH's first)
-  for (const { b, span } of marks) structureLine(c, b, span, py, line);
+  // the latest BOS and CHoCH lines (E's on top of I's, the lit half on top), then their words (those first)
+  for (const { b, span } of marks) structureLine(c, b, span, py, line, COLORS);
   clipOff();
-  const taken = [];
+  // (a thin dark rim round the letters: they stay readable where a line or a candle is behind them)
+  const rimmed = (cc, str, x, y, size, color, opts = {}) => {
+    cc.font = font(size); cc.textAlign = opts.align ?? 'left'; cc.textBaseline = 'middle';
+    cc.lineJoin = 'round'; cc.lineWidth = 0.2 * size; cc.strokeStyle = COLORS.bg;
+    cc.strokeText?.(str, x, y);
+    return text(cc, str, x, y, size, color, opts);
+  };
+  const taken = adx ? adxWords(c, adx, ADX_COLORS, rimmed) : [];
   const wordArea = gut ? { ...tags, w: tags.w - gut } : tags; // the words stay out of the price column and the floating line
-  for (const { b, span } of [...marks].reverse()) {
-    if (!V) structureWord(c, b, span, py, wordArea, line, taken);
-    else if (inView(span.x0, span.x1) && onChart(py(b.price))) structureWord(c, b, { x0: Math.max(span.x0, area.x), x1: Math.min(span.x1, right) }, py, wordArea, line, taken); // centred on its part in the window
-  }
+  // (with a view: a word only for a line in the window, centred on its part there)
+  const worded = !V ? marks : marks.filter(({ b, span }) => span.early || (inView(span.x0, span.x1) && onChart(py(b.price))))
+    .map(({ b, span }) => ({ b, span: { ...span, x0: Math.max(span.x0, area.x), x1: Math.min(span.x1, right) } }));
+  const profiles = drawn.filter((d) => d.x1 > d.x0).map((d) => ({ x0: d.x0, x1: Math.min(d.x0 + profileWidth(d.x0, d.xEnd, slot), d.x1), y0: py(d.r.hi), y1: py(d.r.lo) }));
+  const boxes = worded.some(({ b }) => b.level) ? list.flatMap((b, i) => { // the candles (and the volume profiles), for the words to keep clear of
+    const m = midOf(i0 + i), bx = Math.max(1, slot * CANDLE_BODY) / 2, wx = Math.max(1, slot * WICK_BODY / 4) / 2;
+    return [{ x0: m - bx, x1: m + bx, y0: py(Math.max(b.o, b.c)), y1: py(Math.min(b.o, b.c)) }, { x0: m - wx, x1: m + wx, y0: py(b.h), y1: py(b.l) }];
+  }).concat(profiles) : [];
+  structureWords(c, worded, { py, area: wordArea, line, taken, candles: boxes, lines: tlG ? [...rules, ...trendSegments(TL, tlG)] : rules, colors: COLORS, text: boxes.length ? rimmed : text, measure });
   // the price now: a faint thin line across the chart (with a view, only while it is on the scale of the candles shown)
   const priceY = Number.isFinite(ch.price) ? py(ch.price) : NaN;
   const priceLine = Number.isFinite(ch.price) && ch.running && (!V || (priceY >= area.y && priceY <= area.y + area.h));
@@ -1335,19 +1342,31 @@ function readingText(c, rd, cx, y, size) {
 }
 
 /**
+ * The side of each depth of a timeframe as its card shows it (trendOf's entry): +1 bullish, −1 bearish, 0 no side,
+ * null unknown. The card's bars and the chart's (src/ui/adxDraw.js) are both coloured from it.
+ */
+export function depthSides(tf) {
+  return Object.fromEntries(DEPTHS.map((d, i) => [d, tf.tiles[i] ? tf.reading?.lean?.[d] ?? 0 : null]));
+}
+/** A known depth's colour: its side's; no side: slate. */
+const depthColor = (side) => (side ? sideColor(side) : alpha(TREND_COLORS.na, 0.6));
+/** The colours of the depths on the chart: the card's own (side: a bar's, word: its name's). */
+const ADX_COLORS = Object.freeze({ side: depthColor, word: sideColor, warn: TREND_COLORS.warn, label: TREND_COLORS.label });
+
+/**
  * Micro · Middle · Main as three short bars centred on (cx, y), longer the more weight the depth
  * has, each in its own side's colour (slate: no side; an outline: unknown). u: the row's height × k.
  */
 function depthBars(c, tf, cx, y, u, h) {
   const T = TREND_COLORS, len = [0.2, 0.3, 0.42].map((f) => f * u), gap = 0.07 * u, th = 0.13 * h;
   let x = cx - (len[0] + len[1] + len[2] + 2 * gap) / 2;
+  const sides = depthSides(tf);
   DEPTHS.forEach((d, i) => {
     roundRect(c, x, y - th / 2, len[i], th, th / 2);
-    const lean = tf.reading?.lean?.[d] ?? null;
-    if (!tf.tiles[i]) {
+    if (sides[d] == null) {
       c.strokeStyle = alpha(T.na, 0.7); c.lineWidth = Math.max(1, 0.02 * h); c.stroke();
     } else {
-      c.fillStyle = lean ? sideColor(lean) : alpha(T.na, 0.6); c.fill();
+      c.fillStyle = depthColor(sides[d]); c.fill();
       c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = Math.max(1, 0.02 * h); c.stroke(); // stays apart from a chip of its colour
     }
     x += len[i] + gap;
@@ -1862,6 +1881,9 @@ function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
  * vol (optional, volOf's value, or null): the volatility line under the chart, "--" for null and
  * whenever the data is not live; none when the key is missing.
  * trend (optional, trendOf): the trend-strength row, right above the E / I line, TREND_H of a line high.
+ * adx (optional; src/data/trendFeed.js at('M5')): the open time of the newest finished candle that trend's M5
+ * reading was measured at (null: not known): the depths of that M5 chip, and only that one, are also drawn on the
+ * chart, ending at that candle (src/ui/adxDraw.js); with the key missing or null, or no M5 reading, none.
  * lines (optional): more lines of text above those, the lowest first, each a list of
  * parts ({ text, color } or { segs: [{ text, color }] }); the E / I line stays at the very bottom.
  * rsi (optional, src/analyzers/rsi.js rsiModel; null: unknown): a line above those, the M5
@@ -1903,8 +1925,10 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
   c.fillStyle = COLORS.bg;
   c.fillRect(0, 0, width, height);
   c.globalAlpha = model.live ? 1 : FROZEN;
+  const m5 = trend?.tfs.find((t) => t.id === 'M5');
   const seen = candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.head, L.line, {
     view,
+    adx: model.adx == null || !m5 ? undefined : adxOf(m5, depthSides(m5), model.adx) ?? undefined,
     status: model.status,
     vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
     level: model.level === undefined ? undefined : levelOf(model.level),
