@@ -1,0 +1,17 @@
+{
+ "written": "before any measurement of step 2",
+ "score": "match: quadratic weighted kappa x 100 between a line's sides and the true trend (-1, 0, +1): 0 = chance, 100 = perfect; the wrong side costs four times a missed or a false one. One number for right, wrong and false together; the parts are always shown beside it",
+ "settings": "chosen on Train only, one setting for all three timeframes together (mean of their matches), so nothing is fitted to one timeframe; among the settings within 1 point of the best, the one with the fewest new sides (stability comes second, right after reliability)",
+ "a layer stays if": {
+  "better": "against the layer before, on Validation: match higher with a 95 % range (weeks drawn again) above 0; or at least 10 % fewer new sides with the match no more than 0.5 lower",
+  "where": "on at least two of three timeframes, and in more than half of the walk-forward quarters",
+  "late": "mean share of the move gone when caught not more than 25 % higher (x 1.25) than the layer before",
+  "steady": "the settings next to the chosen one keep at least half of the gain",
+  "ablation": "at the end every layer is taken out once: without it the result must be worse"
+ },
+ "walk-forward": "quarters; the setting is chosen again on the quarters before each one and scored on it (from the third quarter on)",
+ "second yardstick": "a true trend without ZigZag and ATR turns (the slope of a centred average, sideways as often as in the first one): the choice must be better there too, so nothing is won only by looking like the ZigZag",
+ "new information": "before a filter is built in: does it say anything the main number does not? A table of (main number x filter) made on Train says the best answer of each cell; its match on Validation against the same table without the filter. And the correlation with the main number",
+ "against": "the present engine, EMA slope (limit at its best match on Train), trendless candles",
+ "final": "stays sealed; read once, after step 2 is agreed and the rules are frozen"
+}
