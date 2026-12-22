@@ -1,6 +1,7 @@
 import { atrSeries } from './range.js';
 import { addFractalCandle, fractalStructure, INTERNAL_PIVOT } from './structure.js';
 import { nextState } from './trendLife.js';
+import { nextSwing, firmAt, SURE_TURN } from './trendSure.js';
 
 /*
  * The trend engine (ADX v2): the trend of one timeframe at three depths, candle by candle, from that timeframe's
@@ -22,7 +23,8 @@ import { nextState } from './trendLife.js';
  * (mockups/adx-v2/STEP2.md). The line keeps its name in the app.
  *
  * From the number comes a state (its side, level, phase, age …: src/analyzers/trendLife.js), from the three states together
- * a word and, from M5 and M15, one answer (src/analyzers/trendBias.js).
+ * a word and, from M5 and M15, one answer (src/analyzers/trendBias.js). Beside it the swings of each depth's own size are followed:
+ * with them a side gets its second grade, CONFIRMED (src/analyzers/trendSure.js).
  *
  * Nothing looks ahead and nothing changes later: a candle's row is made of it and the candles before it. The first
  * TREND_WARM candles of a list are only read, not told: the averages still remember where the list began. After them a
@@ -71,14 +73,16 @@ function read(t, c, ema, prev, { id, ref, inner, before }) {
 
 /**
  * The trend of timeframe id ('M1', 'M5', 'M15') at each of its finished candles ({ t, h, l, c }, oldest first):
- * { id, t: the newest one's open time, rows: [{ t, micro, middle, main }] (trendLife.js states) from the TREND_WARM-th candle on,
- * next: what trendAhead reads on from }. null with too few candles.
+ * { id, t: the newest one's open time, rows: [{ t, micro, middle, main }] (trendLife.js states, each with `firm`: its own part of
+ * CONFIRMED; trendConfirm of trendSure.js makes the whole of it) from the TREND_WARM-th candle on, next: what trendAhead reads on
+ * from }. null with too few candles.
  */
 export function trendHistory(candles, id) {
   const list = (candles ?? []).filter(ok);
   if (!TREND_NOISE[id] || list.length <= TREND_WARM) return null;
   const atr = atrSeries(list, TREND_ATR), st = fractalStructure([]), usual = [], sorted = [], rows = [];
   let ema = Object.fromEntries(TREND_DEPTHS.map((d) => [d, list[0].c])), prev = null, ref = NaN;
+  const swing = {}, turn = (d) => SURE_TURN[id][d] * ref;
   list.forEach((b, i) => {
     addFractalCandle(st, b, INTERNAL_PIVOT);
     if (Number.isFinite(atr[i])) { // the last TREND_USUAL values, kept sorted: their median
@@ -87,6 +91,7 @@ export function trendHistory(candles, id) {
       if (usual.length > TREND_USUAL) sorted.splice(placeOf(sorted, usual.shift()), 1);
     }
     ref = sorted[sorted.length >> 1];
+    for (const d of TREND_DEPTHS) swing[d] = nextSwing(swing[d] ?? null, b, i, turn(d));
     if (usual.length < USUAL_MIN || !(ref > 0)) {
       ema = Object.fromEntries(TREND_DEPTHS.map((d) => [d, ema[d] + step(TREND_LENGTH[d]) * (b.c - ema[d])]));
       return;
@@ -94,7 +99,9 @@ export function trendHistory(candles, id) {
     const r = read(b.t, b.c, ema, prev, { id, ref, inner: st.trend, before: [1, 2, 3].map((j) => list[i - j].c) });
     ema = r.ema;
     prev = r.row;
-    if (i >= TREND_WARM) rows.push(r.row);
+    if (i < TREND_WARM) return;
+    for (const d of TREND_DEPTHS) r.row[d].firm = firmAt(r.row[d], swing[d], b.c, i, turn(d), d);
+    rows.push(r.row);
   });
   if (!rows.length) return null;
   return { id, t: rows.at(-1).t, rows, next: { ema, ref, inner: st.trend, before: list.slice(-3).reverse().map((b) => b.c) } };

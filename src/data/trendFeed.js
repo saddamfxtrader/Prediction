@@ -1,6 +1,7 @@
 import { candleStart } from '../core/utils.js';
 import { trendHistory, trendAhead } from '../analyzers/trend.js';
 import { trendOutput } from '../analyzers/trendBias.js';
+import { trendConfirm } from '../analyzers/trendSure.js';
 
 /*
  * The trend engine's data (src/analyzers/trend.js), read from what the page already has: no request, no connection of
@@ -9,6 +10,7 @@ import { trendOutput } from '../analyzers/trendBias.js';
  *  - M1 and M15: the finished candles the E / I structure feed keeps (src/data/structureFeed.js).
  * Each history is worked out again only when a new candle is there. Only finished candles count on the card; M5's running
  * candle is read as it stands for the chart's dashed end, and never kept.
+ * CONFIRMED (src/analyzers/trendSure.js) is filled in here, where the timeframes meet: M1's Main is held against M5's, M5's against M15's.
  * A timeframe whose newest finished candle is more than two candles old is unknown (null), as on the E / I line.
  */
 export const TREND_ROW = Object.freeze([
@@ -22,6 +24,7 @@ export class TrendFeed {
   constructor({ structures = null } = {}) {
     this.structures = structures;
     this.cache = {};
+    this.graded = {};
     this.last = trendOutput();
   }
 
@@ -32,6 +35,15 @@ export class TrendFeed {
     const history = list?.length ? trendHistory(list, id) : null;
     this.cache[id] = { list, history };
     return history;
+  }
+
+  /** A history with its CONFIRMED grades, worked out once per history and that of the next larger timeframe. */
+  #graded(id, history, higher) {
+    const c = this.graded[id];
+    if (c?.history === history && c.higher === higher) return c.out;
+    const out = trendConfirm(history, higher);
+    this.graded[id] = { history, higher, out };
+    return out;
   }
 
   /**
@@ -48,6 +60,9 @@ export class TrendFeed {
       const h = this.#history(id, lists[id] ?? null);
       H[id] = h && h.t >= candleStart(now, ms) - 2 * ms ? h : null;
     }
+    H.M15 = this.#graded('M15', H.M15, null);
+    H.M5 = this.#graded('M5', H.M5, H.M15);
+    H.M1 = this.#graded('M1', H.M1, H.M5);
     const rows = Object.fromEntries(TREND_ROW.map(({ id }) => [id, H[id]?.rows.at(-1) ?? null]));
     if (TREND_ROW.some(({ id }) => rows[id] !== this.rows?.[id])) this.last = trendOutput(rows);
     this.rows = rows;

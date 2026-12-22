@@ -12,6 +12,7 @@ import { createRequire } from 'node:module';
 import { ROOT, MS, TFS } from '../lib/candles.js';
 import { trendHistory } from '../../../src/analyzers/trend.js';
 import { trendOutput } from '../../../src/analyzers/trendBias.js';
+import { trendConfirm } from '../../../src/analyzers/trendSure.js';
 const repo = path.resolve(ROOT, '../..'), out = process.argv[2], types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/json' };
 const server = http.createServer((req, res) => {
   const p = new URL(req.url, 'http://x').pathname, file = path.join(repo, p === '/' ? 'index.html' : p);
@@ -43,8 +44,8 @@ while (true) {
 const last = await pg.evaluate(() => { const a = globalThis.app; a.sharedModel(); return { now: a.market.now(), out: a.trends.output(), rows: a.trends.rows, conn: a.market.engines.M5.status.connection }; });
 const get = (u) => JSON.parse(execFileSync('curl', ['-sS', '-m', '20', u], { encoding: 'utf8' }));
 const fresh = Object.fromEntries(TFS.map((tf) => { const L = get(`https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=${tf.slice(1)}m&limit=1000`).map((q) => ({ t: q[0], o: +q[1], h: +q[2], l: +q[3], c: +q[4] })); return [tf, L]; }));
-const same = {}, own = {};
-for (const tf of TFS) { const t = last.rows[tf]?.t, L = fresh[tf].filter((b) => b.t <= t).slice(-999), r = trendHistory(L, tf).rows.at(-1); own[tf] = r; same[tf] = text(r) === text(last.rows[tf]) ? 'same' : { page: last.rows[tf], own: r }; }
+const same = {}, own = {}, H = {}, NEXT = { M1: 'M5', M5: 'M15' };
+for (const tf of [...TFS].reverse()) { const t = last.rows[tf]?.t, L = fresh[tf].filter((b) => b.t <= t).slice(-999); H[tf] = trendConfirm(trendHistory(L, tf), H[NEXT[tf]]); const r = H[tf].rows.at(-1); own[tf] = r; same[tf] = text(r) === text(last.rows[tf]) ? 'same' : { page: last.rows[tf], own: r }; }
 if (out) { fs.mkdirSync(out, { recursive: true }); await pg.screenshot({ path: path.join(out, 'live-dashboard.png') });
   await pg.evaluate(async () => { const { drawPip } = await import('/src/ui/pipDraw.js'), { frameOf } = await import('/mockups/doubles/lib/pictures.js'), f = frameOf('16:9'), m = globalThis.app.sharedModel(), c = document.createElement('canvas'); c.width = f.width; c.height = f.height; c.id = 'pipshot'; c.style.cssText = 'display:block;width:640px;background:#05070b'; document.body.replaceChildren(c); drawPip(c.getContext('2d'), m, { width: f.width, height: f.height, radius: f.radius, base: f.base }); });
   await (await pg.$('#pipshot')).screenshot({ path: path.join(out, 'live-pip.png') }); }

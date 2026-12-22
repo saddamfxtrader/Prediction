@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { trendHistory, trendAhead, TREND_DEPTHS, TREND_LENGTH, TREND_NOISE, TREND_WARM, TREND_USUAL, TREND_ATR } from '../src/analyzers/trend.js';
 import { nextState, strengthOf, TREND_RULES, TREND_PHASES } from '../src/analyzers/trendLife.js';
 import { trendWord, trendBias, trendOutput } from '../src/analyzers/trendBias.js';
+import { trendConfirm } from '../src/analyzers/trendSure.js';
 import { atrSeries } from '../src/analyzers/range.js';
 import { fractalStructure, INTERNAL_PIVOT } from '../src/analyzers/structure.js';
 import { TrendFeed } from '../src/data/trendFeed.js';
@@ -23,6 +24,9 @@ import { statesOf, reading, decide } from '../mockups/adx-v2/lib/moment.js';
  * still means something: a rise is bullish and its mirror image bearish, sideways is weak, any price and volatility give the same, one jump
  * is no trend, a dead market has none, too few candles are unknown, only the candles given count, the past's numbers, the running
  * candle, a side's life, the feed, the line. (Every change and its reason: mockups/adx-v2/STEP4.md.)
+ *
+ * With CONFIRMED (src/analyzers/trendSure.js) the answer, the states and the output have one more field, `confirmed`, and the feed's rows are
+ * trendConfirm's: said here where the whole shape is compared. The grade itself: tests/trendSure.test.js.
  */
 
 // ---------- candles: made up, and real ones ----------
@@ -49,7 +53,7 @@ const MS = { M1: 60_000, M5: 300_000, M15: 900_000 }, IDS = ['M1', 'M5', 'M15'];
 const REAL = Object.fromEntries(IDS.map((id) => [id, DATA[id].map(([t, o, h, l, c]) => ({ t, o, h, l, c }))]));
 const newest = (H) => H.rows.at(-1), sides = (r) => TREND_DEPTHS.map((d) => r[d].side);
 /** A state without what depends on how far back the candles go when the side began before them. */
-const seen = ({ side, was, to, level, phase, fast, last, strength, age, more }) => ({ side, was, to, level, phase, fast, last, strength, age: more ? null : age });
+const seen = ({ side, was, to, level, phase, fast, last, strength, age, more, firm }) => ({ side, was, to, level, phase, fast, last, strength, age: more ? null : age, firm });
 const seenRow = (r) => ({ t: r.t, ...Object.fromEntries(TREND_DEPTHS.map((d) => [d, seen(r[d])])) });
 
 // ---------- the numbers ----------
@@ -76,7 +80,7 @@ test('numbers: the very ones the rules were found and shown with (the approved m
     const all = REAL[id], list = all.slice(all.length - 1000 - back, all.length - 1 - back), run = all[all.length - 1 - back];
     const H = trendHistory(list, id), S = statesOf(list, id, run), old = new Map(S.rows.map((r) => [r.t, r]));
     const same = (a, b) => { for (const d of TREND_DEPTHS) for (const k of ['v', 'side', 'was', 'to', 'level', 'phase', 'way', 'fast', 'last', 'age', 'more', 'strength']) assert.equal(a[d][k], b[d][k], `${id} ${d}.${k}`); };
-    for (const r of H.rows) { same(r, old.get(r.t)); assert.deepEqual(trendWord(r), reading(r)); assert.deepEqual(trendBias({ M5: r, M15: r }), decide({ M5: r, M15: r })); }
+    for (const r of H.rows) { same(r, old.get(r.t)); assert.deepEqual(trendWord(r), reading(r)); assert.deepEqual(trendBias({ M5: r, M15: r }), { ...decide({ M5: r, M15: r }), confirmed: false }); } // (the mockup of then had no second grade)
     same(trendAhead(H, run), S.ahead[0]);
   }
 });
@@ -296,25 +300,25 @@ test('the answer: M5\'s Main leads; WAIT with its reason while there is none, M1
   assert.deepEqual(ask(row(1, 1, 1, { main: { phase: 'ending', hit: true } }), up), [0, 'FAST CHANGE']);
   assert.deepEqual(ask(row(1, -1, 1), up), [0, 'DEEP PULLBACK']);
   for (const [a, b] of [[null, up], [up, null], [null, null]]) assert.deepEqual(ask(a, b), [0, 'NO DATA']);
-  assert.deepEqual(trendBias(), { side: 0, why: 'NO DATA' });
+  assert.deepEqual(trendBias(), { side: 0, why: 'NO DATA', confirmed: false });
   for (const a of [1, 0, -1]) for (const b of [1, 0, -1]) for (const c of [1, 0, -1]) for (const h of [1, 0, -1]) { const s = trendBias({ M5: row(a, b, c), M15: row(0, 0, h) }).side; assert.ok(!s || (s === c && h !== -s && b !== -s)); }
 });
 
 test('the output for other engines: every field with a value of its list, frozen all the way down, the time of the finished candle it is from; unknown: null', () => {
   const rows = Object.fromEntries(IDS.map((id) => [id, newest(trendHistory(REAL[id].slice(-999), id))])), out = trendOutput(rows);
-  assert.deepEqual(Object.keys(out), ['M1', 'M5', 'M15', 'bias', 'reason']);
+  assert.deepEqual(Object.keys(out), ['M1', 'M5', 'M15', 'bias', 'confirmed', 'reason']);
   assert.ok(['BULL', 'BEAR', 'WAIT'].includes(out.bias) && typeof out.reason === 'string');
   for (const id of IDS) {
     assert.deepEqual(Object.keys(out[id]), ['t', 'word', 'micro', 'middle', 'main']);
     assert.equal(out[id].t, REAL[id].at(-1).t);
     for (const d of TREND_DEPTHS) {
-      assert.deepEqual(out[id][d], { side: rows[id][d].side, strength: rows[id][d].strength, level: rows[id][d].level, phase: rows[id][d].phase, age: rows[id][d].age, more: rows[id][d].more, to: rows[id][d].to });
+      assert.deepEqual(out[id][d], { side: rows[id][d].side, strength: rows[id][d].strength, level: rows[id][d].level, phase: rows[id][d].phase, age: rows[id][d].age, more: rows[id][d].more, to: rows[id][d].to, confirmed: rows[id][d].confirmed });
       assert.throws(() => { out[id][d].side = 5; }, TypeError);
     }
     assert.throws(() => { out[id].t = 0; }, TypeError);
   }
   assert.throws(() => { out.bias = 'BULL'; }, TypeError);
-  assert.deepEqual(trendOutput(), { M1: null, M5: null, M15: null, bias: 'WAIT', reason: 'NO DATA' });
+  assert.deepEqual(trendOutput(), { M1: null, M5: null, M15: null, bias: 'WAIT', confirmed: false, reason: 'NO DATA' });
   const { side } = trendBias(rows);
   assert.equal(out.bias, side > 0 ? 'BULL' : side < 0 ? 'BEAR' : 'WAIT');
 });
@@ -336,9 +340,11 @@ test('feed: asks Binance for nothing: only the candles the page already has, eac
   assert.match(main, /const trends = new TrendFeed\(\{ structures \}\);/);
   assert.doesNotMatch(main, /trends\.start/);
   const w = world(NOW), feed = new TrendFeed({ structures: w.structures }), a = feed.value({ now: NOW, m5: w.m5 });
-  for (const id of IDS) {
+  const H = {};
+  for (const [id, up] of [['M15', null], ['M5', 'M15'], ['M1', 'M5']]) {
     const list = REAL[id].filter((b) => b.t + MS[id] <= NOW).slice(-999);
-    assert.deepEqual(a.rows[id], newest(trendHistory(list, id)), id);
+    H[id] = trendConfirm(trendHistory(list, id), H[up]);
+    assert.deepEqual(a.rows[id], newest(H[id]), id);
     assert.equal(a.rows[id].t, list.at(-1).t, 'the newest finished candle');
   }
   const b = feed.value({ now: NOW + 500, m5: { ...w.m5, running: { ...w.m5.running, c: w.m5.running.c * 1.01 } } });
@@ -422,11 +428,11 @@ const MIXED = { M1: row(-1, 0, 1), M5: row(1, 1, 1, { main: { strength: 99 } }),
 test('trendOf: the feed\'s rows with their words and the one answer; a broken state never reaches the picture', () => {
   const t = trendOf(MIXED);
   assert.deepEqual(IDS.map((id) => [t[id].word, t[id].side]), [['PULLBACK', 1], ['TREND', 1], ['DEEP PULLBACK', 1]]);
-  assert.deepEqual(t.bias, { side: 1, why: 'M5 · M15 ENDING' });
+  assert.deepEqual(t.bias, { side: 1, why: 'M5 · M15 ENDING', confirmed: false });
   for (const id of IDS) for (const d of TREND_DEPTHS) assert.equal(t[id][d], MIXED[id][d], 'the very states');
   for (const bad of [{ strength: 120 }, { strength: 5.5 }, { side: 2 }, { phase: 'x' }, { side: NaN }]) assert.equal(trendOf({ ...MIXED, M5: row(1, 1, 1, { main: bad }) }).M5, null, JSON.stringify(bad));
-  assert.deepEqual(trendOf({ ...MIXED, M5: { t: 1, micro: S(1) } }).bias, { side: 0, why: 'NO DATA' });
-  for (const x of [null, undefined, {}, { M5: 'x' }]) assert.deepEqual(trendOf(x), { M1: null, M5: null, M15: null, bias: { side: 0, why: 'NO DATA' } });
+  assert.deepEqual(trendOf({ ...MIXED, M5: { t: 1, micro: S(1) } }).bias, { side: 0, why: 'NO DATA', confirmed: false });
+  for (const x of [null, undefined, {}, { M5: 'x' }]) assert.deepEqual(trendOf(x), { M1: null, M5: null, M15: null, bias: { side: 0, why: 'NO DATA', confirmed: false } });
 });
 
 test('line: right above the E / I line, one whole line high, at every shape inside the picture, no text over another, nothing else moved', () => {

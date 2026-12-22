@@ -2,7 +2,7 @@
 
 বর্তমান ইঞ্জিন (`src/analyzers/trend.js`, `trendLife.js`) আসল BTCUSDT ক্যান্ডেলে মাপা। **`src/`-এর কোনো কোড বদলানো হয়নি।** এই ফোল্ডার শুধু গবেষণার, অ্যাপ এর কিছু ব্যবহার করে না।
 
-> ধাপ ২-এর ফল: [STEP2.md](STEP2.md) · ধাপ ৩-এর মকআপ: [STEP3.md](STEP3.md) · ধাপ ৪, অ্যাপে বসানো ও Final Test: [STEP4.md](STEP4.md)
+> ধাপ ২-এর ফল: [STEP2.md](STEP2.md) · ধাপ ৩-এর মকআপ: [STEP3.md](STEP3.md) · ধাপ ৪, অ্যাপে বসানো ও Final Test: [STEP4.md](STEP4.md) · CONFIRMED স্তরের গবেষণা: [CONFIRMED.md](CONFIRMED.md)
 
 ## মূল ফল
 

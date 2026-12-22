@@ -7,7 +7,7 @@ import { TREND_DEPTHS } from '../analyzers/trend.js';
  *  - A bullish side runs UNDER the candles, a bearish one OVER them: Micro next to them, Middle further, Main the furthest.
  *    So the side is told by the place too, not by the colour alone.
  *  - The words of the drawing: small dots = a side is forming; a filled dot = it started; thicker = stronger; thinner
- *    and amber = it is running out; a hollow ring = it ended; a thin grey line = no side (it stays where the last side
+ *    and amber = it is running out; a white core in it = CONFIRMED on those candles (src/analyzers/trendSure.js); a hollow ring = it ended; a thin grey line = no side (it stays where the last side
  *    was); a double chevron on a dark disc = a FAST CHANGE, pointing the way price went; dashes = the running candle, as it
  *    stands: nothing there is final.
  *  - At the chart's top left the names, "ADX  Micro ▲77  Middle ▽31  Main ▲89", from the newest finished candle: the very row
@@ -94,7 +94,7 @@ export function adxPlan(c, adx, G) {
 /**
  * Per depth and lane, what is drawn at every point: null, or { kind: 'line', 'dash' (the running candle), 'none' (no side) or 'dots'
  * (forming), w: its width, side, run: 0 … 1 how far to amber, dot: 'full' (started), 'ring' (ended) or null, was: the ring's side,
- * fast: ±1 a FAST CHANGE's way, soon: it would start on the running candle, near: 0 … 1 how close a forming one is }.
+ * fast: ±1 a FAST CHANGE's way, sure: CONFIRMED at that candle, soon: it would start on the running candle, near: 0 … 1 how close a forming one is }.
  */
 function tracksOf(points) {
   const out = {};
@@ -109,6 +109,7 @@ function tracksOf(points) {
         T[q.side][i] = {
           kind: ahead ? 'dash' : 'line', w: (thin + (thick - thin) * full) * (run === 1 ? 0.75 : 1), side: q.side, run,
           dot: q.phase === 'start' ? 'full' : null, soon: ahead && q.phase === 'start', fast: q.fast === -q.side ? q.fast : 0,
+          sure: q.confirmed && !ahead,
         };
         // straight from the other side: that one's line ends here with a ring
         if (q.was === -q.side && q.age === 0) T[-q.side][i] = { kind: ahead ? 'dash' : 'line', w: thin * 0.8, side: -q.side, run: 1, dot: 'ring', was: -q.side, fast: q.fast };
@@ -147,7 +148,7 @@ export function adxScale(plan, fit) {
 /** The lines on the price scale py: [{ d, lane, pts: [{ x, y, t (tracksOf's, with its ink rgb), lane, cut: no line comes to this point }] }], with `.inks`. */
 export function adxPlace(plan, py, colors) {
   const { points, unit, legend, tracks, G } = plan, { area, slot, line, strip } = G, out = [];
-  const C = { 1: rgbOf(colors.bull), [-1]: rgbOf(colors.bear), 0: rgbOf(colors.na), warn: rgbOf(colors.warn), bg: rgbOf(colors.bg) };
+  const C = { 1: rgbOf(colors.bull), [-1]: rgbOf(colors.bear), 0: rgbOf(colors.na), warn: rgbOf(colors.warn), bg: rgbOf(colors.bg), sure: colors.sure };
   const floor = area.y + area.h - strip - EDGE * unit;
   const roof = (x) => area.y + (x < area.x + legend.widest + slot ? ROW.height * line : 0) + EDGE * unit; // (a candle further: its line begins under the names)
   const near = points.map((p) => ({ 1: py(p.rail.micro.lo), [-1]: py(p.rail.micro.hi) }));
@@ -227,6 +228,17 @@ export function adxLines(c, at, plan) {
         c.stroke();
       }
     }
+  }
+  // the white core of the confirmed candles, over all lines: the piece that comes to each
+  c.lineCap = 'round';
+  c.strokeStyle = at.inks.sure;
+  for (const { pts } of at) for (let k = 0; k + 1 < pts.length; k++) {
+    const { t } = pts[k + 1];
+    if (!t?.sure || !joined(pts, k)) continue;
+    c.lineWidth = Math.max(1.6, 0.34 * t.w * unit);
+    c.beginPath();
+    for (let s = 0; s <= steps; s++) { const p = adxBetween(pts, k, s / steps); if (s) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y); }
+    c.stroke();
   }
   c.restore();
 }

@@ -77,7 +77,7 @@
  *    never below. It sits at the bottom edge (1.5% of the shorter side away), its box moved in from the sides
  *    as far as the rounded corners need at its height (cornerInset); the lines above it touch it.
  *  - Right above it, one line: the trend of M1, M5 and M15 (src/ui/adxCard.js; the engine: src/analyzers/trend.js): at its left
- *    one answer, BULL SIDE ONLY, BEAR SIDE ONLY or WAIT, and why; then per timeframe a chip with Micro, Middle and
+ *    one answer, BULL SIDE ONLY, BEAR SIDE ONLY or WAIT, and why (or CONFIRMED, in a filled box); then per timeframe a chip with Micro, Middle and
  *    Main as three marks, Main's strength and the word for the three together. A whole line high (TREND_H).
  *  - Above those, the RSI engine of M1, M5 and M15 (src/analyzers/rsi.js; only with model.rsi), its
  *    text as big as the trend line's (labels 0.32 of the line, numbers and state 0.4, nothing under
@@ -1266,10 +1266,12 @@ export { trendOf, TREND_ROW, TREND_H };
 /**
  * The trend engine's own colours, on its line and on the chart: bullish teal and bearish coral (told apart with every kind
  * of colour vision, unlike green / red; ▲ / ▼ say it too), slate for no side, amber for a side running out.
- * Numbers in the text ink, the labels quiet: a colour always means a side.
+ * Numbers in the text ink, the labels quiet: a colour always means a side. sure: the rim and the core of a CONFIRMED one; onSide:
+ * the ink on a box filled with a side's colour.
  */
 export const TREND_COLORS = Object.freeze({
   bull: '#12b5a0', bear: '#ff5c5c', na: '#8a93a6', warn: '#f5b83d', text: '#f2f5fa', label: '#7f8aa3',
+  sure: '#ffffff', onSide: '#04120f',
 });
 /** The same for the lines on the chart (src/ui/adxDraw.js), with the ground they fade into. */
 const ADX_COLORS = Object.freeze({ ...TREND_COLORS, bg: COLORS.bg });

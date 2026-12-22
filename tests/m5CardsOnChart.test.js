@@ -61,6 +61,7 @@ const { adxOf, adxWord, adxPlan, adxPlace, adxBetween, adxSegments } = await imp
 const { buildContext } = await import('../src/session/context.js');
 const { shownStructure, structureOf } = await import('../src/analyzers/structure.js');
 const { trendHistory, trendAhead, TREND_DEPTHS } = await import('../src/analyzers/trend.js');
+const { trendConfirm } = await import('../src/analyzers/trendSure.js');
 const { trendlineHistory, trendlineReading } = await import('../src/analyzers/trendlines.js');
 const { doubleHistory, doubleReading } = await import('../src/analyzers/doubles.js');
 
@@ -81,10 +82,10 @@ function moment(T) {
   const smc = { internal: shownStructure(ctx.internal, last), external: shownStructure(ctx.external, last) };
   const n = REAL.M5.find((b) => b.t === T), running = { t: T, o: n.o, h: Math.max(n.o, n.c), l: Math.min(n.o, n.c), c: n.c };
   const m1 = finished('M1', T + 180_000, 999), m15 = finished('M15', T + 180_000, 999);
-  const H = trendHistory(done, 'M5'), x = {
+  const H15 = trendConfirm(trendHistory(m15, 'M15')), H = trendConfirm(trendHistory(done, 'M5'), H15), x = {
     T, done, smc, running, ranges: ctx.range?.ranges ?? [],
     others: { M1: structureOf(m1, MS.M1), M15: structureOf(m15, MS.M15) },
-    trend: { M1: trendHistory(m1, 'M1').rows.at(-1), M5: H.rows.at(-1), M15: trendHistory(m15, 'M15').rows.at(-1) },
+    trend: { M1: trendConfirm(trendHistory(m1, 'M1'), H).rows.at(-1), M5: H.rows.at(-1), M15: H15.rows.at(-1) },
     adx: { t: H.t, rows: H.rows, ahead: [trendAhead(H, running)] }, // (as src/data/trendFeed.js gives them)
     trendlines: trendlineReading(trendlineHistory(done), running), doubles: doubleReading(doubleHistory(done), running),
   };
@@ -349,6 +350,33 @@ test('each ADX line has one point per candle and shows step by step what its dep
   assert.ok(n > 6000, `${n} lines looked at`);
   for (const d of TREND_DEPTHS) for (const phase of ['flat', 'end', 'rising', 'steady', 'weakening', 'ending']) assert.ok(seen[`${d} ${phase}`], `${d} ${phase} is among the real moments`);
   assert.ok(seen['middle forming'] && seen['main forming'] && !seen['micro forming'] && seen.start && seen.fast);
+});
+
+/** The strokes of the CONFIRMED core on the chart (white, under the candles): each { x: where it ends, y, w, pts }. */
+const coresOf = ({ c, L }) => c.strokes.filter((q) => q.color === TREND_COLORS.sure && !q.round && q.y1 >= L.chart.y && q.y0 <= L.chart.y + L.chart.h).map((q) => ({ x: q.pts.at(-1)[0], y: q.pts.at(-1)[1], w: q.width, pts: q.pts, at: q.at }));
+test('CONFIRMED on the chart: a white core in the line exactly on the candles whose row says so, on the line itself and thinner than it, under the candles, never on the running one; nothing else is different', () => {
+  let n = 0;
+  for (const T of MOMENTS) for (const [where, view, aspect] of [['pip', undefined, 16 / 9], ['board', { offset: 0 }, 1], ['board', { offset: 7 }, 1]]) {
+    const x = moment(T), m = model(x, { where }), r = draw(m, view, aspect), said = adxSaid(r), cores = coresOf(r), { mid, right, candles } = placesOf(x, r), byT = rowsOf(x), name = `${new Date(T).toISOString()} ${where}`;
+    for (const k of candles) {
+      const b = [...x.done.slice(-499), x.running].find((q) => Math.abs(mid(q.t) - k.x) < 0.5), row = b && byT.get(b.t), here = cores.filter((q) => Math.abs(q.x - k.x) < 0.5);
+      if (!row || k.x < candles[0].x + 1 || k.x > right) continue;
+      // (a side's first candle on its way over or under the candles has a dot and no line that comes to it, so no core either)
+      const before = byT.get(b.t - M5), want = b.t === x.T || !before ? [] : TREND_DEPTHS.filter((d) => row[d].confirmed && lanesOf(before[d])[row[d].side]);
+      assert.equal(here.length, want.length, `${name} ${new Date(b.t).toISOString()}: ${want}`);
+      for (const q of here) {
+        const line = said.parts.filter((l) => Math.abs(l.pts.at(-1)[0] - q.x) < 0.01 && Math.abs(l.pts.at(-1)[1] - q.y) < 0.01);
+        assert.equal(line.length, 1, `${name}: it ends where its line does`);
+        assert.ok(q.w < 0.6 * line[0].w && !line[0].dash, `${name}: ${q.w} in ${line[0].w}`);
+        n++;
+      }
+    }
+    // the same picture without the grade: the very same calls but for the cores (and the card's own line)
+    const no = (row) => ({ ...row, ...Object.fromEntries(TREND_DEPTHS.map((d) => [d, { ...row[d], confirmed: false }])) }), plain = draw({ ...m, adx: { ...m.adx, rows: m.adx.rows.map(no) } }, view, aspect), strip = (p) => p.c.strokes.filter((q) => q.color !== TREND_COLORS.sure).map(({ at, ...q }) => q);
+    assert.equal(coresOf(plain).length, 0, name);
+    assert.deepEqual(strip(r), strip(plain)); assert.deepEqual(r.c.rects.length, plain.c.rects.length); assert.deepEqual(r.c.texts.map((t) => t.str), plain.c.texts.map((t) => t.str));
+  }
+  assert.ok(n > 150, `${n} cores looked at`);
 });
 
 test('the stronger a depth, the thicker its line; Main the thickest of the three and the furthest from the candles, Micro the nearest; a bearish one over the candles', () => {

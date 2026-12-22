@@ -17,32 +17,33 @@ export function trendWord(row) {
 }
 
 /**
- * The answer: { side: +1 bull side only, −1 bear side only, 0 wait; why: the reason in a few words }, from the newest
+ * The answer: { side: +1 bull side only, −1 bear side only, 0 wait; why: the reason in a few words; confirmed }, from the newest
  * finished candle's row of M5 and M15 (null: not known). M5's Main leads; it is not followed while there is none, M15's Main is
  * against it, it is ending, or M5's Middle is against it. M1 is shown on the card only: with it the answer
  * changed more often and was not better.
+ * confirmed: the side's second grade: M5's Main is confirmed too (src/analyzers/trendSure.js).
  */
 export function trendBias({ M5, M15 } = {}) {
-  const wait = (why) => ({ side: 0, why });
+  const wait = (why) => ({ side: 0, why, confirmed: false });
   if (!M5 || !M15) return wait('NO DATA');
   const side = M5.main.side, high = M15.main;
   if (!side) return wait('M5 SIDEWAYS');
   if (high.side === -side) return wait('M15 AGAINST');
   if (M5.main.phase === 'ending') return wait(M5.main.hit ? 'FAST CHANGE' : 'MAIN ENDING');
   if (M5.middle.side === -side) return wait('DEEP PULLBACK');
-  return { side, why: high.side !== side ? 'M5 · M15 FLAT' : high.phase === 'ending' ? 'M5 · M15 ENDING' : 'M5 + M15' };
+  return { side, why: high.side !== side ? 'M5 · M15 FLAT' : high.phase === 'ending' ? 'M5 · M15 ENDING' : 'M5 + M15', confirmed: M5.main.confirmed === true };
 }
 
 const BIAS = { 1: 'BULL', [-1]: 'BEAR', 0: 'WAIT' };
-const shown = ({ side, strength, level, phase, age, more, to }) => Object.freeze({ side, strength, level, phase, age, more, to });
+const shown = ({ side, strength, level, phase, age, more, to, confirmed }) => Object.freeze({ side, strength, level, phase, age, more, to, confirmed });
 
 /**
  * The engine's reading for other engines to read, frozen (nothing can change it): { M1, M5, M15: null (not known) or
- * { t, word, micro, middle, main }, bias: 'BULL' | 'BEAR' | 'WAIT', reason }. t: the open time of the finished candle it was read
- * from; each depth: { side, strength, level, phase, age, more, to } (src/analyzers/trendLife.js; README.md lists every value).
+ * { t, word, micro, middle, main }, bias: 'BULL' | 'BEAR' | 'WAIT', confirmed, reason }. t: the open time of the finished candle it was read
+ * from; each depth: { side, strength, level, phase, age, more, to, confirmed } (src/analyzers/trendLife.js; README.md lists every value).
  */
 export function trendOutput({ M1 = null, M5 = null, M15 = null } = {}) {
   const tf = (row) => row && Object.freeze({ t: row.t, word: trendWord(row).word, ...Object.fromEntries(TREND_DEPTHS.map((d) => [d, shown(row[d])])) });
-  const { side, why } = trendBias({ M5, M15 });
-  return Object.freeze({ M1: tf(M1), M5: tf(M5), M15: tf(M15), bias: BIAS[side], reason: why });
+  const { side, why, confirmed } = trendBias({ M5, M15 });
+  return Object.freeze({ M1: tf(M1), M5: tf(M5), M15: tf(M15), bias: BIAS[side], confirmed, reason: why });
 }
