@@ -64,8 +64,8 @@ const patternFeed = new PatternFeed();
  * now, the lines of the latest I and E CHoCH and BOS and the time left until that candle closes (on the
  * market's clock), the E / I structure of M1, M5 and M15 on one line, and right above that line the
  * trend strength of M1, M5 and M15. The chart shows the M5 cards of those two lines and nothing of M1 or
- * M15: its structure is the very ses.smc the card is made of, its ADX bars the very M5 entry of `trend`,
- * ending at `adx` (the finished candle that reading was measured at). Also the status badge (the data's state, also without a candle
+ * M15: its structure is the very ses.smc the card is made of, its ADX lines (`adx`, trends.depths) end in the very
+ * M5 entry of `trend`. Also the status badge (the data's state, also without a candle
  * yet) and the market's volatility under the chart: the level of the finished candles (computed
  * once per candle, in the engine's context) lifted by how far the running candle has gone so far.
  * Above the trend strength, the RSI engine of M1, M5 and M15 (src/data/rsiFeed.js; unknown while
@@ -90,9 +90,10 @@ function pipModel() {
   const left = (ses.openTime + e.tf.ms - market.now()) / 1000;
   const vol = live ? volOf(volatilityNow(fresh ? e.ctx.vol : null, running, elapsedShare(left * 1000, e.tf.ms))) : null;
   const rsi = rsiFeed.value({ now: market.now(), price: c, m5: fresh ? { history: e.ctx.rsi, recent, running } : null, bias: ses.smc.external });
-  boardChart = { history: fresh ? e.ctx.history : [], running, ranges: ses.ranges, left, structure: ses.smc };
+  const adx = trends.depths({ recent, running });
+  boardChart = { history: fresh ? e.ctx.history : [], running, ranges: ses.ranges, left, structure: ses.smc, adx };
   return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc), smc: smcOf({ ...structures.value(), M5: ses.smc }),
-    trend: trendOf(trends.value()), adx: trends.at('M5'), vol, rsi, flow: volumeFeed.value({ now: market.now() }),
+    trend: trendOf(trends.value()), adx: adx && { ...adx, rows: adx.rows.slice(-recent.length || -1) }, vol, rsi, flow: volumeFeed.value({ now: market.now() }),
     level: levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges }),
     trendlines: trendlineFeed.value({ history: fresh ? e.ctx.tl : null, running }),
     doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }),
@@ -116,7 +117,7 @@ function sharedModel() {
 function boardModel() {
   const m = sharedModel(), b = boardChart;
   if (!m.chart || !b) return m;
-  return { ...m, chart: chartOf(b.history, b.running, 'M5', b.ranges, b.left, b.structure) };
+  return { ...m, chart: chartOf(b.history, b.running, 'M5', b.ranges, b.left, b.structure), adx: b.adx };
 }
 
 floating = new FloatingWindow(win, { pipSource: sharedModel });

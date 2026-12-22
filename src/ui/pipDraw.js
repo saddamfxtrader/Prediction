@@ -46,8 +46,9 @@
  *    grey for its grey one. A break further back than the candles shown: only its word, at the left, after an
  *    arrow. M1's and M15's structure is never on the chart.
  *  - On the chart, the M5 card of the trend-strength line (src/ui/adxDraw.js; only with model.adx): the ADX
- *    engine's Micro, Middle and Main as three bars, each as long as the candles it is measured on (4, 9, 14),
- *    in the card's own colours, under or over those candles, with their names. Unknown on the card: nothing.
+ *    engine's Micro, Middle and Main as three lines under the candles, one point per candle, in the card's own
+ *    colours: dotted while a side forms, a dot where it starts, thicker the stronger it is, thinner and amber as it
+ *    runs out, a ring where it ended; their names at the chart's top left. Unknown on the card: nothing.
  *    M1's and M15's trend strength is never on the chart.
  *  - On the chart, the micro trendlines (src/analyzers/trendlines.js, drawn by src/ui/trendDraw.js;
  *    only with model.trendlines): short aqua diagonal lines behind the candles along the swings of a
@@ -127,7 +128,7 @@ import { doublesOf, doubleBack, doubleFront } from './doubleDraw.js';
 import { patternsOf, patternBack, patternFront } from './patternDraw.js';
 import { engulfOf, engulfBack } from './engulfDraw.js';
 import { lineSpan, structureLine, structureWords } from './structureDraw.js';
-import { adxOf, adxPlan, adxScale, adxPlace, adxBars, adxWords } from './adxDraw.js';
+import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxNames, adxBoxes } from './adxDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -793,7 +794,7 @@ function volLine(c, vol, right, cy, size, maxW) {
  * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left, lines } (chartOf).
  * ex: { level (levelOf: the key level; null: none now; undefined: no level engine, the chart as ever), status (statusOf: the badge, none without it), vol (volOf's value or null: the volatility
  * line, "--" for null; none when undefined) }. The badge is also drawn without candles.
- * ex.adx (adxOf; undefined: none, the chart as ever): the M5 card's ADX depths under or over their candles.
+ * ex.adx (adxOf; undefined: none, the chart as ever): the M5 card's ADX depths, three lines under the candles.
  * ex.trendlines (trendlinesOf; undefined: none, the chart as ever): the micro trendlines, on the candles'
  * price scale (which they never change), behind the candles, their marks over them.
  * ex.doubles (doublesOf; undefined: none, the chart as ever): the double top / bottom, its M (W) behind the candles, its marks over them.
@@ -860,8 +861,6 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   }).filter(Boolean);
   // the latest CHoCH and BOS lines whose breaking candle is shown (of the M5 card's, also those further back: `early`, at the left edge)
   const marks = (ch.lines ?? []).map((b) => ({ b, span: lineSpan(objs, b, midOf, area) })).filter((m) => m.span);
-  // the M5 card's ADX depths (undefined: the chart as ever), under or over the candles they are measured on
-  const AX = ex.adx ? adxPlan(c, ex.adx, { list: objs, midOf, slot, slot0, area, right, strip, line, measure }) : null;
   // with a view, only what is in the window sets the price scale and gets a word (the rest is clipped away)
   const inView = (x0, x1) => !V || (x1 >= area.x && x0 <= right);
   let hi = -Infinity, lo = Infinity;
@@ -871,7 +870,11 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const lvP = LV ? levelPlan(LV, hi, lo) : null; // the key level: on the scale (within LEVEL_CAP_ATR of the candles), else only a tag at the edge
   if (lvP?.scale) { hi = Math.max(hi, LV.price); lo = Math.min(lo, LV.price); }
   if (!(hi > lo)) { hi += 1; lo -= 1; }
-  if (AX) ({ hi, lo } = adxScale(AX, { hi, lo }, { area, strip, line })); // room for the depths beside their candles, only what is missing
+  // the M5 card's ADX depths (undefined: the chart as ever): lines under the candles, their names at the top left; room for them, only what is missing
+  const AX = ex.adx ? adxPlan(c, ex.adx, { all, i0: all.length - objs.length, midOf, slot, slot0, area, right, strip, line, measure,
+    tops: new Set(drawn.filter((d) => d.span.out).map((d) => d.span.out.t)),
+    lines: [...(lvP?.scale ? [{ price: LV.price, x0: area.x }] : []), ...marks.filter(({ span }) => !span.early && inView(span.x0, span.x1)).map(({ b, span }) => ({ price: b.price, x0: span.x0 }))] }) : null;
+  if (AX) ({ hi, lo } = adxScale(AX, { hi, lo }));
   // with a view, the chart may have a price scale of its own (priceView: stretched or squeezed on the price scale,
   // moved up or down with a finger on the chart): everything on the chart is drawn on it; the top line, the
   // floating line and the lines under the chart stay where they are; what leaves the chart's box is clipped
@@ -903,9 +906,9 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     ...(lvP?.scale ? [level(py(LV.price), area.x, area.x + area.w)] : []),
     ...marks.filter(({ span }) => !span.early).map(({ b, span }) => level(py(b.price), span.x0, span.x1, b)),
   ];
-  const adx = AX && adxPlace(AX, py, { line, tags }, rules.filter((s) => s.x1 > AX.x0 && s.x0 < AX.x1).map((s) => s.y0));
+  const adx = AX && adxPlace(AX, py, ADX_COLORS);
   clipOn();
-  if (adx) adxBars(c, ex.adx, adx, line, ADX_COLORS); // the depths' bars, behind everything that is drawn on the candles
+  if (adx) adxLines(c, adx, AX); // the depths' lines, behind everything that is drawn on the candles
   const egG = EG ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line } : null;
   if (egG) engulfBack(c, EG, egG); // the engulfing frame, behind the patterns and the candles
   const dbG = DB ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line, left: ch.left } : null;
@@ -947,6 +950,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (tlG) trendFront(c, TL, tlG); // their marks over the candles, under the structure lines and words
   if (dbG) doubleFront(c, DB, dbG); // its marks over the candles, under the structure lines and words
   if (cpG) patternFront(c, CP, cpG); // the head & shoulders' or flag's marks, as the double tops'
+  if (adx) adxDots(c, adx, AX, COLORS.bg); // where the depths' sides started and ended
   // the latest BOS and CHoCH lines (E's on top of I's, the lit half on top), then their words (those first)
   for (const { b, span } of marks) structureLine(c, b, span, py, line, COLORS);
   clipOff();
@@ -957,7 +961,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     cc.strokeText?.(str, x, y);
     return text(cc, str, x, y, size, color, opts);
   };
-  const taken = adx ? adxWords(c, adx, ADX_COLORS, rimmed) : [];
+  const taken = AX ? adxNames(c, AX, ADX_COLORS, rimmed) : [];
   const wordArea = gut ? { ...tags, w: tags.w - gut } : tags; // the words stay out of the price column and the floating line
   // (with a view: a word only for a line in the window, centred on its part there)
   const worded = !V ? marks : marks.filter(({ b, span }) => span.early || (inView(span.x0, span.x1) && onChart(py(b.price))))
@@ -967,7 +971,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     const m = midOf(i0 + i), bx = Math.max(1, slot * CANDLE_BODY) / 2, wx = Math.max(1, slot * WICK_BODY / 4) / 2;
     return [{ x0: m - bx, x1: m + bx, y0: py(Math.max(b.o, b.c)), y1: py(Math.min(b.o, b.c)) }, { x0: m - wx, x1: m + wx, y0: py(b.h), y1: py(b.l) }];
   }).concat(profiles) : [];
-  structureWords(c, worded, { py, area: wordArea, line, taken, candles: boxes, lines: tlG ? [...rules, ...trendSegments(TL, tlG)] : rules, colors: COLORS, text: boxes.length ? rimmed : text, measure });
+  structureWords(c, worded, { py, area: wordArea, line, taken, candles: adx && boxes.length ? boxes.concat(adxBoxes(adx, slot)) : boxes, lines: tlG ? [...rules, ...trendSegments(TL, tlG)] : rules, colors: COLORS, text: boxes.length ? rimmed : text, measure });
   // the price now: a faint thin line across the chart (with a view, only while it is on the scale of the candles shown)
   const priceY = Number.isFinite(ch.price) ? py(ch.price) : NaN;
   const priceLine = Number.isFinite(ch.price) && ch.running && (!V || (priceY >= area.y && priceY <= area.y + area.h));
@@ -1343,15 +1347,15 @@ function readingText(c, rd, cx, y, size) {
 
 /**
  * The side of each depth of a timeframe as its card shows it (trendOf's entry): +1 bullish, −1 bearish, 0 no side,
- * null unknown. The card's bars and the chart's (src/ui/adxDraw.js) are both coloured from it.
+ * null unknown. The card's bars are coloured from it; the chart's lines (src/ui/adxDraw.js) are the same reading.
  */
 export function depthSides(tf) {
   return Object.fromEntries(DEPTHS.map((d, i) => [d, tf.tiles[i] ? tf.reading?.lean?.[d] ?? 0 : null]));
 }
 /** A known depth's colour: its side's; no side: slate. */
 const depthColor = (side) => (side ? sideColor(side) : alpha(TREND_COLORS.na, 0.6));
-/** The colours of the depths on the chart: the card's own (side: a bar's, word: its name's). */
-const ADX_COLORS = Object.freeze({ side: depthColor, word: sideColor, warn: TREND_COLORS.warn, label: TREND_COLORS.label });
+/** The colours of the depths on the chart: the card's own. */
+const ADX_COLORS = Object.freeze({ ...TREND_COLORS, bg: COLORS.bg });
 
 /**
  * Micro · Middle · Main as three short bars centred on (cx, y), longer the more weight the depth
@@ -1881,9 +1885,9 @@ function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
  * vol (optional, volOf's value, or null): the volatility line under the chart, "--" for null and
  * whenever the data is not live; none when the key is missing.
  * trend (optional, trendOf): the trend-strength row, right above the E / I line, TREND_H of a line high.
- * adx (optional; src/data/trendFeed.js at('M5')): the open time of the newest finished candle that trend's M5
- * reading was measured at (null: not known): the depths of that M5 chip, and only that one, are also drawn on the
- * chart, ending at that candle (src/ui/adxDraw.js); with the key missing or null, or no M5 reading, none.
+ * adx (optional; src/data/trendFeed.js depths(); null: not known): the M5 depths candle by candle up to the one
+ * trend's M5 reading was measured at, and the running one so far: three lines under the chart's candles
+ * (src/ui/adxDraw.js); with the key missing or null, or no M5 reading, none.
  * lines (optional): more lines of text above those, the lowest first, each a list of
  * parts ({ text, color } or { segs: [{ text, color }] }); the E / I line stays at the very bottom.
  * rsi (optional, src/analyzers/rsi.js rsiModel; null: unknown): a line above those, the M5

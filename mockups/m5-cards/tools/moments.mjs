@@ -4,7 +4,7 @@
  * origin/main) and as it is in the working tree:
  *  - png/pip-moments.png: the floating window (16:9) at five moments, before and after, as large as on a phone twice over;
  *  - png/pip-shapes.png: after, the square and the tall window; png/pip-phone-size.png: 16:9 at a phone's real size.
- *   node mockups/m5-cards/tools/moments.mjs [commit]
+ *   node mockups/m5-cards/tools/moments.mjs [commit] [folder for png/, default mockups/m5-cards]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,15 +14,15 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, '../../..');
-const ref = process.argv[2] ?? 'origin/main', out = path.join(here, '../png'), work = path.join(here, '../.before-moments');
+const ref = process.argv[2] ?? 'origin/main', out = path.join(process.argv[3] ? path.resolve(process.argv[3]) : path.join(here, '..'), 'png'), work = path.join(here, '../.before-moments');
 fs.mkdirSync(work, { recursive: true });
 fs.mkdirSync(out, { recursive: true });
 execFileSync('sh', ['-c', `git archive ${ref} src | tar -x -C "${work}"`], { cwd: root });
 const MOMENTS = [
-  ['2026-12-13T00:00:00Z', 'Micro and Middle against Main: the amber edge, as on the M5 chip'],
-  ['2026-12-11T10:45:00Z', 'the same the other way, with a trendline'],
-  ['2026-12-06T12:00:00Z', 'no side: grey bars; a double top beside them'],
-  ['2026-12-08T09:40:00Z', 'each depth its own side: Micro down, Middle none, Main up'],
+  ['2026-12-13T00:00:00Z', 'a fall: every depth ends and starts again; Micro already up, Main still down'],
+  ['2026-12-18T16:20:00Z', 'a rise; at its end Main has ended (a ring), Micro and Middle start again (dots)'],
+  ['2026-12-06T12:00:00Z', 'little strength: dotted and grey lines; a double top over them'],
+  ['2026-12-15T15:20:00Z', 'the running candle: all three about to end (amber)'],
   ['2026-12-14T23:30:00Z', 'breaks further back than the chart: arrows at the left'],
 ];
 const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json' };
@@ -33,20 +33,21 @@ const html = `<!doctype html><meta charset="utf-8"><style>body{margin:0;backgrou
 import { makeSim } from '/mockups/trendlines/lib/sim.js';
 import { modelsAt, frameOf } from '/mockups/doubles/lib/pictures.js';
 import * as now from '/src/ui/pipDraw.js';
+import { depthsAt } from '/mockups/adx-lines/lib/depths.js';
 import * as was from '/mockups/m5-cards/.before-moments/src/ui/pipDraw.js';
 const sim = makeSim(await (await fetch('/mockups/doubles/data/candles.json')).json());
-function put(where, title, app, T, shape, css) {
+const wasLines = ${fs.existsSync(path.join(work, 'src/analyzers/trendLife.js'))}; // (before the lines the model's adx was the time of the card's candle)
+async function put(where, title, app, T, shape, css) {
   const { after, running } = modelsAt(sim, T, 3), x = sim.candle(T), f = frameOf(shape), left = after.chart.left;
-  const model = app === was ? { ...after, chart: was.chartOf(x.recent, running, 'M5', x.ranges, left, x.smc.external) }
-    : { ...after, chart: now.chartOf(x.recent, running, 'M5', x.ranges, left, x.smc), adx: x.done.at(-1).t };
+  const model = { ...after, chart: app.chartOf(x.recent, running, 'M5', x.ranges, left, app.cardLines ? x.smc : x.smc.external), adx: app === now || wasLines ? await depthsAt(x.done, running) : x.done.at(-1).t };
   const cv = document.createElement('canvas'); cv.width = f.width; cv.height = f.height; cv.style.width = css + 'px';
   app.drawPip(cv.getContext('2d'), model, { width: f.width, height: f.height, radius: f.radius, base: f.base });
   const d = document.createElement('div'), h = document.createElement('h2'); h.textContent = title; h.style.maxWidth = css + 'px'; d.append(h, cv); document.getElementById(where).append(d);
 }
 const M = ${JSON.stringify(MOMENTS)}.map(([t, why]) => [Date.parse(t), why]);
-for (const [T, why] of M) { put('moments', 'Before', was, T, '16:9', 560); put('moments', 'After: ' + why, now, T, '16:9', 560); }
-for (const [T] of M.slice(0, 2)) for (const shape of ['1:1', '9:16']) put('shapes', shape, now, T, shape, shape === '1:1' ? 420 : 300);
-for (const [T] of M) put('phone', '', now, T, '16:9', 260);
+for (const [T, why] of M) { await put('moments', 'Before', was, T, '16:9', 560); await put('moments', 'After: ' + why, now, T, '16:9', 560); }
+for (const [T] of M.slice(0, 2)) for (const shape of ['1:1', '9:16']) await put('shapes', shape, now, T, shape, shape === '1:1' ? 420 : 300);
+for (const [T] of M) await put('phone', '', now, T, '16:9', 260);
 window.ready = true;
 </script>`;
 const server = http.createServer((req, res) => {

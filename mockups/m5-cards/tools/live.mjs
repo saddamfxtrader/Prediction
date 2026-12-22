@@ -10,7 +10,7 @@
  *     out, the price scale dragged.
  *  4. Requests and sockets of both pages: now must ask for nothing the app before did not. No page error.
  * About a minute. Writes png/live-*.png and data/live.json; exit code 1 when something is not as it should be.
- *   node mockups/m5-cards/tools/live.mjs [commit]
+ *   node mockups/m5-cards/tools/live.mjs [commit] [folder for png/ and data/, default mockups/m5-cards]
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,9 +20,10 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, '../../..');
-const ref = process.argv[2] ?? 'origin/main', out = path.join(here, '../png'), work = path.join(here, '../.before');
+const ref = process.argv[2] ?? 'origin/main', to = process.argv[3] ? path.resolve(process.argv[3]) : path.join(here, '..'), out = path.join(to, 'png'), work = path.join(here, '../.before');
 fs.mkdirSync(work, { recursive: true });
 fs.mkdirSync(out, { recursive: true });
+fs.mkdirSync(path.join(to, 'data'), { recursive: true });
 execFileSync('sh', ['-c', `git archive ${ref} index.html styles.css sw.js manifest.webmanifest icon.svg src | tar -x -C "${work}"`], { cwd: root });
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
@@ -105,10 +106,14 @@ try {
       for (const { key, cells } of m.smc) { const c = cells.find((x) => x.tf === 'M5'); if (c.choch) card.push(`${key} CHoCH ${c.choch} ${c.state === 'choch' ? 'lit' : 'grey'}`); if (c.bos) card.push(`${key} BOS ${c.bos} ${c.state === 'bos' ? 'lit' : 'grey'}`); }
       if (card.sort().join() !== chart.join()) bad.push({ card, chart });
       if ((m.trend.tfs.find((t) => t.id === 'M5').tiles.some(Boolean)) !== (m.adx != null)) bad.push('adx without a value, or the other way round');
-      if (m.adx != null && !m.chart.candles.some((k) => k.t === m.adx)) bad.push('adx: no such candle');
+      if (m.adx == null) continue;
+      if (!m.chart.candles.some((k) => k.t === m.adx.t) || m.adx.rows.at(-1).t !== m.adx.t) bad.push('adx: no such candle');
+      const lean = m.trend.tfs.find((t) => t.id === 'M5').reading?.lean ?? {};
+      for (const d of ['micro', 'middle', 'main']) if (d in lean && lean[d] !== m.adx.rows.at(-1)[d]?.side) bad.push(`adx ${d}: ${lean[d]} on the card, ${m.adx.rows.at(-1)[d]?.side} on the chart`);
+      if (m.adx.rows.some((q, i, a) => i && q.t - a[i - 1].t !== 300_000)) bad.push('adx: a candle missing');
     }
     const m = window.__models.at(-1);
-    return { pictures: n, bad, last: { lines: m.chart.lines, adx: new Date(m.adx).toISOString(), M5: m.trend.tfs.find((t) => t.id === 'M5') } };
+    return { pictures: n, bad, last: { lines: m.chart.lines, adx: m.adx && { rows: m.adx.rows.length, last: m.adx.rows.at(-1), ahead: m.adx.ahead }, M5: m.trend.tfs.find((t) => t.id === 'M5') } };
   });
   if (!compared.pictures) problems.push('no picture compared');
   problems.push(...compared.bad.map((b) => JSON.stringify(b)));
@@ -126,7 +131,7 @@ try {
   await sheet('live-before-after.png', 2, [['Dashboard · before', b1, 412], ['Dashboard · after', a1, 412], ['PiP · before', b2, 412], ['PiP · after', a2, 412]]);
   await sheet('live-touch.png', 4, steps.map(([t, b]) => [t, b, 330]));
   const report = { at: new Date().toISOString(), ref, compared: { ...compared, bad: compared.bad.length }, requests: { before: before.net, now: now.net }, problems };
-  fs.writeFileSync(path.join(here, '../data/live.json'), `${JSON.stringify(report, null, 1)}\n`);
+  fs.writeFileSync(path.join(to, 'data/live.json'), `${JSON.stringify(report, null, 1)}\n`);
   console.log(JSON.stringify(report, null, 1));
 } finally {
   await browser.close();

@@ -1,0 +1,174 @@
+{
+ "at": "2026-12-22T07:48:37.497Z",
+ "ref": "origin/main",
+ "compared": {
+  "pictures": 33,
+  "bad": 0,
+  "last": {
+   "lines": [
+    {
+     "kind": "BOS",
+     "dir": -1,
+     "price": 45549.48,
+     "from": 1797915600000,
+     "t": 1797916800000,
+     "old": true,
+     "level": "I"
+    },
+    {
+     "kind": "CHoCH",
+     "dir": 1,
+     "price": 44910.11,
+     "from": 1797922500000,
+     "t": 1797924300000,
+     "old": false,
+     "level": "I"
+    },
+    {
+     "kind": "BOS",
+     "dir": -1,
+     "price": 45260,
+     "from": 1797843300000,
+     "t": 1797847800000,
+     "old": true,
+     "level": "E"
+    },
+    {
+     "kind": "CHoCH",
+     "dir": -1,
+     "price": 44802.6,
+     "from": 1797903000000,
+     "t": 1797918600000,
+     "old": false,
+     "level": "E"
+    }
+   ],
+   "adx": {
+    "rows": 60,
+    "last": {
+     "t": 1797925200000,
+     "micro": {
+      "v": 21,
+      "side": 1,
+      "dir": 1,
+      "phase": "fade",
+      "k": 0.689922480620155,
+      "peak": 46
+     },
+     "middle": {
+      "v": 38,
+      "side": 1,
+      "dir": 1,
+      "phase": "run",
+      "k": 0,
+      "peak": 46
+     },
+     "main": {
+      "v": 16,
+      "side": 1,
+      "dir": 1,
+      "phase": "start",
+      "k": 0,
+      "peak": 16
+     }
+    },
+    "ahead": [
+     {
+      "t": 1797925500000,
+      "micro": {
+       "v": -6,
+       "side": 0,
+       "dir": 1,
+       "from": 1,
+       "phase": "ending",
+       "k": 0,
+       "peak": 46
+      },
+      "middle": {
+       "v": 28,
+       "side": 1,
+       "dir": 1,
+       "from": 1,
+       "phase": "run",
+       "k": 0,
+       "peak": 46
+      },
+      "main": {
+       "v": 16,
+       "side": 1,
+       "dir": 1,
+       "from": 1,
+       "phase": "run",
+       "k": 0,
+       "peak": 16
+      }
+     }
+    ]
+   },
+   "M5": {
+    "id": "M5",
+    "tiles": [
+     {
+      "bull": 32,
+      "bear": 11,
+      "agree": 1
+     },
+     {
+      "bull": 46,
+      "bear": 8,
+      "agree": 1
+     },
+     {
+      "bull": 20,
+      "bear": 4,
+      "agree": 1
+     }
+    ],
+    "reading": {
+     "bull": 31,
+     "bear": 7,
+     "net": 24,
+     "dir": 1,
+     "state": "trend",
+     "lean": {
+      "micro": 1,
+      "middle": 1,
+      "main": 1
+     },
+     "weight": {
+      "micro": 0.20868300118586414,
+      "middle": 0.34504448731761156,
+      "main": 0.44627251149652425
+     }
+    }
+   }
+  }
+ },
+ "requests": {
+  "before": {
+   "requests": {
+    "/api/v3/time": 1,
+    "/api/v3/klines 1m": 2,
+    "/api/v3/klines 5m": 2,
+    "/api/v3/klines 15m": 2,
+    "/api/v3/klines 1s": 1
+   },
+   "sockets": {
+    "/stream": 1
+   }
+  },
+  "now": {
+   "requests": {
+    "/api/v3/time": 1,
+    "/api/v3/klines 1m": 2,
+    "/api/v3/klines 5m": 2,
+    "/api/v3/klines 15m": 2,
+    "/api/v3/klines 1s": 1
+   },
+   "sockets": {
+    "/stream": 1
+   }
+  }
+ },
+ "problems": []
+}
