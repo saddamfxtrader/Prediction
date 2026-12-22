@@ -15,7 +15,8 @@ import { SURE_TREES } from './trendSureTable.js';
  *   fresh   the candles since the best price of the swing of the depth's own size ÷ the depth's length (+ up, − down)
  * A table of 40 small trees (src/analyzers/trendSureTable.js) makes the chance of "up" out of them; asked with every sign turned round, that of
  * "down". One table for every timeframe and depth, learned on BTCUSDT candles of 2022, 2024 and January … November 2025. The
- * chance is honest: of the closes at which M5's Main said 75 %, 76 – 78 % were right in each of the years measured (mockups/confirmed-2/README.md).
+ * chance is honest: of the closes at which the card said 70 – 79 %, 73 – 80 % were right in each of the years measured, two of them never
+ * seen before (mockups/confirmed-2/README.md).
  *
  * CONFIRMED: chance of the side − 2 × chance of the other side is SURE_ON or more; it stays until that falls under SURE_ON − SURE_GIVE.
  *

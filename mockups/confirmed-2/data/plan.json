@@ -1,7 +1,7 @@
 {
  "READ THIS FIRST": [
   "This file was put into the repository AFTER the sealed years 2021 and 2023 had been scored. The command that should have written it at the start failed without being noticed (13:56 UTC), and so did the two that should have added the conditions (14:19 and 14:20).",
-  "What git proves: the formula, its table and its limits were committed (4e5ddac, 14:19:41 UTC) before the sealed files were unpacked, and have not been changed since.",
+  "What git proves: the formula, its table and its limits were committed (4e5ddac, 14:19:41 UTC) before the sealed files were unpacked, and no line of their code has been changed since (one comment of trendSure.js was corrected afterwards: it named a range the sealed years did not keep to).",
   "What git does not prove: that 'plan' and 'the sealed years hold if' came before the scores. Their text stood in the session's commands (the plan at 13:56:29, the conditions at 14:19:41 and again in the command that did the scoring) and is given here word for word, but a reader has only this note for it.",
   "The conditions are softer than the plan in one point: the plan asks for a quarter more light, condition 2 asks only 1.15 times for the card. By the plan's own measure the card does NOT pass. README.md judges by both."
  ],

@@ -17,11 +17,11 @@ try {
   const png = await page.evaluate(async (base) => {
     const { drawPip, smcOf, chartOf, trendOf } = await import(`${base}/src/ui/pipDraw.js`);
     const data = await (await fetch(`${base}/mockups/data/scenarios.json`)).json();
-    const { trendHistory } = await import(`${base}/src/analyzers/trend.js`), { trendConfirm } = await import(`${base}/src/analyzers/trendSure.js`), kept = await (await fetch(`${base}/mockups/doubles/data/candles.json`)).json();
+    const { trendHistory } = await import(`${base}/src/analyzers/trend.js`), kept = await (await fetch(`${base}/mockups/doubles/data/candles.json`)).json();
     /** The newest finished candle's row of every timeframe at a time (ms). */
     const rowsAt = (now) => {
       const out = {}; let H = null;
-      for (const [id, ms] of [['M15', 900_000], ['M5', 300_000], ['M1', 60_000]]) { H = trendConfirm(trendHistory(kept[id].map(([t, o, h, l, c]) => ({ t, o, h, l, c })).filter((b) => b.t + ms <= now).slice(-999), id), H); out[id] = H?.rows.at(-1) ?? null; }
+      for (const [id, ms] of [['M15', 900_000], ['M5', 300_000], ['M1', 60_000]]) { H = trendHistory(kept[id].map(([t, o, h, l, c]) => ({ t, o, h, l, c })).filter((b) => b.t + ms <= now).slice(-999), id); out[id] = H?.rows.at(-1) ?? null; }
       return out;
     };
     const label = {
