@@ -429,11 +429,11 @@ const MIXED = { M1: row(-1, 0, 1), M5: row(1, 1, 1, { main: { strength: 99 } }),
 test('trendOf: the feed\'s rows with their words and the one answer; a broken state never reaches the picture', () => {
   const t = trendOf(MIXED);
   assert.deepEqual(IDS.map((id) => [t[id].word, t[id].side]), [['PULLBACK', 1], ['TREND', 1], ['DEEP PULLBACK', 1]]);
-  assert.deepEqual(t.bias, { side: 1, why: 'M5 · M15 ENDING', confirmed: false, sure: null });
+  assert.deepEqual(t.bias, { side: 1, why: 'M5 · M15 ENDING', confirmed: false, sure: null, hint: false });
   for (const id of IDS) for (const d of TREND_DEPTHS) assert.equal(t[id][d], MIXED[id][d], 'the very states');
   for (const bad of [{ strength: 120 }, { strength: 5.5 }, { side: 2 }, { phase: 'x' }, { side: NaN }]) assert.equal(trendOf({ ...MIXED, M5: row(1, 1, 1, { main: bad }) }).M5, null, JSON.stringify(bad));
-  assert.deepEqual(trendOf({ ...MIXED, M5: { t: 1, micro: S(1) } }).bias, { side: 0, why: 'NO DATA', confirmed: false, sure: null });
-  for (const x of [null, undefined, {}, { M5: 'x' }]) assert.deepEqual(trendOf(x), { M1: null, M5: null, M15: null, bias: { side: 0, why: 'NO DATA', confirmed: false, sure: null } });
+  assert.deepEqual(trendOf({ ...MIXED, M5: { t: 1, micro: S(1) } }).bias, { side: 0, why: 'NO DATA', confirmed: false, sure: null, hint: false });
+  for (const x of [null, undefined, {}, { M5: 'x' }]) assert.deepEqual(trendOf(x), { M1: null, M5: null, M15: null, bias: { side: 0, why: 'NO DATA', confirmed: false, sure: null, hint: false } });
 });
 
 test('line: right above the E / I line, one whole line high, at every shape inside the picture, no text over another, nothing else moved', () => {

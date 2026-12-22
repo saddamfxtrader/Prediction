@@ -1,0 +1,134 @@
+{
+ "2021": {
+  "hint alone": {
+   "lit": 12.8,
+   "right": 77.8,
+   "opposite": 9.8
+  },
+  "hint or CONFIRMED": {
+   "lit": 23.9,
+   "right": 84.1,
+   "opposite": 7.0
+  },
+  "CONFIRMED": {
+   "lit": 11.2,
+   "right": 91.2,
+   "opposite": 3.9
+  },
+  "plain side, under the hint": {
+   "lit": 18.6,
+   "right": 62.5,
+   "opposite": 12.6
+  }
+ },
+ "2022": {
+  "hint alone": {
+   "lit": 13.0,
+   "right": 75.6,
+   "opposite": 11.3
+  },
+  "hint or CONFIRMED": {
+   "lit": 22.3,
+   "right": 81.5,
+   "opposite": 8.8
+  },
+  "CONFIRMED": {
+   "lit": 9.4,
+   "right": 89.6,
+   "opposite": 5.3
+  },
+  "plain side, under the hint": {
+   "lit": 16.2,
+   "right": 59.0,
+   "opposite": 13.8
+  }
+ },
+ "2023": {
+  "hint alone": {
+   "lit": 13.1,
+   "right": 73.2,
+   "opposite": 14.3
+  },
+  "hint or CONFIRMED": {
+   "lit": 21.5,
+   "right": 79.6,
+   "opposite": 11.0
+  },
+  "CONFIRMED": {
+   "lit": 8.4,
+   "right": 89.5,
+   "opposite": 5.9
+  },
+  "plain side, under the hint": {
+   "lit": 15.8,
+   "right": 56.6,
+   "opposite": 17.2
+  }
+ },
+ "2024": {
+  "hint alone": {
+   "lit": 13.3,
+   "right": 77.4,
+   "opposite": 13.1
+  },
+  "hint or CONFIRMED": {
+   "lit": 24.9,
+   "right": 83.5,
+   "opposite": 9.6
+  },
+  "CONFIRMED": {
+   "lit": 11.7,
+   "right": 90.5,
+   "opposite": 5.6
+  },
+  "plain side, under the hint": {
+   "lit": 17.2,
+   "right": 62.8,
+   "opposite": 17.2
+  }
+ },
+ "2025, 11 months": {
+  "hint alone": {
+   "lit": 13.8,
+   "right": 76.4,
+   "opposite": 13.5
+  },
+  "hint or CONFIRMED": {
+   "lit": 27.6,
+   "right": 83.4,
+   "opposite": 9.4
+  },
+  "CONFIRMED": {
+   "lit": 13.8,
+   "right": 90.3,
+   "opposite": 5.4
+  },
+  "plain side, under the hint": {
+   "lit": 17.7,
+   "right": 64.2,
+   "opposite": 16.1
+  }
+ },
+ "Dec25-May26": {
+  "hint alone": {
+   "lit": 14.4,
+   "right": 76.6,
+   "opposite": 13.5
+  },
+  "hint or CONFIRMED": {
+   "lit": 26.6,
+   "right": 82.5,
+   "opposite": 10.2
+  },
+  "CONFIRMED": {
+   "lit": 12.2,
+   "right": 89.4,
+   "opposite": 6.4
+  },
+  "plain side, under the hint": {
+   "lit": 17.4,
+   "right": 63.4,
+   "opposite": 16.2
+  }
+ }
+}

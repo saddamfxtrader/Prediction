@@ -1,0 +1,8 @@
+/* The app's hint and sound (src/data/trendFeed.js card) asked at every M5 close of 11 days as the page would ask, against the mockup's rules (lib/rules.js).   node app.mjs */
+import fs from 'node:fs'; import { TrendFeed } from '../../../src/data/trendFeed.js'; import { trendBias } from '../../../src/analyzers/trendBias.js'; import { steps } from '../lib/rules.js';
+const D = JSON.parse(fs.readFileSync(new URL('../../doubles/data/candles.json', import.meta.url))), of = (id) => D[id].map(([t, o, h, l, c]) => ({ t, o, h, l, c })), M5 = of('M5'), M15 = of('M15'), done = (list, ms, now) => list.filter((b) => b.t + ms <= now).slice(-999);
+const [part, parts] = (process.argv[2] ?? '0/1').split('/').map(Number), from = Date.parse('2026-12-08'), to = Date.parse('2026-12-19'), one = (to - from) / parts, a = from + part * one, state = { M15: {} }, feed = new TrendFeed({ structures: { state } }), list = [];
+let kept = 0;
+for (let now = a - 864e5 / 2; now < a + one; now += 3e5) { if (now % 9e5 === 0 || !kept) state.M15 = { candles: done(M15, 9e5, now) }; kept = 1; const m5 = { history: done(M5, 3e5, now) }, { rows } = feed.value({ now: now + 2e3, m5 }), c = feed.card({ now: now + 2e3, m5 }), b = trendBias(rows); list.push({ t: now, ...b, app: c }); }
+const rules = steps(list); let wrong = 0, hints = 0, sounds = 0; rules.forEach((x) => { if (x.t < a) return; wrong += (x.level === 1) !== x.app.hint || x.sound !== (x.app.sound?.dir ?? 0); hints += x.app.hint; sounds += Boolean(x.app.sound); });
+console.log(JSON.stringify({ from: new Date(a).toISOString().slice(0, 16), closes: rules.filter((x) => x.t >= a).length, wrong, hints, sounds }));

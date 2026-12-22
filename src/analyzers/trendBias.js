@@ -1,3 +1,4 @@
+import { candleStart } from '../core/utils.js';
 import { TREND_DEPTHS } from './trend.js';
 import { percent } from './trendSure.js';
 
@@ -38,6 +39,37 @@ export function trendBias({ M5, M15 } = {}) {
   if (M5.middle.side === -side) return wait('DEEP PULLBACK');
   const why = high.side !== side ? 'M5 · M15 FLAT' : high.phase === 'ending' ? 'M5 · M15 ENDING' : 'M5 + M15', p = side > 0 ? M5.main.up : M5.main.down;
   return { side, why, confirmed: M5.main.confirmed === true, sure: said(p) };
+}
+
+/**
+ * The hint, the step between a plain side and CONFIRMED: on from HINT_ON percent, kept until the side is under HINT_OFF, so that it does
+ * not flicker about 70. Only a look of the card: the answer and its percent are the same with it.
+ */
+export const HINT_ON = 70, HINT_OFF = 65;
+/** The CONFIRMED sound: none for the same side again within this many M5 candles (an hour) of its last CONFIRMED's end. */
+export const SOUND_QUIET = 12;
+const M5_MS = 300_000, M15_MS = 900_000;
+
+/**
+ * What the card shows of its newest candle that takes the candles before it to know, from the rows of the finished candles of M5 and M15
+ * (oldest first): { hint: the 70 % hint is on, sound: +1 / −1 the candle whose close makes that side CONFIRMED, 0 none }. Each M5 candle is
+ * answered (trendBias) with the M15 candle that was finished at its close; so a reload, or the page opened later, says the same.
+ * M15's candle comes a moment after M5's: until it is there the hint goes by the one before it, as the card does, and the sound waits.
+ */
+export function cardSteps(m5 = [], m15 = []) {
+  let j = -1, was = 0, side = 0, level = 0, last = 0, end = -Infinity, sound = 0; // level: 0 a plain side or none, 1 the hint, 2 CONFIRMED; last, end: the last CONFIRMED's side and the candle after it
+  m5.forEach((row, i) => {
+    const due = candleStart(row.t + M5_MS, M15_MS) - M15_MS; // the M15 candle finished at this close
+    while (j + 1 < m15.length && m15[j + 1].t <= due) j++;
+    const high = m15[j] && m15[j].t >= due - M15_MS ? m15[j] : null, b = trendBias({ M5: row, M15: high });
+    const kept = level > 0 && b.side === was;
+    side = b.side;
+    const now = !side ? 0 : b.confirmed ? 2 : b.sure >= HINT_ON || (kept && b.sure >= HINT_OFF) ? 1 : 0;
+    sound = now === 2 && !(level === 2 && kept) && high?.t === due && (last !== side || i - end > SOUND_QUIET) ? side : 0;
+    if (now === 2) { last = side; end = i + 1; }
+    level = now; was = side;
+  });
+  return { hint: level === 1, sound };
 }
 
 const BIAS = { 1: 'BULL', [-1]: 'BEAR', 0: 'WAIT' };

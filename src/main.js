@@ -14,12 +14,13 @@ import { TrendlineFeed } from './data/trendlineFeed.js';
 import { DoubleFeed } from './data/doubleFeed.js';
 import { PatternFeed } from './data/patternFeed.js';
 import { engulfReading } from './analyzers/engulfing.js';
-import { BreakoutSound } from './ui/sound.js';
+import { Speaker, BreakoutSound, ConfirmedSound } from './ui/sound.js';
 
 /*
  * One window: the trading sessions, under them the floating window's picture as the dashboard's chart
  * (scrolled and zoomed with a finger or the mouse, src/ui/chartBoard.js), and Pop out, on one market feed
- * (M5 for the chart and its ranges; its E / I line also shows M1 and M15). A range breakout plays its sound once.
+ * (M5 for the chart and its ranges; its E / I line also shows M1 and M15). A range breakout plays its sound once,
+ * and so does the trend card's answer when it becomes CONFIRMED.
  */
 const win = document.getElementById('app-window');
 const sessions = new SessionBar(win.querySelector('[data-ref="sessions"]'));
@@ -28,8 +29,11 @@ const board = new ChartBoard(win.querySelector('[data-ref="board"]'), { body: wi
 /** Live data: connected, rebuilt and trading. Otherwise the floating window is dimmed. */
 const isLive = (e) => e.status.connection === 'live' && e.synced && !e.isStale() && Boolean(e.session);
 
+/** The M5 engine's finished candles when they reach up to its running one, else null. */
+const m5Candles = (e) => (e.session && e.ctx?.openTime === e.session.openTime ? { history: e.ctx.history } : null);
+
 let floating = null;
-const breakoutSound = new BreakoutSound();
+const speaker = new Speaker(), breakoutSound = new BreakoutSound({ speaker }), confirmedSound = new ConfirmedSound({ speaker });
 
 // Draw about twice a second: on live messages when the last drawing is 500 ms old, and
 // within 400 ms of any other change (the timer is the backup). The floating window follows.
@@ -37,6 +41,7 @@ const loop = new RenderLoop(() => {
   sessions.render(market.now());
   const m5 = market.engines.M5;
   breakoutSound.check(m5.session, m5.tf.ms);
+  confirmedSound.check(trends.card({ now: market.now(), m5: m5Candles(m5) }).sound);
   board.refresh(boardModel);
   floating?.refreshPip();
 });
@@ -93,7 +98,7 @@ function pipModel() {
   const { rows, adx } = trends.value({ now: market.now(), m5: fresh ? { history: e.ctx.history, running } : null });
   boardChart = { history: fresh ? e.ctx.history : [], running, ranges: ses.ranges, left, structure: ses.smc, adx };
   return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc), smc: smcOf({ ...structures.value(), M5: ses.smc }),
-    trend: trendOf(rows), adx: adx && { ...adx, rows: adx.rows.slice(-recent.length || -1) }, vol, rsi, flow: volumeFeed.value({ now: market.now() }),
+    trend: trendOf(rows, trends.card({ now: market.now(), m5: m5Candles(e) }).hint), adx: adx && { ...adx, rows: adx.rows.slice(-recent.length || -1) }, vol, rsi, flow: volumeFeed.value({ now: market.now() }),
     level: levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges }),
     trendlines: trendlineFeed.value({ history: fresh ? e.ctx.tl : null, running }),
     doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }),

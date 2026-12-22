@@ -1,0 +1,146 @@
+{
+ "2021": {
+  "held to 70": {
+   "lit": 21.5,
+   "right": 85.5,
+   "opposite": 6.4
+  },
+  "held to 65": {
+   "lit": 23.9,
+   "right": 84.1,
+   "opposite": 7.0
+  },
+  "held to 60": {
+   "lit": 26.4,
+   "right": 82.7,
+   "opposite": 7.5
+  },
+  "before the \u2713 that sounds": {
+   "together": 29,
+   "upTo15min": 30,
+   "upTo1h": 20,
+   "longer": 21,
+   "medianMinutes": 10.0
+  }
+ },
+ "2022": {
+  "held to 70": {
+   "lit": 20.2,
+   "right": 83.0,
+   "opposite": 8.3
+  },
+  "held to 65": {
+   "lit": 22.3,
+   "right": 81.5,
+   "opposite": 8.8
+  },
+  "held to 60": {
+   "lit": 24.3,
+   "right": 80.1,
+   "opposite": 9.3
+  },
+  "before the \u2713 that sounds": {
+   "together": 25,
+   "upTo15min": 29,
+   "upTo1h": 21,
+   "longer": 24,
+   "medianMinutes": 15.0
+  }
+ },
+ "2023": {
+  "held to 70": {
+   "lit": 19.3,
+   "right": 81.3,
+   "opposite": 10.3
+  },
+  "held to 65": {
+   "lit": 21.5,
+   "right": 79.6,
+   "opposite": 11.0
+  },
+  "held to 60": {
+   "lit": 23.8,
+   "right": 77.9,
+   "opposite": 11.7
+  },
+  "before the \u2713 that sounds": {
+   "together": 36,
+   "upTo15min": 26,
+   "upTo1h": 17,
+   "longer": 22,
+   "medianMinutes": 5.0
+  }
+ },
+ "2024": {
+  "held to 70": {
+   "lit": 22.7,
+   "right": 84.7,
+   "opposite": 9.1
+  },
+  "held to 65": {
+   "lit": 24.9,
+   "right": 83.5,
+   "opposite": 9.6
+  },
+  "held to 60": {
+   "lit": 27.2,
+   "right": 82.1,
+   "opposite": 10.2
+  },
+  "before the \u2713 that sounds": {
+   "together": 28,
+   "upTo15min": 33,
+   "upTo1h": 17,
+   "longer": 22,
+   "medianMinutes": 10.0
+  }
+ },
+ "2025, 11 months": {
+  "held to 70": {
+   "lit": 25.2,
+   "right": 84.6,
+   "opposite": 8.9
+  },
+  "held to 65": {
+   "lit": 27.6,
+   "right": 83.4,
+   "opposite": 9.4
+  },
+  "held to 60": {
+   "lit": 29.8,
+   "right": 82.3,
+   "opposite": 9.9
+  },
+  "before the \u2713 that sounds": {
+   "together": 26,
+   "upTo15min": 29,
+   "upTo1h": 20,
+   "longer": 25,
+   "medianMinutes": 10.0
+  }
+ },
+ "Dec25-May26": {
+  "held to 70": {
+   "lit": 24.3,
+   "right": 83.6,
+   "opposite": 9.8
+  },
+  "held to 65": {
+   "lit": 26.6,
+   "right": 82.5,
+   "opposite": 10.2
+  },
+  "held to 60": {
+   "lit": 29.0,
+   "right": 81.5,
+   "opposite": 10.5
+  },
+  "before the \u2713 that sounds": {
+   "together": 36,
+   "upTo15min": 26,
+   "upTo1h": 18,
+   "longer": 20,
+   "medianMinutes": 5.0
+  }
+ }
+}
