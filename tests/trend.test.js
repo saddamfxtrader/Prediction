@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   trendStrength, trendTools, windowStrength, trendReading, TREND_MIN_CANDLES, TREND_BANDS, TREND_WEIGHTS, TREND_FLOOR,
+  trendNet, trendNets, trendAhead, TREND_BEHIND,
 } from '../src/analyzers/trend.js';
+import { lifeAt, lifeAhead } from '../src/analyzers/trendLife.js';
 import { TrendFeed, TREND_TIMEFRAMES, TREND_RETRY_MS } from '../src/data/trendFeed.js';
 import { drawPip, pipLayout, trendOf, chartOf, smcOf, TREND_LEAN, TREND_H, SMC_H } from '../src/ui/pipDraw.js';
 
@@ -209,6 +211,63 @@ test('reading: fewer than two depths known: none; the engine\'s steady rise and 
   assert.ok(up.dir === 1 && up.state === 'trend' && up.net >= 50, `up ${up.net}`);
   assert.ok(down.dir === -1 && down.state === 'trend' && down.net <= -50, `down ${down.net}`);
   assert.equal(trendReading(trendStrength(BASE.slice(0, 10))), null, 'too few candles');
+});
+
+// ---------- every candle, and a depth's life (the lines on the M5 chart) ----------
+
+test('trendNets: at every past candle the very number the engine gave when it closed, whatever came after; only with all the history the newest one has', () => {
+  const list = walk(TREND_BEHIND + 60, { drift: 4, vol: 60, seed: 11 }).map((b, i) => (i > TREND_BEHIND + 30 ? { ...b, o: b.o - 9 * (i - TREND_BEHIND - 30), c: b.c - 11 * (i - TREND_BEHIND - 30), h: b.h, l: b.l - 12 * (i - TREND_BEHIND - 30) } : b));
+  const T = trendTools(list), rows = trendNets(T);
+  assert.equal(rows.length, 60);
+  assert.equal(rows[0].t, list[TREND_BEHIND].t);
+  for (const [i, r] of rows.entries()) {
+    const card = trendStrength(list.slice(i, TREND_BEHIND + 1 + i)); // what the feed would have measured at that close
+    for (const d of DEPTHS) assert.equal(r[d], trendNet(card[d]), `${d} at ${i}`);
+  }
+  assert.deepEqual(trendNets(T, { from: list.at(-20).t, to: list.at(-5).t }), rows.slice(-20, -5), 'a part: the same numbers');
+  assert.deepEqual(trendNets(trendTools(list.slice(0, TREND_BEHIND))), []);
+});
+
+test('trendAhead: what the engine would show were the running candle closed now; the tools are afterwards as before', () => {
+  const list = tail(22, 16), T = trendTools(list.slice(0, -2)), before = JSON.stringify(T);
+  const ahead = trendAhead(T, list.slice(-2));
+  assert.deepEqual(ahead.map((r) => r.t), list.slice(-2).map((b) => b.t));
+  for (const d of DEPTHS) assert.ok(Math.abs(ahead[1][d] - trendNet(trendStrength(list)[d])) <= 1, `${d}: ${ahead[1][d]}`); // (the usual ATR is that of the finished ones)
+  assert.equal(JSON.stringify(T), before);
+  assert.deepEqual(trendAhead(T, []), []);
+  assert.equal(list.length, 576, 'the caller\'s list is not touched');
+});
+
+test('lifeAt: no side → about to form → started → holds → about to end → ended, on the card\'s own limit for a side', () => {
+  const run = (vs, prev = null) => { const out = []; for (const v of vs) out.push(prev = lifeAt(prev, v)); return out; };
+  const phases = (vs) => run(vs).map((q) => q.phase).join(' ');
+  assert.equal(phases([0, 3, 8, 12, 16, 40, 60, 38, 30, 17, 12, 4]), 'off off build build start run run fade fade fade end off');
+  assert.equal(phases([0, -3, -8, -12, -16, -40, -60, -38, -30, -17, -12, -4]), 'off off build build start run run fade fade fade end off', 'the mirror image');
+  assert.equal(phases([20, 25]), 'run run', 'a side already there when the numbers begin has no start');
+  assert.equal(phases([0, 30, -20, -30]), 'off start start run', 'straight to the other side: that one starts');
+  assert.equal(phases([0, 40, 24, 30, 35]), 'off start fade fade run', 'back over 85 % of its best: it holds again');
+  assert.equal(phases([0, 12, 9]), 'off build off', 'getting weaker again: nothing is coming');
+  const ks = run([0, 8, 10, 12, 14]).slice(1).map((q) => q.k);
+  assert.ok(ks.every((k, i) => k >= 0 && k <= 1 && (!i || k > ks[i - 1])), `closer and closer: ${ks}`);
+  const out = run([0, 60, 38, 30, 20]).slice(2).map((q) => q.k);
+  assert.ok(out.every((k, i) => k >= 0.45 && k <= 1 && (!i || k >= out[i - 1])) && out[2] > out[0], `less and less left: ${out}`);
+  for (let v = -99; v <= 99; v++) assert.equal(lifeAt(null, v).side, v >= TREND_LEAN ? 1 : v <= -TREND_LEAN ? -1 : 0);
+  assert.equal(lifeAt(null, null), null);
+  assert.equal(run([0, 60, 0]).at(-1).dir, 1, 'the side that ended');
+});
+
+test('lifeAhead: on the running candle nothing has started or ended yet, only what would be', () => {
+  const at = (v, side = 0, phase = 'off', peak = 0) => ({ v, side, dir: side || Math.sign(v), phase, k: 0, peak });
+  const say = (last, v) => { const q = lifeAhead(last, v); return [q.phase, q.dir, q.from]; };
+  assert.deepEqual(say(at(12, 0, 'build'), 20), ['starting', 1, 0]);
+  assert.deepEqual(say(at(12, 0, 'build'), 13), ['build', 1, 0]);
+  assert.deepEqual(say(at(2), 9), ['off', 1, 0], 'a finished candle has to show it first');
+  assert.deepEqual(say(at(30, 1, 'run', 40), 33), ['run', 1, 1]);
+  assert.deepEqual(say(at(20, 1, 'fade', 60), 18), ['fade', 1, 1]);
+  assert.deepEqual(say(at(20, 1, 'fade', 60), 8), ['ending', 1, 1]);
+  assert.deepEqual(say(at(20, 1, 'fade', 60), -30), ['ending', -1, 1]);
+  assert.equal(lifeAhead(null, 5), null);
+  assert.equal(lifeAhead(at(3), null), null);
 });
 
 // ---------- the feed ----------

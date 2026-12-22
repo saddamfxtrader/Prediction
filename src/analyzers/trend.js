@@ -98,9 +98,11 @@ function percentile(xs, x) {
 
 /**
  * The tools for one list of finished candles (oldest first): every length's DX and ADX at every
- * candle, the ATR, the closes' path. Built once, used by every depth (and windowStrength).
+ * candle, the ATR, the closes' path. Built once, used by every depth (and windowStrength). add(b): one more candle
+ * at the end (its own list grows, never the caller's); cut(n): back to the first n candles (trendAhead).
  */
-export function trendTools(candles) {
+export function trendTools(list) {
+  const candles = [...list];
   const { tr, pdm, mdm } = moves(candles);
   const sTR = prefix(tr), sP = prefix(pdm), sM = prefix(mdm);
   const path = prefix(candles.map((b, i) => (i ? Math.abs(b.c - candles[i - 1].c) : 0)));
@@ -130,7 +132,18 @@ export function trendTools(candles) {
   for (let n = TREND_BANDS.micro[0]; n <= TREND_BANDS.main[1]; n++) {
     adxAll[n] = candles.map((_, e) => adx(e, n));
   }
-  return { candles, tr, sTR, path, atr, atrMedian: median(atr.slice(-TREND_HISTORY)), di, adxAll, sum };
+  const add = (b) => {
+    const p = candles.at(-1), e = candles.push(b) - 1, m = moves([p, b]);
+    tr.push(m.tr[1]); sTR.push(sTR.at(-1) + m.tr[1]); sP.push(sP.at(-1) + m.pdm[1]); sM.push(sM.at(-1) + m.mdm[1]);
+    path.push(path.at(-1) + Math.abs(b.c - p.c));
+    atr.push((atr.at(-1) * (TREND_ATR - 1) + m.tr[1]) / TREND_ATR);
+    for (const n of Object.keys(adxAll)) adxAll[n].push(adx(e, +n));
+  };
+  const cut = (n) => {
+    for (const x of [candles, tr, atr, ...Object.values(adxAll)]) x.length = Math.min(x.length, n);
+    for (const x of [sTR, sP, sM, path]) x.length = Math.min(x.length, n + 1);
+  };
+  return { candles, tr, sTR, path, atr, atrMedian: median(atr.slice(-TREND_HISTORY)), di, adxAll, sum, add, cut };
 }
 
 /**
@@ -192,17 +205,68 @@ export function trendStrength(candles) {
   const list = (Array.isArray(candles) ? candles : []).filter(ok);
   const none = { micro: null, middle: null, main: null };
   if (list.length < TREND_MIN_CANDLES) return none;
-  const T = trendTools(list);
-  const e = list.length - 1;
-  const out = {};
-  for (const depth of TREND_DEPTHS) {
-    const now = depthAt(T, e, TREND_BANDS[depth]), before = depthAt(T, e - 1, TREND_BANDS[depth]);
-    if (!now) { out[depth] = null; continue; }
-    const mix = (x) => (before ? TREND_SMOOTH * now[x] + (1 - TREND_SMOOTH) * before[x] : now[x]);
-    let bull = Math.round(TREND_MAX * mix('bull')), bear = Math.round(TREND_MAX * mix('bear'));
-    if (bull + bear > TREND_MAX) bear = TREND_MAX - bull; // rounding: never more than the whole
-    out[depth] = { bull, bear, len: Math.round(now.len * 10) / 10, agree: Math.round(100 * mix('agree')) / 100 };
+  const T = trendTools(list), e = list.length - 1;
+  return Object.fromEntries(TREND_DEPTHS.map((d) => [d, shownOf(depthAt(T, e, TREND_BANDS[d]), depthAt(T, e - 1, TREND_BANDS[d]))]));
+}
+
+/** What a depth shows at a candle: from its value there (now) and at the candle before (depthAt's); null when it cannot be measured there. */
+function shownOf(now, before) {
+  if (!now) return null;
+  const mix = (x) => (before ? TREND_SMOOTH * now[x] + (1 - TREND_SMOOTH) * before[x] : now[x]);
+  let bull = Math.round(TREND_MAX * mix('bull')), bear = Math.round(TREND_MAX * mix('bear'));
+  if (bull + bear > TREND_MAX) bear = TREND_MAX - bull; // rounding: never more than the whole
+  return { bull, bear, len: Math.round(now.len * 10) / 10, agree: Math.round(100 * mix('agree')) / 100 };
+}
+
+/** A depth's strength as one number, bullish − bearish (−99 … 99; from ±TREND_LEAN on it leans that way), or null. */
+export const trendNet = (x) => (x ? x.bull - x.bear : null);
+
+/** Candles before a candle that its value is measured with: as many as the feed gives the newest one (src/data/trendFeed.js). */
+export const TREND_BEHIND = TREND_HISTORY + TREND_MIN_CANDLES + 19;
+
+/**
+ * The same engine at every finished candle of the list that has TREND_BEHIND candles before it, not only at the
+ * newest: [{ t, micro, middle, main }], oldest first, each depth's trendNet as it was when that candle closed (it
+ * never changes later). T: trendTools of the list; from, to: only the candles opened at or after, and before, them (ms).
+ */
+export function trendNets(T, { from = -Infinity, to = Infinity } = {}) {
+  const { candles, atr } = T, out = [];
+  let window = null, before = null;
+  for (let e = TREND_BEHIND; e < candles.length; e++) {
+    if (candles[e].t < from) continue;
+    if (candles[e].t >= to) break;
+    // the ATR's median over the TREND_HISTORY candles up to this one, kept sorted from candle to candle
+    if (!window) window = atr.slice(e - TREND_HISTORY + 1, e + 1).sort((a, b) => a - b);
+    else { window.splice(rank(window, atr[e - TREND_HISTORY]), 1); window.splice(rank(window, atr[e]), 0, atr[e]); }
+    const m = window.length >> 1, at = { ...T, atrMedian: window.length % 2 ? window[m] : (window[m - 1] + window[m]) / 2 };
+    before ??= Object.fromEntries(TREND_DEPTHS.map((d) => [d, depthAt(at, e - 1, TREND_BANDS[d])]));
+    const now = Object.fromEntries(TREND_DEPTHS.map((d) => [d, depthAt(at, e, TREND_BANDS[d])]));
+    out.push({ t: candles[e].t, ...Object.fromEntries(TREND_DEPTHS.map((d) => [d, trendNet(shownOf(now[d], before[d]))])) });
+    before = now;
   }
+  return out;
+}
+/** Where x stands in a sorted list: the first index whose value is not under it. */
+function rank(xs, x) {
+  let a = 0, b = xs.length;
+  while (a < b) { const m = (a + b) >> 1; if (xs[m] < x) a = m + 1; else b = m; }
+  return a;
+}
+
+/**
+ * What the engine would show were the candles `next` (those after the list's newest: the running one, as it stands)
+ * closed now: one { t, micro, middle, main } each, as trendNets. Provisional: it changes with the price until the
+ * candle closes. T is afterwards as it was.
+ */
+export function trendAhead(T, next) {
+  const n = T.candles.length, out = [];
+  try {
+    for (const b of next) {
+      T.add(b);
+      const e = T.candles.length - 1;
+      out.push({ t: b.t, ...Object.fromEntries(TREND_DEPTHS.map((d) => [d, trendNet(shownOf(depthAt(T, e, TREND_BANDS[d]), depthAt(T, e - 1, TREND_BANDS[d])))])) });
+    }
+  } finally { T.cut(n); }
   return out;
 }
 

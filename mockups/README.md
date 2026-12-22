@@ -125,3 +125,10 @@ node mockups/tools/make-scenarios.mjs <M1/M5/M15 ক্যান্ডেলে�
 
 - `node mockups/m5-cards/tools/moments.mjs [commit]`: আসল ক্যান্ডেলের পাঁচটি মুহূর্তে PiP-এর আগে / পরে (`png/pip-moments.png`), 1:1 ও 9:16 আকার (`png/pip-shapes.png`), ফোনের আসল মাপ (`png/pip-phone-size.png`)।
 - `node mockups/m5-cards/tools/live.mjs [commit]`: আসল অ্যাপ লাইভ ডেটায় ফোন (Pixel 7) হিসেবে, আগে / পরে (`png/live-before-after.png`), স্ক্রল, জুম ও দামের স্কেল টানা (`png/live-touch.png`); প্রতিটি ছবিতে চার্ট আর M5 কার্ড মেলে কিনা, নতুন কোনো অনুরোধ যায় কিনা (`data/live.json`)।
+
+## চার্টে ADX-এর ফিতা লাইন (`adx-lines/`)
+
+`m5-cards/`-এর ছবিগুলোতে ADX এখনো আগের তিনটি বার; নতুন রূপ (Micro · Middle · Main তিনটি লাইন) এখানে। একই দুটি টুল, ছবি যাবে এই ফোল্ডারে:
+
+- `node mockups/m5-cards/tools/moments.mjs <commit> mockups/adx-lines`: আসল ক্যান্ডেলের পাঁচটি মুহূর্তে আগে / পরে, 1:1 ও 9:16 আকার, ফোনের আসল মাপ (`png/pip-*.png`)।
+- `node mockups/m5-cards/tools/live.mjs <commit> mockups/adx-lines`: আসল অ্যাপ লাইভ ডেটায়, আগে / পরে, স্ক্রল ও জুম (`png/live-*.png`); প্রতিটি ছবিতে লাইনের শেষ মান আর M5 কার্ড মেলে কিনা, নতুন কোনো অনুরোধ যায় কিনা (`data/live.json`)।
