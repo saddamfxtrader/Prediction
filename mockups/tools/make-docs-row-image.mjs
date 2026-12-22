@@ -1,6 +1,7 @@
 /*
  * Draws docs/pip-smc-row.png: the app's REAL E / I line (src/ui/pipDraw.js, not a mockup) on five real moments of BTC/USDT
- * (mockups/data/scenarios.json), each as its bottom two lines (Trend Strength above, the E / I line under it) at 1280 × 720.
+ * (mockups/data/scenarios.json), each as its bottom two lines (the trend card above, read by
+ * the app's trend engine from mockups/doubles/data/candles.json; the E / I line under it) at 1280 × 720.
  *
  *   node mockups/tools/make-docs-row-image.mjs
  */
@@ -16,6 +17,9 @@ try {
   const png = await page.evaluate(async (base) => {
     const { drawPip, smcOf, chartOf, trendOf } = await import(`${base}/src/ui/pipDraw.js`);
     const data = await (await fetch(`${base}/mockups/data/scenarios.json`)).json();
+    const { trendHistory } = await import(`${base}/src/analyzers/trend.js`), kept = await (await fetch(`${base}/mockups/doubles/data/candles.json`)).json();
+    /** The newest finished candle's row of every timeframe at a time (ms). */
+    const rowsAt = (now) => Object.fromEntries([['M1', 60_000], ['M5', 300_000], ['M15', 900_000]].map(([id, ms]) => [id, trendHistory(kept[id].map(([t, o, h, l, c]) => ({ t, o, h, l, c })).filter((b) => b.t + ms <= now).slice(-999), id)?.rows.at(-1) ?? null]));
     const label = {
       mixed: 'a busy moment: confirmed (big filled mark) and waiting (big hollow mark)',
       aligned: 'all six confirmed down: the strong pill behind each group',
@@ -28,7 +32,7 @@ try {
     const parts = items.map((sc) => {
       const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       const x = sc.ctx;
-      const L = drawPip(cv.getContext('2d'), { live: true, status: 'live', chart: chartOf(x.candles, x.running, 'M5', [], 222, null), smc: smcOf(sc.byTf), trend: trendOf(x.trend), vol: { level: 3, trend: 1, spike: false } }, { width: W, height: H });
+      const L = drawPip(cv.getContext('2d'), { live: true, status: 'live', chart: chartOf(x.candles, x.running, 'M5', [], 222, null), smc: smcOf(sc.byTf), trend: trendOf(rowsAt(Date.parse(sc.iso))), vol: { level: 3, trend: 1, spike: false } }, { width: W, height: H });
       return { sc, cv, top: L.rows[rows - 1].y - 6 };
     });
     const heights = parts.map((p) => H - p.top);

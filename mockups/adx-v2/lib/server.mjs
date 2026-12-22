@@ -1,4 +1,4 @@
-/* Serves the repository to the mockup pages; src/ui/pipDraw.js?d=X comes with the mockup's lines and card in the place of its own (the file itself is not touched). */
+/* Serves the repository to the mockup pages; before/pipDraw.js?d=X (the app's picture before the trend engine v2) comes with the mockup's lines and card in the place of its own. */
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { ROOT } from './candles.js';
 const repo = path.resolve(ROOT, '../..'), types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2' };
 export function patched(d) {
-  let s = fs.readFileSync(path.join(repo, 'src/ui/pipDraw.js'), 'utf8');
+  let s = fs.readFileSync(path.join(ROOT, 'before/pipDraw.js'), 'utf8');
   const swap = (a, b) => { if (s.split(a).length !== 2) throw new Error(`pipDraw.js changed: ${a}`); s = s.replace(a, b); };
   swap('const adx = AX && adxPlace(AX, py, ADX_COLORS);', 'const adx = AX && adxPlace(AX, py, ADX_COLORS); globalThis.seenChart = { py, area, list };'); // for a check
   if (d === 'now') return s;
@@ -15,11 +15,20 @@ export function patched(d) {
   swap('if (trend) trendRow(c, trend, L.rows[1], L.line);', 'if (trend) cardRow(c, model.card, L.rows[1], L.line);');
   return s;
 }
-export async function page(html, opts = {}) {
+/** The app's own files as they are, only telling a check where the lines and the candles are (globalThis.seenAdx, seenChart). */
+const SEEN = {
+  '/src/ui/pipDraw.js': ['const adx = AX && adxPlace(AX, py, ADX_COLORS);', 'const adx = AX && adxPlace(AX, py, ADX_COLORS); globalThis.seenChart = { py, area, list, right, slot };'],
+  '/src/ui/adxDraw.js': ['out.inks = C;', 'out.inks = C; globalThis.seenAdx = { at: out, plan, py };'],
+};
+export async function page(html, { seen = false, ...opts } = {}) {
   const server = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname);
     if (p === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html); return; }
-    if (p === '/src/ui/pipDraw.js' && u.searchParams.get('d')) { res.writeHead(200, { 'content-type': 'text/javascript' }).end(patched(u.searchParams.get('d'))); return; }
+    if (p === '/mockups/adx-v2/before/pipDraw.js' && u.searchParams.get('d')) { res.writeHead(200, { 'content-type': 'text/javascript' }).end(patched(u.searchParams.get('d'))); return; }
+    if (seen && SEEN[p]) {
+      const text = fs.readFileSync(path.join(repo, p), 'utf8'), [from, to] = SEEN[p]; if (text.split(from).length !== 2) throw new Error(`${p} changed: ${from}`);
+      res.writeHead(200, { 'content-type': 'text/javascript' }).end(text.replace(from, to)); return;
+    }
     const file = path.join(repo, p); if (!file.startsWith(repo) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
     res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
   });

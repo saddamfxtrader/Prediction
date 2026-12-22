@@ -102,7 +102,7 @@
  *    rounding needs at their height (cornerInset). Every text is measured and shrunk to its own box.
  *  - Data that is not live (offline, stale, syncing): the whole picture is dimmed.
  */
-import { trendReading, TREND_LEAN } from '../../src/analyzers/trend.js';
+import { trendReading, TREND_LEAN } from '../adx-v2/before/trend.js';
 import { VOL_LEVELS } from '../../src/analyzers/volatility.js';
 import { ROLES as LEVEL_ROLES, STATES as LEVEL_STATES } from '../../src/analyzers/levels.js';
 

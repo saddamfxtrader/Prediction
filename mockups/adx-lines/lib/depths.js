@@ -1,8 +1,8 @@
 /*
- * The M5 depths a real moment had (the model's `adx`), from the app's own feed (src/data/trendFeed.js) fed with kept
+ * The M5 depths a real moment had (the model's `adx`), from the app's own feed as it was before the trend engine v2 (mockups/adx-v2/before/trendFeed.js) fed with kept
  * candles instead of the exchange: every candle measured, the running one as it stands.
  */
-import { TrendFeed, TREND_FIRST } from '../../../src/data/trendFeed.js';
+import { TrendFeed, TREND_FIRST } from '../../adx-v2/before/trendFeed.js';
 
 /** done: the finished M5 candles (oldest first), running: the candle after them so far. → { t, rows, ahead } (TrendFeed.depths). */
 export async function depthsAt(done, running) {

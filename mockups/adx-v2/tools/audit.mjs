@@ -8,8 +8,8 @@ import { ROOT, GAP, load, trendless, objects } from '../lib/candles.js';
 import { engineNets } from '../lib/engine.js';
 import { SIZES, atrRef, measureTruth, truthOf, runs, median } from '../lib/truth.js';
 import * as S from '../lib/score.js';
-import { lifeAt } from '../../../src/analyzers/trendLife.js';
-import { TREND_LEAN, TREND_BEHIND, trendReading, trendStrength, trendTools, trendNets } from '../../../src/analyzers/trend.js';
+import { lifeAt } from '../before/trendLife.js';
+import { TREND_LEAN, TREND_BEHIND, trendReading, trendStrength, trendTools, trendNets } from '../before/trend.js';
 
 const tf = process.argv[2] ?? 'M5', k = load(tf), ref = atrRef(k), P = S.parts(k), DEPTHS = ['micro', 'middle', 'main'];
 const col = (x, d) => { const v = new Int8Array(x.length / 3); for (let i = 0; i < v.length; i++) v[i] = x[3 * i + d]; return v; };

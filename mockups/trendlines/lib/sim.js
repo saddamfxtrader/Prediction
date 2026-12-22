@@ -8,7 +8,7 @@
  *  - M1 and M15: their newest 999 finished candles (src/data/structureFeed.js): the E / I line, the
  *    RSI, the volume engine and the key level (src/analyzers/levels.js, held once per M5 close as
  *    src/data/levelFeed.js does).
- *  - The trend strength of M1, M5 and M15 (TREND_CANDLES of each, src/data/trendFeed.js).
+ *  - The trend of M1, M5 and M15 from the same finished candles (src/data/trendFeed.js); adxAt: M5's lines on the chart.
  * The running M1 candle of the RSI engine needs the kept seconds, which a mockup does not have: it is
  * left out, as the app does while its seconds have a hole (src/data/rsiFeed.js). Everything else is
  * the app's own value at that moment.
@@ -21,9 +21,8 @@ import { shownStructure, structureOf } from '../../../src/analyzers/structure.js
 import { volatilityHistory, volatilityNow, elapsedShare } from '../../../src/analyzers/volatility.js';
 import { rsiHistory, rsiReading, rsiModel } from '../../../src/analyzers/rsi.js';
 import { FlowBaselines, flowHistory, flowModel, flowPace } from '../../../src/analyzers/volume.js';
-import { trendStrength } from '../../../src/analyzers/trend.js';
+import { trendHistory, trendAhead } from '../../../src/analyzers/trend.js';
 import { boardsOf, holdLevel, readLevel } from '../../../src/analyzers/levels.js';
-import { TREND_CANDLES } from '../../../src/data/trendFeed.js';
 import { structureBias, joinBars } from '../../../src/data/rsiFeed.js';
 import { chartOf, smcOf, trendOf, statusOf, volOf } from '../../../src/ui/pipDraw.js';
 
@@ -56,7 +55,7 @@ export function makeSim(data) {
     const m1 = finished('M1', T), m15 = finished('M15', T);
     const held = holdLevel(boardsOf({ m1, m15, ranges }));
     const x = { done, recent: done.slice(-60).map(({ t, o, h, l, c }) => ({ t, o, h, l, c })), smc, ranges, vol: volatilityHistory(done),
-      rsi: rsiHistory(done, M5), trend5: trendStrength(finished('M5', T, TREND_CANDLES)), held };
+      rsi: rsiHistory(done, M5), trend5: trendHistory(done, 'M5'), held };
     if (perCandle.size > 400) perCandle.clear();
     perCandle.set(T, x);
     return x;
@@ -82,7 +81,8 @@ export function makeSim(data) {
     const vNow = mins.reduce((a, b) => a + (b.v > 0 ? b.v : 0), 0);
     const pace = H ? flowPace(vNow, H.expected(T, M5), (now - T) / M5) : null;
     const flow = flowModel(H, { pace, fresh: { M1: true, M15: true } });
-    const trend = trendOf({ M1: trendStrength(finished('M1', now, TREND_CANDLES)), M5: x.trend5, M15: trendStrength(finished('M15', now, TREND_CANDLES)) });
+    const newest = (h) => h?.rows.at(-1) ?? null;
+    const trend = trendOf({ M1: newest(trendHistory(m1, 'M1')), M5: newest(x.trend5), M15: newest(trendHistory(m15, 'M15')) });
     const status = statusOf({ connection: 'live', session: true, synced: true, stale: !live });
     const model = {
       live, status,
@@ -96,5 +96,8 @@ export function makeSim(data) {
     return { model, running, finished: x.done };
   }
 
-  return { C, frame, finished, candle };
+  /** M5's trend candle by candle for the lines on the chart (the model's `adx`), as src/data/trendFeed.js gives it. */
+  const adxAt = (T, running) => { const h = candle(T).trend5, a = trendAhead(h, running); return h && { t: h.t, rows: h.rows, ahead: a ? [a] : [] }; };
+
+  return { C, frame, finished, candle, adxAt };
 }

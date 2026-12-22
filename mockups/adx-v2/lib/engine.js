@@ -1,5 +1,5 @@
 /*
- * The app's own ADX engine (src/analyzers/trend.js, not a copy) at every candle, worked out once on all cores and kept
+ * The app's ADX engine as it was before the trend engine v2 (before/trend.js) at every candle, worked out once on all cores and kept
  * in .data/<name>.i8: three numbers a candle (Micro, Middle, Main: bullish − bearish), −128 before it can be measured.
  */
 import fs from 'node:fs';
@@ -7,10 +7,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
-import { trendTools, trendNets, TREND_BEHIND } from '../../../src/analyzers/trend.js';
+import { trendTools, trendNets, TREND_BEHIND } from '../before/trend.js';
 import { ROOT, load, trendless, objects } from './candles.js';
 
 const SELF = fileURLToPath(import.meta.url), PART = 6000;
+/** The old engine's code as it was in src/ (without the copy's own first line and path): the kept numbers carry its hash. */
+const OLD = fs.readFileSync(path.join(ROOT, 'before/trend.js'), 'utf8').replace(/^.*\n/, '').replace('../../../src/analyzers/range.js', './range.js');
 const candlesOf = (tf, noise) => (noise ? trendless(load(tf), noise) : load(tf));
 
 if (!isMainThread && workerData?.adx) {
@@ -27,7 +29,7 @@ if (!isMainThread && workerData?.adx) {
 
 /** The three numbers of every candle: Int8Array of 3 × n. noise: the seed of the trendless twin, 0 = the real candles. */
 export async function engineNets(tf, noise = 0, cores = 4) {
-  const code = crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, '../../src/analyzers/trend.js'))).digest('hex').slice(0, 8);
+  const code = crypto.createHash('sha256').update(OLD).digest('hex').slice(0, 8);
   const file = path.join(ROOT, '.data', `${tf}${noise ? `-noise${noise}` : ''}-${code}.i8`);
   if (fs.existsSync(file)) { const b = fs.readFileSync(file); return new Int8Array(b.buffer, b.byteOffset, b.byteLength); }
   const { n } = load(tf), cut = (i) => Math.round((i * n) / cores);

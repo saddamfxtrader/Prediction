@@ -1,296 +1,290 @@
-/*
- * Paints the trend-strength (ADX) engine's M5 card on the M5 chart as three lines that go along under the candles:
- * its depths Micro, Middle and Main (src/analyzers/trend.js), one point per candle, so it is seen step by step when
- * each of them is about to form, starts, is about to end and has ended. Only canvas calls: no DOM, so tests can run
- * it on a recording fake context.
- *  - The number at every candle is the engine's own (src/data/trendFeed.js depths), at the newest finished one the
- *    very reading of the M5 chip under the chart, in its colours (bullish teal, bearish coral, no side grey).
- *  - What a depth is doing (src/analyzers/trendLife.js) and how it looks:
- *      about to form   a dotted line, from grey to the coming side's colour
- *      started         a filled dot, then a solid line, the thicker the stronger the depth is
- *      about to end    the line gets thinner and turns amber little by little
- *      ended           a hollow ring, then a thin grey line
- *    On the candle that has not closed yet the line is dashed: it can still change. A small ring at its end: were the
- *    candle closed now, the side would start (its colour) or be gone (amber).
- *  - Micro is the nearest to the candles, then Middle, Main the furthest and the thickest. The three run parallel along
- *    a soft rail under the candles' lows, made from the candles so far only: what is drawn never moves later. At a
- *    candle they are always under its low; in a steep fall they pass behind the next one, never over it. Where the
- *    scale leaves too little room it is widened by just what is missing.
- *  - One row of names at the chart's top left, always at the same place: "ADX", then Micro, Middle and Main, each in
- *    the card's colour with its mark: ▲ ▼ on, a hollow △ ▽ about to form (its side's colour) or to end (amber).
- *  - A depth the card does not know is not drawn; no reading on the card ("––"), nothing at all.
- *  - Scrolled, zoomed or with its price scale dragged, the lines stay with their candles.
- */
 import { TREND_DEPTHS } from '../analyzers/trend.js';
 
-/** The depths' names, as the card's owner calls them. */
-export const ADX_NAMES = Object.freeze({ micro: 'Micro', middle: 'Middle', main: 'Main' });
-/**
- * Sizes in lines (the depths' own ones less when zoomed out). Of each depth: how far its line is under the rail (off),
- * its width from the weakest to the strongest (width), the radius of its dots (dot). The names (legend): their size,
- * the row's height, the stroke before each. form: a dotted line's width, none: a line without a side.
+/*
+ * Paints the M5 card of the trend line (src/ui/adxCard.js) on the M5 chart: the trend engine's Micro, Middle and Main as
+ * three lines, one point per candle (src/data/trendFeed.js `adx`; src/analyzers/trendLife.js the states). Only canvas
+ * calls: no DOM, so tests can run it on a recording fake context.
+ *  - A bullish side runs UNDER the candles, a bearish one OVER them: Micro next to them, Middle further, Main the furthest.
+ *    So the side is told by the place too, not by the colour alone.
+ *  - The words of the drawing: small dots = a side is forming; a filled dot = it started; thicker = stronger; thinner
+ *    and amber = it is running out; a hollow ring = it ended; a thin grey line = no side (it stays where the last side
+ *    was); a double chevron on a dark disc = a FAST CHANGE, pointing the way price went; dashes = the running candle, as it
+ *    stands: nothing there is final.
+ *  - At the chart's top left the names, "ADX  Micro ▲77  Middle ▽31  Main ▲89", from the newest finished candle: the very row
+ *    the card is made of. ▲ ▼ on (amber: running out), △ ▽ ending (amber) or forming, – none; the number: its strength.
+ *  - A line follows the lowest lows (highest highs) of its last few candles, softly. A candle's place never depends on
+ *    the candles after it, so what is drawn does not move later (only the price scale can). No line covers a
+ *    candle's body: a tall step is done beside the candle, and where price jumps through a line that has just ended, the
+ *    line stops at its last candle. The price scale gives the lines the room they miss, no more.
  */
-export const ADX_STYLE = Object.freeze({
-  off: Object.freeze({ micro: 0.2, middle: 0.42, main: 0.68 }),
-  width: Object.freeze({ micro: [0.055, 0.13], middle: [0.06, 0.16], main: [0.07, 0.2] }),
-  dot: Object.freeze({ micro: 0.065, middle: 0.085, main: 0.11 }),
-  legend: Object.freeze({ micro: 0.07, middle: 0.09, main: 0.12, size: 0.3, row: 0.36, stroke: 0.2, gap: 0.2, near: 0.07 }),
-  form: 0.065, none: 0.022, edge: 0.12,
-});
-const S = ADX_STYLE;
-/** How fast the rail follows the lows back up (a share of the way per candle), the candles it needs before the first one drawn, and how far apart the lines may be pushed where it is steep. */
-const SOFT = 0.36, WARM = 40, STEEP = 1.9;
-/** The strength from which a line starts to get thicker, and that at which it is the thickest. */
-const THIN = 8, THICK = 58;
+
+const NAMES = Object.freeze({ micro: 'Micro', middle: 'Middle', main: 'Main' });
+/** Per depth (in lines): how far its line is from the candles, its width from the weakest to the strongest, the radius of its dots. */
+const OFF = Object.freeze({ micro: 0.2, middle: 0.45, main: 0.76 });
+const WIDTH = Object.freeze({ micro: [0.05, 0.1], middle: [0.065, 0.15], main: [0.09, 0.22] });
+const DOT = Object.freeze({ micro: 0.06, middle: 0.085, main: 0.115 });
+/** The thin grey line without a side. */
+const NONE = 0.024;
+/** Per depth: the candles whose lows (highs) its line keeps clear of, and how fast it comes back to them (a share a candle). */
+const PATH = Object.freeze({ micro: [2, 0.36], middle: [5, 0.24], main: [10, 0.15] });
+/** Candles before the window its path is followed from; the most a line moves away on a steep stretch; the least room to the chart's edge. */
+const WARM = 60, STEEP = 1.9, EDGE = 0.06;
+/** The row of names (in lines): letters, the row's height, the gap between two depths, between a name and its mark, before its number. */
+const ROW = Object.freeze({ size: 0.3, height: 0.36, gap: 0.22, mark: 0.06, num: 0.02 });
+/** A side's place: 1 under the candles, −1 over them. */
+const LANES = [1, -1];
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-const rgbOf = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
-const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k);
-const css = (a) => `rgb(${a.map(Math.round).join()})`;
-const rgbIn = (str) => str.slice(4, -1).split(',').map(Number);
+const rgbOf = (h) => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k), css = (a) => `rgb(${a.map(Math.round).join()})`;
 
 /**
- * What the chart shows of the M5 card: tf: its entry in trendOf's value ({ id, tiles, reading }), sides: its
- * depths' sides as the card colours them (pipDraw's depthSides), depths: the feed's candles ({ t, rows, ahead },
- * src/data/trendFeed.js). { depths: the known ones' keys, byTime: { t → { micro, middle, main, ahead } }, last: the
- * newest finished candle's } or null when the card has no reading or the candles are not those it was measured at.
+ * What the chart draws: the card's M5 row (null: unknown) and the feed's `adx` ({ t, rows, ahead }). null (nothing drawn) when
+ * the card knows nothing or the two are not of the same candle, so the chart never says anything else than the card.
  */
-export function adxOf(tf, sides, depths) {
-  const last = depths?.rows?.at(-1);
-  if (tf?.id !== 'M5' || !tf.reading || !last || last.t !== depths.t) return null;
-  const keys = TREND_DEPTHS.filter((d) => sides[d] != null && last[d]);
-  if (!keys.length) return null;
-  const byTime = new Map(depths.rows.map((r) => [r.t, r]));
-  for (const r of depths.ahead ?? []) byTime.set(r.t, { ...r, ahead: true });
-  return { depths: keys, byTime, last: depths.ahead?.at(-1) ?? last };
+export function adxOf(row, adx) {
+  if (!row || !adx?.rows?.length || adx.t !== row.t || adx.rows.at(-1).t !== row.t) return null;
+  const byTime = new Map(adx.rows.map((r) => [r.t, r]));
+  for (const r of adx.ahead ?? []) byTime.set(r.t, { ...r, ahead: true });
+  return { byTime, last: row };
 }
 
-/** A depth's side as the card has it: the newest finished candle's (on the running one: the side it came with). */
-const cardSide = (q) => q.from ?? q.side;
-/** What the row of names says of a depth in state q: { name, side (the card's: the name's colour), mark (▲ ▼ on, △ ▽ about to, '' none), to (the mark's side), ending (amber) }. */
-export function adxWord(key, q) {
-  const word = { name: ADX_NAMES[key], side: q ? cardSide(q) : 0, mark: '', to: 0, ending: false };
-  if (!q) return word;
-  const forming = q.phase === 'build' || q.phase === 'starting', ending = q.phase === 'fade' || q.phase === 'ending';
-  const to = forming ? q.dir : cardSide(q);
-  if (!to) return word;
-  return { ...word, to, ending, mark: forming || ending ? (to > 0 ? '△' : '▽') : to > 0 ? '▲' : '▼' };
+/** A depth's word in the row of names, from its state on the card: { name, side, to (the side its mark points to), amber, mark, num }. */
+export function adxWord(d, q) {
+  const to = q.side || q.to, up = to > 0, hollow = !q.side || q.phase === 'ending';
+  return {
+    name: NAMES[d], side: q.side, to, amber: q.phase === 'weakening' || q.phase === 'ending',
+    mark: !to ? '–' : hollow ? (up ? '△' : '▽') : up ? '▲' : '▼', num: q.side ? String(q.strength) : '',
+  };
 }
 
 /**
- * The lines before the price scale is known. G: { all (the chart's candles, newest last), i0 (the index in it of the
- * first candle objects are placed on), midOf (the middle x of candle i0 + i), slot, slot0 (the default one), area, right (the
- * candles' right edge in the window), strip (the floating line's height), line, measure, tops: the times of
- * the candles with a mark over them, lines: the level lines on the chart, [{ price, x0 }] }.
- * { adx, points: [{ x, b, rail (price), row }] (the candles in the window and one more on each side), legend, unit
- * (what ADX_STYLE's lengths are times: a line, less when zoomed out, so the three stay apart), G } or
- * null when none of the candles in the window has a number.
+ * The lines before there is a price scale. G: the chart's { all: its candles, i0: the first one placed, midOf(i): a
+ * candle's middle x, slot, slot0: a candle's width now and by default, area, right: the candles' right edge, line, strip: the floating line's height,
+ * measure, tops: the times of candles with a mark over them, lines: [{ price, x0 }] the lines drawn across the chart }.
+ * null when no candle in the window has a row.
  */
 export function adxPlan(c, adx, G) {
-  const { all, i0, midOf, slot, area, right, line } = G, points = [];
-  let first = all.length, end = i0; // the candles in the window, and one more on each side: the lines go on to its edges
+  const { all, i0, midOf, slot, area, right, line } = G, points = [], rail = {};
+  let first = all.length, end = i0;
   for (let i = i0; i < all.length; i++) {
     const x = midOf(i - i0);
     if (x > area.x - 1.5 * slot && x < right + 1.5 * slot) { first = Math.min(first, i); end = i + 1; }
   }
-  let rail = null;
   for (let i = Math.max(0, first - WARM); i < end; i++) {
-    const low = all[i].l, near = i ? Math.min(low, all[i - 1].l) : low;
-    rail = rail == null ? near : Math.min(near, rail + SOFT * (low - rail));
-    if (i >= first) points.push({ x: midOf(i - i0), b: all[i], rail, row: adx.byTime.get(all[i].t) ?? null });
+    const b = all[i], p = { x: midOf(i - i0), b, row: adx.byTime.get(b.t) ?? null, rail: {} };
+    for (const d of TREND_DEPTHS) {
+      const [n, soft] = PATH[d], r = rail[d];
+      let lo = b.l, hi = b.h;
+      for (let j = Math.max(0, i - n + 1); j < i; j++) { lo = Math.min(lo, all[j].l); hi = Math.max(hi, all[j].h); }
+      rail[d] = r ? { lo: Math.min(lo, r.lo + soft * (lo - r.lo)), hi: Math.max(hi, r.hi + soft * (hi - r.hi)) } : { lo, hi };
+      p.rail[d] = rail[d];
+    }
+    if (i >= first) points.push(p);
   }
   if (!points.some((p) => p.row)) return null;
-  const L = S.legend, size = L.size * line, w = (str) => G.measure(c, str, size);
-  const names = adx.depths.map((key) => ({ key, ...adxWord(key, adx.last[key]) }));
-  const widths = names.map((n) => (L.stroke + L.near) * line + w(n.name) + (n.mark ? w(n.mark) : 0));
-  const tag = w('ADX'), full = tag + widths.reduce((s, x) => s + x + L.gap * line, 0);
-  const k = Math.min(1, (right - area.x) / full); // a narrow window: the whole row smaller
-  // (as wide as it can get, so the scale does not change when a mark comes or goes)
-  const widest = k * (tag + adx.depths.reduce((s, d) => s + (L.stroke + L.near + L.gap) * line + w(`${ADX_NAMES[d]}▲`), 0));
-  const unit = line * clamp(Math.sqrt(slot / G.slot0), 0.4, 1);
-  return { adx, points, legend: { names, widths, tag, k, size: size * k, widest }, unit, G };
-}
-
-/** The rail in px on the price scale py, and how much further apart the lines stand where it is steep. */
-function railOf({ points, G }, py) {
-  const y = points.map((p) => py(p.rail));
-  return y.map((v, i) => {
-    const m = Math.min(Math.abs(v - (y[i - 1] ?? v)), Math.abs((y[i + 1] ?? v) - v)) / G.slot;
-    return { y: v, k: Math.min(STEEP, Math.sqrt(1 + m * m)) };
-  });
-}
-
-/** The prices at the chart's top and bottom (fit: { hi, lo }) widened by just what the lines lack under their candles (above the floating line) and the row of names over the candles beneath it. */
-export function adxScale(plan, fit) {
-  const { points, legend, unit, G } = plan, { area, right, strip, line, slot } = G;
-  const inside = points.map((p, i) => ({ p, i })).filter(({ p }) => p.x > area.x - slot / 2 && p.x < right + slot / 2);
-  const over = inside.filter(({ p }) => p.x < area.x + legend.widest + slot / 2)
-    .map(({ p }) => ({ p: p.b.h, px: (S.legend.row + (G.tops?.has(p.b.t) ? 0.32 : 0) + 0.06) * line }));
-  for (const l of G.lines ?? []) if (l.x0 < area.x + legend.widest) over.push({ p: l.price, px: (S.legend.row + 0.06) * line });
-  let { hi, lo } = fit;
-  for (let pass = 0; pass < 4; pass++) { // (how far apart the lines stand depends on the scale itself)
-    const rail = railOf(plan, (p) => area.y + ((hi - p) / (hi - lo)) * area.h);
-    const under = inside.filter(({ p }) => p.row).map(({ p, i }) => ({ p: p.rail, px: (S.off.main * rail[i].k + S.edge) * unit + 0.06 * line + strip }));
-    let top = fit.hi, bottom = fit.lo;
-    for (let k = 0; k < 6; k++) {
-      for (const n of under) { const r = n.px / area.h; if (r < 0.7) bottom = Math.min(bottom, top - (top - n.p) / (1 - r)); }
-      for (const n of over) { const r = n.px / area.h; if (r < 0.7) top = Math.max(top, bottom + (n.p - bottom) / (1 - r)); }
-    }
-    hi = top; lo = bottom;
-  }
-  return { hi, lo };
-}
-
-/** A state's colour: grey → the side's as it forms, the side's → amber as it runs out. C: the colours as numbers. */
-function hueOf(q, C) {
-  if (q.phase === 'ending') return C.warn;
-  if (q.phase === 'fade') return mix(C[q.side], C.warn, 0.9 * q.k);
-  if (q.phase === 'build') return mix(C[0], C[q.dir], 0.45 + 0.55 * q.k);
-  return C[q.side];
+  // the row of names: as wide as it is now, and as wide as it can get (the room kept for it does not change with its words)
+  const size = ROW.size * line, w = (s) => (s ? G.measure(c, s, size) : 0), names = TREND_DEPTHS.map((d) => adxWord(d, adx.last[d]));
+  const widths = names.map((n) => w(n.name) + ROW.mark * line + w(n.mark) + (n.num ? ROW.num * line + w(n.num) : 0)), tag = w('ADX');
+  const k = Math.min(1, (right - area.x) / (tag + widths.reduce((s, x) => s + x + ROW.gap * line, 0)));
+  const widest = k * (tag + TREND_DEPTHS.reduce((s, d) => s + w(`${NAMES[d]}▲`) + w('99') + (ROW.mark + ROW.gap) * line, 0));
+  return { points, tracks: tracksOf(points), G, unit: line * clamp(Math.sqrt(slot / G.slot0), 0.4, 1), legend: { names, widths, tag, k, size: size * k, widest } };
 }
 
 /**
- * The lines on the price scale py: [{ key, points: [{ x, y, w (px), color, kind, dot }] }], Micro first. kind: '' a
- * solid line, 'dots' (forming), 'dash' (a candle not closed yet), null no line; dot: null, or { hollow, color }.
- * colors: { bull, bear, na, warn, label, bg } (hex).
+ * Per depth and lane, what is drawn at every point: null, or { kind: 'line', 'dash' (the running candle), 'none' (no side) or 'dots'
+ * (forming), w: its width, side, run: 0 … 1 how far to amber, dot: 'full' (started), 'ring' (ended) or null, was: the ring's side,
+ * fast: ±1 a FAST CHANGE's way, soon: it would start on the running candle, near: 0 … 1 how close a forming one is }.
  */
-export function adxPlace(plan, py, colors) {
-  const { adx, points, unit } = plan, rail = railOf(plan, py);
-  const C = { 1: rgbOf(colors.bull), [-1]: rgbOf(colors.bear), 0: rgbOf(colors.na), warn: rgbOf(colors.warn), bg: rgbOf(colors.bg) };
-  const ink = (rgb, a = 1) => css(mix(C.bg, rgb, a));
-  return adx.depths.map((key) => {
-    const [thin, thick] = S.width[key];
-    return { key, points: points.map((p, i) => {
-      const q = p.row?.[key], at = { x: p.x, y: rail[i].y + S.off[key] * rail[i].k * unit, w: S.none * unit, color: ink(C[0], 0.45), kind: null, dot: null };
-      if (!q) return at;
-      const w = (thin + (thick - thin) * clamp((Math.abs(q.v) - THIN) / (THICK - THIN), 0, 1)) * unit, hue = hueOf(q, C);
-      if (p.row.ahead) {
-        const soon = q.phase === 'starting' || q.phase === 'ending';
-        return { ...at, w: Math.max(0.05 * unit, 0.85 * w), color: ink(hue, q.side || q.phase === 'ending' ? 1 : 0.75), kind: 'dash', dot: soon ? { hollow: true, color: ink(hue) } : null };
+function tracksOf(points) {
+  const out = {};
+  for (const d of TREND_DEPTHS) {
+    const T = (out[d] = { 1: [], [-1]: [] }), [thin, thick] = WIDTH[d];
+    points.forEach((p, i) => {
+      const q = p.row?.[d], ahead = Boolean(p.row?.ahead);
+      T[1][i] = T[-1][i] = null;
+      if (!q) return;
+      if (q.side) {
+        const run = q.phase === 'ending' ? 1 : q.phase === 'weakening' ? 0.55 : 0, full = Math.sqrt(clamp((q.side * q.v) / 2, 0, 1));
+        T[q.side][i] = {
+          kind: ahead ? 'dash' : 'line', w: (thin + (thick - thin) * full) * (run === 1 ? 0.75 : 1), side: q.side, run,
+          dot: q.phase === 'start' ? 'full' : null, soon: ahead && q.phase === 'start', fast: q.fast === -q.side ? q.fast : 0,
+        };
+        // straight from the other side: that one's line ends here with a ring
+        if (q.was === -q.side && q.age === 0) T[-q.side][i] = { kind: ahead ? 'dash' : 'line', w: thin * 0.8, side: -q.side, run: 1, dot: 'ring', was: -q.side, fast: q.fast };
+        return;
       }
-      const dot = q.phase === 'start' ? { hollow: false, color: ink(C[q.side]) } : q.phase === 'end' ? { hollow: true, color: ink(C[q.dir]) } : null;
-      if (q.side) return { ...at, w, color: ink(hue), kind: '', dot };
-      if (q.phase === 'build') return { ...at, w: S.form * unit, color: ink(hue), kind: 'dots', dot };
-      return { ...at, kind: '', dot };
-    }) };
-  });
-}
-
-/** The point t (0 … 1) of the way from pts[k] to pts[k + 1] on a smooth line through all of them that never goes beyond the two. */
-function between(pts, k, t) {
-  const b = pts[k], d = pts[k + 1], a = pts[k - 1] ?? b, e = pts[k + 2] ?? d;
-  const y = 0.5 * (2 * b.y + (d.y - a.y) * t + (2 * a.y - 5 * b.y + 4 * d.y - e.y) * t * t + (3 * b.y - a.y - 3 * d.y + e.y) * t * t * t);
-  return { x: b.x + (d.x - b.x) * t, y: clamp(y, Math.min(b.y, d.y), Math.max(b.y, d.y)) };
-}
-
-/** The smooth line's points from pts[i] to pts[j] (steps a candle), each with its width: from the look of the step's start to its end's (a start that looked otherwise: as its end). */
-function course(pts, i, j, steps) {
-  const out = [];
-  for (let k = i; k < j; k++) {
-    const w0 = pts[k].kind === pts[k + 1].kind ? pts[k].w : pts[k + 1].w;
-    for (let s = k === i ? 0 : 1; s <= steps; s++) out.push({ ...between(pts, k, s / steps), w: w0 + ((pts[k + 1].w - w0) * s) / steps });
+      const lane = q.last || 1, dot = q.phase === 'end' ? 'ring' : null;
+      T[lane][i] = { kind: 'none', w: NONE, side: 0, run: 0, dot, was: lane, fast: dot ? q.fast : 0, dash: ahead };
+      if (q.to) T[q.to][i] = { kind: 'dots', w: thin + 0.5 * (thick - thin) * clamp((Math.abs(q.v) - 0.3) / 0.3, 0, 1), side: q.to, run: 0, near: clamp((Math.abs(q.v) - 0.2) / 0.4, 0.3, 1), dot: null, fast: 0 };
+    });
   }
   return out;
 }
 
-/**
- * A solid ribbon through pts[i] … pts[j], as wide and in the colour each point has, both changing little by little
- * (a first point that looks otherwise: as the next one): one shape for as long as the colour stays, else one a candle
- * (narrow candles, zoomed out: in the colour halfway, a blend that small is not seen and costs time).
- */
-function ribbon(c, pts, i, j, steps) {
-  const colorAt = (k) => (k === i && pts[k].kind !== pts[k + 1].kind ? pts[k + 1].color : pts[k].color);
-  for (let a = i; a < j;) {
-    const from = colorAt(a), to = colorAt(a + 1);
-    let b = a + 1;
-    if (from === to) while (b < j && colorAt(b + 1) === from) b++;
-    const P = course(pts, a, b, steps), last = P.length - 1, down = [];
-    if (from === to) c.fillStyle = from;
-    else if (steps < 5) c.fillStyle = css(mix(rgbIn(from), rgbIn(to), 0.5));
-    else {
-      c.fillStyle = c.createLinearGradient(pts[a].x, 0, pts[b].x, 0);
-      c.fillStyle.addColorStop(0, from);
-      c.fillStyle.addColorStop(1, to);
-    }
-    c.beginPath();
-    P.forEach((p, k) => {
-      const q = P[Math.max(0, k - 1)], r = P[Math.min(last, k + 1)], dx = r.x - q.x, dy = r.y - q.y, f = p.w / 2 / (Math.hypot(dx, dy) || 1);
-      if (k) c.lineTo(p.x + dy * f, p.y - dx * f); else c.moveTo(p.x + dy * f, p.y - dx * f);
-      down.push([p.x - dy * f, p.y + dx * f]);
-    });
-    for (let k = last; k >= 0; k--) c.lineTo(...down[k]);
-    c.closePath();
-    for (const p of [P[0], P[last]]) { c.moveTo(p.x + p.w / 2, p.y); c.arc(p.x, p.y, p.w / 2, 0, 2 * Math.PI); } // round ends
-    c.fill();
-    a = b;
+/** How far from the candles the outermost line reaches at point i in a lane (in units; 0: none there). */
+const reach = (plan, i, lane) => Math.max(0, ...TREND_DEPTHS.filter((d) => plan.tracks[d][lane][i]).map((d) => OFF[d] + WIDTH[d][1] / 2));
+
+/** The price scale { hi, lo } with room for the lines and the row of names: `fit` stretched by what is missing, no more. */
+export function adxScale(plan, fit) {
+  const { points, legend, unit, G } = plan, { area, right, strip, line, slot } = G, over = [], under = [];
+  points.forEach((p, i) => {
+    if (p.x <= area.x - slot / 2 || p.x >= right + slot / 2) return;
+    const row = p.x < area.x + legend.widest + slot ? ROW.height * line : 0, up = reach(plan, i, -1), down = reach(plan, i, 1);
+    if (up) over.push({ p: p.b.h, px: (up + EDGE) * unit * 1.1 + row });
+    else if (row) over.push({ p: p.b.h, px: row + (G.tops?.has(p.b.t) ? 0.32 : 0.04) * line });
+    under.push({ p: p.b.l, px: (down ? (down + EDGE) * unit * 1.1 : 0.1 * line) + strip });
+  });
+  for (const l of G.lines ?? []) if (l.x0 < area.x + legend.widest) over.push({ p: l.price, px: (ROW.height + 0.06) * line });
+  let top = fit.hi, bottom = fit.lo;
+  for (let k = 0; k < 24; k++) { // each side's room depends on the other's
+    for (const n of under) { const r = n.px / area.h; if (r < 0.6) bottom = Math.min(bottom, top - (top - n.p) / (1 - r)); }
+    for (const n of over) { const r = n.px / area.h; if (r < 0.6) top = Math.max(top, bottom + (n.p - bottom) / (1 - r)); }
   }
+  return { hi: top, lo: bottom };
 }
 
-/** The three lines, behind the candles (clipped to the candles' area by the caller; plan: adxPlan's): each step from candle to candle looks as the later one. */
-export function adxLines(c, at, { unit, G: { slot, line } }) {
-  const steps = clamp(Math.round(slot / (0.05 * line)), 1, 8);
+/** The lines on the price scale py: [{ d, lane, pts: [{ x, y, t (tracksOf's, with its ink rgb), lane, cut: no line comes to this point }] }], with `.inks`. */
+export function adxPlace(plan, py, colors) {
+  const { points, unit, legend, tracks, G } = plan, { area, slot, line, strip } = G, out = [];
+  const C = { 1: rgbOf(colors.bull), [-1]: rgbOf(colors.bear), 0: rgbOf(colors.na), warn: rgbOf(colors.warn), bg: rgbOf(colors.bg) };
+  const floor = area.y + area.h - strip - EDGE * unit;
+  const roof = (x) => area.y + (x < area.x + legend.widest + slot ? ROW.height * line : 0) + EDGE * unit; // (a candle further: its line begins under the names)
+  const near = points.map((p) => ({ 1: py(p.rail.micro.lo), [-1]: py(p.rail.micro.hi) }));
+  // on a steep stretch the lines keep the same distance from each other across, so they move further away up or down
+  // (from the last two steps, never the next one: a closed candle's place stays)
+  const steep = (i, lane) => {
+    const y = (j) => near[Math.max(0, j)][lane], m = Math.min(Math.abs(y(i) - y(i - 1)), Math.abs(y(i - 1) - y(i - 2))) / slot;
+    return Math.min(STEEP, Math.sqrt(1 + m * m));
+  };
+  const away = Object.fromEntries(LANES.map((lane) => [lane, points.map((p, i) => steep(i, lane))]));
+  for (const d of TREND_DEPTHS) for (const lane of LANES) {
+    const pts = points.map((p, i) => {
+      const t = tracks[d][lane][i], edge = (reach(plan, i, lane) - OFF[d]) * unit;
+      const y = py(p.rail[d][lane > 0 ? 'lo' : 'hi']) + lane * OFF[d] * away[lane][i] * unit;
+      return { x: p.x, y: lane > 0 ? Math.min(y, floor - edge) : Math.max(y, roof(p.x) + edge), t: t && { ...t, rgb: ink(t, C) }, lane, cut: false };
+    });
+    pts.forEach((p, i) => { p.cut = i > 0 && p.t?.dot === 'ring' && lane * (p.y - pts[i - 1].y) > 1.2 * slot; });
+    out.push({ d, lane, pts });
+  }
+  out.inks = C;
+  return out;
+}
+function ink(t, C) {
+  if (t.kind === 'none') return mix(C.bg, C[0], 0.5);
+  if (t.kind === 'dots') return mix(C.bg, C[t.side], 0.35 + 0.6 * t.near);
+  return mix(C[t.side], C.warn, t.run);
+}
+
+const ease = (s, out) => { const q = clamp(out ? s / 0.6 : (s - 0.4) / 0.6, 0, 1); return q * q * (3 - 2 * q); };
+/**
+ * The line between points k and k + 1, s = 0 … 1: straight (a curve would need the point after the next, and so change once that
+ * one is there); a tall step is done beside the candle, not over its corner.
+ */
+export function adxBetween(pts, k, s) {
+  const b = pts[k], d = pts[k + 1], w = d.x - b.x, dy = d.y - b.y, tall = clamp(Math.abs(dy) / w - 0.8, 0, 1);
+  return { x: b.x + w * s, y: b.y + dy * ((1 - tall) * s + tall * ease(s, b.lane * dy > 0)) };
+}
+/** True when a line is drawn from point k to the next one. */
+const joined = (pts, k) => Boolean(pts[k].t && pts[k + 1]?.t && pts[k + 1].t.kind !== 'dots' && !pts[k + 1].cut);
+
+export function adxLines(c, at, plan) {
+  const { unit, G: { slot, line } } = plan, steps = clamp(Math.round(slot / (0.05 * line)), 1, 8);
   c.save();
   c.lineJoin = 'round';
-  for (const { points: pts } of at) {
-    let k = 0;
-    while (k + 1 < pts.length) {
-      const { kind, color, w } = pts[k + 1];
-      if (kind == null || pts[k].kind == null) { k++; continue; }
-      let j = k + 1; // as far as the kind stays the same (a dotted or dashed one: also its colour and width)
-      while (j + 1 < pts.length && pts[j + 1].kind === kind && (!kind || (pts[j + 1].color === color && pts[j + 1].w === w))) j++;
-      if (!kind) ribbon(c, pts, k, j, steps);
-      else {
+  for (const { pts } of at) {
+    for (let k = 0; k < pts.length; k++) {
+      const a = pts[k], b = pts[k + 1];
+      if (a.t?.kind === 'dots') { // two dots a candle (level where nothing is drawn before it: a place without a line has no room kept for it)
+        c.fillStyle = css(a.t.rgb);
+        for (const p of [a, { x: a.x - slot / 2, y: pts[k - 1]?.t ? adxBetween(pts, k - 1, 0.5).y : a.y }]) {
+          c.beginPath(); c.arc(p.x, p.y, Math.max(0.03, a.t.w * 0.55) * unit, 0, 7); c.fill();
+        }
+      }
+      if (!joined(pts, k)) continue;
+      const like = a.t.kind === b.t.kind, w1 = b.t.w * unit, w0 = like ? a.t.w * unit : w1, from = like && a.t.side === b.t.side ? a.t.rgb : b.t.rgb;
+      const way = Array.from({ length: steps + 1 }, (_, s) => adxBetween(pts, k, s / steps));
+      if (b.t.kind === 'dash' || b.t.dash) {
+        c.setLineDash([0.075 * unit, 0.06 * unit]);
+        c.lineCap = 'butt';
+        c.strokeStyle = css(b.t.rgb);
+        c.lineWidth = Math.max((b.t.dash ? NONE : 0.05) * unit, w1);
         c.beginPath();
-        course(pts, k, j, steps).forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
-        c.strokeStyle = color;
-        c.lineWidth = w;
-        c.lineCap = kind === 'dots' ? 'round' : 'butt';
-        c.setLineDash(kind === 'dots' ? [0.01, 2.1 * w + 0.03 * unit] : [0.07 * unit, 0.055 * unit]);
+        way.forEach((p, s) => (s ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
         c.stroke();
         c.setLineDash([]);
+        continue;
       }
-      k = j;
+      c.lineCap = 'round';
+      // its colour and width change along the way, in as few strokes as show no step (a phone draws this twice a second)
+      const n = from.every((x, i) => Math.abs(x - b.t.rgb[i]) < 1) ? clamp(Math.ceil(Math.abs(w1 - w0) / 0.7), 1, steps) : steps;
+      for (let j = 0, s = 0; j < n; j++) {
+        const f = (j + 0.5) / n, to = Math.round(((j + 1) * steps) / n);
+        c.strokeStyle = css(mix(from, b.t.rgb, f));
+        c.lineWidth = w0 + (w1 - w0) * f;
+        c.beginPath(); c.moveTo(way[s].x, way[s].y);
+        while (s < to) { s++; c.lineTo(way[s].x, way[s].y); }
+        c.stroke();
+      }
     }
   }
   c.restore();
 }
 
-/** The dots over the candles' lines: filled where a side starts, hollow where it ended; smaller when the candles are narrow (zoomed out), none when they are too narrow for them. */
-export function adxDots(c, at, { unit, G: { slot } }, bg) {
+/** Over the candles: where a side started (filled) and ended (hollow), and the FAST CHANGE marks. */
+export function adxDots(c, at, plan, bg) {
+  const { unit, G: { slot } } = plan, C = at.inks;
+  const disc = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 7); };
   c.save();
-  for (const { key, points } of at) {
-    const r = Math.min(S.dot[key] * unit, 0.6 * slot);
+  for (const { d, pts } of at) {
+    const r = Math.min(DOT[d] * unit, 0.6 * slot);
     if (r < 0.03 * unit) continue;
-    for (const { x, y, dot } of points) {
-      if (!dot) continue;
-      c.beginPath(); c.arc(x, y, r + 0.035 * unit, 0, 2 * Math.PI); c.fillStyle = bg; c.fill(); // a dark rim: it stands out on anything
-      c.beginPath(); c.arc(x, y, dot.hollow ? r - 0.015 * unit : r, 0, 2 * Math.PI);
-      if (dot.hollow) { c.strokeStyle = dot.color; c.lineWidth = Math.max(1.5, 0.045 * unit); c.stroke(); } else { c.fillStyle = dot.color; c.fill(); }
+    for (const { x, y, t } of pts) {
+      if (t?.dot) {
+        const ring = t.dot === 'ring', hollow = ring || t.soon, rgb = css(ring ? mix(C[t.was], C[0], 0.25) : C[t.side]);
+        disc(x, y, r + 0.035 * unit); c.fillStyle = bg; c.fill();
+        disc(x, y, hollow ? r - 0.015 * unit : r);
+        if (hollow) { c.strokeStyle = rgb; c.lineWidth = Math.max(1.5, 0.045 * unit); c.stroke(); } else { c.fillStyle = rgb; c.fill(); }
+      }
+      if (t?.fast) {
+        const R = Math.min((d === 'main' ? 0.17 : 0.13) * unit, 0.8 * slot), up = t.fast;
+        disc(x, y, R * 1.25); c.fillStyle = bg; c.fill();
+        c.strokeStyle = css(C[up]); c.lineWidth = Math.max(1.5, 0.03 * unit); c.stroke();
+        c.lineWidth = Math.max(2, 0.05 * unit); c.lineCap = 'round'; c.lineJoin = 'round';
+        for (const o of [-0.38, 0.32]) {
+          c.beginPath(); c.moveTo(x - 0.55 * R, y + up * (o + 0.32) * R); c.lineTo(x, y + up * (o - 0.22) * R); c.lineTo(x + 0.55 * R, y + up * (o + 0.32) * R); c.stroke();
+        }
+      }
     }
   }
   c.restore();
 }
 
-/** The row of names at the chart's top left; returns the box it takes (no other word goes there). text: pipDraw's. */
+/** The row of names at the chart's top left. text(c, str, x, y, size, color): pipDraw's. → its box, for the words to keep clear of. */
 export function adxNames(c, plan, colors, text) {
-  const { legend: { names, widths, tag, k, size }, G: { area, line } } = plan, L = S.legend, y = area.y + 0.17 * line;
-  const side = (d) => (d > 0 ? colors.bull : d < 0 ? colors.bear : colors.na);
+  const { legend: { names, widths, tag, k, size }, G: { area, line } } = plan, y = area.y + 0.17 * line;
+  const tone = (side) => (side > 0 ? colors.bull : side < 0 ? colors.bear : colors.na);
   text(c, 'ADX', area.x, y, size, colors.label);
-  let x = area.x + k * (tag + L.gap * line);
+  let x = area.x + k * (tag + ROW.gap * line);
   names.forEach((n, i) => {
-    const w = k * L[n.key] * line, x1 = x + k * L.stroke * line, tx = x1 + k * L.near * line;
-    c.save();
-    c.lineCap = 'round'; c.lineWidth = w; c.strokeStyle = side(n.side || n.to);
-    c.beginPath(); c.moveTo(x + w / 2, y); c.lineTo(x1 - w / 2, y); c.stroke();
-    c.restore();
-    text(c, n.name, tx, y, size, side(n.side));
-    if (n.mark) text(c, n.mark, x + k * widths[i], y, size, n.ending ? colors.warn : side(n.to), { align: 'right' });
-    x += k * (widths[i] + L.gap * line);
+    let at = x + text(c, n.name, x, y, size, tone(n.side)) + k * ROW.mark * line;
+    at += text(c, n.mark, at, y, size, n.amber ? colors.warn : tone(n.to));
+    if (n.num) text(c, n.num, at + ROW.num * line * k, y, size, colors.text);
+    x += k * (widths[i] + ROW.gap * line);
   });
-  return [{ x0: area.x, x1: x - k * L.gap * line, y0: y - size / 2, y1: y + size / 2 }];
+  return [{ x0: area.x, x1: x, y0: y - size / 2, y1: y + size / 2 }];
 }
 
-/** Where the lines are, candle by candle: what the chart's other words keep clear of where they can. */
-export function adxBoxes(at, slot) {
-  return at.flatMap(({ points }) => points.filter((p) => p.kind != null).map((p) => ({ x0: p.x - slot / 2, x1: p.x + slot / 2, y0: p.y - p.w / 2 - 2, y1: p.y + p.w / 2 + 2 })));
+/**
+ * The lines as pieces { x0, y0, x1, y1 } (x0 ≤ x1), for the CHoCH / BOS words to keep clear of (src/ui/structureDraw.js): three a candle,
+ * as a line is steepest between two candles; the thin grey ones without a side are left out.
+ */
+export function adxSegments(at) {
+  const out = [], cuts = [0, 0.33, 0.67, 1];
+  for (const { pts } of at) for (let k = 0; k + 1 < pts.length; k++) {
+    if (!joined(pts, k) || pts[k + 1].t.kind === 'none') continue;
+    const way = cuts.map((s) => adxBetween(pts, k, s));
+    for (let i = 1; i < way.length; i++) out.push({ x0: way[i - 1].x, y0: way[i - 1].y, x1: way[i].x, y1: way[i].y });
+  }
+  return out;
 }

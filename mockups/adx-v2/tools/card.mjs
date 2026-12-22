@@ -8,7 +8,7 @@ import { ROOT, MS, TFS, VAL } from '../lib/candles.js';
 import { setup } from '../lib/setup.js';
 import { engineNets } from '../lib/engine.js';
 import { median } from '../lib/truth.js';
-import { trendReading } from '../../../src/analyzers/trend.js';
+import { trendReading } from '../before/trend.js';
 const S = Object.fromEntries(TFS.map((t) => [t, setup(t)])), X = Object.fromEntries(TFS.map((t) => { const z = fs.readFileSync(path.join(ROOT, `.data/state-${t}.i8`)); return [t, new Int8Array(z.buffer, z.byteOffset, z.length)]; })), N = Object.fromEntries(await Promise.all(TFS.map(async (t) => [t, await engineNets(t)])));
 const k = S.M1.k, n = k.n, at = { M1: Int32Array.from({ length: n }, (_, i) => i) };
 for (const t of ['M5', 'M15']) { const o = S[t].k, a = new Int32Array(n); let j = -1; for (let i = 0; i < n; i++) { while (j + 1 < o.n && o.t[j + 1] + MS[t] <= k.t[i] + 60_000) j++; a[i] = j; } at[t] = a; }
