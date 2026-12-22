@@ -61,7 +61,6 @@ const { adxOf, adxWord, adxPlan, adxPlace, adxBetween, adxSegments } = await imp
 const { buildContext } = await import('../src/session/context.js');
 const { shownStructure, structureOf } = await import('../src/analyzers/structure.js');
 const { trendHistory, trendAhead, TREND_DEPTHS } = await import('../src/analyzers/trend.js');
-const { trendConfirm } = await import('../src/analyzers/trendSure.js');
 const { trendlineHistory, trendlineReading } = await import('../src/analyzers/trendlines.js');
 const { doubleHistory, doubleReading } = await import('../src/analyzers/doubles.js');
 
@@ -82,10 +81,10 @@ function moment(T) {
   const smc = { internal: shownStructure(ctx.internal, last), external: shownStructure(ctx.external, last) };
   const n = REAL.M5.find((b) => b.t === T), running = { t: T, o: n.o, h: Math.max(n.o, n.c), l: Math.min(n.o, n.c), c: n.c };
   const m1 = finished('M1', T + 180_000, 999), m15 = finished('M15', T + 180_000, 999);
-  const H15 = trendConfirm(trendHistory(m15, 'M15')), H = trendConfirm(trendHistory(done, 'M5'), H15), x = {
+  const H15 = trendHistory(m15, 'M15'), H = trendHistory(done, 'M5'), x = {
     T, done, smc, running, ranges: ctx.range?.ranges ?? [],
     others: { M1: structureOf(m1, MS.M1), M15: structureOf(m15, MS.M15) },
-    trend: { M1: trendConfirm(trendHistory(m1, 'M1'), H).rows.at(-1), M5: H.rows.at(-1), M15: H15.rows.at(-1) },
+    trend: { M1: trendHistory(m1, 'M1').rows.at(-1), M5: H.rows.at(-1), M15: H15.rows.at(-1) },
     adx: { t: H.t, rows: H.rows, ahead: [trendAhead(H, running)] }, // (as src/data/trendFeed.js gives them)
     trendlines: trendlineReading(trendlineHistory(done), running), doubles: doubleReading(doubleHistory(done), running),
   };

@@ -6,8 +6,9 @@ import { trendWord, trendBias } from '../analyzers/trendBias.js';
  * The trend line under the chart (right above the E / I line): one answer at its left, then M1 · M5 · M15. Only canvas
  * calls: no DOM, so tests can run it on a recording fake context.
  *  - The answer: BULL SIDE ONLY, BEAR SIDE ONLY or WAIT, and under it why (src/analyzers/trendBias.js). It says which way the
- *    trend is, or to wait; it is not a trade signal. A CONFIRMED side (src/analyzers/trendSure.js): its box is filled whole and
- *    "✓ CONFIRMED" stands in the place of the reason. It says how sure the side is now, not where price goes next.
+ *    trend is, or to wait; it is not a trade signal. Beside the reason, at the box's right: how sure the side is, in percent
+ *    (src/analyzers/trendSure.js); WAIT has none. A CONFIRMED side: its box is filled whole and "✓ CONFIRMED" stands in the place of
+ *    the reason. Both say how sure the side is now, not where price goes next.
  *  - Per timeframe one chip: Micro, Middle and Main as three marks, small to large, then Main's strength (0 – 99), and
  *    under them the word for the three together (TREND, PULLBACK, DEEP PULLBACK, PAUSE, SWING, SIDEWAYS). The chip is tinted by
  *    Main's side, the deeper the stronger; an amber edge: Main is ending. Unknown: a dashed edge and "––".
@@ -30,7 +31,7 @@ const known = (q) => Boolean(q) && [-1, 0, 1].includes(q.side) && Number.isInteg
 
 /**
  * The line's model from the feed's rows ({ M1, M5, M15 }, each the newest finished candle's { t, micro, middle, main } or null;
- * src/data/trendFeed.js): each row with its word ({ …row, word, side }) or null, and bias: { side, why, confirmed }.
+ * src/data/trendFeed.js): each row with its word ({ …row, word, side }) or null, and bias: { side, why, confirmed, sure }.
  */
 export function trendOf(rows) {
   const read = Object.fromEntries(TREND_ROW.map((id) => {
@@ -80,13 +81,18 @@ export function trendRow(c, t, r, line, { text, measure, roundRect, alpha, color
   };
   c.save();
   // the answer
-  const { side, why, confirmed } = t.bias, ink = side ? tone(side) : T.warn, aw = W.answer * u;
+  const { side, why, confirmed, sure } = t.bias, ink = side ? tone(side) : T.warn, aw = W.answer * u;
   chip(r.x, aw, confirmed ? ink : alpha(side ? ink : T.na, side ? 0.3 : 0.14), side ? ink : null);
   const sx = r.x + 0.37 * u;
   if (side) mark(sx, mid, 0.34 * u, { side, phase: 'steady' }, confirmed ? T.onSide : tone(side));
   else { c.fillStyle = ink; for (const q of [-1, 1]) c.fillRect(sx + q * 0.085 * u - 0.04 * u, mid - 0.16 * u, 0.08 * u, 0.32 * u); } // a pause sign
   const tx = r.x + 0.72 * u, room = { maxW: aw - 0.82 * u };
   text(c, SAYS[side], tx, y + 0.35 * h, 0.42 * u, confirmed ? T.onSide : side ? T.text : ink, room);
+  if (Number.isFinite(sure)) { // how sure: at the box's right, the reason keeps clear of it
+    const said = `${sure}%`;
+    text(c, said, r.x + aw - 0.14 * u, y + 0.74 * h, 0.36 * u, confirmed ? T.onSide : T.text, { align: 'right' });
+    room.maxW -= measure(c, said, 0.36 * u) + 0.1 * u;
+  }
   if (confirmed) { // a tick (a path: no font has to know it) and the word, on the filled box
     const kx = tx + 0.13 * u, ky = y + 0.74 * h, s = 0.24 * u;
     c.strokeStyle = T.onSide; c.lineWidth = 0.06 * u; c.lineCap = 'round'; c.lineJoin = 'round';

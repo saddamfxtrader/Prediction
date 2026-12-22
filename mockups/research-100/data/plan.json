@@ -1,0 +1,26 @@
+{
+ "written": "2026-12-22, before any search of this round was made and before any method was measured",
+ "asked": "the owner: find the best of a hundred and more studies and discussions, test the best methods, and put in only what is better than the formula of pull request 88",
+ "reading": {
+  "collect": "catalogues (OpenAlex, arXiv, Crossref) and web searches on: trend detection and filtering, change points, regime models, momentum and reversal, Bitcoin and crypto intraday forecasts, deep learning on candles, order flow, labels and calibration, practitioners' indicators",
+  "levels": "every entry says how far it was read: title only / abstract / full text. A study is counted only from the abstract up",
+  "quality": "peer reviewed or preprint, citations, own data out of sample or not; citations alone decide nothing"
+ },
+ "bench": {
+  "develop": "BTCUSDT 2021, 2022, 2023, 2024 and January .. November 2025 (2021 and 2023 have been opened once, for pull request 88, and may be learned from now)",
+  "check": "December 2025 .. May 2026, for comparing only",
+  "sealed": "2019 and 2020: no tool of this project has read them. Not downloaded before the winner, its settings and the pass conditions are committed. Opened once",
+  "never": "June .. November 2026",
+  "yardsticks": "the two of ADX v2 (swings, centred averages), their mean",
+  "same terms": "every method gives a number from finished candles only; its limit is set so that it is right as often as the formula of pull request 88 on the develop years, left-out blocks of about two months; then they are compared by how much they are lit, how early (share of the trend's way gone), how often opposite"
+ },
+ "a method wins if": {
+  "on develop, at the same share of right answers, mean of the nine places": "lit at least 1.10 times the formula of pull request 88 and not more than 0.3 points more often opposite; OR at least 4 points less of the trend's way gone with no less light",
+  "in every single develop year": "not worse than the formula of pull request 88 in what it wins by",
+  "on check": "the same sign",
+  "why 1.10 and 4 points": "smaller gains than that were seen between equal formulas only from another random seed or another block"
+ },
+ "price an hour later": "asked again with the methods the studies call best. It counts as had only at 53 % or more on the card's side in every develop year, on check and on both sealed years, with a mean move above zero",
+ "if nothing wins": "nothing is put in, the list and the numbers are kept, and it is said plainly",
+ "limits": "as before: finished candles only, computable in plain JavaScript from the 1000 candles the page has, no new request without the owner's word, a phone must not get slow, RSI and Volume engine not a filter"
+}

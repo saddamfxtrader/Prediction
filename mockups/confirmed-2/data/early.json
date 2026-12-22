@@ -1,0 +1,128 @@
+{
+ "2021": {
+  "side": {
+   "lit": 42.5,
+   "right": 74.6,
+   "opposite": 9.5,
+   "reach": 87.3,
+   "late": 32.5,
+   "gone": 46.3
+  },
+  "60 %": {
+   "lit": 31.7,
+   "right": 80.5,
+   "opposite": 7.9,
+   "reach": 85.7,
+   "late": 37.0,
+   "gone": 51.6
+  },
+  "70 %": {
+   "lit": 21.0,
+   "right": 85.7,
+   "opposite": 6.4,
+   "reach": 78.6,
+   "late": 45.5,
+   "gone": 60.2
+  },
+  "80 %": {
+   "lit": 11.1,
+   "right": 91.2,
+   "opposite": 4.6,
+   "reach": 67.6,
+   "late": 51.0,
+   "gone": 68.2
+  },
+  "CONFIRMED": {
+   "lit": 11.2,
+   "right": 91.2,
+   "opposite": 3.9,
+   "reach": 69.6,
+   "late": 51.5,
+   "gone": 69.1
+  }
+ },
+ "2023": {
+  "side": {
+   "lit": 37.3,
+   "right": 69.8,
+   "opposite": 13.6,
+   "reach": 76.7,
+   "late": 26.5,
+   "gone": 52.6
+  },
+  "60 %": {
+   "lit": 28.2,
+   "right": 75.6,
+   "opposite": 12.2,
+   "reach": 74.9,
+   "late": 28.5,
+   "gone": 54.8
+  },
+  "70 %": {
+   "lit": 18.9,
+   "right": 81.5,
+   "opposite": 10.2,
+   "reach": 70.0,
+   "late": 35.5,
+   "gone": 62.5
+  },
+  "80 %": {
+   "lit": 10.5,
+   "right": 88.3,
+   "opposite": 7.2,
+   "reach": 62.0,
+   "late": 44.0,
+   "gone": 70.9
+  },
+  "CONFIRMED": {
+   "lit": 8.4,
+   "right": 89.5,
+   "opposite": 5.9,
+   "reach": 61.4,
+   "late": 46.5,
+   "gone": 73.0
+  }
+ },
+ "Dec25-May26": {
+  "side": {
+   "lit": 44.0,
+   "right": 74.9,
+   "opposite": 12.6,
+   "reach": 83.9,
+   "late": 27.5,
+   "gone": 47.2
+  },
+  "60 %": {
+   "lit": 34.1,
+   "right": 79.5,
+   "opposite": 11.2,
+   "reach": 83.1,
+   "late": 30.0,
+   "gone": 49.1
+  },
+  "70 %": {
+   "lit": 23.8,
+   "right": 83.8,
+   "opposite": 9.8,
+   "reach": 79.2,
+   "late": 36.5,
+   "gone": 55.0
+  },
+  "80 %": {
+   "lit": 14.1,
+   "right": 88.3,
+   "opposite": 7.8,
+   "reach": 72.5,
+   "late": 44.8,
+   "gone": 61.9
+  },
+  "CONFIRMED": {
+   "lit": 12.2,
+   "right": 89.4,
+   "opposite": 6.4,
+   "reach": 73.0,
+   "late": 46.8,
+   "gone": 62.9
+  }
+ }
+}

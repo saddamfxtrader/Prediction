@@ -26,7 +26,8 @@
  *   last      the side it has or had last (0 none yet): the side of the candles its line stays on while it has none
  *   way       while Middle is ending: 'other' once Micro is on the other side (the next side is then the other one in 63 – 68 %,
  *             else in 40 – 49 %). For Main and Micro nothing tells it beforehand.
- *   confirmed the side's second grade, filled in by src/analyzers/trendSure.js (firm: its own part of it); never on the running candle
+ *   up, down  the chance that the trend really goes that way (0 … 1), and confirmed: the side's second grade. Filled in by src/analyzers/trend.js from
+ *             src/analyzers/trendSure.js for finished candles; on the running candle null and false
  * (peak, since, held, hit, fastAge: what the next step needs.)
  */
 export const TREND_RULES = Object.freeze({
@@ -59,7 +60,7 @@ export function nextState(prev, x, d) {
   const s = {
     v, side, was, to: 0, level: 0, phase: 'flat', way: null, fast: 0, last: side || (prev?.last ?? 0),
     age: same ? prev.age + 1 : 0, more: same ? prev.more : !prev, strength: strengthOf(side ? Math.max(0, m) : a), peak: 0, since: 0, held: 0, hit: false, fastAge: 0,
-    firm: false, confirmed: false,
+    up: null, down: null, confirmed: false,
   };
   if (R.fast) {
     if (was && side === -was) s.fast = side;

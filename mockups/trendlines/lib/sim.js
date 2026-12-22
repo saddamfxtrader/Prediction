@@ -22,7 +22,6 @@ import { volatilityHistory, volatilityNow, elapsedShare } from '../../../src/ana
 import { rsiHistory, rsiReading, rsiModel } from '../../../src/analyzers/rsi.js';
 import { FlowBaselines, flowHistory, flowModel, flowPace } from '../../../src/analyzers/volume.js';
 import { trendHistory, trendAhead } from '../../../src/analyzers/trend.js';
-import { trendConfirm } from '../../../src/analyzers/trendSure.js';
 import { boardsOf, holdLevel, readLevel } from '../../../src/analyzers/levels.js';
 import { structureBias, joinBars } from '../../../src/data/rsiFeed.js';
 import { chartOf, smcOf, trendOf, statusOf, volOf } from '../../../src/ui/pipDraw.js';
@@ -56,7 +55,7 @@ export function makeSim(data) {
     const m1 = finished('M1', T), m15 = finished('M15', T);
     const held = holdLevel(boardsOf({ m1, m15, ranges }));
     const x = { done, recent: done.slice(-60).map(({ t, o, h, l, c }) => ({ t, o, h, l, c })), smc, ranges, vol: volatilityHistory(done),
-      rsi: rsiHistory(done, M5), trend5: trendConfirm(trendHistory(done, 'M5'), trendConfirm(trendHistory(m15, 'M15'))), held };
+      rsi: rsiHistory(done, M5), trend5: trendHistory(done, 'M5'), held };
     if (perCandle.size > 400) perCandle.clear();
     perCandle.set(T, x);
     return x;
@@ -83,7 +82,7 @@ export function makeSim(data) {
     const pace = H ? flowPace(vNow, H.expected(T, M5), (now - T) / M5) : null;
     const flow = flowModel(H, { pace, fresh: { M1: true, M15: true } });
     const newest = (h) => h?.rows.at(-1) ?? null;
-    const trend = trendOf({ M1: newest(trendConfirm(trendHistory(m1, 'M1'), x.trend5)), M5: newest(x.trend5), M15: newest(trendConfirm(trendHistory(m15, 'M15'))) });
+    const trend = trendOf({ M1: newest(trendHistory(m1, 'M1')), M5: newest(x.trend5), M15: newest(trendHistory(m15, 'M15')) });
     const status = statusOf({ connection: 'live', session: true, synced: true, stale: !live });
     const model = {
       live, status,

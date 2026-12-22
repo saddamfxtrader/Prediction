@@ -1,0 +1,385 @@
+{
+ "Dec25-May26": {
+  "places": {
+   "M1 micro": {
+    "old": {
+     "lit": 14.4,
+     "right": 86.2,
+     "opposite": 1.8,
+     "quiet": 96.0,
+     "stay": 1.0,
+     "perDay": 136.8,
+     "reach": 62.4,
+     "late": 3.0,
+     "gone": 73.8,
+     "hourLater": 47.3,
+     "closesHourLater": 46.7
+    },
+    "new": {
+     "lit": 20.3,
+     "right": 85.5,
+     "opposite": 2.4,
+     "quiet": 94.3,
+     "stay": 2.0,
+     "perDay": 135.5,
+     "reach": 66.6,
+     "late": 3.0,
+     "gone": 73.7,
+     "hourLater": 47.3,
+     "closesHourLater": 47.0
+    }
+   },
+   "M1 middle": {
+    "old": {
+     "lit": 11.7,
+     "right": 88.9,
+     "opposite": 3.5,
+     "quiet": 97.3,
+     "stay": 2.0,
+     "perDay": 64.9,
+     "reach": 62.9,
+     "late": 12.0,
+     "gone": 72.9,
+     "hourLater": 45.7,
+     "closesHourLater": 45.1
+    },
+    "new": {
+     "lit": 16.0,
+     "right": 88.1,
+     "opposite": 3.9,
+     "quiet": 96.1,
+     "stay": 3.0,
+     "perDay": 66.7,
+     "reach": 69.0,
+     "late": 10.5,
+     "gone": 71.1,
+     "hourLater": 45.7,
+     "closesHourLater": 44.9
+    }
+   },
+   "M1 main": {
+    "old": {
+     "lit": 10.6,
+     "right": 87.5,
+     "opposite": 6.5,
+     "quiet": 97.3,
+     "stay": 5.0,
+     "perDay": 24.1,
+     "reach": 64.3,
+     "late": 51.5,
+     "gone": 68.0,
+     "hourLater": 44.5,
+     "closesHourLater": 43.2
+    },
+    "new": {
+     "lit": 15.5,
+     "right": 87.1,
+     "opposite": 6.5,
+     "quiet": 95.7,
+     "stay": 5.0,
+     "perDay": 30.8,
+     "reach": 75.3,
+     "late": 43.5,
+     "gone": 64.4,
+     "hourLater": 44.3,
+     "closesHourLater": 43.4
+    }
+   },
+   "M5 micro": {
+    "old": {
+     "lit": 10.4,
+     "right": 89.2,
+     "opposite": 2.3,
+     "quiet": 97.8,
+     "stay": 1.0,
+     "perDay": 21.7,
+     "reach": 50.3,
+     "late": 3.0,
+     "gone": 78.3,
+     "hourLater": 45.9,
+     "closesHourLater": 45.6
+    },
+    "new": {
+     "lit": 15.2,
+     "right": 89.0,
+     "opposite": 2.3,
+     "quiet": 96.7,
+     "stay": 1.0,
+     "perDay": 23.0,
+     "reach": 55.6,
+     "late": 3.0,
+     "gone": 78.5,
+     "hourLater": 46.8,
+     "closesHourLater": 46.6
+    }
+   },
+   "M5 middle": {
+    "old": {
+     "lit": 9.1,
+     "right": 90.5,
+     "opposite": 3.5,
+     "quiet": 98.4,
+     "stay": 2.0,
+     "perDay": 11.7,
+     "reach": 55.3,
+     "late": 12.0,
+     "gone": 70.2,
+     "hourLater": 45.4,
+     "closesHourLater": 44.6
+    },
+    "new": {
+     "lit": 11.4,
+     "right": 90.7,
+     "opposite": 3.5,
+     "quiet": 98.0,
+     "stay": 2.0,
+     "perDay": 11.2,
+     "reach": 59.3,
+     "late": 11.5,
+     "gone": 71.3,
+     "hourLater": 43.7,
+     "closesHourLater": 43.6
+    }
+   },
+   "M5 main": {
+    "old": {
+     "lit": 10.2,
+     "right": 90.4,
+     "opposite": 6.1,
+     "quiet": 98.4,
+     "stay": 3.0,
+     "perDay": 5.7,
+     "reach": 69.0,
+     "late": 48.0,
+     "gone": 64.4,
+     "hourLater": 44.1,
+     "closesHourLater": 43.6
+    },
+    "new": {
+     "lit": 12.9,
+     "right": 89.3,
+     "opposite": 6.6,
+     "quiet": 97.5,
+     "stay": 4.0,
+     "perDay": 5.8,
+     "reach": 76.0,
+     "late": 44.8,
+     "gone": 62.4,
+     "hourLater": 46.2,
+     "closesHourLater": 42.2
+    }
+   },
+   "M15 micro": {
+    "old": {
+     "lit": 10.3,
+     "right": 88.4,
+     "opposite": 2.3,
+     "quiet": 97.7,
+     "stay": 1.0,
+     "perDay": 7.2,
+     "reach": 49.9,
+     "late": 3.8,
+     "gone": 76.2,
+     "hourLater": 46.8,
+     "closesHourLater": 46.0
+    },
+    "new": {
+     "lit": 14.8,
+     "right": 89.5,
+     "opposite": 2.4,
+     "quiet": 97.1,
+     "stay": 1.0,
+     "perDay": 7.7,
+     "reach": 56.1,
+     "late": 3.0,
+     "gone": 77.4,
+     "hourLater": 45.7,
+     "closesHourLater": 45.1
+    }
+   },
+   "M15 middle": {
+    "old": {
+     "lit": 9.9,
+     "right": 91.8,
+     "opposite": 3.6,
+     "quiet": 98.6,
+     "stay": 2.0,
+     "perDay": 4.2,
+     "reach": 61.0,
+     "late": 12.0,
+     "gone": 69.9,
+     "hourLater": 46.8,
+     "closesHourLater": 45.4
+    },
+    "new": {
+     "lit": 11.9,
+     "right": 91.6,
+     "opposite": 3.7,
+     "quiet": 98.2,
+     "stay": 2.0,
+     "perDay": 4.0,
+     "reach": 65.2,
+     "late": 11.5,
+     "gone": 71.9,
+     "hourLater": 46.7,
+     "closesHourLater": 44.1
+    }
+   },
+   "M15 main": {
+    "old": {
+     "lit": 11.9,
+     "right": 88.1,
+     "opposite": 6.8,
+     "quiet": 97.3,
+     "stay": 4.0,
+     "perDay": 1.9,
+     "reach": 77.9,
+     "late": 50.8,
+     "gone": 65.7,
+     "hourLater": 43.2,
+     "closesHourLater": 42.1
+    },
+    "new": {
+     "lit": 14.8,
+     "right": 88.7,
+     "opposite": 5.9,
+     "quiet": 96.4,
+     "stay": 4.0,
+     "perDay": 2.0,
+     "reach": 79.8,
+     "late": 47.2,
+     "gone": 63.2,
+     "hourLater": 47.0,
+     "closesHourLater": 43.6
+    }
+   }
+  },
+  "nine old": {
+   "lit": 10.94,
+   "right": 89.0,
+   "opposite": 4.04,
+   "quiet": 97.64,
+   "stay": 2.33,
+   "perDay": 30.91,
+   "reach": 61.44,
+   "late": 21.79,
+   "gone": 71.04,
+   "hourLater": 45.52,
+   "closesHourLater": 44.7
+  },
+  "nine new": {
+   "lit": 14.76,
+   "right": 88.83,
+   "opposite": 4.13,
+   "quiet": 96.67,
+   "stay": 2.67,
+   "perDay": 31.86,
+   "reach": 66.99,
+   "late": 19.78,
+   "gone": 70.43,
+   "hourLater": 45.93,
+   "closesHourLater": 44.5
+  },
+  "card side": {
+   "lit": 44.0,
+   "right": 74.9,
+   "opposite": 12.6,
+   "quiet": 74.3,
+   "stay": 8.0,
+   "perDay": 10.1,
+   "reach": 83.9,
+   "late": 27.5,
+   "gone": 47.2,
+   "hourLater": 46.3,
+   "closesHourLater": 45.5
+  },
+  "card CONFIRMED old": {
+   "lit": 10.2,
+   "right": 90.4,
+   "opposite": 6.1,
+   "quiet": 98.4,
+   "stay": 3.0,
+   "perDay": 5.7,
+   "reach": 69.0,
+   "late": 48.0,
+   "gone": 64.4,
+   "hourLater": 44.1,
+   "closesHourLater": 43.6
+  },
+  "card CONFIRMED new": {
+   "lit": 12.2,
+   "right": 89.4,
+   "opposite": 6.4,
+   "quiet": 97.6,
+   "stay": 4.0,
+   "perDay": 5.6,
+   "reach": 73.0,
+   "late": 46.8,
+   "gone": 62.9,
+   "hourLater": 45.6,
+   "closesHourLater": 42.0
+  },
+  "percent": [
+   {
+    "band": [
+     0,
+     50
+    ],
+    "share": 6.1,
+    "said": 45.5,
+    "was": 52.8,
+    "opposite": 17.8
+   },
+   {
+    "band": [
+     50,
+     60
+    ],
+    "share": 16.4,
+    "said": 55.7,
+    "was": 61.6,
+    "opposite": 17.5
+   },
+   {
+    "band": [
+     60,
+     70
+    ],
+    "share": 23.5,
+    "said": 65.0,
+    "was": 69.4,
+    "opposite": 14.2
+   },
+   {
+    "band": [
+     70,
+     80
+    ],
+    "share": 22.1,
+    "said": 75.0,
+    "was": 77.4,
+    "opposite": 12.8
+   },
+   {
+    "band": [
+     80,
+     90
+    ],
+    "share": 21.0,
+    "said": 85.0,
+    "was": 85.5,
+    "opposite": 9.3
+   },
+   {
+    "band": [
+     90,
+     100
+    ],
+    "share": 10.9,
+    "said": 92.9,
+    "was": 93.6,
+    "opposite": 4.8
+   }
+  ]
+ }
+}

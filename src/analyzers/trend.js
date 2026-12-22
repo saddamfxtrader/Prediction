@@ -1,7 +1,7 @@
 import { atrSeries } from './range.js';
 import { addFractalCandle, fractalStructure, INTERNAL_PIVOT } from './structure.js';
 import { nextState } from './trendLife.js';
-import { nextSwing, firmAt, SURE_TURN } from './trendSure.js';
+import { nextSwing, measuresOf, chancesOf, sureSide, SURE_TURN, SURE_LENGTH } from './trendSure.js';
 
 /*
  * The trend engine (ADX v2): the trend of one timeframe at three depths, candle by candle, from that timeframe's
@@ -23,8 +23,8 @@ import { nextSwing, firmAt, SURE_TURN } from './trendSure.js';
  * (mockups/adx-v2/STEP2.md). The line keeps its name in the app.
  *
  * From the number comes a state (its side, level, phase, age …: src/analyzers/trendLife.js), from the three states together
- * a word and, from M5 and M15, one answer (src/analyzers/trendBias.js). Beside it the swings of each depth's own size are followed:
- * with them a side gets its second grade, CONFIRMED (src/analyzers/trendSure.js).
+ * a word and, from M5 and M15, one answer (src/analyzers/trendBias.js). Beside it stands how sure a side is: the chance that it is right and
+ * its second grade, CONFIRMED (src/analyzers/trendSure.js). They change nothing of the states.
  *
  * Nothing looks ahead and nothing changes later: a candle's row is made of it and the candles before it. The first
  * TREND_WARM candles of a list are only read, not told: the averages still remember where the list began. After them a
@@ -44,8 +44,9 @@ export const TREND_NOISE = Object.freeze({
 export const TREND_ATR = 14;
 export const TREND_USUAL = 200;
 const USUAL_MIN = 50;
-/** Candles read before the first one that is told. */
+/** Candles read before the first one that is told, and before the first one whose chances are worked out (CONFIRMED looks back at what it was). */
 export const TREND_WARM = 500;
+const SURE_WARM = 400;
 
 const ok = (b) => Boolean(b) && [b.t, b.h, b.l, b.c].every(Number.isFinite);
 const step = (n) => 2 / (n + 1);
@@ -73,16 +74,15 @@ function read(t, c, ema, prev, { id, ref, inner, before }) {
 
 /**
  * The trend of timeframe id ('M1', 'M5', 'M15') at each of its finished candles ({ t, h, l, c }, oldest first):
- * { id, t: the newest one's open time, rows: [{ t, micro, middle, main }] (trendLife.js states, each with `firm`: its own part of
- * CONFIRMED; trendConfirm of trendSure.js makes the whole of it) from the TREND_WARM-th candle on, next: what trendAhead reads on
- * from }. null with too few candles.
+ * { id, t: the newest one's open time, rows: [{ t, micro, middle, main }] (trendLife.js states, each with its chances up and down and
+ * `confirmed`: src/analyzers/trendSure.js) from the TREND_WARM-th candle on, next: what trendAhead reads on from }. null with too few candles.
  */
 export function trendHistory(candles, id) {
   const list = (candles ?? []).filter(ok);
   if (!TREND_NOISE[id] || list.length <= TREND_WARM) return null;
   const atr = atrSeries(list, TREND_ATR), st = fractalStructure([]), usual = [], sorted = [], rows = [];
   let ema = Object.fromEntries(TREND_DEPTHS.map((d) => [d, list[0].c])), prev = null, ref = NaN;
-  const swing = {}, turn = (d) => SURE_TURN[id][d] * ref;
+  const swing = {}, half = {}, sure = {}, turn = (d) => SURE_TURN[id][d] * ref;
   list.forEach((b, i) => {
     addFractalCandle(st, b, INTERNAL_PIVOT);
     if (Number.isFinite(atr[i])) { // the last TREND_USUAL values, kept sorted: their median
@@ -91,7 +91,10 @@ export function trendHistory(candles, id) {
       if (usual.length > TREND_USUAL) sorted.splice(placeOf(sorted, usual.shift()), 1);
     }
     ref = sorted[sorted.length >> 1];
-    for (const d of TREND_DEPTHS) swing[d] = nextSwing(swing[d] ?? null, b, i, turn(d));
+    for (const d of TREND_DEPTHS) {
+      swing[d] = nextSwing(swing[d] ?? null, b, i, turn(d));
+      half[d] = nextSwing(half[d] ?? null, b, i, turn(d) / 2);
+    }
     if (usual.length < USUAL_MIN || !(ref > 0)) {
       ema = Object.fromEntries(TREND_DEPTHS.map((d) => [d, ema[d] + step(TREND_LENGTH[d]) * (b.c - ema[d])]));
       return;
@@ -99,9 +102,14 @@ export function trendHistory(candles, id) {
     const r = read(b.t, b.c, ema, prev, { id, ref, inner: st.trend, before: [1, 2, 3].map((j) => list[i - j].c) });
     ema = r.ema;
     prev = r.row;
-    if (i < TREND_WARM) return;
-    for (const d of TREND_DEPTHS) r.row[d].firm = firmAt(r.row[d], swing[d], b.c, i, turn(d), d);
-    rows.push(r.row);
+    if (i < SURE_WARM) return;
+    for (const d of TREND_DEPTHS) {
+      const n = TREND_LENGTH[d], s = r.row[d], unit = ref * Math.sqrt(n) * TREND_NOISE[id][d];
+      const p = chancesOf(measuresOf(list, i, { n, unit, ema: ema[d], v: s.v, half: half[d], whole: swing[d], turn: turn(d), length: SURE_LENGTH[d] }));
+      sure[d] = sureSide(sure[d] ?? 0, p, d);
+      Object.assign(s, p, { confirmed: s.side !== 0 && sure[d] === s.side });
+    }
+    if (i >= TREND_WARM) rows.push(r.row);
   });
   if (!rows.length) return null;
   return { id, t: rows.at(-1).t, rows, next: { ema, ref, inner: st.trend, before: list.slice(-3).reverse().map((b) => b.c) } };
