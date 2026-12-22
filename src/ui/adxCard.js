@@ -6,12 +6,13 @@ import { trendWord, trendBias } from '../analyzers/trendBias.js';
  * The trend line under the chart (right above the E / I line): one answer at its left, then M1 · M5 · M15. Only canvas
  * calls: no DOM, so tests can run it on a recording fake context.
  *  - The answer: BULL SIDE ONLY, BEAR SIDE ONLY or WAIT, and under it why (src/analyzers/trendBias.js). It says which way the
- *    trend is, or to wait; it is not a trade signal.
+ *    trend is, or to wait; it is not a trade signal. A CONFIRMED side (src/analyzers/trendSure.js): its box is filled whole and
+ *    "✓ CONFIRMED" stands in the place of the reason. It says how sure the side is now, not where price goes next.
  *  - Per timeframe one chip: Micro, Middle and Main as three marks, small to large, then Main's strength (0 – 99), and
  *    under them the word for the three together (TREND, PULLBACK, DEEP PULLBACK, PAUSE, SWING, SIDEWAYS). The chip is tinted by
  *    Main's side, the deeper the stronger; an amber edge: Main is ending. Unknown: a dashed edge and "––".
  *  - A mark: ▲ ▼ the side is on (an amber rim: weakening), hollow and amber: ending, hollow and dashed in its side's
- *    colour: forming, a bar: no side. The same language as M5's lines on the chart (src/ui/adxDraw.js), from the same row.
+ *    colour: forming, a bar: no side; a white rim: that depth's side is CONFIRMED. The same language as M5's lines on the chart (src/ui/adxDraw.js), from the same row.
  */
 
 /** The three timeframes, in order. */
@@ -29,7 +30,7 @@ const known = (q) => Boolean(q) && [-1, 0, 1].includes(q.side) && Number.isInteg
 
 /**
  * The line's model from the feed's rows ({ M1, M5, M15 }, each the newest finished candle's { t, micro, middle, main } or null;
- * src/data/trendFeed.js): each row with its word ({ …row, word, side }) or null, and bias: { side, why }.
+ * src/data/trendFeed.js): each row with its word ({ …row, word, side }) or null, and bias: { side, why, confirmed }.
  */
 export function trendOf(rows) {
   const read = Object.fromEntries(TREND_ROW.map((id) => {
@@ -52,8 +53,8 @@ export function trendRow(c, t, r, line, { text, measure, roundRect, alpha, color
     c.strokeStyle = edge; c.lineWidth = Math.max(1.5, 0.035 * u); c.stroke();
     c.setLineDash?.([]);
   };
-  /** A depth's mark of size s centred on (x, my). */
-  const mark = (x, my, s, q) => {
+  /** A depth's mark of size s centred on (x, my); ink: a solid one's colour. */
+  const mark = (x, my, s, q, ink = tone(q.side)) => {
     const side = q.side || q.to;
     if (!side) {
       roundRect(c, x - 0.42 * s, my - 0.09 * s, 0.84 * s, 0.18 * s, 0.09 * s);
@@ -67,8 +68,8 @@ export function trendRow(c, t, r, line, { text, measure, roundRect, alpha, color
     c.lineJoin = 'round';
     c.lineWidth = Math.max(2, 0.14 * s);
     if (q.side && q.phase !== 'ending') {
-      path(1); c.fillStyle = tone(side); c.fill();
-      if (q.phase === 'weakening') { path(0.92); c.strokeStyle = T.warn; c.stroke(); }
+      path(1); c.fillStyle = ink; c.fill();
+      if (q.confirmed) { path(1); c.strokeStyle = T.sure; c.stroke(); } else if (q.phase === 'weakening') { path(0.92); c.strokeStyle = T.warn; c.stroke(); }
       return;
     }
     path(0.85);
@@ -79,14 +80,19 @@ export function trendRow(c, t, r, line, { text, measure, roundRect, alpha, color
   };
   c.save();
   // the answer
-  const { side, why } = t.bias, ink = side ? tone(side) : T.warn, aw = W.answer * u;
-  chip(r.x, aw, alpha(side ? ink : T.na, side ? 0.3 : 0.14), side ? ink : null);
+  const { side, why, confirmed } = t.bias, ink = side ? tone(side) : T.warn, aw = W.answer * u;
+  chip(r.x, aw, confirmed ? ink : alpha(side ? ink : T.na, side ? 0.3 : 0.14), side ? ink : null);
   const sx = r.x + 0.37 * u;
-  if (side) mark(sx, mid, 0.34 * u, { side, phase: 'steady' });
+  if (side) mark(sx, mid, 0.34 * u, { side, phase: 'steady' }, confirmed ? T.onSide : tone(side));
   else { c.fillStyle = ink; for (const q of [-1, 1]) c.fillRect(sx + q * 0.085 * u - 0.04 * u, mid - 0.16 * u, 0.08 * u, 0.32 * u); } // a pause sign
   const tx = r.x + 0.72 * u, room = { maxW: aw - 0.82 * u };
-  text(c, SAYS[side], tx, y + 0.35 * h, 0.42 * u, side ? T.text : ink, room);
-  text(c, why, tx, y + 0.74 * h, 0.3 * u, side ? T.label : T.text, room);
+  text(c, SAYS[side], tx, y + 0.35 * h, 0.42 * u, confirmed ? T.onSide : side ? T.text : ink, room);
+  if (confirmed) { // a tick (a path: no font has to know it) and the word, on the filled box
+    const kx = tx + 0.13 * u, ky = y + 0.74 * h, s = 0.24 * u;
+    c.strokeStyle = T.onSide; c.lineWidth = 0.06 * u; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(kx - 0.42 * s, ky + 0.02 * s); c.lineTo(kx - 0.1 * s, ky + 0.32 * s); c.lineTo(kx + 0.44 * s, ky - 0.34 * s); c.stroke();
+    text(c, 'CONFIRMED', tx + 0.36 * u, ky, 0.3 * u, T.onSide, { maxW: room.maxW - 0.36 * u });
+  } else text(c, why, tx, y + 0.74 * h, 0.3 * u, side ? T.label : T.text, room);
   // M1 · M5 · M15
   const x0 = r.x + aw + W.gap * line, gap = W.gap * u, cell = (r.x + r.w - x0 - 2 * gap) / TREND_ROW.length;
   TREND_ROW.forEach((id, i) => {
