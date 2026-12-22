@@ -129,6 +129,15 @@ export function trendBack(c, tl, G) {
   c.restore();
 }
 
+/** The lines as segments of the picture ({ x0, y0, x1, y1 }, on to the candles' right edge), for the chart's words to keep clear of; none when not of these candles. */
+export function trendSegments(tl, G) {
+  const iLast = tl?.lines?.length ? lastOf(tl, G) : -1;
+  return iLast < 0 ? [] : tl.lines.map((L) => {
+    const x0 = xOf(G, iLast, L.b0);
+    return { x0, y0: G.py(L.p0), x1: G.right, y1: G.py(L.p0 + L.s * ((G.right - x0) / G.slot)) };
+  });
+}
+
 /** A filled dot of radius r at (x, y) with a thin background ring (a dot on a wick stays a dot). */
 function dot(c, x, y, r, color) {
   c.beginPath();

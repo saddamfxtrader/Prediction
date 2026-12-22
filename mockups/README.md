@@ -120,3 +120,8 @@
 node mockups/tools/render.mjs        # মকআপের সব ছবি (নেটওয়ার্ক লাগে না, ডেটা mockups/data/scenarios.json-এ)
 node mockups/tools/make-scenarios.mjs <M1/M5/M15 ক্যান্ডেলের ফোল্ডার>   # মুহূর্তগুলো নতুন করে বাছতে (1m.all.json, 5m.all.json, 15m.all.json)
 ```
+
+## চার্টে M5 কার্ড: I/E CHoCH ও BOS, আর ADX (`m5-cards/`)
+
+- `node mockups/m5-cards/tools/moments.mjs [commit]`: আসল ক্যান্ডেলের পাঁচটি মুহূর্তে PiP-এর আগে / পরে (`png/pip-moments.png`), 1:1 ও 9:16 আকার (`png/pip-shapes.png`), ফোনের আসল মাপ (`png/pip-phone-size.png`)।
+- `node mockups/m5-cards/tools/live.mjs [commit]`: আসল অ্যাপ লাইভ ডেটায় ফোন (Pixel 7) হিসেবে, আগে / পরে (`png/live-before-after.png`), স্ক্রল, জুম ও দামের স্কেল টানা (`png/live-touch.png`); প্রতিটি ছবিতে চার্ট আর M5 কার্ড মেলে কিনা, নতুন কোনো অনুরোধ যায় কিনা (`data/live.json`)।

@@ -1,0 +1,113 @@
+{
+ "at": "2026-12-22T05:28:53.293Z",
+ "ref": "origin/main",
+ "compared": {
+  "pictures": 31,
+  "bad": 0,
+  "last": {
+   "lines": [
+    {
+     "kind": "CHoCH",
+     "dir": -1,
+     "price": 45764.32,
+     "from": 1797912300000,
+     "t": 1797913500000,
+     "old": true,
+     "level": "I"
+    },
+    {
+     "kind": "BOS",
+     "dir": -1,
+     "price": 45549.48,
+     "from": 1797915600000,
+     "t": 1797916800000,
+     "old": false,
+     "level": "I"
+    },
+    {
+     "kind": "BOS",
+     "dir": -1,
+     "price": 45260,
+     "from": 1797843300000,
+     "t": 1797847800000,
+     "old": true,
+     "level": "E"
+    },
+    {
+     "kind": "CHoCH",
+     "dir": 1,
+     "price": 45166.66,
+     "from": 1797899400000,
+     "t": 1797906000000,
+     "old": false,
+     "level": "E"
+    }
+   ],
+   "adx": "2026-12-22T05:20:00.000Z",
+   "M5": {
+    "id": "M5",
+    "tiles": [
+     {
+      "bull": 4,
+      "bear": 47,
+      "agree": 1
+     },
+     {
+      "bull": 8,
+      "bear": 50,
+      "agree": 1
+     },
+     {
+      "bull": 7,
+      "bear": 50,
+      "agree": 1
+     }
+    ],
+    "reading": {
+     "bull": 7,
+     "bear": 49,
+     "net": -42,
+     "dir": -1,
+     "state": "trend",
+     "lean": {
+      "micro": -1,
+      "middle": -1,
+      "main": -1
+     },
+     "weight": {
+      "micro": 0.22613310356094116,
+      "middle": 0.33331180880578604,
+      "main": 0.44055508763327283
+     }
+    }
+   }
+  }
+ },
+ "requests": {
+  "before": {
+   "requests": {
+    "/api/v3/time": 1,
+    "/api/v3/klines 1m": 2,
+    "/api/v3/klines 5m": 2,
+    "/api/v3/klines 15m": 2,
+    "/api/v3/klines 1s": 1
+   },
+   "sockets": {
+    "/stream": 1
+   }
+  },
+  "now": {
+   "requests": {
+    "/api/v3/time": 1,
+    "/api/v3/klines 1m": 2,
+    "/api/v3/klines 5m": 2,
+    "/api/v3/klines 15m": 2,
+    "/api/v3/klines 1s": 1
+   },
+   "sockets": {
+    "/stream": 1
+   }
+  }
+ },
+ "problems": []
+}

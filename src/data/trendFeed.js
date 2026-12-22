@@ -80,4 +80,12 @@ export class TrendFeed {
       return [tf.id, fresh ? s.strength : null];
     }));
   }
+
+  /**
+   * The open time of the newest finished candle that value()[id] was measured at (the chart draws the M5
+   * reading's windows ending there), null exactly when that value is null.
+   */
+  at(id) {
+    return this.value()[id] ? this.state[id].last : null;
+  }
 }
