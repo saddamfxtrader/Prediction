@@ -1,0 +1,326 @@
+{
+ "2021": {
+  "70 on, under 70 off": {
+   "perDay": 8.6,
+   "share": 21.5,
+   "medianCandles": 3.0,
+   "oneCandle": 33,
+   "becomesConfirmed": 39,
+   "startsConfirmed": 35,
+   "medianWait": 2.0
+  },
+  "70 on, under 65 off": {
+   "perDay": 6.5,
+   "share": 23.9,
+   "medianCandles": 5.0,
+   "oneCandle": 15,
+   "becomesConfirmed": 47,
+   "startsConfirmed": 34,
+   "medianWait": 2.0
+  },
+  "70 on, under 60 off": {
+   "perDay": 5.4,
+   "share": 26.4,
+   "medianCandles": 9.0,
+   "oneCandle": 5,
+   "becomesConfirmed": 54,
+   "startsConfirmed": 34,
+   "medianWait": 2.0
+  },
+  "CONFIRMED": {
+   "perDay": 4.4,
+   "medianCandles": 4.0,
+   "oneCandle": 13
+  },
+  "sound, every": {
+   "perDay": 4.4,
+   "quietDays": 2,
+   "busiestDay": 14
+  },
+  "sound, once per side": {
+   "perDay": 2.7,
+   "quietDays": 2,
+   "busiestDay": 6
+  },
+  "sound, not within 1 h of the last": {
+   "perDay": 2.7,
+   "quietDays": 2,
+   "busiestDay": 6
+  },
+  "sound, not within 2 h of the last": {
+   "perDay": 2.3,
+   "quietDays": 2,
+   "busiestDay": 6
+  }
+ },
+ "2022": {
+  "70 on, under 70 off": {
+   "perDay": 7.5,
+   "share": 20.2,
+   "medianCandles": 3.0,
+   "oneCandle": 30,
+   "becomesConfirmed": 34,
+   "startsConfirmed": 32,
+   "medianWait": 2.0
+  },
+  "70 on, under 65 off": {
+   "perDay": 5.8,
+   "share": 22.3,
+   "medianCandles": 6.0,
+   "oneCandle": 14,
+   "becomesConfirmed": 42,
+   "startsConfirmed": 32,
+   "medianWait": 3.0
+  },
+  "70 on, under 60 off": {
+   "perDay": 4.9,
+   "share": 24.3,
+   "medianCandles": 9.0,
+   "oneCandle": 6,
+   "becomesConfirmed": 47,
+   "startsConfirmed": 32,
+   "medianWait": 3.0
+  },
+  "CONFIRMED": {
+   "perDay": 3.4,
+   "medianCandles": 4.0,
+   "oneCandle": 13
+  },
+  "sound, every": {
+   "perDay": 3.4,
+   "quietDays": 7,
+   "busiestDay": 10
+  },
+  "sound, once per side": {
+   "perDay": 2.3,
+   "quietDays": 7,
+   "busiestDay": 5
+  },
+  "sound, not within 1 h of the last": {
+   "perDay": 2.3,
+   "quietDays": 7,
+   "busiestDay": 7
+  },
+  "sound, not within 2 h of the last": {
+   "perDay": 2.0,
+   "quietDays": 7,
+   "busiestDay": 5
+  }
+ },
+ "2023": {
+  "70 on, under 70 off": {
+   "perDay": 9.1,
+   "share": 19.3,
+   "medianCandles": 3.0,
+   "oneCandle": 33,
+   "becomesConfirmed": 40,
+   "startsConfirmed": 42,
+   "medianWait": 2.0
+  },
+  "70 on, under 65 off": {
+   "perDay": 7.2,
+   "share": 21.5,
+   "medianCandles": 5.0,
+   "oneCandle": 19,
+   "becomesConfirmed": 47,
+   "startsConfirmed": 41,
+   "medianWait": 2.0
+  },
+  "70 on, under 60 off": {
+   "perDay": 6.2,
+   "share": 23.8,
+   "medianCandles": 7.0,
+   "oneCandle": 9,
+   "becomesConfirmed": 53,
+   "startsConfirmed": 40,
+   "medianWait": 2.0
+  },
+  "CONFIRMED": {
+   "perDay": 4.8,
+   "medianCandles": 3.0,
+   "oneCandle": 25
+  },
+  "sound, every": {
+   "perDay": 4.8,
+   "quietDays": 1,
+   "busiestDay": 15
+  },
+  "sound, once per side": {
+   "perDay": 3.1,
+   "quietDays": 1,
+   "busiestDay": 11
+  },
+  "sound, not within 1 h of the last": {
+   "perDay": 3.1,
+   "quietDays": 1,
+   "busiestDay": 9
+  },
+  "sound, not within 2 h of the last": {
+   "perDay": 2.6,
+   "quietDays": 1,
+   "busiestDay": 7
+  }
+ },
+ "2024": {
+  "70 on, under 70 off": {
+   "perDay": 9.5,
+   "share": 22.7,
+   "medianCandles": 3.0,
+   "oneCandle": 31,
+   "becomesConfirmed": 42,
+   "startsConfirmed": 33,
+   "medianWait": 2.0
+  },
+  "70 on, under 65 off": {
+   "perDay": 7.5,
+   "share": 24.9,
+   "medianCandles": 5.0,
+   "oneCandle": 16,
+   "becomesConfirmed": 49,
+   "startsConfirmed": 33,
+   "medianWait": 2.0
+  },
+  "70 on, under 60 off": {
+   "perDay": 6.4,
+   "share": 27.2,
+   "medianCandles": 8.0,
+   "oneCandle": 8,
+   "becomesConfirmed": 55,
+   "startsConfirmed": 33,
+   "medianWait": 2.0
+  },
+  "CONFIRMED": {
+   "perDay": 5.2,
+   "medianCandles": 4.0,
+   "oneCandle": 17
+  },
+  "sound, every": {
+   "perDay": 5.2,
+   "quietDays": 2,
+   "busiestDay": 16
+  },
+  "sound, once per side": {
+   "perDay": 3.4,
+   "quietDays": 2,
+   "busiestDay": 8
+  },
+  "sound, not within 1 h of the last": {
+   "perDay": 3.3,
+   "quietDays": 2,
+   "busiestDay": 7
+  },
+  "sound, not within 2 h of the last": {
+   "perDay": 2.8,
+   "quietDays": 2,
+   "busiestDay": 7
+  }
+ },
+ "2025, 11 months": {
+  "70 on, under 70 off": {
+   "perDay": 10.1,
+   "share": 25.2,
+   "medianCandles": 3.0,
+   "oneCandle": 30,
+   "becomesConfirmed": 42,
+   "startsConfirmed": 35,
+   "medianWait": 2.0
+  },
+  "70 on, under 65 off": {
+   "perDay": 8.0,
+   "share": 27.6,
+   "medianCandles": 5.0,
+   "oneCandle": 15,
+   "becomesConfirmed": 50,
+   "startsConfirmed": 33,
+   "medianWait": 2.0
+  },
+  "70 on, under 60 off": {
+   "perDay": 6.9,
+   "share": 29.8,
+   "medianCandles": 7.0,
+   "oneCandle": 7,
+   "becomesConfirmed": 55,
+   "startsConfirmed": 33,
+   "medianWait": 2.0
+  },
+  "CONFIRMED": {
+   "perDay": 5.5,
+   "medianCandles": 4.0,
+   "oneCandle": 15
+  },
+  "sound, every": {
+   "perDay": 5.5,
+   "quietDays": 2,
+   "busiestDay": 14
+  },
+  "sound, once per side": {
+   "perDay": 3.6,
+   "quietDays": 2,
+   "busiestDay": 8
+  },
+  "sound, not within 1 h of the last": {
+   "perDay": 3.4,
+   "quietDays": 2,
+   "busiestDay": 7
+  },
+  "sound, not within 2 h of the last": {
+   "perDay": 2.8,
+   "quietDays": 2,
+   "busiestDay": 6
+  }
+ },
+ "Dec25-May26": {
+  "70 on, under 70 off": {
+   "perDay": 9.6,
+   "share": 24.3,
+   "medianCandles": 3.0,
+   "oneCandle": 28,
+   "becomesConfirmed": 44,
+   "startsConfirmed": 41,
+   "medianWait": 2.0
+  },
+  "70 on, under 65 off": {
+   "perDay": 7.6,
+   "share": 26.6,
+   "medianCandles": 5.0,
+   "oneCandle": 13,
+   "becomesConfirmed": 51,
+   "startsConfirmed": 42,
+   "medianWait": 2.0
+  },
+  "70 on, under 60 off": {
+   "perDay": 6.5,
+   "share": 29.0,
+   "medianCandles": 8.0,
+   "oneCandle": 5,
+   "becomesConfirmed": 56,
+   "startsConfirmed": 42,
+   "medianWait": 2.0
+  },
+  "CONFIRMED": {
+   "perDay": 5.6,
+   "medianCandles": 4.0,
+   "oneCandle": 18
+  },
+  "sound, every": {
+   "perDay": 5.6,
+   "quietDays": 1,
+   "busiestDay": 13
+  },
+  "sound, once per side": {
+   "perDay": 3.5,
+   "quietDays": 1,
+   "busiestDay": 8
+  },
+  "sound, not within 1 h of the last": {
+   "perDay": 3.3,
+   "quietDays": 1,
+   "busiestDay": 7
+  },
+  "sound, not within 2 h of the last": {
+   "perDay": 2.8,
+   "quietDays": 1,
+   "busiestDay": 6
+  }
+ }
+}

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<title>৭০% আভাস ও CONFIRMED সাউন্ড</title>
+<meta name="claude:search" content="Interactive mockup, in Bangla, of a Bitcoin trend card in a phone's floating window. The viewer switches between three looks for an early 70 percent hint, sees the plain, hint and confirmed states for up and down, and taps to hear three candidate alert sounds. Dark trading-app look with teal and coral.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#07090d;--panel:#12161e;--ink:#f2f5fa;--soft:#a5afc2;--line:#2a3140;--bull:#12b5a0;--bear:#ff5c5c;--on:#04120f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans Bengali",sans-serif;overflow-x:clip}
+main{max-width:1120px;margin:auto;padding:22px 16px 48px}
+h1{font-size:clamp(26px,6vw,38px);line-height:1.2;margin:0 0 4px;text-wrap:balance}h2{font-size:21px;line-height:1.35;margin:0 0 6px}p{margin:0 0 12px;max-width:66ch}
+.soft{color:var(--soft)}section{margin-top:40px}
+.stage{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:26px;align-items:start;margin-top:18px}
+.win{position:relative;border-radius:14px;overflow:hidden;line-height:0;margin:auto;width:100%;box-shadow:0 0 0 1px var(--line)}.win img{display:block;width:100%}.win .box{position:absolute}
+.win.small{width:260px}
+fieldset{border:0;padding:0;margin:0 0 18px}legend{padding:0;font-weight:600;margin-bottom:8px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+button{font:600 15px/1.3 Inter,"Noto Sans Bengali",sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:46px;padding:8px 10px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:#0b0e14;border-color:var(--ink)}button:focus-visible{outline:3px solid #7aa8ff;outline-offset:2px}
+.go{width:100%;background:var(--bull);border-color:var(--bull);color:var(--on)}
+.snd{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:22px 26px}.snd>div{border-top:1px solid var(--line);padding-top:14px}.snd>div{display:grid;grid-template-rows:auto 1fr auto}.snd p{font-size:15px;color:var(--soft);margin-bottom:10px}
+.snd .seg button{border-width:2px}.up{border-color:var(--bull)}.dn{border-color:var(--bear)}.snd button.hit{background:var(--ink);color:#0b0e14}
+.day{position:relative}svg{display:block;width:100%;height:230px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 24px}.steps>div{padding:12px;border-radius:10px;background:#12463f}.steps>div:nth-child(2){background:#0f7467}.steps>div:nth-child(3){background:var(--bull);color:var(--on)}.steps b{display:block;font-size:clamp(17px,5vw,27px);line-height:1.3;white-space:nowrap}.steps span{display:block;font-size:14px;line-height:1.45}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:18px 26px}.nums b{display:block;font-size:27px;line-height:1.25}
+@media(max-width:760px){.stage{grid-template-columns:minmax(0,1fr);gap:18px}}
+</style></head><body><main>
+<h1>৭০% আভাস ও CONFIRMED সাউন্ড</h1>
+<p class="soft">মকআপ। ছবিগুলো আসল BTCUSDT-এর, অ্যাপের নিজের আঁকা। আপনার অ্যাপে এখনো কিছু বদলায়নি।</p>
+<div class="stage">
+<div><div class="win" id="win"><img id="pic" alt="অ্যাপের ভাসমান উইন্ডো"><img id="box" class="box" alt=""></div></div>
+<div>
+<fieldset><legend>নকশা</legend><div class="seg" id="look"></div></fieldset>
+<p class="soft" id="say"></p>
+<fieldset><legend>অবস্থা</legend><div class="seg" id="state"></div></fieldset>
+<fieldset><legend>দিক</legend><div class="seg" id="side"></div></fieldset>
+<fieldset><legend>মাপ</legend><div class="seg" id="size"></div></fieldset>
+<button class="go" id="go">পুরোটা চালিয়ে দেখুন, সাউন্ডসহ</button>
+</div></div>
+<section><h2>কোন সাউন্ডটি নেবেন?</h2>
+<p class="soft">সাউন্ড বাজে শুধু ✓ CONFIRMED জ্বলার মুহূর্তে। ৭০% আভাসে বাজে না। ফোনের ভলিউম বাড়িয়ে চাপুন। শেষে যেটি শুনবেন, ওপরের সবুজ বোতামে সেটিই বাজবে।</p>
+<div class="snd" id="snd"></div></section>
+<section><h2>একটি আসল দিনে চারবার বাজত</h2>
+<p class="soft">১০ ডিসেম্বর ২০২৬, UTC। সাদা রেখা দাম। নিচের দাগ: ফিকে = শুধু দিক, মাঝারি = ৭০% আভাস, উজ্জ্বল = CONFIRMED। গোল চিহ্ন = সাউন্ড।</p>
+<div class="day"><svg id="day" role="img" aria-label="দাম, কার্ডের অবস্থা ও সাউন্ডের সময়"></svg></div></section>
+<section><h2>মাপা সংখ্যা</h2>
+<p class="soft">২০২১ থেকে মে ২০২৬, ছয় ভাগে মাপা। লেখা আছে সবচেয়ে কম থেকে সবচেয়ে বেশি।</p>
+<div class="steps">
+<div><b>৫৭–৬৪%</b><span>শুধু দিক দেখালে দিক ঠিক</span></div>
+<div><b>৭৩–৭৮%</b><span>৭০%+ আভাসে দিক ঠিক</span></div>
+<div><b>৮৯–৯১%</b><span>CONFIRMED-এ দিক ঠিক</span></div>
+</div>
+<div class="nums">
+<div><b>৫–১৫ মিনিট</b>✓-এর সাধারণত এতটা আগে আভাস আসে। তবে প্রতি ১০টির ৩টিতে দুটো একসাথেই জ্বলে</div>
+<div><b>৪২–৫১%</b>আভাসের পরে সত্যিই CONFIRMED হয়েছে; বাকিগুলো হয়নি</div>
+<div><b>দিনে ২–৩ বার</b>গড়ে সাউন্ড বাজে; সবচেয়ে ব্যস্ত দিনে ৯ বার</div>
+</div></section>
+</main>
+<script>{
+/*
+ * The sounds of the mockup, as notes: { f Hz, at s, len s, g loudness 0 … 1, type }. 1: BULL SIDE ONLY has become CONFIRMED, −1: BEAR.
+ * now: the app's own range breakout (src/ui/sound.js), to hear that they are not mixed up.
+ */
+const note = (f, at, len, g = 1, type = 'sine') => ({ f, at, len, g, type });
+/** A struck bell: the note and three quieter, shorter ones above it. */
+const bell = (f, at, len) => [note(f, at, len, 0.8), note(2 * f, at, 0.6 * len, 0.3), note(2.76 * f, at, 0.35 * len, 0.16), note(5.4 * f, at, 0.12 * len, 0.07)];
+const TONES = {
+  now: { 1: [note(659.3, 0, 0.16), note(987.8, 0.17, 0.26)], '-1': [note(440, 0, 0.16), note(293.7, 0.17, 0.3)] },
+  bell: { 1: [...bell(659.3, 0, 0.7), ...bell(880, 0.26, 1.2)], '-1': [...bell(659.3, 0, 0.7), ...bell(440, 0.26, 1.2)] },
+  three: { 1: [note(523.3, 0, 0.13), note(659.3, 0.13, 0.13), note(784, 0.26, 0.42)], '-1': [note(659.3, 0, 0.13), note(523.3, 0.13, 0.13), note(440, 0.26, 0.42)] },
+  twice: { 1: [note(987.8, 0, 0.12, 0.9), note(987.8, 0.18, 0.2, 0.9)], '-1': [note(440, 0, 0.12), note(440, 0.18, 0.2)] },
+};
+const VOLUME = 0.22;
+/** Puts the notes on a context from t0 on. */
+function put(ctx, notes, t0) {
+  for (const { f, at, len, g, type } of notes) {
+    const o = ctx.createOscillator(), v = ctx.createGain(), peak = VOLUME * g;
+    o.type = type; o.frequency.setValueAtTime(f, t0 + at);
+    v.gain.setValueAtTime(0.0001, t0 + at); v.gain.exponentialRampToValueAtTime(peak, t0 + at + 0.012); v.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
+    o.connect(v); v.connect(ctx.destination); o.start(t0 + at); o.stop(t0 + at + len + 0.02);
+  }
+}
+
+const BOX={"bear-plain":[0.02969,0.82483,0.34453,0.09397],"bear-hint":[0.02969,0.82483,0.34453,0.09397],"bear-sure":[0.02969,0.82483,0.34453,0.09397],"bull-plain":[0.02969,0.82483,0.34453,0.09397],"bull-hint":[0.02969,0.82483,0.34453,0.09397],"bull-sure":[0.02969,0.82483,0.34453,0.09397]},DAY=[[50433.05,0,0],[50211.86,0,0],[50200.61,0,0],[50183.73,0,0],[50162.72,0,0],[50078.22,0,0],[50129.88,0,0],[50003.15,0,0],[50032.38,0,0],[49948.23,0,0],[49931.59,0,0],[49803.56,0,0],[49729.13,-1,0],[49710.2,-1,0],[49763.22,-1,0],[49603.18,-1,0],[49606.87,-1,0],[49635.32,-1,0],[49530.39,-1,0],[49364.36,-1,0],[49290.84,-1,0],[49170.45,-2,0],[48862.83,-3,-1],[48858.48,-3,0],[48863.8,-3,0],[48979.74,-3,0],[48946.36,-3,0],[49006.34,-3,0],[49200.01,-2,0],[48893.41,-3,0],[48943.29,-3,0],[49106.95,-2,0],[49011.39,-2,0],[48953.56,-2,0],[48944.83,-2,0],[48959.84,-2,0],[48930.19,-2,0],[49014.43,-2,0],[49051.61,-2,0],[48941.62,-2,0],[48984.22,-2,0],[49109.26,-2,0],[49137,-2,0],[49074.1,-2,0],[49014.47,-2,0],[49010.11,-2,0],[48913.64,-2,0],[48871.12,-2,0],[48896.06,-2,0],[48879.18,-2,0],[48761.98,-3,-1],[48915.65,-3,0],[48956.86,-2,0],[48911.67,-2,0],[48815.15,-2,0],[48968.63,-2,0],[48978.79,-2,0],[48950.97,-2,0],[48968.44,-1,0],[48955.84,-1,0],[48816.04,-1,0],[48790.08,-2,0],[48759.67,-2,0],[48779.96,-2,0],[48732.74,-2,0],[48818.5,-1,0],[48647.65,-1,0],[48652.82,-1,0],[48572.16,-2,0],[48610.51,-2,0],[48653.3,-1,0],[48720.18,-1,0],[48662.41,-1,0],[48793.72,-1,0],[48750.26,-1,0],[48700.77,-1,0],[48760.6,-1,0],[48728.41,-1,0],[48702.77,-1,0],[48671.49,-1,0],[48620.33,-1,0],[48753.21,0,0],[48805.55,0,0],[48766.44,0,0],[48840.14,0,0],[48853.69,0,0],[48800.01,0,0],[48632.98,-1,0],[48541.06,-1,0],[48546.94,-1,0],[48574.09,-1,0],[48544.72,-1,0],[48460.01,-1,0],[48509.2,-1,0],[48537.74,-1,0],[48524.78,-1,0],[48477.46,-1,0],[48493.67,-1,0],[48415.74,-1,0],[48163.72,-2,0],[48234.72,-2,0],[48288.96,-2,0],[48280.35,-1,0],[48218,-1,0],[48114.91,-2,0],[48018.18,-3,-1],[47725.21,-3,0],[47578.7,-3,0],[47625.01,-3,0],[47612.73,-3,0],[47529.35,-3,0],[47635,-3,0],[47701.68,-3,0],[47770.63,-3,0],[47705.62,-3,0],[47670.44,-3,0],[47861.13,-2,0],[47956.47,-2,0],[47938.59,-2,0],[47791.8,-2,0],[47785.85,-2,0],[47884.88,-2,0],[47921.42,-2,0],[47803.36,-2,0],[47808.51,-2,0],[47861.46,-2,0],[47885.79,-1,0],[47887.09,-1,0],[47845.31,-1,0],[47834.69,-1,0],[47805.63,-2,0],[47875.48,-1,0],[47917.95,-1,0],[47886.77,-1,0],[48247.9,0,0],[48179.18,0,0],[48229.26,0,0],[48274.4,0,0],[48242.67,0,0],[48191.53,0,0],[48174.81,0,0],[48176.72,0,0],[48175.37,0,0],[48199.06,0,0],[48240.18,0,0],[48177.59,0,0],[48216.24,0,0],[48259.65,0,0],[48203.37,0,0],[48309.03,0,0],[48186.63,0,0],[48191.92,0,0],[48253.01,0,0],[48346.32,0,0],[48247.04,0,0],[48222.57,0,0],[48242.28,0,0],[48515.79,0,0],[48376.76,0,0],[48416.67,0,0],[48541.59,0,0],[48482.65,0,0],[48508.93,0,0],[48037.47,0,0],[48125.3,0,0],[48065.42,0,0],[48022.53,0,0],[48087.82,0,0],[48149.79,0,0],[48354.82,0,0],[48232.52,0,0],[48227.66,0,0],[48352.62,0,0],[48364.68,0,0],[48357.4,0,0],[48181.38,0,0],[48137.59,0,0],[48150.75,0,0],[48153.24,0,0],[48150.28,0,0],[47881.34,-1,0],[47634.82,-2,0],[47653.68,-2,0],[47898.5,-1,0],[47757.29,-2,0],[47555.33,-2,0],[47596.43,-2,0],[47382.65,-3,-1],[47627.58,-2,0],[47713.67,-2,0],[47533.71,-2,0],[47457.96,-2,0],[47240.03,-3,0],[47288.56,-3,0],[47326.92,-3,0],[47477.91,-2,0],[47589.16,-2,0],[47509.43,-2,0],[47608.1,-2,0],[47609.44,-2,0],[47588.54,-2,0],[47571.74,-2,0],[47645.45,-1,0],[47730.22,0,0],[47585.71,-1,0],[47678.6,0,0],[47556.02,-1,0],[47567.05,-1,0],[47656.98,0,0],[47711.63,0,0],[47661.19,0,0],[47617.38,0,0],[47552.34,-1,0],[47632.38,0,0],[47534.08,-1,0],[47593.6,-1,0],[47506.5,-1,0],[47471.6,-2,0],[47648.26,0,0],[47509.01,-1,0],[47671.68,0,0],[47674.1,0,0],[47534,0,0],[47446.21,-1,0],[47398.35,-2,0],[47505.61,-1,0],[47435.23,-1,0],[47416.49,-1,0],[47430.58,-1,0],[47420.18,-1,0],[47496.62,0,0],[47500.01,0,0],[47450.51,0,0],[47458.73,0,0],[47476.01,0,0],[47477.24,0,0],[47423.08,0,0],[47440.77,0,0],[47559.22,0,0],[47519.35,0,0],[47495.26,0,0],[47554.65,0,0],[47614.5,0,0],[47515.4,0,0],[47566.73,0,0],[47467.14,0,0],[47465.02,0,0],[47464.35,0,0],[47502.1,0,0],[47425.69,0,0],[47417.5,0,0],[47339.51,0,0],[47336.85,0,0],[47320.99,0,0],[47404.92,0,0],[47446.61,0,0],[47304.78,0,0],[47254.67,0,0],[47369.75,0,0],[47512.72,0,0],[47407.32,0,0],[47322.22,0,0],[47360.13,0,0],[47335.67,0,0],[47358.46,0,0],[47424.97,0,0],[47404.35,0,0],[47420.61,0,0],[47397.44,0,0],[47462.81,0,0],[47432.96,0,0],[47390.8,0,0],[47266.37,0,0],[47013.89,-2,0],[47085.94,-2,0],[47023.66,-2,0],[46972.14,-2,0],[47009.75,-2,0],[47105.32,-1,0],[47263.56,0,0],[47150.5,-1,0],[47201.61,-1,0],[47158.7,-1,0],[47061.75,-1,0],[47098.24,-1,0],[47017.34,-1,0],[47018.29,-1,0],[46937.04,-1,0]],$=(i)=>document.getElementById(i);
+const O={look:[['0','এখন'],['1','১'],['2','২'],['3','৩']],state:[['plain','সাধারণ'],['hint','৭০%+'],['sure','✓ CONFIRMED']],side:[['bear','▼ BEAR'],['bull','▲ BULL']],size:[['big','বড়'],['small','ফোনের উইন্ডো']]};
+const SAY={0:'অ্যাপে এখন যেমন আছে। ৭০% পার হলেও বাক্স একই থাকে।',1:'৭০% হলে বাক্সের বর্ডার মোটা ও উজ্জ্বল হয়।',2:'৭০% হলে বাক্সের % অংশটি ভরে যায়। CONFIRMED হলে পুরো বাক্স ভরে। আমার পছন্দ এটি।',3:'বাক্সটি যত %, তত দূর ভরে। ৭০% হলে রঙ গাঢ় হয়।'};
+const now={look:'2',state:'hint',side:'bear',size:'big',tone:'bell'};let ctx=null,timer=0;
+const play=(k,d)=>{try{ctx??=new (window.AudioContext||window.webkitAudioContext)();ctx.resume?.();put(ctx,TONES[k][d],ctx.currentTime+.04)}catch{}};
+const show=()=>{const m=now.side+'-'+now.state,b=BOX[m];$('pic').src=`img/${m}.webp`;const e=$('box');e.src=`img/${m}-${now.look}.webp`;[['left',0],['top',1],['width',2],['height',3]].forEach(([k,i])=>e.style[k]=b[i]*100+'%');
+$('win').classList.toggle('small',now.size==='small');$('say').textContent=SAY[now.look];for(const k in O)for(const x of $(k).children)x.setAttribute('aria-pressed',x.dataset.v===now[k])};
+for(const k in O){$(k).innerHTML=O[k].map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('');$(k).onclick=(e)=>{const x=e.target.closest('button');if(!x)return;clearTimeout(timer);now[k]=x.dataset.v;show()}}
+const d=()=>now.side==='bull'?'1':'-1';
+$('go').onclick=()=>{clearTimeout(timer);try{ctx??=new (window.AudioContext||window.webkitAudioContext)();ctx.resume?.()}catch{}now.state='plain';show();timer=setTimeout(()=>{now.state='hint';show();timer=setTimeout(()=>{now.state='sure';show();play(now.tone,d())},1700)},1500)};
+const SND=[['bell','ঘণ্টা','নরম ঘণ্টার মতো। Breakout-এর সাউন্ড থেকে সবচেয়ে আলাদা। আমার পছন্দ এটি।'],['three','তিন সুর','ওপরে গেলে তিনটি সুর ওঠে, নিচে গেলে নামে।'],['twice','দুই টোকা','ছোট ও দ্রুত। চিকন দুই টোকা BULL, মোটা দুই টোকা BEAR।'],['now','এখনকার Breakout','মিলিয়ে শোনার জন্য। এটি অ্যাপে আগে থেকেই আছে, বদলাবে না।']];
+$('snd').innerHTML=SND.map(([k,n,t])=>`<div><h2>${n}</h2><p>${t}</p><div class="seg"><button class="up" data-k="${k}" data-d="1">▲ BULL</button><button class="dn" data-k="${k}" data-d="-1">▼ BEAR</button></div></div>`).join('');
+$('snd').onclick=(e)=>{const x=e.target.closest('button');if(!x)return;play(x.dataset.k,x.dataset.d);if(x.dataset.k!=='now')now.tone=x.dataset.k;x.classList.add('hit');setTimeout(()=>x.classList.remove('hit'),350)};
+const draw=()=>{const s=$('day'),W=s.clientWidth,H=230,n=DAY.length,x=(i)=>4+(W-8)*i/n,c=DAY.map((q)=>q[0]),hi=Math.max(...c),lo=Math.min(...c),y=(v)=>40+110*(hi-v)/(hi-lo),bn=(t)=>String(t).replace(/\d/g,(q)=>'০১২৩৪৫৬৭৮৯'[q]);
+let h='',a=0;for(let i=1;i<=n;i++)if(i===n||DAY[i][1]!==DAY[a][1]){const l=DAY[a][1];if(l)h+=`<rect x="${x(a)}" width="${Math.max(1,x(i)-x(a))}" y="174" height="24" fill="var(--${l>0?'bull':'bear'})" opacity="${[0,.25,.6,1][Math.abs(l)]}"/>`;a=i}
+h+=`<path d="${c.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join('')}" fill="none" stroke="var(--ink)" stroke-width="1.8" stroke-linejoin="round"/>`;
+DAY.forEach((q,i)=>{if(q[2])h+=`<line x1="${x(i)}" x2="${x(i)}" y1="22" y2="198" stroke="var(--${q[2]>0?'bull':'bear'})"/><circle cx="${x(i)}" cy="16" r="8" fill="var(--${q[2]>0?'bull':'bear'})"/>`});
+for(const t of [0,6,12,18])h+=`<text x="${x(t*12)}" y="220" fill="var(--soft)" font-size="13">${bn(String(t).padStart(2,'0'))}:${bn('00')}</text>`;s.innerHTML=h};
+const ro=new ResizeObserver(draw);ro.observe($('day'));show();
+for(const m in BOX)for(const q of ['',...'0123'].map((l)=>l&&'-'+l)){const i=new Image();i.src=`img/${m}${q}.webp`}
+}</script></body></html>

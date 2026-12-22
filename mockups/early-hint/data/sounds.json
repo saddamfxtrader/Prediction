@@ -1,0 +1,42 @@
+{
+ "now up": {
+  "seconds": 0.48,
+  "peak": 0.218,
+  "loudest100ms": 0.064
+ },
+ "now down": {
+  "seconds": 0.52,
+  "peak": 0.216,
+  "loudest100ms": 0.068
+ },
+ "bell up": {
+  "seconds": 1.51,
+  "peak": 0.26,
+  "loudest100ms": 0.1
+ },
+ "bell down": {
+  "seconds": 1.51,
+  "peak": 0.26,
+  "loudest100ms": 0.101
+ },
+ "three up": {
+  "seconds": 0.73,
+  "peak": 0.22,
+  "loudest100ms": 0.08
+ },
+ "three down": {
+  "seconds": 0.73,
+  "peak": 0.219,
+  "loudest100ms": 0.08
+ },
+ "twice up": {
+  "seconds": 0.43,
+  "peak": 0.197,
+  "loudest100ms": 0.051
+ },
+ "twice down": {
+  "seconds": 0.43,
+  "peak": 0.216,
+  "loudest100ms": 0.056
+ }
+}
