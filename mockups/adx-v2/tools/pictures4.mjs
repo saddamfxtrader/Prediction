@@ -1,8 +1,8 @@
 /*
  * The pictures of step 4: the app before (before/pipDraw.js with the old engine's numbers) and the app now (its own src/ files, not a mockup),
  * at the same real moments (data/moments.json), the rest of the picture the same.
- *   png/13-before-after.png · 14-app-now.png · docs/pip-adx.png (the README's)
- *   node mockups/adx-v2/tools/pictures4.mjs <folder with node_modules/@fontsource/{noto-sans-bengali,inter}> [13,14,docs]
+ *   png/13-before-after.png · 14-app-now.png · 15-side-by-side.png (the pull request's) · docs/pip-adx.png (the README's)
+ *   node mockups/adx-v2/tools/pictures4.mjs <folder with node_modules/@fontsource/{noto-sans-bengali,inter}> [13,14,15,docs]
  * (the ones kept in png/ were reduced to 256 colours afterwards)
  */
 import fs from 'node:fs';
@@ -28,6 +28,7 @@ const cv = (d, m, w, shape = '16:9') => `<canvas data-d="${d}" data-m="${m}" dat
 const pages = {
   13: [720, path.join(ROOT, 'png/13-before-after.png'), `<h1>আগে ও পরে</h1><p class="sub">একই মুহূর্ত, আসল BTCUSDT ডেটা। বদলেছে শুধু ADX লাইন আর তার কার্ড (নিচ থেকে দ্বিতীয় লাইন)।</p>${Object.keys(SEE).map((m) => `<div class="card"><h2>${SEE[m][0]}</h2><p class="note">${SEE[m][1]} (${when(m)})</p><span class="b">আগে</span>${cv('was', m, 646)}<span class="b now">এখন</span>${cv('now', m, 646)}</div>`).join('')}`],
   14: [720, path.join(ROOT, 'png/14-app-now.png'), `<h1>এখনকার অ্যাপ</h1><p class="sub">FAST CHANGE-এর মুহূর্ত (${when('fast')}): PiP-এর তিন আকারে।</p>${cv('now', 'fast', 676)}<div style="display:flex;gap:14px;margin-top:14px">${cv('now', 'fast', 372, '1:1')}${cv('now', 'fast', 290, '9:16')}</div>`],
+  15: [1180, path.join(ROOT, 'png/15-side-by-side.png'), `<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px"><b class="b" style="font-size:18px">আগে</b><b class="b now" style="font-size:18px">এখন</b>${['down', 'pullback', 'change'].map((m) => `<div style="grid-column:1/3;margin-bottom:-8px"><h2>${SEE[m][0]}</h2><span class="note">${when(m)}</span></div>${cv('was', m, 561)}${cv('now', m, 561)}`).join('')}</div>`],
   docs: [640, path.join(ROOT, '../../docs/pip-adx.png'), null],
 };
 await Promise.all(Object.entries(pages).filter(([id]) => !only || only.includes(id)).map(async ([id, [w, file, body]]) => {
