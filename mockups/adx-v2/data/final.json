@@ -1,0 +1,739 @@
+{
+ "mode": "open",
+ "at": "2026-12-22T12:21:40.921Z",
+ "commit": "a30e6537ae6d4a72d5ab49b70bbcad1058eed3c1",
+ "engine": {
+  "src/analyzers/trend.js": "b526f76330f00ee9",
+  "src/analyzers/trendLife.js": "6ff3c70d8b34386c",
+  "src/analyzers/trendBias.js": "ff43e6a9e58ca688",
+  "src/analyzers/structure.js": "5c17b1be500be1fa",
+  "src/analyzers/range.js": "964d5787337a4a06"
+ },
+ "M1": {
+  "tf": "M1",
+  "from": "2026-06-01T16:40:00.000Z",
+  "to": "2026-11-30T23:59:00.000Z",
+  "candles": 262520,
+  "micro": {
+   "new": {
+    "match": 61,
+    "right": 64.6,
+    "wrong": 5.1,
+    "false": 37,
+    "second": 55.3,
+    "balanced": 63.8,
+    "per100": 16.5,
+    "lasts": 3,
+    "unbroken": 64.1,
+    "late": 1,
+    "gone": 57.37,
+    "trends": 22638
+   },
+   "old": {
+    "match": 52.6,
+    "right": 72.3,
+    "wrong": 11.2,
+    "false": 70.8,
+    "second": 47.8,
+    "balanced": 50.7,
+    "per100": 19.9,
+    "lasts": 3,
+    "unbroken": 72.6,
+    "late": 1,
+    "gone": 49.07,
+    "trends": 22638
+   },
+   "after": {
+    "L": 7,
+    "engine": {
+     "mean": 0.023,
+     "plusMinus": 0.036,
+     "itsWay": 48.8,
+     "n": 43403
+    },
+    "random": {
+     "mean": 0.017,
+     "plusMinus": 0.035,
+     "itsWay": 50.1,
+     "n": 43403
+    }
+   },
+   "levels": {
+    "weak": 50.3,
+    "plain": 60.5,
+    "strong": 83,
+    "oneStep": 41.7
+   },
+   "fast": {
+    "per100": 0,
+    "over": null,
+    "n": 0
+   },
+   "ending": 73.9,
+   "forming": null,
+   "ci": {
+    "right": [
+     63.5,
+     65.7
+    ],
+    "rightOld": [
+     71.7,
+     72.8
+    ]
+   }
+  },
+  "middle": {
+   "new": {
+    "match": 51.1,
+    "right": 62.7,
+    "wrong": 12.5,
+    "false": 47.7,
+    "second": 53.1,
+    "balanced": 57.5,
+    "per100": 7.3,
+    "lasts": 6,
+    "unbroken": 53,
+    "late": 4,
+    "gone": 46.56,
+    "trends": 7514
+   },
+   "old": {
+    "match": 44.9,
+    "right": 58.6,
+    "wrong": 13.9,
+    "false": 59.4,
+    "second": 51.7,
+    "balanced": 49.6,
+    "per100": 10,
+    "lasts": 6,
+    "unbroken": 38.9,
+    "late": 4,
+    "gone": 39.82,
+    "trends": 7514
+   },
+   "after": {
+    "L": 26,
+    "engine": {
+     "mean": 0.001,
+     "plusMinus": 0.113,
+     "itsWay": 48.5,
+     "n": 19293
+    },
+    "random": {
+     "mean": -0.013,
+     "plusMinus": 0.103,
+     "itsWay": 50,
+     "n": 19293
+    }
+   },
+   "levels": {
+    "weak": 47.8,
+    "plain": 62.6,
+    "strong": 82.7,
+    "oneStep": 64.8
+   },
+   "fast": {
+    "per100": 2.45,
+    "over": 73.3,
+    "n": 6441
+   },
+   "ending": 56.9,
+   "forming": 47.2,
+   "ci": {
+    "right": [
+     62,
+     63.4
+    ],
+    "rightOld": [
+     57.9,
+     59.1
+    ]
+   }
+  },
+  "main": {
+   "new": {
+    "match": 43.5,
+    "right": 57.4,
+    "wrong": 16.6,
+    "false": 50.3,
+    "second": 52.2,
+    "balanced": 53.6,
+    "per100": 2.5,
+    "lasts": 18,
+    "unbroken": 42.5,
+    "late": 18,
+    "gone": 41.05,
+    "trends": 2073
+   },
+   "old": {
+    "match": 32.4,
+    "right": 44.3,
+    "wrong": 15.9,
+    "false": 53.8,
+    "second": 38.8,
+    "balanced": 45.3,
+    "per100": 6.3,
+    "lasts": 7,
+    "unbroken": 16.2,
+    "late": 8,
+    "gone": 30.24,
+    "trends": 2073
+   },
+   "after": {
+    "L": 110,
+    "engine": {
+     "mean": -0.206,
+     "plusMinus": 0.431,
+     "itsWay": 47.5,
+     "n": 6670
+    },
+    "random": {
+     "mean": -0.214,
+     "plusMinus": 0.415,
+     "itsWay": 50.9,
+     "n": 6670
+    }
+   },
+   "levels": {
+    "weak": 49.8,
+    "plain": 62.8,
+    "strong": 80.4,
+    "oneStep": 78.9
+   },
+   "strongWith": 81.2,
+   "strongAgainst": 62.9,
+   "fast": {
+    "per100": 0.74,
+    "over": 61.5,
+    "n": 1954
+   },
+   "ending": 62.9,
+   "forming": 64.1,
+   "ci": {
+    "right": [
+     56.7,
+     58.2
+    ],
+    "rightOld": [
+     43.6,
+     44.9
+    ]
+   }
+  }
+ },
+ "M5": {
+  "tf": "M5",
+  "from": "2026-06-04T11:20:00.000Z",
+  "to": "2026-11-30T23:55:00.000Z",
+  "candles": 51704,
+  "micro": {
+   "new": {
+    "match": 58.2,
+    "right": 57.1,
+    "wrong": 4.9,
+    "false": 26.9,
+    "second": 53.6,
+    "balanced": 65.1,
+    "per100": 15.3,
+    "lasts": 2,
+    "unbroken": 61.6,
+    "late": 1,
+    "gone": 61.41,
+    "trends": 4557
+   },
+   "old": {
+    "match": 50.1,
+    "right": 67.5,
+    "wrong": 12,
+    "false": 65.5,
+    "second": 46.8,
+    "balanced": 51,
+    "per100": 19.8,
+    "lasts": 3,
+    "unbroken": 69.1,
+    "late": 1,
+    "gone": 50.61,
+    "trends": 4557
+   },
+   "after": {
+    "L": 7,
+    "engine": {
+     "mean": -0.058,
+     "plusMinus": 0.068,
+     "itsWay": 47,
+     "n": 7884
+    },
+    "random": {
+     "mean": -0.033,
+     "plusMinus": 0.061,
+     "itsWay": 49.4,
+     "n": 7884
+    }
+   },
+   "levels": {
+    "weak": 57.6,
+    "plain": 67,
+    "strong": 86.5,
+    "oneStep": 40.5
+   },
+   "fast": {
+    "per100": 0,
+    "over": null,
+    "n": 0
+   },
+   "ending": 73.9,
+   "forming": null,
+   "ci": {
+    "right": [
+     56.1,
+     58.2
+    ],
+    "rightOld": [
+     67.1,
+     68
+    ]
+   }
+  },
+  "middle": {
+   "new": {
+    "match": 48.4,
+    "right": 57.5,
+    "wrong": 12.2,
+    "false": 37.7,
+    "second": 51.1,
+    "balanced": 59.9,
+    "per100": 6.4,
+    "lasts": 7,
+    "unbroken": 53.8,
+    "late": 5,
+    "gone": 49.43,
+    "trends": 1447
+   },
+   "old": {
+    "match": 41.7,
+    "right": 53.5,
+    "wrong": 13.5,
+    "false": 52.9,
+    "second": 50.4,
+    "balanced": 50.3,
+    "per100": 9.6,
+    "lasts": 5,
+    "unbroken": 35.8,
+    "late": 4,
+    "gone": 41.82,
+    "trends": 1447
+   },
+   "after": {
+    "L": 26,
+    "engine": {
+     "mean": -0.072,
+     "plusMinus": 0.221,
+     "itsWay": 47.4,
+     "n": 3288
+    },
+    "random": {
+     "mean": -0.069,
+     "plusMinus": 0.177,
+     "itsWay": 49.8,
+     "n": 3288
+    }
+   },
+   "levels": {
+    "weak": 51.7,
+    "plain": 66.4,
+    "strong": 83.9,
+    "oneStep": 67.8
+   },
+   "fast": {
+    "per100": 1.37,
+    "over": 78.5,
+    "n": 710
+   },
+   "ending": 58.2,
+   "forming": 41.1,
+   "ci": {
+    "right": [
+     56.5,
+     58.6
+    ],
+    "rightOld": [
+     53,
+     54.3
+    ]
+   }
+  },
+  "main": {
+   "new": {
+    "match": 43.5,
+    "right": 54.7,
+    "wrong": 15.2,
+    "false": 40.7,
+    "second": 50.9,
+    "balanced": 57,
+    "per100": 2.2,
+    "lasts": 19,
+    "unbroken": 46,
+    "late": 18,
+    "gone": 47.43,
+    "trends": 434
+   },
+   "old": {
+    "match": 31.4,
+    "right": 40,
+    "wrong": 13.9,
+    "false": 45.5,
+    "second": 37.3,
+    "balanced": 47.3,
+    "per100": 5.9,
+    "lasts": 7,
+    "unbroken": 16.5,
+    "late": 9,
+    "gone": 34.44,
+    "trends": 434
+   },
+   "after": {
+    "L": 110,
+    "engine": {
+     "mean": -0.224,
+     "plusMinus": 0.668,
+     "itsWay": 47.9,
+     "n": 1147
+    },
+    "random": {
+     "mean": -0.035,
+     "plusMinus": 0.662,
+     "itsWay": 50,
+     "n": 1147
+    }
+   },
+   "levels": {
+    "weak": 52.9,
+    "plain": 66.7,
+    "strong": 82.1,
+    "oneStep": 80.3
+   },
+   "strongWith": 82.8,
+   "strongAgainst": 62.1,
+   "fast": {
+    "per100": 0.35,
+    "over": 79.4,
+    "n": 180
+   },
+   "ending": 65.2,
+   "forming": 58.1,
+   "ci": {
+    "right": [
+     52.9,
+     56.5
+    ],
+    "rightOld": [
+     39,
+     40.9
+    ]
+   }
+  }
+ },
+ "M15": {
+  "tf": "M15",
+  "from": "2026-06-11T10:00:00.000Z",
+  "to": "2026-11-30T23:45:00.000Z",
+  "candles": 16568,
+  "micro": {
+   "new": {
+    "match": 57.4,
+    "right": 58.4,
+    "wrong": 6.2,
+    "false": 25,
+    "second": 53.6,
+    "balanced": 66.7,
+    "per100": 15.1,
+    "lasts": 2,
+    "unbroken": 64.4,
+    "late": 1,
+    "gone": 60.43,
+    "trends": 1450
+   },
+   "old": {
+    "match": 47,
+    "right": 65.2,
+    "wrong": 13,
+    "false": 63.8,
+    "second": 44.9,
+    "balanced": 50.7,
+    "per100": 19.8,
+    "lasts": 3,
+    "unbroken": 70.3,
+    "late": 1,
+    "gone": 53.31,
+    "trends": 1450
+   },
+   "after": {
+    "L": 7,
+    "engine": {
+     "mean": -0.016,
+     "plusMinus": 0.121,
+     "itsWay": 47.5,
+     "n": 2497
+    },
+    "random": {
+     "mean": -0.027,
+     "plusMinus": 0.114,
+     "itsWay": 51.4,
+     "n": 2497
+    }
+   },
+   "levels": {
+    "weak": 55.4,
+    "plain": 63.9,
+    "strong": 86.6,
+    "oneStep": 39.3
+   },
+   "fast": {
+    "per100": 0,
+    "over": null,
+    "n": 0
+   },
+   "ending": 74.1,
+   "forming": null,
+   "ci": {
+    "right": [
+     56.9,
+     60.1
+    ],
+    "rightOld": [
+     64.2,
+     66
+    ]
+   }
+  },
+  "middle": {
+   "new": {
+    "match": 48.2,
+    "right": 57.8,
+    "wrong": 12.8,
+    "false": 34.7,
+    "second": 51.5,
+    "balanced": 61.6,
+    "per100": 6.5,
+    "lasts": 7,
+    "unbroken": 56.1,
+    "late": 4,
+    "gone": 50.55,
+    "trends": 497
+   },
+   "old": {
+    "match": 41,
+    "right": 51.7,
+    "wrong": 13.2,
+    "false": 48.8,
+    "second": 49.8,
+    "balanced": 51.5,
+    "per100": 9.3,
+    "lasts": 5,
+    "unbroken": 39.5,
+    "late": 4,
+    "gone": 44.52,
+    "trends": 497
+   },
+   "after": {
+    "L": 26,
+    "engine": {
+     "mean": -0.071,
+     "plusMinus": 0.354,
+     "itsWay": 46.4,
+     "n": 1074
+    },
+    "random": {
+     "mean": -0.219,
+     "plusMinus": 0.304,
+     "itsWay": 49.3,
+     "n": 1074
+    }
+   },
+   "levels": {
+    "weak": 49.5,
+    "plain": 66.1,
+    "strong": 84.1,
+    "oneStep": 66.2
+   },
+   "fast": {
+    "per100": 1.53,
+    "over": 89.4,
+    "n": 254
+   },
+   "ending": 60.6,
+   "forming": 40.4,
+   "ci": {
+    "right": [
+     55.6,
+     60
+    ],
+    "rightOld": [
+     50.3,
+     53.2
+    ]
+   }
+  },
+  "main": {
+   "new": {
+    "match": 47.4,
+    "right": 59.4,
+    "wrong": 14.9,
+    "false": 45.2,
+    "second": 51.9,
+    "balanced": 57.1,
+    "per100": 2.4,
+    "lasts": 19,
+    "unbroken": 47.2,
+    "late": 15,
+    "gone": 43.59,
+    "trends": 138
+   },
+   "old": {
+    "match": 31.6,
+    "right": 38.2,
+    "wrong": 12.2,
+    "false": 44.8,
+    "second": 37,
+    "balanced": 46.7,
+    "per100": 5.7,
+    "lasts": 7,
+    "unbroken": 19.4,
+    "late": 9,
+    "gone": 33.75,
+    "trends": 138
+   },
+   "after": {
+    "L": 110,
+    "engine": {
+     "mean": 0.184,
+     "plusMinus": 1.245,
+     "itsWay": 49.7,
+     "n": 386
+    },
+    "random": {
+     "mean": -0.226,
+     "plusMinus": 1.286,
+     "itsWay": 50.3,
+     "n": 386
+    }
+   },
+   "levels": {
+    "weak": 56,
+    "plain": 66.8,
+    "strong": 78.9,
+    "oneStep": 79.5
+   },
+   "strongWith": 79.5,
+   "strongAgainst": 72.1,
+   "fast": {
+    "per100": 0.46,
+    "over": 84.2,
+    "n": 76
+   },
+   "ending": 62,
+   "forming": 64.9,
+   "ci": {
+    "right": [
+     55.7,
+     63.6
+    ],
+    "rightOld": [
+     36.9,
+     39.4
+    ]
+   }
+  }
+ },
+ "card": {
+  "new": {
+   "wait": 55,
+   "right5": 74.4,
+   "wrong5": 14.5,
+   "right15": 65.6,
+   "wrong15": 15.1,
+   "caught5": 42.6,
+   "perDay": 20.3,
+   "lasts": 40,
+   "short": 19.5,
+   "ci": {
+    "right5": [
+     72.2,
+     76.5
+    ],
+    "wrong5": [
+     12.9,
+     16.3
+    ]
+   }
+  },
+  "old": {
+   "wait": 58.4,
+   "right5": 65.8,
+   "wrong5": 16.3,
+   "right15": 56.3,
+   "wrong15": 21.9,
+   "caught5": 34.9,
+   "perDay": 139.5,
+   "lasts": 5,
+   "short": 81.7,
+   "ci": {
+    "right5": [
+     63.5,
+     68.2
+    ],
+    "wrong5": [
+     15.5,
+     17.5
+    ]
+   }
+  },
+  "why": {
+   "a side": 45,
+   "MAIN ENDING": 9.7,
+   "M5 SIDEWAYS": 36.2,
+   "M15 AGAINST": 3.6,
+   "DEEP PULLBACK": 1.5,
+   "FAST CHANGE": 4
+  },
+  "words": {
+   "PAUSE": {
+    "share": 15,
+    "right": 62.2,
+    "wrong": 18
+   },
+   "TREND": {
+    "share": 36.2,
+    "right": 74.8,
+    "wrong": 13.9
+   },
+   "SWING": {
+    "share": 16.9,
+    "right": 42.2,
+    "wrong": 29.6
+   },
+   "PULLBACK": {
+    "share": 8.2,
+    "right": 59,
+    "wrong": 28.1
+   },
+   "SIDEWAYS": {
+    "share": 19.4,
+    "right": 0,
+    "wrong": 0
+   },
+   "DEEP PULLBACK": {
+    "share": 4.4,
+    "right": 42.7,
+    "wrong": 46.1
+   }
+  }
+ },
+ "holds": {
+  "lines": true,
+  "levels": true,
+  "strongAgainstI": true,
+  "fastChange": true,
+  "card": true
+ }
+}

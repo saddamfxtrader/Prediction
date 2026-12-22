@@ -45,11 +45,11 @@
  *    and a larger word, I a thin dashed one with a smaller word. Green up, red down for the card's lit half,
  *    grey for its grey one. A break further back than the candles shown: only its word, at the left, after an
  *    arrow. M1's and M15's structure is never on the chart.
- *  - On the chart, the M5 card of the trend-strength line (src/ui/adxDraw.js; only with model.adx): the ADX
- *    engine's Micro, Middle and Main as three lines under the candles, one point per candle, in the card's own
- *    colours: dotted while a side forms, a dot where it starts, thicker the stronger it is, thinner and amber as it
- *    runs out, a ring where it ended; their names at the chart's top left. Unknown on the card: nothing.
- *    M1's and M15's trend strength is never on the chart.
+ *  - On the chart, the M5 chip of the trend line (src/ui/adxDraw.js; only with model.adx): the trend engine's Micro,
+ *    Middle and Main as three lines, one point per candle: a bullish side under the candles, a bearish one over them; small
+ *    dots while a side forms, a dot where it starts, thicker the stronger it is, thinner and amber as it runs out, a
+ *    ring where it ended, dashes on the running candle; their names at the chart's top left. Unknown on the
+ *    card: nothing. M1's and M15's trend is never on the chart.
  *  - On the chart, the micro trendlines (src/analyzers/trendlines.js, drawn by src/ui/trendDraw.js;
  *    only with model.trendlines): short aqua diagonal lines behind the candles along the swings of a
  *    small leg, their touches, breaks and retests as small marks over the candles. None: the chart as ever.
@@ -76,14 +76,9 @@
  *    wide in every state and always stays one line: it shrinks to fit. More lines (model.lines) go above it,
  *    never below. It sits at the bottom edge (1.5% of the shorter side away), its box moved in from the sides
  *    as far as the rounded corners need at its height (cornerInset); the lines above it touch it.
- *  - Right above it, one line: the trend strength of M1, M5 and M15 (src/analyzers/trend.js), per
- *    timeframe one chip: its reading (Micro, Middle and Main weighted together, trendReading) as an
- *    arrow and a number, the chip as deep as the trend is strong, and under it three short bars,
- *    Micro · Middle · Main (longer: more weight), each in its own side's colour. An amber edge: Micro
- *    and Middle both against Main (a reversal may be starting). At the end how many of the three
- *    timeframes lean bullish ▲ / bearish ▼, filled when all three lean the same way. The line is
- *    TREND_H (0.84) of a line high and its chips 1.45 lines wide: little room around the text,
- *    which keeps its size.
+ *  - Right above it, one line: the trend of M1, M5 and M15 (src/ui/adxCard.js; the engine: src/analyzers/trend.js): at its left
+ *    one answer, BULL SIDE ONLY, BEAR SIDE ONLY or WAIT, and why; then per timeframe a chip with Micro, Middle and
+ *    Main as three marks, Main's strength and the word for the three together. A whole line high (TREND_H).
  *  - Above those, the RSI engine of M1, M5 and M15 (src/analyzers/rsi.js; only with model.rsi), its
  *    text as big as the trend line's (labels 0.32 of the line, numbers and state 0.4, nothing under
  *    0.3), in one line. At its left the M5 reading: the state of its
@@ -120,7 +115,6 @@
  *    rounding needs at their height (cornerInset). Every text is measured and shrunk to its own box.
  *  - Data that is not live (offline, stale, syncing): the whole picture is dimmed.
  */
-import { trendReading, TREND_LEAN } from '../analyzers/trend.js';
 import { VOL_LEVELS } from '../analyzers/volatility.js';
 import { ROLES as LEVEL_ROLES, STATES as LEVEL_STATES } from '../analyzers/levels.js';
 import { trendlinesOf, trendBack, trendFront, trendSegments } from './trendDraw.js';
@@ -128,7 +122,8 @@ import { doublesOf, doubleBack, doubleFront } from './doubleDraw.js';
 import { patternsOf, patternBack, patternFront } from './patternDraw.js';
 import { engulfOf, engulfBack } from './engulfDraw.js';
 import { lineSpan, structureLine, structureWords } from './structureDraw.js';
-import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxNames, adxBoxes } from './adxDraw.js';
+import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxNames, adxSegments } from './adxDraw.js';
+import { trendOf, trendRow, TREND_ROW, TREND_H } from './adxCard.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -138,7 +133,7 @@ export const COLORS = {
 export const CORNER_CSS = 28;
 /** Opacity of the picture when its data is not live. */
 const FROZEN = 0.55;
-/** The timeframes of the E / I line, left to right: the order of the trend-strength row above it (TREND_ROW). */
+/** The timeframes of the E / I line, left to right: the order of the trend line above it (TREND_ROW). */
 const SMC_ROW = Object.freeze(['M1', 'M5', 'M15']);
 /** Pill opacity behind a row's marks, [waiting for a BOS, confirmed]: all three timeframes lean one way, or only M5 and M15. */
 const PILL_ALPHA = Object.freeze({ all: [0.15, 0.32], big: [0.09, 0.2] });
@@ -794,7 +789,7 @@ function volLine(c, vol, right, cy, size, maxW) {
  * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left, lines } (chartOf).
  * ex: { level (levelOf: the key level; null: none now; undefined: no level engine, the chart as ever), status (statusOf: the badge, none without it), vol (volOf's value or null: the volatility
  * line, "--" for null; none when undefined) }. The badge is also drawn without candles.
- * ex.adx (adxOf; undefined: none, the chart as ever): the M5 card's ADX depths, three lines under the candles.
+ * ex.adx (adxOf; undefined: none, the chart as ever): the M5 card's trend depths, three lines under and over the candles.
  * ex.trendlines (trendlinesOf; undefined: none, the chart as ever): the micro trendlines, on the candles'
  * price scale (which they never change), behind the candles, their marks over them.
  * ex.doubles (doublesOf; undefined: none, the chart as ever): the double top / bottom, its M (W) behind the candles, its marks over them.
@@ -870,7 +865,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const lvP = LV ? levelPlan(LV, hi, lo) : null; // the key level: on the scale (within LEVEL_CAP_ATR of the candles), else only a tag at the edge
   if (lvP?.scale) { hi = Math.max(hi, LV.price); lo = Math.min(lo, LV.price); }
   if (!(hi > lo)) { hi += 1; lo -= 1; }
-  // the M5 card's ADX depths (undefined: the chart as ever): lines under the candles, their names at the top left; room for them, only what is missing
+  // the M5 card's ADX depths (undefined: the chart as ever): their lines, their names at the top left; room for them, only what is missing
   const AX = ex.adx ? adxPlan(c, ex.adx, { all, i0: all.length - objs.length, midOf, slot, slot0, area, right, strip, line, measure,
     tops: new Set(drawn.filter((d) => d.span.out).map((d) => d.span.out.t)),
     lines: [...(lvP?.scale ? [{ price: LV.price, x0: area.x }] : []), ...marks.filter(({ span }) => !span.early && inView(span.x0, span.x1)).map(({ b, span }) => ({ price: b.price, x0: span.x0 }))] }) : null;
@@ -971,7 +966,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     const m = midOf(i0 + i), bx = Math.max(1, slot * CANDLE_BODY) / 2, wx = Math.max(1, slot * WICK_BODY / 4) / 2;
     return [{ x0: m - bx, x1: m + bx, y0: py(Math.max(b.o, b.c)), y1: py(Math.min(b.o, b.c)) }, { x0: m - wx, x1: m + wx, y0: py(b.h), y1: py(b.l) }];
   }).concat(profiles) : [];
-  structureWords(c, worded, { py, area: wordArea, line, taken, candles: adx && boxes.length ? boxes.concat(adxBoxes(adx, slot)) : boxes, lines: tlG ? [...rules, ...trendSegments(TL, tlG)] : rules, colors: COLORS, text: boxes.length ? rimmed : text, measure });
+  structureWords(c, worded, { py, area: wordArea, line, taken, candles: boxes, lines: [...rules, ...(tlG ? trendSegments(TL, tlG) : []), ...(adx ? adxSegments(adx) : [])], colors: COLORS, text: boxes.length ? rimmed : text, measure });
   // the price now: a faint thin line across the chart (with a view, only while it is on the scale of the candles shown)
   const priceY = Number.isFinite(ch.price) ? py(ch.price) : NaN;
   const priceLine = Number.isFinite(ch.price) && ch.running && (!V || (priceY >= area.y && priceY <= area.y + area.h));
@@ -1266,44 +1261,18 @@ function levelStrip(c, lv, x, y, line, maxW) {
   }
 }
 
-/** The trend-strength row's timeframes, in order (src/data/trendFeed.js). */
-export const TREND_ROW = Object.freeze(['M1', 'M5', 'M15']);
-/** A depth or a reading whose bullish − bearish is this many points or more leans that way (src/analyzers/trend.js). */
-export { TREND_LEAN };
+/** The trend line's model, its timeframes and its height in lines (src/ui/adxCard.js). */
+export { trendOf, TREND_ROW, TREND_H };
 /**
- * The trend-strength row's own colours: bullish teal and bearish coral (told apart with every kind
- * of colour vision, unlike green / red; ▲ / ▼ say it too), slate for no side, amber for a reversal
- * starting. Numbers in the text ink, the labels quiet: a colour always means a side.
+ * The trend engine's own colours, on its line and on the chart: bullish teal and bearish coral (told apart with every kind
+ * of colour vision, unlike green / red; ▲ / ▼ say it too), slate for no side, amber for a side running out.
+ * Numbers in the text ink, the labels quiet: a colour always means a side.
  */
 export const TREND_COLORS = Object.freeze({
   bull: '#12b5a0', bear: '#ff5c5c', na: '#8a93a6', warn: '#f5b83d', text: '#f2f5fa', label: '#7f8aa3',
 });
-const DEPTHS = ['micro', 'middle', 'main'];
-
-/**
- * The trend-strength row of the engine's value ({ M1, M5, M15 }, each { micro, middle, main } of
- * { bull, bear, agree } or null; src/analyzers/trend.js): per timeframe its three depths (tiles:
- * { bull, bear } whole 0–99, with agree 0–1 when known, or null) and its reading (trendReading:
- * { bull, bear, net, dir, state, lean, weight }, or null with fewer than two depths known); up /
- * down: how many timeframes lean bullish / bearish, known: how many have a reading, aligned: all
- * three have one and lean the same way.
- */
-export function trendOf(value) {
-  const pct = (x) => (Number.isInteger(x) && x >= 0 && x <= 99 ? x : null);
-  const tile = (d) => {
-    if (!(d && pct(d.bull) != null && pct(d.bear) != null)) return null;
-    const t = { bull: d.bull, bear: d.bear };
-    if (Number.isFinite(d.agree) && d.agree >= 0 && d.agree <= 1) t.agree = d.agree;
-    return t;
-  };
-  const tfs = TREND_ROW.map((id) => {
-    const tiles = DEPTHS.map((k) => tile(value?.[id]?.[k]));
-    return { id, tiles, reading: trendReading({ micro: tiles[0], middle: tiles[1], main: tiles[2] }) };
-  });
-  const read = tfs.map((t) => t.reading).filter(Boolean);
-  const up = read.filter((x) => x.dir > 0).length, down = read.filter((x) => x.dir < 0).length;
-  return { tfs, up, down, known: read.length, aligned: read.length === TREND_ROW.length && (up === read.length || down === read.length) };
-}
+/** The same for the lines on the chart (src/ui/adxDraw.js), with the ground they fade into. */
+const ADX_COLORS = Object.freeze({ ...TREND_COLORS, bg: COLORS.bg });
 
 /** A rounded rectangle's path. */
 function roundRect(c, x, y, w, h, r) {
@@ -1315,118 +1284,6 @@ function roundRect(c, x, y, w, h, r) {
   c.arcTo(x, y + h, x, y, r);
   c.arcTo(x, y, x + w, y, r);
   c.closePath();
-}
-
-/** The side's colour: bullish, bearish, none. */
-const sideColor = (dir) => TREND_COLORS[dir > 0 ? 'bull' : dir < 0 ? 'bear' : 'na'];
-
-/** A solid ▲ (up) or ▼ of height s centred on (x, y). */
-function triangle(c, x, y, s, up, color) {
-  const w = 0.62 * s;
-  c.beginPath();
-  if (up) { c.moveTo(x, y - s / 2); c.lineTo(x + w, y + s / 2); c.lineTo(x - w, y + s / 2); }
-  else { c.moveTo(x, y + s / 2); c.lineTo(x + w, y - s / 2); c.lineTo(x - w, y - s / 2); }
-  c.closePath();
-  c.fillStyle = color;
-  c.fill();
-}
-
-/**
- * A reading centred on (cx, y): ▲ / ▼ in its side's colour and |net| in the text ink ("▲ 52");
- * sideways: "≈" and the number, both slate ("≈ 08"); unknown: "––".
- */
-function readingText(c, rd, cx, y, size) {
-  const T = TREND_COLORS;
-  if (!rd) { text(c, '––', cx, y, size, T.na, { align: 'center' }); return; }
-  const n = String(Math.abs(rd.net)).padStart(2, '0');
-  const aw = 0.75 * size, gap = 0.18 * size, x0 = cx - (aw + gap + measure(c, n, size)) / 2;
-  if (rd.dir) triangle(c, x0 + aw / 2, y, 0.62 * size, rd.dir > 0, sideColor(rd.dir));
-  else text(c, '≈', x0 + aw / 2, y, size, T.na, { align: 'center', maxW: aw });
-  text(c, n, x0 + aw + gap, y, size, rd.dir ? T.text : T.na);
-}
-
-/**
- * The side of each depth of a timeframe as its card shows it (trendOf's entry): +1 bullish, −1 bearish, 0 no side,
- * null unknown. The card's bars are coloured from it; the chart's lines (src/ui/adxDraw.js) are the same reading.
- */
-export function depthSides(tf) {
-  return Object.fromEntries(DEPTHS.map((d, i) => [d, tf.tiles[i] ? tf.reading?.lean?.[d] ?? 0 : null]));
-}
-/** A known depth's colour: its side's; no side: slate. */
-const depthColor = (side) => (side ? sideColor(side) : alpha(TREND_COLORS.na, 0.6));
-/** The colours of the depths on the chart: the card's own. */
-const ADX_COLORS = Object.freeze({ ...TREND_COLORS, bg: COLORS.bg });
-
-/**
- * Micro · Middle · Main as three short bars centred on (cx, y), longer the more weight the depth
- * has, each in its own side's colour (slate: no side; an outline: unknown). u: the row's height × k.
- */
-function depthBars(c, tf, cx, y, u, h) {
-  const T = TREND_COLORS, len = [0.2, 0.3, 0.42].map((f) => f * u), gap = 0.07 * u, th = 0.13 * h;
-  let x = cx - (len[0] + len[1] + len[2] + 2 * gap) / 2;
-  const sides = depthSides(tf);
-  DEPTHS.forEach((d, i) => {
-    roundRect(c, x, y - th / 2, len[i], th, th / 2);
-    if (sides[d] == null) {
-      c.strokeStyle = alpha(T.na, 0.7); c.lineWidth = Math.max(1, 0.02 * h); c.stroke();
-    } else {
-      c.fillStyle = depthColor(sides[d]); c.fill();
-      c.strokeStyle = 'rgba(0,0,0,0.45)'; c.lineWidth = Math.max(1, 0.02 * h); c.stroke(); // stays apart from a chip of its colour
-    }
-    x += len[i] + gap;
-  });
-}
-
-/** The trend-strength line's height and its chips' width, × a line's height: snug around the reading and its three bars. */
-export const TREND_H = 0.84;
-const TREND_CHIP = 1.45;
-
-/**
- * The trend-strength row in box r, TREND_H of a line high (trendOf): per timeframe its label and
- * one chip, the reading over three depth bars; the chip tinted by the reading's side, the deeper the
- * stronger (slate: sideways), an amber edge when a reversal may be starting (Micro and Middle both
- * against Main), a dashed edge and "––" when unknown. At the end how many timeframes lean bullish ▲
- * and bearish ▼, on a filled pill when all three lean the same way. Its texts at the sizes of a full
- * line (`line` high); shrunk together to fit, as the E / I line.
- */
-function trendRow(c, t, r, line = r.h) {
-  const T = TREND_COLORS, h = line;
-  const lab0 = 0.32 * h, num0 = 0.42 * h, bad0 = 0.4 * h;
-  const lw = measure(c, 'M15', lab0) + 0.14 * h, chip = TREND_CHIP * h, gap = 0.24 * h;
-  const badge = [[String(t.up), t.up || t.aligned ? T.text : T.label], ['▲', T.bull], ['  ', T.text], [String(t.down), t.down || t.aligned ? T.text : T.label], ['▼', T.bear]];
-  const bw = badge.reduce((a, [s]) => a + measure(c, s, bad0), 0), pad = 0.25 * bad0;
-  const total = 3 * (lw + chip) + 3 * gap + 2 * pad + bw;
-  const k = Math.min(1, r.w / total);
-  const mid = r.y + r.h / 2, cy = r.y + 0.04 * h, ch = r.h - 0.08 * h, rad = 0.2 * h;
-  let x = r.x + (r.w - total * k) / 2;
-  for (const tf of t.tfs) {
-    text(c, tf.id, x, mid, lab0 * k, T.label, { maxW: lw * k });
-    x += lw * k;
-    const w = chip * k, rd = tf.reading;
-    roundRect(c, x, cy, w, ch, rad);
-    if (rd) {
-      c.fillStyle = alpha(sideColor(rd.dir), rd.dir ? 0.16 + 0.5 * Math.min(1, Math.abs(rd.net) / 80) : 0.14);
-      c.fill();
-    } else {
-      c.setLineDash?.([0.06 * h, 0.05 * h]);
-      c.strokeStyle = alpha(T.na, 0.6); c.lineWidth = Math.max(1, 0.025 * h); c.stroke();
-      c.setLineDash?.([]);
-    }
-    if (rd?.state === 'reversal') {
-      roundRect(c, x, cy, w, ch, rad);
-      c.strokeStyle = T.warn; c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke();
-    }
-    readingText(c, rd, x + w / 2, mid - 0.12 * h, num0 * k);
-    depthBars(c, tf, x + w / 2, mid + 0.21 * h, h * k, h);
-    x += w + gap * k;
-  }
-  if (t.aligned) {
-    roundRect(c, x, cy, (bw + 2 * pad) * k, ch, rad);
-    c.fillStyle = alpha(T[t.up ? 'bull' : 'bear'], 0.32);
-    c.fill();
-  }
-  x += pad * k;
-  for (const [str, col] of badge) x += text(c, str, x, mid, bad0 * k, col);
 }
 
 /* ---------- the RSI engine (src/analyzers/rsi.js) ---------- */
@@ -1884,10 +1741,10 @@ function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
  * status (optional, statusOf): the badge at the top; also drawn without a chart ("no data yet").
  * vol (optional, volOf's value, or null): the volatility line under the chart, "--" for null and
  * whenever the data is not live; none when the key is missing.
- * trend (optional, trendOf): the trend-strength row, right above the E / I line, TREND_H of a line high.
- * adx (optional; src/data/trendFeed.js depths(); null: not known): the M5 depths candle by candle up to the one
- * trend's M5 reading was measured at, and the running one so far: three lines under the chart's candles
- * (src/ui/adxDraw.js); with the key missing or null, or no M5 reading, none.
+ * trend (optional, trendOf): the trend line, right above the E / I line, TREND_H of a line high.
+ * adx (optional; src/data/trendFeed.js value().adx; null: not known): M5's trend candle by candle up to the very row trend.M5
+ * is, and the running candle's so far: three lines on the chart (src/ui/adxDraw.js); with the key missing or null, or no
+ * trend.M5, none.
  * lines (optional): more lines of text above those, the lowest first, each a list of
  * parts ({ text, color } or { segs: [{ text, color }] }); the E / I line stays at the very bottom.
  * rsi (optional, src/analyzers/rsi.js rsiModel; null: unknown): a line above those, the M5
@@ -1913,7 +1770,7 @@ function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
  */
 export function drawPip(c, model, { width, height, radius = 0, base = height, view } = {}) {
   const extra = (Array.isArray(model.lines) ? model.lines : []).filter((p) => Array.isArray(p) && p.length);
-  const trend = model.trend && Array.isArray(model.trend.tfs) ? model.trend : null;
+  const trend = model.trend?.bias ? model.trend : null;
   const rsi = model.rsi === undefined ? null : rsiOf(model.rsi);
   const flow = model.flow === undefined ? null : flowOf(model.flow);
   const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
@@ -1929,10 +1786,9 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
   c.fillStyle = COLORS.bg;
   c.fillRect(0, 0, width, height);
   c.globalAlpha = model.live ? 1 : FROZEN;
-  const m5 = trend?.tfs.find((t) => t.id === 'M5');
   const seen = candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.head, L.line, {
     view,
-    adx: model.adx == null || !m5 ? undefined : adxOf(m5, depthSides(m5), model.adx) ?? undefined,
+    adx: adxOf(trend?.M5, model.adx) ?? undefined,
     status: model.status,
     vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
     level: model.level === undefined ? undefined : levelOf(model.level),
@@ -1942,7 +1798,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     engulfing: model.engulfing == null ? undefined : engulfOf(model.engulfing),
   });
   smcLine(c, model.smc ?? smcOf(null), L.smc, L.line);
-  if (trend) trendRow(c, trend, L.rows[1], L.line);
+  if (trend) trendRow(c, trend, L.rows[1], L.line, { text, measure, roundRect, alpha, colors: TREND_COLORS });
   extra.forEach((parts, i) => row(c, parts, L.rows[i + 1 + (trend ? 1 : 0)]));
   if (rsi) rsiRow(c, rsi, rsiAt, rf, k);
   if (flow) flowRow(c, flow, flowAt, ff, k);

@@ -1,0 +1,32 @@
+{
+ "up": {
+  "t": 1797060000000,
+  "at": "2026-12-12T07:20",
+  "rule": "the true Main up for all 34 candles in the picture, the line ▲ in at least 30, Middle and Micro ▲"
+ },
+ "down": {
+  "t": 1797162000000,
+  "at": "2026-12-13T11:40",
+  "rule": "the same for down"
+ },
+ "pullback": {
+  "t": 1797473100000,
+  "at": "2026-12-17T02:05",
+  "rule": "Main on one side in all 34 and truly so, not ending, Middle with it, Micro against it"
+ },
+ "flat": {
+  "t": 1796971200000,
+  "at": "2026-12-11T06:40",
+  "rule": "the true Main sideways for all 34, the line sideways in at least 26"
+ },
+ "change": {
+  "t": 1797005700000,
+  "at": "2026-12-11T16:15",
+  "rule": "Main on the other side for 4 to 9 candles, its former side in the picture too"
+ },
+ "fast": {
+  "t": 1797519300000,
+  "at": "2026-12-17T14:55",
+  "rule": "a FAST CHANGE of Main in the last 14"
+ }
+}

@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { addFractalCandle, INTERNAL_PIVOT, EXTERNAL_PIVOT } from '../../src/analyzers/structure.js';
 import { atrSeries } from '../../src/analyzers/range.js';
 import { smcOf } from '../../src/ui/pipDraw.js';
-import { trendStrength } from '../../src/analyzers/trend.js';
+import { trendStrength } from '../adx-v2/before/trend.js';
 
 const dir = process.argv[2];
 if (!dir) throw new Error('usage: node make-scenarios.mjs <data dir>');

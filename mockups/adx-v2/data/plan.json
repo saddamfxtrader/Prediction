@@ -1,0 +1,41 @@
+{
+ "written": "before any measurement on this data (step 1, audit)",
+ "data": {
+  "source": "Binance public archive (data.binance.vision), BTCUSDT spot, the archive's own 1m, 5m and 15m monthly files; finished candles only",
+  "M1": "2024-12-01 .. 2026-11-30", "M5": "2024-12-01 .. 2026-11-30", "M15": "2023-12-01 .. 2026-11-30 (one more year in Train only: large M15 trends are rare)",
+  "december2026": "left out: candles of 2026-12-01..19 were already looked at when the prompt was written"
+ },
+ "split": {
+  "train": "to 2025-11-30", "validation": "2025-12-01 .. 2026-05-31", "final": "2026-06-01 .. 2026-11-30",
+  "why": "the same dates on every timeframe, so no timeframe's rules are made on another one's final months",
+  "gap": "the first 1000 candles of validation and of final are not scored (longer than the longest window)",
+  "final": "sealed at download (sha256 in data/sealed.json); no tool reads it before the rules of step 2 are frozen"
+ },
+ "truth": {
+  "use": "hindsight, for scoring only; never an input of an engine",
+  "swings": "ZigZag on highs / lows; a swing turns after a move of m x ATRref against it (ATRref: median ATR(14) of the 200 candles up to it)",
+  "m": "per timeframe and size, set on Train by one rule that does not look at any engine: the median swing length equals the geometric centre of the range asked for",
+  "centres": { "micro": "sqrt(5*10) = 7", "middle": "sqrt(20*35) = 26", "main": "sqrt(80*150) = 110" },
+  "sideways": "inside a swing, a candle is trending when the close moved the swing's way, over the L candles centred on it (cut at the swing's ends; L = the size's centre), by at least the market's typical move of that many candles: median |close move over n| / (ATRref sqrt n), from Train. Otherwise sideways",
+  "tidy": "a stretch shorter than L/2 inside a swing takes the state around it: a short pause does not end a trend and a short push does not make one",
+  "answer": "every candle is Bull, Bear or Sideways",
+  "sensitivity": "m x 0.8 and x 1.25, and the sideways limit x 0.75 and x 1.25: the conclusions must hold"
+ },
+ "measures": {
+  "right": "in a true trend: % of candles with its side", "wrong": "in a true trend: % with the other side", "blind": "in a true trend: % with no side",
+  "false": "in sideways: % of candles with a side",
+  "late": "from a true trend's start to the first candle with its side: candles, and % of the trend's move already gone; missed: never had it",
+  "breaks": "times the side is lost inside one true trend",
+  "endLate": "from the true end to the side's end, when it was still on", 
+  "stable": "sides started per 100 candles; whipsaw: a side that lasts 3 candles or less; back: the same side again within 3 candles; flip: straight from the other side",
+  "early": "about to start / end (trendLife.js): came true within 3 candles, and how many candles before",
+  "apart": "ratio of median lengths; same side when both have one; how many candles later the larger one turns",
+  "ladder": "the engine has none: its number is laid on 7 steps (0-14 sideways, 15-34 weak, 35-59 plain, 60+ strong); jumps of more than one step",
+  "after": "close move the side's way after it starts, over L candles, in ATRref; against the same number of random candles"
+ },
+ "against": {
+  "ema": "sign of the slope of EMA(centre), no side under a limit; the limit set on Train to the same false % as the engine",
+  "random": "the engine's own runs, every one with a random side",
+  "noise": "the same candles, each one mirrored or not at random: same sizes and same quiet and wild times, but no trend"
+ }
+}

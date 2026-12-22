@@ -1,0 +1,16 @@
+{
+ "written": "before any measurement of step 3",
+ "why": "the mockups must show real states and a real card, so the state machine and the card's rule are measured first; every choice on Train (to 2025-11-30), reported on Validation; the final part stays sealed",
+ "states": {
+  "side": "step 2's line, unchanged (EMA slope in ordinary noises; on 0.6; off 0.2 / 0 / 0)",
+  "level": "Weak under 0.6, plain 0.6 .. 1.0, Strong from 1.0 (Main never Strong with I CHoCH against it). A small give before a level is left again only if it lowers the level changes by a fifth or more and the levels stay as far apart in how often they are right",
+  "weakening / ending": "a sign is kept if the line ends within a sixth of its size (2 / 4 / 18 candles) clearly more often than from any candle; 'ending' is the narrower sign and must come true in at least 60 % on Train",
+  "two kinds of ending": "shown only if the sign for 'to the other side' makes the other side at least 10 points likelier than the sign for 'to sideways' does, on Train and on Validation",
+  "FAST CHANGE": "a move of X ATRref in at most 3 candles against the line's side (or a straight turn); X is the smallest at which, on Train, the true trend of that size is no longer on the line's side in at least 70 % of the cases on two of three timeframes; its rate per 100 candles is shown"
+ },
+ "card": {
+  "truth": "the true Main trend of M5 (about 9 hours) and of M15 (about 27 hours)",
+  "wanted": "among the rules tried, those that say WAIT not more than 60 % of the time on Train and whose side lasts 30 minutes or more (median); of them the one whose side is least often against the true M5 Main; within 1 point the simpler one",
+  "list": "every rule tried is listed in data/card.json"
+ }
+}

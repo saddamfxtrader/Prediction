@@ -1799,7 +1799,7 @@ test('RSI line: the M5 reading\'s words and its stage, nothing more; unknown: "R
   const words = (rsi, width = 1280) => {
     const frame = pictureFrame(width / 720, true), c = recorder();
     const L = drawPip(c, withRsi(rsi), { ...frame, radius: 0 });
-    return c.texts.filter((t) => t.y0 < L.smc.y - 1e-6).map((t) => t.str); // not the E / I line's own numbers
+    return c.texts.filter((t) => t.y1 <= L.rows[1].y + 1e-6).map((t) => t.str); // not the trend line's and the E / I line's own words (the trend line says WAIT too)
   };
   assert.ok(words(RSI_CASES.exhausted).includes('SELLERS EXHAUSTED'));
   assert.ok(words(RSI_CASES.exhausted).includes('CONFIRMED'));
@@ -1893,7 +1893,7 @@ test('RSI: one line above the trend line, touching it: the M5 reading at its lef
     const rects = c.calls.filter((x) => x[0] === 'rect');
     assert.ok(rects.length > 0 && rects.every(([, , y, , h]) => y + h <= R.A.y + R.A.h + 1e-6), `${at}: no candle below the chart`);
     assert.ok(Math.abs(Math.max(...rects.map(([, , y, , h]) => y + h)) - (R.A.y + R.A.h)) < 1e-6, `${at}: the lowest wick reaches the chart's bottom, behind the floating line`);
-    const volAt = c.calls.findIndex((x) => x[0] === 'fillText' && x[1] === vol.x0 && x[2] === (vol.y0 + vol.y1) / 2);
+    const volAt = c.calls.findIndex((x) => x[0] === 'fillText' && Math.abs(x[1] - vol.x0) < 1e-6 && Math.abs(x[2] - (vol.y0 + vol.y1) / 2) < 1e-6);
     assert.ok(volAt > c.calls.findLastIndex((x) => x[0] === 'rect'), `${at}: the floating line drawn over the candles`);
     assert.ok(L.chart.y + L.chart.h < r.y, 'the chart above the line');
   }
@@ -1916,14 +1916,15 @@ test('taller picture: the engine\'s line is added under the chart, which keeps i
       assert.ok(L.chart.h < base.chart.h - gap && L.chart.h > 0.3 * height, `${aspect.toFixed(2)}: ${L.chart.h}`);
     }
   }
-  // 16:9: 1280 × 783 (the RSI line); the candles 479 px high (were 422 with the strip of 0.72 of a line
+  // 16:9: 1280 × 783 (the RSI line); the candles 466 px high (were 479 with the trend line 0.84 of a line high:
+  // it is a whole one since it says one answer over its reason; 422 with the strip of 0.72 of a line
   // under them: that line now floats over their bottom; 403 with a whole line for the E / I line,
   // 299 before that: the top line and the E / I line out at the edges, the strip back to 0.72 of a line
   // without the reading, the trend line lower, the E / I line lower: its age is beside the mark)
   const f = pictureFrame(16 / 9, true);
   assert.deepEqual(f, { width: 1280, height: 783, base: 720 });
   const L16 = drawPip(recorder(), withRsi(null), { ...f, radius: (CORNER_CSS * 1280) / 260 });
-  assert.equal(Math.round(areaOf(L16).h), 479);
+  assert.equal(Math.round(areaOf(L16).h), 466);
   // without the RSI engine: the picture is as before
   for (const aspect of SHAPES) assert.deepEqual(pictureFrame(aspect), { ...pictureSize(aspect), base: pictureSize(aspect).height });
 });
@@ -2286,42 +2287,40 @@ test('lowest line: the E / I line down at the bottom edge, moved in from the rou
   }
 });
 
-test('trend line: snug around its readings: TREND_H (0.84) of a line high, chips 1.45 lines wide; its texts as big as a full line\'s; the reading and its bars inside the chip', () => {
-  const value = {
-    M1: { micro: { bull: 72, bear: 8 }, middle: { bull: 58, bear: 15 }, main: { bull: 41, bear: 22 } },
-    M5: { micro: { bull: 18, bear: 64 }, middle: { bull: 35, bear: 40 }, main: null },
-    M15: { micro: { bull: 55, bear: 20 }, middle: { bull: 61, bear: 14 }, main: { bull: 74, bear: 6 } },
-  };
-  assert.equal(TREND_H, 0.84);
+test('trend line: a whole line high (TREND_H): the answer at its left end, as wide as the RSI reading above it at 16:9, then M1 · M5 · M15, each its label, its chip, three marks, a number and a word inside it; its texts as big as the lines above it, shrunk only to fit', () => {
+  // (until the trend engine v2 it was 0.84 of a line high with chips 1.45 lines wide: a number over three bars; its count of
+  // timeframes that lean gave its place to the one answer)
+  const q = (side, o = {}) => ({ side, to: 0, phase: side ? 'steady' : 'flat', strength: side ? 86 : 10, ...o });
+  const row = (a, b, c) => ({ t: 1, micro: q(a), middle: q(b), main: q(c) });
+  const value = { M1: row(1, 1, 1), M5: row(-1, 1, 1), M15: row(1, -1, 1) };
+  assert.equal(TREND_H, 1);
   for (const aspect of SHAPES) {
     const frame = pictureSize(aspect), radius = (CORNER_CSS * frame.width) / 260, at = aspect.toFixed(2);
     const c = checkDrawing(model({ trend: trendOf(value) }), aspect, radius, `trend @ ${at}`, frame);
     const L = pipLayout(frame.width, frame.height, radius, 2, frame.height, [SMC_H, TREND_H]);
-    const r = L.rows[1], line = L.line;
-    assert.equal(r.h, Math.round(TREND_H * line), at);
-    const T = textsIn(c, r);
-    const nums = T.filter((t) => /^\d\d$/.test(t.str)), labels = T.filter((t) => /^M\d+$/.test(t.str));
-    assert.equal(nums.length, 3, at);
-    assert.equal(labels.length, 3, at);
-    const chips = shapesIn(c, bandOf(r)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => box(sh.pts)).filter((b) => b.x1 - b.x0 > line);
-    assert.equal(chips.length, 3, at);
-    const k = (chips[0].x1 - chips[0].x0) / (1.45 * line);
-    assert.ok(k <= 1 + 1e-9 && k > 0.5, `${at}: 1.45 lines wide, shrunk only to fit (${k})`);
+    const r = L.rows[1], line = L.line, k = Math.min(1, r.w / (14.9 * line));
+    assert.equal(r.h, line, at);
+    const T = textsIn(c, r), nums = T.filter((t) => /^\d\d$/.test(t.str)), labels = T.filter((t) => /^M\d+$/.test(t.str)).sort((a, b) => a.x0 - b.x0);
+    const chips = shapesIn(c, bandOf(r)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => box(sh.pts)).filter((b) => b.y1 - b.y0 > 0.8 * line).sort((a, b) => a.x0 - b.x0);
+    assert.equal(chips.length, 4, `${at}: the answer and three chips`);
+    assert.ok(Math.abs(chips[0].x0 - r.x) < 1e-6 && Math.abs(chips[3].x1 - (r.x + r.w)) < 1e-6, `${at}: from end to end`);
+    assert.ok(Math.abs(chips[0].x1 - chips[0].x0 - 5.45 * line * k) < 1e-6, at);
+    const inside = (b) => T.filter((t) => t.x0 >= b.x0 - 1e-6 && t.x1 <= b.x1 + 1e-6).map((t) => t.str);
+    assert.deepEqual(inside(chips[0]), ['BULL SIDE ONLY', 'M5 + M15'], at);
+    assert.deepEqual(chips.slice(1).map(inside), [['86', 'TREND'], ['86', 'PULLBACK'], ['86', 'DEEP PULLBACK']], at);
+    assert.deepEqual(labels.map((t) => t.str), ['M1', 'M5', 'M15'], at);
+    labels.forEach((t, i) => assert.ok(t.x0 > chips[i].x1 && t.x1 < chips[i + 1].x0, `${at}: ${t.str} before its chip`));
     for (const b of chips) {
       assert.ok(Math.abs(b.y0 - (r.y + 0.04 * line)) < 1e-6 && Math.abs(b.y1 - (r.y + r.h - 0.04 * line)) < 1e-6, `${at}: 0.04 of a line inside the line at the top and the bottom`);
-      const own = nums.filter((t) => t.x0 >= b.x0 && t.x1 <= b.x1);
-      assert.equal(own.length, 1, `${at}: one reading per chip`);
-      assert.ok(own[0].y0 >= b.y0 - 1e-6 && own[0].y1 <= b.y1 + 1e-6, `${at}: the reading inside its chip`);
-      // a known depth is a filled bar (with a thin dark edge), an unknown one an outline: one box each
-      const seen = new Map();
-      for (const sh of shapesIn(c, bandOf(r)).filter((x) => x.pts.length === 9)) { const bx = box(sh.pts); if (bx.x1 - bx.x0 < 0.5 * line && bx.x0 >= b.x0 && bx.x1 <= b.x1) seen.set(bx.x0.toFixed(3), bx); }
-      const bars = [...seen.values()];
-      assert.equal(bars.length, 3, `${at}: Micro · Middle · Main inside its chip`);
-      assert.ok(bars.every((x) => x.y0 > own[0].y1 - 0.1 * line && x.y1 <= b.y1 + 1e-6), `${at}: under the reading`);
     }
-    // as big as before (a full line's sizes), shrunk only where the line is too narrow
-    for (const t of nums) assert.ok(Math.abs(t.size - Math.round(0.42 * line * k * 10) / 10) < 0.11, `${at}: ${t.size}`);
-    for (const t of labels) assert.ok(t.size <= 0.32 * line + 0.06 && t.size >= 0.32 * line * k - 0.11, `${at}: ${t.size}`);
-    if (aspect === 16 / 9) assert.ok(Math.abs(k - 1) < 1e-9 && nums.every((t) => Math.abs(t.size - 0.42 * line) < 0.06), `full size at 16:9 (${k})`);
+    // three marks a chip, small to large, inside it and over its word
+    for (const b of chips.slice(1)) {
+      const marks = shapesIn(c, bandOf(r)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 3).map((sh) => box(sh.pts)).filter((x) => x.x0 >= b.x0 && x.x1 <= b.x1).sort((x, y) => x.x0 - y.x0);
+      assert.equal(marks.length, 3, at);
+      assert.ok(marks.every((x, i) => !i || (x.x1 - x.x0 > marks[i - 1].x1 - marks[i - 1].x0 && x.x0 > marks[i - 1].x1 - 0.08 * line)), `${at}: Micro, Middle, Main`);
+    }
+    for (const t of nums) assert.ok(Math.abs(t.size - 0.42 * line * k) < 0.11, `${at}: ${t.size}`);
+    for (const t of labels) assert.ok(Math.abs(t.size - 0.32 * line * k) < 0.11, `${at}: ${t.size}`);
+    if (aspect === 16 / 9) assert.ok(nums.every((t) => t.size >= 0.38 * line), 'as easy to read as the lines above it');
   }
 });

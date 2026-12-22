@@ -39,7 +39,7 @@ const sim = makeSim(await (await fetch('/mockups/doubles/data/candles.json')).js
 const wasLines = ${fs.existsSync(path.join(work, 'src/analyzers/trendLife.js'))}; // (before the lines the model's adx was the time of the card's candle)
 async function put(where, title, app, T, shape, css) {
   const { after, running } = modelsAt(sim, T, 3), x = sim.candle(T), f = frameOf(shape), left = after.chart.left;
-  const model = { ...after, chart: app.chartOf(x.recent, running, 'M5', x.ranges, left, app.cardLines ? x.smc : x.smc.external), adx: app === now || wasLines ? await depthsAt(x.done, running) : x.done.at(-1).t };
+  const model = { ...after, chart: app.chartOf(x.recent, running, 'M5', x.ranges, left, app.cardLines ? x.smc : x.smc.external), adx: app === now ? sim.adxAt(T, running) : wasLines ? await depthsAt(x.done, running) : x.done.at(-1).t };
   const cv = document.createElement('canvas'); cv.width = f.width; cv.height = f.height; cv.style.width = css + 'px';
   app.drawPip(cv.getContext('2d'), model, { width: f.width, height: f.height, radius: f.radius, base: f.base });
   const d = document.createElement('div'), h = document.createElement('h2'); h.textContent = title; h.style.maxWidth = css + 'px'; d.append(h, cv); document.getElementById(where).append(d);

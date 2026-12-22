@@ -50,7 +50,7 @@ const MIN_ASPECT = 1 / 2.39, MAX_ASPECT = 2.39;
 const MIN_HEIGHT = 240;
 /** The chart's height: this share of the chart's height in a picture filling the space under the session card (20% lower). */
 export const CHART_SHARE = 0.8;
-/** The lines under the dashboard's chart (the E / I line, Trend Strength, RSI, Volume): the heights the picture is sized for. */
+/** The lines under the dashboard's chart (the E / I line, the trend line, RSI, Volume): the heights the picture is sized for. */
 const ROWS = [SMC_H, TREND_H, 1, 1];
 
 /** The chart's height (CSS px) in a picture w × h CSS px at dpr canvas px a CSS px, with the dashboard's lines under it. */

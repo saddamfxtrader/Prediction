@@ -42,10 +42,10 @@ const loop = new RenderLoop(() => {
 });
 
 const market = new MarketDataManager({ onChange: () => loop.change(), onData: () => loop.data() });
-/** The trend-strength engine of M1, M5 and M15 (its own candles: the M5 engine above is not touched). */
-const trends = new TrendFeed({ now: () => market.now(), onChange: () => loop.change() });
 /** The E / I structure of M1 and M15 (their own candles; M5's comes from the M5 engine above, as the chart shows it). */
 const structures = new StructureFeed({ now: () => market.now(), onChange: () => loop.change() });
+/** The trend engine (ADX v2) of M1, M5 and M15: the finished candles of the two above, asks for nothing. */
+const trends = new TrendFeed({ structures });
 /** The RSI engine of M1, M5 and M15: reads the candles above and the kept seconds, asks for nothing. */
 const rsiFeed = new RsiFeed({ structures, seconds: market.seconds });
 /** The volume engine (FLOW): the same candles' volumes and the kept seconds, asks for nothing. */
@@ -63,12 +63,12 @@ const patternFeed = new PatternFeed();
  * The floating window's picture: the M5 chart with its running candle, the ranges of the trend
  * now, the lines of the latest I and E CHoCH and BOS and the time left until that candle closes (on the
  * market's clock), the E / I structure of M1, M5 and M15 on one line, and right above that line the
- * trend strength of M1, M5 and M15. The chart shows the M5 cards of those two lines and nothing of M1 or
- * M15: its structure is the very ses.smc the card is made of, its ADX lines (`adx`, trends.depths) end in the very
- * M5 entry of `trend`. Also the status badge (the data's state, also without a candle
+ * trend of M1, M5 and M15 (src/data/trendFeed.js) with its one answer. The chart shows the M5 cards of those two lines
+ * and nothing of M1 or M15: its structure is the very ses.smc the card is made of, its ADX lines (`adx`) end in the very
+ * M5 row of `trend`. Also the status badge (the data's state, also without a candle
  * yet) and the market's volatility under the chart: the level of the finished candles (computed
  * once per candle, in the engine's context) lifted by how far the running candle has gone so far.
- * Above the trend strength, the RSI engine of M1, M5 and M15 (src/data/rsiFeed.js; unknown while
+ * Above the trend line, the RSI engine of M1, M5 and M15 (src/data/rsiFeed.js; unknown while
  * there is no candle, so the picture keeps its shape from the start), and above it the volume
  * engine's line (src/data/volumeFeed.js, the same way). The key level (src/data/levelFeed.js): the one
  * level that matters now, null when there is none; it is drawn as one line in the chart. The micro
@@ -90,10 +90,10 @@ function pipModel() {
   const left = (ses.openTime + e.tf.ms - market.now()) / 1000;
   const vol = live ? volOf(volatilityNow(fresh ? e.ctx.vol : null, running, elapsedShare(left * 1000, e.tf.ms))) : null;
   const rsi = rsiFeed.value({ now: market.now(), price: c, m5: fresh ? { history: e.ctx.rsi, recent, running } : null, bias: ses.smc.external });
-  const adx = trends.depths({ recent, running });
+  const { rows, adx } = trends.value({ now: market.now(), m5: fresh ? { history: e.ctx.history, running } : null });
   boardChart = { history: fresh ? e.ctx.history : [], running, ranges: ses.ranges, left, structure: ses.smc, adx };
   return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc), smc: smcOf({ ...structures.value(), M5: ses.smc }),
-    trend: trendOf(trends.value()), adx: adx && { ...adx, rows: adx.rows.slice(-recent.length || -1) }, vol, rsi, flow: volumeFeed.value({ now: market.now() }),
+    trend: trendOf(rows), adx: adx && { ...adx, rows: adx.rows.slice(-recent.length || -1) }, vol, rsi, flow: volumeFeed.value({ now: market.now() }),
     level: levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges }),
     trendlines: trendlineFeed.value({ history: fresh ? e.ctx.tl : null, running }),
     doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }),
@@ -122,7 +122,6 @@ function boardModel() {
 
 floating = new FloatingWindow(win, { pipSource: sharedModel });
 market.start();
-trends.start();
 structures.start();
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

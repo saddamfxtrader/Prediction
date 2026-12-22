@@ -1,0 +1,15 @@
+{
+ "written": "before the final part was opened, with every rule and setting frozen (the commit named in data/final.json)",
+ "data": "BTCUSDT 2026-06-01 .. 2026-11-30, sealed at download (sha256 in data/sealed.json); the first 1000 candles of each timeframe are not scored",
+ "engine": "the app's own files (src/analyzers/trend.js, trendLife.js, trendBias.js), next to the engine before it (before/trend.js) and that engine's card (two of three readings, none against)",
+ "yardsticks": "lib/truth.js and the second one of lib/setup.js, their sizes from Train as in step 2",
+ "tool": "tools/final.mjs, first run on Validation (data/final-check.json) to see that it gives the numbers published in steps 2 and 3; then once on the final part (data/final.json); it refuses a second run",
+ "holds if": {
+  "lines": "the match number (kappa) is higher than the old engine's in each of the nine places (3 timeframes x 3 depths)",
+  "levels": "each level is right more often than the one under it, and Strong is right in 75 % or more, in each of the nine places",
+  "strong against I": "Main at 1.0 or more is right less often when the small structure is against it, on each timeframe",
+  "fast change": "after it the true trend is no longer on the side it broke in 60 % or more, for Middle and Main on each timeframe",
+  "card": "WAIT 62 % or less; the true M5 Main trend on its side in 68 % or more, on the other side in 20 % or less; 26 changes a day or fewer; a side lasts 30 minutes or more (median)"
+ },
+ "after it": "nothing is changed, whatever it shows; what does not hold is reported as such"
+}
