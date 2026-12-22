@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { trendHistory, trendAhead, TREND_DEPTHS, TREND_LENGTH, TREND_NOISE, TREND_WARM, TREND_USUAL, TREND_ATR } from '../src/analyzers/trend.js';
 import { nextSwing, measuresOf, chancesOf, sureSide, percent, SURE_TURN, SURE_LENGTH, SURE_ON, SURE_GIVE, SURE_AGAINST, SURE_MEASURES } from '../src/analyzers/trendSure.js';
 import { SURE_TREES } from '../src/analyzers/trendSureTable.js';
-import { trendBias, trendOutput } from '../src/analyzers/trendBias.js';
+import { trendBias, trendOutput, cardSteps, HINT_ON, HINT_OFF, SOUND_QUIET } from '../src/analyzers/trendBias.js';
 import { atrSeries } from '../src/analyzers/range.js';
 import { TrendFeed } from '../src/data/trendFeed.js';
 import { drawPip, trendOf, chartOf, smcOf, TREND_COLORS } from '../src/ui/pipDraw.js';
@@ -25,6 +25,10 @@ import { drawPip, trendOf, chartOf, smcOf, TREND_COLORS } from '../src/ui/pipDra
  *  - never against the next larger depth or timeframe: no condition any more, a timeframe's chances come from its own candles only. In its place: just that is
  *    asked. For the answer it still holds: M15 against M5 is WAIT (asked at the feed, as before), and WAIT is never confirmed;
  *  - the swing, the mirror image, no repaint, the answer, the feed, the card: asked as before.
+ *
+ * v77: the owner asked for a larger percent, for a hint from 70 % on and for a sound when the card becomes CONFIRMED. The percent now stands in its own end of the box,
+ * half way up, so it must be clear of both words beside it (it was asked of the one on its own height); its ink is the dark one on the hint too, whose end of the
+ * box is filled. New: when the hint is on and when the sound comes (cardSteps, the feed's card), and what the hint looks like.
  */
 const DATA = JSON.parse(readFileSync(new URL('../mockups/doubles/data/candles.json', import.meta.url), 'utf8'));
 const CHECK = JSON.parse(readFileSync(new URL('../mockups/confirmed-2/data/check.json', import.meta.url), 'utf8'));
@@ -196,6 +200,80 @@ test('feed: the grades are in the card\'s rows and the chart\'s, worked out once
   assert.deepEqual([feed.output().bias, feed.output().confirmed, feed.output().reason], ['WAIT', false, 'NO DATA'], 'M15 unknown');
 });
 
+// ---------- the hint and the sound ----------
+
+/** M5 candles from a quarter of an hour on, each [side, percent, confirmed], and the M15 candles without a side that go with them; late: the newest M15 one is not there yet. */
+const Q = Date.parse('2026-12-10T00:00:00Z');
+const run = (list, late = false) => {
+  const m5 = list.map(([side, p = 0, confirmed = false], i) => row(Q + i * MS.M5, side, side, side, { main: { confirmed, up: side > 0 ? p / 100 : 0.01, down: side < 0 ? p / 100 : 0.01 } }));
+  const last = Math.floor((m5.at(-1).t + MS.M5) / MS.M15) * MS.M15 - MS.M15, m15 = [];
+  for (let t = Q - MS.M15; t <= last - (late ? MS.M15 : 0); t += MS.M15) m15.push(row(t, 0, 0, 0));
+  return cardSteps(m5, m15);
+};
+/** The same after each candle of the list. */
+const story = (list) => list.map((_, i) => run(list.slice(0, i + 1)));
+
+test('the hint: on from 70 %, kept until under 65 %, off with the side or its turn, never together with CONFIRMED, and still on after it', () => {
+  assert.deepEqual([HINT_ON, HINT_OFF, SOUND_QUIET], [70, 65, 12]);
+  const hints = (list) => story(list).map((q) => q.hint);
+  assert.deepEqual(hints([[1, 69], [1, 70], [1, 66], [1, 65], [1, 64], [1, 69], [1, 71]]), [false, true, true, true, false, false, true]);
+  assert.deepEqual(hints([[1, 80], [0], [1, 68], [-1, 68], [-1, 75], [1, 66]]), [true, false, false, false, true, false], 'another side, or none between: from the start again');
+  assert.deepEqual(hints([[-1, 88, true], [-1, 67], [-1, 60], [-1, 62, true], [-1, 66], [-1, 64]]), [false, true, false, false, true, false]);
+  assert.deepEqual(cardSteps(), { hint: false, sound: 0 }); assert.deepEqual(cardSteps([], []), { hint: false, sound: 0 });
+});
+
+test('the sound: at the candle that makes a side CONFIRMED and no other; the same side not again within an hour of its last end, the other side at once; the hint has none', () => {
+  const Y = [1, 90, true], N = [1, 72], S = [-1, 90, true], sounds = (list) => story(list).flatMap((q, i) => (q.sound ? [[i, q.sound]] : []));
+  assert.deepEqual(sounds([N, N, Y, Y, Y, N]), [[2, 1]]);
+  assert.deepEqual(sounds([N, Y, ...Array(11).fill(N), Y]), [[1, 1]], '55 minutes after its end: silent');
+  assert.deepEqual(sounds([N, Y, ...Array(12).fill(N), Y]), [[1, 1]], 'an hour: silent');
+  assert.deepEqual(sounds([N, Y, ...Array(13).fill(N), Y]), [[1, 1], [15, 1]], 'longer: it sounds');
+  assert.deepEqual(sounds([N, Y, ...Array(8).fill(N), Y, ...Array(8).fill(N), Y]), [[1, 1]], 'counted from the last one, silent or not');
+  assert.deepEqual(sounds([Y, N, S, S, [0], Y]), [[0, 1], [2, -1], [5, 1]], 'the other side: at once');
+  // M15's candle comes a moment after M5's: the sound waits for it
+  const list = [N, N, N, N, N, Y];
+  assert.deepEqual(run(list, true), { hint: false, sound: 0 }); assert.equal(run(list).sound, 1);
+  assert.equal(run(list.slice(1), true).sound, 0); // (between two M15 closes the newest one has long been there: late by a whole candle is a gap)
+});
+
+test('on real candles the hint and the sound are what the rules say, the long way, for BULL and BEAR, and never change afterwards', () => {
+  const m5 = trendHistory(REAL.M5, 'M5').rows.slice(-2600), m15 = trendHistory(REAL.M15, 'M15').rows, by = new Map(m15.map((r) => [r.t, r]));
+  const says = m5.map((r) => trendBias({ M5: r, M15: by.get(Math.floor((r.t + MS.M5) / MS.M15) * MS.M15 - MS.M15) ?? null }));
+  const first = m5.findIndex((r) => r.t >= m15[0].t + 3 * MS.M15), seen = { hint: 0, 1: 0, '-1': 0 };
+  for (let i = Math.max(first, 300); i < m5.length; i++) {
+    const b = says[i], got = cardSteps(m5.slice(Math.max(0, i - 299), i + 1), m15.filter((r) => r.t <= m5[i].t));
+    // back over the candles of the same side at 65 % or more (or confirmed) to one that puts it on
+    let j = i, on = false;
+    while (!on && b.side && says[j]?.side === b.side && (says[j].confirmed || says[j].sure >= 65)) { on = says[j].confirmed || says[j].sure >= 70; j--; }
+    assert.equal(got.hint, on && !b.confirmed, `${new Date(m5[i].t).toISOString()} hint`);
+    const sure = (k) => says[k].confirmed && says[k].side === b.side, starts = b.confirmed && !sure(i - 1);
+    let k = i - 1;
+    while (k >= i - 13 && !says[k].confirmed) k--;
+    assert.equal(got.sound, starts && !(k >= i - 13 && sure(k)) ? b.side : 0, `${new Date(m5[i].t).toISOString()} sound`);
+    seen.hint += got.hint; if (got.sound) seen[got.sound]++;
+  }
+  assert.ok(seen.hint > 100 && seen[1] >= 3 && seen[-1] >= 3, JSON.stringify(seen));
+});
+
+test('feed: the card\'s hint and sound, from the same candles as the answer, worked out once; the sound only while its candle is the newest closed one', () => {
+  const all = trendHistory(REAL.M5, 'M5').rows, m15 = trendHistory(REAL.M15, 'M15').rows;
+  let i = all.length - 1;
+  while (!cardSteps(all.slice(0, i + 1), m15.filter((r) => r.t <= all[i].t)).sound || (all[i].t + MS.M5) % MS.M15) i--; // the last sound that came with an M15 close
+  const t = all[i].t, now = t + MS.M5 + 2000, m5 = { history: done('M5', now) }, structures = { state: { M15: { candles: done('M15', now - MS.M15) } } }, feed = new TrendFeed({ structures });
+  assert.equal(feed.card({ now, m5 }).sound, null, 'M15 is not there yet');
+  structures.state = { M15: { candles: done('M15', now) } };
+  const { side } = trendBias(feed.value({ now, m5 }).rows), a = feed.card({ now, m5 }), kept = feed.steps;
+  assert.deepEqual(a, { hint: false, sound: { t, dir: side } });
+  assert.deepEqual(feed.card({ now: now + 60_000, m5 }), a); assert.equal(feed.steps, kept, 'worked out once');
+  assert.equal(feed.card({ now: now + MS.M5, m5 }).sound, null, 'the next candle has closed: too late');
+  assert.deepEqual(new TrendFeed({ structures }).card({ now, m5 }), a, 'a page opened now says the same');
+  for (const [s, q] of [[structures, null], [{ state: {} }, m5], [null, null]]) assert.deepEqual(new TrendFeed({ structures: s }).card({ now, m5: q }), { hint: false, sound: null });
+  // src/main.js: the feed's sound to the speaker the breakout has too
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /const speaker = new Speaker\(\), breakoutSound = new BreakoutSound\(\{ speaker \}\), confirmedSound = new ConfirmedSound\(\{ speaker \}\);/);
+  assert.match(main, /breakoutSound\.check\(m5\.session, m5\.tf\.ms\);\n  confirmedSound\.check\(trends\.card\(\{ now: market\.now\(\), m5: m5Candles\(m5\) \}\)\.sound\);/, 'the breakout first');
+});
+
 // ---------- the card ----------
 
 /** A 2D context that records every call with the inks it is made in. */
@@ -210,8 +288,8 @@ function recorder() {
   return c;
 }
 const FRAMES = [[1280, 720], [960, 960], [720, 1280], [1280, 536], [536, 1280], [260, 175]];
-function card(rows, [width, height] = FRAMES[0]) {
-  const c = recorder(), L = drawPip(c, { live: true, chart: chartOf([], null), smc: smcOf(null), trend: trendOf(rows) }, { width, height, radius: 60 }), r = L.rows[1];
+function card(rows, [width, height] = FRAMES[0], hint = null) {
+  const c = recorder(), L = drawPip(c, { live: true, chart: chartOf([], null), smc: smcOf(null), trend: trendOf(rows, hint) }, { width, height, radius: 60 }), r = L.rows[1];
   const inside = (q) => (q.k === 'fillText' ? q.a[2] >= r.y && q.a[2] <= r.y + r.h : q.path.length && q.path.every((p) => p[2] >= r.y - 1 && p[2] <= r.y + r.h + 1));
   return { r, line: L.line, calls: c.calls.filter(inside), all: c.calls };
 }
@@ -241,14 +319,35 @@ test('the card: how sure the side is stands at the box\'s right, clear of the wo
     const M5 = row(1, side, side, side, { main: { confirmed, up: side > 0 ? p : 0.02, down: side > 0 ? 0.02 : p } }), { calls } = card({ M1: null, M5, M15: row(1, side, side, side, { main: { phase } }) }, frame), at = `${side} ${confirmed} ${p} @ ${frame}`;
     const box = calls.find((q) => q.k === 'fill' && q.path.length > 4), xs = box.path.flatMap((o) => [o[1], o[3]].filter(Number.isFinite)), texts = calls.filter((q) => q.k === 'fillText' && q.a[1] <= Math.max(...xs)), num = texts.filter((q) => /%$/.test(q.a[0]));
     assert.deepEqual(num.map((q) => q.a[0]), [`${percent(p)}%`], at);
-    assert.equal(num[0].fill, confirmed ? T.onSide : T.text);
-    const [from, to] = wide(num[0]);
+    assert.equal(num[0].fill, confirmed || p > 0.7 ? T.onSide : T.text);
+    const [from, to] = wide(num[0]), size = (q) => parseFloat(/([\d.]+)px/.exec(q.font)[1]);
     assert.ok(to <= Math.max(...xs), at);
-    const beside = texts.filter((q) => q !== num[0] && Math.abs(q.a[2] - num[0].a[2]) < 1);
-    assert.equal(beside.length, 1, at);
-    assert.ok(wide(beside[0])[1] <= from, `${beside[0].a[0]} runs into the number: ${at}`);
+    const beside = texts.filter((q) => q !== num[0]);
+    assert.equal(beside.length, 2, `${at}: the answer and under it the reason`);
+    for (const q of beside) { assert.ok(wide(q)[1] <= from, `${q.a[0]} runs into the number: ${at}`); assert.ok(size(q) < size(num[0]), 'the number is the largest'); }
   }
   for (const M5 of [row(1, 0, 0, 0, SURE), row(1, 1, -1, 1, SURE), row(1, 1, 1, 1, { main: { phase: 'ending', up: 0.6, down: 0.1 } }), row(1, 1, 1, 1)]) assert.ok(!card({ M1: null, M5, M15: row(1, 1, 1, 1) }).calls.some((q) => q.k === 'fillText' && /%/.test(q.a[0])));
+});
+
+test('the card: the hint fills the percent\'s end of the box, behind the number and nothing else, for BULL and BEAR, at every shape; a plain side, CONFIRMED and WAIT have none', () => {
+  const rows = (side, p, confirmed = false) => ({ M1: null, M5: row(1, side, side, side, { main: { confirmed, up: side > 0 ? p : 0.02, down: side > 0 ? 0.02 : p } }), M15: row(1, side, side, side) });
+  const ends = (q) => q.calls.filter((x) => x.k === 'fillRect' && [T.bull, T.bear].includes(x.fill));
+  for (const frame of FRAMES) for (const side of [1, -1]) {
+    const c = recorder(), L = drawPip(c, { live: true, chart: chartOf([], null), smc: smcOf(null), trend: trendOf(rows(side, 0.75)) }, { width: frame[0], height: frame[1], radius: 60 }), r = L.rows[1], at = `${side} @ ${frame}`;
+    const mine = c.calls.filter((q) => (q.k === 'fillRect' || q.k === 'fillText') && q.a[q.k === 'fillRect' ? 1 : 2] >= r.y && q.a[q.k === 'fillRect' ? 1 : 2] <= r.y + r.h), end = mine.filter((q) => q.k === 'fillRect' && q.fill === T[side > 0 ? 'bull' : 'bear']);
+    assert.equal(end.length, 1, at);
+    const [x, y, w, h] = end[0].a, wide = (q) => { const n = q.a[0].length * 0.6 * parseFloat(/([\d.]+)px/.exec(q.font)[1]); return q.align === 'right' ? [q.a[1] - n, q.a[1]] : [q.a[1], q.a[1] + n]; };
+    const num = mine.find((q) => q.a[0] === '75%'), words = mine.filter((q) => q.k === 'fillText' && ['BULL SIDE ONLY', 'BEAR SIDE ONLY', 'M5 + M15'].includes(q.a[0]));
+    assert.ok(num.fill === T.onSide && wide(num)[0] > x && wide(num)[1] < x + w && num.a[2] > y && num.a[2] < y + h, at);
+    assert.equal(words.length, 2); for (const q of words) assert.ok(wide(q)[1] <= x, `${q.a[0]} outside it: ${at}`);
+  }
+  // the feed's word counts, not the percent alone; without it from 70 on
+  const has = (q, hint) => trendOf(q, hint).bias.hint;
+  assert.deepEqual([has(rows(1, 0.67), true), has(rows(1, 0.67), false), has(rows(1, 0.67)), has(rows(-1, 0.70)), has(rows(-1, 0.694))], [true, false, false, true, false]);
+  assert.deepEqual([has(rows(1, 0.9, true), true), has({ ...rows(1, 0.9), M15: null }, true), has(null, true)], [false, false, false], 'CONFIRMED has its own look, WAIT none');
+  const line = (q, hint) => JSON.stringify(card(q, FRAMES[0], hint).calls);
+  assert.notEqual(line(rows(1, 0.67), true), line(rows(1, 0.67), false)); assert.equal(line(rows(1, 0.9, true), true), line(rows(1, 0.9, true), false));
+  assert.equal(ends(card(rows(1, 0.69))).length, 0);
 });
 
 test('the card: a confirmed depth has a white rim, in any timeframe and whatever the answer; the others keep theirs', () => {

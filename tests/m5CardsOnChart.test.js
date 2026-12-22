@@ -471,7 +471,8 @@ test('src/main.js gives the chart M5\'s own values, the card\'s: one reading for
   assert.match(main, /chart: chartOf\(recent, running, 'M5', ses\.ranges, left, ses\.smc\), smc: smcOf\(\{ \.\.\.structures\.value\(\), M5: ses\.smc \}\)/, 'the chart and the card: one value');
   assert.match(main, /boardChart = \{[^}]*structure: ses\.smc, adx \}/);
   assert.match(main, /const \{ rows, adx \} = trends\.value\(\{ now: market\.now\(\), m5: fresh \? \{ history: e\.ctx\.history, running \} : null \}\);/, 'one reading for both');
-  assert.match(main, /trend: trendOf\(rows\), adx: adx && \{ \.\.\.adx, rows: adx\.rows\.slice\([^)]*\) \}/, 'the floating window: its newest candles');
+  assert.match(main, /trend: trendOf\(rows, trends\.card\(\{ now: market\.now\(\), m5: m5Candles\(e\) \}\)\.hint\), adx: adx && \{ \.\.\.adx, rows: adx\.rows\.slice\([^)]*\) \}/, 'the floating window: its newest candles, the card\'s hint from the same feed');
+  assert.match(main, /const m5Candles = \(e\) => \(e\.session && e\.ctx\?\.openTime === e\.session\.openTime \? \{ history: e\.ctx\.history \} : null\);/, 'the hint reads the very candles');
   assert.match(main, /b\.structure\), adx: b\.adx \}/, 'the dashboard: every candle');
 });
 

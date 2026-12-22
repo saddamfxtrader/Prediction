@@ -1,13 +1,16 @@
 /*
- * The breakout sounds of the M5 range (src/analyzers/range.js): a candle that closes above the
- * range plays two rising notes, one that closes below it two falling, lower notes. Each breakout
- * sounds once, when its candle has just closed (the next candle's context brings it), never for
- * an older one read from history, and not again after a reload or a reconnect (the last one
- * played is remembered). A range broken by the E CHoCH candle itself sounds too, though the
- * CHoCH drops it from the chart and the count.
+ * The app's two sounds, each once, when its M5 candle has just closed:
+ *  - the breakout of the M5 range (src/analyzers/range.js): a candle that closes above the
+ *    range plays two rising notes, one that closes below it two falling, lower notes. A range broken
+ *    by the E CHoCH candle itself sounds too, though the CHoCH drops it from the chart and the count;
+ *  - the trend card's answer becoming CONFIRMED (src/data/trendFeed.js card): three rising notes for
+ *    BULL SIDE ONLY, three falling ones for BEAR SIDE ONLY; not for the 70 % hint, and not again for the
+ *    same side within an hour.
+ * Never for an older candle read from history, and not again after a reload or a reconnect (the last one
+ * played is remembered). Both at the same close: one after the other, the breakout first.
  *
  * Browsers only let a page play sound after the user touched it: the first tap or key on the
- * page (the Pop out button too) starts the sound; a breakout before that is not played.
+ * page (the Pop out button too) starts the sound; one before that is not played.
  */
 
 /** The notes: [frequency Hz, start s, length s]. Up: E5 then B5; down: A4 then D4. */
@@ -15,8 +18,15 @@ export const BREAKOUT_TONES = Object.freeze({
   1: [[659.3, 0, 0.16], [987.8, 0.17, 0.26]],
   '-1': [[440, 0, 0.16], [293.7, 0.17, 0.3]],
 });
+/** Up: C5, E5, G5; down: E5, C5, A4. */
+export const CONFIRMED_TONES = Object.freeze({
+  1: [[523.3, 0, 0.13], [659.3, 0.13, 0.13], [784, 0.26, 0.42]],
+  '-1': [[659.3, 0, 0.13], [523.3, 0.13, 0.13], [440, 0.26, 0.42]],
+});
 const VOLUME = 0.22;
-const KEY = 'btc-range-breakout-v1';
+/** The silence between two sounds that come together (s). */
+const BETWEEN = 0.25;
+const KEY = 'btc-range-breakout-v1', CONFIRMED_KEY = 'btc-trend-confirmed-v1';
 
 /**
  * The breakout of the candle that closed just before the one opening at openTime (candles of
@@ -27,19 +37,15 @@ export function freshBreakout(breakout, openTime, ms) {
   return out && (out.dir === 1 || out.dir === -1) && out.t === openTime - ms ? out : null;
 }
 
-export class BreakoutSound {
-  /**
-   * audio(): a new AudioContext (replaceable in tests). storage: where the last breakout
-   * played is kept. doc: where the first touch is listened for.
-   */
+/** The page's audio, one for all its sounds. */
+export class Speaker {
+  /** audio(): a new AudioContext (replaceable in tests). doc: where the first touch is listened for. */
   constructor({
-    audio = () => new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(),
-    storage = globalThis.localStorage, doc = globalThis.document,
+    audio = () => new (globalThis.AudioContext ?? globalThis.webkitAudioContext)(), doc = globalThis.document,
   } = {}) {
     this.audio = audio;
-    this.storage = storage;
     this.ctx = null;
-    try { this.last = storage?.getItem(KEY) ?? null; } catch { this.last = null; }
+    this.free = 0; // the audio's time from which on nothing plays
     this.unlock = this.unlock.bind(this);
     for (const type of ['pointerdown', 'keydown', 'touchend']) doc?.addEventListener?.(type, this.unlock, { capture: true, passive: true });
   }
@@ -52,27 +58,12 @@ export class BreakoutSound {
     } catch { this.ctx = null; /* no Web Audio: silent */ }
   }
 
-  /**
-   * Plays the breakout of the candle that just closed, once. session: the running candle
-   * (openTime, breakout); ms: the candle length. Returns the direction played, or 0.
-   */
-  check(session, ms) {
-    const out = freshBreakout(session?.breakout, session?.openTime, ms);
-    if (!out) return 0;
-    const key = `${out.t}:${out.dir}`;
-    if (key === this.last) return 0;
-    this.last = key;
-    try { this.storage?.setItem(KEY, key); } catch { /* storage unavailable */ }
-    this.play(out.dir);
-    return out.dir;
-  }
-
-  /** The notes of one direction (+1 up, −1 down), when sound has been started. */
-  play(dir) {
+  /** Plays the notes (after a sound that is still playing), when sound has been started. */
+  play(notes = []) {
     const ctx = this.ctx;
     if (!ctx || ctx.state === 'closed') return false;
-    const t0 = ctx.currentTime + 0.02;
-    for (const [freq, at, len] of BREAKOUT_TONES[dir] ?? []) {
+    const t0 = Math.max(ctx.currentTime + 0.02, this.free);
+    for (const [freq, at, len] of notes) {
       const osc = ctx.createOscillator(), gain = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, t0 + at);
@@ -83,7 +74,50 @@ export class BreakoutSound {
       gain.connect(ctx.destination);
       osc.start(t0 + at);
       osc.stop(t0 + at + len + 0.02);
+      this.free = Math.max(this.free, t0 + at + len + BETWEEN);
     }
     return true;
   }
+}
+
+/** One kind of sound: the notes of its two directions, and the last one played, so that each plays once. */
+class Sound {
+  /** storage: where the last one played is kept. speaker: shared by the page's sounds (not given: its own, from audio and doc). */
+  constructor(tones, key, { storage = globalThis.localStorage, speaker, ...own } = {}) {
+    this.tones = tones;
+    this.key = key;
+    this.storage = storage;
+    this.speaker = speaker ?? new Speaker(own);
+    try { this.last = storage?.getItem(key) ?? null; } catch { this.last = null; }
+  }
+
+  unlock() { this.speaker.unlock(); }
+
+  /** Plays what happened ({ t: its candle, dir: +1 up, −1 down } or null), once. Returns the direction played, or 0. */
+  once(out) {
+    if (!out) return 0;
+    const key = `${out.t}:${out.dir}`;
+    if (key === this.last) return 0;
+    this.last = key;
+    try { this.storage?.setItem(this.key, key); } catch { /* storage unavailable */ }
+    this.play(out.dir);
+    return out.dir;
+  }
+
+  /** The notes of one direction (+1 up, −1 down), when sound has been started. */
+  play(dir) { return this.speaker.play(this.tones[dir]); }
+}
+
+export class BreakoutSound extends Sound {
+  constructor(options) { super(BREAKOUT_TONES, KEY, options); }
+
+  /** Plays the breakout of the candle that just closed, once. session: the running candle (openTime, breakout); ms: the candle length. */
+  check(session, ms) { return this.once(freshBreakout(session?.breakout, session?.openTime, ms)); }
+}
+
+export class ConfirmedSound extends Sound {
+  constructor(options) { super(CONFIRMED_TONES, CONFIRMED_KEY, options); }
+
+  /** Plays the side that became CONFIRMED with the candle that just closed, once. sound: { t, dir } or null (src/data/trendFeed.js card). */
+  check(sound) { return this.once(sound); }
 }

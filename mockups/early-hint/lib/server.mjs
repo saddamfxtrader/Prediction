@@ -1,5 +1,5 @@
 /*
- * The app's own files, only src/ui/adxCard.js comes with the mockup's box: globalThis.hintLook 0 = as the app draws it now, 1 – 3 = the looks. src/ itself is not changed.
+ * The app's own files, only src/ui/adxCard.js is the one before v77 (../before) with the mockup's box: globalThis.hintLook 0 = as the app drew it then, 1 – 3 = the looks. src/ itself is not changed.
  *   1 a bright, thick edge · 2 the percent's end of the box is filled · 3 the box fills as far as the percent. In all three the percent is bigger.
  */
 import fs from 'node:fs';
@@ -12,7 +12,7 @@ export const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const HINT = 70, BIG = 0.52;
 const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json' };
 export function card() {
-  let s = fs.readFileSync(path.join(repo, 'src/ui/adxCard.js'), 'utf8');
+  let s = fs.readFileSync(path.join(repo, 'mockups/early-hint/before/adxCard.js'), 'utf8');
   const swap = (a, b) => { if (s.split(a).length !== 2) throw new Error(`adxCard.js changed: ${a}`); s = s.replace(a, () => b); };
   swap("  chip(r.x, aw, confirmed ? ink : alpha(side ? ink : T.na, side ? 0.3 : 0.14), side ? ink : null);\n  const sx = r.x + 0.37 * u;", `  const look = globalThis.hintLook ?? 0, big = look > 0 && Number.isFinite(sure), hint = big && side !== 0 && !confirmed && sure >= ${HINT}, said0 = big ? sure + '%' : '';
   const end = big ? measure(c, said0, ${BIG} * u) + 0.26 * u : 0; // the percent's end of the box

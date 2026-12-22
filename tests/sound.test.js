@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BreakoutSound, freshBreakout, BREAKOUT_TONES } from '../src/ui/sound.js';
+import { Speaker, BreakoutSound, ConfirmedSound, freshBreakout, BREAKOUT_TONES, CONFIRMED_TONES } from '../src/ui/sound.js';
 
 /*
  * The range breakout sounds: rising notes for a close above the range, falling, lower ones for a
  * close below; each breakout once (also across a reload), only when its candle has just closed,
- * and only once the user has touched the page (browsers allow no sound before).
+ * and only once the user has touched the page (browsers allow no sound before). The card's CONFIRMED:
+ * three notes, the same rules (when it is due: tests/trendSure.test.js).
  */
 const M5 = 300_000, OPEN = 1000 * M5;
 
@@ -91,4 +92,37 @@ test('not again after a reload or a reconnect; nothing before the user touched t
   doc.touch();
   assert.equal(ctxs.length, 1);
   assert.deepEqual(Object.keys(doc.on).sort(), ['keydown', 'pointerdown', 'touchend']);
+});
+
+test('CONFIRMED: three rising notes for BULL, three falling ones for BEAR, once each, also after a reload; not the breakout\'s', () => {
+  const storage = memory(), doc = page(), ctxs = [], make = () => new ConfirmedSound({ audio: () => { const a = new FakeAudio(); ctxs.push(a); return a; }, storage, doc });
+  const sound = make(), up = { t: OPEN, dir: 1 }, down = { t: OPEN + 9 * M5, dir: -1 };
+  doc.touch();
+  assert.equal(sound.check(null), 0);
+  assert.equal(sound.check(up), 1); assert.equal(sound.check(up), 0, 'the same one: not again');
+  const a = ctxs[0].notes.splice(0);
+  assert.equal(sound.check(down), -1);
+  const b = ctxs[0].notes.splice(0), rises = (q) => q.every((n, i) => !i || (n.freq > q[i - 1].freq && n.start > q[i - 1].start)), falls = (q) => q.every((n, i) => !i || (n.freq < q[i - 1].freq && n.start > q[i - 1].start));
+  assert.deepEqual([a.length, b.length], [3, 3]); assert.ok(rises(a) && falls(b));
+  for (const d of [1, -1]) assert.notEqual(CONFIRMED_TONES[d].length, BREAKOUT_TONES[d].length);
+  doc.on.pointerdown.length = 0; // the page is reloaded inside the same candle
+  const again = make(); doc.touch();
+  assert.equal(again.check(down), 0); assert.equal(ctxs[1].notes.length, 0);
+  // kept apart from the breakout's: the same candle and direction still sounds there
+  assert.equal(new BreakoutSound({ storage, doc: null }).check(session({ t: down.t, dir: -1 }, down.t + M5), M5), -1);
+});
+
+test('one speaker for both: at the same close the breakout first, as ever, then CONFIRMED, never over each other; alone each starts at once', () => {
+  const doc = page(), ctxs = [], speaker = new Speaker({ audio: () => { const a = new FakeAudio(); ctxs.push(a); return a; }, doc });
+  const out = new BreakoutSound({ speaker, storage: memory() }), sure = new ConfirmedSound({ speaker, storage: memory() });
+  doc.touch();
+  assert.equal(ctxs.length, 1, 'one audio');
+  const audio = ctxs[0];
+  out.check(session({ t: OPEN - M5, dir: 1 }), M5); sure.check({ t: OPEN - M5, dir: 1 });
+  const [a, b] = [audio.notes.slice(0, 2), audio.notes.slice(2)], near = (x, y) => Math.abs(x - y) < 1e-9;
+  assert.equal(b.length, 3); assert.ok(near(a[0].start, audio.currentTime + 0.02) && near(a[1].start, audio.currentTime + 0.19), 'the breakout as ever');
+  assert.ok(Math.min(...b.map((n) => n.start)) > Math.max(...a.map((n) => n.stop)) + 0.1 && b[0].start < audio.currentTime + 1, 'after it, within a second');
+  audio.notes.length = 0; audio.currentTime += 60;
+  sure.check({ t: OPEN + 12 * M5, dir: -1 });
+  assert.ok(near(audio.notes[0].start, audio.currentTime + 0.02));
 });
