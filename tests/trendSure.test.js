@@ -1,73 +1,122 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { trendHistory, trendAhead, TREND_DEPTHS, TREND_WARM, TREND_USUAL, TREND_ATR } from '../src/analyzers/trend.js';
-import { nextSwing, firmAt, trendConfirm, SURE_TURN, SURE_BACK, SURE_FRESH } from '../src/analyzers/trendSure.js';
+import { trendHistory, trendAhead, TREND_DEPTHS, TREND_LENGTH, TREND_NOISE, TREND_WARM, TREND_USUAL, TREND_ATR } from '../src/analyzers/trend.js';
+import { nextSwing, measuresOf, chancesOf, sureSide, percent, SURE_TURN, SURE_LENGTH, SURE_ON, SURE_GIVE, SURE_AGAINST, SURE_MEASURES } from '../src/analyzers/trendSure.js';
+import { SURE_TREES } from '../src/analyzers/trendSureTable.js';
 import { trendBias, trendOutput } from '../src/analyzers/trendBias.js';
 import { atrSeries } from '../src/analyzers/range.js';
 import { TrendFeed } from '../src/data/trendFeed.js';
 import { drawPip, trendOf, chartOf, smcOf, TREND_COLORS } from '../src/ui/pipDraw.js';
-import { confirm, grade } from '../mockups/adx-v2/lib/confirmed.js';
 
 /*
- * CONFIRMED, the second grade of a side (src/analyzers/trendSure.js): the rule itself, held against the one that was measured
- * (mockups/adx-v2/CONFIRMED.md), and what the card says of it (src/ui/adxCard.js). On the chart's lines: tests/m5CardsOnChart.test.js.
+ * How sure a side is (src/analyzers/trendSure.js): the chance of up and down, and CONFIRMED, the second grade of a side, made of them. Held
+ * against the study's own program (mockups/confirmed-2/README.md), and what the card says of it (src/ui/adxCard.js). On the chart's lines:
+ * tests/m5CardsOnChart.test.js.
  *
- * What must hold: it is the measured rule and no other; nothing repaints, nothing looks ahead; never on WAIT, on a side that is
- * weakening or ending, or on the running candle; unknown is never confirmed; and a card without it is drawn as it was before.
+ * What must hold: it is the measured formula and no other; nothing repaints, nothing looks ahead; never on WAIT, on a depth without a side,
+ * or on the running candle; unknown is never confirmed; and a card without it is drawn as it was before.
+ *
+ * Until v75 CONFIRMED was a rule of six conditions (now only in mockups/adx-v2/lib/confirmed.js, to compare with). The owner asked for a better one, so what
+ * the tests of that rule stood for has changed. Each old question and what became of it:
+ *  - it is the measured rule: still asked, of the new formula, and now against another program (Python) instead of a second copy in JavaScript;
+ *  - the rule the long way (Strong, not running out, near a fresh best): those conditions are gone. In their place: the eight measures and the limits, the long way;
+ *  - every condition of a depth's own part is needed: gone with the conditions. In its place: what makes a side sure and what ends it;
+ *  - never against the next larger depth or timeframe: no condition any more, a timeframe's chances come from its own candles only. In its place: just that is
+ *    asked. For the answer it still holds: M15 against M5 is WAIT (asked at the feed, as before), and WAIT is never confirmed;
+ *  - the swing, the mirror image, no repaint, the answer, the feed, the card: asked as before.
  */
 const DATA = JSON.parse(readFileSync(new URL('../mockups/doubles/data/candles.json', import.meta.url), 'utf8'));
-const MS = { M1: 60_000, M5: 300_000, M15: 900_000 }, IDS = ['M1', 'M5', 'M15'], NEXT = { M1: 'M5', M5: 'M15' };
+const CHECK = JSON.parse(readFileSync(new URL('../mockups/confirmed-2/data/check.json', import.meta.url), 'utf8'));
+const MS = { M1: 60_000, M5: 300_000, M15: 900_000 }, IDS = ['M1', 'M5', 'M15'];
 /** Real BTC/USDT candles, December 2026. */
 const REAL = Object.fromEntries(IDS.map((id) => [id, DATA[id].map(([t, o, h, l, c]) => ({ t, o, h, l, c }))]));
-const newest = (H) => H.rows.at(-1), sures = (r) => TREND_DEPTHS.map((d) => r[d].confirmed);
+const newest = (H) => H.rows.at(-1), sures = (r) => TREND_DEPTHS.map((d) => r[d].confirmed), told = (r) => TREND_DEPTHS.map((d) => [r[d].up, r[d].down, r[d].confirmed]);
 const done = (id, now, keep = 999) => REAL[id].filter((b) => b.t + MS[id] <= now).slice(-keep);
 /** The three histories as the feed has them at a time. */
-function at(now) {
-  const M15 = trendConfirm(trendHistory(done('M15', now), 'M15')), M5 = trendConfirm(trendHistory(done('M5', now), 'M5'), M15);
-  return { M1: trendConfirm(trendHistory(done('M1', now), 'M1'), M5), M5, M15 };
-}
+const at = (now) => Object.fromEntries(IDS.map((id) => [id, trendHistory(done(id, now), id)]));
 const NOW = Date.parse('2026-12-18T00:00:00Z');
-/** Main's side of the newest candle of a history that had closed when a candle of `ms` opened at t did. */
-const mainAt = (H, ms) => (t) => H.rows.findLast((r) => r.t + MS[H.id] <= t + ms)?.main.side ?? 0;
 
-// ---------- the rule ----------
+// ---------- the formula ----------
 
-test('the rule is the measured one: on real candles every depth of every timeframe, and the answer, are confirmed exactly where the research says so', () => {
-  let n = 0, yes = 0;
-  for (const now of [NOW, NOW - 3 * 86_400_000]) {
-    const H = at(now);
-    for (const id of IDS) {
-      const rows = confirm(done(id, now), H[id].rows, id, NEXT[id] ? mainAt(H[NEXT[id]], MS[id]) : undefined);
-      H[id].rows.forEach((r, i) => TREND_DEPTHS.forEach((d) => { n++; if (r[d].confirmed) yes++; assert.equal(r[d].confirmed, rows[i][d].sure, `${id} ${d} ${new Date(r.t).toISOString()}`); }));
-      if (id === 'M5') H.M5.rows.forEach((r, i) => { const M15 = H.M15.rows.findLast((q) => q.t + MS.M15 <= r.t + MS.M5); if (M15) assert.equal(trendBias({ M5: r, M15 }).confirmed, grade({ M5: rows[i], M15 }).sure); });
-    }
+test('the chances are the measured ones: on real candles, every depth of every timeframe, as the study\'s own program says', () => {
+  const off = [];
+  for (const id of IDS) {
+    const rows = trendHistory(REAL[id].slice(-CHECK.keep), id).rows.slice(-CHECK.last);
+    for (const d of TREND_DEPTHS) rows.forEach((r, i) => off.push(Math.abs(r[d].up - CHECK[id][d][i][0]), Math.abs(r[d].down - CHECK[id][d][i][1])));
   }
-  assert.ok(n > 8000 && yes > 500, `${yes} of ${n}`);
+  assert.equal(off.length, 9 * 2 * CHECK.last);
+  // (the table's limits are written with three digits: a measure that falls between a limit and its rounding takes the other branch, now and then)
+  assert.ok(off.filter((x) => x > 0.01).length <= 0.02 * off.length, `${off.filter((x) => x > 0.01).length} of ${off.length} differ`);
+  assert.ok(Math.max(...off) < 0.12, `${Math.max(...off)}`);
 });
 
-test('the rule, the long way: a confirmed side is Strong, not running out, with its own swing, near that swing\'s fresh best, and nothing larger is against it', () => {
-  const H = at(NOW), seen = { yes: 0, no: 0 };
+test('the eight measures, the long way', () => {
+  let n = 0;
   for (const id of IDS) {
-    const list = done(id, NOW), atr = atrSeries(list, TREND_ATR), above = NEXT[id] ? mainAt(H[NEXT[id]], MS[id]) : () => 0;
-    H[id].rows.forEach((r, j) => {
-      const i = TREND_WARM + j, usual = atr.slice(i - TREND_USUAL + 1, i + 1).sort((p, q) => p - q)[TREND_USUAL / 2];
-      const larger = { micro: r.middle.side, middle: r.main.side, main: above(r.t) };
-      for (const d of TREND_DEPTHS) {
-        const s = r[d];
-        if (!s.confirmed) { seen.no++; continue; }
-        seen.yes++;
-        assert.equal(s.level, 3 * s.side);
-        assert.ok(['start', 'rising', 'steady'].includes(s.phase), s.phase);
-        assert.notEqual(larger[d], -s.side);
-        // the best of the last few candles is the best for long: none of the candles since the swing's turn is beyond it
-        const fresh = list.slice(i - SURE_FRESH[d], i + 1), best = s.side > 0 ? Math.max(...fresh.map((b) => b.h)) : Math.min(...fresh.map((b) => b.l));
-        const back = s.side * (best - list[i].c);
-        assert.ok(back < SURE_BACK * SURE_TURN[id][d] * usual + 1e-9, `${id} ${d}: ${back} back`);
+    const list = done(id, NOW), atr = atrSeries(list, TREND_ATR), H = trendHistory(list, id);
+    for (const d of TREND_DEPTHS) {
+      const len = TREND_LENGTH[d], k = 2 / (len + 1), ema = [];
+      list.forEach((b, i) => ema.push(i ? ema[i - 1] + k * (b.c - ema[i - 1]) : b.c));
+      for (let i = TREND_WARM; i < list.length; i += 7) {
+        const usual = atr.slice(i - TREND_USUAL + 1, i + 1).sort((p, q) => p - q)[TREND_USUAL / 2], unit = usual * Math.sqrt(len) * TREND_NOISE[id][d];
+        const w = list.slice(i - len + 1, i + 1), hi = Math.max(...w.map((b) => b.h)), lo = Math.min(...w.map((b) => b.l)), c = list[i].c, way = c - list[i - len].c;
+        const steps = w.reduce((s, b, j) => s + Math.abs(b.c - list[i - len + j].c), 0), r = H.rows[i - TREND_WARM][d];
+        const half = { dir: 1, hi: 107, hiAt: i, lo: 100, loAt: i - 9 }, whole = { dir: -1, hi: 107, hiAt: i - 30, lo: 95, loAt: i - 4 };
+        const got = measuresOf(list, i, { n: len, unit, ema: ema[i], v: r.v, half, whole, turn: 10, length: 26 });
+        const want = [(c - ema[i]) / unit, (ema[i] - ema[i - 1]) / usual * Math.sqrt(len) / TREND_NOISE[id][d], ((c - lo) - (hi - c)) / (hi - lo), way / steps, way / unit, (hi - lo) / unit, 7 / 5, -4 / 26];
+        got.forEach((x, j) => assert.ok(Math.abs(x - want[j]) < 1e-9, `${id} ${d} ${SURE_MEASURES[j]}: ${x}, ${want[j]}`));
+        n++;
       }
-    });
+    }
   }
-  assert.ok(seen.yes > 250 && seen.no > 10 * 250, JSON.stringify(seen));
+  assert.ok(n > 500, `${n}`);
+  const flat = Array.from({ length: 6 }, () => ({ h: 5, l: 5, c: 5 })), none = { dir: 0, hi: 5, hiAt: 0, lo: 5, loAt: 0 };
+  assert.ok(measuresOf(flat, 5, { n: 4, unit: 1, ema: 5, v: 0, half: none, whole: none, turn: 1, length: 7 }).every((x) => x === 0 || Object.is(x, -0)), 'a market that does not move: nothing, never NaN');
+});
+
+test('the table: whole and in range; the chances stay between 0 and 1, up and down change places when every sign turns, and nothing that speaks for a side makes it less likely', () => {
+  const size = (q) => { if (typeof q === 'number') { assert.ok(Math.abs(q) < 1); return 1; } assert.equal(q.length, 4); assert.ok(Number.isInteger(q[0]) && SURE_MEASURES[q[0]] && Number.isFinite(q[1])); return size(q[2]) + size(q[3]); };
+  assert.equal(SURE_TREES.length, 40);
+  assert.ok(SURE_TREES.every((t) => size(t) <= 8));
+  let seed = 5; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), wide = SURE_MEASURES.indexOf('wide'), fresh = SURE_MEASURES.indexOf('fresh');
+  for (let k = 0; k < 3000; k++) {
+    const x = SURE_MEASURES.map((m, j) => (j === wide ? 4 * rnd() : j === 2 || j === 3 ? 2 * rnd() - 1 : 5 * rnd() - 2.5)), p = chancesOf(x), q = chancesOf(x.map((v, j) => (j === wide ? v : -v)));
+    assert.ok(p.up > 0 && p.up < 1 && p.down > 0 && p.down < 1);
+    assert.deepEqual([q.up, q.down], [p.down, p.up]);
+    const j = Math.floor(8 * rnd()); if (j === wide || j === fresh) continue;
+    const more = chancesOf(x.map((v, i) => (i === j ? v + rnd() : v)));
+    assert.ok(more.up >= p.up - 1e-12 && more.down <= p.down + 1e-12, `${SURE_MEASURES[j]} at ${x}`);
+  }
+});
+
+test('a side is confirmed from its limit on and until it has given back SURE_GIVE; the other side\'s chance counts against it twice; the other side only when it reaches the limit itself', () => {
+  for (const d of TREND_DEPTHS) {
+    const on = SURE_ON[d], ask = (was, side, p, o = 0) => sureSide(was, side > 0 ? { up: p, down: o } : { up: o, down: p }, d);
+    for (const side of [1, -1]) {
+      assert.deepEqual([ask(0, side, on), ask(0, side, on - 0.001)], [side, 0]);
+      assert.deepEqual([ask(side, side, on - SURE_GIVE + 1e-9), ask(side, side, on - SURE_GIVE - 0.001)], [side, 0]);
+      assert.deepEqual([ask(0, side, on + 0.1, 0.1 / SURE_AGAINST - 1e-9), ask(0, side, on + 0.1, 0.1 / SURE_AGAINST + 0.001)], [side, 0]);
+      assert.equal(ask(-side, side, on + 0.05), side, 'at once from one to the other');
+      assert.equal(ask(-side, side, on - 0.05), 0);
+    }
+  }
+  assert.deepEqual([0, 0.004, 0.5, 0.876, 0.999, 1].map(percent), [1, 1, 50, 88, 99, 99]);
+});
+
+test('on real candles a side is confirmed exactly where its chances say so, and only on a depth that has that side', () => {
+  let yes = 0, n = 0, no = 0;
+  for (const id of IDS) for (const d of TREND_DEPTHS) {
+    let was = null;
+    for (const r of trendHistory(done(id, NOW), id).rows) {
+      const s = r[d], score = Math.max(s.up - SURE_AGAINST * s.down, s.down - SURE_AGAINST * s.up), side = s.up > s.down ? 1 : -1;
+      n++;
+      if (s.confirmed) { yes++; assert.equal(s.side, side); assert.ok(score >= SURE_ON[d] - SURE_GIVE); if (was !== null && was < SURE_ON[d] - SURE_GIVE) assert.ok(score >= SURE_ON[d], 'it begins at the limit'); }
+      else if (score >= SURE_ON[d]) { no++; assert.notEqual(s.side, side, 'sure enough and not confirmed: only when the engine has another side, or none'); }
+      was = score;
+    }
+  }
+  assert.ok(yes > 250 && n > 4000 && no < yes, `${yes} of ${n}, ${no}`);
 });
 
 test('the swing: it follows the best, turns only once price is more than `turn` back from it; before its first turn it has no way and follows both ends; not known how far: it never turns', () => {
@@ -80,90 +129,59 @@ test('the swing: it follows the best, turns only once price is more than `turn` 
   const seen = JSON.stringify(w[7]); nextSwing(w[7], b(99, 80), 8, 10); assert.equal(JSON.stringify(w[7]), seen, 'the swing given is not changed');
 });
 
-test('a depth\'s own part: every one of its conditions is needed, up and down alike', () => {
-  for (const side of [1, -1]) {
-    const s = { side, level: 3 * side, phase: 'steady' }, w = { dir: side, hi: 100, lo: 100, hiAt: 50, loAt: 50 }, c = 100 - side * 2, ask = (o = {}, p = {}, q = {}) => firmAt({ ...s, ...o }, { ...w, ...p }, q.c ?? c, q.i ?? 52, 10, q.d ?? 'middle');
-    assert.equal(ask(), true);
-    for (const phase of ['start', 'rising']) assert.equal(ask({ phase }), true, phase);
-    for (const o of [{ side: 0, level: 0 }, { level: 2 * side }, { level: side }, { phase: 'weakening' }, { phase: 'ending' }]) assert.equal(ask(o), false, JSON.stringify(o));
-    for (const dir of [0, -side]) assert.equal(ask({}, { dir }), false, 'the swing goes another way, or none');
-    assert.equal(ask({}, {}, { c: 100 - side * 3 }), false, 'too far back');
-    for (const [d, n] of Object.entries(SURE_FRESH)) assert.deepEqual([ask({}, {}, { d, i: 50 + n }), ask({}, {}, { d, i: 51 + n })], [true, false], `${d}: an old best`);
-  }
-});
-
 test('upside down candles give the mirror image', () => {
   const flip = (l) => l.map((b) => ({ t: b.t, o: 2e5 - b.o, c: 2e5 - b.c, h: 2e5 - b.l, l: 2e5 - b.h })), grades = (f) => {
-    const M15 = trendConfirm(trendHistory(f(done('M15', NOW)), 'M15')), M5 = trendConfirm(trendHistory(f(done('M5', NOW)), 'M5'), M15);
-    return [M15, M5].map((H) => H.rows.map((r) => TREND_DEPTHS.map((d) => (r[d].confirmed ? r[d].side : 0))));
+    return ['M15', 'M5'].map((id) => trendHistory(f(done(id, NOW)), id)).map((H) => H.rows.map((r) => TREND_DEPTHS.map((d) => (r[d].confirmed ? r[d].side : 0))));
   };
   const a = grades((l) => l), b = grades(flip);
   assert.deepEqual(b.map((H) => H.map((r) => r.map((x) => -x || 0))), a);
   assert.ok(a.flat(2).filter(Boolean).length > 100);
 });
 
-// ---------- the next larger timeframe ----------
+// ---------- a timeframe's own candles, and only those that are finished ----------
 
-/** A history of rows made by hand: Main's side at each, all three firm. */
-const S = (side, o = {}) => ({ v: side, side, was: side, to: 0, level: 3 * side, phase: side ? 'steady' : 'flat', way: null, fast: 0, last: side, age: 4, more: false, strength: side ? 70 : 12, hit: false, firm: Boolean(side), confirmed: false, ...o });
+/** A history of rows made by hand: Main's side at each, as the engine gives them. */
+const S = (side, o = {}) => ({ v: side, side, was: side, to: 0, level: 3 * side, phase: side ? 'steady' : 'flat', way: null, fast: 0, last: side, age: 4, more: false, strength: side ? 70 : 12, hit: false, up: null, down: null, confirmed: false, ...o });
 const row = (t, micro, middle, main, o = {}) => ({ t, micro: S(micro, o.micro), middle: S(middle, o.middle), main: S(main, o.main) });
-const hist = (id, rows) => ({ id, t: rows.at(-1).t, rows });
-
-test('a depth is not confirmed against the next larger one; Main is held against Main of the next timeframe, by the candle that had closed by then', () => {
-  const Q = MS.M15, five = [0, 1, 2, 3, 4, 5].map((i) => row(Q + i * MS.M5, 1, 1, 1)), ask = (mains) => trendConfirm(hist('M5', five), hist('M15', mains.map((s, i) => row(i * Q, 0, 0, s)))).rows.map((r) => r.main.confirmed);
-  assert.deepEqual(ask([1, 1, 1]), Array(6).fill(true));
-  assert.deepEqual(ask([0, 0, 0]), Array(6).fill(true), 'none there is not against it');
-  // M15's candle opened at Q closes with the third M5 candle, the one opened at 2 Q with the sixth
-  assert.deepEqual(ask([-1, 1, -1]), [false, false, true, true, true, false]);
-  assert.deepEqual(sures(trendConfirm(hist('M15', [row(0, 1, -1, 1)])).rows[0]), [false, false, true]);
-  assert.deepEqual(sures(trendConfirm(hist('M15', [row(0, 1, 0, -1)])).rows[0]), [true, false, true]);
-  assert.deepEqual(sures(trendConfirm(hist('M15', [row(0, 1, 1, 1, { middle: { firm: false } })])).rows[0]), [true, false, true]);
-});
-
-test('a larger timeframe that is not known confirms nothing of Main; its newest candle a moment late: the one before it counts until it is there', () => {
-  const five = hist('M5', [row(2 * MS.M15 - MS.M5, 1, 1, 1)]), ask = (H) => sures(newest(trendConfirm(five, H)));
-  for (const H of [null, undefined, hist('M1', [row(0, 1, 1, 1)]), hist('M15', [row(-5 * MS.M15, 1, 1, 1)])]) assert.deepEqual(ask(H), [true, true, false]);
-  assert.deepEqual(ask(hist('M15', [row(0, 1, 1, 1)])), [true, true, true], 'the candle opened at one quarter is not here yet');
-  assert.deepEqual(ask(hist('M15', [row(0, 1, 1, -1)])), [true, true, false]);
-  assert.deepEqual(ask(hist('M15', [row(0, 1, 1, 1), row(MS.M15, 1, 1, -1)])), [true, true, false]);
-  assert.equal(trendConfirm(null), null);
-});
-
-test('no repaint, no lookahead: what was said when a candle closed is what every later history says of it; the history given is not changed', () => {
-  const last = at(NOW), said = Object.fromEntries(IDS.map((id) => [id, new Map(last[id].rows.map((r) => [r.t, sures(r)]))]));
+test('no repaint, no lookahead: what was said when a candle closed is what every later history says of it, chances and all, up to the oldest one it still shows', () => {
+  const last = at(NOW), said = Object.fromEntries(IDS.map((id) => [id, new Map(last[id].rows.map((r) => [r.t, told(r)]))]));
   let n = 0;
   for (let k = 1; k <= 60; k++) {
     const H = at(NOW - k * 35 * MS.M1);
-    for (const id of IDS) for (const r of H[id].rows.slice(-40)) { const now = said[id].get(r.t); if (now) { assert.deepEqual(sures(r), now, `${id} ${new Date(r.t).toISOString()}`); n++; } }
+    for (const id of IDS) for (const r of H[id].rows.slice(-40)) { const now = said[id].get(r.t); if (now) { assert.deepEqual(told(r), now, `${id} ${new Date(r.t).toISOString()}`); n++; } }
   }
   assert.ok(n > 4000, `${n}`);
-  const H = trendHistory(done('M5', NOW), 'M5'), was = JSON.stringify(H), G = trendConfirm(H, last.M15);
-  assert.equal(JSON.stringify(H), was);
-  assert.ok(H.rows.every((r) => sures(r).every((x) => x === false)) && G.rows.some((r) => r.main.confirmed));
-  assert.deepEqual(sures(trendAhead(G, { t: G.t + MS.M5, c: done('M5', NOW).at(-1).c })), [false, false, false], 'the running candle is never confirmed');
+  const G = last.M5, ahead = trendAhead(G, { t: G.t + MS.M5, c: done('M5', NOW).at(-1).c });
+  assert.ok(G.rows.some((r) => r.main.confirmed));
+  assert.deepEqual(told(ahead), TREND_DEPTHS.map(() => [null, null, false]), 'the running candle has no chance and is never confirmed');
 });
 
 // ---------- the answer, the output, the feed ----------
 
 test('the answer is confirmed only with a side, and only by M5\'s Main; WAIT never is', () => {
-  const sure = { main: { confirmed: true } }, up = row(1, 1, 1, 1, sure), ask = (M5, M15) => { const b = trendBias({ M5, M15 }); return [b.side, b.confirmed]; };
+  const sure = { main: { confirmed: true, up: 0.876, down: 0.05 } }, up = row(1, 1, 1, 1, sure), ask = (M5, M15) => { const b = trendBias({ M5, M15 }); return [b.side, b.confirmed]; };
   assert.deepEqual(ask(up, row(1, 1, 1, 1)), [1, true]);
   assert.deepEqual(ask(row(1, -1, -1, -1, sure), row(1, 0, 0, 0)), [-1, true]);
   assert.deepEqual(ask(row(1, 1, 1, 1, { micro: { confirmed: true }, middle: { confirmed: true } }), row(1, 1, 1, 1, sure)), [1, false]);
   for (const [M5, M15] of [[up, null], [null, up], [up, row(1, 1, 1, -1)], [row(1, 1, -1, 1, sure), up], [row(1, 1, 1, 1, { main: { confirmed: true, phase: 'ending' } }), up]]) assert.deepEqual(ask(M5, M15), [0, false]);
+  const how = (M5, M15) => trendBias({ M5, M15 }).sure, two = { main: { up: 0.31, down: 0.624 } };
+  assert.deepEqual([how(up, up), how(row(1, 1, 1, 1, two), up), how(row(1, -1, -1, -1, two), row(1, 0, 0, 0)), how(row(1, 1, 1, 1), up)], [88, 31, 62, null], 'the chance of the side it says, whatever it is');
+  assert.deepEqual([how(up, null), how(up, row(1, 1, 1, -1)), how(row(1, 1, -1, 1, sure), up)], [null, null, null], 'WAIT has none');
   const out = trendOutput({ M1: null, M5: up, M15: up });
+  assert.deepEqual([out.sure, out.M5.main.up, out.M5.main.down, out.M5.micro.up], [88, 88, 5, null]);
   assert.deepEqual([out.bias, out.confirmed, out.M5.main.confirmed, out.M5.micro.confirmed], ['BULL', true, true, false]);
   assert.throws(() => { out.confirmed = false; }, TypeError);
 });
 
-test('feed: the grades are in the card\'s rows and the chart\'s, worked out once; a new M15 candle that turns against M5 takes it back at once', () => {
+test('feed: the grades are in the card\'s rows and the chart\'s, worked out once; M5\'s are its own whatever M15 does, but the answer waits at once when M15 turns against it', () => {
   const src = readFileSync(new URL('../src/analyzers/trendSure.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /rest\.js|fetch\(|import /, 'no data of its own');
+  assert.doesNotMatch(src, /rest\.js|fetch\(/, 'no data of its own');
+  assert.deepEqual(src.match(/^import .*$/gm), ["import { SURE_TREES } from './trendSureTable.js';"]);
   const state = () => ({ M1: { candles: done('M1', NOW) }, M15: { candles: done('M15', NOW) } }), m5 = { history: done('M5', NOW), running: null };
   const structures = { state: state() }, feed = new TrendFeed({ structures }), a = feed.value({ now: NOW, m5 }), H = at(NOW);
   for (const id of IDS) assert.deepEqual(a.rows[id], newest(H[id]), id);
   assert.equal(a.rows.M5.main.confirmed, true, 'a moment with a confirmed M5 Main');
-  assert.equal(feed.output().confirmed, true);
+  assert.deepEqual([feed.output().confirmed, feed.output().bias, feed.output().sure], [true, 'BEAR', percent(a.rows.M5.main.down)]);
   assert.deepEqual(a.adx.rows, H.M5.rows);
   assert.equal(feed.value({ now: NOW + 500, m5 }).adx.rows, a.adx.rows, 'nothing new: the same rows');
   // the same M15 candles after a rise as steep as it takes
@@ -171,9 +189,11 @@ test('feed: the grades are in the card\'s rows and the chart\'s, worked out once
   structures.state = { ...state(), M15: { candles: up } };
   const b = feed.value({ now: NOW + 1000, m5 });
   assert.equal(b.rows.M15.main.side, 1);
-  assert.deepEqual([b.rows.M5.main.side, b.rows.M5.main.confirmed, feed.output().bias, feed.output().confirmed], [-1, false, 'WAIT', false]);
+  assert.equal(b.rows.M5, a.rows.M5, 'the very same row');
+  assert.deepEqual([feed.output().bias, feed.output().confirmed, feed.output().sure], ['WAIT', false, null]);
   structures.state = { ...state(), M15: null };
-  assert.equal(feed.value({ now: NOW + 2000, m5 }).rows.M5.main.confirmed, false, 'M15 unknown');
+  feed.value({ now: NOW + 2000, m5 });
+  assert.deepEqual([feed.output().bias, feed.output().confirmed, feed.output().reason], ['WAIT', false, 'NO DATA'], 'M15 unknown');
 });
 
 // ---------- the card ----------
@@ -195,7 +215,7 @@ function card(rows, [width, height] = FRAMES[0]) {
   const inside = (q) => (q.k === 'fillText' ? q.a[2] >= r.y && q.a[2] <= r.y + r.h : q.path.length && q.path.every((p) => p[2] >= r.y - 1 && p[2] <= r.y + r.h + 1));
   return { r, line: L.line, calls: c.calls.filter(inside), all: c.calls };
 }
-const SURE = { main: { confirmed: true } }, T = TREND_COLORS;
+const SURE = { main: { confirmed: true, up: 0.88, down: 0.88 } }, T = TREND_COLORS;
 
 test('the card: a confirmed side fills its box whole and says ✓ CONFIRMED in the place of the reason, for BULL and BEAR, at every shape inside its box', () => {
   for (const side of [1, -1]) for (const frame of FRAMES) {
@@ -213,6 +233,22 @@ test('the card: a confirmed side fills its box whole and says ✓ CONFIRMED in t
     assert.equal(tick.length, 1, 'the tick is a path, not a letter of a font');
     assert.ok(Math.max(...tick[0].path.map((p) => p[1])) < word.a[1], 'left of the word');
   }
+});
+
+test('the card: how sure the side is stands at the box\'s right, clear of the words beside it, at every shape; WAIT has no number', () => {
+  const wide = (q) => { const w = q.a[0].length * 0.6 * parseFloat(/([\d.]+)px/.exec(q.font)[1]), x = q.align === 'right' ? q.a[1] - w : q.a[1]; return [x, x + w]; };
+  for (const frame of FRAMES) for (const side of [1, -1]) for (const confirmed of [true, false]) for (const phase of ['steady', 'ending']) for (const p of [0.07, 0.784, 1]) {
+    const M5 = row(1, side, side, side, { main: { confirmed, up: side > 0 ? p : 0.02, down: side > 0 ? 0.02 : p } }), { calls } = card({ M1: null, M5, M15: row(1, side, side, side, { main: { phase } }) }, frame), at = `${side} ${confirmed} ${p} @ ${frame}`;
+    const box = calls.find((q) => q.k === 'fill' && q.path.length > 4), xs = box.path.flatMap((o) => [o[1], o[3]].filter(Number.isFinite)), texts = calls.filter((q) => q.k === 'fillText' && q.a[1] <= Math.max(...xs)), num = texts.filter((q) => /%$/.test(q.a[0]));
+    assert.deepEqual(num.map((q) => q.a[0]), [`${percent(p)}%`], at);
+    assert.equal(num[0].fill, confirmed ? T.onSide : T.text);
+    const [from, to] = wide(num[0]);
+    assert.ok(to <= Math.max(...xs), at);
+    const beside = texts.filter((q) => q !== num[0] && Math.abs(q.a[2] - num[0].a[2]) < 1);
+    assert.equal(beside.length, 1, at);
+    assert.ok(wide(beside[0])[1] <= from, `${beside[0].a[0]} runs into the number: ${at}`);
+  }
+  for (const M5 of [row(1, 0, 0, 0, SURE), row(1, 1, -1, 1, SURE), row(1, 1, 1, 1, { main: { phase: 'ending', up: 0.6, down: 0.1 } }), row(1, 1, 1, 1)]) assert.ok(!card({ M1: null, M5, M15: row(1, 1, 1, 1) }).calls.some((q) => q.k === 'fillText' && /%/.test(q.a[0])));
 });
 
 test('the card: a confirmed depth has a white rim, in any timeframe and whatever the answer; the others keep theirs', () => {

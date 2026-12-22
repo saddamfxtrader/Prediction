@@ -1,0 +1,42 @@
+{
+ "READ THIS FIRST": [
+  "This file was put into the repository AFTER the sealed years 2021 and 2023 had been scored. The command that should have written it at the start failed without being noticed (13:56 UTC), and so did the two that should have added the conditions (14:19 and 14:20).",
+  "What git proves: the formula, its table and its limits were committed (4e5ddac, 14:19:41 UTC) before the sealed files were unpacked, and have not been changed since.",
+  "What git does not prove: that 'plan' and 'the sealed years hold if' came before the scores. Their text stood in the session's commands (the plan at 13:56:29, the conditions at 14:19:41 and again in the command that did the scoring) and is given here word for word, but a reader has only this note for it.",
+  "The conditions are softer than the plan in one point: the plan asks for a quarter more light, condition 2 asks only 1.15 times for the card. By the plan's own measure the card does NOT pass. README.md judges by both."
+ ],
+ "plan": {
+  "written": "2026-12-22, before any candle of these years was measured",
+  "asked": "the three weak points of CONFIRMED (mockups/adx-v2/CONFIRMED.md) made better: it is lit for 10 % of the time, it comes when 60-70 % of the trend's way is gone, and price is on that way an hour later in only 44-47 % of the times it lit up",
+  "ideas": {
+   "1 more and earlier": "589 hand-made rules were tried before. Here the chance that a side is right is learned from many measures at once (gradient boosting, and a simple weighted sum that a page can carry), and a side is CONFIRMED over a limit of that chance. For a given share of right answers no other choice of moments from the same measures is lit more often. It is compared with the rule in the app AT THE SAME share of right answers",
+   "2 what price does next": "a separate question with its own answer: the sign of price 1 hour (and 15 min, 4 h) later, learned from the same measures and from who was the taker of the trades. Asked twice: at every close, and only while CONFIRMED is lit"
+  },
+  "data": {
+   "learn": "BTCUSDT spot, 2022, 2024 and January .. November 2025; settings are chosen by leaving out whole blocks of about two months, with a gap of 1500 candles on both sides",
+   "validation": "December 2025 .. May 2026, read already by the rule in the app: for comparing with it",
+   "sealed": "2021 and 2023, two whole years no tool of this project has read: opened once, after everything is frozen",
+   "never": "June .. November 2026: the final test of ADX v2 has been used once and stays closed; candles after 2026-12-23 are the later proof"
+  },
+  "yardsticks": "the two of ADX v2 (lib/truth.js swings, lib/setup.js centred averages); the lower one counts",
+  "better means": {
+   "more": "lit for a clearly larger share of the time (a quarter more, or over that) at the same or a higher share of right answers by both yardsticks, and not more opposite",
+   "earlier": "less of the trend's way gone when it first lights up, at the same share of right answers",
+   "next": "price on the side an hour later in 53 % or more of the times, in every one of learn (left-out blocks), validation and sealed; under that it is said plainly that it cannot be had"
+  },
+  "limits": "finished candles only, computable from the 1000 candles the page has, no new request to Binance unless the owner says so; RSI and the Volume engine are not used as a filter. Taker volume is measured here to know what it is worth; using it would need the owner's word"
+ },
+ "frozen in 4e5ddac": {
+  "trendSureTable.js": "b477f1cebf35e824",
+  "trendSure.js": "4698458e1af442cd",
+  "trend.js": "04b711784c3cf9f0",
+  "trendBias.js": "cb02d601a4719664",
+  "limits": "SURE_ON micro .75, middle .75, main .69; SURE_GIVE .12; SURE_AGAINST 2 (the learn years only: as right as the old rule, averaged over the three timeframes)"
+ },
+ "the sealed years hold if": {
+  "how": "each of 2021 and 2023 by itself, with the app's own code. Whatever comes out is reported, and nothing is changed after it",
+  "1 nine places together": "CONFIRMED lit 1.2 times the old rule's time or more, right not more than 1 point under it, opposite not more than 0.5 point over it",
+  "2 the card": "lit 1.15 times or more, with the same two conditions",
+  "3 the percent beside a side of the card": "in every band of ten from 50 on, what was right is within 6 points of what was said"
+ }
+}
