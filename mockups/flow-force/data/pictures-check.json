@@ -1,0 +1,42 @@
+{
+ "pictures": 960,
+ "pixels changed outside the FLOW line": 0,
+ "of them in the RSI line": 0,
+ "pixels left for the next picture": 0,
+ "pixels off the app with no design": 0,
+ "pictures without SPOT": 0,
+ "pictures with the other side's colour": 0,
+ "smallest text ÷ line height": {
+  "A": [
+   0.3,
+   "SPOT · IN THE PUSH",
+   "BUY waiting",
+   "16:9 300"
+  ],
+  "B": [
+   0.3,
+   "SPOT · IN THE PUSH",
+   "BUY waiting",
+   "16:9 300"
+  ],
+  "C": [
+   0.3,
+   "SPOT · IN THE PUSH",
+   "BUY waiting",
+   "16:9 300"
+  ],
+  "D": [
+   0.3,
+   "SPOT",
+   "BUY waiting",
+   "16:9 300"
+  ],
+  "E": [
+   0.3,
+   "SPOT · IN THE PUSH",
+   "BUY waiting",
+   "16:9 300"
+  ]
+ },
+ "moments": "every moment shows what its name says"
+}
