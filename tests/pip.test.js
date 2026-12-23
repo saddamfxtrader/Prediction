@@ -73,7 +73,7 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { drawPip, pipLayout, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_STAGES, RSI_COLORS, engineExtra, flowOf, FLOW_STATES, FLOW_STAGES, FLOW_NEUTRAL } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_REASONS, RSI_COLORS, engineExtra, flowOf, FLOW_STATES, FLOW_STAGES, FLOW_NEUTRAL } = await import('../src/ui/pipDraw.js');
 const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
 const { VideoPip, pictureSize, pictureFrame, baseAspect, windowCssWidth } = await import('../src/ui/videoPip.js');
 
@@ -1752,142 +1752,137 @@ test('floating window: the badge and the volatility repaint only when they chang
   }
 });
 
-// ---------- the RSI engine's lines (src/analyzers/rsi.js rsiModel) ----------
+// ---------- the RSI engine's line (src/analyzers/rsi.js rsiModel) ----------
 
 const { trendOf } = await import('../src/ui/pipDraw.js');
-/** The RSI values of one timeframe as rsiModel gives them. */
-const tfRsi = (r, side, extra = {}) => ({ r, slope: [1, 0, -1], zone: [0, 0, 0], side, div: null, sto: { dir: 1, extreme: false }, ...extra });
-const DIV = (kind, dir, stage, layers = [3, 7, 14]) => ({ kind, dir, layers, stage });
-/** Readings for every state and stage the picture shows, unknown ones and the widest. */
+/** The RSI engine's value as rsiModel gives it: a state of side dir, both direction engines on it. */
+const pull = (state, dir, extra = {}) => ({ state, dir, dev: false, wait: false, ago: 0, reason: null, depth: 0, strong: null, side: dir, E: dir, r: [43, 47, 45], ...extra });
+/** Every state the picture shows, unknown ones and the widest. */
 const RSI_CASES = {
-  exhausted: { M1: tfRsi([29, 42, 48], 0, { div: DIV('H', 1, 'weak', [3]), sto: { dir: 1, extreme: true } }), M5: tfRsi([43, 47, 45], -1, { slope: [-2, -1, 0], div: DIV('R', 1, 'conf') }), M15: tfRsi([48, 40, 40], -1), m5: { state: 'exhausted', side: -1, stage: 'conf', bounce: { type: 'exh', dir: 1, stage: 'conf' }, fuel: 7, timing: 'wait', context: 'against' } },
-  early: { M1: tfRsi([64, 51, 45], 1), M5: tfRsi([21, 30, 34], -1, { zone: [0, 0, -1], div: DIV('R', 1, 'dev', [3, 7]) }), M15: tfRsi([30, 34, 39], -1), m5: { state: 'early', side: -1, stage: 'str', bounce: { type: 'exh', dir: 1, stage: 'str' }, fuel: 31, timing: 'ready', context: 'with' } },
-  pullback: { M1: tfRsi([19, 35, 47], -1), M5: tfRsi([24, 44, 56], 1, { div: DIV('H', 1, 'pend', [3, 7]) }), M15: tfRsi([55, 58, 61], 1), m5: { state: 'pullback', side: 1, stage: 'pend', bounce: { type: 'pb', dir: 1, stage: 'pend' }, fuel: 62, timing: 'wait', context: 'with' } },
-  recovering: { M1: tfRsi([60, 55, 52], 1), M5: tfRsi([58, 52, 57], 1, { div: DIV('H', 1, 'conf', [7]) }), M15: tfRsi([55, 58, 61], 1), m5: { state: 'recovering', side: 1, stage: 'conf', bounce: { type: 'pb', dir: 1, stage: 'conf' }, fuel: 55, timing: 'late', context: 'neutral' } },
-  resumed: { M1: null, M5: tfRsi([12, 25, 33], -1, { zone: [-1, -1, 0], div: DIV('R', 1, 'void', [3]) }), M15: tfRsi([40, 44, 47], -1), m5: { state: 'resumed', side: -1, stage: 'void', bounce: null, fuel: 80, timing: null, context: null } },
-  strong: { M1: tfRsi([71, 64, 58], 1), M5: tfRsi([99, 99, 99], 1, { zone: [1, 1, 1] }), M15: tfRsi([66, 58, 55], 1), m5: { state: 'strong', side: 1, stage: 'trend', bounce: null, fuel: 99, timing: 'late', context: 'with' } },
-  weakening: { M1: tfRsi([58, 49, 44], 1), M5: tfRsi([34, 33, 36], -1), M15: tfRsi([33, 36, 40], -1), m5: { state: 'weakening', side: -1, stage: 'watch', bounce: null, fuel: 46, timing: 'wait', context: 'with' } },
-  lead: { M1: tfRsi([50, 50, 50], 0), M5: tfRsi([55, 53, 54], 1), M15: tfRsi([50, 50, 50], 0), m5: { state: 'lead', side: 1, stage: 'trend', bounce: null, fuel: 20, timing: 'wait', context: 'neutral' } },
-  mixed: { M1: tfRsi([50, 50, 50], 0), M5: tfRsi([0, 0, 0], 0, { sto: null }), M15: null, m5: { state: 'mixed', side: 0, stage: 'none', bounce: null, fuel: null, timing: null, context: null } },
+  entry: pull('entry', -1, { depth: 33, strong: true }),
+  'entry of before': pull('entry', 1, { depth: 29, strong: true, ago: 3, r: [89, 72, 66] }),
+  developing: pull('entry', 1, { dev: true, depth: 17, strong: true }),
+  'M15 not there yet': pull('entry', -1, { dev: true, wait: true, depth: 21, strong: true }),
+  waiting: pull('waiting', 1, { strong: false, r: [5, 0, 99] }),
+  'waiting, just begun': pull('waiting', -1),
+  pullback: pull('pullback', 1, { depth: 23, strong: true, r: [24, 44, 56] }),
+  'pullback, the card waits': pull('pullback', -1, { depth: 35, strong: false, side: 0 }),
+  running: pull('running', 1, { depth: 37, strong: false }),
+  weak: pull('weak', -1, { depth: 23, strong: true, side: 0 }),
+  'weak now': pull('weak', 1, { depth: 23, dev: true }),
+  'too deep': pull('cancelled', 1, { depth: 99, reason: 'deep', side: 0 }),
+  'too long': pull('cancelled', -1, { depth: 14, reason: 'long' }),
+  'E turned': pull('cancelled', 1, { depth: 28, reason: 'structure', side: 1, E: -1 }),
+  'trend turned': pull('cancelled', -1, { depth: 12, reason: 'trend', side: 1, E: -1, ago: 1 }),
+  'none, the card waits': pull('none', 0, { E: -1 }),
+  'none, they differ': pull('none', 0, { side: 1, E: -1 }),
   unknown: null,
-  'M5 unknown': { M1: tfRsi([50, 50, 50], 0), M5: null, M15: null, m5: null },
-  junk: { M1: { r: [NaN, 1, 2] }, M5: { r: [1, 2, 3], slope: 'x', div: { kind: 'Z' } }, M15: 'x', m5: { state: 'nope', side: 7, fuel: 1e9 } },
+  junk: { state: 'nope', dir: 7, r: ['x'], depth: 1e9 },
 };
 const withRsi = (rsi, extra = {}) => model({ trend: trendOf({ M1: null, M5: null, M15: null }), rsi, ...extra });
 /** The RSI lines of a layout drawn with 2 lines below them (E / I and trend). */
 const rsiRowsOf = (L) => L.rows.slice(2);
-/** The M5 reading's place: the left end of the RSI line. */
+/** The state's place: the left end of the RSI line. */
 const readingOf = (L) => rsiRowsOf(L)[0];
 /** The RSI line, as a band. */
 const rsiBandOf = (L) => { const r = rsiRowsOf(L)[0]; return { ...r, y0: r.y, y1: r.y + r.h }; };
 const textsIn = (c, r) => c.texts.filter((t) => t.y0 >= r.y - 1e-6 && t.y1 <= r.y + r.h + 1e-6);
 
-test('RSI lines: every state, unknown and broken values, at every shape: inside the corners, no overlap, no text under 8 px', () => {
+/** What the RSI line says, chip by chip from the left: [{ words, x0, x1, edge: 'solid' | 'dashed' | null }]. */
+function rsiSays(c, L) {
+  const r = readingOf(L), T = textsIn(c, r).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0), shapes = shapesIn(c, rsiBandOf(L)).filter((sh) => sh.pts.length === 9);
+  return shapes.filter((sh) => sh.kind === 'fill').map((sh) => box(sh.pts)).sort((a, b) => a.x0 - b.x0).map((b) => {
+    const edge = shapes.find((sh) => sh.kind === 'stroke' && Math.abs(box(sh.pts).x0 - b.x0) < 1e-6);
+    return { words: T.filter((t) => t.x0 >= b.x0 - 1e-6 && t.x1 <= b.x1 + 1e-6).map((t) => t.str), x0: b.x0, x1: b.x1, edge: edge ? (edge.dashed ? 'dashed' : 'solid') : null };
+  });
+}
+const rsiLine = (rsi, aspect = 16 / 9) => {
+  const frame = pictureFrame(aspect, true), c = recorder();
+  return rsiSays(c, drawPip(c, withRsi(rsi), { ...frame, radius: (CORNER_CSS * frame.width) / 260 }));
+};
+
+test('RSI line: every state, unknown and broken values, at every shape: inside the corners, no overlap, no text under 8 px; never a price, a % or the score', () => {
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, true);
     for (const [name, rsi] of Object.entries(RSI_CASES)) {
       const c = checkDrawing(withRsi(rsi), aspect, (CORNER_CSS * frame.width) / 260, `${name} @ ${aspect.toFixed(2)}`, frame);
-      const strs = c.texts.map((t) => t.str);
-      assert.ok(strs.includes('M5') && strs.includes('M15'), `${name}: the cards are drawn`);
-      // the RSI lines write whole numbers of two digits at most: never a price
-      assert.ok(strs.every((x) => !/\d{3}/.test(x) || /^\d:\d\d$/.test(x)), `${name}: ${strs.filter((x) => /\d{3}/.test(x))}`);
+      const L = drawPip(recorder(), withRsi(rsi), { ...frame, radius: (CORNER_CSS * frame.width) / 260 }), strs = textsIn(c, readingOf(L)).map((t) => t.str);
+      assert.ok(strs.length >= 9, name);
+      assert.ok(strs.every((x) => !/\d{3}|%|SCORE|\/18/.test(x)), `${name}: ${strs}`);
     }
   }
 });
 
-test('RSI line: the M5 reading\'s words and its stage, nothing more; unknown: "RSI UNKNOWN", "NO DATA", "––"', () => {
-  const words = (rsi, width = 1280) => {
-    const frame = pictureFrame(width / 720, true), c = recorder();
-    const L = drawPip(c, withRsi(rsi), { ...frame, radius: 0 });
-    return c.texts.filter((t) => t.y1 <= L.rows[1].y + 1e-6).map((t) => t.str); // not the trend line's and the E / I line's own words (the trend line says WAIT too)
-  };
-  assert.ok(words(RSI_CASES.exhausted).includes('SELLERS EXHAUSTED'));
-  assert.ok(words(RSI_CASES.exhausted).includes('CONFIRMED'));
-  assert.ok(words(RSI_CASES.pullback).includes('BUYERS PULLBACK'));
-  assert.ok(words(RSI_CASES.pullback).includes('PENDING'));
-  assert.ok(words(RSI_CASES.early).includes('STRENGTHENING'));
-  assert.ok(words(RSI_CASES.resumed).includes('INVALIDATED'));
-  assert.ok(words(RSI_CASES.strong).includes('STRONG BUYERS'));
-  assert.ok(words(RSI_CASES.mixed).includes('MIXED MOMENTUM'));
-  for (const [name, rsi] of Object.entries(RSI_CASES)) for (const width of [1280, 960, 720]) {
-    // the picture is too small for the rest of the reading: it is computed, not drawn
-    assert.deepEqual(words(rsi, width).filter((x) => /FUEL|BOUNCE|STO|READY|WAIT|LATE|WITH|NEUTRAL|AGAINST|^(3|7|14|R|H)$/.test(x)), [], name);
-  }
-  for (const rsi of [RSI_CASES.unknown, RSI_CASES['M5 unknown'], RSI_CASES.junk]) {
-    const w = words(rsi);
-    assert.ok(w.includes('RSI UNKNOWN') && w.includes('NO DATA'));
-    assert.ok(w.includes('––'), 'unknown numbers');
-  }
-  for (const [state, S] of Object.entries(RSI_STATES)) for (const side of [1, -1]) assert.match(S.word(side), /^[A-Z][A-Z ]+$/, state);
-  assert.deepEqual(Object.keys(RSI_STAGES), ['dev', 'str', 'pend', 'conf', 'weak', 'void', 'trend', 'watch', 'none']);
+test('RSI line: the state and what it is about at the left, then the four questions SIDE, DIP, POWER, CANDLE, each with its answer', () => {
+  const says = (name) => rsiLine(RSI_CASES[name]).map((b) => b.words.join(' | '));
+  assert.deepEqual(says('entry'), ['SELL ENTRY | CONFIRMED', 'SIDE | DOWN', 'DIP | 3.3 ATR', 'POWER | ENOUGH', 'CANDLE | YES']);
+  assert.deepEqual(says('entry of before'), ['BUY ENTRY | 15 MIN AGO', 'SIDE | UP', 'DIP | 2.9 ATR', 'POWER | ENOUGH', 'CANDLE | YES']);
+  assert.deepEqual(says('developing'), ['BUY ENTRY | IF IT CLOSES', 'SIDE | UP', 'DIP | 1.7 ATR', 'POWER | ENOUGH', 'CANDLE | ON CLOSE']);
+  assert.deepEqual(says('M15 not there yet'), ['SELL ENTRY | WAITS FOR M15', 'SIDE | DOWN', 'DIP | 2.1 ATR', 'POWER | ENOUGH', 'CANDLE | WAITS']);
+  assert.deepEqual(says('waiting'), ['WAIT PULLBACK | RSI 05 · 00 · 99', 'SIDE | UP', 'DIP | NOT YET', 'POWER | LOW', 'CANDLE | NOT YET']);
+  assert.deepEqual(says('waiting, just begun'), ['WAIT PULLBACK | RSI 43 · 47 · 45', 'SIDE | DOWN', 'DIP | NOT YET', 'POWER | ––', 'CANDLE | NOT YET']);
+  assert.deepEqual(says('pullback'), ['PULLBACK RUNS | RSI 24 · 44 · 56', 'SIDE | UP', 'DIP | 2.3 ATR', 'POWER | ENOUGH', 'CANDLE | NOT YET']);
+  assert.deepEqual(says('pullback, the card waits'), ['PULLBACK RUNS | RSI 43 · 47 · 45', 'SIDE | WAITS', 'DIP | 3.5 ATR', 'POWER | LOW', 'CANDLE | NOT YET']);
+  // after an entry: what it was made on
+  assert.deepEqual(says('running'), ['MOMENTUM ON | RSI 43 · 47 · 45', 'SIDE | UP', 'DIP | 3.7 ATR', 'POWER | ENOUGH', 'CANDLE | YES']);
+  assert.deepEqual(says('weak'), ['MOMENTUM WEAK | RSI 43 · 47 · 45', 'SIDE | WAITS', 'DIP | 2.3 ATR', 'POWER | ENOUGH', 'CANDLE | YES']);
+  assert.deepEqual(says('too deep'), ['SETUP CANCELLED | TOO DEEP', 'SIDE | WAITS', 'DIP | 9.9 ATR', 'POWER | ––', 'CANDLE | NOT YET']);
+  assert.deepEqual(says('too long'), ['SETUP CANCELLED | TOO LONG', 'SIDE | DOWN', 'DIP | 1.4 ATR', 'POWER | ––', 'CANDLE | NOT YET']);
+  assert.deepEqual(says('E turned'), ['SETUP CANCELLED | E TURNED', 'SIDE | TURNED', 'DIP | 2.8 ATR', 'POWER | ––', 'CANDLE | NOT YET']);
+  assert.deepEqual(says('trend turned'), ['SETUP CANCELLED | TREND TURNED', 'SIDE | TURNED', 'DIP | 1.2 ATR', 'POWER | ––', 'CANDLE | NOT YET']);
+  assert.deepEqual(says('none, the card waits'), ['NO COMMON SIDE | RSI 43 · 47 · 45', 'SIDE | WAITS', 'DIP | NOT YET', 'POWER | ––', 'CANDLE | NOT YET']);
+  assert.deepEqual(says('none, they differ'), ['NO COMMON SIDE | RSI 43 · 47 · 45', 'SIDE | DIFFER', 'DIP | NOT YET', 'POWER | ––', 'CANDLE | NOT YET']);
+  for (const name of ['unknown', 'junk']) assert.deepEqual(says(name), ['RSI NO DATA', 'SIDE | ––', 'DIP | ––', 'POWER | ––', 'CANDLE | ––']);
+  assert.deepEqual(Object.keys(RSI_STATES), ['none', 'waiting', 'pullback', 'entry', 'running', 'weak', 'cancelled']);
+  assert.deepEqual(Object.keys(RSI_REASONS), ['deep', 'long', 'structure', 'trend']);
 });
 
-test('RSI line: a divergence or bounce being made is edged dashed, a confirmed one solid; none, no edge', () => {
-  const edges = (stage, aspect = 16 / 9) => {
-    const rsi = { ...RSI_CASES.exhausted, M1: tfRsi([29, 42, 48], 0), M5: { ...RSI_CASES.exhausted.M5, div: stage && DIV('R', 1, stage) }, m5: { ...RSI_CASES.exhausted.m5, bounce: stage && { type: 'exh', dir: 1, stage } } };
-    const frame = pictureFrame(aspect, true), c = recorder();
-    const L = drawPip(c, withRsi(rsi), { ...frame, radius: 0 });
-    const band = rsiBandOf(L);
-    // the chips' edges (rounded rectangles, as the badge's pill), not the slopes' hollow marks or the bounce's sign
-    const bull = shapesIn(c, band).filter((sh) => sh.kind === 'stroke' && sh.color === COLORS.bull && sh.pts.length === 9);
-    return { solid: bull.filter((sh) => !sh.dashed).length, dashed: bull.filter((sh) => sh.dashed).length };
-  };
+test('RSI line: only if the candle closes so: dashed and hollow; confirmed: solid and filled; every state has a sign of its own shape', () => {
+  const edges = (name, aspect) => rsiLine(RSI_CASES[name], aspect).map((b) => b.edge);
   for (const aspect of [16 / 9, 1]) {
-    const conf = edges('conf', aspect), dev = edges('dev', aspect), none = edges(null, aspect);
-    assert.deepEqual(conf, { solid: 2, dashed: 0 }, 'confirmed: the M5 chip and the reading edged solid');
-    assert.deepEqual(dev, { solid: 0, dashed: 2 }, 'being made: dashed');
-    assert.deepEqual(none, { solid: 0, dashed: 0 }, 'none: no edge');
+    assert.deepEqual(edges('entry', aspect), ['solid', null, null, null, null]);
+    assert.deepEqual(edges('developing', aspect), ['dashed', null, null, null, 'dashed']);
+    assert.deepEqual(edges('M15 not there yet', aspect), ['dashed', null, null, null, 'dashed']);
+    assert.deepEqual(edges('weak now', aspect)[0], 'dashed');
+    for (const name of ['waiting', 'pullback', 'running', 'none, they differ', 'too deep']) assert.deepEqual(edges(name, aspect), [null, null, null, null, null], name);
+  }
+  // the signs, told apart without their colour: how they are drawn in the state's chip
+  const sign = (name) => {
+    const frame = pictureFrame(16 / 9, true), c = recorder(), L = drawPip(c, withRsi(RSI_CASES[name]), { ...frame, radius: 0 }), r = readingOf(L);
+    const left = shapesIn(c, rsiBandOf(L)).filter((sh) => sh.pts.length !== 9 && sh.pts.length > 0 && sh.pts.every(([x]) => x < r.x + 0.8 * r.h)), bars = c.bars.filter((b) => b.x < r.x + 0.8 * r.h && b.y > r.y && b.y < r.y + r.h && b.w < r.h);
+    return JSON.stringify([left.map((sh) => [sh.kind, sh.pts.map(([x, y]) => [Math.round(x - r.x), Math.round(y - r.y)])]), bars.length]);
+  };
+  const signs = ['entry of before', 'developing', 'waiting', 'pullback', 'running', 'weak now', 'too deep', 'none, they differ'].map(sign);
+  assert.equal(new Set(signs).size, signs.length);
+});
+
+test('RSI line: as easy to read as the trend line under it: its state ≥ 0.38 line at 16:9, nothing under 0.29; never under 0.25 at any shape', () => {
+  for (const [name, rsi] of Object.entries(RSI_CASES)) for (const aspect of SHAPES) {
+    const frame = pictureFrame(aspect, true), c = recorder();
+    const L = drawPip(c, withRsi(rsi), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
+    const sizes = textsIn(c, rsiBandOf(L)).map((t) => ({ str: t.str, k: t.size / L.line }));
+    assert.deepEqual(sizes.filter((t) => t.k < (aspect === 16 / 9 ? 0.29 : 0.25)), [], `${name} @ ${aspect.toFixed(2)}`);
+    if (aspect === 16 / 9) assert.ok(sizes.reduce((a, b) => (b.k > a.k ? b : a)).k >= 0.38, name);
   }
 });
 
-test('RSI line: as easy to read as the trend line under it: its numbers and state ≥ 0.38 line at 16:9, nothing under 0.29; never under 0.25 at any shape', () => {
+test('RSI: one line above the trend line, touching it, from end to end: the state at its left end, then four chips as wide as each other; the strip under the candles holds the volatility alone', () => {
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, true), c = recorder();
-    const L = drawPip(c, withRsi(RSI_CASES.exhausted), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
-    const vol = new Set(['VOL', ...VOL_LEVELS]);
-    const sizes = textsIn(c, rsiBandOf(L)).filter((t) => !vol.has(t.str)).map((t) => ({ str: t.str, k: t.size / L.line }));
-    assert.ok(sizes.length >= 12, `${aspect}`); // the reading's three, nine numbers (and three labels where they fit)
-    const small = sizes.filter((t) => t.k < 0.25);
-    assert.deepEqual(small, [], `${aspect.toFixed(2)}`);
-    if (aspect === 16 / 9) {
-      assert.deepEqual(sizes.filter((t) => t.k < 0.29), []);
-      const main = sizes.filter((t) => /^\d\d$|EXHAUSTED/.test(t.str));
-      assert.equal(main.length, 10);
-      assert.ok(main.every((t) => t.k >= 0.38), JSON.stringify(main.filter((t) => t.k < 0.38)));
-    }
-  }
-});
-
-test('RSI: one line above the trend line, touching it: the M5 reading at its left end, then M1 · M5 · M15 (with their labels while all of it fits); the strip under the candles holds the volatility alone', () => {
-  for (const aspect of SHAPES) {
-    const frame = pictureFrame(aspect, true), c = recorder();
-    const L = drawPip(c, withRsi(RSI_CASES.exhausted, { vol: VOLS(2) }), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
+    const L = drawPip(c, withRsi(RSI_CASES.entry, { vol: VOLS(2) }), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
     const rows = rsiRowsOf(L), r = rows[0], at = `${aspect.toFixed(2)}`;
     assert.equal(rows.length, 1, at);
     for (let k = 1; k < L.rows.length; k++) assert.equal(L.rows[k].y + L.rows[k].h, L.rows[k - 1].y, 'the lines touch');
     assert.equal(r.h, L.line, 'a full line');
-    const T = textsIn(c, r);
-    // four chips: the reading's at the line's left end, then M1 · M5 · M15 (their numbers in that order)
-    const chips = shapesIn(c, rsiBandOf(L)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => box(sh.pts)).sort((a, b) => a.x0 - b.x0);
-    assert.equal(chips.length, 4, at);
-    assert.ok(Math.abs(chips[0].x0 - r.x) < 1e-6, `${at}: the reading at the left end`);
-    const inChip = (b) => T.filter((t) => t.x0 >= b.x0 && t.x1 <= b.x1).map((t) => t.str);
-    assert.ok(inChip(chips[0]).includes('SELLERS EXHAUSTED') && inChip(chips[0]).includes('CONFIRMED'), at);
-    assert.deepEqual(chips.slice(1).map((b) => inChip(b).filter((x) => /^\d\d$/.test(x))), [['29', '42', '48'], ['43', '47', '45'], ['48', '40', '40']], at);
-    // the labels: all three (each right before its chip) or none
-    const labels = T.filter((t) => t.color === RSI_COLORS.label).sort((a, b) => a.x0 - b.x0);
-    assert.ok(labels.length === 0 || labels.length === 3, at);
-    labels.forEach((t, i) => {
-      assert.equal(t.str, ['M1', 'M5', 'M15'][i]);
-      assert.ok(t.x1 <= chips[i + 1].x0 + 1e-6 && t.x0 > chips[i].x1, `${at}: ${t.str} before its chip`);
-    });
-    if (aspect === 16 / 9) assert.equal(labels.length, 3, 'with the labels at 16:9');
-    if (aspect <= 1) assert.equal(labels.length, 0, `${at}: the chips alone where the labels do not fit`);
-    // the three centred in the room right of the reading (the gap after the reading on the left)
-    const left = (labels[0]?.x0 ?? chips[1].x0) - chips[0].x1, right = r.x + r.w - chips[3].x1;
-    assert.ok(left >= right - 1e-6 && left - right <= 0.25 * L.line, `${at}: centred (${left.toFixed(1)} / ${right.toFixed(1)})`);
-    // nothing of it in the chart any more: the candles down to the chart's bottom, the volatility alone floating over them
-    assert.ok(!c.texts.some((t) => t.str === 'SELLERS EXHAUSTED' && t.y1 <= L.chart.y + L.chart.h), at);
+    const chips = rsiSays(c, L);
+    assert.equal(chips.length, 5, at);
+    assert.ok(Math.abs(chips[0].x0 - r.x) < 1e-6 && Math.abs(chips[4].x1 - (r.x + r.w)) < 1e-6, `${at}: from end to end`);
+    for (let i = 1; i < 5; i++) {
+      assert.ok(chips[i].x0 > chips[i - 1].x1, `${at}: a gap`);
+      assert.ok(Math.abs(chips[i].x1 - chips[i].x0 - (chips[1].x1 - chips[1].x0)) < 1e-6, `${at}: as wide as each other`);
+    }
+    // nothing of it in the chart: the candles down to the chart's bottom, the volatility alone floating over them
+    assert.ok(!c.texts.some((t) => t.str === 'SELL ENTRY' && t.y1 <= L.chart.y + L.chart.h), at);
     const R = rowsOf(L), vol = c.texts.find((t) => t.str === 'VOL');
     assert.ok(Math.abs((vol.y0 + vol.y1) / 2 - (R.strip.y0 + R.ps * 0.6)) < 1e-6, `${at}: the volatility on the floating line's line`);
     const rects = c.calls.filter((x) => x[0] === 'rect');
@@ -1904,7 +1899,7 @@ test('taller picture: the engine\'s line is added under the chart, which keeps i
     const { width, height } = pictureSize(aspect), frame = pictureFrame(aspect, true), radius = (CORNER_CSS * width) / 260;
     assert.equal(frame.width, width);
     assert.equal(frame.base, height);
-    const L = drawPip(recorder(), withRsi(RSI_CASES.exhausted), { ...frame, radius });
+    const L = drawPip(recorder(), withRsi(RSI_CASES.entry), { ...frame, radius });
     const { line, gap } = lineOf(width, height);
     assert.equal(L.line, line, 'lines as tall as at the base shape');
     // the base picture: the chart over the trend line and the E / I line
@@ -1946,7 +1941,7 @@ test('taller picture: the window\'s shape gives back the base shape (no resize l
 test('floating window: with the RSI engine the picture is taller; a phone that follows it keeps it, one that keeps 16:9 gets a full 16:9 picture', async () => {
   // a phone that sizes its window to the picture (Android): 1280 × 783
   FakeVideo.window = { width: 400, height: (400 * 783) / 1280 };
-  let pip = new VideoPip(() => {}, { source: () => withRsi(RSI_CASES.exhausted) });
+  let pip = new VideoPip(() => {}, { source: () => withRsi(RSI_CASES.entry) });
   try {
     await pip.open();
     assert.equal(pip.aspect, 16 / 9);
@@ -1956,7 +1951,7 @@ test('floating window: with the RSI engine the picture is taller; a phone that f
   }
   // a phone that keeps its 16:9 window: the base made wider, so the taller picture is 16:9 again
   FakeVideo.window = { width: 400, height: 225 };
-  pip = new VideoPip(() => {}, { source: () => withRsi(RSI_CASES.exhausted) });
+  pip = new VideoPip(() => {}, { source: () => withRsi(RSI_CASES.entry) });
   try {
     await pip.open();
     const shape = pip.canvas.width / pip.canvas.height, aspect = pip.aspect;
@@ -1964,7 +1959,7 @@ test('floating window: with the RSI engine the picture is taller; a phone that f
     await pip.close();
     await pip.open(); // the same window again: nothing changes
     assert.equal(pip.aspect, aspect);
-    assert.ok(checkDrawing(withRsi(RSI_CASES.exhausted), aspect, 0, 'kept 16:9', pictureFrame(aspect, true)));
+    assert.ok(checkDrawing(withRsi(RSI_CASES.entry), aspect, 0, 'kept 16:9', pictureFrame(aspect, true)));
   } finally {
     await pip.close();
   }
@@ -1980,14 +1975,26 @@ test('floating window: with the RSI engine the picture is taller; a phone that f
 });
 
 test('RSI values the picture takes: whole numbers and known words only, anything else unknown', () => {
-  assert.deepEqual(rsiOf(null), { M1: null, M5: null, M15: null, m5: null });
-  const junk = rsiOf(RSI_CASES.junk);
-  assert.deepEqual(junk, { M1: null, M5: { r: [1, 2, 3], slope: [0, 0, 0], zone: [0, 0, 0], side: 0, div: null, sto: null }, M15: null, m5: null });
-  const ok = rsiOf(RSI_CASES.exhausted);
-  assert.deepEqual(ok, RSI_CASES.exhausted);
-  assert.deepEqual(rsiOf({ M5: { r: [150, -3, 49.6] } }).M5.r, [99, 0, 50]);
-  assert.equal(rsiOf({ m5: { ...RSI_CASES.exhausted.m5, side: 0 } }).m5, null, 'a state about a side needs its side');
-  assert.equal(rsiOf({ m5: { ...RSI_CASES.exhausted.m5, fuel: 120 } }).m5.fuel, null);
+  for (const name of ['entry', 'M15 not there yet', 'E turned', 'none, they differ']) assert.deepEqual(rsiOf(RSI_CASES[name]), RSI_CASES[name], name);
+  for (const x of [null, undefined, 'x', {}, RSI_CASES.junk, { ...RSI_CASES.entry, state: 'strong' }, { ...RSI_CASES.entry, state: 'constructor' }, { ...RSI_CASES.entry, r: [1, 2] }, { ...RSI_CASES.entry, r: [1, NaN, 3] }]) assert.equal(rsiOf(x), null);
+  assert.equal(rsiOf({ ...RSI_CASES.entry, dir: 0 }), null, 'a state about a side needs its side');
+  const odd = rsiOf({ ...RSI_CASES.entry, r: [150, -3, 49.6], depth: 1e9, reason: 'toString', strong: 'yes', side: 4, ago: -2, wait: true });
+  assert.deepEqual(odd, { ...RSI_CASES.entry, r: [99, 0, 50], depth: 99, reason: null, strong: null, side: 0, ago: 0, wait: false });
+});
+
+test('volume line: the same to the last call whatever the RSI line says, and as wide as before its pullback states', () => {
+  // its state chip's width in px at each shape, measured in the app before the RSI line got its pullback states (commit f6a1c89)
+  const WIDE = { 1.78: 418.7, '2.00': 397.5, 2.39: 360.4, '1.50': 455.8, '1.30': 434.6, '1.00': 381.6, 0.75: 328.6, 0.56: 286.2, 0.42: 247.019 };
+  for (const aspect of SHAPES) {
+    const frame = pictureFrame(aspect, 2), flowCalls = (rsi) => {
+      const c = recorder(), L = drawPip(c, withFlow(FLOW_CASES.climax, rsi), { ...frame, radius: (CORNER_CSS * frame.width) / 260 }), r = flowRowOf(L);
+      const chip = shapesIn(c, bandOf(r)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => box(sh.pts)).find((b) => Math.abs(b.x0 - r.x) < 1e-6);
+      return { r, wide: chip.x1 - chip.x0, all: JSON.stringify([textsIn(c, r), shapesIn(c, bandOf(r)), c.lineCap, c.lineJoin]) };
+    };
+    const want = flowCalls(null);
+    for (const [name, rsi] of Object.entries(RSI_CASES)) assert.equal(flowCalls(rsi).all, want.all, `${name} @ ${aspect.toFixed(2)}`);
+    assert.ok(Math.abs(want.wide - WIDE[aspect.toFixed(2)]) < 0.01, `${aspect.toFixed(2)}: ${want.wide}`);
+  }
 });
 
 // ---------- the volume engine's line, FLOW (src/analyzers/volume.js flowModel) ----------
@@ -2011,7 +2018,7 @@ const FLOW_CASES = {
   unknown: null,
   junk: { m5: { state: 'boom', side: 9 }, M5: { r: 'x', d: NaN, div: { dir: 3 } }, M1: { d: 'big' }, M15: 7 },
 };
-const withFlow = (flow, rsi = RSI_CASES.exhausted, extra = {}) => model({ trend: trendOf({ M1: null, M5: null, M15: null }), rsi, flow, ...extra });
+const withFlow = (flow, rsi = RSI_CASES.entry, extra = {}) => model({ trend: trendOf({ M1: null, M5: null, M15: null }), rsi, flow, ...extra });
 /** The volume line: right under the chart, above the RSI line (E / I, trend and RSI under it). */
 const flowRowOf = (L) => L.rows[3];
 /** A box as a band for shapesIn. */
@@ -2098,15 +2105,15 @@ test('volume line: as easy to read as the lines under it: numbers and state ≥ 
 test('volume line: right under the chart, above the RSI line, touching it; its state right over the RSI reading, as wide; M1 and M15 at the right', () => {
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, 2), c = recorder();
-    const L = drawPip(c, withFlow(FLOW_CASES.climax, RSI_CASES.exhausted, { vol: VOLS(2) }), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
+    const L = drawPip(c, withFlow(FLOW_CASES.climax, RSI_CASES.entry, { vol: VOLS(2) }), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
     const at = aspect.toFixed(2), F = flowRowOf(L);
     assert.equal(L.rows.length, 4, at);
     for (let k = 1; k < L.rows.length; k++) assert.equal(L.rows[k].y + L.rows[k].h, L.rows[k - 1].y, 'the lines touch');
     assert.ok(L.chart.y + L.chart.h < F.y, 'the chart above it');
     // the RSI line under it, the reading at its left end
-    assert.ok(textsIn(c, L.rows[2]).some((t) => t.str === 'SELLERS EXHAUSTED'), at);
-    // the state chip: at the left, right over the RSI reading's chip, as wide, at every shape
-    const T = textsIn(c, F).sort((a, b) => a.x0 - b.x0), word = T[0], reading = textsIn(c, readingOf(L)).find((t) => t.str === 'SELLERS EXHAUSTED');
+    assert.ok(textsIn(c, L.rows[2]).some((t) => t.str === 'SELL ENTRY'), at);
+    // the state chip: at the left, right over the RSI line's state chip, as wide, at every shape
+    const T = textsIn(c, F).sort((a, b) => a.x0 - b.x0), word = T[0], reading = textsIn(c, readingOf(L)).find((t) => t.str === 'SELL ENTRY');
     assert.equal(word.str, 'SELLING CLIMAX', at);
     assert.ok(Math.abs(word.x0 - reading.x0) < 1e-6, `${at}: over the reading (${word.x0} vs ${reading.x0})`);
     const chipAt = (band, x) => shapesIn(c, bandOf(band)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => box(sh.pts)).find((b) => Math.abs(b.x0 - x) < 1e-6);
@@ -2217,19 +2224,19 @@ test('RSI drawing unchanged by the volume line: the same texts at the same sizes
   for (const aspect of SHAPES) {
     const draw = (flow) => {
       const frame = pictureFrame(aspect, flow === undefined ? 1 : 2), c = recorder();
-      const m = withFlow(flow, RSI_CASES.exhausted, { vol: VOLS(2) });
+      const m = withFlow(flow, RSI_CASES.entry, { vol: VOLS(2) });
       if (flow === undefined) delete m.flow;
       return { c, L: drawPip(c, m, { ...frame, radius: (CORNER_CSS * frame.width) / 260 }) };
     };
     const a = draw(undefined), b = draw(FLOW_CASES.climax), at = aspect.toFixed(2);
-    // M1 · M5 · M15 of the RSI: the same, the line moved down with the picture's bottom
+    // the RSI line: the same, moved down with the picture's bottom
     const row = ({ c, L }) => textsIn(c, L.rows[2]).map((t) => [t.str, +t.x0.toFixed(6), +(t.y0 - L.rows[2].y).toFixed(6), t.size, t.color]);
     assert.deepEqual(row(b), row(a), `RSI line @ ${at}`);
     assert.equal(b.L.rows[2].h, a.L.rows[2].h);
     const sh = ({ c, L }) => shapesIn(c, bandOf(L.rows[2])).map((s) => [s.kind, s.color, s.dashed ?? false, s.pts.length, s.arcs.length]);
     assert.deepEqual(sh(b), sh(a), `RSI shapes @ ${at}`);
-    // the M5 reading is in that line (its left end), so it is the same too
-    assert.ok(row(a).some(([str]) => str === 'SELLERS EXHAUSTED'), at);
+    // the state is in that line (its left end), so it is the same too
+    assert.ok(row(a).some(([str]) => str === 'SELL ENTRY'), at);
   }
 });
 
@@ -2258,8 +2265,8 @@ test('floating window: the volume line repaints only when its values change', as
 test('top line: the label, the badge and the time up at the top edge, moved in from the rounded corners (the label to the right, the time to the left); the candles start right under them', () => {
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, 2), radius = (CORNER_CSS * frame.width) / 260, at = aspect.toFixed(2);
-    const c = checkDrawing(withFlow(FLOW_CASES.climax, RSI_CASES.exhausted, { status: 'live', vol: VOLS(2) }), aspect, radius, `top @ ${at}`, frame);
-    const L = drawPip(recorder(), withFlow(FLOW_CASES.climax, RSI_CASES.exhausted, { status: 'live' }), { ...frame, radius });
+    const c = checkDrawing(withFlow(FLOW_CASES.climax, RSI_CASES.entry, { status: 'live', vol: VOLS(2) }), aspect, radius, `top @ ${at}`, frame);
+    const L = drawPip(recorder(), withFlow(FLOW_CASES.climax, RSI_CASES.entry, { status: 'live' }), { ...frame, radius });
     const name = c.texts.find((t) => t.str === 'M5'), time = c.texts.find((t) => t.str === '3:42'), word = c.texts.find((t) => t.str === 'LIVE');
     assert.ok(Math.abs(name.y0 - L.edge) < 1e-6 && Math.abs(time.y0 - L.edge) < 1e-6, `${at}: up at the top edge`);
     assert.ok(Math.abs(name.x0 - L.head.x) < 1e-6 && Math.abs(time.x1 - (frame.width - L.head.x)) < 1e-6, `${at}: moved in as far as the corners need`);

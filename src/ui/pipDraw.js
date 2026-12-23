@@ -79,20 +79,12 @@
  *  - Right above it, one line: the trend of M1, M5 and M15 (src/ui/adxCard.js; the engine: src/analyzers/trend.js): at its left
  *    one answer, BULL SIDE ONLY, BEAR SIDE ONLY or WAIT, and why (or CONFIRMED, in a filled box); then per timeframe a chip with Micro, Middle and
  *    Main as three marks, Main's strength and the word for the three together. A whole line high (TREND_H).
- *  - Above those, the RSI engine of M1, M5 and M15 (src/analyzers/rsi.js; only with model.rsi), its
- *    text as big as the trend line's (labels 0.32 of the line, numbers and state 0.4, nothing under
- *    0.3), in one line. At its left the M5 reading: the state of its
- *    momentum (STRONG SELLERS, BUYERS WEAKENING, SELLERS EARLY EXH, SELLERS EXHAUSTED, BUYERS
- *    PULLBACK, BUYERS RECOVERING, BUYERS LEAD, SELLERS RESUMED, MIXED MOMENTUM, RSI UNKNOWN: green /
- *    red a side, amber a side running out, grey none), under it "M5", three dots and its stage
- *    (DEVELOPING 1, STRENGTHENING / PENDING / FADING 2, CONFIRMED 3), and the bounce it sets up as a
- *    sign (a U-turn: exhaustion, a step: pullback) and the chip's edge (solid confirmed, dashed
- *    developing). Then, centred in the room at its right, M1 · M5 · M15: a label and a chip (tinted
- *    by the side of its RSI 14) of RSI 3 · 7 · 14 (amber at their adaptive zone) over their slopes
- *    (filled strong, hollow weak, a bar flat), edged by a divergence of that timeframe (solid
- *    confirmed, dashed developing). When the whole line does not fit at full size the labels go
- *    (the chips stay, in the same order); when it still does not fit, all of it shrinks. The stochastic, M1's timing, M15's context, FUEL and the divergence's kind are
- *    computed, not drawn: the picture is too small to show them at a size that reads.
+ *  - Above those, the RSI engine (src/analyzers/rsi.js; only with model.rsi): M5's pullback in one line, nothing under 0.3 of
+ *    it high. At its left the state: NO COMMON SIDE, WAIT PULLBACK, PULLBACK RUNS, BUY ENTRY / SELL ENTRY, MOMENTUM ON,
+ *    MOMENTUM WEAK, SETUP CANCELLED or RSI NO DATA (green / red its side, amber weak, grey none) with a sign of its own shape,
+ *    and under it RSI 3 · 7 · 14, or for an entry CONFIRMED and then its age, for a cancelled setup why. Then four questions,
+ *    each with a tick, a ring (not yet) or a cross: SIDE, DIP, POWER (the score is enough or not, never its number), CANDLE.
+ *    What only holds if the running candle closes so is dashed and hollow (IF IT CLOSES), a confirmed entry solid and filled.
  *  - Above the RSI line, right under the chart, the volume engine FLOW (src/analyzers/volume.js; only
  *    with model.flow), at the RSI line's sizes (both shrink by the same factor). At the left, right
  *    over the RSI reading and as wide, the M5 flow state (HEAVY BUYING, SELLING FADES, BUYING CLIMAX, SELLERS ABSORBED, LIGHT
@@ -1296,29 +1288,27 @@ export const RSI_COLORS = Object.freeze({
   label: TREND_COLORS.label, info: COLORS.info, dim: 'rgba(255,255,255,0.16)',
 });
 const rsiSide = (d) => RSI_COLORS[d > 0 ? 'bull' : d < 0 ? 'bear' : 'na'];
-/** The timeframes, left to right, as on the lines below. */
-export const RSI_ROW = Object.freeze(['M1', 'M5', 'M15']);
 const who = (s) => (s > 0 ? 'BUYERS' : 'SELLERS');
-/** The M5 state's words and colour (side: the side it is about). */
+/** The states' words and colour (dir: the side the setup is about): green / red a side, amber a momentum gone weak, slate none. */
 export const RSI_STATES = Object.freeze({
-  strong: { word: (s) => `STRONG ${who(s)}`, color: (s) => rsiSide(s) },
-  lead: { word: (s) => `${who(s)} LEAD`, color: (s) => rsiSide(s) },
-  weakening: { word: (s) => `${who(s)} WEAKENING`, color: () => RSI_COLORS.warn },
-  early: { word: (s) => `${who(s)} EARLY EXH`, color: () => RSI_COLORS.warn },
-  exhausted: { word: (s) => `${who(s)} EXHAUSTED`, color: () => RSI_COLORS.warn },
-  pullback: { word: (s) => `${who(s)} PULLBACK`, color: (s) => rsiSide(s) },
-  recovering: { word: (s) => `${who(s)} RECOVERING`, color: (s) => rsiSide(s) },
-  resumed: { word: (s) => `${who(s)} RESUMED`, color: () => RSI_COLORS.na },
-  mixed: { word: () => 'MIXED MOMENTUM', color: () => RSI_COLORS.na },
+  none: { word: () => 'NO COMMON SIDE', color: () => RSI_COLORS.na },
+  waiting: { word: () => 'WAIT PULLBACK', color: (d) => rsiSide(d) },
+  pullback: { word: () => 'PULLBACK RUNS', color: (d) => rsiSide(d) },
+  entry: { word: (d) => `${d > 0 ? 'BUY' : 'SELL'} ENTRY`, color: (d) => rsiSide(d) },
+  running: { word: () => 'MOMENTUM ON', color: (d) => rsiSide(d) },
+  weak: { word: () => 'MOMENTUM WEAK', color: () => RSI_COLORS.warn },
+  cancelled: { word: () => 'SETUP CANCELLED', color: () => RSI_COLORS.na },
 });
-/** A stage's word and how many of the three dots are lit. */
-export const RSI_STAGES = Object.freeze({
-  dev: ['DEVELOPING', 1], str: ['STRENGTHENING', 2], pend: ['PENDING', 2], conf: ['CONFIRMED', 3], weak: ['FADING', 2],
-  void: ['INVALIDATED', 0], trend: ['TREND', 0], watch: ['WATCH', 0], none: ['NO SIDE', 0],
+/** Why a setup was cancelled. */
+export const RSI_REASONS = Object.freeze({ deep: 'TOO DEEP', long: 'TOO LONG', structure: 'E TURNED', trend: 'TREND TURNED' });
+/**
+ * What the state chip's width is measured from: the words the line had before its pullback states. The volume line's chip
+ * is as wide and both lines shrink together, so these stay as they are whatever the line says; its words are fitted in.
+ */
+const RSI_WIDEST = Object.freeze({
+  words: Object.freeze([1, -1].flatMap((s) => [`STRONG ${who(s)}`, ...['LEAD', 'WEAKENING', 'EARLY EXH', 'EXHAUSTED', 'PULLBACK', 'RECOVERING', 'RESUMED'].map((w) => `${who(s)} ${w}`)]).concat('MIXED MOMENTUM', 'RSI UNKNOWN')),
+  stages: Object.freeze(['DEVELOPING', 'STRENGTHENING', 'PENDING', 'CONFIRMED', 'FADING', 'INVALIDATED', 'TREND', 'WATCH', 'NO SIDE', 'NO DATA']),
 });
-const SIDED = new Set(['strong', 'lead', 'weakening', 'early', 'exhausted', 'pullback', 'recovering', 'resumed']);
-const DIV_STAGES = new Set(['dev', 'pend', 'conf', 'weak', 'void']);
-const TIMINGS = new Set(['ready', 'wait', 'late']), CONTEXTS = new Set(['with', 'neutral', 'against']);
 
 /**
  * How much taller a picture of base height `base` is made for `lines` engine lines (RSI, volume)
@@ -1338,36 +1328,19 @@ export function rsiExtra(width, base) {
 }
 
 /**
- * The RSI engine's value as it can be drawn (src/analyzers/rsi.js rsiModel), anything else unknown:
- * { M1, M5, M15 } each { r: [RSI 3, 7, 14] 0–99, slope: [−2..2] ×3, zone: [−1..1] ×3, side, div:
- * { kind 'R' | 'H', dir, layers, stage } or null, sto: { dir, extreme } or null } or null, and m5:
- * { state, side, stage, bounce: { type, dir, stage } or null, fuel 0–99 or null, timing, context } or null.
+ * The RSI engine's value as it can be drawn (src/analyzers/rsi.js rsiModel), anything else unknown (null): { state, dir, dev,
+ * wait, ago, reason, depth (tenths of an ATR, 0 – 99), strong (true, false or null), side, E, r: [RSI 3, 7, 14] 0 – 99 }.
  */
 export function rsiOf(x) {
-  const dir = (v) => (v === 1 || v === -1 ? v : 0);
-  const three = (a, lim) => (Array.isArray(a) && a.length === 3 ? a.map((v) => (Number.isInteger(v) ? Math.max(-lim, Math.min(lim, v)) : 0)) : [0, 0, 0]);
-  const tf = (t) => {
-    if (!(t && Array.isArray(t.r) && t.r.length === 3 && t.r.every(Number.isFinite))) return null;
-    const d = t.div;
-    const div = d && (d.kind === 'R' || d.kind === 'H') && dir(d.dir) && DIV_STAGES.has(d.stage)
-      ? { kind: d.kind, dir: d.dir, layers: (Array.isArray(d.layers) ? d.layers : []).filter((n) => n === 3 || n === 7 || n === 14), stage: d.stage } : null;
-    return {
-      r: t.r.map((v) => Math.max(0, Math.min(99, Math.round(v)))), slope: three(t.slope, 2), zone: three(t.zone, 1), side: dir(t.side), div,
-      sto: t.sto ? { dir: dir(t.sto.dir), extreme: t.sto.extreme === true } : null,
-    };
+  const dir = (v) => (v === 1 || v === -1 ? v : 0), whole = (v) => Math.max(0, Math.min(99, Math.round(v)));
+  if (!x || !Object.hasOwn(RSI_STATES, x.state) || (x.state !== 'none' && !dir(x.dir))) return null;
+  if (!Array.isArray(x.r) || x.r.length !== 3 || !x.r.every(Number.isFinite)) return null;
+  const dev = x.dev === true;
+  return {
+    state: x.state, dir: x.state === 'none' ? 0 : x.dir, dev, wait: dev && x.wait === true, ago: Number.isInteger(x.ago) && x.ago > 0 ? Math.min(99, x.ago) : 0,
+    reason: Object.hasOwn(RSI_REASONS, x.reason ?? '') ? x.reason : null, depth: Number.isFinite(x.depth) ? whole(x.depth) : 0,
+    strong: typeof x.strong === 'boolean' ? x.strong : null, side: dir(x.side), E: dir(x.E), r: x.r.map(whole),
   };
-  const m = x?.m5;
-  let m5 = null;
-  if (m && RSI_STATES[m.state] && RSI_STAGES[m.stage] && (!SIDED.has(m.state) || dir(m.side))) {
-    const b = m.bounce;
-    m5 = {
-      state: m.state, side: SIDED.has(m.state) ? m.side : 0, stage: m.stage,
-      bounce: b && (b.type === 'exh' || b.type === 'pb') && dir(b.dir) && RSI_STAGES[b.stage] ? { type: b.type, dir: b.dir, stage: b.stage } : null,
-      fuel: Number.isInteger(m.fuel) && m.fuel >= 0 && m.fuel <= 99 ? m.fuel : null,
-      timing: TIMINGS.has(m.timing) ? m.timing : null, context: CONTEXTS.has(m.context) ? m.context : null,
-    };
-  }
-  return { M1: tf(x?.M1), M5: tf(x?.M5), M15: tf(x?.M15), m5 };
 }
 
 /** A dot of radius rad at (x, y): filled, or a ring. */
@@ -1386,23 +1359,7 @@ function dashed(c, s, color) {
   c.setLineDash?.([]);
 }
 
-/** Exhaustion bounce: a U-turn of size s from x (down then up for dir > 0, up then down for dir < 0). */
-function uturn(c, x, y, s, dir, color) {
-  const w = 0.7 * s, h = 0.8 * s, rad = w / 2, top = y - h / 2, bot = y + h / 2, a = 0.22 * s;
-  c.lineCap = 'round'; c.lineJoin = 'round';
-  c.strokeStyle = color;
-  c.lineWidth = Math.max(1.5, 0.12 * s);
-  c.beginPath();
-  if (dir > 0) { c.moveTo(x, top); c.arc(x + rad, bot - rad, rad, Math.PI, 0, true); c.lineTo(x + w, top + 0.1 * s); }
-  else { c.moveTo(x, bot); c.arc(x + rad, top + rad, rad, Math.PI, 2 * Math.PI, false); c.lineTo(x + w, bot - 0.1 * s); }
-  c.stroke();
-  const hy = dir > 0 ? top : bot;
-  c.beginPath();
-  c.moveTo(x + w - a, hy + dir * a); c.lineTo(x + w, hy); c.lineTo(x + w + a, hy + dir * a);
-  c.stroke();
-}
-
-/** Pullback bounce: a step of size s from x (a small dip, then on the way of dir). */
+/** A pullback: a step of size s from x (a small dip, then on the way of dir). */
 function stepArrow(c, x, y, s, dir, color) {
   const w = 0.95 * s, h = 0.7 * s, y0 = y + (dir * h) / 2, y1 = y - (dir * h) / 2, a = 0.26 * s;
   c.lineCap = 'round'; c.lineJoin = 'round';
@@ -1425,104 +1382,115 @@ const RSI_SIZE = Object.freeze({ label: 0.32, num: 0.4, word: 0.4, small: 0.3 })
 const dotsW = (h) => 2 * 0.16 * h + 2 * 0.07 * h;
 
 /**
- * Widths at line height h, unshrunk: one timeframe (its label and its chip of three numbers) and
- * the M5 reading's chip, as wide as its longest words (so the line does not move when they change).
+ * Widths at line height h, unshrunk: the state chip (RSI_WIDEST) and the three timeframes' chips of numbers that stood right
+ * of it before (lw a label, chip its numbers, tf both). Those are not drawn any more, but the line and the volume line above
+ * it shrink by what they needed (rsiFit), so nothing of the picture moved when they went.
  */
 function rsiWidths(c, h) {
   const lw = measure(c, 'M15', RSI_SIZE.label * h) + 0.14 * h;
   const nw = measure(c, '00', RSI_SIZE.num * h);
   const chip = 2 * 0.14 * h + 3 * nw + 2 * 0.2 * h;
-  const words = Object.values(RSI_STATES).flatMap((S) => [S.word(1), S.word(-1)]).concat('RSI UNKNOWN');
-  const top = Math.max(...words.map((w) => measure(c, w, RSI_SIZE.word * h)));
-  const stages = Object.values(RSI_STAGES).map(([w]) => w).concat('NO DATA');
-  const low = measure(c, 'M5', RSI_SIZE.small * h) + 0.24 * h + dotsW(h) + Math.max(...stages.map((w) => measure(c, w, RSI_SIZE.small * h)));
+  const top = Math.max(...RSI_WIDEST.words.map((w) => measure(c, w, RSI_SIZE.word * h)));
+  const low = measure(c, 'M5', RSI_SIZE.small * h) + 0.24 * h + dotsW(h) + Math.max(...RSI_WIDEST.stages.map((w) => measure(c, w, RSI_SIZE.small * h)));
   return { lw, nw, chip, tf: lw + chip, state: 0.78 * h + Math.max(top, low) + 0.2 * h, gap: 0.24 * h };
 }
 
 /**
- * One timeframe from x in line r, shrunk by k: its label, then a chip (as the trend line's) with
- * RSI 3 · 7 · 14 (amber at its own zone) over each one's slope (solid ▲ / ▼ fast, hollow slow, a
- * bar flat). The chip is tinted by RSI 14's side, deeper the farther from 50; edged in the colour of
- * a divergence of that timeframe, solid once confirmed, dashed while it is being made. Unknown:
- * a dashed edge and "––".
- */
-function rsiTf(c, id, t, x, r, k, W, label = true) {
-  const T = RSI_COLORS, h = r.h, mid = r.y + h / 2;
-  if (label) {
-    text(c, id, x, mid, RSI_SIZE.label * h * k, T.label, { maxW: W.lw * k });
-    x += W.lw * k;
-  }
-  const w = W.chip * k, y0 = r.y + 0.06 * h, ch = 0.88 * h, rad = 0.2 * h;
-  roundRect(c, x, y0, w, ch, rad);
-  if (t) {
-    c.fillStyle = t.side ? alpha(rsiSide(t.side), 0.16 + 0.4 * Math.min(1, Math.abs(t.r[2] - 50) / 25)) : alpha(T.na, 0.14);
-    c.fill();
-    const d = t.div;
-    if (d && d.stage !== 'void') {
-      roundRect(c, x, y0, w, ch, rad);
-      if (d.stage === 'conf' || d.stage === 'weak') { c.strokeStyle = rsiSide(d.dir); c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke(); } else dashed(c, h, rsiSide(d.dir));
-    }
-  } else dashed(c, h, alpha(T.na, 0.6));
-  const ns = RSI_SIZE.num * h * k, nw = W.nw * k;
-  for (let i = 0; i < 3; i++) {
-    const cx = x + (0.14 * h + i * (W.nw + 0.2 * h)) * k + nw / 2;
-    if (!t) { text(c, '––', cx, mid, ns, T.na, { align: 'center' }); continue; }
-    text(c, String(t.r[i]).padStart(2, '0'), cx, r.y + 0.37 * h, ns, t.zone[i] ? T.warn : T.text, { align: 'center' });
-    const sl = t.slope[i], my = r.y + 0.76 * h, ms = 0.3 * h * k;
-    if (sl) mark(c, cx, my, ms, sl > 0, Math.abs(sl) < 2, rsiSide(sl));
-    else bar(c, cx, my, ms, alpha(T.na, 0.8));
-  }
-}
-
-/**
- * The M5 reading's chip from x in line r, shrunk by k: its state (as big as the numbers), and under
- * it "M5", three stage dots and the stage. A bounce setup: its sign at the left (a U-turn:
- * exhaustion bounce, a step: pullback bounce, the way it points) and the chip edged in its colour,
- * solid once confirmed, dashed while it is being made. Unknown: "RSI UNKNOWN", "NO DATA".
- */
-function rsiState(c, m, x, r, k, W) {
-  const T = RSI_COLORS, h = r.h, y0 = r.y + 0.06 * h, ch = 0.88 * h, rad = 0.2 * h, w = W.state * k;
-  const S = m ? RSI_STATES[m.state] : null, col = S ? S.color(m.side) : T.na;
-  const [stage, lit] = m ? RSI_STAGES[m.stage] : ['NO DATA', 0];
-  roundRect(c, x, y0, w, ch, rad);
-  c.fillStyle = alpha(col, 0.14);
-  c.fill();
-  const b = m?.bounce;
-  if (b) {
-    const bc = rsiSide(b.dir);
-    roundRect(c, x, y0, w, ch, rad);
-    if (b.stage === 'conf' || b.stage === 'weak') { c.strokeStyle = bc; c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke(); } else dashed(c, h, bc);
-    (b.type === 'exh' ? uturn : stepArrow)(c, x + 0.16 * h * k, r.y + h / 2, 0.5 * h * k, b.dir, bc);
-  } else if (!m) dashed(c, h, alpha(T.na, 0.6));
-  const tx = x + 0.78 * h * k, sy = r.y + 0.72 * h, ss = RSI_SIZE.small * h * k;
-  text(c, S ? S.word(m.side) : 'RSI UNKNOWN', tx, r.y + 0.36 * h, RSI_SIZE.word * h * k, col);
-  let sx = tx + text(c, 'M5', tx, sy, ss, T.info) + 0.12 * h * k;
-  for (let i = 0; i < 3; i++) dot(c, sx + (0.07 + 0.16 * i) * h * k, sy, 0.07 * h * k, i < lit && m.stage !== 'void' ? col : T.dim);
-  sx += (dotsW(h) + 0.12 * h) * k;
-  text(c, stage, sx, sy, ss, T.muted);
-}
-
-/**
- * How the RSI line r is laid out: the M5 reading's chip (as wide as the volume line's state chip
- * above it) and M1 · M5 · M15 with their labels while all of it fits at full size, else the three
- * chips alone (in the order of the lines under it), shrunk by k only when even that is too wide.
+ * How the RSI line r is laid out: its widths, the state chip as wide as the volume line's above it, and by how much both lines
+ * shrink (k) so that the state and three timeframes would fit, with their labels when there is room (rsiWidths).
  */
 function rsiFit(c, r) {
   const W = { ...rsiWidths(c, r.h), state: flowWidths(c, r.h).state };
   const tfs = (label) => 3 * (label ? W.tf : W.chip) + 2 * W.gap;
   const label = W.state + W.gap + tfs(true) <= r.w;
-  return { W, label, tfs: tfs(label), k: Math.min(1, r.w / (W.state + W.gap + tfs(label))) };
+  return { W, k: Math.min(1, r.w / (W.state + W.gap + tfs(label))) };
+}
+
+/** A box of the RSI line r from x, w wide: its fill and its edge (solid, or dashed: not confirmed). */
+function rsiBox(c, x, r, w, { fill, edge = null, dash = false }) {
+  const h = r.h;
+  roundRect(c, x, r.y + 0.06 * h, w, 0.88 * h, 0.2 * h);
+  c.fillStyle = fill;
+  c.fill();
+  if (!edge) return;
+  roundRect(c, x, r.y + 0.06 * h, w, 0.88 * h, 0.2 * h);
+  if (dash) dashed(c, h, edge);
+  else { c.strokeStyle = edge; c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke(); }
+}
+/** A cross and a tick of size s centred at (x, y). */
+function cross(c, x, y, s, color) {
+  const d = 0.28 * s;
+  c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.13 * s); c.lineCap = 'round';
+  c.beginPath(); c.moveTo(x - d, y - d); c.lineTo(x + d, y + d); c.moveTo(x + d, y - d); c.lineTo(x - d, y + d); c.stroke();
+}
+function tick(c, x, y, s, color) {
+  c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.14 * s); c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(x - 0.32 * s, y + 0.02 * s); c.lineTo(x - 0.08 * s, y + 0.27 * s); c.lineTo(x + 0.34 * s, y - 0.27 * s); c.stroke();
+}
+/**
+ * A state's sign of size s centred at (x, y), told by its shape alone: an entry a triangle (hollow until its candle closed), a
+ * running momentum two chevrons, a weak one one, a pullback a step, a cancelled setup a cross, waiting a small hollow triangle, else a bar.
+ */
+function rsiSign(c, m, x, y, s, color) {
+  const d = m?.dir || 1, state = m?.state;
+  if (state === 'entry') mark(c, x, y, 1.25 * s, d > 0, m.dev, color);
+  else if (state === 'running' || state === 'weak') chevrons(c, x, y, 0.95 * s, d, color, state === 'running' ? 2 : 1);
+  else if (state === 'pullback') stepArrow(c, x - 0.42 * s, y, 0.85 * s, d, color);
+  else if (state === 'cancelled') cross(c, x, y, s, color);
+  else if (state === 'waiting') mark(c, x, y, 0.8 * s, d > 0, true, color);
+  else bar(c, x, y, 0.9 * s, color);
+}
+/** The small words under the state: whether an entry is confirmed and since when, why a setup was cancelled, else RSI 3 · 7 · 14. */
+function rsiUnder(m) {
+  if (m.dev) return m.wait ? 'WAITS FOR M15' : 'IF IT CLOSES';
+  if (m.state === 'entry') return m.ago ? `${5 * m.ago} MIN AGO` : 'CONFIRMED';
+  return (m.state === 'cancelled' && RSI_REASONS[m.reason]) || `RSI ${m.r.map((v) => String(v).padStart(2, '0')).join(' · ')}`;
+}
+
+/** The four questions right of the state: { name, value, ok: 1 yes, 0.5 only if the candle closes so, 0 not yet, −1 this ended the setup; side: its colour's }. m null: unknown. */
+function rsiCells(m) {
+  if (!m) return ['SIDE', 'DIP', 'POWER', 'CANDLE'].map((name) => ({ name, value: '––', ok: 0, side: 0 }));
+  const { state, dir, dev } = m, dead = state === 'cancelled', turned = dead && (m.reason === 'structure' || m.reason === 'trend');
+  const fired = state === 'entry' || state === 'running' || state === 'weak', side = m.side && m.side === m.E ? m.side : 0;
+  const dip = fired || dead || state === 'pullback', enough = fired || (!dead && m.strong);
+  return [
+    { name: 'SIDE', side, ...(turned ? { value: 'TURNED', ok: -1 } : side ? { value: side > 0 ? 'UP' : 'DOWN', ok: 1 } : { value: m.side ? 'DIFFER' : 'WAITS', ok: 0 }) },
+    { name: 'DIP', side: dir, value: dip ? `${(m.depth / 10).toFixed(1)} ATR` : 'NOT YET', ok: dead ? (turned ? 0 : -1) : dip ? 1 : 0 },
+    { name: 'POWER', side: dir, value: enough ? 'ENOUGH' : dead || m.strong == null ? '––' : 'LOW', ok: enough ? 1 : 0 },
+    { name: 'CANDLE', side: dir, value: !fired ? 'NOT YET' : m.wait ? 'WAITS' : dev ? 'ON CLOSE' : 'YES', ok: !fired ? 0 : dev ? 0.5 : 1 },
+  ];
 }
 
 /**
- * The RSI line r, one line: the M5 reading's chip at the left (right under the volume line's state),
- * then M1 · M5 · M15 centred in the room left (rsiFit), all shrunk by k.
+ * The RSI line r, shrunk by k: the state chip at the left (right under the volume line's, as wide: its sign, its word, the small
+ * words under it), then the four questions of a setup in the room left, each a name with a tick, a ring (not yet) or a cross
+ * and its answer: SIDE (the trend card and M5's E agree), DIP (how deep the pullback is), POWER (the score is enough; the number
+ * itself is never shown), CANDLE (one closed on that side). After an entry DIP, POWER and CANDLE say what it was made on.
+ * Only if the running candle closes so: dashed and hollow. Confirmed: solid and filled. m null: "RSI NO DATA" and "––".
  */
-function rsiRow(c, rsi, r, fit, k = fit.k) {
-  const { W, label } = fit;
-  rsiState(c, rsi.m5, r.x, r, k, W);
-  const x0 = r.x + (W.state + W.gap) * k, x = x0 + (r.x + r.w - x0 - fit.tfs * k) / 2;
-  RSI_ROW.forEach((id, i) => rsiTf(c, id, rsi[id], x + i * ((label ? W.tf : W.chip) + W.gap) * k, r, k, W, label));
+function rsiRow(c, m, r, { W }, k) {
+  const T = RSI_COLORS, h = r.h, w = W.state * k, S = m && RSI_STATES[m.state], ink = S ? S.color(m.dir) : T.na;
+  c.save(); // the volume line is drawn after this one: no line cap or join of ours may be left behind
+  const sure = m?.state === 'entry' && !m.dev;
+  rsiBox(c, r.x, r, w, { fill: alpha(ink, sure ? 0.34 : 0.13), edge: !m || m.dev || sure || m.state === 'weak' ? ink : null, dash: !m || m.dev });
+  rsiSign(c, m, r.x + 0.42 * h * k, r.y + h / 2, 0.5 * h * k, ink);
+  const tx = r.x + 0.78 * h * k, room = w - 0.9 * h * k;
+  text(c, S ? S.word(m.dir) : 'RSI NO DATA', tx, r.y + (m ? 0.36 : 0.5) * h, RSI_SIZE.word * h * k, ink, { maxW: room });
+  if (m) text(c, rsiUnder(m), tx, r.y + 0.72 * h, RSI_SIZE.small * h, m.dev ? ink : T.muted, { maxW: room });
+  const x0 = r.x + w + W.gap * k, gap = 0.12 * h * k, cw = (r.x + r.w - x0 - 3 * gap) / 4;
+  rsiCells(m).forEach((cell, i) => rsiCell(c, cell, x0 + i * (cw + gap), r, cw, k));
+  c.restore();
+}
+/** One question from x, w wide (rsiCells). */
+function rsiCell(c, { name, value, ok, side }, x, r, w, k) {
+  const T = RSI_COLORS, h = r.h, s = RSI_SIZE.small * h, y = r.y + 0.31 * h, ink = ok < 0 ? T.warn : ok ? rsiSide(side) : T.na;
+  rsiBox(c, x, r, w, { fill: alpha(ink, ok ? 0.2 : 0.08), edge: ok === 0.5 ? ink : null, dash: true });
+  const sign = 0.36 * h * k, nw = measure(c, name, s), x0 = x + (w - Math.min(w, nw + sign)) / 2;
+  text(c, name, x0, y, s, ok ? T.text : T.muted, { maxW: w - sign });
+  if (ok < 0) cross(c, x0 + nw + 0.26 * h * k, y, 0.3 * h * k, ink);
+  else if (ok === 1) tick(c, x0 + nw + 0.26 * h * k, y, 0.32 * h * k, ink);
+  else dot(c, x0 + nw + 0.24 * h * k, y, 0.08 * h * k, ink, true);
+  text(c, value, x + w / 2, r.y + 0.7 * h, 0.32 * h * k, ink, { align: 'center', maxW: w - 0.08 * h * k });
 }
 
 /* ---------- the volume engine, FLOW (src/analyzers/volume.js) ---------- */
@@ -1749,8 +1717,8 @@ function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
  * trend.M5, none.
  * lines (optional): more lines of text above those, the lowest first, each a list of
  * parts ({ text, color } or { segs: [{ text, color }] }); the E / I line stays at the very bottom.
- * rsi (optional, src/analyzers/rsi.js rsiModel; null: unknown): a line above those, the M5
- * reading at its left, then M1 · M5 · M15; none when the key is missing.
+ * rsi (optional, src/analyzers/rsi.js rsiModel; null: unknown): a line above those, M5's
+ * pullback: its state at the left, then its four questions; none when the key is missing.
  * flow (optional, src/analyzers/volume.js flowModel; null: unknown): the volume line above the RSI
  * line (above the lines under it without RSI); none when the key is missing.
  * level (optional, src/analyzers/levels.js readLevel; null: no level now): the key level, one line across
@@ -1773,7 +1741,7 @@ function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
 export function drawPip(c, model, { width, height, radius = 0, base = height, view } = {}) {
   const extra = (Array.isArray(model.lines) ? model.lines : []).filter((p) => Array.isArray(p) && p.length);
   const trend = model.trend?.bias ? model.trend : null;
-  const rsi = model.rsi === undefined ? null : rsiOf(model.rsi);
+  const rsi = model.rsi === undefined ? null : { now: rsiOf(model.rsi) }; // now null: unknown, the line says so
   const flow = model.flow === undefined ? null : flowOf(model.flow);
   const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
   const heights = [SMC_H, ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : [])];
@@ -1802,7 +1770,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
   smcLine(c, model.smc ?? smcOf(null), L.smc, L.line);
   if (trend) trendRow(c, trend, L.rows[1], L.line, { text, measure, roundRect, alpha, colors: TREND_COLORS });
   extra.forEach((parts, i) => row(c, parts, L.rows[i + 1 + (trend ? 1 : 0)]));
-  if (rsi) rsiRow(c, rsi, rsiAt, rf, k);
+  if (rsi) rsiRow(c, rsi.now, rsiAt, rf, k);
   if (flow) flowRow(c, flow, flowAt, ff, k);
   c.globalAlpha = 1;
   if (view) L.view = seen; // the view as drawn (within its limits), for the dashboard's gestures

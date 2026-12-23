@@ -1,11 +1,11 @@
 /*
- * The present engine (src/analyzers/rsi.js) at every M5 close, finished candles only, the newest 999 as the app: its M5 state for the comparison.
+ * The engine before this work (lib/old-rsi.js) at every M5 close, finished candles only, the newest 999 as the app: its M5 state for the comparison.
  *   → .work/<set>-old.f64: state (0 other, 1 pullback bounce confirmed, 2 pullback (watch), 3 exhausted, 4 weakening, 5 strong), dir, fuel
  *   node old.mjs [work|sealed]      (four processes, about four minutes for 'work')
  */
 import { fork } from 'node:child_process';
 import { load, objects, kept, keep, MS } from '../lib/candles.js';
-import { rsiHistory, rsiReading, rsiModel } from '../../../src/analyzers/rsi.js';
+import { rsiHistory, rsiReading, rsiModel } from '../lib/old-rsi.js';
 
 const set = process.argv[2] ?? 'work', part = process.argv[3];
 if (part == null) {
