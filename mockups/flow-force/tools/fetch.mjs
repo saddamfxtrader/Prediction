@@ -3,7 +3,7 @@
  * research only, never the app): the archive's own monthly files, several at a time. Float64 rows [t (ms), o, h, l, c, v, bv, n].
  *   work   2021-01 .. 2026-05   .data/<name>.f64     learning years and the check half-year
  *   old    2018-01 .. 2020-12   .sealed/old/...      sealed: refused unless data/winner.json is committed
- *   now    2026-06 .. 2026-11   .sealed/now/...      sealed: the same
+ *   now    2026-06 .. 2026-11   .sealed/now/...      sealed: the same (with the last 20 days of `work` before it, to warm up)
  * Names: M1 M5 M15 (BTCUSDT spot) · F5 (BTCUSDT USD-M futures, 5m) · D5 (BTCFDUSD spot, 5m). A month a market did not exist for is left out.
  *   node tools/fetch.mjs <scratch dir for the zips> <work|old|now> [names, comma separated]
  */
@@ -50,6 +50,10 @@ for (const id of names) {
       const t = Number(f[0]); // t o h l c v closeTime quoteVol trades takerBuy
       all.push([t > 1e14 ? Math.round(t / 1000) : t, +f[1], +f[2], +f[3], +f[4], +f[5], +f[9], +f[8]]); // microseconds since 2025
     }
+  }
+  if (what === 'now') { // the 20 days before it (already known) come first, only to warm the engines up; tools/verdict.mjs counts from 1 June
+    const raw = fs.readFileSync(path.join(root, '.data', `${id}.f64`)), k = new Float64Array(raw.buffer, raw.byteOffset, raw.byteLength / 8), since = Date.UTC(2026, 4, 12);
+    for (let i = 0; i < k.length; i += 8) if (k[i] >= since) all.push([...k.subarray(i, i + 8)]);
   }
   all.sort((a, b) => a[0] - b[0]);
   const x = new Float64Array(all.length * 8);

@@ -1,0 +1,28 @@
+/*
+ * The rules of data/winner.json, their cuts frozen, on one set → data/verdict-<set>.json: right % where they say yes against all the rest, by part, on the big sample and on the RSI engine's
+ * entries; the price twin; the own-entry role; the old FLOW.   node tools/verdict.mjs <work|old|now>   (rows.mjs, rows.mjs gates and old-flow.mjs of that set first)
+ */
+import { kept, load, readJson, writeJson, RSI_ROOT } from '../lib/candles.js';
+import { market, real, twin, other, added, series, zeroFee } from '../lib/flow.js';
+import { evidence } from '../lib/evidence.js';
+import { LEARN } from '../lib/search.js';
+import { say, gapOf, mean, r2 } from '../lib/judge.js';
+
+const set = process.argv[2] ?? 'work', Z = readJson('winner.json')['opened once with'], M = market(set), R = kept(`${set}-rows`), G = kept(`${set}-gates`), O = kept(`${set}-oldflow`), atr = kept(`${set}-state`, RSI_ROOT).atr, S = series(M, real(M), atr), E = evidence(S, R, atr), T = evidence(series(M, twin(M), atr), R, atr);
+const year = (t) => String(new Date(t).getUTCFullYear()), PART = set === 'work' ? { learn: (t) => t < LEARN[1] && !zeroFee(t), check: (t) => t >= LEARN[1] } : set === 'old' ? { sealed: () => true, 2018: (t) => year(t) === '2018', 2019: (t) => year(t) === '2019', 2020: (t) => year(t) === '2020' } : { sealed: (t) => t >= Date.UTC(2026, 5, 1) };
+const rows = (X, which, part) => [...Array(X.n).keys()].filter((k) => (!which || X[which][k]) && PART[part](X.t[k])), show = ({ draws, ...x }) => x, out = { set, from: new Date(Math.max(R.t[0], set === 'now' ? Date.UTC(2026, 5, 1) : 0)).toISOString().slice(0, 10), to: new Date(R.t[R.n - 1]).toISOString().slice(0, 10) };
+const words = { nearest: say(Z.nearest, E, R.n).word, twin: say(Z['nearest, its price twin'], T, R.n).word, warn: say(Z.warn, E, R.n).word, warnTwin: say(Z['warn, its price twin'], T, R.n).word, score: say(Z.nearest, E, R.n).score };
+// the futures' rules: from 15 days after the first futures candle (the archive has them from 2020)
+const K = load('F5', set), since = Math.max(R.t[0], K.t[0] + 15 * 86_400_000), X5 = other(M, K), fut = say(Z.futures, evidence(series(M, X5, atr), R, atr), R.n).word, both = say(Z.both, evidence(series(M, added({ ...real(M), m1: null }, X5), atr), R, atr), R.n).word;
+const YES = { 'the nearest rule supports': [(k) => words.nearest[k] === 1, (k) => words.twin[k] === 1], 'the nearest rule says the opposite': [(k) => words.nearest[k] === -1], 'the warning rule warns': [(k) => words.warn[k] === 1, (k) => words.warnTwin[k] === 1], 'the futures rule supports': [(k) => fut[k] === 1, null, (k) => R.t[k] >= since], 'the spot + futures rule supports': [(k) => both[k] === 1, null, (k) => R.t[k] >= since],
+  'the clue 5-kha (delta against its own candle)': [(k) => E.turnRaw[k] < 0, (k) => T.turnRaw[k] < 0], 'the busiest hours (aw15)': [(k) => E.aw15[k] >= Z.awake.hi], 'the old FLOW backs it': [(k) => O.side[k] > 0], 'the old FLOW points against it': [(k) => O.side[k] < 0] };
+for (const [name, which] of [['big sample', 'big'], ['RSI entries', 'ent']]) { const o = (out[name] = {}); for (const part of Object.keys(PART)) { const every = rows(R, which, part), u = every.filter((k) => R.win[k]); if (every.length < 20) continue; o[part] = { n: every.length, right: r2((100 * u.filter((k) => R.win[k] > 0).length) / u.length) };
+  for (const [n, [yes, tw, only]] of Object.entries(YES)) { const q = only ? every.filter(only) : every; if (q.length < 20) continue; const g = gapOf(R, q, yes, (k) => !yes(k)); o[part][n] = { ...show(g), 'share %': r2((100 * g.n) / q.length), 'mean move after 6, 12: said / rest': ['m6', 'm12'].map((c) => [r2(mean(R, q, yes, c)), r2(mean(R, q, (k) => !yes(k), c))]) }; if (tw && n !== 'the clue 5-kha (delta against its own candle)') { const t = gapOf(R, q, tw, (k) => !tw(k)), d = g.draws.map((v, i) => v - t.draws[i]).sort(); o[part][n].twin = t.gap; o[part][n]['more than the twin, 95 %'] = [r2(d[25]), r2(d[974])]; } }
+  o[part]['right % by score'] = Object.fromEntries([-3, -2, -1, 0, 1, 2, 3].map((v) => { const x = u.filter((k) => words.score[k] === v); return [v, [x.length, r2((100 * x.filter((k) => R.win[k] > 0).length) / x.length)]]; })); } }
+{ // the own-entry role: the first gate close of every setup at which the nearest rule supports
+  const D = evidence(S, G, atr), y = say(Z.nearest, D, G.n).word, used = new Set(), first = new Set(); for (let k = 0; k < G.n; k++) { if (y[k] !== 1 || used.has(G.setup[k])) continue; used.add(G.setup[k]); first.add(k); }
+  out['own entry'] = {}; for (const part of Object.keys(PART)) { const q = [...first].filter((k) => PART[part](G.t[k])), u = q.filter((k) => G.win[k]), e = rows(R, 'ent', part), v = e.filter((k) => R.win[k]); const all = rows(G, null, part); if (!u.length || !v.length) continue;
+    out['own entry'][part] = { FLOW: { n: q.length, right: r2((100 * u.filter((k) => G.win[k] > 0).length) / u.length), 'mean move after 6, 12': ['m6', 'm12'].map((c) => r2(mean(G, q, () => true, c))) }, 'RSI entry': { n: e.length, right: r2((100 * v.filter((k) => R.win[k] > 0).length) / v.length), 'mean move after 6, 12': ['m6', 'm12'].map((c) => r2(mean(R, e, () => true, c))) }, 'all gate closes': all.length }; } }
+writeJson(`verdict-${set}.json`, out);
+for (const n of ['big sample', 'RSI entries']) for (const [p, o] of Object.entries(out[n])) { console.log(`${n} · ${p}: ${o.n} · ${o.right} %`); for (const k of Object.keys(YES)) { const g = o[k]; if (g) console.log('   ', k.padEnd(48), g.n, g.right, 'rest', g['rest right'], 'gap', g.gap, `[${g['95 %'].join(' … ')}]`, g.twin === undefined ? '' : `twin ${g.twin}`); } console.log('    score', JSON.stringify(o['right % by score'])); }
+console.log(JSON.stringify(out['own entry']));

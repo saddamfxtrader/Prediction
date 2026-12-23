@@ -1,0 +1,81 @@
+{
+ "note": "M5 and M15 evidence only, so that every market is asked the same; fdusd: from 2023-09-15 (the pair is young)",
+ "spot": {
+  "rows": 17020,
+  "tries": 659,
+  "rule": {
+   "parts": [
+    ["puRes", "hi", 0.25],
+    ["absLast3", "hi", 0.25]
+   ],
+   "how": "any"
+  },
+  "learning gap": 3.15,
+  "z": 4.01,
+  "twin": -0.02,
+  "own": 2.48,
+  "shuffles": 100,
+  "beats % of them": 46,
+  "check gap": 1.91
+ },
+ "futures": {
+  "rows": 17020,
+  "tries": 717,
+  "rule": {
+   "parts": [
+    ["absAll", "hi", 0.5],
+    ["one48", "lo", 0.5],
+    ["effWorst", "lo", 0.33],
+    ["szSides", "hi", 0.5]
+   ],
+   "how": "sum",
+   "at": 1
+  },
+  "learning gap": 4.76,
+  "z": 6,
+  "twin": 2.22,
+  "own": 3.79,
+  "shuffles": 500,
+  "beats % of them": 95.2,
+  "check gap": -2.31
+ },
+ "both": {
+  "rows": 17020,
+  "tries": 723,
+  "rule": {
+   "parts": [
+    ["one48", "lo", 0.5],
+    ["absAll", "hi", 0.5]
+   ],
+   "how": "all"
+  },
+  "learning gap": 5.1,
+  "z": 5.77,
+  "twin": 1.56,
+  "own": 4.07,
+  "shuffles": 500,
+  "beats % of them": 98.2,
+  "check gap": -0.21
+ },
+ "fdusd": {
+  "rows": 9140,
+  "tries": 1005,
+  "rule": {
+   "parts": [
+    ["puFade", "lo", 0.5],
+    ["cvdBack", "lo", 0.33],
+    ["osSideDip", "hi", 0.33],
+    ["effSides", "lo", 0.33]
+   ],
+   "how": "sum",
+   "at": 1
+  },
+  "learning gap": 4.87,
+  "z": 4.58,
+  "twin": 2.79,
+  "own": 4.89,
+  "shuffles": 100,
+  "beats % of them": 49,
+  "check gap": -0.37
+ }
+}

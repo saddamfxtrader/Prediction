@@ -1,0 +1,183 @@
+{
+ "written": "2026-12-23, before the sealed parts (2018 .. 2020 and 2026-06 .. 11) were downloaded",
+ "winner": null,
+ "why": ["the best rule of the search beats only 59.2 % of the best rules found on shuffled days (95 % needed)", "on the check half-year it is not above the rest: -0.67 points (95 % limits -4.94 .. 3.85)", "on the RSI engine's entries: 4.46 points in the learning years, -13.17 in the check half-year", "the warning track: beats 42.4 % (97.5 % needed)"],
+ "tries": {
+  "support": 747,
+  "warn": 696,
+  "exhaustion hints": 25,
+  "other sources": 3104,
+  "references": 7,
+  "ceiling": 12,
+  "request": 16
+ },
+ "opened once with": {
+  "nearest": {
+   "how": "sum",
+   "at": 1,
+   "parts": [
+    {
+     "name": "puRes",
+     "tail": "hi",
+     "share": 0.25,
+     "lo": 0.09189686858223069,
+     "hi": 0.9041897027101307
+    },
+    {
+     "name": "absLast3",
+     "tail": "hi",
+     "share": 0.25,
+     "lo": -0.9803870334318106,
+     "hi": -0.21738435466571104
+    },
+    {
+     "name": "ckEase",
+     "tail": "hi",
+     "share": 0.25,
+     "lo": -0.41504954606633987,
+     "hi": 0.5150634554876079
+    }
+   ]
+  },
+  "nearest, its price twin": {
+   "how": "sum",
+   "at": 1,
+   "parts": [
+    {
+     "name": "puRes",
+     "tail": "hi",
+     "share": 0.25,
+     "lo": -0.1332713078172177,
+     "hi": 0.20277138340798662
+    },
+    {
+     "name": "absLast3",
+     "tail": "hi",
+     "share": 0.25,
+     "lo": -0.12185206733177978,
+     "hi": 0.12067232169582098
+    },
+    {
+     "name": "ckEase",
+     "tail": "hi",
+     "share": 0.25,
+     "lo": -0.020389812220079184,
+     "hi": 0.12121285670886395
+    }
+   ]
+  },
+  "warn": {
+   "how": "sum",
+   "at": 1,
+   "parts": [
+    {
+     "name": "szCount",
+     "tail": "lo",
+     "share": 0.25,
+     "lo": 0.749214484271072,
+     "hi": 1.4753910452563455
+    },
+    {
+     "name": "impDip",
+     "tail": "hi",
+     "share": 0.25,
+     "lo": 2.0305081008424457,
+     "hi": 3.6028058916283987
+    }
+   ]
+  },
+  "warn, its price twin": {
+   "how": "sum",
+   "at": 1,
+   "parts": [
+    {
+     "name": "szCount",
+     "tail": "lo",
+     "share": 0.25,
+     "lo": 0.8014048267966969,
+     "hi": 1.6166865119458393
+    },
+    {
+     "name": "impDip",
+     "tail": "hi",
+     "share": 0.25,
+     "lo": 0.6908710095954522,
+     "hi": 1.3102541284416929
+    }
+   ]
+  },
+  "futures": {
+   "how": "sum",
+   "at": 1,
+   "parts": [
+    {
+     "name": "absAll",
+     "tail": "hi",
+     "share": 0.5,
+     "lo": 0.12408811078683016,
+     "hi": 0.12409729663512611
+    },
+    {
+     "name": "one48",
+     "tail": "lo",
+     "share": 0.5,
+     "lo": 1.0210508052475868,
+     "hi": 1.0210650604585434
+    },
+    {
+     "name": "effWorst",
+     "tail": "lo",
+     "share": 0.33,
+     "lo": 0.8670287877804829,
+     "hi": 1.673770695575881
+    },
+    {
+     "name": "szSides",
+     "tail": "hi",
+     "share": 0.5,
+     "lo": 0.9332630148274611,
+     "hi": 0.9332630148274611
+    }
+   ],
+   "learned": 4.76,
+   "check": -2.31,
+   "beats % of its shuffles": 95.2,
+   "shuffles": 500
+  },
+  "both": {
+   "how": "all",
+   "at": null,
+   "parts": [
+    {
+     "name": "one48",
+     "tail": "lo",
+     "share": 0.5,
+     "lo": 1.0313726261717078,
+     "hi": 1.0314434766587959
+    },
+    {
+     "name": "absAll",
+     "tail": "hi",
+     "share": 0.5,
+     "lo": 0.12279195765518747,
+     "hi": 0.12287605055809431
+    }
+   ],
+   "learned": 5.1,
+   "check": -0.21,
+   "beats % of its shuffles": 98.2,
+   "shuffles": 500
+  },
+  "clue": "the closing candle's delta is against its own direction (the request's 5-kha)",
+  "awake": {
+   "name": "aw15",
+   "tail": "hi",
+   "lo": null,
+   "hi": 1.6498876086835301,
+   "note": "the last hour in the busiest quarter against the day: the strongest single evidence, but it is the RSI engine's PUSH again (less than half is left beside it)"
+  },
+  "own entry": "the first close of a setup with the three gates and the nearest rule's support",
+  "exhaustion": "the 25 hints of the plan again; none won in the learning years",
+  "old FLOW": "its words at the same closes"
+ }
+}
