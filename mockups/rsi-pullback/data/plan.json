@@ -1,0 +1,67 @@
+{
+ "written": "2026-12-23, before any rule was measured on the learning years. Known before: the README's old RSI test, the counts in the owner's request (17 days), the studies read, and how often the two engines agree (38.2 % of the closes 2021 .. 2026-05). No outcome after a close had been looked at.",
+ "question": "When the Trend card and M5's External structure agree, is the small pullback against them over and is the momentum of their side back? Entry in their direction only.",
+ "data": {
+  "source": "Binance public archive, BTCUSDT spot 1m, 5m, 15m",
+  "learn": "2021-01-01 .. 2025-11-30 (the first 1000 M15 candles only warm up)",
+  "check": "2025-12-01 .. 2026-05-31: the last few only",
+  "sealed": "2019, 2020: not downloaded before data/winner.json is committed (tools/fetch.mjs refuses); opened once",
+  "never": "2026-06 .. 2026-11",
+  "note": "the trend card's percent and CONFIRMED were learned on 2022, 2024 and Jan .. Nov 2025; 2021 and 2023 are shown separately"
+ },
+ "every close": "the app's own code (trendHistory, trendBias, fractalStructure, rsiSeries, atrSeries, rsiModel) with what was finished at that close, M15 included when it closes together with M5",
+ "gates (hard, only these three)": {
+  "1 direction": "at the entry close the Trend card's side = the E structure's side = d. Default definition of agreement (E). Also measured: E and I both; and entry while the card waits (WAIT) with E still = d. Neither replaces the default without the owner's word",
+  "2 pullback": "a context starts at the first close where both agree; X = the best price (high for BUY) since then; the pullback = from X to the lowest low after it, in ATR(14) at the entry close, and the candles since X. Tried: at least 0.5, 0.75, 1, 1.5 ATR; at least 1, 2, 3 candles. The entry close may not be beyond X",
+  "3 confirmation": "a closed M5 candle in direction d, body at least 0, 0.1, 0.2, 0.3 ATR",
+  "one setup": "one X = one setup = at most one entry; the next needs a new X",
+  "cancelled": "E turns; the card turns to the other side; the pullback is deeper than 3, 4, 6 ATR; more than 12, 24, 36 candles since X. A mere WAIT or a turned I is part of the pullback"
+ },
+ "families": {
+  "F1 Connors short RSI": "lowest RSI 3 of the pullback at most 5 .. 35; the lowest mean of two RSI 3; lowest RSI 7 at most 25 .. 45",
+  "F2 Cardwell range": "RSI 14 stayed above 35, 40, 45, 50 in the pullback; RSI 14 at the leg's top at least 60, 65, 70; both",
+  "F3 Wilder failure swing": "RSI 3 / 7 / 14 made a low, bounced at least 5 or 10 points, made a higher low and broke the bounce",
+  "F4 speed and acceleration": "RSI 7 up by 5, 8, 12 on the entry candle; its acceleration 10, 15, 20; RSI 3 back over 40, 50, 60, 70 or still under them",
+  "F5 percentile RSI": "the lowest RSI 3 / RSI 7 of the pullback under the 2, 5, 10, 15, 20th percentile of its last 500 values",
+  "F6 Laguerre RSI (Ehlers)": "gamma 0.5, 0.6, 0.7, 0.8: under 0.15, 0.25 in the pullback and back over it",
+  "F7 several timeframes": "RSI 14 / 7 of M15 at least 50, 55, 60; RSI 14 of M1 over 45, 50, 55; RSI 3 of M1 not over 80, 90",
+  "F8 shape of the pullback": "depth 0.5-1, 1-1.5, 1.5-2, 2-3, 3-4 ATR; 1-2, 3-5, 6-10, 11-20 candles; share of the leg taken back at most 38, 50, 62 %; the entry at most 0.5 .. 1.5 ATR from the pullback's low",
+  "F9 ConnorsRSI (3, 2, 100)": "lowest value at most 10, 15, 20, 25, 30",
+  "F10 divergence": "hidden with d against the swing before; regular with d inside the pullback; RSI 3, 7, 14",
+  "F11 confirmation candle and count": "body 0.1 .. 0.5 ATR, close in the best 30 % of the candle, close beyond the candle before, second attempt (Brooks H2 / L2)",
+  "F12 strength of the leg": "the leg to X at least 2, 3, 4 ATR; X the best of the last 24, 48, 96 candles; the first pullback of the agreement or a later one",
+  "F13 stochastic hook": "%K 9,3,3 under 20 (30) in the pullback, %K over %D at the entry",
+  "F14 smoothed RSI (Ehlers' super smoother)": "of RSI 7 / 14 under 40, 50 and turning",
+  "F15 quiet or violent pullback": "mean range of its candles against the leg's at most 0.7, 0.85, 1; the largest candle against d at most 0.5, 0.75, 1 ATR"
+ },
+ "mixtures": "the parts that help alone are joined into one additive score of small whole numbers; the weights from the learning years only, judged on the year left out each time. A table of boosted trees over all the measures is tried once as a ceiling: how much is there to find at all; it is not a candidate for the app unless the score is clearly worse",
+ "measures": {
+  "main": "from the entry close, within 30 minutes along the 1-minute candles, +1 ATR(14) before −1 ATR; both in one minute counts against. Right % = first +1 / (first +1 + first −1). It is a yardstick, not a stop or target",
+  "beside it": "the move after 3, 6, 12 candles, the farthest for and against, signals per day, ATR gone from the pullback's low at the entry, candles from the low to the entry",
+  "uncertainty": "95 %, bootstrap by day (1000 draws)",
+  "words": "every result is gross"
+ },
+ "to beat": {
+  "B1": "every close at which both agree, in their direction",
+  "B2": "agreement + RSI 3 under 20 (over 80) with the agreement remembered for 12 candles + the first candle in d closing while both agree. Its literal twin (only the very first candle in d counts) is shown too",
+  "B3": "the present engine's PULLBACK BOUNCE (confirmed) and PULLBACK (WATCH), at the first close they are shown"
+ },
+ "a rule wins if": {
+  "1": "right % above B1, B2 and B3 in every learning year (2021, 2022, 2023, 2024, Jan .. Nov 2025) and on the check half-year",
+  "2": "on the learning years together its gain over B1 and over B2 stays above zero after correction for every variant tried (largest of all variants per bootstrap draw, 95 %)",
+  "3": "every limit moved by ±20 %: the gain over B1 keeps at least half its size and its sign in every year",
+  "4": "at least one signal a day on average",
+  "5": "sealed years: above B1, B2, B3 in point value; the 95 % limits of the gain over B1 and over B2 above zero",
+  "simplicity": "two rules within 0.5 points: the one with fewer parts",
+  "every part": "is taken out once; a part whose removal costs less than 0.2 points is dropped"
+ },
+ "the score": "shown as a number only if low, middle and high score rise in this order on learn, check and sealed; else words only. Its limit is one number, from the learning years",
+ "exit warning": {
+  "where": "after a new X while the context lives (agreement, remembered through WAIT)",
+  "tried": "RSI 7 fallen 10, 15, 20, 25 from its best since the setup; RSI 3 under 50, 40, 30, 20 after 80; RSI 7 under 50; RSI 14 falling 2, 3 candles; regular divergence against d at X (RSI 3, 7, 14), seen at the close or confirmed; a candle against d with a body of 0.3, 0.5, 0.8 ATR; RSI 14 failing under 60. Being overbought alone is never a warning",
+  "judged": "from the warning's close: a new X first (false) or 1 ATR against d first (right), within 24 candles; beside every other close of the same contexts at the same distance from X (steps of 0.25 ATR)",
+  "good if": "right more often than those closes, 95 % limits above zero on the learning years, the same sign in every year, on the check and the sealed years"
+ },
+ "every try is kept": "data/tries.json: every variant with its count and result, the bad ones too",
+ "if nothing wins": "it is said plainly, the nearest rule is shown, and two ways on are named; the pictures are made all the same"
+}

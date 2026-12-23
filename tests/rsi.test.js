@@ -2,34 +2,43 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  rsiSeries, rsiHistory, rsiReading, rsiModel, divergenceOf, slopeClass,
-  RSI_PERIODS, RSI_MIN_CANDLES, RSI_HISTORY, RSI_PIVOT, RSI_FRESH, RSI_STOCH, RSI_ATR,
+  rsiSeries, rsiHistory, rsiReading, pullbackHistory, pullbackAhead, shownAt, rsiModel,
+  RSI_PERIODS, RSI_MIN_CANDLES, RSI_ATR, RSI_PIVOT, RSI_DIV, RSI_FRESH, SETUP, SCORE, ENTRY_STAYS, CANCEL_STAYS,
 } from '../src/analyzers/rsi.js';
 import { atrSeries } from '../src/analyzers/range.js';
-import { RsiFeed, joinBars, structureBias, RSI_SECONDS_LAG_MS } from '../src/data/rsiFeed.js';
-import { SecondStore } from '../src/store/secondStore.js';
+import { trendHistory } from '../src/analyzers/trend.js';
+import { trendBias } from '../src/analyzers/trendBias.js';
+import { fractalStructure, EXTERNAL_PIVOT } from '../src/analyzers/structure.js';
+import { RsiFeed, joinBars, structureBias } from '../src/data/rsiFeed.js';
+import { pullbackHistory as prototype } from '../mockups/rsi-pullback/lib/engine.js';
 
 /*
- * The RSI engine (src/analyzers/rsi.js): Wilder's RSI 3 / 7 / 14, adaptive zones, the stochastic,
- * divergences and their life, the M5 reading; and its data (src/data/rsiFeed.js), read from what
- * the page already has. On made-up markets: seeded random walks.
+ * The RSI engine (src/analyzers/rsi.js): Wilder's RSI 3 / 7 / 14, the pullback inside an agreed direction, its three gates
+ * and its score; no repaint, no look ahead, the same after a reload; and its data (src/data/rsiFeed.js). On made-up markets:
+ * seeded random walks with trends in them. On real candles: mockups/rsi-pullback/tools/check-app.mjs.
  */
 
-const M1 = 60_000, M5 = 300_000, M15 = 900_000;
+const M5 = 300_000, M15 = 900_000;
 
-/** A seeded random walk of n candles every ms: each close drift + noise of about ±vol. */
-function walk(n, { ms = M5, drift = 0, vol = 40, start = 90_000, t0 = Date.UTC(2026, 10, 1), seed = 1 } = {}) {
-  let s = seed;
-  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const out = [];
-  let p = start;
+/** A seeded market of n M5 candles (a trend and a pace that change every five hours) and its M15 candles. mirrored: upside down. */
+function market(seed, n = 3000, { vol = 40, start = 90_000, t0 = Date.UTC(2026, 10, 1), mirrored = false } = {}) {
+  let s = seed, p = start, drift = 0, pace = 1;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, m5 = [], up = (x) => (mirrored ? 2 * start - x : x);
   for (let i = 0; i < n; i++) {
-    const o = p, c = o + drift + (rnd() - 0.5) * 2 * vol;
-    out.push({ t: t0 + i * ms, o, c, h: Math.max(o, c) + rnd() * 0.6 * vol, l: Math.min(o, c) - rnd() * 0.6 * vol });
+    if (i % 60 === 0) { drift = (rnd() - 0.5) * 0.5 * vol; pace = 0.6 + 1.6 * rnd(); }
+    const o = p, c = o + drift * pace + (rnd() - 0.5) * 2 * vol * pace, h = Math.max(o, c) + rnd() * 0.6 * vol * pace, l = Math.min(o, c) - rnd() * 0.6 * vol * pace;
+    m5.push({ t: t0 + i * M5, o: up(o), h: mirrored ? up(l) : h, l: mirrored ? up(h) : l, c: up(c) });
     p = c;
   }
-  return out;
+  const m15 = [];
+  for (let i = 0; i + 3 <= n; i += 3) m15.push(joinBars(m5.slice(i, i + 3), m5[i].t));
+  return { m5, m15 };
 }
+/** The M15 candles finished when the M5 candle opening at t closes. */
+const finished = (m15, t) => m15.filter((b) => b.t + M15 <= t + M5);
+const read = ({ m5, m15 }) => pullbackHistory(rsiHistory(m5, M5), m15);
+const MARKETS = [1, 2, 3, 4, 5, 7, 8, 11].map((seed) => { const m = market(seed); return { seed, ...m, P: read(m) }; });
+const counts = (key) => MARKETS.flatMap(({ P }) => P.rows).reduce((n, r) => { const k = key(r); n[k] = (n[k] ?? 0) + 1; return n; }, {});
 
 /** Wilder's RSI written out plainly: the simple mean of the first n changes, then Wilder's average. */
 function referenceRsi(closes, n) {
@@ -43,32 +52,17 @@ function referenceRsi(closes, n) {
     const d = closes[i] - closes[i - 1];
     g = (g * (n - 1) + Math.max(d, 0)) / n;
     l = (l * (n - 1) + Math.max(-d, 0)) / n;
-    out[i] = l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l);
+    out[i] = l === 0 ? (g > 0 ? 100 : 50) : 100 - 100 / (1 + g / l);
   }
   return out;
 }
-
-/** The slow stochastic written out plainly: raw %K over k candles, %K its mean over smooth, %D the mean of %K over d. */
-function referenceStoch(bars) {
-  const { k, smooth, d } = RSI_STOCH;
-  const raw = bars.map((b, i) => {
-    if (i < k - 1) return NaN;
-    const w = bars.slice(i - k + 1, i + 1), hh = Math.max(...w.map((x) => x.h)), ll = Math.min(...w.map((x) => x.l));
-    return hh > ll ? (100 * (b.c - ll)) / (hh - ll) : 50;
-  });
-  const avg = (xs, i, n) => (i >= n - 1 && xs.slice(i - n + 1, i + 1).every(Number.isFinite) ? xs.slice(i - n + 1, i + 1).reduce((a, b) => a + b, 0) / n : NaN);
-  const K = raw.map((_, i) => avg(raw, i, smooth));
-  const D = K.map((_, i) => avg(K, i, d));
-  return { k: K.at(-1), d: D.at(-1) };
-}
-
 const close = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps * Math.max(1, Math.abs(a), Math.abs(b));
 
-// ---------- RSI, zones, stochastic, ATR ----------
+// ---------- RSI and ATR ----------
 
 test('RSI: Wilder\'s RSI 3, 7 and 14, the same as written out plainly; 100 only rising, 0 only falling, 50 flat', () => {
   for (const seed of [1, 5, 9]) {
-    const closes = walk(600, { seed }).map((b) => b.c);
+    const closes = market(seed, 600).m5.map((b) => b.c);
     for (const n of RSI_PERIODS) {
       const { values } = rsiSeries(closes, n), ref = referenceRsi(closes, n);
       assert.ok(values.slice(0, n).every(Number.isNaN), 'nothing before n changes');
@@ -81,241 +75,229 @@ test('RSI: Wilder\'s RSI 3, 7 and 14, the same as written out plainly; 100 only 
     assert.equal(rsiSeries(up.map((x) => -x), n).values.at(-1), 0);
     assert.equal(rsiSeries(flat, n).values.at(-1), 50);
   }
+  assert.deepEqual(RSI_PERIODS, [3, 7, 14]);
 });
 
-test('history: needs RSI_MIN_CANDLES finished candles in time order; the same candles give the same history (a reload shows the same)', () => {
-  const bars = walk(700, { seed: 3 });
+test('history: needs RSI_MIN_CANDLES finished candles in time order; the same candles give the same history, and are not changed', () => {
+  const bars = market(3, 700).m5;
   assert.equal(rsiHistory(bars.slice(0, RSI_MIN_CANDLES - 1), M5), null);
   assert.ok(rsiHistory(bars.slice(0, RSI_MIN_CANDLES), M5));
   assert.equal(rsiHistory([...bars.slice(0, 300), bars[100]], M5), null, 'out of order');
   assert.equal(rsiHistory(bars, 0), null);
   assert.equal(rsiHistory(null, M5), null);
-  const copy = JSON.parse(JSON.stringify(bars));
-  const a = rsiHistory(bars, M5), b = rsiHistory(copy, M5);
-  assert.deepEqual(a, b);
-  assert.deepEqual(bars, copy, 'the candles are not changed');
-  assert.equal(a.t, bars.at(-1).t);
-  assert.equal(a.close, bars.at(-1).c);
+  const copy = JSON.parse(JSON.stringify(bars)), H = rsiHistory(bars, M5);
+  assert.deepEqual(H, rsiHistory(copy, M5));
+  assert.deepEqual(bars, copy);
+  assert.equal(H.t, bars.at(-1).t);
+  assert.deepEqual(H.atr, atrSeries(bars, RSI_ATR));
 });
 
-test('zones: each RSI\'s 10th and 90th percentile of its last RSI_HISTORY values, not a fixed 30 / 70', () => {
-  const bars = walk(900, { seed: 11 }), H = rsiHistory(bars, M5), closes = bars.map((b) => b.c);
-  for (const n of RSI_PERIODS) {
-    const v = rsiSeries(closes, n).values.slice(-RSI_HISTORY).sort((a, b) => a - b);
-    const q = (p) => { const x = (v.length - 1) * p, i = Math.floor(x); return v[i] + (v[i + 1] - v[i]) * (x - i); };
-    assert.ok(close(H.zones[n][0], q(0.1)) && close(H.zones[n][1], q(0.9)), `RSI ${n}`);
-    assert.ok(H.zones[n][0] < 50 && H.zones[n][1] > 50);
-  }
-  // the fastest RSI swings widest: its zones are farther out than RSI 14's
-  assert.ok(H.zones[3][0] < H.zones[14][0] && H.zones[3][1] > H.zones[14][1]);
-});
-
-test('reading: the history stepped by the running candle is exactly a full recount (RSI, stochastic, ATR), every half second', () => {
+test('one step for the running candle is exactly a full recount; a candle that does not follow is not read; the history stays as it was', () => {
   for (const seed of [2, 4, 6]) {
-    const bars = walk(500, { seed }), H = rsiHistory(bars.slice(0, -2), M5);
-    for (const live of [bars.slice(-2), bars.slice(-2, -1)]) {
-      const all = [...bars.slice(0, -2), ...live], closes = all.map((b) => b.c);
-      const R = rsiReading(H, live);
-      assert.equal(R.live, true);
-      assert.equal(R.t, live.at(-1).t);
-      for (const n of RSI_PERIODS) {
-        const ref = referenceRsi(closes, n);
-        assert.ok(close(R.v[n], ref.at(-1)) && close(R.prev[n], ref.at(-2)), `RSI ${n}`);
+    const bars = market(seed, 500).m5, H = rsiHistory(bars.slice(0, -1), M5), was = structuredClone(H), R = rsiReading(H, bars.at(-1)), all = rsiHistory(bars, M5);
+    assert.equal(R.t, bars.at(-1).t);
+    for (const n of RSI_PERIODS) assert.ok(close(R.r[n].at(-1), all.r[n].at(-1)) && close(R.ends[n].g, all.ends[n].g), `RSI ${n}`);
+    assert.ok(close(R.atr.at(-1), all.atr.at(-1)), 'ATR');
+    assert.deepEqual(H, was);
+    assert.equal(rsiReading(H, { ...bars.at(-1), t: bars.at(-1).t + M5 }), null, 'a gap');
+    assert.equal(rsiReading(H, { ...bars.at(-1), c: NaN }), null);
+    assert.equal(rsiReading(null, bars.at(-1)), null);
+  }
+});
+
+test('the volume engine\'s swing rules, kept here for it, are what they were', () => {
+  assert.deepEqual([RSI_PIVOT, RSI_FRESH, RSI_DIV], [2, 6, { minSep: 4, maxSep: 40, swing: 0.8, eps: 0.1, delta: { 3: 5, 7: 3, 14: 2 } }]);
+});
+
+// ---------- the setups ----------
+
+test('the made-up markets show every state, both sides and every reason of a cancelled setup', () => {
+  const by = counts((r) => `${r.state}${r.dir ? (r.dir > 0 ? ' buy' : ' sell') : ''}`), why = counts((r) => r.reason);
+  for (const s of ['waiting', 'pullback', 'entry', 'running', 'weak', 'cancelled']) for (const d of ['buy', 'sell']) assert.ok(by[`${s} ${d}`] > 0, `${s} ${d}`);
+  for (const r of ['deep', 'long', 'structure', 'trend']) assert.ok(why[r] > 0, r);
+  assert.ok(by.none > 0);
+});
+
+test('rules: the same rows as the engine of the research (mockups/rsi-pullback/lib/engine.js, written on its own), row by row', () => {
+  const name = { 'NO DATA': null, NONE: 'none', WAITING: 'waiting', PULLBACK: 'pullback', ENTRY: 'entry', RUNNING: 'running', WEAK: 'weak', CANCELLED: 'cancelled' };
+  for (const { m5, m15, P } of MARKETS) {
+    const warm = P.rows.length - trendHistory(m5, 'M5').rows.length; // before this one the trend card is not known
+    prototype(m5, m15).forEach((r, i) => {
+      const a = P.rows[i];
+      // one word is better here: a direction that agrees and whose memory just ended with no dip open waits; the prototype said for one close that no side agreed
+      if (r.state === 'NONE' && a.state === 'waiting') assert.ok(a.side && a.side === a.E);
+      else assert.equal(a.state, name[r.state], `${i}`);
+      assert.deepEqual([a.score, a.side, a.E], [r.score, r.side, i < warm ? 0 : r.E]);
+    });
+  }
+});
+
+test('gates: an entry only where the trend card and E agree at that very close, after a dip of 1 – 4 ATR, on a candle of its side with a body, not beyond the best price, with enough score', () => {
+  let entries = 0;
+  for (const { m5, m15, P } of MARKETS) {
+    const T5 = trendHistory(m5, 'M5'), A = atrSeries(m5, RSI_ATR);
+    P.rows.forEach((r, i) => {
+      if (r.state !== 'entry') return;
+      entries++;
+      // both direction engines worked out again, from what was finished at that close and nothing more
+      const T15 = trendHistory(finished(m15, r.t), 'M15');
+      const card = trendBias({ M5: T5.rows.find((x) => x.t === r.t), M15: T15.rows.at(-1) }), E = fractalStructure(m5.slice(0, i + 1), { strength: EXTERNAL_PIVOT });
+      assert.deepEqual([card.side, E.choch || E.bos], [r.dir, r.dir]);
+      const b = m5[i], d = r.dir, x = m5.slice(i - SETUP.long, i).map((q) => (d > 0 ? q.h : -q.l));
+      assert.ok(d * (b.c - b.o) >= SETUP.body * A[i], 'a candle of its side');
+      assert.ok(d * b.c <= Math.max(...x), 'not beyond the best price');
+      assert.ok(r.depth >= SETUP.dip && r.depth <= SETUP.deep, `${r.depth}`);
+      assert.ok(r.score >= SCORE.least && r.score <= SCORE.most, `${r.score}`);
+    });
+  }
+  assert.ok(entries >= 25, `${entries}`);
+});
+
+test('one entry for one best price: a second one only after a new high (BUY) or low (SELL) since, or a new direction', () => {
+  for (const { m5, P } of MARKETS) {
+    let last = null;
+    P.rows.forEach((r, i) => {
+      if (r.state !== 'entry') return;
+      const between = last !== null && P.rows.slice(last + 1, i);
+      if (between && P.rows[last].dir === r.dir && between.every((x) => x.state === 'running' || x.state === 'weak' || x.state === 'pullback')) {
+        const best = (a, b) => Math.max(...m5.slice(a, b).map((q) => (r.dir > 0 ? q.h : -q.l)));
+        assert.ok(best(last, i) >= best(last - SETUP.long, last), `${i}`);
       }
-      const st = referenceStoch(all);
-      assert.ok(close(R.sto.k, st.k) && close(R.sto.d, st.d), 'stochastic');
-      assert.ok(close(R.atr, atrSeries(all, RSI_ATR).at(-1)), 'ATR');
+      last = i;
+    });
+  }
+});
+
+test('score: at most its parts together; no part alone can make an entry, and none is needed', () => {
+  const { push, m15, m5, reset, back, room } = SCORE;
+  const parts = [push.points * push.at.length, m15.points * m15.at.length, m5.points * m5.at.length, reset.points * reset.at.length, back.points, room.points];
+  assert.equal(parts.reduce((a, b) => a + b), SCORE.most);
+  for (const p of parts) { assert.ok(p < SCORE.least, 'not enough alone'); assert.ok(SCORE.most - p >= SCORE.least, 'enough without it'); }
+  assert.ok(m15.points * m15.at.length + m5.points * m5.at.length + reset.points * reset.at.length > SCORE.most / 2, 'most of it is RSI\'s');
+});
+
+test('SELL is BUY upside down: the mirrored market gives the mirrored rows', () => {
+  for (const seed of [1, 4]) {
+    const a = read(market(seed)).rows, b = read(market(seed, 3000, { mirrored: true })).rows;
+    a.forEach((r, i) => assert.deepEqual([b[i].state, b[i].dir + 0, b[i].reason, b[i].score], [r.state, -r.dir + 0, r.reason, r.score], `${i}`));
+  }
+});
+
+// ---------- no repaint, no look ahead, reload ----------
+
+test('no repaint: candle after candle, what a close was said to be never changes; at a quarter hour nothing is confirmed until its M15 candle is there', () => {
+  const { m5, m15, P } = MARKETS[0], said = new Map();
+  let quarters = 0, waited = 0;
+  for (let e = 2200; e < 2350; e++) {
+    const done = finished(m15, m5[e].t).slice(-999), H = rsiHistory(m5.slice(e - 998, e + 1), M5);
+    if (done.at(-1).t + M15 === m5[e].t + M5) { // the quarter's M15 candle comes after its M5 candle
+      quarters++;
+      const early = pullbackHistory(H, done.slice(0, -1)), model = rsiModel(early);
+      assert.equal(early.waiting, 1);
+      const before = shownAt(early.rows, early.rows.length - 2);
+      if (model.wait) { waited++; assert.equal(model.dev, true); } else assert.deepEqual([model.state, model.dir], [before.state, before.dir], 'as at the close before');
+    }
+    const now = pullbackHistory(H, done);
+    assert.equal(now.waiting, 0);
+    for (const r of now.rows.slice(-300)) {
+      const s = `${r.state} ${r.dir}`;
+      assert.equal(said.get(r.t) ?? s, s, `${r.t}`);
+      said.set(r.t, s);
+    }
+  }
+  assert.ok(quarters >= 50 && waited > 0, `${quarters}, ${waited}`);
+  // and the whole market read at once, with candles that came long after, says the same
+  P.rows.slice(2200, 2350).forEach((r) => assert.equal(`${r.state} ${r.dir}`, said.get(r.t)));
+});
+
+test('reload: another first candle, the same confirmed rows and the same picture', () => {
+  for (const { m5, m15 } of MARKETS.slice(0, 4)) {
+    const running = m5.at(-1), at = (cut) => pullbackHistory(rsiHistory(m5.slice(-1000 + cut, -1), M5), finished(m15, m5.at(-2).t).slice(-900 + cut));
+    const a = at(0);
+    for (const cut of [1, 3, 50, 90]) {
+      const b = at(cut);
+      a.rows.slice(-200).forEach((r, i) => assert.deepEqual([r.state, r.dir, r.reason], [b.rows.at(i - 200).state, b.rows.at(i - 200).dir, b.rows.at(i - 200).reason]));
+      assert.deepEqual(rsiModel(a, running), rsiModel(b, running));
     }
   }
 });
 
-test('reading: candles that do not follow the history are not counted (a gap: the finished candles alone)', () => {
-  const bars = walk(400, { seed: 8 }), H = rsiHistory(bars.slice(0, -3), M5);
-  const alone = rsiReading(H);
-  assert.equal(alone.live, false);
-  assert.deepEqual(rsiReading(H, [bars.at(-1)]), alone, 'one candle missing before it');
-  assert.deepEqual(rsiReading(H, [{ ...bars.at(-3), c: NaN }]), alone, 'a candle that cannot be read');
-  const part = rsiReading(H, [bars.at(-3), bars.at(-1)]);
-  assert.deepEqual(part, rsiReading(H, [bars.at(-3)]), 'counted up to the gap');
-  assert.equal(rsiReading(null, bars), null);
-});
-
-test('slope: ±2 for a change of 3 points or more in one candle, ±1 from 1 point, 0 flat', () => {
-  assert.deepEqual([5, 3, 2.9, 1, 0.9, 0, -0.9, -1, -2.9, -3, -8, NaN].map(slopeClass), [2, 2, 1, 1, 0, 0, 0, -1, -1, -2, -2, 0]);
-});
-
-// ---------- divergences ----------
-
-const swing = (i, price, r3, r7, r14) => ({ i, price, r: { 3: r3, 7: r7, 14: r14 } });
-
-test('divergence: regular (price beyond, RSI not) and hidden (price not beyond, RSI is), from lows and from highs', () => {
-  // two lows 10 candles apart, a counter-move of 2 ATR between them
-  assert.deepEqual(divergenceOf(swing(0, 100, 20, 30, 35), swing(10, 95, 30, 35, 38), 110, 5, true), { kind: 'R', dir: 1, layers: [3, 7, 14] });
-  assert.deepEqual(divergenceOf(swing(0, 100, 20, 30, 35), swing(10, 105, 10, 20, 30), 115, 5, true), { kind: 'H', dir: 1, layers: [3, 7, 14] });
-  // two highs
-  assert.deepEqual(divergenceOf(swing(0, 100, 80, 70, 65), swing(10, 105, 70, 65, 62), 90, 5, false), { kind: 'R', dir: -1, layers: [3, 7, 14] });
-  assert.deepEqual(divergenceOf(swing(0, 100, 80, 70, 65), swing(10, 95, 90, 80, 70), 85, 5, false), { kind: 'H', dir: -1, layers: [3, 7, 14] });
-  // coverage: only the periods that show it by their own margin (5 / 3 / 2 points)
-  assert.deepEqual(divergenceOf(swing(0, 100, 20, 30, 35), swing(10, 95, 30, 32, 36), 110, 5, true), { kind: 'R', dir: 1, layers: [3] });
-});
-
-test('divergence: none too close (< 4 candles) or too far (> 40), without a real counter-move, with prices level, or RSI within its margin', () => {
-  const a = swing(0, 100, 20, 30, 35), b = (i, price = 95) => swing(i, price, 30, 35, 38);
-  assert.equal(divergenceOf(a, b(3), 110, 5, true), null);
-  assert.ok(divergenceOf(a, b(4), 110, 5, true));
-  assert.ok(divergenceOf(a, b(40), 110, 5, true));
-  assert.equal(divergenceOf(a, b(41), 110, 5, true), null);
-  assert.equal(divergenceOf(a, b(10), 103.9, 5, true), null, 'counter-move under 0.8 ATR');
-  assert.equal(divergenceOf(a, b(10, 99.6), 110, 5, true), null, 'lows level (within 0.1 ATR)');
-  assert.equal(divergenceOf(a, swing(10, 95, 24, 32, 36), 110, 5, true), null, 'RSI not higher by its margin');
-  assert.equal(divergenceOf(a, b(10), 110, 0, true), null, 'no ATR');
-});
-
-test('divergence: confirmed only RSI_PIVOT finished candles after its swing, and never repainted as more candles close', () => {
-  let found = 0;
-  for (const seed of [1, 2, 3, 4]) {
-    const bars = walk(400, { seed, vol: 60 });
-    const seen = new Map();
-    for (let n = 300; n <= bars.length; n++) {
-      const H = rsiHistory(bars.slice(0, n), M5);
-      for (const e of H.events) {
-        assert.equal(e.t - e.pivotT, RSI_PIVOT * M5, 'confirmed by the RSI_PIVOT-th candle after the swing');
-        assert.ok(e.t <= H.t, 'from finished candles');
-        const key = `${e.pivotT}:${e.dir}`;
-        const { voidT, ...rest } = e;
-        if (seen.has(key)) {
-          assert.deepEqual(rest, seen.get(key).rest, 'the same event as when it was first found');
-          if (seen.get(key).voidT != null) assert.equal(voidT, seen.get(key).voidT, 'invalidated stays invalidated');
-        }
-        seen.set(key, { rest, voidT });
-        if (voidT != null) assert.ok(voidT > e.t, 'invalidated after it was confirmed');
-      }
-    }
-    found += seen.size;
+test('running candle: read on without changing the rows; it may only announce an entry, a cancel or a weak momentum, marked dev', () => {
+  let dev = 0, same = 0, all = 0;
+  for (const { m5, m15, P } of MARKETS.slice(0, 4)) for (let e = 2000; e < m5.length - 1; e++) {
+    const coming = P.rows[e + 1].state !== P.rows[e].state && ['entry', 'cancelled', 'weak'].includes(P.rows[e + 1].state);
+    if (!coming && e % 100) continue; // the closes right before something happens, and some where nothing does
+    const H = rsiHistory(m5.slice(e - 998, e + 1), M5), Q = pullbackHistory(H, finished(m15, m5[e].t)), was = JSON.stringify(Q.rows), next = m5[e + 1], ahead = pullbackAhead(Q, next), done = shownAt(Q.rows), m = rsiModel(Q, next);
+    assert.equal(JSON.stringify(Q.rows), was);
+    assert.deepEqual(pullbackAhead(Q, next), ahead, 'the same again: nothing is kept from a look ahead');
+    if (m.dev) { dev++; assert.ok(['entry', 'cancelled', 'weak'].includes(m.state)); assert.equal(m.state, ahead.state); assert.equal(m.ago, 0); } else assert.deepEqual([m.state, m.dir, m.ago], [done.state, done.dir, done.ago]);
+    all++;
+    if (ahead.state === P.rows[e + 1].state) same++;
   }
-  assert.ok(found >= 10, `enough divergences to check (${found})`);
+  assert.ok(dev >= 20, `${dev}`);
+  assert.ok(same / all > 0.97, `at its last price the running candle says what its close will: ${same} of ${all}`);
 });
 
-test('divergence: what a running candle shows is only ever developing; confirmed, fading and invalidated come from finished candles', () => {
-  const stages = new Set();
-  for (const seed of [1, 2, 3]) {
-    const bars = walk(400, { seed, vol: 60 });
-    for (let n = 300; n < bars.length; n++) {
-      const H = rsiHistory(bars.slice(0, n), M5);
-      const done = rsiReading(H), now = rsiReading(H, [bars[n]]);
-      assert.notEqual(done.div?.stage, 'dev', 'no running candle: nothing developing');
-      for (const R of [done, now]) {
-        if (!R.div) continue;
-        stages.add(R.div.stage);
-        if (['conf', 'weak', 'void'].includes(R.div.stage)) {
-          const ev = H.events.at(-1);
-          assert.deepEqual([R.div.kind, R.div.dir, R.div.layers], [ev.kind, ev.dir, ev.layers], 'the newest event of the finished candles');
-          assert.ok(R.div.age <= RSI_FRESH, 'shown while fresh');
-        }
-      }
-    }
-  }
-  for (const s of ['dev', 'pend', 'conf']) assert.ok(stages.has(s), `stage ${s} seen`);
+test('shown: an entry stays ENTRY_STAYS closes after its own, with its age, but not once the momentum is weak; a cancelled setup CANCEL_STAYS closes', () => {
+  const rows = (...states) => states.map((state, t) => ({ t, state, dir: 1, side: 1, E: 1 })), say = (list) => { const s = shownAt(list); return [s.state, s.ago]; };
+  assert.deepEqual([ENTRY_STAYS, CANCEL_STAYS], [3, 2]);
+  assert.deepEqual(say(rows('pullback', 'entry')), ['entry', 0]);
+  assert.deepEqual(say(rows('entry', 'running', 'running', 'running')), ['entry', 3]);
+  assert.deepEqual(say(rows('entry', 'running', 'running', 'running', 'running')), ['running', 0]);
+  assert.deepEqual(say(rows('entry', 'weak')), ['weak', 0]);
+  assert.deepEqual(say(rows('entry', 'weak', 'running')), ['running', 0], 'back from weak: running, not a new entry');
+  assert.deepEqual(say(rows('cancelled', 'none')), ['cancelled', 1]);
+  assert.deepEqual(say(rows('cancelled', 'waiting', 'waiting')), ['waiting', 0]);
+  assert.deepEqual(say(rows('cancelled', 'pullback')), ['pullback', 0]);
+  assert.equal(shownAt([]), null);
 });
 
-// ---------- the M5 reading (the picture's values) ----------
-
-const ZONES = { 3: [15, 85], 7: [28, 72], 14: [35, 65] };
-/** A made-up reading: RSI now and one candle before, the zones above, a stochastic and a divergence. */
-const reading = (v, prev = v, { sto = { k: 50, d: 50 }, div = null } = {}) => ({
-  t: 0, live: true, v: { 3: v[0], 7: v[1], 14: v[2] }, prev: { 3: prev[0], 7: prev[1], 14: prev[2] }, zones: ZONES, atr: 10, sto, div,
-});
-const div = (kind, dir, stage, layers = [3, 7, 14]) => ({ kind, dir, layers, stage, age: 0 });
-
-test('M5 reading: exhausted / early from a regular divergence, recovering / pullback from a hidden one, resumed after an invalidated one', () => {
-  const at = (d, extra = {}) => rsiModel({ M5: reading([30, 35, 40], [28, 34, 41], { div: d, ...extra }) }).m5;
-  assert.deepEqual(at(div('R', 1, 'conf')), { state: 'exhausted', side: -1, stage: 'conf', bounce: { type: 'exh', dir: 1, stage: 'conf' }, fuel: at(div('R', 1, 'conf')).fuel, timing: null, context: null });
-  assert.equal(at(div('R', 1, 'weak')).state, 'exhausted');
-  assert.deepEqual([at(div('R', 1, 'pend')).state, at(div('R', 1, 'pend')).stage], ['early', 'pend']);
-  // developing on one period: developing; on two or more (or with the stochastic turning from its extreme): strengthening
-  assert.equal(at(div('R', 1, 'dev', [3])).stage, 'dev');
-  assert.equal(at(div('R', 1, 'dev', [3, 7])).stage, 'str');
-  assert.equal(at(div('R', 1, 'dev', [3]), { sto: { k: 18, d: 12 } }).stage, 'str');
-  assert.deepEqual(at(div('H', 1, 'conf')).bounce, { type: 'pb', dir: 1, stage: 'conf' });
-  assert.equal(at(div('H', 1, 'conf')).state, 'recovering');
-  assert.equal(at(div('H', -1, 'dev')).state, 'pullback');
-  assert.equal(at(div('H', -1, 'dev')).side, -1);
-  assert.deepEqual(at(div('R', 1, 'void')), { state: 'resumed', side: -1, stage: 'void', bounce: null, fuel: at(div('R', 1, 'void')).fuel, timing: null, context: null });
-});
-
-test('M5 reading without a divergence: strong, lead, weakening, pullback (not against the structure), mixed', () => {
-  const at = (v, prev, bias = null) => rsiModel({ M5: reading(v, prev) }, { bias }).m5;
-  assert.deepEqual([at([75, 66, 62], [74, 65, 61]).state, at([75, 66, 62], [74, 65, 61]).side, at([75, 66, 62], [74, 65, 61]).stage], ['strong', 1, 'trend']);
-  assert.equal(at([25, 34, 38], [26, 35, 39]).state, 'strong');
-  assert.equal(at([25, 34, 38], [26, 35, 39]).side, -1);
-  assert.equal(at([55, 53, 54], [54, 52, 53]).state, 'lead', 'on a side, not far');
-  assert.deepEqual([at([60, 58, 60], [66, 61, 60]).state, at([60, 58, 60], [66, 61, 60]).stage], ['weakening', 'watch']);
-  // RSI 14 held on the buyers' side, RSI 3 down at its low zone: a pullback to watch, unless the structure is down
-  assert.equal(at([12, 45, 58], [12, 45, 58]).state, 'pullback');
-  assert.equal(at([12, 45, 58], [12, 45, 58], 1).state, 'pullback');
-  assert.notEqual(at([12, 45, 58], [12, 45, 58], -1).state, 'pullback');
-  assert.deepEqual(at([50, 50, 50], [50, 50, 50]), { state: 'mixed', side: 0, stage: 'none', bounce: null, fuel: null, timing: null, context: null });
-  assert.equal(at([52, 50, 51], [52, 50, 51]).state, 'mixed', 'too close to 50 for a side');
-  assert.equal(rsiModel({}).m5, null, 'M5 unknown');
-  assert.equal(rsiModel({ M1: reading([50, 50, 50]) }).m5, null);
-});
-
-test('fuel: 0–99, more with RSI 14 farther on its side and RSI 7 speeding up; a regular divergence against the side takes some off', () => {
-  const fuel = (v, prev, d) => rsiModel({ M5: reading(v, prev, { div: d }) }).m5.fuel;
-  const strong = fuel([70, 66, 63], [66, 62, 61]), weak = fuel([56, 54, 54], [57, 55, 54]);
-  assert.ok(strong > weak, `${strong} > ${weak}`);
-  for (const f of [strong, weak]) assert.ok(Number.isInteger(f) && f >= 0 && f <= 99);
-  // sellers exhausted by a confirmed bullish divergence: the sellers' fuel is lower than without it
-  const base = rsiModel({ M5: reading([30, 35, 40], [32, 37, 41]) }).m5;
-  assert.equal(base.side, -1);
-  const exh = rsiModel({ M5: reading([30, 35, 40], [32, 37, 41], { div: div('R', 1, 'conf') }) }).m5;
-  assert.ok(exh.fuel < base.fuel, `${exh.fuel} < ${base.fuel}`);
-});
-
-test('M1 timing and M15 context of the M5 move: ready / wait / late, with / neutral / against; unknown without them', () => {
-  const m5 = reading([30, 35, 40], [28, 34, 41], { div: div('R', 1, 'conf') }); // a bullish exhaustion bounce
-  const at = (m1, m15) => rsiModel({ M1: m1, M5: m5, M15: m15 }).m5;
-  assert.equal(at(reading([60, 52, 50], [52, 50, 50], { sto: { k: 40, d: 30 } }), null).timing, 'ready');
-  assert.equal(at(reading([60, 52, 50], [62, 52, 50], { sto: { k: 40, d: 30 } }), null).timing, 'wait', 'RSI 3 not turning up');
-  assert.equal(at(reading([90, 70, 60], [80, 66, 58]), null).timing, 'late', 'RSI 3 already at its high zone');
-  assert.equal(at(null, null).timing, null);
-  assert.equal(at(null, reading([60, 60, 60])).context, 'with');
-  assert.equal(at(null, reading([40, 40, 40])).context, 'against');
-  assert.equal(at(null, reading([50, 50, 51])).context, 'neutral');
-  assert.equal(at(null, reading([40, 40, 40], undefined, { div: div('R', 1, 'conf') })).context, 'with', 'its own divergence that way');
-  assert.equal(at(null, null).context, null);
-});
-
-/** Every value of a model: only whole numbers of at most two digits, the reading's words, and true / false / null. */
-function discrete(x, path = 'model') {
-  if (x === null || typeof x === 'boolean') return;
-  if (typeof x === 'number') { assert.ok(Number.isInteger(x) && x >= -2 && x <= 99, `${path}: ${x}`); return; }
-  if (typeof x === 'string') { assert.match(x, /^[a-zA-Z]{1,10}$/, path); return; }
-  if (Array.isArray(x)) { x.forEach((v, i) => discrete(v, `${path}[${i}]`)); return; }
-  assert.equal(typeof x, 'object', path);
-  for (const [k, v] of Object.entries(x)) {
-    assert.doesNotMatch(k, /price|level|zone[A-Z]|support|resist|high$|low$/i, `${path}.${k}: no price level in the picture`);
-    discrete(v, `${path}.${k}`);
-  }
+/** Every value of a model: whole numbers 0 – 99 (−1 … 1 a side), the engine's words, true / false / null. */
+function discrete(m) {
+  assert.deepEqual(Object.keys(m).sort(), ['E', 'ago', 'depth', 'dev', 'dir', 'r', 'reason', 'side', 'state', 'strong', 'wait']);
+  for (const k of ['dir', 'side', 'E']) assert.ok([-1, 0, 1].includes(m[k]), k);
+  for (const v of [m.ago, m.depth, ...m.r]) assert.ok(Number.isInteger(v) && v >= 0 && v <= 99, `${v}`);
+  for (const k of ['dev', 'wait']) assert.equal(typeof m[k], 'boolean');
+  assert.ok([true, false, null].includes(m.strong), 'the score itself is not in it');
+  assert.match(m.state, /^[a-z]+$/);
+  assert.ok(m.reason === null || /^[a-z]+$/.test(m.reason));
 }
 
-test('the picture\'s values: whole numbers and words only (no price, no level), the same for the same candles', () => {
-  for (const seed of [1, 3, 5, 7]) {
-    const m1 = walk(400, { ms: M1, seed, vol: 15 }), m5 = walk(400, { seed: seed + 1 }), m15 = walk(400, { ms: M15, seed: seed + 2, vol: 80 });
-    const R = (bars, ms) => rsiReading(rsiHistory(bars.slice(0, -1), ms), bars.slice(-1));
-    for (const bias of [null, 1, -1]) {
-      const model = rsiModel({ M1: R(m1, M1), M5: R(m5, M5), M15: R(m15, M15) }, { bias });
-      discrete(model);
-      assert.deepEqual(model, rsiModel({ M1: R(m1, M1), M5: R(m5, M5), M15: R(m15, M15) }, { bias }));
-      for (const id of ['M1', 'M5', 'M15']) {
-        assert.equal(model[id].r.length, 3);
-        assert.ok(model[id].zone.every((z) => [-1, 0, 1].includes(z)));
-      }
-    }
+test('the picture\'s values: whole numbers and words only, never the score, a price or a chance; unknown without both direction engines', () => {
+  for (const { m5, m15 } of MARKETS) for (let e = 2000; e < 2900; e += 180) {
+    const P = pullbackHistory(rsiHistory(m5.slice(e - 998, e + 1), M5), finished(m15, m5[e].t));
+    discrete(rsiModel(P));
+    discrete(rsiModel(P, m5[e + 1]));
   }
+  const { m5, m15 } = MARKETS[0], H = rsiHistory(m5, M5);
+  assert.equal(pullbackHistory(null, m15), null);
+  assert.equal(pullbackHistory(H, []), null);
+  assert.equal(pullbackHistory(H, m15.slice(0, 300)), null, 'the trend engine needs more M15 candles');
+  assert.equal(rsiModel(null), null);
+  assert.equal(rsiModel({ M1: null, M5: null }), null, 'what an older picture asked for');
+  assert.equal(rsiModel(pullbackHistory(rsiHistory(m5.slice(0, 2702), M5), m15.slice(0, 898))), null, 'M15 more than one close late');
 });
 
 // ---------- its data (src/data/rsiFeed.js) ----------
+
+test('feed: the M5 engine\'s history and the structure feed\'s M15 candles, judged once per new candle; unknown without them or when they are old', () => {
+  const { m5, m15 } = MARKETS[1], e = 2500, history = rsiHistory(m5.slice(e - 998, e + 1), M5), running = m5[e + 1], now = running.t + 60_000, list = finished(m15, m5[e].t);
+  const structures = { state: { M15: { candles: list } } }, feed = new RsiFeed({ structures }), P = pullbackHistory(history, list);
+  assert.deepEqual(feed.value({ now, m5: { history, running } }), rsiModel(P, running));
+  const { judged } = feed.last;
+  feed.value({ now: now + 500, m5: { history, running: { ...running, c: running.c + 1, h: running.h + 1 } } });
+  assert.equal(feed.last.judged, judged, 'not judged again every half second');
+  structures.state.M15.candles = [...list];
+  feed.value({ now, m5: { history, running } });
+  assert.notEqual(feed.last.judged, judged, 'judged again with a new list of M15 candles');
+  assert.equal(feed.value({ now, m5: null }), null);
+  assert.equal(feed.value({ now: now + 3 * M5, m5: { history, running } }), null, 'M5 more than two candles old');
+  structures.state.M15.candles = list.slice(0, -2);
+  assert.equal(feed.value({ now, m5: { history, running } }), null, 'M15 too');
+  structures.state.M15.candles = [];
+  assert.equal(feed.value({ now, m5: { history, running } }), null);
+  assert.equal(new RsiFeed().value({ now, m5: { history, running } }), null);
+});
 
 test('feed helpers: shorter candles joined into one; the structure\'s direction: its CHoCH, else its BOS', () => {
   assert.deepEqual(joinBars([{ o: 1, h: 3, l: 0.5, c: 2 }, { o: 2, h: 4, l: 1, c: 1.5 }], 60), { t: 60, o: 1, h: 4, l: 0.5, c: 1.5 });
@@ -326,70 +308,17 @@ test('feed helpers: shorter candles joined into one; the structure\'s direction:
   assert.equal(structureBias(null), 0);
 });
 
-/** The kept seconds of [from, to): 1-second bars along the walk's candle (open → close). */
-function secondsOf(store, bar, from, to) {
-  for (let t = from; t < to; t += 1000) {
-    const k = (t - bar.t) / M1, p = bar.o + (bar.c - bar.o) * k;
-    store.bars.set(t, { t, o: p, h: p + 1, l: p - 1, c: p });
-  }
-}
-
-test('feed: M1 from the structure feed\'s candles and the running minute from the kept seconds and the price now; no request of its own', () => {
-  const m1 = walk(400, { ms: M1, seed: 4, vol: 15, t0: Date.UTC(2026, 10, 3) });
-  const open = m1.at(-1).t, now = open + 25_000, price = m1.at(-1).o + 3;
-  const structures = { state: { M1: { candles: m1.slice(0, -1), last: m1.at(-2).t }, M15: { candles: [], last: null } } };
-  const seconds = new SecondStore(null, () => { throw new Error('no download'); });
-  secondsOf(seconds, m1.at(-1), open, now - 1000);
-  const feed = new RsiFeed({ structures, seconds });
-  const v = feed.value({ now, price });
-  const run = seconds.run(open, now), bar = joinBars(run.bars, open);
-  const want = rsiReading(rsiHistory(m1.slice(0, -1), M1), [{ ...bar, h: Math.max(bar.h, price), l: Math.min(bar.l, price), c: price }]);
-  assert.deepEqual(v.M1, rsiModel({ M1: want }).M1);
-  assert.equal(v.M5, null);
-  assert.equal(v.M15, null);
-  assert.equal(v.m5, null);
-  // the history is computed once per finished candle, not every half second
-  const H = feed.cache.M1.history;
-  feed.value({ now: now + 500, price });
-  assert.equal(feed.cache.M1.history, H);
-  // seconds missing for longer than RSI_SECONDS_LAG_MS: no running candle (the finished ones alone)
-  const late = feed.value({ now: now + RSI_SECONDS_LAG_MS + 2000, price });
-  assert.deepEqual(late.M1, rsiModel({ M1: rsiReading(H) }).M1);
-  // more than two candles old: unknown (as the E / I line)
-  assert.equal(feed.value({ now: open + 2 * M1 + 1000, price }).M1, null);
-});
-
-test('feed: M15\'s running candle from the finished M5 candles of the quarter hour and the running M5 one; M5 from the M5 engine\'s history', () => {
-  const t0 = Date.UTC(2026, 10, 3);
-  const m5 = walk(1200, { seed: 6, t0 }), m15 = [];
-  for (let i = 0; i + 3 <= m5.length; i += 3) m15.push(joinBars(m5.slice(i, i + 3), m5[i].t));
-  // now: in the second M5 candle of the last quarter hour
-  const q = m15.at(-1).t, running = { ...m5.at(-2), t: q + M5 }, recent = m5.slice(-60, -3).concat([m5.at(-3)]);
-  const structures = { state: { M1: { candles: [], last: null }, M15: { candles: m15.slice(0, -1), last: m15.at(-2).t } } };
-  const feed = new RsiFeed({ structures, seconds: new SecondStore(null, null) });
-  const history = rsiHistory(m5.slice(-600, -2), M5);
-  const v = feed.value({ now: q + M5 + 60_000, price: running.c, m5: { history, recent, running }, bias: { bos: -1, choch: 1 } });
-  const want15 = rsiReading(rsiHistory(m15.slice(0, -1), M15), [joinBars([m5.at(-3), running], q)]);
-  assert.deepEqual(v.M15, rsiModel({ M15: want15 }).M15);
-  const want5 = rsiReading(history, [running]);
-  assert.deepEqual(v, rsiModel({ M1: null, M5: want5, M15: want15 }, { bias: 1 }));
-  // a finished M5 candle of the quarter missing: M15 without a running candle
-  const holes = feed.value({ now: q + M5 + 60_000, price: running.c, m5: { history, recent: recent.slice(0, -1), running } });
-  assert.deepEqual(holes.M15, rsiModel({ M15: rsiReading(rsiHistory(m15.slice(0, -1), M15)) }).M15);
-});
-
-test('boundaries: the RSI engine makes no request and reads the other engines only; no price level anywhere in it', () => {
+test('boundaries: the RSI engine makes no request, reads the other engines only through their own functions, and no volume', () => {
   const src = ['../src/analyzers/rsi.js', '../src/data/rsiFeed.js'].map((p) => readFileSync(new URL(p, import.meta.url), 'utf8')).join('\n');
-  for (const word of ['fetch(', 'WebSocket', 'XMLHttpRequest', 'EventSource', 'http://', 'https://', 'localStorage', 'indexedDB']) {
-    assert.ok(!src.includes(word), `no ${word}`);
-  }
-  const imports = [...src.matchAll(/import\s+\{([^}]*)\}\s+from\s+'([^']+)'/g)].map((m) => [m[2], m[1].trim()]);
-  assert.deepEqual(imports, [
+  const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  for (const word of ['fetch(', 'WebSocket', 'XMLHttpRequest', 'EventSource', 'http://', 'https://', 'localStorage', 'indexedDB', 'Date.now', 'Math.random']) assert.ok(!code.includes(word), `no ${word}`);
+  assert.deepEqual([...src.matchAll(/import\s+\{([^}]*)\}\s+from\s+'([^']+)'/g)].map((m) => [m[2], m[1].trim()]), [
     ['./range.js', 'atrSeries'],
-    ['../analyzers/rsi.js', 'rsiHistory, rsiReading, rsiModel'],
+    ['./structure.js', 'addFractalCandle, fractalStructure, EXTERNAL_PIVOT'],
+    ['./trend.js', 'trendHistory, trendAhead'],
+    ['./trendBias.js', 'trendBias'],
+    ['../analyzers/rsi.js', 'pullbackHistory, rsiModel'],
     ['../core/utils.js', 'candleStart'],
-  ], 'only the ATR from the range engine (no box, no POC), nothing from the structure engine');
-  for (const word of ['support', 'resistance', 'liquidity', 'fibonacci', 'pivotPoint', 'orderBlock', 'poc', 'demand', 'supply']) {
-    assert.ok(!new RegExp(`\\b${word}\\b`, 'i').test(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), `no ${word} in the code`);
-  }
+  ]);
+  for (const word of ['volume', 'delta:.*taker', 'support', 'resistance', 'liquidity', 'fibonacci', 'poc', 'stop', 'target', 'probability']) assert.ok(!new RegExp(`\\b${word}\\b`, 'i').test(code), `no ${word} in the code`);
 });

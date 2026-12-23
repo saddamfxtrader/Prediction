@@ -1,0 +1,108 @@
+{
+ "note": "tries outside tries-1.json and tries-2.json; learning years only, each year left out in turn unless said otherwise; right % at about 1 signal a day",
+ "boosted trees, ceiling (left out)": {
+  "evidence of the pullback, 0.5 / 1 / 2 / 4 / 8 a day": [
+   57.4,
+   55.6,
+   55.4,
+   52.9,
+   52.0
+  ],
+  "the same and all the app knows": [
+   55.8,
+   56.8,
+   55.7,
+   54.2,
+   51.7
+  ]
+ },
+ "stumps / trees by group (left out, 1 a day)": {
+  "rsi": [
+   54.6,
+   54.9
+  ],
+  "price": [
+   54.2,
+   52.6
+  ],
+  "rsi+price": [
+   55.4,
+   54.2
+  ],
+  "rsi+price+ATR growth": [
+   56.0,
+   56.3
+  ],
+  "ATR growth": [
+   54.7,
+   54.2
+  ],
+  "ATR growth+rsi": [
+   55.9,
+   56.2
+  ],
+  "ATR growth+confirmed+sure": [
+   55.9,
+   53.7
+  ],
+  "all but the hour": [
+   56.5,
+   56.9
+  ],
+  "hour": [
+   55.3,
+   53.5
+  ],
+  "ATR growth, M15 RSI, leg, confirmed, RSI 14": [
+   57.5,
+   56.2
+  ]
+ },
+ "greedy whole-number scores (left out)": {
+  "tools/mix.mjs, 4 settings": [
+   52.56,
+   52.53,
+   52.23,
+   52.23
+  ],
+  "greedy atoms with logistic weights, 8 settings": [
+   53.78,
+   53.85,
+   54.96,
+   54.51,
+   52.39,
+   55.19,
+   53.06,
+   55.6
+  ]
+ },
+ "six graded parts, weights 0-2 (left out), first look, 6 settings": [
+  56.65,
+  57.46,
+  56.72,
+  56.51,
+  56.75,
+  54.55
+ ],
+ "ATR growth over 12 .. 288 candles, at X or now, and against the 12-hour mean": "54 variants, 49.5 .. 57.0 (all rows seen, not left out)",
+ "the search on coin-flipped results": {
+  "best score's right % in 13 runs": [
+   49.9,
+   51.6,
+   49.8,
+   50.7,
+   49.9,
+   51.2,
+   51.5,
+   52.5,
+   50.5,
+   50.3,
+   52.1,
+   50.5,
+   50.8
+  ],
+  "the same search on the real results": 56.0,
+  "note": "20 runs were asked for; two groups stopped early because no evidence helped in every year, so no score could be made there"
+ },
+ "what the luck correction of tries-2.json missed": "it counts the 45,989 scores, not that their six parts had been picked before, from about 110, by looking at the same five years"
+}

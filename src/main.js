@@ -51,8 +51,8 @@ const market = new MarketDataManager({ onChange: () => loop.change(), onData: ()
 const structures = new StructureFeed({ now: () => market.now(), onChange: () => loop.change() });
 /** The trend engine (ADX v2) of M1, M5 and M15: the finished candles of the two above, asks for nothing. */
 const trends = new TrendFeed({ structures });
-/** The RSI engine of M1, M5 and M15: reads the candles above and the kept seconds, asks for nothing. */
-const rsiFeed = new RsiFeed({ structures, seconds: market.seconds });
+/** The RSI engine (M5 pullbacks): reads the M5 engine's candles and the M15 ones above, asks for nothing. */
+const rsiFeed = new RsiFeed({ structures });
 /** The volume engine (FLOW): the same candles' volumes and the kept seconds, asks for nothing. */
 const volumeFeed = new VolumeFeed({ structures, seconds: market.seconds });
 /** The key-level engine: the same finished candles and the M5 ranges, asks for nothing. */
@@ -73,7 +73,7 @@ const patternFeed = new PatternFeed();
  * M5 row of `trend`. Also the status badge (the data's state, also without a candle
  * yet) and the market's volatility under the chart: the level of the finished candles (computed
  * once per candle, in the engine's context) lifted by how far the running candle has gone so far.
- * Above the trend line, the RSI engine of M1, M5 and M15 (src/data/rsiFeed.js; unknown while
+ * Above the trend line, the RSI engine's M5 pullback (src/data/rsiFeed.js; unknown while
  * there is no candle, so the picture keeps its shape from the start), and above it the volume
  * engine's line (src/data/volumeFeed.js, the same way). The key level (src/data/levelFeed.js): the one
  * level that matters now, null when there is none; it is drawn as one line in the chart. The micro
@@ -94,7 +94,7 @@ function pipModel() {
   const recent = fresh ? e.ctx.recent : [];
   const left = (ses.openTime + e.tf.ms - market.now()) / 1000;
   const vol = live ? volOf(volatilityNow(fresh ? e.ctx.vol : null, running, elapsedShare(left * 1000, e.tf.ms))) : null;
-  const rsi = rsiFeed.value({ now: market.now(), price: c, m5: fresh ? { history: e.ctx.rsi, recent, running } : null, bias: ses.smc.external });
+  const rsi = rsiFeed.value({ now: market.now(), m5: fresh ? { history: e.ctx.rsi, running } : null });
   const { rows, adx } = trends.value({ now: market.now(), m5: fresh ? { history: e.ctx.history, running } : null });
   boardChart = { history: fresh ? e.ctx.history : [], running, ranges: ses.ranges, left, structure: ses.smc, adx };
   return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc), smc: smcOf({ ...structures.value(), M5: ses.smc }),
