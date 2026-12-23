@@ -44,7 +44,7 @@ function run(S, first) {
     for (let i = 1000; i < v.n; i++) {
       const ok = v.side[i] === 1 && v.E[i] === 1;
       if (!on) { if (!ok) continue; on = true; top(i); } else { if (v.E[i] !== 1 || v.side[i] === -1) { on = false; from = -99; continue; } if (v.h[i] > v.h[x]) top(i); else if (i - x > 24) { on = false; from = -99; continue; } }
-      if (set === 'work' && v.t[i] < SPLIT.warm) continue;
+      if (set === 'work' ? v.t[i] < SPLIT.warm : set === 'now' && v.t[i] < Date.UTC(2026, 5, 1)) continue;
       const r = after(i, v.h[x]), b = bucket((v.h[x] - v.c[i]) / v.atr[i]), y = YEAR(v.t[i]), u = sum(S.Sad, i - USUAL + 1, i) / USUAL;
       if (first && r) { const c = ((base[y] ??= {})[b] ??= [0, 0]); c[r > 0 ? 0 : 1]++; }
       for (let k = 0; k < names.length; k++) { const need = !done[k], l = late && i > from && i - from <= 12 && !late[k]; if (!need && !l) continue; if (!HINT[names[k]](S, v, i, x, m, u)) continue; if (need) { done[k] = 1; if (r) EV[k].push([v.t[i], +(r > 0), b, y]); } if (l) { late[k] = 1; if (r) AE[k].push([v.t[i], +(r > 0), b, y]); } }
