@@ -7,7 +7,7 @@
  *  - every close has one FLOW reading for as long as the page runs, the quarter hour included; at the end the candles are asked for anew and read on their own (a reload): the same readings
  *  - the RSI line says the same in all three at every look
  *  - requests and connections counted by address: the same as before, the futures' own apart
- * node tools/live.mjs [folder for its pictures]  → data/live.json
+ * node tools/live.mjs [folder for its pictures] [seconds: only a short try of the tool itself, nothing written]  → data/live.json
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,7 +19,7 @@ import { ROOT } from '../lib/candles.js';
 import { BEFORE } from './server.mjs';
 import { rsiHistory, pullbackHistory, rsiModel } from '../../../src/analyzers/rsi.js';
 import { flowHistory, flowModel } from '../../../src/analyzers/volume.js';
-const M1 = 60_000, M5 = 300_000, M15 = 900_000, repo = path.resolve(ROOT, '../..'), out = process.argv[2], types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/json' };
+const M1 = 60_000, M5 = 300_000, M15 = 900_000, repo = path.resolve(ROOT, '../..'), out = process.argv[2], short = +(process.argv[3] ?? 0), types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html; charset=utf-8', '.svg': 'image/svg+xml', '.webmanifest': 'application/json' };
 const serve = async (read, names) => {
   const server = http.createServer((req, res) => {
     const p = new URL(req.url, 'http://x').pathname; let body; try { body = read(p === '/' ? 'index.html' : p.slice(1)); } catch { res.writeHead(404).end(); return; }
@@ -51,7 +51,7 @@ const look = (P) => P.pg.evaluate(() => { const a = globalThis.app; if (!a) retu
 let until = 0, rsiLooks = 0; const rsiDiffers = [];
 while (true) {
   await new Promise((r) => setTimeout(r, 500)); const X = await Promise.all(pages.map(look)); if (X.some((x) => !x)) continue;
-  until ||= Math.ceil((X[0].now + 60_000) / M15) * M15 + 45_000;
+  until ||= short ? X[0].now + 1000 * short : Math.ceil((X[0].now + 60_000) / M15) * M15 + 45_000;
   pages.forEach((P, i) => {
     const x = X[i], f = x.flow; P.looks++; P.ms.push(x.took); if (x.live) P.live++; if (P.name === 'was') return;
     if (f?.kind === 'wait') P.waits[f.wait] = (P.waits[f.wait] ?? 0) + 1;
@@ -75,5 +75,5 @@ if (out) { fs.mkdirSync(out, { recursive: true }); for (const P of pages) await 
 const med = (a) => { const s = [...a].sort((x, y) => x - y); return { median: +s[s.length >> 1].toFixed(2), most: +s.at(-1).toFixed(1) }; }, own = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => /fapi|fstream/.test(k))), rest = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !/fapi|fstream/.test(k)).sort());
 const res = { from: new Date(until - 45_000).toISOString(), RSI: { looks: rsiLooks, differs: rsiDiffers }, pages: Object.fromEntries(pages.map((P) => [P.name, { looks: P.looks, live: P.live, closes: P.said.size, changed: P.changed, reloaded: P.reloaded, reloadDiffers: P.differs, waits: P.waits, shown: P.shown, 'requests, others': rest(P.asked), 'connections, others': rest(P.lines), 'futures requests': own(P.asked), 'futures connections': own(P.lines), modelMs: med(P.ms), pageErrors: P.pageErrors, console: P.console }])) };
 const bad = pages.some((P) => P.pageErrors.length || P.changed.length || P.differs?.length) || rsiDiffers.length; res.ok = !bad;
-fs.writeFileSync(path.join(ROOT, 'data/live.json'), JSON.stringify(res, null, 1)); console.log(JSON.stringify(res, null, 1));
-await browser.close(); nowServer.close(); wasServer.close(); if (bad) process.exitCode = 1;
+if (!short) fs.writeFileSync(path.join(ROOT, 'data/live.json'), JSON.stringify(res, null, 1)); console.log(JSON.stringify(res, null, 1));
+await browser.close(); nowServer.close(); wasServer.close(); process.exit(bad ? 1 : 0); // the played connection's timer would go on for ever
