@@ -73,7 +73,7 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { drawPip, pipLayout, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_REASONS, RSI_COLORS, engineExtra, flowOf, FLOW_STATES, FLOW_STAGES, FLOW_NEUTRAL } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_REASONS, RSI_COLORS, engineExtra, flowOf, FLOW_WORDS, FLOW_SOURCES, FLOW_OTHER } = await import('../src/ui/pipDraw.js');
 const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
 const { VideoPip, pictureSize, pictureFrame, baseAspect, windowCssWidth } = await import('../src/ui/videoPip.js');
 
@@ -1987,7 +1987,7 @@ test('volume line: the same to the last call whatever the RSI line says, and as 
   const WIDE = { 1.78: 418.7, '2.00': 397.5, 2.39: 360.4, '1.50': 455.8, '1.30': 434.6, '1.00': 381.6, 0.75: 328.6, 0.56: 286.2, 0.42: 247.019 };
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, 2), flowCalls = (rsi) => {
-      const c = recorder(), L = drawPip(c, withFlow(FLOW_CASES.climax, rsi), { ...frame, radius: (CORNER_CSS * frame.width) / 260 }), r = flowRowOf(L);
+      const c = recorder(), L = drawPip(c, withFlow(FLOW_CASES.entry, rsi), { ...frame, radius: (CORNER_CSS * frame.width) / 260 }), r = flowRowOf(L);
       const chip = shapesIn(c, bandOf(r)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => box(sh.pts)).find((b) => Math.abs(b.x0 - r.x) < 1e-6);
       return { r, wide: chip.x1 - chip.x0, all: JSON.stringify([textsIn(c, r), shapesIn(c, bandOf(r)), c.lineCap, c.lineJoin]) };
     };
@@ -1999,149 +1999,206 @@ test('volume line: the same to the last call whatever the RSI line says, and as 
 
 // ---------- the volume engine's line, FLOW (src/analyzers/volume.js flowModel) ----------
 
-/** The volume values as flowModel gives them: RVOL in tenths, delta in 0.05 steps. */
-const flowV = (m5, M5 = {}, M1 = { d: 0 }, M15 = { d: 0 }) => ({ m5, M5: { r: 10, live: false, d: 0, trend: 0, div: null, ...M5 }, M1, M15 });
-const st = (state, side, stage, bounce = null) => ({ state, side, stage, bounce });
+/** The volume values as flowModel gives them: forces in tenths of normal, [your side's, the other's]. */
+const flowV = (kind, word, dir, extra = {}) => ({ kind, word, src: 'both', dir, dev: false, ago: 0, wait: null, push: null, dip: null, back: null, now: null, ...extra });
+const PUSHED = { push: [32, 18] }, DIPPED = { ...PUSHED, dip: [9, 14] }, RETURNED = { ...DIPPED, back: [21, 8] };
 const FLOW_CASES = {
-  climax: flowV(st('climax', -1, 'conf', { dir: 1, stage: 'conf' }), { r: 73, d: -9, trend: 1, div: { dir: 1, stage: 'dev' } }, { d: 3 }, { d: -6 }),
-  climaxDev: flowV(st('climax', 1, 'dev', { dir: -1, stage: 'dev' }), { r: 999, live: true, d: 20, trend: 1 }),
-  climaxVoid: flowV(st('climax', 1, 'void', null), { r: 14, d: 4 }),
-  absorbed: flowV(st('absorbed', -1, 'pend', { dir: 1, stage: 'pend' }), { r: 31, d: -6, trend: -1 }),
-  heavy: flowV(st('heavy', 1, 'conf'), { r: 21, live: true, d: 8, trend: 1, div: { dir: 1, stage: 'conf' } }, { d: 6 }, { d: 2 }),
-  fades: flowV(st('fades', -1, 'dev', { dir: 1, stage: 'dev' }), { r: 6, d: -8, trend: -1 }, { d: 0 }, { d: 4 }),
-  light: flowV(st('light', 1, 'dev', { dir: 1, stage: 'dev' }), { r: 4, d: -7, trend: 1 }, { d: -2 }, { d: 2 }),
-  heavyPull: flowV(st('heavyPull', -1, 'dev'), { r: 37, d: 5, trend: 1 }, { d: -11 }, { d: 3 }),
-  resumes: flowV(st('resumes', -1, 'conf', { dir: -1, stage: 'conf' }), { r: 9, d: -10, div: { dir: 1, stage: 'dev' } }, { d: -11 }, { d: -5 }),
-  thin: flowV(st('thin', 0, 'none'), { r: 3, d: -1 }, { d: -5 }, { d: -5 }),
-  mixed: flowV(st('mixed', 0, 'none'), { r: 12, live: true, d: -3, trend: 1 }, { d: -2 }, { d: 0 }),
-  'M1 M15 unknown': flowV(st('mixed', 0, 'none'), {}, null, null),
+  entry: flowV('back', 'strong', -1, RETURNED),
+  'entry of before': flowV('back', 'strong', 1, { ...RETURNED, ago: 3 }),
+  'quiet entry': flowV('back', 'quiet', 1, { ...DIPPED, back: [6, 14] }),
+  'weaker entry': flowV('back', 'light', -1, { ...DIPPED, back: [11, 9] }),
+  'so far': flowV('back', 'strong', 1, { ...RETURNED, dev: true }),
+  'just begun': flowV('back', 'soon', -1, { ...DIPPED, dev: true }),
+  heavy: flowV('push', 'heavy', 1, PUSHED),
+  push: flowV('push', 'normal', -1, { push: [14, 9] }),
+  'light push': flowV('push', 'light', 1, { push: [7, 6] }),
+  weaker: flowV('dip', 'weak', 1, DIPPED),
+  even: flowV('dip', 'even', -1, { ...PUSHED, dip: [20, 26] }),
+  stronger: flowV('dip', 'strong', 1, { ...PUSHED, dip: [12, 999], back: [3, 999] }),
+  absorbed: flowV('dip', 'held', -1, { ...PUSHED, dip: [20, 41] }),
+  asleep: flowV('dip', 'asleep', 1, { push: [9, 7], dip: [3, 4] }),
+  stay: flowV('now', 'on', 1, { ...RETURNED, now: [27, 13] }),
+  ease: flowV('now', 'less', -1, { ...RETURNED, now: [0, 5] }),
+  'no side': flowV('market', 'quiet', 0),
+  'no side, busy': flowV('market', 'busy', 0, { src: 'spot' }),
+  'spot alone': flowV('back', 'strong', 1, { ...RETURNED, src: 'spot' }),
+  'waits for M1': flowV('wait', null, 1, { wait: 'M1' }),
+  'waits for M15': flowV('wait', null, -1, { wait: 'M15', src: 'spot' }),
+  'waits for futures': flowV('wait', null, 1, { wait: 'FUT' }),
   unknown: null,
-  junk: { m5: { state: 'boom', side: 9 }, M5: { r: 'x', d: NaN, div: { dir: 3 } }, M1: { d: 'big' }, M15: 7 },
+  junk: { kind: 'climax', word: 'boom', src: 'nyse', dir: 9, push: ['x', NaN], dip: 7, ago: 1e9 },
 };
 const withFlow = (flow, rsi = RSI_CASES.entry, extra = {}) => model({ trend: trendOf({ M1: null, M5: null, M15: null }), rsi, flow, ...extra });
 /** The volume line: right under the chart, above the RSI line (E / I, trend and RSI under it). */
 const flowRowOf = (L) => L.rows[3];
 /** A box as a band for shapesIn. */
 const bandOf = (r) => ({ ...r, y0: r.y, y1: r.y + r.h });
+/** The volume line drawn alone with its picture's frame: { c, L, F (its row) }. */
+const flowDrawn = (flow, aspect = 16 / 9, rsi = null) => {
+  const frame = pictureFrame(aspect, 2), c = recorder(), L = drawPip(c, withFlow(flow, rsi), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
+  return { c, L, F: flowRowOf(L) };
+};
+/** What it says, chip by chip from the left (as rsiSays): [{ words, x0, x1, edge }]. */
+function flowSays(flow, aspect) {
+  const { c, F } = flowDrawn(flow, aspect), T = textsIn(c, F).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0), shapes = shapesIn(c, bandOf(F)).filter((sh) => sh.pts.length === 9 && box(sh.pts).y1 - box(sh.pts).y0 > 0.8 * F.h);
+  return shapes.filter((sh) => sh.kind === 'fill').map((sh) => box(sh.pts)).sort((a, b) => a.x0 - b.x0).map((b) => {
+    const edge = shapes.find((sh) => sh.kind === 'stroke' && Math.abs(box(sh.pts).x0 - b.x0) < 1e-6);
+    return { words: T.filter((t) => t.x0 >= b.x0 - 1e-6 && t.x1 <= b.x1 + 1e-6).map((t) => t.str), x0: b.x0, x1: b.x1, edge: edge ? (edge.dashed ? 'dashed' : 'solid') : null };
+  });
+}
 
-test('volume line: every state, unknown and broken values, at every shape: inside the corners, no overlap, no text under 8 px; never a price, "VOL" or a %', () => {
+test('volume line: every state, unknown and broken values, at every shape: inside the corners, no overlap, no text under 8 px; whose volume on it; never a price, "VOL", an order or a %', () => {
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, 2);
     for (const [name, flow] of Object.entries(FLOW_CASES)) {
       const c = checkDrawing(withFlow(flow), aspect, (CORNER_CSS * frame.width) / 260, `${name} @ ${aspect.toFixed(2)}`, frame);
       const L = drawPip(recorder(), withFlow(flow), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
       const strs = textsIn(c, flowRowOf(L)).map((t) => t.str);
-      assert.ok(strs.includes('M5') && strs.includes('SPOT') && strs.includes('M1') && strs.includes('M15'), `${name}: ${strs}`);
-      assert.ok(strs.every((x) => !/VOL|%|BUY$|SELL$|\d{4}|,/.test(x)), `${name}: ${strs}`);
+      assert.ok(['PUSH', 'DIP', 'BACK', 'NOW'].every((x) => strs.includes(x)), `${name}: ${strs}`);
+      assert.equal(strs.filter((x) => (flow?.src === 'both' ? /^SPOT\+FUT · / : /^SPOT · /).test(x)).length, 1, `${name}: ${strs}`);
+      assert.ok(strs.every((x) => !/VOL\b|%|\bBUY\b|\bSELL\b|ENTRY|EXIT|CLOSE NOW|\d{4}|,/.test(x)), `${name}: ${strs}`);
     }
   }
 });
 
-test('volume line: the M5 state\'s words, "M5 SPOT" and its stage; the participation number; unknown: "FLOW UNKNOWN", "NO DATA", "––"', () => {
-  const words = (flow, width = 1280) => {
-    const frame = pictureFrame(width / 720, 2), c = recorder();
-    const L = drawPip(c, withFlow(flow), { ...frame, radius: 0 });
-    return textsIn(c, flowRowOf(L)).sort((a, b) => a.x0 - b.x0).map((t) => t.str);
-  };
-  assert.deepEqual(words(FLOW_CASES.climax), ['SELLING CLIMAX', 'M5', 'SPOT', 'CONFIRMED', '7.3', 'M1', 'M15']);
-  assert.ok(words(FLOW_CASES.climaxDev).includes('BUYING CLIMAX') && words(FLOW_CASES.climaxDev).includes('DEVELOPING'));
-  assert.ok(words(FLOW_CASES.climaxDev).includes('100'), 'RVOL 99.9 and more: a whole number');
-  assert.ok(words(FLOW_CASES.climaxVoid).includes('INVALIDATED'));
-  assert.ok(words(FLOW_CASES.absorbed).includes('SELLERS ABSORBED') && words(FLOW_CASES.absorbed).includes('PENDING'));
-  assert.ok(words(FLOW_CASES.heavy).includes('HEAVY BUYING'));
-  assert.ok(words(FLOW_CASES.fades).includes('SELLING FADES'));
-  assert.ok(words(FLOW_CASES.light).includes('LIGHT PULLBACK'));
-  assert.ok(words(FLOW_CASES.heavyPull).includes('HEAVY PULLBACK'));
-  assert.ok(words(FLOW_CASES.resumes).includes('SELLING RESUMES'));
-  assert.ok(words(FLOW_CASES.thin).includes('THIN MARKET') && words(FLOW_CASES.thin).includes('NO SIDE'));
-  assert.ok(words(FLOW_CASES.mixed).includes('MIXED FLOW'));
-  assert.ok(words(FLOW_CASES.fades).includes('0.6'));
-  for (const flow of [FLOW_CASES.unknown, FLOW_CASES.junk]) {
-    const w = words(flow);
-    assert.ok(w.includes('FLOW UNKNOWN') && w.includes('NO DATA'), `${w}`);
-    assert.equal(w.filter((x) => x === '––').length, 3, 'participation, M1 and M15 unknown');
+test('volume line: the part the setup is in at the left, whose volume and of when under it, then the four parts, each with its side\'s force', () => {
+  const says = (name) => flowSays(FLOW_CASES[name]).map((b) => b.words.join(' | '));
+  assert.deepEqual(says('entry'), ['SELLERS RETURN | SPOT+FUT · ON THE CLOSE', 'PUSH | 3.2', 'DIP | 1.4', 'BACK | 2.1', 'NOW']);
+  assert.deepEqual(says('entry of before'), ['BUYERS RETURN | SPOT+FUT · 15 MIN AGO', 'PUSH | 3.2', 'DIP | 1.4', 'BACK | 2.1', 'NOW']);
+  assert.deepEqual(says('quiet entry'), ['QUIET BUYING | SPOT+FUT · ON THE CLOSE', 'PUSH | 3.2', 'DIP | 1.4', 'BACK | 0.6', 'NOW']);
+  assert.deepEqual(says('weaker entry'), ['WEAKER RETURN | SPOT+FUT · ON THE CLOSE', 'PUSH | 3.2', 'DIP | 1.4', 'BACK | 1.1', 'NOW']);
+  assert.deepEqual(says('so far'), ['BUYERS RETURN | SPOT+FUT · SO FAR', 'PUSH | 3.2', 'DIP | 1.4', 'BACK | 2.1', 'NOW']);
+  assert.deepEqual(says('just begun'), ['RETURN ·· | SPOT+FUT · SO FAR', 'PUSH | 3.2', 'DIP | 1.4', 'BACK', 'NOW']);
+  assert.deepEqual(says('heavy'), ['BUYERS HEAVY | SPOT+FUT · IN THE PUSH', 'PUSH | 3.2', 'DIP', 'BACK', 'NOW']);
+  assert.deepEqual(says('push'), ['SELLERS PUSH | SPOT+FUT · IN THE PUSH', 'PUSH | 1.4', 'DIP', 'BACK', 'NOW']);
+  assert.deepEqual(says('light push')[0], 'BUYERS LIGHT | SPOT+FUT · IN THE PUSH');
+  assert.deepEqual(says('weaker'), ['SELLERS WEAKER | SPOT+FUT · IN THE DIP', 'PUSH | 3.2', 'DIP | 1.4', 'BACK', 'NOW'], 'a dip against buyers is the sellers\'');
+  assert.deepEqual(says('even')[0], 'BUYERS EVEN | SPOT+FUT · IN THE DIP');
+  assert.deepEqual(says('stronger'), ['SELLERS STRONGER | SPOT+FUT · IN THE DIP', 'PUSH | 3.2', 'DIP | 100', 'BACK | 0.3', 'NOW'], 'from ten times normal on a whole number');
+  assert.deepEqual(says('absorbed')[0], 'BUYERS ABSORBED | SPOT+FUT · IN THE DIP');
+  assert.deepEqual(says('asleep')[0], 'BOTH ASLEEP | SPOT+FUT · IN THE DIP');
+  assert.deepEqual(says('stay'), ['BUYERS STAY | SPOT+FUT · LAST 15 MIN', 'PUSH | 3.2', 'DIP | 1.4', 'BACK | 2.1', 'NOW | 2.7']);
+  assert.deepEqual(says('ease'), ['SELLERS EASE | SPOT+FUT · LAST 15 MIN', 'PUSH | 3.2', 'DIP | 1.4', 'BACK | 2.1', 'NOW | 0.0']);
+  assert.deepEqual(says('no side'), ['QUIET MARKET | SPOT+FUT · NO SIDE', 'PUSH', 'DIP', 'BACK', 'NOW']);
+  assert.deepEqual(says('no side, busy')[0], 'BUSY MARKET | SPOT · NO SIDE');
+  assert.deepEqual(says('spot alone')[0], 'BUYERS RETURN | SPOT · ON THE CLOSE', 'without the futures: spot, and it says so');
+  assert.deepEqual(says('waits for M1'), ['VOLUME WAITS | SPOT+FUT · NO M1 YET', 'PUSH', 'DIP', 'BACK', 'NOW']);
+  assert.deepEqual(says('waits for M15')[0], 'VOLUME WAITS | SPOT · NO M15 YET');
+  assert.deepEqual(says('waits for futures')[0], 'VOLUME WAITS | SPOT+FUT · NO FUT YET');
+  for (const name of ['unknown', 'junk']) assert.deepEqual(says(name), ['FLOW NO DATA | SPOT · ––', 'PUSH', 'DIP', 'BACK', 'NOW'], name);
+  assert.deepEqual(Object.keys(FLOW_WORDS), ['none', 'wait', 'market', 'push', 'dip', 'back', 'now']);
+  assert.deepEqual(FLOW_SOURCES, { spot: 'SPOT', both: 'SPOT+FUT' });
+  for (const [kind, words] of Object.entries(FLOW_WORDS)) for (const [word, say] of Object.entries(words)) for (const side of [1, -1]) assert.match(say(side), /^[A-Z][A-Z ]+(··)?$/, `${kind} ${word}`);
+});
+
+test('volume line: never a call the other way: your side in its colour, the other one plain grey, no colour of a side when there is none', () => {
+  const colours = (flow) => { const { c, F } = flowDrawn(flow); return new Set([...textsIn(c, F).map((t) => t.color), ...shapesIn(c, bandOf(F)).map((sh) => sh.color)].map((x) => String(x).toLowerCase())); };
+  const has = (set, hex) => { const n = parseInt(hex.slice(1), 16), rgb = `${n >> 16},${(n >> 8) & 255},${n & 255}`; return [...set].some((x) => x === hex || x.replaceAll(' ', '').startsWith(`rgba(${rgb},`)); };
+  for (const [name, flow] of Object.entries(FLOW_CASES)) {
+    const set = colours(flow), idle = !flow || !flowOf(flow).dir || flowOf(flow).kind === 'wait' ? 0 : flow.dir;
+    assert.equal(has(set, COLORS.bull), idle > 0, `${name}: green`);
+    assert.equal(has(set, COLORS.bear), idle < 0, `${name}: red`);
+    assert.ok(!has(set, RSI_COLORS.warn), `${name}: no amber, nothing here is a warning`);
   }
-  assert.equal(words(FLOW_CASES['M1 M15 unknown']).filter((x) => x === '––').length, 2);
-  for (const [state, S] of Object.entries(FLOW_STATES)) for (const side of [1, -1]) assert.match(S.word(side), /^[A-Z][A-Z ]+$/, state);
+  for (const name of ['weaker', 'even', 'stronger', 'absorbed']) assert.ok(has(colours(FLOW_CASES[name]), FLOW_OTHER), name);
 });
 
-test('volume line: a bounce or divergence being made is edged dashed, a confirmed one solid, in its side\'s colour; the running candle\'s pace dashed white', () => {
-  const edges = (flow, color) => {
-    const frame = pictureFrame(16 / 9, 2), c = recorder();
-    const L = drawPip(c, withFlow(flow, null), { ...frame, radius: 0 });
-    const chips = shapesIn(c, bandOf(flowRowOf(L))).filter((sh) => sh.kind === 'stroke' && sh.color === color && sh.pts.length === 9);
-    return { solid: chips.filter((sh) => !sh.dashed).length, dashed: chips.filter((sh) => sh.dashed).length };
+test('volume line: only so far: dashed and hollow; closed: solid and filled; the part of now is lit; every part has a sign of its own shape', () => {
+  const edges = (name) => flowSays(FLOW_CASES[name]).map((b) => b.edge);
+  assert.deepEqual(edges('entry'), ['solid', null, null, 'solid', null]);
+  assert.deepEqual(edges('so far'), ['dashed', null, null, 'dashed', null]);
+  assert.deepEqual(edges('just begun'), ['dashed', null, null, 'dashed', null]);
+  assert.deepEqual(edges('weaker entry'), [null, null, null, 'solid', null], 'a return that is weaker has no full chip');
+  assert.deepEqual(edges('heavy'), [null, 'solid', null, null, null]);
+  assert.deepEqual(edges('weaker'), [null, null, 'solid', null, null]);
+  assert.deepEqual(edges('ease'), [null, null, null, null, 'solid']);
+  assert.deepEqual(edges('no side'), [null, null, null, null, null]);
+  for (const name of ['waits for M1', 'waits for futures', 'unknown']) assert.deepEqual(edges(name), ['dashed', 'dashed', 'dashed', 'dashed', 'dashed'], name);
+  // the sign, left of the words: its shapes
+  const sign = (name) => {
+    const { c, F, L } = flowDrawn(FLOW_CASES[name]), word = textsIn(c, F).sort((a, b) => a.x0 - b.x0)[0];
+    return shapesIn(c, bandOf(F)).filter((sh) => (sh.pts.length || sh.arcs.length) && sh.pts.length !== 9).map((sh) => ({ ...sh, b: sh.arcs.length ? { x0: sh.arcs[0].x - sh.arcs[0].r, x1: sh.arcs[0].x + sh.arcs[0].r } : box(sh.pts) })).filter((sh) => sh.b.x0 > F.x + 0.05 * L.line && sh.b.x1 < word.x0).map((sh) => `${sh.kind} ${sh.arcs.length ? 'arc' : sh.pts.length}`).join(', ');
   };
-  assert.deepEqual(edges(FLOW_CASES.climax, COLORS.bull), { solid: 1, dashed: 1 }, 'the state chip solid (confirmed bounce), the push chip dashed (divergence being made)');
-  assert.deepEqual(edges(FLOW_CASES.heavy, COLORS.bull), { solid: 1, dashed: 0 }, 'a confirmed divergence: solid');
-  assert.deepEqual(edges(FLOW_CASES.resumes, COLORS.bear), { solid: 1, dashed: 0 });
-  assert.deepEqual(edges(FLOW_CASES.light, COLORS.bull), { solid: 0, dashed: 1 });
-  assert.deepEqual(edges(FLOW_CASES.heavyPull, COLORS.bull), { solid: 0, dashed: 0 }, 'a heavy pullback backs no bounce');
-  const pace = (flow) => {
-    const frame = pictureFrame(16 / 9, 2), c = recorder();
-    const L = drawPip(c, withFlow(flow, null), { ...frame, radius: 0 });
-    return shapesIn(c, bandOf(flowRowOf(L))).filter((sh) => sh.kind === 'stroke' && sh.dashed && /^rgba\(238, ?241, ?247/.test(sh.color)).length;
-  };
-  assert.equal(pace(FLOW_CASES.heavy), 1, 'live: the pace so far');
-  assert.equal(pace(FLOW_CASES.climax), 0, 'the last finished candle');
+  const signs = Object.fromEntries(['entry', 'so far', 'heavy', 'light push', 'weaker', 'waits for M1', 'stay', 'ease'].map((n) => [n, sign(n)]));
+  assert.equal(signs.entry, 'fill 3', 'a filled triangle');
+  assert.equal(signs['so far'], 'stroke 3', 'a hollow one');
+  assert.equal(signs.heavy, 'stroke 3, stroke 3', 'two chevrons');
+  assert.equal(signs['light push'], 'stroke 3', 'one');
+  assert.equal(signs.stay, signs.heavy);
+  assert.equal(signs.ease, signs['light push']);
+  assert.equal(signs['waits for M1'], 'stroke arc, stroke arc, stroke arc', 'three rings');
+  assert.notEqual(signs.weaker, signs.heavy, `a step: ${signs.weaker}`);
 });
 
-test('volume line: as easy to read as the lines under it: numbers and state ≥ 0.38 line at 16:9, nothing under 0.29; never under 0.25 at any shape', () => {
+test('volume line: the gauges: longer for more force, full at six times normal; a notch at what it is held against; a ring for a part that is not there yet', () => {
+  const parts = (flow) => {
+    const { c, F, L } = flowDrawn(flow), chips = flowSays(flow).slice(1), y = F.y + 0.7 * F.h;
+    const near = shapesIn(c, bandOf(F)).filter((sh) => sh.pts.length === 9 && Math.abs((box(sh.pts).y0 + box(sh.pts).y1) / 2 - y) < 0.02 * L.line).map((sh) => ({ ...sh, b: box(sh.pts) }));
+    const rects = c.bars.filter((b) => Math.abs(b.y + b.h / 2 - y) < 0.02 * L.line).map((b) => ({ x: b.x + b.w / 2, w: b.w }));
+    return chips.map((b) => {
+      const mine = near.filter((sh) => sh.b.x0 >= b.x0 && sh.b.x1 <= b.x1), track = mine.find((sh) => sh.kind === 'fill' && /^rgba\(255, ?255, ?255/.test(sh.color))?.b, bar = mine.find((sh) => sh !== mine[0] && !/^rgba\(255, ?255, ?255/.test(sh.color));
+      const notch = rects.filter((q) => q.x > b.x0 && q.x < b.x1 + 3).at(-1), of = (x) => (x - track.x0) / (track.x1 - track.x0);
+      return { filled: bar ? of(bar.b.x1) : 0, hollow: bar?.kind === 'stroke', notch: notch ? of(notch.x) : null, ring: shapesIn(c, bandOf(F)).filter((sh) => sh.kind === 'stroke' && sh.arcs.length === 1 && sh.arcs[0].x > b.x0 && sh.arcs[0].x < b.x1).length };
+    });
+  };
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} for ${b}`), at = (tenths) => Math.sqrt(tenths / 60);
+  const [push, dip, back, now] = parts(FLOW_CASES.entry);
+  close(push.filled, at(32)); close(push.notch, at(10)); // against normal
+  close(dip.filled, at(14)); close(dip.notch, at(32)); // their dip against your push
+  close(back.filled, at(21)); close(back.notch, at(14)); // your return against their dip
+  assert.deepEqual([now.filled, now.notch, now.ring], [0, null, 1], 'not there yet');
+  assert.deepEqual([push.hollow, back.hollow, push.ring], [false, false, 0]);
+  close(parts(FLOW_CASES.stay)[3].notch, at(32)); // now against your push
+  close(parts(FLOW_CASES.stronger)[1].filled, 1);
+  assert.equal(parts(FLOW_CASES['so far'])[2].hollow, true, 'so far: hollow');
+  for (const name of ['no side', 'waits for M1', 'unknown']) assert.ok(parts(FLOW_CASES[name]).every((p) => p.filled === 0 && p.notch === null && p.ring === 1), name);
+});
+
+test('volume line: as easy to read as the lines under it: the state ≥ 0.38 line at 16:9, nothing under 0.3 of the line at any shape', () => {
+  for (const aspect of SHAPES) for (const name of ['entry', 'absorbed', 'stronger', 'waits for M15']) {
+    const { c, F, L } = flowDrawn(FLOW_CASES[name], aspect), sizes = textsIn(c, F).map((t) => ({ str: t.str, k: t.size / L.line }));
+    assert.ok(sizes.length >= 6, `${aspect}`);
+    assert.deepEqual(sizes.filter((t) => t.k < 0.299), [], `${name} @ ${aspect.toFixed(2)}`);
+    if (aspect === 16 / 9) assert.ok(sizes.some((t) => t.k >= 0.38 && /[A-Z] [A-Z]/.test(t.str)), JSON.stringify(sizes));
+  }
+});
+
+test('volume line: right under the chart, above the RSI line, touching it; its state right over the RSI reading, as wide; its four parts right over the four questions', () => {
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, 2), c = recorder();
-    const L = drawPip(c, withFlow(FLOW_CASES.absorbed), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
-    const sizes = textsIn(c, flowRowOf(L)).map((t) => ({ str: t.str, k: t.size / L.line }));
-    assert.equal(sizes.length, 7, `${aspect}`);
-    assert.deepEqual(sizes.filter((t) => t.k < 0.25), [], `${aspect.toFixed(2)}`);
-    if (aspect === 16 / 9) {
-      assert.deepEqual(sizes.filter((t) => t.k < 0.29), []);
-      const main = sizes.filter((t) => t.str === 'SELLERS ABSORBED' || t.str === '3.1');
-      assert.equal(main.length, 2);
-      assert.ok(main.every((t) => t.k >= 0.38), JSON.stringify(main));
-    }
-  }
-});
-
-test('volume line: right under the chart, above the RSI line, touching it; its state right over the RSI reading, as wide; M1 and M15 at the right', () => {
-  for (const aspect of SHAPES) {
-    const frame = pictureFrame(aspect, 2), c = recorder();
-    const L = drawPip(c, withFlow(FLOW_CASES.climax, RSI_CASES.entry, { vol: VOLS(2) }), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
+    const L = drawPip(c, withFlow(FLOW_CASES.entry, RSI_CASES.entry, { vol: VOLS(2) }), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
     const at = aspect.toFixed(2), F = flowRowOf(L);
     assert.equal(L.rows.length, 4, at);
     for (let k = 1; k < L.rows.length; k++) assert.equal(L.rows[k].y + L.rows[k].h, L.rows[k - 1].y, 'the lines touch');
     assert.ok(L.chart.y + L.chart.h < F.y, 'the chart above it');
     // the RSI line under it, the reading at its left end
     assert.ok(textsIn(c, L.rows[2]).some((t) => t.str === 'SELL ENTRY'), at);
-    // the state chip: at the left, right over the RSI line's state chip, as wide, at every shape
-    const T = textsIn(c, F).sort((a, b) => a.x0 - b.x0), word = T[0], reading = textsIn(c, readingOf(L)).find((t) => t.str === 'SELL ENTRY');
-    assert.equal(word.str, 'SELLING CLIMAX', at);
+    const T = textsIn(c, F).sort((a, b) => a.x0 - b.x0), word = T.find((t) => t.str === 'SELLERS RETURN'), reading = textsIn(c, readingOf(L)).find((t) => t.str === 'SELL ENTRY');
     assert.ok(Math.abs(word.x0 - reading.x0) < 1e-6, `${at}: over the reading (${word.x0} vs ${reading.x0})`);
-    const chipAt = (band, x) => shapesIn(c, bandOf(band)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => box(sh.pts)).find((b) => Math.abs(b.x0 - x) < 1e-6);
-    const cF = chipAt(F, F.x), cR = chipAt(readingOf(L), L.rows[2].x);
-    assert.ok(cF && cR, at);
-    assert.ok(Math.abs(cF.x1 - cR.x1) < 1e-6, `${at}: as wide (${(cF.x1 - cF.x0).toFixed(0)} vs ${(cR.x1 - cR.x0).toFixed(0)})`);
-    // in order, M15 at the right edge
-    assert.deepEqual(T.map((t) => t.str), ['SELLING CLIMAX', 'M5', 'SPOT', 'CONFIRMED', '7.3', 'M1', 'M15'].sort((a, b) => T.findIndex((t) => t.str === a) - T.findIndex((t) => t.str === b)));
-    const m15 = T.find((t) => t.str === 'M15');
-    assert.ok(m15.x1 < F.x + F.w && m15.x1 > F.x + F.w - 2 * L.line, `${at}: at the right`);
+    // chip over chip: the same left and right ends, at every shape
+    const chips = (band) => shapesIn(c, bandOf(band)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => box(sh.pts)).filter((b) => b.y1 - b.y0 > 0.8 * F.h).sort((a, b) => a.x0 - b.x0);
+    const top = chips(F), low = chips(readingOf(L));
+    assert.deepEqual([top.length, low.length], [5, 5], at);
+    top.forEach((b, i) => { assert.ok(Math.abs(b.x1 - low[i].x1) < 1e-6 && Math.abs(b.x1 - b.x0 - (low[i].x1 - low[i].x0)) < 1e-6, `${at}: chip ${i} (${b.x0.toFixed(1)}–${b.x1.toFixed(1)} over ${low[i].x0.toFixed(1)}–${low[i].x1.toFixed(1)})`); });
+    assert.ok(Math.abs(top[4].x1 - (F.x + F.w)) < 1e-6, `${at}: to the right end`);
   }
   // without the RSI engine: right above the lines under it
   const frame = pictureFrame(16 / 9, 1), c = recorder();
   const L = drawPip(c, model({ trend: trendOf({ M1: null, M5: null, M15: null }), flow: FLOW_CASES.heavy }), { ...frame, radius: 0 });
   assert.equal(L.rows.length, 3);
-  assert.ok(textsIn(c, L.rows[2]).some((t) => t.str === 'HEAVY BUYING'));
+  assert.ok(textsIn(c, L.rows[2]).some((t) => t.str === 'BUYERS HEAVY'));
 });
 
-test('volume line: participation in one neutral colour (no side), five circles: 0.5, 0.8, 1.5 and 2.5 times normal light one more', () => {
-  const lit = (r) => {
-    const frame = pictureFrame(16 / 9, 2), c = recorder();
-    const L = drawPip(c, withFlow(flowV(st('mixed', 0, 'none'), { r }), null), { ...frame, radius: 0 });
-    const F = flowRowOf(L), dots = shapesIn(c, bandOf(F)).filter((sh) => sh.arcs.length === 1 && Math.abs(sh.arcs[0].r - 0.07 * L.line) < 1e-6 && sh.arcs[0].y > F.y + 0.6 * F.h);
-    const num = textsIn(c, F).find((t) => /^\d/.test(t.str));
-    assert.equal(num.color, FLOW_NEUTRAL);
-    return dots.filter((sh) => sh.kind === 'fill' && sh.color === FLOW_NEUTRAL).length;
-  };
-  assert.deepEqual([4, 5, 7, 8, 14, 15, 24, 25, 80].map(lit), [1, 2, 2, 3, 3, 4, 4, 5, 5]);
+test('volume line: nothing of its drawing is left on the canvas for the next picture: its line ends are its own, put back after it; no dash is left', () => {
+  for (const [name, flow] of Object.entries(FLOW_CASES)) {
+    const frame = pictureFrame(16 / 9, 2), opts = { ...frame, radius: 0 }, c = recorder(), stack = [];
+    c.save = () => stack.push([c.lineCap, c.lineJoin]);
+    c.restore = () => { [c.lineCap, c.lineJoin] = stack.pop(); };
+    const L = drawPip(c, withFlow(null), opts), left = [c.lineCap, c.lineJoin];
+    drawPip(c, withFlow(flow), opts);
+    assert.ok(flowRowOf(L), name);
+    assert.deepEqual([c.lineCap, c.lineJoin, stack.length, c.dash], [...left, 0, []], name);
+  }
 });
 
 test('taller picture for two engine lines: the chart keeps its height (one gap less, as with one line); one line exactly as before; only 1:2.39 gives up chart', () => {
@@ -2149,7 +2206,7 @@ test('taller picture for two engine lines: the chart keeps its height (one gap l
     const one = pictureFrame(aspect, 1);
     assert.deepEqual(one, pictureFrame(aspect, true), 'one line: as the RSI engine\'s picture');
     const { width, height } = pictureSize(aspect), frame = pictureFrame(aspect, 2), radius = (CORNER_CSS * width) / 260;
-    const L = drawPip(recorder(), withFlow(FLOW_CASES.climax), { ...frame, radius });
+    const L = drawPip(recorder(), withFlow(FLOW_CASES.entry), { ...frame, radius });
     const { line, gap } = lineOf(width, height), today = pipLayout(width, height, radius, 2, height, [SMC_H, TREND_H]).chart.h - gap;
     assert.equal(engineExtra(width, height, 2), 2 * line - gap);
     assert.equal(engineExtra(width, height, 1), rsiExtra(width, height));
@@ -2173,7 +2230,7 @@ test('taller picture for two engine lines: the chart keeps its height (one gap l
 
 test('floating window: with the RSI and volume engines the picture is two lines taller; a phone that keeps 16:9 gets a full 16:9 picture', async () => {
   FakeVideo.window = { width: 400, height: (400 * 862) / 1280 };
-  let pip = new VideoPip(() => {}, { source: () => withFlow(FLOW_CASES.climax) });
+  let pip = new VideoPip(() => {}, { source: () => withFlow(FLOW_CASES.entry) });
   try {
     await pip.open();
     assert.equal(pip.lines, 2);
@@ -2193,31 +2250,16 @@ test('floating window: with the RSI and volume engines the picture is two lines 
   }
 });
 
-test('volume values the picture takes: whole numbers and known words only, anything else unknown', () => {
-  assert.deepEqual(flowOf(null), { m5: null, M5: null, M1: null, M15: null });
-  assert.deepEqual(flowOf(FLOW_CASES.climax), FLOW_CASES.climax);
-  assert.deepEqual(flowOf(FLOW_CASES.junk), { m5: null, M5: { r: null, live: false, d: null, trend: 0, div: null }, M1: null, M15: null });
-  assert.equal(flowOf({ m5: st('heavy', 0, 'conf') }).m5, null, 'a state about a side needs its side');
-  assert.deepEqual(flowOf({ m5: st('thin', 1, 'none') }).m5, st('thin', 0, 'none'), 'a state with no side has none');
-  assert.equal(flowOf({ m5: st('heavy', 1, 'later') }).m5, null, 'an unknown stage');
-  assert.deepEqual(flowOf({ M5: { r: 5000, d: 99 } }).M5, { r: 999, live: false, d: 20, trend: 0, div: null });
-  assert.equal(flowOf({ M5: { r: -1 } }).M5.r, null);
-  assert.equal(flowOf({ M5: { r: 1.5 } }).M5.r, null, 'tenths are whole numbers');
-  assert.equal(flowOf({ m5: st('climax', 1, 'conf', { dir: 1, stage: 'void' }) }).m5.bounce, null);
-  assert.deepEqual(Object.keys(FLOW_STAGES), ['dev', 'pend', 'conf', 'fade', 'void', 'none']);
-});
-
-test('volume line: a pill behind M1 · M15 when M1, M5 and M15 all push the same way (0.05 or more); none when one is against, flat or unknown', () => {
-  const pills = (M1, d5, M15) => {
-    const frame = pictureFrame(16 / 9, 2), c = recorder();
-    const L = drawPip(c, withFlow(flowV(st('mixed', 0, 'none'), { d: d5 }, M1, M15), null), { ...frame, radius: 0 });
-    return shapesIn(c, bandOf(flowRowOf(L))).filter((sh) => sh.kind === 'fill' && /,0\.25\)$/.test(sh.color)).map((sh) => sh.color);
-  };
-  assert.deepEqual(pills({ d: 2 }, 5, { d: 1 }), ['rgba(34,197,139,0.25)'], 'all buying: green');
-  assert.deepEqual(pills({ d: -9 }, -1, { d: -4 }), ['rgba(255,83,103,0.25)'], 'all selling: red');
-  assert.deepEqual(pills({ d: -2 }, 5, { d: 1 }), [], 'M1 against');
-  assert.deepEqual(pills({ d: 2 }, 0, { d: 1 }), [], 'M5 flat');
-  assert.deepEqual(pills({ d: 2 }, 5, null), [], 'M15 unknown');
+test('volume values the picture takes: whole numbers and known words only, anything else no data', () => {
+  const none = { kind: 'none', src: 'spot', word: null, dir: 0, dev: false, ago: 0, wait: null, push: null, dip: null, back: null, now: null };
+  for (const [name, flow] of Object.entries(FLOW_CASES)) if (!['unknown', 'junk'].includes(name)) assert.deepEqual(flowOf(flow), flow, name);
+  for (const x of [null, undefined, 'x', {}, FLOW_CASES.junk, { ...FLOW_CASES.junk, kind: 'constructor' }, { ...FLOW_CASES.entry, word: 'boom', src: 'spot' }, { ...FLOW_CASES.entry, word: 'toString', src: 'spot' }]) assert.deepEqual(flowOf(x), none);
+  assert.deepEqual(flowOf({ ...FLOW_CASES.entry, dir: 0 }), { ...none, src: 'both' }, 'a part of a setup needs its side');
+  assert.equal(flowOf({ ...FLOW_CASES['no side'], dir: 1 }).dir, 0, 'the market has none');
+  assert.equal(flowOf({ ...FLOW_CASES['waits for M1'], wait: 'M5' }).kind, 'none', 'it waits for something it knows');
+  assert.equal(flowOf({ ...FLOW_CASES.stay, dev: true }).dev, false, 'only a return can be so far');
+  assert.equal(flowOf({ ...FLOW_CASES['just begun'], dev: false }).dev, true);
+  assert.deepEqual(flowOf({ ...FLOW_CASES.entry, push: [5000, 1], dip: [1.5, 2], back: [-1, 2], now: [1], ago: 500 }), { ...FLOW_CASES.entry, push: [999, 1], dip: null, back: null, now: null, ago: 99 }, 'tenths are whole numbers');
 });
 
 test('RSI drawing unchanged by the volume line: the same texts at the same sizes and places (its line moved down by the new line only), the same shapes', () => {
@@ -2228,7 +2270,7 @@ test('RSI drawing unchanged by the volume line: the same texts at the same sizes
       if (flow === undefined) delete m.flow;
       return { c, L: drawPip(c, m, { ...frame, radius: (CORNER_CSS * frame.width) / 260 }) };
     };
-    const a = draw(undefined), b = draw(FLOW_CASES.climax), at = aspect.toFixed(2);
+    const a = draw(undefined), b = draw(FLOW_CASES.entry), at = aspect.toFixed(2);
     // the RSI line: the same, moved down with the picture's bottom
     const row = ({ c, L }) => textsIn(c, L.rows[2]).map((t) => [t.str, +t.x0.toFixed(6), +(t.y0 - L.rows[2].y).toFixed(6), t.size, t.color]);
     assert.deepEqual(row(b), row(a), `RSI line @ ${at}`);
@@ -2251,10 +2293,10 @@ test('floating window: the volume line repaints only when its values change', as
     pip.refresh();
     assert.equal(pip.canvas.ctx.calls.length, before, 'unchanged: not painted again');
     t += 500;
-    m = withFlow({ ...FLOW_CASES.heavy, M5: { ...FLOW_CASES.heavy.M5, r: 22 } });
+    m = withFlow({ ...FLOW_CASES.heavy, push: [33, 18] });
     pip.refresh();
-    assert.ok(pip.canvas.ctx.calls.length > before, 'the pace changed: painted');
-    assert.ok(pip.canvas.ctx.texts.some((x) => x.str === '2.2'));
+    assert.ok(pip.canvas.ctx.calls.length > before, 'a force changed: painted');
+    assert.ok(pip.canvas.ctx.texts.some((x) => x.str === '3.3'));
   } finally {
     await pip.close();
   }
@@ -2265,8 +2307,8 @@ test('floating window: the volume line repaints only when its values change', as
 test('top line: the label, the badge and the time up at the top edge, moved in from the rounded corners (the label to the right, the time to the left); the candles start right under them', () => {
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, 2), radius = (CORNER_CSS * frame.width) / 260, at = aspect.toFixed(2);
-    const c = checkDrawing(withFlow(FLOW_CASES.climax, RSI_CASES.entry, { status: 'live', vol: VOLS(2) }), aspect, radius, `top @ ${at}`, frame);
-    const L = drawPip(recorder(), withFlow(FLOW_CASES.climax, RSI_CASES.entry, { status: 'live' }), { ...frame, radius });
+    const c = checkDrawing(withFlow(FLOW_CASES.entry, RSI_CASES.entry, { status: 'live', vol: VOLS(2) }), aspect, radius, `top @ ${at}`, frame);
+    const L = drawPip(recorder(), withFlow(FLOW_CASES.entry, RSI_CASES.entry, { status: 'live' }), { ...frame, radius });
     const name = c.texts.find((t) => t.str === 'M5'), time = c.texts.find((t) => t.str === '3:42'), word = c.texts.find((t) => t.str === 'LIVE');
     assert.ok(Math.abs(name.y0 - L.edge) < 1e-6 && Math.abs(time.y0 - L.edge) < 1e-6, `${at}: up at the top edge`);
     assert.ok(Math.abs(name.x0 - L.head.x) < 1e-6 && Math.abs(time.x1 - (frame.width - L.head.x)) < 1e-6, `${at}: moved in as far as the corners need`);
@@ -2281,7 +2323,7 @@ test('top line: the label, the badge and the time up at the top edge, moved in f
 test('lowest line: the E / I line down at the bottom edge, moved in from the rounded corners; the lines above it come down with it', () => {
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, 2), radius = (CORNER_CSS * frame.width) / 260, at = aspect.toFixed(2);
-    const c = recorder(), L = drawPip(c, withFlow(FLOW_CASES.climax), { ...frame, radius });
+    const c = recorder(), L = drawPip(c, withFlow(FLOW_CASES.entry), { ...frame, radius });
     assert.equal(L.smc.y + L.smc.h, frame.height - L.edge, at);
     assert.ok(L.edge < L.pad || radius === 0, `${at}: lower than the side margin would have put it`);
     for (let k = 1; k < L.rows.length; k++) assert.equal(L.rows[k].y + L.rows[k].h, L.rows[k - 1].y, `${at}: touching`);

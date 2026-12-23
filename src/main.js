@@ -9,6 +9,7 @@ import { TrendFeed } from './data/trendFeed.js';
 import { StructureFeed } from './data/structureFeed.js';
 import { RsiFeed } from './data/rsiFeed.js';
 import { VolumeFeed } from './data/volumeFeed.js';
+import { FuturesFeed } from './data/futuresFeed.js';
 import { LevelFeed } from './data/levelFeed.js';
 import { TrendlineFeed } from './data/trendlineFeed.js';
 import { DoubleFeed } from './data/doubleFeed.js';
@@ -53,8 +54,10 @@ const structures = new StructureFeed({ now: () => market.now(), onChange: () => 
 const trends = new TrendFeed({ structures });
 /** The RSI engine (M5 pullbacks): reads the M5 engine's candles and the M15 ones above, asks for nothing. */
 const rsiFeed = new RsiFeed({ structures });
-/** The volume engine (FLOW): the same candles' volumes and the kept seconds, asks for nothing. */
-const volumeFeed = new VolumeFeed({ structures, seconds: market.seconds });
+/** The futures' volume, for the volume engine alone: two requests at the start, then one connection. */
+const futures = new FuturesFeed({ now: () => market.now(), onChange: () => loop.change() });
+/** The volume engine (FLOW): the same candles' volumes, the kept seconds and the futures' volume, inside the RSI engine's setup. */
+const volumeFeed = new VolumeFeed({ structures, seconds: market.seconds, futures });
 /** The key-level engine: the same finished candles and the M5 ranges, asks for nothing. */
 const levelFeed = new LevelFeed({ structures });
 /** The micro-trendline engine: the M5 engine's finished candles (its context) and the running candle, asks for nothing. */
@@ -98,7 +101,8 @@ function pipModel() {
   const { rows, adx } = trends.value({ now: market.now(), m5: fresh ? { history: e.ctx.history, running } : null });
   boardChart = { history: fresh ? e.ctx.history : [], running, ranges: ses.ranges, left, structure: ses.smc, adx };
   return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc), smc: smcOf({ ...structures.value(), M5: ses.smc }),
-    trend: trendOf(rows, trends.card({ now: market.now(), m5: m5Candles(e) }).hint), adx: adx && { ...adx, rows: adx.rows.slice(-recent.length || -1) }, vol, rsi, flow: volumeFeed.value({ now: market.now() }),
+    trend: trendOf(rows, trends.card({ now: market.now(), m5: m5Candles(e) }).hint), adx: adx && { ...adx, rows: adx.rows.slice(-recent.length || -1) }, vol, rsi,
+    flow: volumeFeed.value({ now: market.now(), judged: rsi && rsiFeed.last?.judged, rsi }),
     level: levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges }),
     trendlines: trendlineFeed.value({ history: fresh ? e.ctx.tl : null, running }),
     doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }),
@@ -128,5 +132,6 @@ function boardModel() {
 floating = new FloatingWindow(win, { pipSource: sharedModel });
 market.start();
 structures.start();
+market.ready.finally(() => futures.start()); // on the market's clock
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

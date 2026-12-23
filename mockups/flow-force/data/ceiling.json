@@ -1,0 +1,170 @@
+{
+ "trees": {
+  "price and RSI only": {
+   "AUC": 0.5168,
+   "by year": [
+    0.516,
+    0.534,
+    0.517,
+    0.52,
+    0.505
+   ],
+   "best 40 % minus the rest, points": 2.4
+  },
+  "+ price twin": {
+   "AUC": 0.519,
+   "by year": [
+    0.525,
+    0.532,
+    0.522,
+    0.51,
+    0.513
+   ],
+   "best 40 % minus the rest, points": 2.45,
+   "AUC more than price and RSI only, 95 %": [
+    -0.0056,
+    0.0097
+   ]
+  },
+  "+ shuffled volume": {
+   "AUC": 0.521,
+   "by year": [
+    0.518,
+    0.532,
+    0.524,
+    0.522,
+    0.515
+   ],
+   "best 40 % minus the rest, points": 3.01,
+   "AUC more than price and RSI only, 95 %": [
+    -0.0031,
+    0.0102
+   ]
+  },
+  "+ spot volume": {
+   "AUC": 0.5109,
+   "by year": [
+    0.505,
+    0.528,
+    0.521,
+    0.507,
+    0.504
+   ],
+   "best 40 % minus the rest, points": 1.91,
+   "AUC more than price and RSI only, 95 %": [
+    -0.0114,
+    0.0018
+   ]
+  },
+  "+ spot and futures volume": {
+   "AUC": 0.5206,
+   "by year": [
+    0.522,
+    0.536,
+    0.526,
+    0.515,
+    0.513
+   ],
+   "best 40 % minus the rest, points": 3.21,
+   "AUC more than price and RSI only, 95 %": [
+    -0.0029,
+    0.0117
+   ]
+  },
+  "spot volume alone": {
+   "AUC": 0.5109,
+   "by year": [
+    0.511,
+    0.513,
+    0.527,
+    0.504,
+    0.505
+   ],
+   "best 40 % minus the rest, points": 1.69
+  }
+ },
+ "logistic": {
+  "price and RSI only": {
+   "AUC": 0.5193,
+   "by year": [
+    0.526,
+    0.544,
+    0.507,
+    0.523,
+    0.505
+   ],
+   "best 40 % minus the rest, points": 2.84
+  },
+  "+ price twin": {
+   "AUC": 0.5202,
+   "by year": [
+    0.525,
+    0.539,
+    0.509,
+    0.515,
+    0.52
+   ],
+   "best 40 % minus the rest, points": 3.45,
+   "AUC more than price and RSI only, 95 %": [
+    -0.0066,
+    0.0068
+   ]
+  },
+  "+ shuffled volume": {
+   "AUC": 0.5156,
+   "by year": [
+    0.516,
+    0.51,
+    0.521,
+    0.52,
+    0.51
+   ],
+   "best 40 % minus the rest, points": 2.05,
+   "AUC more than price and RSI only, 95 %": [
+    -0.0107,
+    0.0029
+   ]
+  },
+  "+ spot volume": {
+   "AUC": 0.5159,
+   "by year": [
+    0.507,
+    0.548,
+    0.509,
+    0.522,
+    0.507
+   ],
+   "best 40 % minus the rest, points": 2.4,
+   "AUC more than price and RSI only, 95 %": [
+    -0.011,
+    0.004
+   ]
+  },
+  "+ spot and futures volume": {
+   "AUC": 0.5175,
+   "by year": [
+    0.512,
+    0.553,
+    0.504,
+    0.523,
+    0.509
+   ],
+   "best 40 % minus the rest, points": 2.62,
+   "AUC more than price and RSI only, 95 %": [
+    -0.0098,
+    0.0058
+   ]
+  },
+  "spot volume alone": {
+   "AUC": 0.514,
+   "by year": [
+    0.507,
+    0.535,
+    0.521,
+    0.515,
+    0.504
+   ],
+   "best 40 % minus the rest, points": 2.23
+  }
+ }
+}

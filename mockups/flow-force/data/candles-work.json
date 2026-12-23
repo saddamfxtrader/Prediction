@@ -1,0 +1,42 @@
+{
+ "M1": {
+  "market": "BTCUSDT spot 1m",
+  "candles": 2845807,
+  "from": "2021-01-01T00:00",
+  "to": "2026-05-31T23:59",
+  "gaps": 7,
+  "sha256": "05674244cbfae8f0c2620bdbedec12b6526d4950601a84fe9508cbcf9052ed71"
+ },
+ "M5": {
+  "market": "BTCUSDT spot 5m",
+  "candles": 569163,
+  "from": "2021-01-01T00:00",
+  "to": "2026-05-31T23:55",
+  "gaps": 7,
+  "sha256": "c0c44fe66ec9233c814ab30204a5a6840e1bf011ae349654e3513d8cced95ecf"
+ },
+ "M15": {
+  "market": "BTCUSDT spot 15m",
+  "candles": 189722,
+  "from": "2021-01-01T00:00",
+  "to": "2026-05-31T23:45",
+  "gaps": 7,
+  "sha256": "a85238e1bb256626e5268c9d3182fda606564b50939eecde9006a41a053af731"
+ },
+ "F5": {
+  "market": "BTCUSDT futures (USD-M) 5m",
+  "candles": 569376,
+  "from": "2021-01-01T00:00",
+  "to": "2026-05-31T23:55",
+  "gaps": 0,
+  "sha256": "e9ee182fb22cb11c1c4169c6f67df529c1d3e3c79e79e98833effcffbbaf5f62"
+ },
+ "D5": {
+  "market": "BTCFDUSD spot 5m",
+  "candles": 297120,
+  "from": "2023-08-04T08:00",
+  "to": "2026-05-31T23:55",
+  "gaps": 0,
+  "sha256": "9475032dd31c28de299800e3cb721684100185296294da8392804af2eb834a59"
+ }
+}

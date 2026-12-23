@@ -1,0 +1,2555 @@
+{
+ "share % by state and year": {
+  "none": {
+   "2020": {
+    "closes": 48095,
+    "market": {
+     "busy": 9,
+     "normal": 59,
+     "quiet": 32
+    }
+   },
+   "2021": {
+    "closes": 46407,
+    "market": {
+     "busy": 7,
+     "normal": 63,
+     "quiet": 30
+    }
+   },
+   "2022": {
+    "closes": 26681,
+    "market": {
+     "busy": 10,
+     "normal": 58,
+     "quiet": 32
+    }
+   },
+   "2023": {
+    "closes": 42327,
+    "market": {
+     "busy": 12,
+     "normal": 50,
+     "quiet": 37
+    }
+   },
+   "2024": {
+    "closes": 49818,
+    "market": {
+     "busy": 11,
+     "normal": 52,
+     "quiet": 37
+    }
+   },
+   "2025": {
+    "closes": 47034,
+    "market": {
+     "busy": 12,
+     "normal": 52,
+     "quiet": 37
+    }
+   },
+   "2026": {
+    "closes": 43345,
+    "market": {
+     "busy": 13,
+     "normal": 52,
+     "quiet": 35
+    }
+   },
+   "zero fee": {
+    "closes": 38473,
+    "market": {
+     "busy": 8,
+     "normal": 60,
+     "quiet": 32
+    }
+   }
+  },
+  "waiting": {
+   "2020": {
+    "closes": 6186,
+    "market": {
+     "busy": 34,
+     "normal": 54,
+     "quiet": 12
+    },
+    "push": {
+     "heavy": 23,
+     "light": 26,
+     "normal": 51
+    },
+    "dip": {
+     "asleep": 3,
+     "even": 20,
+     "held": 25,
+     "strong": 31,
+     "weak": 22
+    },
+    "back": {
+     "light": 2,
+     "quiet": 15,
+     "strong": 83
+    }
+   },
+   "2021": {
+    "closes": 7593,
+    "market": {
+     "busy": 30,
+     "normal": 60,
+     "quiet": 10
+    },
+    "push": {
+     "heavy": 15,
+     "light": 27,
+     "normal": 58
+    },
+    "dip": {
+     "asleep": 2,
+     "even": 24,
+     "held": 24,
+     "strong": 34,
+     "weak": 16
+    },
+    "back": {
+     "light": 2,
+     "quiet": 16,
+     "strong": 81
+    }
+   },
+   "2022": {
+    "closes": 3739,
+    "market": {
+     "busy": 35,
+     "normal": 52,
+     "quiet": 13
+    },
+    "push": {
+     "heavy": 24,
+     "light": 25,
+     "normal": 51
+    },
+    "dip": {
+     "asleep": 3,
+     "even": 22,
+     "held": 26,
+     "strong": 26,
+     "weak": 23
+    },
+    "back": {
+     "light": 3,
+     "quiet": 15,
+     "strong": 83
+    }
+   },
+   "2023": {
+    "closes": 6348,
+    "market": {
+     "busy": 38,
+     "normal": 48,
+     "quiet": 14
+    },
+    "push": {
+     "heavy": 27,
+     "light": 25,
+     "normal": 48
+    },
+    "dip": {
+     "asleep": 5,
+     "even": 20,
+     "held": 26,
+     "strong": 19,
+     "weak": 31
+    },
+    "back": {
+     "light": 3,
+     "quiet": 12,
+     "strong": 86
+    }
+   },
+   "2024": {
+    "closes": 8898,
+    "market": {
+     "busy": 36,
+     "normal": 50,
+     "quiet": 14
+    },
+    "push": {
+     "heavy": 22,
+     "light": 27,
+     "normal": 51
+    },
+    "dip": {
+     "asleep": 4,
+     "even": 22,
+     "held": 30,
+     "strong": 24,
+     "weak": 20
+    },
+    "back": {
+     "light": 2,
+     "quiet": 15,
+     "strong": 83
+    }
+   },
+   "2025": {
+    "closes": 10566,
+    "market": {
+     "busy": 35,
+     "normal": 50,
+     "quiet": 15
+    },
+    "push": {
+     "heavy": 22,
+     "light": 28,
+     "normal": 50
+    },
+    "dip": {
+     "asleep": 5,
+     "even": 25,
+     "held": 28,
+     "strong": 20,
+     "weak": 22
+    },
+    "back": {
+     "light": 3,
+     "quiet": 17,
+     "strong": 80
+    }
+   },
+   "2026": {
+    "closes": 8727,
+    "market": {
+     "busy": 37,
+     "normal": 48,
+     "quiet": 14
+    },
+    "push": {
+     "heavy": 25,
+     "light": 27,
+     "normal": 48
+    },
+    "dip": {
+     "asleep": 5,
+     "even": 23,
+     "held": 26,
+     "strong": 21,
+     "weak": 25
+    },
+    "back": {
+     "light": 2,
+     "quiet": 15,
+     "strong": 82
+    }
+   },
+   "zero fee": {
+    "closes": 4150,
+    "market": {
+     "busy": 36,
+     "normal": 52,
+     "quiet": 12
+    },
+    "push": {
+     "heavy": 22,
+     "light": 27,
+     "normal": 51
+    },
+    "dip": {
+     "asleep": 3,
+     "even": 22,
+     "held": 21,
+     "strong": 33,
+     "weak": 21
+    },
+    "back": {
+     "light": 2,
+     "quiet": 13,
+     "strong": 85
+    }
+   }
+  },
+  "pullback": {
+   "2020": {
+    "closes": 37684,
+    "market": {
+     "busy": 33,
+     "normal": 52,
+     "quiet": 14
+    },
+    "push": {
+     "heavy": 29,
+     "light": 18,
+     "normal": 53
+    },
+    "dip": {
+     "asleep": 7,
+     "even": 37,
+     "held": 3,
+     "strong": 24,
+     "weak": 28
+    },
+    "back": {
+     "light": 40,
+     "quiet": 24,
+     "strong": 36
+    }
+   },
+   "2021": {
+    "closes": 44864,
+    "market": {
+     "busy": 29,
+     "normal": 58,
+     "quiet": 13
+    },
+    "push": {
+     "heavy": 22,
+     "light": 20,
+     "normal": 59
+    },
+    "dip": {
+     "asleep": 6,
+     "even": 41,
+     "held": 3,
+     "strong": 25,
+     "weak": 25
+    },
+    "back": {
+     "light": 43,
+     "quiet": 21,
+     "strong": 35
+    }
+   },
+   "2022": {
+    "closes": 21083,
+    "market": {
+     "busy": 33,
+     "normal": 51,
+     "quiet": 15
+    },
+    "push": {
+     "heavy": 29,
+     "light": 19,
+     "normal": 52
+    },
+    "dip": {
+     "asleep": 8,
+     "even": 36,
+     "held": 3,
+     "strong": 25,
+     "weak": 28
+    },
+    "back": {
+     "light": 44,
+     "quiet": 21,
+     "strong": 35
+    }
+   },
+   "2023": {
+    "closes": 29024,
+    "market": {
+     "busy": 38,
+     "normal": 46,
+     "quiet": 16
+    },
+    "push": {
+     "heavy": 33,
+     "light": 19,
+     "normal": 48
+    },
+    "dip": {
+     "asleep": 8,
+     "even": 32,
+     "held": 4,
+     "strong": 26,
+     "weak": 30
+    },
+    "back": {
+     "light": 42,
+     "quiet": 21,
+     "strong": 37
+    }
+   },
+   "2024": {
+    "closes": 41576,
+    "market": {
+     "busy": 36,
+     "normal": 47,
+     "quiet": 16
+    },
+    "push": {
+     "heavy": 29,
+     "light": 20,
+     "normal": 51
+    },
+    "dip": {
+     "asleep": 8,
+     "even": 34,
+     "held": 3,
+     "strong": 28,
+     "weak": 26
+    },
+    "back": {
+     "light": 41,
+     "quiet": 25,
+     "strong": 34
+    }
+   },
+   "2025": {
+    "closes": 42739,
+    "market": {
+     "busy": 34,
+     "normal": 49,
+     "quiet": 17
+    },
+    "push": {
+     "heavy": 29,
+     "light": 21,
+     "normal": 50
+    },
+    "dip": {
+     "asleep": 7,
+     "even": 35,
+     "held": 5,
+     "strong": 26,
+     "weak": 27
+    },
+    "back": {
+     "light": 37,
+     "quiet": 30,
+     "strong": 33
+    }
+   },
+   "2026": {
+    "closes": 39486,
+    "market": {
+     "busy": 35,
+     "normal": 48,
+     "quiet": 17
+    },
+    "push": {
+     "heavy": 31,
+     "light": 20,
+     "normal": 49
+    },
+    "dip": {
+     "asleep": 8,
+     "even": 33,
+     "held": 5,
+     "strong": 23,
+     "weak": 32
+    },
+    "back": {
+     "light": 35,
+     "quiet": 29,
+     "strong": 36
+    }
+   },
+   "zero fee": {
+    "closes": 28201,
+    "market": {
+     "busy": 33,
+     "normal": 53,
+     "quiet": 14
+    },
+    "push": {
+     "heavy": 27,
+     "light": 19,
+     "normal": 54
+    },
+    "dip": {
+     "asleep": 7,
+     "even": 37,
+     "held": 4,
+     "strong": 25,
+     "weak": 27
+    },
+    "back": {
+     "light": 45,
+     "quiet": 21,
+     "strong": 34
+    }
+   }
+  },
+  "cancelled": {
+   "2020": {
+    "closes": 1686,
+    "market": {
+     "busy": 26,
+     "normal": 54,
+     "quiet": 20
+    },
+    "push": {
+     "heavy": 38,
+     "light": 21,
+     "normal": 41
+    }
+   },
+   "2021": {
+    "closes": 1941,
+    "market": {
+     "busy": 20,
+     "normal": 61,
+     "quiet": 19
+    },
+    "push": {
+     "heavy": 24,
+     "light": 35,
+     "normal": 42
+    }
+   },
+   "2022": {
+    "closes": 1007,
+    "market": {
+     "busy": 25,
+     "normal": 57,
+     "quiet": 19
+    },
+    "push": {
+     "heavy": 34,
+     "light": 23,
+     "normal": 43
+    }
+   },
+   "2023": {
+    "closes": 1779,
+    "market": {
+     "busy": 33,
+     "normal": 46,
+     "quiet": 20
+    },
+    "push": {
+     "heavy": 44,
+     "light": 11,
+     "normal": 45
+    }
+   },
+   "2024": {
+    "closes": 2193,
+    "market": {
+     "busy": 30,
+     "normal": 48,
+     "quiet": 21
+    },
+    "push": {
+     "heavy": 32,
+     "light": 21,
+     "normal": 47
+    }
+   },
+   "2025": {
+    "closes": 2236,
+    "market": {
+     "busy": 29,
+     "normal": 51,
+     "quiet": 20
+    },
+    "push": {
+     "heavy": 31,
+     "light": 29,
+     "normal": 40
+    }
+   },
+   "2026": {
+    "closes": 2090,
+    "market": {
+     "busy": 30,
+     "normal": 50,
+     "quiet": 20
+    },
+    "push": {
+     "heavy": 33,
+     "light": 23,
+     "normal": 45
+    }
+   },
+   "zero fee": {
+    "closes": 1258,
+    "market": {
+     "busy": 25,
+     "normal": 55,
+     "quiet": 20
+    },
+    "push": {
+     "heavy": 28,
+     "light": 23,
+     "normal": 49
+    }
+   }
+  },
+  "entry": {
+   "2020": {
+    "closes": 352,
+    "market": {
+     "busy": 68,
+     "normal": 24,
+     "quiet": 8
+    },
+    "push": {
+     "heavy": 68,
+     "light": 9,
+     "normal": 23
+    },
+    "dip": {
+     "asleep": 4,
+     "even": 28,
+     "held": 3,
+     "strong": 38,
+     "weak": 27
+    },
+    "back": {
+     "light": 29,
+     "quiet": 19,
+     "strong": 52
+    },
+    "verdict": {
+     "both": 21,
+     "none": 20,
+     "one": 59
+    }
+   },
+   "2021": {
+    "closes": 284,
+    "market": {
+     "busy": 64,
+     "normal": 26,
+     "quiet": 11
+    },
+    "push": {
+     "heavy": 63,
+     "light": 15,
+     "normal": 22
+    },
+    "dip": {
+     "asleep": 5,
+     "even": 32,
+     "held": 2,
+     "strong": 38,
+     "weak": 22
+    },
+    "back": {
+     "light": 38,
+     "quiet": 14,
+     "strong": 48
+    },
+    "verdict": {
+     "both": 16,
+     "none": 30,
+     "one": 54
+    }
+   },
+   "2022": {
+    "closes": 262,
+    "market": {
+     "busy": 71,
+     "normal": 20,
+     "quiet": 9
+    },
+    "push": {
+     "heavy": 68,
+     "light": 10,
+     "normal": 23
+    },
+    "dip": {
+     "asleep": 2,
+     "even": 31,
+     "held": 3,
+     "strong": 40,
+     "weak": 25
+    },
+    "back": {
+     "light": 35,
+     "quiet": 21,
+     "strong": 44
+    },
+    "verdict": {
+     "both": 18,
+     "none": 25,
+     "one": 57
+    }
+   },
+   "2023": {
+    "closes": 404,
+    "market": {
+     "busy": 76,
+     "normal": 17,
+     "quiet": 7
+    },
+    "push": {
+     "heavy": 74,
+     "light": 6,
+     "normal": 21
+    },
+    "dip": {
+     "asleep": 4,
+     "even": 26,
+     "held": 4,
+     "strong": 42,
+     "weak": 24
+    },
+    "back": {
+     "light": 27,
+     "quiet": 22,
+     "strong": 51
+    },
+    "verdict": {
+     "both": 20,
+     "none": 19,
+     "one": 62
+    }
+   },
+   "2024": {
+    "closes": 421,
+    "market": {
+     "busy": 66,
+     "normal": 25,
+     "quiet": 10
+    },
+    "push": {
+     "heavy": 64,
+     "light": 11,
+     "normal": 24
+    },
+    "dip": {
+     "asleep": 4,
+     "even": 27,
+     "held": 2,
+     "strong": 39,
+     "weak": 28
+    },
+    "back": {
+     "light": 35,
+     "quiet": 21,
+     "strong": 44
+    },
+    "verdict": {
+     "both": 22,
+     "none": 26,
+     "one": 52
+    }
+   },
+   "2025": {
+    "closes": 387,
+    "market": {
+     "busy": 63,
+     "normal": 25,
+     "quiet": 12
+    },
+    "push": {
+     "heavy": 62,
+     "light": 15,
+     "normal": 23
+    },
+    "dip": {
+     "asleep": 5,
+     "even": 35,
+     "held": 3,
+     "strong": 29,
+     "weak": 28
+    },
+    "back": {
+     "light": 29,
+     "quiet": 26,
+     "strong": 45
+    },
+    "verdict": {
+     "both": 23,
+     "none": 21,
+     "one": 56
+    }
+   },
+   "2026": {
+    "closes": 359,
+    "market": {
+     "busy": 66,
+     "normal": 23,
+     "quiet": 12
+    },
+    "push": {
+     "heavy": 63,
+     "light": 13,
+     "normal": 25
+    },
+    "dip": {
+     "asleep": 5,
+     "even": 32,
+     "held": 2,
+     "strong": 35,
+     "weak": 26
+    },
+    "back": {
+     "light": 33,
+     "quiet": 25,
+     "strong": 42
+    },
+    "verdict": {
+     "both": 20,
+     "none": 25,
+     "one": 55
+    }
+   },
+   "zero fee": {
+    "closes": 315,
+    "market": {
+     "busy": 72,
+     "normal": 18,
+     "quiet": 10
+    },
+    "push": {
+     "heavy": 67,
+     "light": 11,
+     "normal": 22
+    },
+    "dip": {
+     "asleep": 3,
+     "even": 31,
+     "held": 4,
+     "strong": 38,
+     "weak": 24
+    },
+    "back": {
+     "light": 39,
+     "quiet": 16,
+     "strong": 45
+    },
+    "verdict": {
+     "both": 17,
+     "none": 29,
+     "one": 54
+    }
+   }
+  },
+  "running": {
+   "2020": {
+    "closes": 1759,
+    "market": {
+     "busy": 62,
+     "normal": 28,
+     "quiet": 10
+    },
+    "push": {
+     "heavy": 72,
+     "light": 9,
+     "normal": 19
+    },
+    "dip": {
+     "asleep": 6,
+     "even": 29,
+     "held": 10,
+     "strong": 15,
+     "weak": 41
+    },
+    "now": {
+     "less": 65,
+     "on": 35
+    },
+    "back": {
+     "light": 39,
+     "quiet": 18,
+     "strong": 43
+    }
+   },
+   "2021": {
+    "closes": 1348,
+    "market": {
+     "busy": 58,
+     "normal": 28,
+     "quiet": 14
+    },
+    "push": {
+     "heavy": 63,
+     "light": 13,
+     "normal": 24
+    },
+    "dip": {
+     "asleep": 6,
+     "even": 30,
+     "held": 8,
+     "strong": 19,
+     "weak": 36
+    },
+    "now": {
+     "less": 59,
+     "on": 41
+    },
+    "back": {
+     "light": 35,
+     "quiet": 17,
+     "strong": 48
+    }
+   },
+   "2022": {
+    "closes": 1111,
+    "market": {
+     "busy": 67,
+     "normal": 23,
+     "quiet": 10
+    },
+    "push": {
+     "heavy": 69,
+     "light": 8,
+     "normal": 23
+    },
+    "dip": {
+     "asleep": 5,
+     "even": 29,
+     "held": 8,
+     "strong": 19,
+     "weak": 40
+    },
+    "back": {
+     "light": 35,
+     "quiet": 16,
+     "strong": 49
+    },
+    "now": {
+     "less": 59,
+     "on": 41
+    }
+   },
+   "2023": {
+    "closes": 1515,
+    "market": {
+     "busy": 66,
+     "normal": 24,
+     "quiet": 10
+    },
+    "push": {
+     "heavy": 76,
+     "light": 6,
+     "normal": 18
+    },
+    "dip": {
+     "asleep": 7,
+     "even": 27,
+     "held": 7,
+     "strong": 19,
+     "weak": 40
+    },
+    "back": {
+     "light": 40,
+     "quiet": 14,
+     "strong": 46
+    },
+    "now": {
+     "less": 64,
+     "on": 36
+    }
+   },
+   "2024": {
+    "closes": 1968,
+    "market": {
+     "busy": 59,
+     "normal": 29,
+     "quiet": 12
+    },
+    "push": {
+     "heavy": 63,
+     "light": 13,
+     "normal": 24
+    },
+    "dip": {
+     "asleep": 5,
+     "even": 30,
+     "held": 13,
+     "strong": 16,
+     "weak": 36
+    },
+    "now": {
+     "less": 56,
+     "on": 44
+    },
+    "back": {
+     "light": 31,
+     "quiet": 18,
+     "strong": 52
+    }
+   },
+   "2025": {
+    "closes": 1749,
+    "market": {
+     "busy": 57,
+     "normal": 31,
+     "quiet": 12
+    },
+    "push": {
+     "heavy": 58,
+     "light": 15,
+     "normal": 27
+    },
+    "dip": {
+     "asleep": 5,
+     "even": 30,
+     "held": 14,
+     "strong": 15,
+     "weak": 37
+    },
+    "back": {
+     "light": 23,
+     "quiet": 19,
+     "strong": 57
+    },
+    "now": {
+     "less": 50,
+     "on": 50
+    }
+   },
+   "2026": {
+    "closes": 1730,
+    "market": {
+     "busy": 61,
+     "normal": 28,
+     "quiet": 11
+    },
+    "push": {
+     "heavy": 64,
+     "light": 14,
+     "normal": 22
+    },
+    "dip": {
+     "asleep": 5,
+     "even": 31,
+     "held": 11,
+     "strong": 13,
+     "weak": 40
+    },
+    "back": {
+     "light": 31,
+     "quiet": 21,
+     "strong": 47
+    },
+    "now": {
+     "less": 60,
+     "on": 40
+    }
+   },
+   "zero fee": {
+    "closes": 1472,
+    "market": {
+     "busy": 66,
+     "normal": 26,
+     "quiet": 8
+    },
+    "push": {
+     "heavy": 70,
+     "light": 12,
+     "normal": 19
+    },
+    "dip": {
+     "asleep": 4,
+     "even": 29,
+     "held": 12,
+     "strong": 15,
+     "weak": 40
+    },
+    "back": {
+     "light": 43,
+     "quiet": 14,
+     "strong": 43
+    },
+    "now": {
+     "less": 62,
+     "on": 38
+    }
+   }
+  },
+  "weak": {
+   "2020": {
+    "closes": 469,
+    "market": {
+     "busy": 23,
+     "normal": 48,
+     "quiet": 29
+    },
+    "push": {
+     "heavy": 60,
+     "light": 12,
+     "normal": 28
+    },
+    "dip": {
+     "asleep": 20,
+     "even": 28,
+     "held": 3,
+     "strong": 5,
+     "weak": 45
+    },
+    "now": {
+     "less": 94,
+     "on": 6
+    },
+    "back": {
+     "light": 54,
+     "quiet": 31,
+     "strong": 15
+    }
+   },
+   "2021": {
+    "closes": 459,
+    "market": {
+     "busy": 18,
+     "normal": 53,
+     "quiet": 30
+    },
+    "push": {
+     "heavy": 37,
+     "light": 22,
+     "normal": 41
+    },
+    "dip": {
+     "asleep": 14,
+     "even": 34,
+     "held": 8,
+     "strong": 7,
+     "weak": 37
+    },
+    "now": {
+     "less": 93,
+     "on": 7
+    },
+    "back": {
+     "light": 52,
+     "quiet": 34,
+     "strong": 14
+    }
+   },
+   "2022": {
+    "closes": 261,
+    "market": {
+     "busy": 26,
+     "normal": 46,
+     "quiet": 28
+    },
+    "push": {
+     "heavy": 34,
+     "light": 17,
+     "normal": 48
+    },
+    "dip": {
+     "asleep": 20,
+     "even": 31,
+     "held": 4,
+     "strong": 10,
+     "weak": 36
+    },
+    "now": {
+     "less": 93,
+     "on": 7
+    },
+    "back": {
+     "light": 54,
+     "quiet": 32,
+     "strong": 14
+    }
+   },
+   "2023": {
+    "closes": 379,
+    "market": {
+     "busy": 40,
+     "normal": 40,
+     "quiet": 20
+    },
+    "push": {
+     "heavy": 71,
+     "light": 6,
+     "normal": 23
+    },
+    "dip": {
+     "asleep": 18,
+     "even": 16,
+     "strong": 6,
+     "weak": 60
+    },
+    "now": {
+     "less": 97,
+     "on": 3
+    },
+    "back": {
+     "light": 59,
+     "quiet": 31,
+     "strong": 10
+    }
+   },
+   "2024": {
+    "closes": 534,
+    "market": {
+     "busy": 30,
+     "normal": 45,
+     "quiet": 25
+    },
+    "push": {
+     "heavy": 49,
+     "light": 13,
+     "normal": 38
+    },
+    "dip": {
+     "asleep": 16,
+     "even": 34,
+     "held": 4,
+     "strong": 6,
+     "weak": 40
+    },
+    "now": {
+     "less": 95,
+     "on": 5
+    },
+    "back": {
+     "light": 57,
+     "quiet": 26,
+     "strong": 16
+    }
+   },
+   "2025": {
+    "closes": 409,
+    "market": {
+     "busy": 25,
+     "normal": 55,
+     "quiet": 20
+    },
+    "push": {
+     "heavy": 41,
+     "light": 25,
+     "normal": 34
+    },
+    "dip": {
+     "asleep": 5,
+     "even": 41,
+     "held": 7,
+     "strong": 7,
+     "weak": 39
+    },
+    "now": {
+     "less": 95,
+     "on": 5
+    },
+    "back": {
+     "light": 52,
+     "quiet": 33,
+     "strong": 15
+    }
+   },
+   "2026": {
+    "closes": 455,
+    "market": {
+     "busy": 35,
+     "normal": 38,
+     "quiet": 27
+    },
+    "push": {
+     "heavy": 48,
+     "light": 21,
+     "normal": 31
+    },
+    "dip": {
+     "asleep": 14,
+     "even": 32,
+     "held": 8,
+     "strong": 7,
+     "weak": 39
+    },
+    "now": {
+     "less": 92,
+     "on": 8
+    },
+    "back": {
+     "light": 43,
+     "quiet": 39,
+     "strong": 18
+    }
+   },
+   "zero fee": {
+    "closes": 435,
+    "market": {
+     "busy": 23,
+     "normal": 48,
+     "quiet": 29
+    },
+    "push": {
+     "heavy": 47,
+     "light": 28,
+     "normal": 25
+    },
+    "dip": {
+     "asleep": 11,
+     "even": 37,
+     "held": 7,
+     "strong": 6,
+     "weak": 39
+    },
+    "now": {
+     "less": 94,
+     "on": 6
+    },
+    "back": {
+     "light": 68,
+     "quiet": 20,
+     "strong": 12
+    }
+   }
+  }
+ },
+ "right % with the word against without it": {
+  "RSI entries": {
+   "verdict: both": {
+    "learn": {
+     "n": 335,
+     "right": 57.38,
+     "rest n": 1356,
+     "rest right": 59.82,
+     "gap": -2.44,
+     "95 %": [-8.83, 3.72]
+    },
+    "check": {
+     "n": 56,
+     "right": 52.17,
+     "rest n": 185,
+     "rest right": 52.02,
+     "gap": 0.15,
+     "95 %": [-15.91, 16.06]
+    },
+    "sealed 2018-20": {
+     "n": 75,
+     "right": 42.86,
+     "rest n": 277,
+     "rest right": 55.36,
+     "gap": -12.51,
+     "95 %": [-25.22, 0.73]
+    },
+    "sealed 2026": {
+     "n": 32,
+     "right": 60.71,
+     "rest n": 150,
+     "rest right": 55.64,
+     "gap": 5.08,
+     "95 %": [-14.9, 24.02]
+    },
+    "the sealed together": {
+     "n": 107,
+     "right": 48.35,
+     "rest n": 427,
+     "rest right": 55.46,
+     "gap": -7.11,
+     "95 %": [-17.6, 3.39]
+    }
+   },
+   "verdict: one": {
+    "learn": {
+     "n": 947,
+     "right": 59.18,
+     "rest n": 744,
+     "rest right": 59.52,
+     "gap": -0.34,
+     "95 %": [-4.92, 5.14]
+    },
+    "check": {
+     "n": 137,
+     "right": 49.23,
+     "rest n": 104,
+     "rest right": 56.18,
+     "gap": -6.95,
+     "95 %": [-19.4, 5.27]
+    },
+    "sealed 2018-20": {
+     "n": 206,
+     "right": 55.23,
+     "rest n": 146,
+     "rest right": 49.19,
+     "gap": 6.04,
+     "95 %": [-5.52, 17.29]
+    },
+    "sealed 2026": {
+     "n": 99,
+     "right": 54.55,
+     "rest n": 83,
+     "rest right": 58.9,
+     "gap": -4.36,
+     "95 %": [-19.73, 10.51]
+    },
+    "the sealed together": {
+     "n": 305,
+     "right": 55,
+     "rest n": 229,
+     "rest right": 52.79,
+     "gap": 2.21,
+     "95 %": [-6.47, 11.58]
+    }
+   },
+   "verdict: none": {
+    "learn": {
+     "n": 409,
+     "right": 61.31,
+     "rest n": 1282,
+     "rest right": 58.71,
+     "gap": 2.6,
+     "95 %": [-3.3, 8.51]
+    },
+    "check": {
+     "n": 48,
+     "right": 60.47,
+     "rest n": 193,
+     "rest right": 50,
+     "gap": 10.47,
+     "95 %": [-5.98, 27.22]
+    },
+    "sealed 2018-20": {
+     "n": 71,
+     "right": 55.74,
+     "rest n": 281,
+     "rest right": 51.91,
+     "gap": 3.82,
+     "95 %": [-10.53, 17.33]
+    },
+    "sealed 2026": {
+     "n": 51,
+     "right": 57.78,
+     "rest n": 131,
+     "rest right": 56.03,
+     "gap": 1.74,
+     "95 %": [-15.97, 19.72]
+    },
+    "the sealed together": {
+     "n": 122,
+     "right": 56.6,
+     "rest n": 412,
+     "rest right": 53.28,
+     "gap": 3.33,
+     "95 %": [-7.16, 13.61]
+    }
+   },
+   "push: heavy": {
+    "learn": {
+     "n": 1114,
+     "right": 60.71,
+     "rest n": 577,
+     "rest right": 56.61,
+     "gap": 4.1,
+     "95 %": [-0.89, 9.11]
+    },
+    "check": {
+     "n": 153,
+     "right": 53.9,
+     "rest n": 88,
+     "rest right": 48.72,
+     "gap": 5.18,
+     "95 %": [-9.34, 18.15]
+    },
+    "sealed 2018-20": {
+     "n": 240,
+     "right": 50.49,
+     "rest n": 112,
+     "rest right": 57.78,
+     "gap": -7.29,
+     "95 %": [-20.62, 5.35]
+    },
+    "sealed 2026": {
+     "n": 119,
+     "right": 57.94,
+     "rest n": 63,
+     "rest right": 53.7,
+     "gap": 4.24,
+     "95 %": [-10.95, 20.65]
+    },
+    "the sealed together": {
+     "n": 359,
+     "right": 53.04,
+     "rest n": 175,
+     "rest right": 56.25,
+     "gap": -3.21,
+     "95 %": [-13.12, 6.53]
+    }
+   },
+   "push: light": {
+    "learn": {
+     "n": 186,
+     "right": 62.58,
+     "rest n": 1505,
+     "rest right": 58.94,
+     "gap": 3.63,
+     "95 %": [-4.39, 11.52]
+    },
+    "check": {
+     "n": 35,
+     "right": 44.83,
+     "rest n": 206,
+     "rest right": 53.16,
+     "gap": -8.33,
+     "95 %": [-25.51, 9.63]
+    },
+    "sealed 2018-20": {
+     "n": 30,
+     "right": 58.33,
+     "rest n": 322,
+     "rest right": 52.21,
+     "gap": 6.13,
+     "95 %": [-13.17, 26]
+    },
+    "sealed 2026": {
+     "n": 19,
+     "right": 52.94,
+     "rest n": 163,
+     "rest right": 56.94,
+     "gap": -4,
+     "95 %": [-30.1, 22.07]
+    },
+    "the sealed together": {
+     "n": 49,
+     "right": 56.1,
+     "rest n": 485,
+     "rest right": 53.85,
+     "gap": 2.25,
+     "95 %": [-12.76, 18.21]
+    }
+   },
+   "dip: weak": {
+    "learn": {
+     "n": 432,
+     "right": 56.45,
+     "rest n": 1259,
+     "rest right": 60.26,
+     "gap": -3.81,
+     "95 %": [-9.81, 1.88]
+    },
+    "check": {
+     "n": 64,
+     "right": 54.72,
+     "rest n": 177,
+     "rest right": 51.2,
+     "gap": 3.51,
+     "95 %": [-9.75, 15.41]
+    },
+    "sealed 2018-20": {
+     "n": 96,
+     "right": 40.54,
+     "rest n": 256,
+     "rest right": 56.76,
+     "gap": -16.22,
+     "95 %": [-28.64, -4.07]
+    },
+    "sealed 2026": {
+     "n": 45,
+     "right": 59.46,
+     "rest n": 137,
+     "rest right": 55.65,
+     "gap": 3.81,
+     "95 %": [-14.46, 20.03]
+    },
+    "the sealed together": {
+     "n": 141,
+     "right": 46.85,
+     "rest n": 393,
+     "rest right": 56.36,
+     "gap": -9.51,
+     "95 %": [-19.63, 0.38]
+    }
+   },
+   "dip: even": {
+    "learn": {
+     "n": 507,
+     "right": 62.25,
+     "rest n": 1184,
+     "rest right": 58.1,
+     "gap": 4.15,
+     "95 %": [-1.02, 9.31]
+    },
+    "check": {
+     "n": 77,
+     "right": 40,
+     "rest n": 164,
+     "rest right": 57.72,
+     "gap": -17.72,
+     "95 %": [-30.39, -3.14]
+    },
+    "sealed 2018-20": {
+     "n": 98,
+     "right": 56.79,
+     "rest n": 254,
+     "rest right": 51.16,
+     "gap": 5.63,
+     "95 %": [-6.87, 16.78]
+    },
+    "sealed 2026": {
+     "n": 60,
+     "right": 45.28,
+     "rest n": 122,
+     "rest right": 62.04,
+     "gap": -16.75,
+     "95 %": [-31.81, 0]
+    },
+    "the sealed together": {
+     "n": 158,
+     "right": 52.24,
+     "rest n": 376,
+     "rest right": 54.8,
+     "gap": -2.56,
+     "95 %": [-12.96, 8.11]
+    }
+   },
+   "dip: strong": {
+    "learn": {
+     "n": 636,
+     "right": 58.15,
+     "rest n": 1055,
+     "rest right": 60.09,
+     "gap": -1.93,
+     "95 %": [-7.22, 3.23]
+    },
+    "check": {
+     "n": 83,
+     "right": 62.5,
+     "rest n": 158,
+     "rest right": 46.04,
+     "gap": 16.46,
+     "95 %": [3.76, 29.37]
+    },
+    "sealed 2018-20": {
+     "n": 134,
+     "right": 58.2,
+     "rest n": 218,
+     "rest right": 48.85,
+     "gap": 9.35,
+     "95 %": [-2.11, 20.71]
+    },
+    "sealed 2026": {
+     "n": 65,
+     "right": 62.3,
+     "rest n": 117,
+     "rest right": 53,
+     "gap": 9.3,
+     "95 %": [-5.79, 24.98]
+    },
+    "the sealed together": {
+     "n": 199,
+     "right": 59.56,
+     "rest n": 335,
+     "rest right": 50.36,
+     "gap": 9.2,
+     "95 %": [0.29, 17.7]
+    }
+   },
+   "dip: held": {
+    "learn": {
+     "n": 48,
+     "right": 65.96,
+     "rest n": 1643,
+     "rest right": 59.12,
+     "gap": 6.84,
+     "95 %": [-6.09, 20.03]
+    },
+    "check": {
+     "n": 9,
+     "right": 44.44,
+     "rest n": 232,
+     "rest right": 52.38,
+     "gap": -7.94,
+     "95 %": [-43.79, 30]
+    },
+    "sealed 2018-20": {
+     "n": 11,
+     "right": 44.44,
+     "rest n": 341,
+     "rest right": 52.96,
+     "gap": -8.52,
+     "95 %": [-41.98, 30.17]
+    },
+    "sealed 2026": {
+     "n": 2,
+     "right": 50,
+     "rest n": 180,
+     "rest right": 56.6,
+     "gap": -6.6,
+     "95 %": [-61.59, null]
+    },
+    "the sealed together": {
+     "n": 13,
+     "right": 45.45,
+     "rest n": 521,
+     "rest right": 54.26,
+     "gap": -8.81,
+     "95 %": [-41.27, 24.42]
+    }
+   },
+   "dip: asleep": {
+    "learn": {
+     "n": 68,
+     "right": 61.67,
+     "rest n": 1623,
+     "rest right": 59.24,
+     "gap": 2.43,
+     "95 %": [-9.47, 14.64]
+    },
+    "check": {
+     "n": 8,
+     "right": 42.86,
+     "rest n": 233,
+     "rest right": 52.36,
+     "gap": -9.5,
+     "95 %": [-53.06, 36.29]
+    },
+    "sealed 2018-20": {
+     "n": 13,
+     "right": 50,
+     "rest n": 339,
+     "rest right": 52.8,
+     "gap": -2.8,
+     "95 %": [-34.7, 30.06]
+    },
+    "sealed 2026": {
+     "n": 10,
+     "right": 75,
+     "rest n": 172,
+     "rest right": 55.56,
+     "gap": 19.44,
+     "95 %": [-26.72, 48.04]
+    },
+    "the sealed together": {
+     "n": 23,
+     "right": 61.11,
+     "rest n": 511,
+     "rest right": 53.76,
+     "gap": 7.35,
+     "95 %": [-14.35, 29.2]
+    }
+   },
+   "back: strong": {
+    "learn": {
+     "n": 785,
+     "right": 59.58,
+     "rest n": 906,
+     "rest right": 59.11,
+     "gap": 0.47,
+     "95 %": [-4.86, 5.37]
+    },
+    "check": {
+     "n": 107,
+     "right": 44.79,
+     "rest n": 134,
+     "rest right": 57.72,
+     "gap": -12.93,
+     "95 %": [-27.71, 0.95]
+    },
+    "sealed 2018-20": {
+     "n": 183,
+     "right": 51.9,
+     "rest n": 169,
+     "rest right": 53.62,
+     "gap": -1.72,
+     "95 %": [-11.25, 10]
+    },
+    "sealed 2026": {
+     "n": 76,
+     "right": 54.41,
+     "rest n": 106,
+     "rest right": 58.06,
+     "gap": -3.65,
+     "95 %": [-19.56, 12.21]
+    },
+    "the sealed together": {
+     "n": 259,
+     "right": 52.65,
+     "rest n": 275,
+     "rest right": 55.41,
+     "gap": -2.76,
+     "95 %": [-10.83, 6.14]
+    }
+   },
+   "back: quiet": {
+    "learn": {
+     "n": 352,
+     "right": 57.1,
+     "rest n": 1339,
+     "rest right": 59.95,
+     "gap": -2.85,
+     "95 %": [-8.81, 2.65]
+    },
+    "check": {
+     "n": 69,
+     "right": 56.25,
+     "rest n": 172,
+     "rest right": 50.32,
+     "gap": 5.93,
+     "95 %": [-9.35, 21.07]
+    },
+    "sealed 2018-20": {
+     "n": 66,
+     "right": 57.89,
+     "rest n": 286,
+     "rest right": 51.46,
+     "gap": 6.43,
+     "95 %": [-9.14, 20.26]
+    },
+    "sealed 2026": {
+     "n": 40,
+     "right": 59.46,
+     "rest n": 142,
+     "rest right": 55.65,
+     "gap": 3.81,
+     "95 %": [-16, 22.07]
+    },
+    "the sealed together": {
+     "n": 106,
+     "right": 58.51,
+     "rest n": 428,
+     "rest right": 52.89,
+     "gap": 5.62,
+     "95 %": [-5.42, 17.47]
+    }
+   },
+   "back: light": {
+    "learn": {
+     "n": 554,
+     "right": 60.5,
+     "rest n": 1137,
+     "rest right": 58.8,
+     "gap": 1.7,
+     "95 %": [-3.66, 7.16]
+    },
+    "check": {
+     "n": 65,
+     "right": 59.32,
+     "rest n": 176,
+     "rest right": 49.38,
+     "gap": 9.95,
+     "95 %": [-5.17, 26.45]
+    },
+    "sealed 2018-20": {
+     "n": 103,
+     "right": 50.62,
+     "rest n": 249,
+     "rest right": 53.49,
+     "gap": -2.87,
+     "95 %": [-15.93, 10.53]
+    },
+    "sealed 2026": {
+     "n": 66,
+     "right": 57.14,
+     "rest n": 116,
+     "rest right": 56.19,
+     "gap": 0.95,
+     "95 %": [-15.54, 17.3]
+    },
+    "the sealed together": {
+     "n": 169,
+     "right": 53.28,
+     "rest n": 365,
+     "rest right": 54.38,
+     "gap": -1.09,
+     "95 %": [-11.33, 9.18]
+    }
+   },
+   "market: busy": {
+    "learn": {
+     "n": 1145,
+     "right": 59,
+     "rest n": 546,
+     "rest right": 60.04,
+     "gap": -1.04,
+     "95 %": [-6.33, 4.25]
+    },
+    "check": {
+     "n": 160,
+     "right": 54.3,
+     "rest n": 81,
+     "rest right": 47.06,
+     "gap": 7.25,
+     "95 %": [-5.81, 19.09]
+    },
+    "sealed 2018-20": {
+     "n": 239,
+     "right": 53.59,
+     "rest n": 113,
+     "rest right": 50.57,
+     "gap": 3.01,
+     "95 %": [-9.49, 15.36]
+    },
+    "sealed 2026": {
+     "n": 123,
+     "right": 56.64,
+     "rest n": 59,
+     "rest right": 56.25,
+     "gap": 0.39,
+     "95 %": [-15.65, 16.08]
+    },
+    "the sealed together": {
+     "n": 362,
+     "right": 54.66,
+     "rest n": 172,
+     "rest right": 52.59,
+     "gap": 2.07,
+     "95 %": [-7.24, 11.88]
+    }
+   },
+   "market: quiet": {
+    "learn": {
+     "n": 165,
+     "right": 65.28,
+     "rest n": 1526,
+     "rest right": 58.71,
+     "gap": 6.56,
+     "95 %": [-1.22, 14.79]
+    },
+    "check": {
+     "n": 23,
+     "right": 35,
+     "rest n": 218,
+     "rest right": 53.77,
+     "gap": -18.77,
+     "95 %": [-39.42, 6.09]
+    },
+    "sealed 2018-20": {
+     "n": 27,
+     "right": 59.09,
+     "rest n": 325,
+     "rest right": 52.19,
+     "gap": 6.9,
+     "95 %": [-13.07, 26.66]
+    },
+    "sealed 2026": {
+     "n": 23,
+     "right": 63.16,
+     "rest n": 159,
+     "rest right": 55.63,
+     "gap": 7.52,
+     "95 %": [-16.92, 30.05]
+    },
+    "the sealed together": {
+     "n": 50,
+     "right": 60.98,
+     "rest n": 484,
+     "rest right": 53.37,
+     "gap": 7.61,
+     "95 %": [-6.51, 21.91]
+    }
+   }
+  },
+  "big sample": {
+   "verdict: both": {
+    "learn": {
+     "n": 3009,
+     "right": 49.23,
+     "rest n": 15698,
+     "rest right": 50.42,
+     "gap": -1.19,
+     "95 %": [-3.21, 0.84]
+    },
+    "check": {
+     "n": 518,
+     "right": 46.38,
+     "rest n": 1771,
+     "rest right": 48.3,
+     "gap": -1.91,
+     "95 %": [-6.8, 3.03]
+    },
+    "sealed 2018-20": {
+     "n": 658,
+     "right": 49.29,
+     "rest n": 3077,
+     "rest right": 48.68,
+     "gap": 0.61,
+     "95 %": [-4.17, 5.21]
+    },
+    "sealed 2026": {
+     "n": 496,
+     "right": 52.7,
+     "rest n": 1823,
+     "rest right": 50.64,
+     "gap": 2.06,
+     "95 %": [-2.91, 6.82]
+    },
+    "the sealed together": {
+     "n": 1154,
+     "right": 50.79,
+     "rest n": 4900,
+     "rest right": 49.41,
+     "gap": 1.38,
+     "95 %": [-2.13, 4.85]
+    }
+   },
+   "verdict: one": {
+    "learn": {
+     "n": 9578,
+     "right": 51.12,
+     "rest n": 9129,
+     "rest right": 49.28,
+     "gap": 1.83,
+     "95 %": [0.38, 3.33]
+    },
+    "check": {
+     "n": 1156,
+     "right": 46.16,
+     "rest n": 1133,
+     "rest right": 49.61,
+     "gap": -3.45,
+     "95 %": [-7.71, 0.35]
+    },
+    "sealed 2018-20": {
+     "n": 1879,
+     "right": 48.47,
+     "rest n": 1856,
+     "rest right": 49.11,
+     "gap": -0.64,
+     "95 %": [-3.49, 2.43]
+    },
+    "sealed 2026": {
+     "n": 1218,
+     "right": 49.19,
+     "rest n": 1101,
+     "rest right": 53.22,
+     "gap": -4.03,
+     "95 %": [-8.04, 0.24]
+    },
+    "the sealed together": {
+     "n": 3097,
+     "right": 48.75,
+     "rest n": 2957,
+     "rest right": 50.65,
+     "gap": -1.9,
+     "95 %": [-4.54, 0.67]
+    }
+   },
+   "verdict: none": {
+    "learn": {
+     "n": 6120,
+     "right": 49.31,
+     "rest n": 12587,
+     "rest right": 50.67,
+     "gap": -1.36,
+     "95 %": [-2.76, 0.32]
+    },
+    "check": {
+     "n": 615,
+     "right": 52.33,
+     "rest n": 1674,
+     "rest right": 46.23,
+     "gap": 6.1,
+     "95 %": [1.38, 10.92]
+    },
+    "sealed 2018-20": {
+     "n": 1198,
+     "right": 49.02,
+     "rest n": 2537,
+     "rest right": 48.68,
+     "gap": 0.34,
+     "95 %": [-3.25, 3.88]
+    },
+    "sealed 2026": {
+     "n": 605,
+     "right": 53.64,
+     "rest n": 1714,
+     "rest right": 50.19,
+     "gap": 3.45,
+     "95 %": [-1.2, 7.87]
+    },
+    "the sealed together": {
+     "n": 1803,
+     "right": 50.56,
+     "rest n": 4251,
+     "rest right": 49.29,
+     "gap": 1.27,
+     "95 %": [-1.62, 4.16]
+    }
+   },
+   "push: heavy": {
+    "learn": {
+     "n": 5657,
+     "right": 51.55,
+     "rest n": 13050,
+     "rest right": 49.67,
+     "gap": 1.88,
+     "95 %": [0.2, 3.59]
+    },
+    "check": {
+     "n": 812,
+     "right": 50.2,
+     "rest n": 1477,
+     "rest right": 46.58,
+     "gap": 3.62,
+     "95 %": [-0.87, 7.99]
+    },
+    "sealed 2018-20": {
+     "n": 1193,
+     "right": 52.1,
+     "rest n": 2542,
+     "rest right": 47.32,
+     "gap": 4.78,
+     "95 %": [1, 8.5]
+    },
+    "sealed 2026": {
+     "n": 759,
+     "right": 50.97,
+     "rest n": 1560,
+     "rest right": 51.13,
+     "gap": -0.16,
+     "95 %": [-4.82, 4.41]
+    },
+    "the sealed together": {
+     "n": 1952,
+     "right": 51.65,
+     "rest n": 4102,
+     "rest right": 48.77,
+     "gap": 2.89,
+     "95 %": [-0.13, 5.83]
+    }
+   },
+   "push: light": {
+    "learn": {
+     "n": 3386,
+     "right": 49.2,
+     "rest n": 15321,
+     "rest right": 50.46,
+     "gap": -1.26,
+     "95 %": [-3.21, 0.6]
+    },
+    "check": {
+     "n": 400,
+     "right": 46.01,
+     "rest n": 1889,
+     "rest right": 48.26,
+     "gap": -2.25,
+     "95 %": [-8.24, 3.58]
+    },
+    "sealed 2018-20": {
+     "n": 620,
+     "right": 48.58,
+     "rest n": 3115,
+     "rest right": 48.83,
+     "gap": -0.25,
+     "95 %": [-5.12, 4.16]
+    },
+    "sealed 2026": {
+     "n": 426,
+     "right": 50,
+     "rest n": 1893,
+     "rest right": 51.33,
+     "gap": -1.33,
+     "95 %": [-6.7, 3.79]
+    },
+    "the sealed together": {
+     "n": 1046,
+     "right": 49.16,
+     "rest n": 5008,
+     "rest right": 49.78,
+     "gap": -0.61,
+     "95 %": [-4.21, 2.65]
+    }
+   },
+   "dip: weak": {
+    "learn": {
+     "n": 4094,
+     "right": 49.93,
+     "rest n": 14613,
+     "rest right": 50.31,
+     "gap": -0.38,
+     "95 %": [-2.11, 1.37]
+    },
+    "check": {
+     "n": 657,
+     "right": 47,
+     "rest n": 1632,
+     "rest right": 48.2,
+     "gap": -1.2,
+     "95 %": [-5.94, 2.99]
+    },
+    "sealed 2018-20": {
+     "n": 892,
+     "right": 47.98,
+     "rest n": 2843,
+     "rest right": 49.02,
+     "gap": -1.04,
+     "95 %": [-4.76, 2.75]
+    },
+    "sealed 2026": {
+     "n": 619,
+     "right": 53.07,
+     "rest n": 1700,
+     "rest right": 50.36,
+     "gap": 2.71,
+     "95 %": [-2.18, 7.12]
+    },
+    "the sealed together": {
+     "n": 1511,
+     "right": 50.15,
+     "rest n": 4543,
+     "rest right": 49.52,
+     "gap": 0.64,
+     "95 %": [-2.55, 3.68]
+    }
+   },
+   "dip: even": {
+    "learn": {
+     "n": 6127,
+     "right": 50.64,
+     "rest n": 12580,
+     "rest right": 50.03,
+     "gap": 0.61,
+     "95 %": [-0.98, 2.28]
+    },
+    "check": {
+     "n": 695,
+     "right": 46.81,
+     "rest n": 1594,
+     "rest right": 48.32,
+     "gap": -1.51,
+     "95 %": [-5.93, 2.91]
+    },
+    "sealed 2018-20": {
+     "n": 1204,
+     "right": 47.27,
+     "rest n": 2531,
+     "rest right": 49.51,
+     "gap": -2.25,
+     "95 %": [-5.72, 1.18]
+    },
+    "sealed 2026": {
+     "n": 745,
+     "right": 48.28,
+     "rest n": 1574,
+     "rest right": 52.4,
+     "gap": -4.12,
+     "95 %": [-8.47, 0.31]
+    },
+    "the sealed together": {
+     "n": 1949,
+     "right": 47.65,
+     "rest n": 4105,
+     "rest right": 50.63,
+     "gap": -2.97,
+     "95 %": [-5.42, -0.36]
+    }
+   },
+   "dip: strong": {
+    "learn": {
+     "n": 7726,
+     "right": 50.1,
+     "rest n": 10981,
+     "rest right": 50.32,
+     "gap": -0.23,
+     "95 %": [-1.73, 1.37]
+    },
+    "check": {
+     "n": 815,
+     "right": 49.15,
+     "rest n": 1474,
+     "rest right": 47.13,
+     "gap": 2.02,
+     "95 %": [-2.17, 6.18]
+    },
+    "sealed 2018-20": {
+     "n": 1517,
+     "right": 50.46,
+     "rest n": 2218,
+     "rest right": 47.56,
+     "gap": 2.9,
+     "95 %": [-0.74, 6.37]
+    },
+    "sealed 2026": {
+     "n": 829,
+     "right": 52.39,
+     "rest n": 1490,
+     "rest right": 50.34,
+     "gap": 2.06,
+     "95 %": [-2.33, 6.54]
+    },
+    "the sealed together": {
+     "n": 2346,
+     "right": 51.13,
+     "rest n": 3708,
+     "rest right": 48.7,
+     "gap": 2.44,
+     "95 %": [-0.23, 5.17]
+    }
+   },
+   "dip: held": {
+    "learn": {
+     "n": 235,
+     "right": 51.85,
+     "rest n": 18472,
+     "rest right": 50.21,
+     "gap": 1.64,
+     "95 %": [-4.93, 9.02]
+    },
+    "check": {
+     "n": 43,
+     "right": 51.28,
+     "rest n": 2246,
+     "rest right": 47.8,
+     "gap": 3.48,
+     "95 %": [-12.31, 20.17]
+    },
+    "sealed 2018-20": {
+     "n": 31,
+     "right": 48.15,
+     "rest n": 3704,
+     "rest right": 48.79,
+     "gap": -0.64,
+     "95 %": [-17.59, 19.13]
+    },
+    "sealed 2026": {
+     "n": 35,
+     "right": 46.67,
+     "rest n": 2284,
+     "rest right": 51.14,
+     "gap": -4.48,
+     "95 %": [-22.42, 13.33]
+    },
+    "the sealed together": {
+     "n": 66,
+     "right": 47.37,
+     "rest n": 5988,
+     "rest right": 49.69,
+     "gap": -2.32,
+     "95 %": [-14.76, 10.78]
+    }
+   },
+   "dip: asleep": {
+    "learn": {
+     "n": 525,
+     "right": 48.96,
+     "rest n": 18182,
+     "rest right": 50.27,
+     "gap": -1.3,
+     "95 %": [-5.67, 3.3]
+    },
+    "check": {
+     "n": 79,
+     "right": 48.65,
+     "rest n": 2210,
+     "rest right": 47.83,
+     "gap": 0.81,
+     "95 %": [-10.71, 11.45]
+    },
+    "sealed 2018-20": {
+     "n": 91,
+     "right": 47.5,
+     "rest n": 3644,
+     "rest right": 48.82,
+     "gap": -1.32,
+     "95 %": [-14.01, 11.53]
+    },
+    "sealed 2026": {
+     "n": 91,
+     "right": 50,
+     "rest n": 2228,
+     "rest right": 51.12,
+     "gap": -1.12,
+     "95 %": [-11.55, 9.81]
+    },
+    "the sealed together": {
+     "n": 182,
+     "right": 48.77,
+     "rest n": 5872,
+     "rest right": 49.7,
+     "gap": -0.93,
+     "95 %": [-9.49, 6.9]
+    }
+   },
+   "back: strong": {
+    "learn": {
+     "n": 6197,
+     "right": 50.74,
+     "rest n": 12510,
+     "rest right": 49.97,
+     "gap": 0.77,
+     "95 %": [-0.83, 2.31]
+    },
+    "check": {
+     "n": 748,
+     "right": 45.43,
+     "rest n": 1541,
+     "rest right": 49.07,
+     "gap": -3.64,
+     "95 %": [-8.47, 1.19]
+    },
+    "sealed 2018-20": {
+     "n": 1382,
+     "right": 50.32,
+     "rest n": 2353,
+     "rest right": 47.85,
+     "gap": 2.47,
+     "95 %": [-1.2, 6.19]
+    },
+    "sealed 2026": {
+     "n": 790,
+     "right": 48.61,
+     "rest n": 1529,
+     "rest right": 52.38,
+     "gap": -3.77,
+     "95 %": [-8.29, 0.52]
+    },
+    "the sealed together": {
+     "n": 2172,
+     "right": 49.7,
+     "rest n": 3882,
+     "rest right": 49.65,
+     "gap": 0.05,
+     "95 %": [-2.86, 3.09]
+    }
+   },
+   "back: quiet": {
+    "learn": {
+     "n": 5070,
+     "right": 50.26,
+     "rest n": 13637,
+     "rest right": 50.22,
+     "gap": 0.04,
+     "95 %": [-1.57, 1.72]
+    },
+    "check": {
+     "n": 744,
+     "right": 46.2,
+     "rest n": 1545,
+     "rest right": 48.68,
+     "gap": -2.48,
+     "95 %": [-7.47, 2.33]
+    },
+    "sealed 2018-20": {
+     "n": 890,
+     "right": 47.18,
+     "rest n": 2845,
+     "rest right": 49.29,
+     "gap": -2.11,
+     "95 %": [-6.62, 2.45]
+    },
+    "sealed 2026": {
+     "n": 766,
+     "right": 51.31,
+     "rest n": 1553,
+     "rest right": 50.97,
+     "gap": 0.34,
+     "95 %": [-4.26, 5.06]
+    },
+    "the sealed together": {
+     "n": 1656,
+     "right": 49.09,
+     "rest n": 4398,
+     "rest right": 49.89,
+     "gap": -0.79,
+     "95 %": [-3.68, 2.45]
+    }
+   },
+   "back: light": {
+    "learn": {
+     "n": 7440,
+     "right": 49.77,
+     "rest n": 11267,
+     "rest right": 50.52,
+     "gap": -0.76,
+     "95 %": [-2.15, 0.87]
+    },
+    "check": {
+     "n": 797,
+     "right": 51.83,
+     "rest n": 1492,
+     "rest right": 45.81,
+     "gap": 6.02,
+     "95 %": [1.73, 10.19]
+    },
+    "sealed 2018-20": {
+     "n": 1463,
+     "right": 48.27,
+     "rest n": 2272,
+     "rest right": 49.1,
+     "gap": -0.83,
+     "95 %": [-4.47, 2.59]
+    },
+    "sealed 2026": {
+     "n": 763,
+     "right": 53.48,
+     "rest n": 1556,
+     "rest right": 49.93,
+     "gap": 3.55,
+     "95 %": [-0.93, 7.67]
+    },
+    "the sealed together": {
+     "n": 2226,
+     "right": 50.08,
+     "rest n": 3828,
+     "rest right": 49.44,
+     "gap": 0.64,
+     "95 %": [-2.21, 3.23]
+    }
+   },
+   "market: busy": {
+    "learn": {
+     "n": 8610,
+     "right": 51.46,
+     "rest n": 10097,
+     "rest right": 49.18,
+     "gap": 2.28,
+     "95 %": [0.73, 3.83]
+    },
+    "check": {
+     "n": 1103,
+     "right": 49.11,
+     "rest n": 1186,
+     "rest right": 46.69,
+     "gap": 2.43,
+     "95 %": [-1.78, 6.92]
+    },
+    "sealed 2018-20": {
+     "n": 1803,
+     "right": 52.06,
+     "rest n": 1932,
+     "rest right": 45.76,
+     "gap": 6.3,
+     "95 %": [2.88, 9.69]
+    },
+    "sealed 2026": {
+     "n": 1029,
+     "right": 51.36,
+     "rest n": 1290,
+     "rest right": 50.86,
+     "gap": 0.51,
+     "95 %": [-4.2, 5.4]
+    },
+    "the sealed together": {
+     "n": 2832,
+     "right": 51.81,
+     "rest n": 3222,
+     "rest right": 47.81,
+     "gap": 4,
+     "95 %": [1.18, 7.07]
+    }
+   },
+   "market: quiet": {
+    "learn": {
+     "n": 1657,
+     "right": 49.4,
+     "rest n": 17050,
+     "rest right": 50.31,
+     "gap": -0.91,
+     "95 %": [-3.79, 1.61]
+    },
+    "check": {
+     "n": 217,
+     "right": 44.72,
+     "rest n": 2072,
+     "rest right": 48.2,
+     "gap": -3.47,
+     "95 %": [-11.96, 4.5]
+    },
+    "sealed 2018-20": {
+     "n": 266,
+     "right": 47.26,
+     "rest n": 3469,
+     "rest right": 48.9,
+     "gap": -1.65,
+     "95 %": [-8.62, 6.39]
+    },
+    "sealed 2026": {
+     "n": 239,
+     "right": 49.07,
+     "rest n": 2080,
+     "rest right": 51.31,
+     "gap": -2.24,
+     "95 %": [-8.63, 4.65]
+    },
+    "the sealed together": {
+     "n": 505,
+     "right": 48.12,
+     "rest n": 5549,
+     "rest right": 49.81,
+     "gap": -1.69,
+     "95 %": [-6.71, 3.54]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,507 @@
+{
+ "note": "over = points over every close of the same setups at the same distance from X in the same year",
+ "tries": 25,
+ "t needed (the largest of all the hints by chance, 95 %)": 3.04,
+ "hints": [
+  {
+   "name": "the leg's second half on ≤ 0.6 of the first half's volume, at X",
+   "n": 1177,
+   "a day": 1.07,
+   "right": 33.98,
+   "over": -0.33,
+   "95 %": [-2.95, 2.29],
+   "t": -0.25,
+   "twin": 1.77,
+   "years": {
+    "2018": 1.46,
+    "2019": -0.15,
+    "2020": -2.39
+   },
+   "after an entry": {
+    "n": 101,
+    "over": -8.61,
+    "right": 31.68
+   }
+  },
+  {
+   "name": "the leg's second half on ≤ 0.8 of the first half's volume, at X",
+   "n": 3567,
+   "a day": 3.25,
+   "right": 33.33,
+   "over": -1.04,
+   "95 %": [-2.45, 0.31],
+   "t": -1.45,
+   "twin": -0.25,
+   "years": {
+    "2018": -0.9,
+    "2019": -1.87,
+    "2020": -0.4
+   },
+   "after an entry": {
+    "n": 253,
+    "over": -7.16,
+    "right": 30.83
+   }
+  },
+  {
+   "name": "volume at X ≥ 2.5 times normal and twice the leg's",
+   "n": 7372,
+   "a day": 6.73,
+   "right": 42.09,
+   "over": -2.9,
+   "95 %": [-3.93, -1.85],
+   "t": -5.32,
+   "twin": -3.12,
+   "years": {
+    "2018": -2.59,
+    "2019": -2.17,
+    "2020": -3.85
+   },
+   "after an entry": {
+    "n": 334,
+    "over": 1.54,
+    "right": 48.5
+   }
+  },
+  {
+   "name": "volume at X ≥ 4 times normal and twice the leg's",
+   "n": 4454,
+   "a day": 4.06,
+   "right": 43.83,
+   "over": -3.72,
+   "95 %": [-5.04, -2.25],
+   "t": -5.38,
+   "twin": -3.55,
+   "years": {
+    "2018": -3.11,
+    "2019": -3.04,
+    "2020": -4.93
+   },
+   "after an entry": {
+    "n": 279,
+    "over": 3.17,
+    "right": 50.18
+   }
+  },
+  {
+   "name": "X's candle with delta against",
+   "n": 6124,
+   "a day": 5.59,
+   "right": 41.08,
+   "over": 0.46,
+   "95 %": [-0.71, 1.69],
+   "t": 0.77,
+   "twin": 0.94,
+   "years": {
+    "2018": 0.91,
+    "2019": -0.23,
+    "2020": 0.63
+   },
+   "after an entry": {
+    "n": 306,
+    "over": -2.28,
+    "right": 39.54
+   }
+  },
+  {
+   "name": "X's candle with delta ≤ −0.5 usual",
+   "n": 3336,
+   "a day": 3.04,
+   "right": 39.99,
+   "over": -0.5,
+   "95 %": [-2.1, 1.18],
+   "t": -0.61,
+   "twin": 0.46,
+   "years": {
+    "2018": 0.53,
+    "2019": -1.25,
+    "2020": -0.85
+   },
+   "after an entry": {
+    "n": 146,
+    "over": 0.36,
+    "right": 41.1
+   }
+  },
+  {
+   "name": "CVD lower at a higher X, at once",
+   "n": 4834,
+   "a day": 4.41,
+   "right": 37.53,
+   "over": -0.13,
+   "95 %": [-1.4, 1.22],
+   "t": -0.19,
+   "twin": 4.93,
+   "years": {
+    "2018": 0.36,
+    "2019": -1.26,
+    "2020": 0.36
+   },
+   "after an entry": {
+    "n": 238,
+    "over": -2.77,
+    "right": 35.29
+   }
+  },
+  {
+   "name": "CVD lower at a higher X, two candles without a new X",
+   "n": 2224,
+   "a day": 2.03,
+   "right": 57.51,
+   "over": 0.55,
+   "95 %": [-1.3, 2.63],
+   "t": 0.55,
+   "twin": 1.96,
+   "years": {
+    "2018": 1.58,
+    "2019": 0.12,
+    "2020": -0.13
+   },
+   "after an entry": {
+    "n": 108,
+    "over": 0.23,
+    "right": 56.48
+   }
+  },
+  {
+   "name": "delta of the last 3 ≤ −0.5 usual",
+   "n": 8365,
+   "a day": 7.63,
+   "right": 59,
+   "over": 0.51,
+   "95 %": [-0.46, 1.53],
+   "t": 1,
+   "twin": 0.63,
+   "years": {
+    "2018": 0.49,
+    "2019": -0.5,
+    "2020": 1.46
+   },
+   "after an entry": {
+    "n": 659,
+    "over": -8.28,
+    "right": 54.02
+   }
+  },
+  {
+   "name": "delta of the last 3 ≤ −1 usual",
+   "n": 5176,
+   "a day": 4.72,
+   "right": 64.88,
+   "over": 0.79,
+   "95 %": [-0.42, 2.04],
+   "t": 1.25,
+   "twin": -0.04,
+   "years": {
+    "2018": 1.07,
+    "2019": 0.02,
+    "2020": 1.21
+   },
+   "after an entry": {
+    "n": 315,
+    "over": -11.52,
+    "right": 53.33
+   }
+  },
+  {
+   "name": "delta of the last 3 ≤ −1.5 usual",
+   "n": 2467,
+   "a day": 2.25,
+   "right": 68.63,
+   "over": 0.77,
+   "95 %": [-1.04, 2.54],
+   "t": 0.86,
+   "twin": 1.72,
+   "years": {
+    "2018": -1.03,
+    "2019": 0.99,
+    "2020": 2.7
+   },
+   "after an entry": {
+    "n": 123,
+    "over": -6.33,
+    "right": 59.35
+   }
+  },
+  {
+   "name": "delta of the last 6 ≤ −0.5 usual",
+   "n": 5984,
+   "a day": 5.46,
+   "right": 60.65,
+   "over": 0.7,
+   "95 %": [-0.46, 1.77],
+   "t": 1.2,
+   "twin": 0.78,
+   "years": {
+    "2018": 0.53,
+    "2019": -0.16,
+    "2020": 1.66
+   },
+   "after an entry": {
+    "n": 410,
+    "over": -6.91,
+    "right": 54.39
+   }
+  },
+  {
+   "name": "delta of the last 6 ≤ −1 usual",
+   "n": 2634,
+   "a day": 2.4,
+   "right": 65.45,
+   "over": -0.02,
+   "95 %": [-1.63, 1.62],
+   "t": -0.03,
+   "twin": 1.51,
+   "years": {
+    "2018": -0.97,
+    "2019": -0.2,
+    "2020": 1.32
+   },
+   "after an entry": {
+    "n": 136,
+    "over": -2.88,
+    "right": 61.76
+   }
+  },
+  {
+   "name": "bought without result: last 3 delta ≥ +0.5 usual, no rise",
+   "n": 5279,
+   "a day": 4.82,
+   "right": 67.29,
+   "over": 2.1,
+   "95 %": [0.89, 3.36],
+   "t": 3.33,
+   "twin": 7.58,
+   "years": {
+    "2018": 3.41,
+    "2019": 1.97,
+    "2020": 0.92
+   },
+   "after an entry": {
+    "n": 392,
+    "over": -5.61,
+    "right": 60.71
+   }
+  },
+  {
+   "name": "residual of the last 3 ≤ −1 ATR",
+   "n": 7614,
+   "a day": 6.95,
+   "right": 64.71,
+   "over": 0.5,
+   "95 %": [-0.53, 1.47],
+   "t": 0.96,
+   "twin": -3.79,
+   "years": {
+    "2018": 1.21,
+    "2019": 0.87,
+    "2020": -0.48
+   },
+   "after an entry": {
+    "n": 628,
+    "over": -1.73,
+    "right": 63.54
+   }
+  },
+  {
+   "name": "residual of the last 3 ≤ −1.5 ATR",
+   "n": 4584,
+   "a day": 4.18,
+   "right": 68,
+   "over": -0.21,
+   "95 %": [-1.59, 1.09],
+   "t": -0.31,
+   "twin": -4.11,
+   "years": {
+    "2018": -0.46,
+    "2019": 0.9,
+    "2020": -0.92
+   },
+   "after an entry": {
+    "n": 311,
+    "over": -0.79,
+    "right": 65.59
+   }
+  },
+  {
+   "name": "a candle against, body ≥ 0.3 ATR, on ≥ 1.5 times normal volume",
+   "n": 7195,
+   "a day": 6.56,
+   "right": 63.34,
+   "over": -0.04,
+   "95 %": [-1.11, 1.04],
+   "t": -0.08,
+   "twin": 0.01,
+   "years": {
+    "2018": -0.66,
+    "2019": 0.93,
+    "2020": -0.35
+   },
+   "after an entry": {
+    "n": 714,
+    "over": -3.19,
+    "right": 61.2
+   }
+  },
+  {
+   "name": "a candle against, body ≥ 0.3 ATR, on ≥ 2.5 times normal volume",
+   "n": 3366,
+   "a day": 3.07,
+   "right": 65.36,
+   "over": -0.89,
+   "95 %": [-2.43, 0.57],
+   "t": -1.14,
+   "twin": -0.46,
+   "years": {
+    "2018": -2.18,
+    "2019": -0.17,
+    "2020": -0.45
+   },
+   "after an entry": {
+    "n": 424,
+    "over": -3.36,
+    "right": 61.79
+   }
+  },
+  {
+   "name": "candles against since X on ≥ 1 times the leg's volume, 3 candles after X",
+   "n": 4224,
+   "a day": 3.85,
+   "right": 61.77,
+   "over": -0.31,
+   "95 %": [-1.61, 1.1],
+   "t": -0.44,
+   "twin": 0.52,
+   "years": {
+    "2018": -0.46,
+    "2019": 0.08,
+    "2020": -0.54
+   },
+   "after an entry": {
+    "n": 279,
+    "over": -7.91,
+    "right": 53.41
+   }
+  },
+  {
+   "name": "candles against since X on ≥ 1.5 times the leg's volume, 3 candles after X",
+   "n": 1345,
+   "a day": 1.23,
+   "right": 62.53,
+   "over": -1.19,
+   "95 %": [-3.52, 1.15],
+   "t": -0.99,
+   "twin": -0.17,
+   "years": {
+    "2018": -2.61,
+    "2019": -0.32,
+    "2020": -0.76
+   },
+   "after an entry": {
+    "n": 106,
+    "over": -7.96,
+    "right": 52.83
+   }
+  },
+  {
+   "name": "nobody left: the last 3 on ≤ 0.4 of normal",
+   "n": 1103,
+   "a day": 1.01,
+   "right": 62.65,
+   "over": 1.11,
+   "95 %": [-1.22, 3.74],
+   "t": 0.87,
+   "twin": -3.56,
+   "years": {
+    "2018": 0.43,
+    "2019": 0.34,
+    "2020": 3.7
+   },
+   "after an entry": {
+    "n": 53,
+    "over": -2.81,
+    "right": 56.6
+   }
+  },
+  {
+   "name": "nobody left: the last 3 on ≤ 0.6 of normal",
+   "n": 4403,
+   "a day": 4.02,
+   "right": 61,
+   "over": 0.37,
+   "95 %": [-0.98, 1.71],
+   "t": 0.53,
+   "twin": -2.98,
+   "years": {
+    "2018": 0.4,
+    "2019": -1.31,
+    "2020": 2.12
+   },
+   "after an entry": {
+    "n": 253,
+    "over": -8.62,
+    "right": 49.41
+   }
+  },
+  {
+   "name": "all five M1 candles sold",
+   "n": 4843,
+   "a day": 4.42,
+   "right": 64.07,
+   "over": -0.17,
+   "95 %": [-1.48, 1.08],
+   "t": -0.26,
+   "twin": 0.28,
+   "years": {
+    "2018": 0.47,
+    "2019": -0.04,
+    "2020": -0.9
+   },
+   "after an entry": {
+    "n": 344,
+    "over": -4.05,
+    "right": 61.92
+   }
+  },
+  {
+   "name": "trades ≥ 1.5 times the usual size and delta against, last 3",
+   "n": 908,
+   "a day": 0.83,
+   "right": 60.79,
+   "over": 0.58,
+   "95 %": [-2.46, 3.52],
+   "t": 0.38,
+   "twin": 4.56,
+   "years": {
+    "2018": -0.89,
+    "2019": 1.21,
+    "2020": 3.41
+   },
+   "after an entry": {
+    "n": 56,
+    "over": -2.96,
+    "right": 53.57
+   }
+  },
+  {
+   "name": "≥ 1.5 times normal volume over the last 3 and the price within 0.5 ATR",
+   "n": 5848,
+   "a day": 5.34,
+   "right": 58.84,
+   "over": -0.15,
+   "95 %": [-1.33, 1.08],
+   "t": -0.24,
+   "twin": 0.85,
+   "years": {
+    "2018": -0.05,
+    "2019": -0.13,
+    "2020": -0.25
+   },
+   "after an entry": {
+    "n": 740,
+    "over": -5.26,
+    "right": 55.54
+   }
+  }
+ ]
+}

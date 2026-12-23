@@ -1,0 +1,15 @@
+{
+ "closes": 7000,
+ "quarterHours": 2333,
+ "waits": 11666,
+ "waitWrong": 0,
+ "words": 7000,
+ "wordWrong": 0,
+ "again": 27720,
+ "againWrong": 0,
+ "live": 28000,
+ "liveWrong": 0,
+ "entries": 32,
+ "odd": [],
+ "ok": true
+}

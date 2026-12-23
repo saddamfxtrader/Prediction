@@ -1,0 +1,780 @@
+{
+ "support": {
+  "rule": {
+   "parts": [
+    ["puRes", "hi", 0.25],
+    ["absLast3", "hi", 0.25],
+    ["ckEase", "hi", 0.25]
+   ],
+   "how": "sum",
+   "at": 1
+  },
+  "cuts": ["puRes hi 0.25: 0.09 … 0.9", "absLast3 hi 0.25: -0.98 … -0.22", "ckEase hi 0.25: -0.42 … 0.52"],
+  "big": {
+   "2021": {
+    "n": 1539,
+    "right": 51.86,
+    "rest n": 2921,
+    "rest right": 49.02,
+    "gap": 2.83,
+    "95 %": [-0.49, 6.01],
+    "share %": 34.51
+   },
+   "2022": {
+    "n": 788,
+    "right": 54.71,
+    "rest n": 1468,
+    "rest right": 48.74,
+    "gap": 5.97,
+    "95 %": [1.84, 11.02],
+    "share %": 34.93
+   },
+   "2023": {
+    "n": 1117,
+    "right": 52.24,
+    "rest n": 2149,
+    "rest right": 49.15,
+    "gap": 3.09,
+    "95 %": [-0.26, 6.57],
+    "share %": 34.2
+   },
+   "2024": {
+    "n": 1543,
+    "right": 52.09,
+    "rest n": 2966,
+    "rest right": 48.15,
+    "gap": 3.94,
+    "95 %": [0.66, 7.1],
+    "share %": 34.22
+   },
+   "2025": {
+    "n": 1483,
+    "right": 54.17,
+    "rest n": 2733,
+    "rest right": 49.15,
+    "gap": 5.02,
+    "95 %": [1.69, 8.11],
+    "share %": 35.18
+   },
+   "learn": {
+    "n": 6470,
+    "right": 52.85,
+    "rest n": 12237,
+    "rest right": 48.83,
+    "gap": 4.02,
+    "95 %": [2.49, 5.55],
+    "share %": 34.59,
+    "twin": 0.72,
+    "more than the twin, 95 %": [1.14, 5.53],
+    "the opposite words": {
+     "n": 6587,
+     "right": 48.66,
+     "rest n": 12120,
+     "rest right": 51.07,
+     "gap": -2.41,
+     "95 %": [-3.95, -0.96]
+    },
+    "mean move after 3, 6, 12 candles, ATR gross: said / rest": [
+     [0.04, -0.04],
+     [0.08, -0.06],
+     [0.09, -0.06]
+    ]
+   },
+   "check": {
+    "n": 924,
+    "right": 47.47,
+    "rest n": 1365,
+    "rest right": 48.14,
+    "gap": -0.67,
+    "95 %": [-4.94, 3.85],
+    "share %": 40.37,
+    "twin": 0.22,
+    "more than the twin, 95 %": [-6.09, 4.64],
+    "the opposite words": {
+     "n": 724,
+     "right": 46.75,
+     "rest n": 1565,
+     "rest right": 48.38,
+     "gap": -1.64,
+     "95 %": [-6.73, 3.23]
+    },
+    "mean move after 3, 6, 12 candles, ATR gross: said / rest": [
+     [-0.1, 0.01],
+     [-0.1, -0.01],
+     [-0.14, -0.06]
+    ]
+   },
+   "zero fee": {
+    "n": 898,
+    "right": 48.37,
+    "rest n": 1803,
+    "rest right": 50.81,
+    "gap": -2.45,
+    "95 %": [-6.58, 1.59],
+    "share %": 33.25
+   }
+  },
+  "entries": {
+   "2021": {
+    "n": 140,
+    "right": 60.8,
+    "rest n": 141,
+    "rest right": 59.2,
+    "gap": 1.6,
+    "95 %": [-10.6, 14.05],
+    "share %": 49.82
+   },
+   "2022": {
+    "n": 117,
+    "right": 66.34,
+    "rest n": 145,
+    "rest right": 59.23,
+    "gap": 7.11,
+    "95 %": [-5.45, 21.2],
+    "share %": 44.66
+   },
+   "2023": {
+    "n": 150,
+    "right": 56.72,
+    "rest n": 254,
+    "rest right": 59.15,
+    "gap": -2.43,
+    "95 %": [-12.94, 7.79],
+    "share %": 37.13
+   },
+   "2024": {
+    "n": 209,
+    "right": 60.11,
+    "rest n": 212,
+    "rest right": 55.21,
+    "gap": 4.9,
+    "95 %": [-3.73, 13.74],
+    "share %": 49.64
+   },
+   "2025": {
+    "n": 175,
+    "right": 65.63,
+    "rest n": 148,
+    "rest right": 53.28,
+    "gap": 12.34,
+    "95 %": [1.44, 23.87],
+    "share %": 54.18
+   },
+   "learn": {
+    "n": 791,
+    "right": 61.72,
+    "rest n": 900,
+    "rest right": 57.26,
+    "gap": 4.46,
+    "95 %": [-0.38, 8.97],
+    "share %": 46.78,
+    "twin": 1.17,
+    "more than the twin, 95 %": [-2.7, 9.7],
+    "the opposite words": {
+     "n": 454,
+     "right": 56.72,
+     "rest n": 1237,
+     "rest right": 60.29,
+     "gap": -3.56,
+     "95 %": [-8.75, 2.07]
+    },
+    "mean move after 3, 6, 12 candles, ATR gross: said / rest": [
+     [0.16, 0.03],
+     [0.3, 0.13],
+     [0.37, 0.21]
+    ]
+   },
+   "check": {
+    "n": 138,
+    "right": 46.4,
+    "rest n": 103,
+    "rest right": 59.57,
+    "gap": -13.17,
+    "95 %": [-25.52, -1.77],
+    "share %": 57.26,
+    "twin": -7.22,
+    "more than the twin, 95 %": [-24.54, 11.07],
+    "the opposite words": {
+     "n": 54,
+     "right": 56.52,
+     "rest n": 187,
+     "rest right": 50.87,
+     "gap": 5.65,
+     "95 %": [-9.94, 20.61]
+    },
+    "mean move after 3, 6, 12 candles, ATR gross: said / rest": [
+     [-0.15, 0.22],
+     [0.03, 0.24],
+     [0.15, 0.12]
+    ]
+   },
+   "zero fee": {
+    "n": 142,
+    "right": 50,
+    "rest n": 173,
+    "rest right": 60.14,
+    "gap": -10.14,
+    "95 %": [-22.04, 1.54],
+    "share %": 45.08
+   }
+  },
+  "cuts moved": {
+   "shares × 0.8": 3.16,
+   "shares × 1.2": 3.41,
+   "values × 0.8": 3.29,
+   "values × 1.2": 4.52
+  },
+  "without a part": {
+   "puRes": 3.17,
+   "absLast3": 2.79,
+   "ckEase": 3.3
+  },
+  "a part alone": {
+   "puRes": 2.5,
+   "absLast3": 2.72,
+   "ckEase": 2.37
+  },
+  "right % by score": {
+   "learn": {
+    "0": [5149, 49.02],
+    "1": [3873, 53.27],
+    "2": [1729, 52.28],
+    "3": [326, 50.92],
+    "-3": [322, 44.72],
+    "-2": [1722, 48.95],
+    "-1": [3899, 48.86]
+   },
+   "check": {
+    "0": [573, 49.74],
+    "1": [537, 47.49],
+    "2": [265, 46.79],
+    "3": [47, 51.06],
+    "-3": [23, 56.52],
+    "-2": [194, 44.33],
+    "-1": [444, 47.3]
+   }
+  }
+ },
+ "warn": {
+  "rule": {
+   "parts": [
+    ["szCount", "lo", 0.25],
+    ["impDip", "hi", 0.25]
+   ],
+   "how": "sum",
+   "at": 1
+  },
+  "cuts": ["szCount lo 0.25: 0.75 … 1.48", "impDip hi 0.25: 2.03 … 3.6"],
+  "big": {
+   "2021": {
+    "n": 1559,
+    "right": 47.37,
+    "rest n": 2901,
+    "rest right": 51.38,
+    "gap": -4.01,
+    "95 %": [-7.48, -0.34],
+    "share %": 34.96
+   },
+   "2022": {
+    "n": 719,
+    "right": 48.23,
+    "rest n": 1537,
+    "rest right": 52,
+    "gap": -3.77,
+    "95 %": [-8.55, 1.09],
+    "share %": 31.87
+   },
+   "2023": {
+    "n": 910,
+    "right": 45.61,
+    "rest n": 2356,
+    "rest right": 51.91,
+    "gap": -6.29,
+    "95 %": [-9.91, -2.25],
+    "share %": 27.86
+   },
+   "2024": {
+    "n": 1291,
+    "right": 47.29,
+    "rest n": 3218,
+    "rest right": 50.39,
+    "gap": -3.1,
+    "95 %": [-6.56, 0.26],
+    "share %": 28.63
+   },
+   "2025": {
+    "n": 1124,
+    "right": 48.68,
+    "rest n": 3092,
+    "rest right": 51.7,
+    "gap": -3.02,
+    "95 %": [-6.57, 0.46],
+    "share %": 26.66
+   },
+   "learn": {
+    "n": 5603,
+    "right": 47.45,
+    "rest n": 13104,
+    "rest right": 51.38,
+    "gap": -3.93,
+    "95 %": [-5.55, -2.26],
+    "share %": 29.95,
+    "twin": -1.49,
+    "more than the twin, 95 %": [-4.16, -0.49],
+    "the opposite words": {
+     "n": 5565,
+     "right": 52.36,
+     "rest n": 13142,
+     "rest right": 49.31,
+     "gap": 3.06,
+     "95 %": [1.38, 4.75]
+    },
+    "mean move after 3, 6, 12 candles, ATR gross: said / rest": [
+     [-0.04, 0],
+     [-0.05, 0.01],
+     [-0.12, 0.04]
+    ]
+   },
+   "check": {
+    "n": 651,
+    "right": 46.9,
+    "rest n": 1638,
+    "rest right": 48.24,
+    "gap": -1.34,
+    "95 %": [-6.09, 3.4],
+    "share %": 28.44,
+    "twin": 0.75,
+    "more than the twin, 95 %": [-7.39, 2.49],
+    "the opposite words": {
+     "n": 824,
+     "right": 49.08,
+     "rest n": 1465,
+     "rest right": 47.17,
+     "gap": 1.91,
+     "95 %": [-2.12, 5.96]
+    },
+    "mean move after 3, 6, 12 candles, ATR gross: said / rest": [
+     [-0.05, -0.03],
+     [-0.09, -0.02],
+     [-0.22, -0.04]
+    ]
+   },
+   "zero fee": {
+    "n": 918,
+    "right": 48.69,
+    "rest n": 1783,
+    "rest right": 50.6,
+    "gap": -1.91,
+    "95 %": [-5.97, 2.27],
+    "share %": 33.99
+   }
+  },
+  "entries": {
+   "2021": {
+    "n": 89,
+    "right": 62.34,
+    "rest n": 192,
+    "rest right": 58.96,
+    "gap": 3.38,
+    "95 %": [-9.9, 16.11],
+    "share %": 31.67
+   },
+   "2022": {
+    "n": 47,
+    "right": 58.97,
+    "rest n": 215,
+    "rest right": 63.02,
+    "gap": -4.05,
+    "95 %": [-19.48, 13.28],
+    "share %": 17.94
+   },
+   "2023": {
+    "n": 51,
+    "right": 74.36,
+    "rest n": 353,
+    "rest right": 56.36,
+    "gap": 18,
+    "95 %": [3.23, 31.89],
+    "share %": 12.62
+   },
+   "2024": {
+    "n": 82,
+    "right": 63.51,
+    "rest n": 339,
+    "rest right": 56.21,
+    "gap": 7.3,
+    "95 %": [-5.85, 19.91],
+    "share %": 19.48
+   },
+   "2025": {
+    "n": 44,
+    "right": 56.1,
+    "rest n": 279,
+    "rest right": 60.55,
+    "gap": -4.45,
+    "95 %": [-21.32, 11.57],
+    "share %": 13.62
+   },
+   "learn": {
+    "n": 313,
+    "right": 62.96,
+    "rest n": 1378,
+    "rest right": 58.55,
+    "gap": 4.41,
+    "95 %": [-1.7, 10.99],
+    "share %": 18.51,
+    "twin": -3.33,
+    "more than the twin, 95 %": [0.53, 14.44],
+    "the opposite words": {
+     "n": 953,
+     "right": 59.3,
+     "rest n": 738,
+     "rest right": 59.38,
+     "gap": -0.08,
+     "95 %": [-5.08, 4.38]
+    },
+    "mean move after 3, 6, 12 candles, ATR gross: said / rest": [
+     [0.13, 0.08],
+     [0.21, 0.21],
+     [0.16, 0.31]
+    ]
+   },
+   "check": {
+    "n": 21,
+    "right": 37.5,
+    "rest n": 220,
+    "rest right": 53.2,
+    "gap": -15.7,
+    "95 %": [-39.39, 11.08],
+    "share %": 8.71,
+    "twin": -25.97,
+    "more than the twin, 95 %": [-20.59, 44.16],
+    "the opposite words": {
+     "n": 158,
+     "right": 56.85,
+     "rest n": 83,
+     "rest right": 42.47,
+     "gap": 14.38,
+     "95 %": [1.02, 29.15]
+    },
+    "mean move after 3, 6, 12 candles, ATR gross: said / rest": [
+     [-0.34, 0.04],
+     [-0.32, 0.16],
+     [-0.16, 0.16]
+    ]
+   },
+   "zero fee": {
+    "n": 78,
+    "right": 49.18,
+    "rest n": 237,
+    "rest right": 57.28,
+    "gap": -8.1,
+    "95 %": [-23.52, 6.55],
+    "share %": 24.76
+   }
+  },
+  "cuts moved": {
+   "shares × 0.8": -2.56,
+   "shares × 1.2": -3.09,
+   "values × 0.8": -2.79,
+   "values × 1.2": -2.33
+  },
+  "without a part": {
+   "szCount": -1.54,
+   "impDip": -2.8
+  },
+  "a part alone": {
+   "szCount": -2.8,
+   "impDip": -1.54
+  },
+  "right % by score": {
+   "learn": {
+    "0": [6903, 50.64],
+    "1": [4237, 47.65],
+    "2": [737, 46.27],
+    "3": [0, null],
+    "-3": [0, null],
+    "-2": [568, 51.94],
+    "-1": [4575, 52.42]
+   },
+   "check": {
+    "0": [743, 47.38],
+    "1": [483, 46.38],
+    "2": [97, 49.48],
+    "3": [0, null],
+    "-3": [0, null],
+    "-2": [135, 51.11],
+    "-1": [625, 48.64]
+   }
+  }
+ },
+ "references": {
+  "the clue 5-kha: the closing candle sold more than bought, yet closed the agreed way": {
+   "big learn": {
+    "n": 5741,
+    "right": 50.43,
+    "rest n": 12966,
+    "rest right": 50.14,
+    "gap": 0.29,
+    "95 %": [-1.32, 1.91]
+   },
+   "big check": {
+    "n": 688,
+    "right": 47.27,
+    "rest n": 1601,
+    "rest right": 48.12,
+    "gap": -0.85,
+    "95 %": [-5.22, 3.84]
+   },
+   "entries learn": {
+    "n": 402,
+    "right": 63.56,
+    "rest n": 1289,
+    "rest right": 58,
+    "gap": 5.56,
+    "95 %": [-0.25, 10.92]
+   },
+   "entries check": {
+    "n": 58,
+    "right": 60,
+    "rest n": 183,
+    "rest right": 49.7,
+    "gap": 10.3,
+    "95 %": [-4.04, 25.51]
+   }
+  },
+  "the last hour is the busiest quarter against the day (aw15)": {
+   "big learn": {
+    "n": 4773,
+    "right": 53.73,
+    "rest n": 13934,
+    "rest right": 49.06,
+    "gap": 4.66,
+    "95 %": [2.81, 6.52]
+   },
+   "big check": {
+    "n": 615,
+    "right": 50.18,
+    "rest n": 1674,
+    "rest right": 47.02,
+    "gap": 3.16,
+    "95 %": [-1.7, 8.05]
+   },
+   "entries learn": {
+    "n": 1090,
+    "right": 59.52,
+    "rest n": 601,
+    "rest right": 58.98,
+    "gap": 0.54,
+    "95 %": [-3.96, 5.6]
+   },
+   "entries check": {
+    "n": 155,
+    "right": 54.48,
+    "rest n": 86,
+    "rest right": 47.3,
+    "gap": 7.19,
+    "95 %": [-6.16, 21]
+   }
+  },
+  "the leg on 2.5 times normal volume or more": {
+   "big learn": {
+    "n": 2045,
+    "right": 52.63,
+    "rest n": 16662,
+    "rest right": 49.95,
+    "gap": 2.68,
+    "95 %": [0.26, 5.11]
+   },
+   "big check": {
+    "n": 314,
+    "right": 50.18,
+    "rest n": 1975,
+    "rest right": 47.51,
+    "gap": 2.67,
+    "95 %": [-4.65, 9.5]
+   },
+   "entries learn": {
+    "n": 652,
+    "right": 59.83,
+    "rest n": 1039,
+    "rest right": 59.02,
+    "gap": 0.81,
+    "95 %": [-4.1, 5.8]
+   },
+   "entries check": {
+    "n": 93,
+    "right": 55.29,
+    "rest n": 148,
+    "rest right": 50,
+    "gap": 5.29,
+    "95 %": [-9.36, 18.77]
+   }
+  },
+  "dry pullback in a busy market": {
+   "big learn": {
+    "n": 3929,
+    "right": 51.16,
+    "rest n": 14778,
+    "rest right": 50,
+    "gap": 1.16,
+    "95 %": [-0.64, 3.1]
+   },
+   "big check": {
+    "n": 565,
+    "right": 49.1,
+    "rest n": 1724,
+    "rest right": 47.47,
+    "gap": 1.63,
+    "95 %": [-2.85, 6.55]
+   },
+   "entries learn": {
+    "n": 524,
+    "right": 60.31,
+    "rest n": 1167,
+    "rest right": 58.93,
+    "gap": 1.39,
+    "95 %": [-3.89, 7.35]
+   },
+   "entries check": {
+    "n": 73,
+    "right": 47.69,
+    "rest n": 168,
+    "rest right": 53.9,
+    "gap": -6.2,
+    "95 %": [-19, 6.81]
+   }
+  },
+  "dry pullback in a sleeping market": {
+   "big learn": {
+    "n": 3086,
+    "right": 49.59,
+    "rest n": 15621,
+    "rest right": 50.35,
+    "gap": -0.77,
+    "95 %": [-2.6, 1.4]
+   },
+   "big check": {
+    "n": 401,
+    "right": 48.86,
+    "rest n": 1888,
+    "rest right": 47.66,
+    "gap": 1.2,
+    "95 %": [-3.84, 6.35]
+   },
+   "entries learn": {
+    "n": 123,
+    "right": 58.72,
+    "rest n": 1568,
+    "rest right": 59.38,
+    "gap": -0.66,
+    "95 %": [-10.05, 7.93]
+   },
+   "entries check": {
+    "n": 17,
+    "right": 50,
+    "rest n": 224,
+    "rest right": 52.22,
+    "gap": -2.22,
+    "95 %": [-28.24, 21.52]
+   }
+  },
+  "heavy pullback in a busy market": {
+   "big learn": {
+    "n": 3000,
+    "right": 51.18,
+    "rest n": 15707,
+    "rest right": 50.05,
+    "gap": 1.13,
+    "95 %": [-0.93, 3.09]
+   },
+   "big check": {
+    "n": 372,
+    "right": 52.23,
+    "rest n": 1917,
+    "rest right": 47.02,
+    "gap": 5.2,
+    "95 %": [0.19, 10.89]
+   },
+   "entries learn": {
+    "n": 448,
+    "right": 60,
+    "rest n": 1243,
+    "rest right": 59.09,
+    "gap": 0.91,
+    "95 %": [-4.79, 6.42]
+   },
+   "entries check": {
+    "n": 49,
+    "right": 65.22,
+    "rest n": 192,
+    "rest right": 48.55,
+    "gap": 16.66,
+    "95 %": [1.25, 30.44]
+   }
+  },
+  "heavy pullback in a sleeping market": {
+   "big learn": {
+    "n": 3770,
+    "right": 49.04,
+    "rest n": 14937,
+    "rest right": 50.54,
+    "gap": -1.5,
+    "95 %": [-3.24, 0.4]
+   },
+   "big check": {
+    "n": 388,
+    "right": 46.56,
+    "rest n": 1901,
+    "rest right": 48.14,
+    "gap": -1.58,
+    "95 %": [-7.39, 3.88]
+   },
+   "entries learn": {
+    "n": 114,
+    "right": 57.69,
+    "rest n": 1577,
+    "rest right": 59.45,
+    "gap": -1.76,
+    "95 %": [-11.94, 8.36]
+   },
+   "entries check": {
+    "n": 29,
+    "right": 32,
+    "rest n": 212,
+    "rest right": 54.64,
+    "gap": -22.64,
+    "95 %": [-39.5, -3.7]
+   }
+  }
+ },
+ "aw15 inside the thirds of ATR now / usual (the RSI PUSH)": [
+  {
+   "ATR": [-1, 0.98],
+   "n": 72,
+   "right": 58.46,
+   "rest n": 6164,
+   "rest right": 48.72,
+   "gap": 9.74,
+   "95 %": [-3.34, 22.58]
+  },
+  {
+   "ATR": [0.98, 1.29],
+   "n": 831,
+   "right": 50.6,
+   "rest n": 5405,
+   "rest right": 49.01,
+   "gap": 1.59,
+   "95 %": [-2.35, 5.22]
+  },
+  {
+   "ATR": [1.29, null],
+   "n": 3870,
+   "right": 54.31,
+   "rest n": 2365,
+   "rest right": 50.09,
+   "gap": 4.22,
+   "95 %": [1.39, 7.08]
+  }
+ ]
+}

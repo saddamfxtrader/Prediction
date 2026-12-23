@@ -1,0 +1,151 @@
+{
+ "from": "2026-12-23T12:15:00.000Z",
+ "RSI": {
+  "looks": 1168,
+  "differs": []
+ },
+ "pages": {
+  "now": {
+   "looks": 1177,
+   "live": 1169,
+   "closes": 3,
+   "changed": [],
+   "reloaded": 3,
+   "reloadDiffers": [],
+   "waits": {
+    "M1": 7
+   },
+   "shown": [
+    [
+     "12:05:53",
+     "spot market normal"
+    ],
+    [
+     "12:10:01",
+     "spot wait M1"
+    ],
+    [
+     "12:10:03",
+     "spot market normal"
+    ],
+    [
+     "12:15:01",
+     "spot wait M1"
+    ],
+    [
+     "12:15:03",
+     "spot market normal"
+    ]
+   ],
+   "requests, others": {
+    "data-api.binance.vision/api/v3/klines 15m": 2,
+    "data-api.binance.vision/api/v3/klines 1m": 11,
+    "data-api.binance.vision/api/v3/klines 1s": 1,
+    "data-api.binance.vision/api/v3/klines 5m": 3,
+    "data-api.binance.vision/api/v3/time": 1
+   },
+   "connections, others": {
+    "data-stream.binance.vision/stream": 1
+   },
+   "futures requests": {
+    "fapi.binance.com/fapi/v1/klines 5m": 6,
+    "fapi.binance.com/fapi/v1/klines 15m": 6
+   },
+   "futures connections": {},
+   "modelMs": {
+    "median": 0.3,
+    "most": 144.9
+   },
+   "pageErrors": [],
+   "console": {
+    "Access to fetch at 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=5m&limit=200' from origin 'http://127.0.0.1:33061' has been blocked by CORS  — 127.0.0.1:33061/": 6,
+    "Failed to load resource: net::ERR_FAILED — fapi.binance.com/fapi/v1/klines 5m": 6,
+    "Access to fetch at 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=15m&limit=1000' from origin 'http://127.0.0.1:33061' has been blocked by COR — 127.0.0.1:33061/": 6,
+    "Failed to load resource: net::ERR_FAILED — fapi.binance.com/fapi/v1/klines 15m": 6
+   }
+  },
+  "played": {
+   "looks": 1177,
+   "live": 1168,
+   "closes": 3,
+   "changed": [],
+   "reloaded": 3,
+   "reloadDiffers": [],
+   "waits": {
+    "M1": 7
+   },
+   "shown": [
+    [
+     "12:05:53",
+     "both market normal"
+    ],
+    [
+     "12:10:01",
+     "both wait M1"
+    ],
+    [
+     "12:10:03",
+     "both market normal"
+    ],
+    [
+     "12:15:01",
+     "both wait M1"
+    ],
+    [
+     "12:15:03",
+     "both market normal"
+    ]
+   ],
+   "requests, others": {
+    "data-api.binance.vision/api/v3/klines 15m": 2,
+    "data-api.binance.vision/api/v3/klines 1m": 11,
+    "data-api.binance.vision/api/v3/klines 1s": 1,
+    "data-api.binance.vision/api/v3/klines 5m": 3,
+    "data-api.binance.vision/api/v3/time": 1
+   },
+   "connections, others": {
+    "data-stream.binance.vision/stream": 1
+   },
+   "futures requests": {
+    "fapi.binance.com/fapi/v1/klines 5m": 1,
+    "fapi.binance.com/fapi/v1/klines 15m": 1
+   },
+   "futures connections": {
+    "fstream.binance.com/market/ws/btcusdt@kline_5m (played)": 1
+   },
+   "modelMs": {
+    "median": 0.3,
+    "most": 159.1
+   },
+   "pageErrors": [],
+   "console": {}
+  },
+  "was": {
+   "looks": 1177,
+   "live": 1168,
+   "closes": 0,
+   "changed": [],
+   "waits": {},
+   "shown": [],
+   "requests, others": {
+    "data-api.binance.vision/api/v3/klines 15m": 2,
+    "data-api.binance.vision/api/v3/klines 1m": 11,
+    "data-api.binance.vision/api/v3/klines 1s": 1,
+    "data-api.binance.vision/api/v3/klines 5m": 3,
+    "data-api.binance.vision/api/v3/time": 1
+   },
+   "connections, others": {
+    "data-stream.binance.vision/stream": 1
+   },
+   "futures requests": {},
+   "futures connections": {},
+   "modelMs": {
+    "median": 0.3,
+    "most": 96.4
+   },
+   "pageErrors": [],
+   "console": {}
+  }
+ },
+ "ok": true
+}

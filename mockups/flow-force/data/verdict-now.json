@@ -1,0 +1,292 @@
+{
+ "set": "now",
+ "from": "2026-06-01",
+ "to": "2026-11-30",
+ "big sample": {
+  "sealed": {
+   "n": 2319,
+   "right": 51.08,
+   "the nearest rule supports": {
+    "n": 968,
+    "right": 52.22,
+    "rest n": 1351,
+    "rest right": 50.25,
+    "gap": 1.98,
+    "95 %": [-2.96, 6.84],
+    "share %": 41.74,
+    "mean move after 6, 12: said / rest": [
+     [0.09, -0.02],
+     [0.13, -0.01]
+    ],
+    "twin": 0.5,
+    "more than the twin, 95 %": [-4.87, 7.65]
+   },
+   "the nearest rule says the opposite": {
+    "n": 675,
+    "right": 50.08,
+    "rest n": 1644,
+    "rest right": 51.49,
+    "gap": -1.41,
+    "95 %": [-6.09, 3.88],
+    "share %": 29.11,
+    "mean move after 6, 12: said / rest": [
+     [-0.11, 0.08],
+     [0.02, 0.06]
+    ]
+   },
+   "the warning rule warns": {
+    "n": 640,
+    "right": 51.93,
+    "rest n": 1679,
+    "rest right": 50.76,
+    "gap": 1.17,
+    "95 %": [-4.22, 6.24],
+    "share %": 27.6,
+    "mean move after 6, 12: said / rest": [
+     [0, 0.04],
+     [-0.01, 0.07]
+    ],
+    "twin": 1.99,
+    "more than the twin, 95 %": [-5.74, 4.35]
+   },
+   "the futures rule supports": {
+    "n": 805,
+    "right": 50.62,
+    "rest n": 1514,
+    "rest right": 51.32,
+    "gap": -0.7,
+    "95 %": [-5.35, 4.12],
+    "share %": 34.71,
+    "mean move after 6, 12: said / rest": [
+     [-0.03, 0.06],
+     [0.01, 0.07]
+    ]
+   },
+   "the spot + futures rule supports": {
+    "n": 493,
+    "right": 50.79,
+    "rest n": 1826,
+    "rest right": 51.16,
+    "gap": -0.37,
+    "95 %": [-5.41, 5.37],
+    "share %": 21.26,
+    "mean move after 6, 12: said / rest": [
+     [-0.02, 0.04],
+     [0.08, 0.04]
+    ]
+   },
+   "the clue 5-kha (delta against its own candle)": {
+    "n": 713,
+    "right": 50,
+    "rest n": 1606,
+    "rest right": 51.57,
+    "gap": -1.57,
+    "95 %": [-6.36, 3.13],
+    "share %": 30.75,
+    "mean move after 6, 12: said / rest": [
+     [0, 0.04],
+     [0.13, 0.01]
+    ]
+   },
+   "the busiest hours (aw15)": {
+    "n": 531,
+    "right": 49.25,
+    "rest n": 1788,
+    "rest right": 51.61,
+    "gap": -2.36,
+    "95 %": [-7.66, 2.86],
+    "share %": 22.9,
+    "mean move after 6, 12: said / rest": [
+     [0.05, 0.02],
+     [0.08, 0.04]
+    ]
+   },
+   "the old FLOW backs it": {
+    "n": 400,
+    "right": 49.59,
+    "rest n": 1919,
+    "rest right": 51.4,
+    "gap": -1.81,
+    "95 %": [-7.93, 3.72],
+    "share %": 17.25,
+    "mean move after 6, 12: said / rest": [
+     [-0.1, 0.05],
+     [0.02, 0.05]
+    ]
+   },
+   "the old FLOW points against it": {
+    "n": 544,
+    "right": 52.26,
+    "rest n": 1775,
+    "rest right": 50.72,
+    "gap": 1.54,
+    "95 %": [-2.98, 6.6],
+    "share %": 23.46,
+    "mean move after 6, 12: said / rest": [
+     [-0.04, 0.05],
+     [-0.03, 0.07]
+    ]
+   },
+   "right % by score": {
+    "0": [595, 50.42],
+    "1": [557, 54.04],
+    "2": [257, 46.69],
+    "3": [63, 58.73],
+    "-3": [39, 46.15],
+    "-2": [169, 49.7],
+    "-1": [405, 50.62]
+   }
+  }
+ },
+ "RSI entries": {
+  "sealed": {
+   "n": 182,
+   "right": 56.52,
+   "the nearest rule supports": {
+    "n": 106,
+    "right": 58.95,
+    "rest n": 76,
+    "rest right": 53.03,
+    "gap": 5.92,
+    "95 %": [-10.19, 22.33],
+    "share %": 58.24,
+    "mean move after 6, 12: said / rest": [
+     [-0.01, 0.01],
+     [-0.06, -0.27]
+    ],
+    "twin": 2.13,
+    "more than the twin, 95 %": [-15.47, 23.19]
+   },
+   "the nearest rule says the opposite": {
+    "n": 26,
+    "right": 52.38,
+    "rest n": 156,
+    "rest right": 57.14,
+    "gap": -4.76,
+    "95 %": [-32.13, 20.16],
+    "share %": 14.29,
+    "mean move after 6, 12: said / rest": [
+     [-0.2, 0.03],
+     [-0.69, -0.06]
+    ]
+   },
+   "the warning rule warns": {
+    "n": 27,
+    "right": 50,
+    "rest n": 155,
+    "rest right": 57.55,
+    "gap": -7.55,
+    "95 %": [-31.21, 16.53],
+    "share %": 14.84,
+    "mean move after 6, 12: said / rest": [
+     [-0.07, 0.01],
+     [-0.3, -0.12]
+    ],
+    "twin": 17.14,
+    "more than the twin, 95 %": [-48.16, -3.75]
+   },
+   "the futures rule supports": {
+    "n": 83,
+    "right": 49.32,
+    "rest n": 99,
+    "rest right": 62.5,
+    "gap": -13.18,
+    "95 %": [-28.15, 1.74],
+    "share %": 45.6,
+    "mean move after 6, 12: said / rest": [
+     [0, 0],
+     [-0.17, -0.13]
+    ]
+   },
+   "the spot + futures rule supports": {
+    "n": 58,
+    "right": 52.94,
+    "rest n": 124,
+    "rest right": 58.18,
+    "gap": -5.24,
+    "95 %": [-20.27, 9.16],
+    "share %": 31.87,
+    "mean move after 6, 12: said / rest": [
+     [0.05, -0.03],
+     [-0.11, -0.17]
+    ]
+   },
+   "the clue 5-kha (delta against its own candle)": {
+    "n": 41,
+    "right": 75,
+    "rest n": 141,
+    "rest right": 51.2,
+    "gap": 23.8,
+    "95 %": [5.56, 39.86],
+    "share %": 22.53,
+    "mean move after 6, 12: said / rest": [
+     [0.38, -0.11],
+     [-0.18, -0.14]
+    ]
+   },
+   "the busiest hours (aw15)": {
+    "n": 112,
+    "right": 54,
+    "rest n": 70,
+    "rest right": 60.66,
+    "gap": -6.66,
+    "95 %": [-23.18, 9.62],
+    "share %": 61.54,
+    "mean move after 6, 12: said / rest": [
+     [-0.01, 0.01],
+     [0, -0.39]
+    ]
+   },
+   "the old FLOW backs it": {
+    "n": 38,
+    "right": 42.42,
+    "rest n": 144,
+    "rest right": 60.16,
+    "gap": -17.73,
+    "95 %": [-36.51, 0.77],
+    "share %": 20.88,
+    "mean move after 6, 12: said / rest": [
+     [-0.63, 0.16],
+     [-0.52, -0.05]
+    ]
+   },
+   "the old FLOW points against it": {
+    "n": 74,
+    "right": 59.7,
+    "rest n": 108,
+    "rest right": 54.26,
+    "gap": 5.45,
+    "95 %": [-6.82, 19.56],
+    "share %": 40.66,
+    "mean move after 6, 12: said / rest": [
+     [0.31, -0.21],
+     [0.18, -0.37]
+    ]
+   },
+   "right % by score": {
+    "0": [45, 53.33],
+    "1": [51, 56.86],
+    "2": [36, 55.56],
+    "3": [8, 87.5],
+    "-3": [0, null],
+    "-2": [4, 50],
+    "-1": [17, 52.94]
+   }
+  }
+ },
+ "own entry": {
+  "sealed": {
+   "FLOW": {
+    "n": 1576,
+    "right": 52.2,
+    "mean move after 6, 12": [0.06, 0.08]
+   },
+   "RSI entry": {
+    "n": 182,
+    "right": 56.52,
+    "mean move after 6, 12": [0, -0.15]
+   },
+   "all gate closes": 6177
+  }
+ }
+}

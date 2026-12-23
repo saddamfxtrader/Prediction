@@ -1,0 +1,95 @@
+{
+ "written": "2026-12-23, before any FLOW rule was measured. Known before: the owner's request (its tables 5-ka and 5-kha: 16 comparisons on the learning and check parts), the README's old FLOW test, the RSI work's report, the studies read (STUDIES.md), statistics of the evidence without outcomes (spread, share of rows, rank correlation with the price twin). The outcomes themselves were only used to repeat the two counts of the request (2,006 entries 58.7 %, 21,408 closes 50.2 %).",
+ "question": "When the RSI engine's setup closes back in the agreed direction, does the volume tell the good ones from the bad: right % where FLOW supports − right % of all the rest (warn and silent together)?",
+ "data": {
+  "source": "Binance public archive: BTCUSDT spot 1m 5m 15m with volume, taker buy volume, trade count; BTCUSDT USD-M futures 5m; BTCFDUSD spot 5m",
+  "learn": "2021-01-13 .. 2025-11-30 without 2022-07-08 .. 2023-03-22 (Binance took no fee: volume about five times as much, delta half); those months are shown on their own",
+  "check": "2025-12-01 .. 2026-05-31: the finished rules only",
+  "sealed old": "2018-01 .. 2020-12, sealed now: 2026-06 .. 2026-11. tools/fetch.mjs refuses both until data/winner.json is committed; opened once",
+  "history of the sealed parts": "2018 was never used in this project. 2019-2020 was opened once for the RSI rules (the RSI score itself), never for a FLOW rule. 2026-06 .. 11 was used to measure the OLD FLOW's and the Trend's rules, never these"
+ },
+ "samples": {
+  "big": "the first close of every setup that passes the RSI engine's three gates, its score not asked (21,408 in the learning years with the zero-fee months). The search looks here only",
+  "entries": "the RSI engine's own entries (2,006): proof only, never searched"
+ },
+ "right": "within 30 minutes of the close the price goes 1 ATR(14) in the agreed direction before 1 ATR against it, along the M1 candles; neither: left out of right %. Beside it: mean move after 3, 6, 12 candles in ATR, gross",
+ "units": "no BTC, dollar or pip: volumes against the normal of their hour (mean ln volume of the hour over 7 days + its excess over the last 8 hours: data/baseline.json), deltas against the mean |delta| of the last 12 hours, moves in ATR; cuts are quantiles of the learning rows",
+ "strategies": {
+  "dry": "Dry-up of the pullback: its volume against the leg's (mean, sum, last candles, second half against first), against the normal of the hour, and VSA's 'no supply' (the quietest candle against)",
+  "result": "Effort against result (Wyckoff, VSA): how far the pullback fell per unit of volume, against the leg's rise per unit; the most effort with the least fall",
+  "delta": "Taker delta of the pullback: sum, mean, worst candle, last three, with the closing candle",
+  "cvd": "Cumulative delta against price: how much of the leg's net buying the pullback gave back, against how much of its price; hidden divergence",
+  "absorbed": "Absorption: what the delta does not explain of the price's moves (residuals of a rolling regression) over the pullback",
+  "impact": "Price impact (Kyle, Amihud): the price's answer to one unit of flow, now against usual, with against against",
+  "turn": "The closing candle: its volume, delta, delta against its own direction (the owner's clue 5-kha is turnRaw / turnDelta low), residual, ease, jump from the pullback",
+  "inside": "The order of the M1 candles: when the pressure turned, the last two minutes, the three parts of the setup cut at the minute",
+  "size": "Mean trade size and number of trades: pullback against leg, closing candle against 12 hours",
+  "oneway": "One-sidedness (VPIN kind): sum of |net flow| / volume over 1 h, 4 h, the pullback, 30 minutes of M1",
+  "clock": "Volume clock: delta and price over the last 1, 3, 6 usual candles' worth of volume",
+  "awake": "Is anybody there: volume of the last 1 h and 4 h against the normal of the hour, against 12 h, M15 against the day",
+  "push": "The leg's own force: its volume, delta, flow, residual, the top candle, climax, fading",
+  "classic": "Classic volume indicators: VWAP from the leg / the pullback / 4 h, Money Flow Index and its low, the up candles' share of volume, OBV",
+  "high": "The higher timeframe's flow: M15 delta, the last hour's delta, M15 volume"
+ },
+ "versions": "98 pieces of evidence in 15 families (lib/evidence.js), each in both tails with 25, 33, 50 % of its values: 588 singles",
+ "search": [
+  "1 every single; kept if it is above the rest in EVERY learning year, better than the very same rule on the price twin, and at least half of its gap is left after a regression on what the price and the RSI engine know already (depth, age, body, place in the range, ATR now / usual = the RSI's PUSH, RSI 3 7 14, M15 RSI, score, ... and squares)",
+  "2 the best of every family",
+  "3 all pairs of those: both, either",
+  "4 scores: +1 in the good tail, -1 in the opposite tail, 0 between or silent; grown one part at a time from each of the three best, up to 5 parts, only while z rises by 0.3; support from 1, 2 or 3",
+  "5 the winner: the most z - 0.3 per part beyond the first, support on 15 .. 60 % of the closes; a second track searches the same way for the closes to WARN of (the other outcome)"
+ ],
+ "tries": "every rule judged is counted, the kept and the dropped, the search for parts too; the 16 comparisons of the request are added",
+ "price twin": "the same code on made-up volumes: range for volume, (close - open) / range for delta, the M1 candles' way for the trade count",
+ "shuffles": "whole days of volume, taker buy and trades dealt again within the quarter (working days, weekends and zero-fee days among themselves), the same minute of another day, prices as they are; the WHOLE search again, at least 400 times. The winner must beat 95 % of the shuffles' winners (the warning track 97.5 %, being a second look)",
+ "wins only if": {
+  "1": "learning years: gap at least 2 points, 95 % limits (whole days drawn again, 1000 times) above 0, above 0 in each year",
+  "2": "beats 95 % of the shuffles' winners",
+  "3": "gap - the price twin's gap: 95 % limits above 0 in the learning years, above 0 in the sealed old years",
+  "4": "at least half of the gap, and more than 0, is its own after what the price and the RSI engine know",
+  "5": "cuts moved by 20 % (the shares and the raw values) keep at least half of the gap",
+  "6": "without any one part it gets worse, else that part goes",
+  "7": "check: above 0",
+  "8": "sealed old: 95 % limits above 0",
+  "9": "sealed now: above 0",
+  "10": "the RSI engine's real entries: above 0 in the learning years, check, sealed old, sealed now"
+ },
+ "words": {
+  "warn": "used only if the closes warned of are really worse than the rest (95 % limits under 0 in the learning years, same side in every other part)",
+  "number": "a score is shown only if more score = more right in every part, else words only"
+ },
+ "nobody wins": "then it is said; the nearest rule is still opened once on the sealed parts and shown, with two ways on (one: an honest describing FLOW without any claim about what comes)",
+ "roles": {
+  "a witness": "the winner beside the RSI's entries",
+  "b witness + exhaustion": "25 hints after a new X, below",
+  "c own entry": "the first close of a setup with the three gates and FLOW's support, the RSI score not asked, against the RSI engine's entries on the sealed parts"
+ },
+ "exhaustion": {
+  "what": "a hint = the first close after a new X (the setup alive) at which its condition holds, once per X. Right: 1 ATR against the agreed direction comes before a new X within 24 candles; false: the new X first",
+  "beside": "every close of the same setups at the same distance from X (steps of 0.25 ATR) in the same year: what the distance alone tells",
+  "wins only if": "at least 2 points over that, more than the largest of all the hints by chance (95 % of the drawn days' largest |t|), above 0 in every learning year, better than its price twin, same side in check and both sealed parts; also shown for the 12 candles after a real entry",
+  "hints": [
+   "the leg's second half on 0.6, 0.8 of the first half's volume, at X",
+   "volume at X 2.5, 4 times normal and twice the leg's mean",
+   "X's candle with delta under 0, under -0.5 usual",
+   "CVD lower at a higher X than at the swing high before, at once; two candles later without a new X",
+   "delta of the last 3 candles under -0.5, -1, -1.5 usual",
+   "delta of the last 6 candles under -0.5, -1 usual",
+   "bought without result: delta of the last 3 over +0.5 usual and no rise; residual of the last 3 under -1, -1.5 ATR",
+   "a candle against, body 0.3 ATR, on 1.5, 2.5 times normal volume",
+   "candles against since X on 1, 1.5 times the leg's volume, three candles after X",
+   "nobody left: the last 3 candles on 0.4, 0.6 of normal",
+   "all five M1 candles sold",
+   "trades 1.5 times the usual size and delta against, last 3 candles",
+   "1.5 times normal volume over the last 3 candles and the price within 0.5 ATR"
+  ]
+ },
+ "other sources": "the same search with futures volumes, spot + futures, BTCFDUSD (from 2023-08), M5 and M15 evidence only; and the winner's rule with each. Measured only",
+ "ceiling": "boosted trees and a logistic regression, one learning year left out at a time: price only, price + volume, price + price twin (AUC). It shows how much there is to find; not a candidate for the app",
+ "honest estimate": "the whole search five times with one learning year left out, its winner measured on that year",
+ "references": [
+  "the old FLOW's words at the same closes (the request's table 5-ka)",
+  "the clue 5-kha: the closing candle's delta against its own direction",
+  "dry against asleep: a dry or busy pullback in a busy or sleeping market (four cells)"
+ ]
+}
