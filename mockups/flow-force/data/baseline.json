@@ -1,0 +1,218 @@
+{
+ "app": {
+  "all": {
+   "error": 0.614,
+   "over 4 times off %": 5.7,
+   "n": 15246
+  },
+  "zero-fee months": {
+   "error": 0.426,
+   "over 4 times off %": 1.9,
+   "n": 1985
+  },
+  "first 3 days of zero fee": {
+   "error": 0.328,
+   "over 4 times off %": 4.2,
+   "n": 24
+  },
+  "first 3 days after it": {
+   "error": 0.597,
+   "over 4 times off %": 4.5,
+   "n": 22
+  },
+  "check": {
+   "error": 0.779,
+   "over 4 times off %": 8.5,
+   "n": 1417
+  }
+ },
+ "geo 8": {
+  "all": {
+   "error": 0.527,
+   "over 4 times off %": 3.5,
+   "n": 15246
+  },
+  "zero-fee months": {
+   "error": 0.375,
+   "over 4 times off %": 1.1,
+   "n": 1985
+  },
+  "first 3 days of zero fee": {
+   "error": 0.267,
+   "over 4 times off %": 4.2,
+   "n": 24
+  },
+  "first 3 days after it": {
+   "error": 0.385,
+   "over 4 times off %": 0,
+   "n": 22
+  },
+  "check": {
+   "error": 0.676,
+   "over 4 times off %": 5.9,
+   "n": 1417
+  }
+ },
+ "geo 16": {
+  "all": {
+   "error": 0.55,
+   "over 4 times off %": 4,
+   "n": 15246
+  },
+  "zero-fee months": {
+   "error": 0.395,
+   "over 4 times off %": 1.4,
+   "n": 1985
+  },
+  "first 3 days of zero fee": {
+   "error": 0.312,
+   "over 4 times off %": 8.3,
+   "n": 24
+  },
+  "first 3 days after it": {
+   "error": 0.52,
+   "over 4 times off %": 0,
+   "n": 22
+  },
+  "check": {
+   "error": 0.698,
+   "over 4 times off %": 6.5,
+   "n": 1417
+  }
+ },
+ "geo 32": {
+  "all": {
+   "error": 0.573,
+   "over 4 times off %": 4.5,
+   "n": 15246
+  },
+  "zero-fee months": {
+   "error": 0.414,
+   "over 4 times off %": 1.7,
+   "n": 1985
+  },
+  "first 3 days of zero fee": {
+   "error": 0.484,
+   "over 4 times off %": 4.2,
+   "n": 24
+  },
+  "first 3 days after it": {
+   "error": 0.611,
+   "over 4 times off %": 0,
+   "n": 22
+  },
+  "check": {
+   "error": 0.742,
+   "over 4 times off %": 6.9,
+   "n": 1417
+  }
+ },
+ "geo 48": {
+  "all": {
+   "error": 0.591,
+   "over 4 times off %": 4.8,
+   "n": 15246
+  },
+  "zero-fee months": {
+   "error": 0.427,
+   "over 4 times off %": 1.7,
+   "n": 1985
+  },
+  "first 3 days of zero fee": {
+   "error": 0.342,
+   "over 4 times off %": 4.2,
+   "n": 24
+  },
+  "first 3 days after it": {
+   "error": 0.694,
+   "over 4 times off %": 0,
+   "n": 22
+  },
+  "check": {
+   "error": 0.758,
+   "over 4 times off %": 8,
+   "n": 1417
+  }
+ },
+ "geo 96": {
+  "all": {
+   "error": 0.615,
+   "over 4 times off %": 5.5,
+   "n": 15246
+  },
+  "zero-fee months": {
+   "error": 0.435,
+   "over 4 times off %": 1.9,
+   "n": 1985
+  },
+  "first 3 days of zero fee": {
+   "error": 0.349,
+   "over 4 times off %": 4.2,
+   "n": 24
+  },
+  "first 3 days after it": {
+   "error": 0.65,
+   "over 4 times off %": 0,
+   "n": 22
+  },
+  "check": {
+   "error": 0.784,
+   "over 4 times off %": 9.1,
+   "n": 1417
+  }
+ },
+ "geo 192": {
+  "all": {
+   "error": 0.664,
+   "over 4 times off %": 6.6,
+   "n": 15246
+  },
+  "zero-fee months": {
+   "error": 0.466,
+   "over 4 times off %": 2.2,
+   "n": 1985
+  },
+  "first 3 days of zero fee": {
+   "error": 0.394,
+   "over 4 times off %": 4.2,
+   "n": 24
+  },
+  "first 3 days after it": {
+   "error": 0.739,
+   "over 4 times off %": 0,
+   "n": 22
+  },
+  "check": {
+   "error": 0.818,
+   "over 4 times off %": 10.6,
+   "n": 1417
+  }
+ },
+ "flat": {
+  "all": {
+   "error": 0.651,
+   "over 4 times off %": 6.5,
+   "n": 15246
+  },
+  "zero-fee months": {
+   "error": 0.47,
+   "over 4 times off %": 2.7,
+   "n": 1985
+  },
+  "first 3 days of zero fee": {
+   "error": 0.555,
+   "over 4 times off %": 4.2,
+   "n": 24
+  },
+  "first 3 days after it": {
+   "error": 0.795,
+   "over 4 times off %": 0,
+   "n": 22
+  },
+  "check": {
+   "error": 0.853,
+   "over 4 times off %": 10.5,
+   "n": 1417
+  }
+ }
+}
