@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | অ্যাপের কোড = নমুনার কোড; দেরি, রিলোড, সংযোগ ভাঙা | ৩,৮৪০টি close, ৩,৩৪২টি রিলোড, ২৪ বার সংযোগ ভাঙা: ভুল ০ ([data/check-app.json](data/check-app.json)) | `node tools/check-app.mjs 160 6` |
 | অন্য ইঞ্জিন ও বাকি ছবি | ৭২টি মুহূর্ত, ৩৩৬টি ছবি: FLOW-এর ঘরের বাইরে ০ pixel, পরের ফ্রেমেও ০; অনুমোদিত নকশা C-র সাথে অমিল ০ pixel ([data/check-app-pictures.json](data/check-app-pictures.json)) | `node tools/check-app-pictures.mjs 40` |
-@LIVEROW@
+| লাইভ, ১২:১৫ UTC-এর মাথা পার করে, আগের অ্যাপের পাশাপাশি | ত্রুটি ০, বদলানো কথা ০, রিলোডে অমিল ০; Futures ছাড়া অনুরোধ আগের সমান। এখানে Futures-এর ঠিকানা বন্ধ (451), তাই তার পথটি নকল উত্তর দিয়ে দেখা। ওই সময়ে কোনো সেটআপ ছিল না ([data/live.json](data/live.json)) | `node tools/live.mjs` |
 | Futures-এর M5 থেকে M15 | এক্সচেঞ্জের নিজের M15-এর সাথে ৮,৮৩২টিতে অমিল ০ | |
 
 আগের FLOW ইঞ্জিনটি তুলনার জন্য রাখা আছে [lib/old-flow.js](lib/old-flow.js)-এ। README-র ছবি: `node tools/docs.mjs`।
