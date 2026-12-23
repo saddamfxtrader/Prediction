@@ -1,7 +1,7 @@
 /*
  * Serves the repository to the mockup pages, src/ and the shared mockup helpers as they were before this work (commit BEFORE), so that the mockups stay what they are. src/ui/pipDraw.js is given with one line
  * changed on the way out (never on disk): where the app draws its FLOW line, a page's globalThis.FLOW_DESIGN draws instead when the model has `force`; the app's own small helpers are handed to it.
- * /was/ is the same tree without that change.
+ * /was/ is the same tree without that change; /now/ is the working copy: the app with the approved design C in it.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +20,7 @@ export async function page(html, opts = {}) {
     if (p === '/') { res.writeHead(200, { 'content-type': types['.html'] }).end(html); return; }
     if (p === '/src/ui/pipDraw.js') { res.writeHead(200, { 'content-type': types['.js'] }).end(app()); return; }
     if (/^\/(was\/)?(src|mockups\/(trendlines|doubles))\/[\w./]+\.js$/.test(p)) { res.writeHead(200, { 'content-type': types['.js'] }).end(before(p.replace(/^\/(was\/)?/, ''))); return; }
-    const file = path.join(repo, p.replace(/^\/was\//, '/')); if (!file.startsWith(repo) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
+    const file = path.join(repo, p.replace(/^\/(was|now)\//, '/')); if (!file.startsWith(repo) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404).end(); return; }
     res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }); fs.createReadStream(file).pipe(res);
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));

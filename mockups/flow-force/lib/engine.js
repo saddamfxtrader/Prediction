@@ -126,7 +126,7 @@ export function forceHistory({ m1, m15, P }) {
   const mem = memories(bars, P.rows), rows = []; for (let i = Math.max(0, n - READ); i < n; i++) {
     if (!Number.isFinite(F[i].all)) { rows.push(null); continue; }
     const r = readAt(F, i, P.rows[i], mem[i], P.H.atr[i]), e = mem[i]?.e ?? -1;
-    if (r.now && i - e <= 48) { const q = readAt(F, e, P.rows[e], mem[e], P.H.atr[e]); r.entry = { back: q.back, you: q.n.backYou, them: q.n.backThem }; } // its entry's return stays on the line
+    if (r.now && i - e <= 48) { const q = readAt(F, e, P.rows[e], mem[e], P.H.atr[e]); r.entry = { back: q.back, you: q.n.backYou, them: q.n.backThem, dip: [q.n.dipYou, q.n.them] }; } // its entry's dip and return stay on the line, as they were then
     rows.push(r);
   }
   const open = bars[n - 1].t + M5, normal = normalAt(m15, Math.floor(open / M15) * M15);
@@ -162,7 +162,7 @@ export function forceModel(H, R, run = null) {
     const W = wholeDip(H), word = !Number.isFinite(all) || !Number.isFinite(W) ? 'soon' : d < 0 ? 'quiet' : you / W >= CUTS.back ? 'strong' : 'light';
     return { ...say('back', word, { dev: true, now: null }), back: pair(you, them), words: { ...out.words, back: word === 'soon' ? null : word, now: null } };
   }
-  return say('now', r.now, { back: pair(r.entry?.you, r.entry?.them), words: { ...out.words, back: r.entry?.back ?? null } });
+  return say('now', r.now, { dip: pair(...(r.entry?.dip ?? [])), back: pair(r.entry?.you, r.entry?.them), words: { ...out.words, back: r.entry?.back ?? null } });
 }
 /** The other side's force in the dip up to the newest close, all of it (the running candle is the return). */
 const wholeDip = (H) => H.rows.at(-1)?.n.whole ?? NaN;

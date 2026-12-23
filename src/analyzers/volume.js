@@ -1,430 +1,290 @@
-import { atrSeries } from './range.js';
-import { RSI_PIVOT, RSI_DIV, RSI_FRESH } from './rsi.js';
+import { SETUP, SCORE, shownAt } from './rsi.js';
 
 /*
- * The volume engine ("FLOW"): who is aggressive on M5 (taker buyers or sellers) and how much,
- * how busy the market is against what is normal for this hour, and whether the push behind a move
- * is running out (climax, absorption, fading volume, divergence) or a pullback is light or heavy.
- * A description of the order flow, not a forecast: nothing here is a probability (see README,
- * "Volume Intelligence": tested on 18 months of BTCUSDT, six of them a hold-out).
+ * The volume engine, FLOW: who pushes how hard inside the RSI engine's pullback setup (src/analyzers/rsi.js, only read). It describes
+ * what the volume did and says nothing about what comes: of 4,607 rules tried none told that better than luck (README, Volume
+ * Intelligence). It takes the setup's own side, never the other one, and blocks or changes nothing of the RSI line.
  *
- * Only Binance BTCUSDT Spot: futures and other exchanges are not seen (the picture says SPOT).
- * Taker buy volume (bv) is the volume of trades whose buyer took the offer; the rest (v − bv) was
- * taken by sellers. Normalized delta = (2·bv − v) / v, from −1 (all sellers) to +1 (all buyers).
+ * Whose volume: Binance BTCUSDT spot and USD-M futures added up ('both'), or spot alone when the futures candles cannot be had ('spot').
+ * One reading is always of one source, against the normal of that very source, and the picture names it.
  *
- * Participation is relative to the hour of the day (UTC), because on weekdays BTC trades about 3.4
- * times as much at the busiest hour (median) as at the quietest: the expected volume of a candle is the median M15
- * volume of its hour over the last FLOW_PROFILE M15 candles (7 days), times the level of the last
- * 24 hours (the median of each M15's volume over its hour's median), scaled to the candle's length.
- * RVOL = volume ÷ that. Of four baselines tried this one missed the least (README), and it needs
- * no other data than the M15 candles the page already has. A candle's baseline uses only M15
- * candles finished before it, so a finished candle's RVOL never changes (no repainting).
- *
- * M5 is the decision timeframe, built from the finished official M1 candles (five M1 candles add
- * up to the official M5 candle exactly: open, high, low, close, volumes and trade count), so a
- * confirmed reading only ever comes from official candles.
- *
- * The M5 states (flowState), the newest first wins:
- *   CLIMAX     a candle of extreme volume (RVOL ≥ climax) making a new extreme at the end of a long
- *              move (≥ move × ATR within moveBars candles): BUYING CLIMAX at a top, SELLING CLIMAX
- *              at a bottom. Developing on its close, pending one candle later, confirmed two
- *              candles later if no close went beyond its extreme meanwhile (the move did not go on),
- *              fading from four candles after, gone after FLOW_FRESH; invalidated by a close beyond.
- *   ABSORBED   heavy one-sided taker volume (RVOL ≥ absorb, |delta| ≥ absorbDelta) that hardly moved
- *              the price (range ≤ absorbRange × ATR, close not on the aggressors' side), at the end
- *              of a move their way: BUYERS ABSORBED / SELLERS ABSORBED. Same life as a climax.
- *   RESUMES    after a pullback, a candle closing the trend's way with volume (RVOL ≥ 1) and the
- *              trend's side aggressive: developing, confirmed when the next candle goes on.
- *   PULLBACK   a counter-move of 25–75 % of an impulse (≥ impulse × ATR) within the last 24 candles:
- *              LIGHT when its volume is ≤ light × the impulse's and the counter side is not
- *              aggressive, HEAVY when its volume is ≥ the impulse's and the counter side is.
- *   HEAVY      the last three candles moved ≥ 1 ATR one way on high volume with that side aggressive.
- *   FADES      a move (≥ fadeMove × ATR over six candles) whose volume of the last three candles fell
- *              to ≤ fade × that of the three before.
- *   THIN       three candles in a row under thin RVOL.
- *   MIXED      none of these.
- * Divergence (flowDivergence), on the same swings as the RSI engine (fractals of RSI_PIVOT candles,
- * RSI_DIV.minSep–maxSep candles apart, a counter-move of RSI_DIV.swing × ATR between them): two lows,
- * the newer lower (regular) while more was bought than sold between them, or higher (hidden) while
- * more was sold; highs the other way. Confirmed with the swing, shown for RSI_FRESH candles.
- * The prices of the swings are only compared with each other: no level is drawn or used.
+ * One unit for everything, the FORCE of a side: the volume its takers traded, in times of what is normal for one side at that hour
+ * (1 = normal). Never BTC, dollars or pips.
+ *   normal  of an M5 candle's volume: its hour's mean (of ln volume, 7 days of M15 candles) and how far the last 8 hours were from
+ *           theirs. Only M15 candles finished before it opened
+ *   side    the RSI engine's (the trend card and M5's E agree), read from its judged closes; none: no side is taken
+ * The setup in parts, each read for itself: PUSH (the leg up to X, the best price) → DIP (after X) → BACK (the closing candle) → NOW
+ *   push  your side's force in the leg: 'heavy' | 'normal' | 'light'
+ *   dip   the other side's force against your side's in the push: 'weak' | 'even' | 'strong' | 'held' (strong, and the price hardly gave
+ *         way: somebody takes it) | 'asleep' (weak, but so is the whole market: nobody is there)
+ *   back  the last closed candle, when it closed your way: 'strong' (your takers outdo the other side's of the dip) | 'quiet' (it went
+ *         your way while the takers went the other: resting orders took it) | 'light'
+ *   now   after an entry, your side's force in the last three closes: 'less' (than half of the push's, than the other side's now, or than
+ *         0.75 of normal) | 'on'
+ * Every reading comes from closed candles alone and from nothing remembered: the same candles of the same source always give the same
+ * words, live, read again or after a reload. The running candle is only read when the RSI line shows an entry that waits for its close.
  */
-
 export const FLOW_MS = Object.freeze({ M1: 60_000, M5: 300_000, M15: 900_000 });
-const M1 = FLOW_MS.M1, M5 = FLOW_MS.M5, M15 = FLOW_MS.M15, HOUR = 3_600_000;
-/** M15 candles of the hour-of-day profile (7 days: every weekday once). */
-export const FLOW_PROFILE = 672;
-/** M15 candles of the level (24 hours). */
-export const FLOW_LEVEL = 96;
-/** The fewest candles of an hour in the profile; fewer: unknown. */
-export const FLOW_HOUR_MIN = 20;
-/** The fewest finished M5 candles for a reading (ATR, the longest move, a divergence). */
-export const FLOW_MIN_CANDLES = 60;
-/** ATR length (Wilder), the yardstick of moves and ranges. */
-export const FLOW_ATR = 14;
-/** Candles after a climax or an absorption it is shown for (confirmed, then fading). */
-export const FLOW_FRESH = 6;
-/** The running candle's pace is shown once this share of it has passed (its first seconds are noise). */
-export const FLOW_PACE_FROM = 0.12;
-/** The rules' numbers (above), set on the development data only (README). */
-export const FLOW_RULES = Object.freeze({
-  climax: 5, move: 3, moveBars: 12,
-  absorb: 2.2, absorbDelta: 0.15, absorbRange: 0.7, absorbMove: 1.0,
-  impulse: 2, pullMin: 0.25, pullMax: 0.75, pullBars: 24, light: 0.6,
-  heavyMove: 1, heavyRvol: 1.4, heavyDelta: 0.08,
-  fadeMove: 1.5, fade: 0.65, thin: 0.5,
-  divDelta: 0.15,
+const { M1, M5, M15 } = FLOW_MS, HOUR = 3_600_000;
+/** week, level: M15 candles of the hour's normal and of the level; hour: M5 candles the market's state is read from; last: those of `now`. */
+export const FLOW_SPAN = Object.freeze({ week: 672, level: 32, hour: 12, last: 3 });
+/** Where the words change, in times: set by how often each word was said in 2021 – 2025, never by what the price did after it. */
+export const FLOW_CUTS = Object.freeze({
+  market: Object.freeze([0.75, 1.5]), push: Object.freeze([1, 2]), dip: Object.freeze([0.65, 1]), give: 1, back: 1, now: 0.5,
 });
-const R = FLOW_RULES;
+/** The least share of the running candle that is read. */
+export const FLOW_FROM = 0.15;
+/**
+ * M5 closes read back from the newest (an entry stays on the picture for 3 closes), and M5 candles needed before the first of them: an
+ * entry up to ENTRY_AGE closes ago, a pullback of 24 before it, a leg of 24 before that.
+ */
+export const FLOW_READ = 5;
+const NEED = 110, ENTRY_AGE = 48;
+/** M5 candles a history reads, and M15 candles that must stand before the quarter hour the first of them is in. */
+export const FLOW_FIVES = FLOW_READ + NEED;
+export const FLOW_FIFTEENS = FLOW_SPAN.week + FLOW_SPAN.level;
 
-const finite = (b) => b && Number.isFinite(b.t) && [b.o, b.h, b.l, b.c, b.v, b.bv].every(Number.isFinite) && b.h >= b.l && b.v >= 0;
-const hourOf = (t) => Math.floor(t / HOUR) % 24;
-const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : NaN);
-function median(xs) {
-  const v = xs.filter(Number.isFinite).sort((a, b) => a - b);
-  if (!v.length) return NaN;
-  const m = v.length >> 1;
-  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
-}
+const quarterOf = (t) => Math.floor(t / M15) * M15;
 
-/** Normalized delta of a candle ({ v, bv }): (2·bv − v) / v, −1 … +1; null without volume. */
-export const deltaOf = (b) => (b && b.v > 0 && Number.isFinite(b.bv) ? Math.max(-1, Math.min(1, (2 * b.bv - b.v) / b.v)) : null);
-
-/** One candle opening at t from shorter ones ({ o, h, l, c, v, bv, n }) in order, volumes added; null without any. */
-export function joinFlow(bars, t) {
-  if (!bars?.length) return null;
-  let h = -Infinity, l = Infinity, v = 0, bv = 0, n = 0;
-  for (const b of bars) {
-    if (b.h > h) h = b.h;
-    if (b.l < l) l = b.l;
-    v += b.v || 0; bv += b.bv || 0; n += b.n || 0;
-  }
-  return { t, o: bars[0].o, h, l, c: bars.at(-1).c, v, bv, n };
-}
-
-/** The M5 candles made of whole groups of five consecutive M1 candles (an incomplete group is left out). */
-export function m5FromM1(m1) {
-  const out = [], list = (Array.isArray(m1) ? m1 : []).filter(finite);
-  for (let i = 0; i < list.length;) {
-    const t = Math.floor(list[i].t / M5) * M5, group = [];
-    while (i < list.length && list[i].t < t + M5) group.push(list[i++]);
-    if (group.length === M5 / M1 && group.every((b, k) => b.t === t + k * M1)) out.push(joinFlow(group, t));
+/**
+ * ln of the normal volume of every M15 candle of list ({ t, v }), before it opens; NaN where fewer than FLOW_FIFTEENS stand before it.
+ * Every place is worked out afresh (no running sums), so it does not matter where the list starts. from: the first place wanted.
+ */
+export function flowNormals(list, from = 0) {
+  const n = list.length, hour = Uint8Array.from(list, (b) => Math.floor(b.t / HOUR) % 24), logs = new Float64Array(n);
+  list.forEach((b, j) => { logs[j] = b.v > 0 ? Math.log(b.v) : j ? logs[j - 1] : 0; }); // nobody traded (the exchange stood still): as the one before
+  const over = new Float64Array(n).fill(NaN), out = new Float64Array(n).fill(NaN), first = Math.max(FLOW_FIFTEENS, from);
+  const usual = (j) => {
+    let s = 0, c = 0;
+    for (let q = j - 1; q >= Math.max(0, j - FLOW_SPAN.week); q--) if (hour[q] === hour[j]) { s += logs[q]; c++; }
+    return c ? s / c : NaN;
+  };
+  for (let j = Math.max(24 * 4, first - FLOW_SPAN.level); j < n; j++) {
+    const p = usual(j);
+    over[j] = logs[j] - p;
+    if (j < first) continue;
+    let s = 0;
+    for (let q = j - FLOW_SPAN.level; q < j; q++) s += over[q];
+    out[j] = p + s / FLOW_SPAN.level;
   }
   return out;
 }
 
-/**
- * The expected volume of the M15 candles before quarter q, from m15 (finished M15 candles, oldest
- * first): { q, profile: [24 medians], level } or null (too few candles, an hour with too few, or
- * the newest more than two candles before q).
- */
-export function flowBaseline(m15, q) {
-  let lo = 0, hi = m15.length; // first index with t >= q
-  while (lo < hi) { const mid = (lo + hi) >> 1; if (m15[mid].t < q) lo = mid + 1; else hi = mid; }
-  if (lo < FLOW_PROFILE || q - m15[lo - 1].t > 2 * M15) return null;
-  const hist = m15.slice(lo - FLOW_PROFILE, lo), byHour = Array.from({ length: 24 }, () => []);
-  for (const b of hist) byHour[hourOf(b.t)].push(b.v);
-  if (byHour.some((x) => x.length < FLOW_HOUR_MIN)) return null;
-  const profile = byHour.map(median);
-  if (!profile.every((p) => p > 0)) return null;
-  const level = median(hist.slice(-FLOW_LEVEL).map((b) => b.v / profile[hourOf(b.t)]));
-  return level > 0 ? { q, profile, level } : null;
+/** The official M5 candles { t, o, h, l, c, v, bv } of whole groups of five M1 candles. */
+export function m5FromM1(m1) {
+  const out = [];
+  for (let i = 0; i + 4 < m1.length;) {
+    const t = m1[i].t;
+    if (t % M5 || m1[i + 4].t !== t + 4 * M1) { i++; continue; }
+    const g = m1.slice(i, i + 5), sum = (k) => g.reduce((s, b) => s + b[k], 0);
+    out.push({ t, o: g[0].o, h: Math.max(...g.map((b) => b.h)), l: Math.min(...g.map((b) => b.l)), c: g[4].c, v: sum('v'), bv: sum('bv') });
+    i += 5;
+  }
+  return out;
 }
 
-/**
- * Baselines by quarter, each computed once (a finished M15 candle never changes, so neither does
- * a quarter's baseline): at(t, ms) is the expected volume of the candle of length ms opening at t,
- * or NaN. update(m15) gives the newest candles; quarters older than `keep` are forgotten.
- */
-export class FlowBaselines {
-  constructor(keep = 400) { this.m15 = []; this.memo = new Map(); this.keep = keep; }
-  update(m15) {
-    this.m15 = (Array.isArray(m15) ? m15 : []).filter(finite);
-    const newest = this.m15.at(-1)?.t ?? 0;
-    for (const q of this.memo.keys()) if (q < newest - this.keep * M15) this.memo.delete(q);
-    return this;
-  }
-  quarter(q) {
-    if (!this.memo.has(q)) {
-      const B = flowBaseline(this.m15, q);
-      if (!B) return null; // not kept: more candles may come
-      this.memo.set(q, B);
-    }
-    return this.memo.get(q);
-  }
-  at(t, ms) {
-    const B = this.quarter(Math.floor(t / M15) * M15);
-    return B ? (B.profile[hourOf(t)] * B.level * ms) / M15 : NaN;
-  }
-}
-
-/**
- * The series of finished candles of length ms (oldest first) the rules read: rv (RVOL), d (normalized
- * delta), atr (Wilder), and the candles themselves. expected(t, ms): a candle's expected volume.
- */
-export function flowSeries(candles, ms, expected) {
-  const bars = (Array.isArray(candles) ? candles : []).filter(finite);
-  const rv = bars.map((b) => { const e = expected(b.t, ms); return e > 0 ? b.v / e : NaN; });
-  const d = bars.map((b) => deltaOf(b) ?? NaN);
-  return { bars, ms, rv, d, atr: atrSeries(bars, FLOW_ATR) };
-}
-
-/** Is candle i a swing low (low) or high among bars[0..end]: RSI_PIVOT before strictly beyond, those after not beyond (as the RSI engine). */
-function isSwing(bars, i, low, end) {
-  if (i < RSI_PIVOT || i + RSI_PIVOT > end) return false;
-  for (let j = i - RSI_PIVOT; j <= i + RSI_PIVOT; j++) {
-    if (j === i) continue;
-    const a = low ? bars[j].l : bars[j].h, b = low ? bars[i].l : bars[i].h;
-    if (j < i ? (low ? a <= b : a >= b) : (low ? a < b : a > b)) return false;
-  }
-  return true;
-}
-/** Candle i could become a swing (its candles before are beyond it, those after it so far are not). */
-function maySwing(bars, i, low, end) {
-  if (i < RSI_PIVOT || i > end) return false;
-  for (let j = i - RSI_PIVOT; j <= end && j <= i + RSI_PIVOT; j++) {
-    if (j === i) continue;
-    const a = low ? bars[j].l : bars[j].h, b = low ? bars[i].l : bars[i].h;
-    if (j < i ? (low ? a <= b : a >= b) : (low ? a < b : a > b)) return false;
-  }
-  return true;
-}
-
-/** The delta divergence between swings a and b (indices) of one side, or null: { kind 'R' | 'H', dir }. */
-function divBetween(S, a, b, low) {
-  const { bars, atr } = S, sep = b - a, A = atr[b];
-  if (!(A > 0) || sep < RSI_DIV.minSep || sep > RSI_DIV.maxSep) return null;
-  const pa = low ? bars[a].l : bars[a].h, pb = low ? bars[b].l : bars[b].h;
-  let ext = low ? -Infinity : Infinity, v = 0, net = 0;
-  for (let j = a; j <= b; j++) ext = low ? Math.max(ext, bars[j].h) : Math.min(ext, bars[j].l);
-  for (let j = a + 1; j <= b; j++) { v += bars[j].v; net += 2 * bars[j].bv - bars[j].v; }
-  const swing = low ? ext - Math.max(pa, pb) : Math.min(pa, pb) - ext;
-  if (!(swing >= RSI_DIV.swing * A) || !(v > 0)) return null;
-  const e = RSI_DIV.eps * A, flow = net / v;
-  const beyond = low ? pb < pa - e : pb > pa + e, inside = low ? pb > pa + e : pb < pa - e;
-  // lows: bought more than sold between them (the newer low on less selling) is bullish; highs the other way
-  const way = low ? 1 : -1, agrees = flow * way >= R.divDelta, against = flow * way <= -R.divDelta;
-  if (beyond && agrees) return { kind: 'R', dir: way };
-  if (inside && against) return { kind: 'H', dir: way };
-  return null;
-}
-
-/**
- * The delta divergence shown at candle i (the newest finished one): { kind, dir, stage: 'dev' (the
- * newer swing is not confirmed yet) | 'conf' (confirmed, for RSI_FRESH candles) } or null. A close
- * beyond the newer swing invalidates it (not shown).
- */
-export function flowDivergence(S, i) {
-  const { bars } = S;
-  if (!(i >= 0 && i < bars.length)) return null;
-  let best = null;
-  for (const low of [true, false]) {
-    const swings = [];
-    for (let k = Math.max(RSI_PIVOT, i - 3 * RSI_DIV.maxSep); k + RSI_PIVOT <= i; k++) if (isSwing(bars, k, low, i)) swings.push(k);
-    // a confirmed one: the newest pair, if fresh and not voided
-    if (swings.length >= 2) {
-      const b = swings.at(-1), a = swings.at(-2), div = divBetween(S, a, b, low), c = b + RSI_PIVOT;
-      if (div && i - c <= RSI_FRESH) {
-        const price = low ? bars[b].l : bars[b].h;
-        let voided = false;
-        for (let j = c + 1; j <= i; j++) if (low ? bars[j].c < price : bars[j].c > price) { voided = true; break; }
-        if (!voided && (!best || c > best.at)) best = { ...div, stage: 'conf', at: c };
-      }
-    }
-    // a developing one: candle i or i − 1 may become the newer swing
-    const prev = swings.at(-1);
-    for (const k of [i, i - 1]) {
-      if (prev == null || k <= prev || !maySwing(bars, k, low, i)) continue;
-      const div = divBetween(S, prev, k, low);
-      if (div && (!best || k > best.at)) best = { ...div, stage: 'dev', at: k }; // a confirmed one at the same candle wins
-      break;
-    }
-  }
-  return best ? { kind: best.kind, dir: best.dir, stage: best.stage } : null;
-}
-
-/** A climax (kind 'climax') or absorption ('absorbed') at candle j, or null: { kind, side (the side that pushed), ext (its extreme) }. */
-function eventAt(S, j) {
-  const { bars, rv, d, atr } = S, b = bars[j], A = atr[j];
-  if (!(A > 0) || !Number.isFinite(rv[j]) || j < R.moveBars) return null;
-  let hi = -Infinity, lo = Infinity, hiPrev = -Infinity, loPrev = Infinity;
-  for (let k = j - R.moveBars; k <= j; k++) {
-    hi = Math.max(hi, bars[k].h); lo = Math.min(lo, bars[k].l);
-    if (k < j) { hiPrev = Math.max(hiPrev, bars[k].h); loPrev = Math.min(loPrev, bars[k].l); }
-  }
-  if (rv[j] >= R.climax) {
-    if (b.l < loPrev && hi - b.l >= R.move * A) return { kind: 'climax', side: -1, ext: b.l };
-    if (b.h > hiPrev && b.h - lo >= R.move * A) return { kind: 'climax', side: 1, ext: b.h };
-  }
-  const dd = d[j], range = b.h - b.l, pos = range > 0 ? (b.c - b.l) / range : 0.5;
-  if (rv[j] >= R.absorb && Number.isFinite(dd) && Math.abs(dd) >= R.absorbDelta && range <= R.absorbRange * A) {
-    const s = Math.sign(dd);
-    const moved = s > 0 ? b.h - lo >= R.absorbMove * A : hi - b.l >= R.absorbMove * A;
-    const held = s > 0 ? pos <= 0.6 : pos >= 0.4; // the close is not on the aggressors' side
-    if (moved && held) return { kind: 'absorbed', side: s, ext: s > 0 ? b.h : b.l };
-  }
-  return null;
-}
-
-/** The impulse and the pullback after it ending at candle i, or null: { side (the impulse's), from, top, rvPull, rvImp, dPull }. */
-function pullbackAt(S, i) {
-  const { bars, rv, d, atr } = S, A = atr[i];
-  if (!(A > 0) || i < R.pullBars) return null;
-  let hi = -Infinity, lo = Infinity, ih = -1, il = -1;
-  for (let k = i - R.pullBars; k <= i; k++) {
-    if (bars[k].h > hi) { hi = bars[k].h; ih = k; }
-    if (bars[k].l < lo) { lo = bars[k].l; il = k; }
-  }
-  const size = hi - lo;
-  if (!(size >= R.impulse * A)) return null;
-  const up = ih > il, top = up ? ih : il, from = up ? il : ih;
-  if (i - top < 2 || top - from < 1) return null;
-  const back = up ? (hi - bars[i].c) / size : (bars[i].c - lo) / size;
-  if (back < R.pullMin || back > R.pullMax) return null;
-  const side = up ? 1 : -1;
-  const rvPull = mean(rv.slice(top + 1, i + 1).filter(Number.isFinite)), rvImp = mean(rv.slice(from + 1, top + 1).filter(Number.isFinite));
-  const dPull = mean(d.slice(top + 1, i + 1).filter(Number.isFinite));
-  if (!Number.isFinite(rvPull) || !(rvImp > 0)) return null;
-  return { side, from, top, rvPull, rvImp, dPull: Number.isFinite(dPull) ? dPull : 0 };
-}
-
-/** The pullback's quality: 'light', 'heavy' or null (neither clearly). */
-function pullbackKind(p) {
-  const counter = -p.side * p.dPull; // how aggressive the counter side was in the pullback
-  if (p.rvPull <= R.light * p.rvImp && counter < 0.1) return 'light';
-  if (p.rvPull >= p.rvImp && counter >= 0.05) return 'heavy';
-  return null;
-}
-
-/** A candle closing the trend's way with volume and that side aggressive. */
-const resumes = (S, i, side) => {
-  const b = S.bars[i];
-  return Math.sign(b.c - b.o) === side && S.rv[i] >= 1 && side * S.d[i] >= 0.05;
+/** The spot candles with the futures' volumes added (byT: Map of open time → { v, bv }, without a hole); those before and after it left out. */
+const withFutures = (list, byT) => {
+  const out = [];
+  for (const b of list) { const f = byT.get(b.t); if (f) out.push({ ...b, v: b.v + f.v, bv: b.bv + f.bv }); }
+  return out;
 };
 
-/** HEAVY at candle i: { side } or null. */
-function heavyAt(S, i) {
-  const { bars, rv, d, atr } = S;
-  if (i < 3 || !(atr[i] > 0)) return null;
-  const moved = bars[i].c - bars[i - 3].c, side = Math.sign(moved);
-  if (!side || Math.abs(moved) < R.heavyMove * atr[i]) return null;
-  const r = mean(rv.slice(i - 2, i + 1)), dd = mean(d.slice(i - 2, i + 1));
-  return r >= R.heavyRvol && side * dd >= R.heavyDelta ? { side } : null;
+/**
+ * Both sides' forces at every M5 candle: { t, o, h, l, c, all (volume in times of normal), buy, sell (the takers', in times of one side's
+ * normal), d (−1 … 1) }; NaN where the normal is not known. m15: finished candles of the same source, oldest first; the running quarter
+ * hour's normal comes from those before it. from: the first M5 candle's open time wanted.
+ */
+export function flowForces(five, m15, from = -Infinity) {
+  const end = m15.at(-1)?.t, open = five.length ? quarterOf(five.at(-1).t) : NaN, list = open === end + M15 ? [...m15, { t: open, v: 0 }] : m15;
+  const place = new Map(list.map((b, j) => [b.t, j])), logs = flowNormals(list, place.get(quarterOf(from)) ?? 0);
+  return five.map(({ t, o, h, l, c, v, bv }) => {
+    const j = place.get(quarterOf(t)), all = j === undefined || !(v >= 0) ? NaN : (3 * v) / Math.exp(logs[j]), d = v > 0 ? (2 * bv - v) / v : 0;
+    return { t, o, h, l, c, all, buy: all * (1 + d), sell: all * (1 - d), d };
+  });
 }
 
-/** FADES at candle i: { side (the move's) } or null. */
-function fadesAt(S, i) {
-  const { bars, rv, atr } = S;
-  if (i < 6 || !(atr[i] > 0)) return null;
-  const moved = bars[i].c - bars[i - 6].c, side = Math.sign(moved);
-  if (!side || Math.abs(moved) < R.fadeMove * atr[i]) return null;
-  const now = mean(rv.slice(i - 2, i + 1)), before = mean(rv.slice(i - 5, i - 2));
-  return before > 0 && now <= R.fade * before ? { side } : null;
+/** An M5 candle's normal volume in the quarter hour opening at t, from the M15 candles finished before it; null when it is not known. */
+export function flowNormalAt(m15, t) {
+  const list = m15.filter((b) => b.t < t);
+  if (list.at(-1)?.t !== t - M15) return null;
+  const x = flowNormals([...list, { t, v: 0 }], list.length)[list.length];
+  return Number.isFinite(x) ? Math.exp(x) / 3 : null;
 }
 
 /**
- * The M5 state at candle i of series S (flowSeries of finished M5 candles): { state, side, stage,
- * bounce: { dir, stage } or null (the bounce the volume backs: against a climax or an absorption,
- * with a light pullback or a resumption) } or null when the series is too short or has no baseline.
- * Stages: 'dev' DEVELOPING · 'pend' PENDING · 'conf' CONFIRMED · 'fade' FADING · 'void'
- * INVALIDATED · 'none' (no side). Only finished candles: the same candles give the same state.
+ * The memory every close was judged with, out of the RSI engine's own rows (judge in src/analyzers/rsi.js): { dir, x (the place of X), e
+ * (of the direction's last entry, or −1) }, null without one. The same steps as judge's: a side starts it, a new best price renews it for
+ * the closes after, a side that turned, a dip too deep or too long ends it.
  */
-export function flowState(S, i) {
-  if (!S || i < FLOW_MIN_CANDLES - 1 || i >= S.bars.length) return null;
-  if (![S.rv[i], S.atr[i]].every(Number.isFinite)) return null;
-  const { bars } = S;
-  // a climax or an absorption of the last FLOW_FRESH candles: the newest one
-  for (let j = i; j >= Math.max(0, i - FLOW_FRESH); j--) {
-    const ev = eventAt(S, j);
-    if (!ev) continue;
-    const age = i - j;
-    let voided = false;
-    for (let k = j + 1; k <= i; k++) if (ev.side < 0 ? bars[k].c < ev.ext : bars[k].c > ev.ext) { voided = true; break; }
-    const stage = voided ? 'void' : age === 0 ? 'dev' : age === 1 ? 'pend' : age <= 3 ? 'conf' : 'fade';
-    if (voided && age > 2) break; // an invalidated one is shown briefly, then nothing older counts
-    return { state: ev.kind, side: ev.side, stage, bounce: voided ? null : { dir: -ev.side, stage } };
-  }
-  // a resumption after a pullback: on its candle developing, confirmed when the next one goes on
-  for (const lag of [1, 0]) {
-    const p = i - lag - 1 >= 0 ? pullbackAt(S, i - lag - 1) : null;
-    if (!p || !resumes(S, i - lag, p.side)) continue;
-    if (lag === 1 && !(p.side * (bars[i].c - bars[i - 1].c) > 0)) continue;
-    const stage = lag ? 'conf' : 'dev';
-    return { state: 'resumes', side: p.side, stage, bounce: { dir: p.side, stage } };
-  }
-  const p = pullbackAt(S, i), kind = p && pullbackKind(p);
-  if (kind === 'light') return { state: 'light', side: p.side, stage: 'dev', bounce: { dir: p.side, stage: 'dev' } };
-  if (kind === 'heavy') return { state: 'heavyPull', side: p.side, stage: 'dev', bounce: null };
-  const h = heavyAt(S, i);
-  if (h) return { state: 'heavy', side: h.side, stage: heavyAt(S, i - 1)?.side === h.side ? 'conf' : 'dev', bounce: null };
-  const f = fadesAt(S, i);
-  if (f) {
-    const stage = fadesAt(S, i - 1)?.side === f.side ? 'conf' : 'dev';
-    return { state: 'fades', side: f.side, stage, bounce: { dir: -f.side, stage: 'dev' } };
-  }
-  if ([0, 1, 2].every((k) => S.rv[i - k] < R.thin)) return { state: 'thin', side: 0, stage: 'none', bounce: null };
-  return { state: 'mixed', side: 0, stage: 'none', bounce: null };
+export function flowMemories(bars, rows) {
+  const out = [];
+  let m = null; // what the next close starts from
+  rows.forEach((r, i) => {
+    const b = bars[i], best = (d) => (d > 0 ? b.h : -b.l), agreed = r.side && r.side === r.E ? r.side : 0;
+    const start = (dir, e = -1) => ({ dir, x: i, X: best(dir), e });
+    if (r.state === null) m = null;
+    else if (!m || r.E !== m.dir || r.side === -m.dir) m = agreed ? start(agreed) : null;
+    else if (r.depth > SETUP.deep || i - m.x > SETUP.long) { // forgotten: the next close starts anew, this one is read as if it did
+      m = null;
+      out.push(agreed ? start(agreed) : null);
+      return;
+    } else {
+      const now = r.state === 'entry' ? { ...m, e: i } : m;
+      out.push(now);
+      m = best(m.dir) > m.X ? start(m.dir, now.e) : now;
+      return;
+    }
+    out.push(m);
+  });
+  return out;
 }
 
-/** The change of the push at candle i: +1 its side's delta grew (by 0.05 or more) against the median of the three before, −1 it shrank, 0 neither. */
-export function pushTrend(S, i) {
-  const d = S.d[i];
-  if (!Number.isFinite(d) || Math.abs(d) < 0.02 || i < 3) return 0;
-  const s = Math.sign(d), before = median(S.d.slice(i - 3, i).map((x) => x * s));
-  if (!Number.isFinite(before)) return 0;
-  const diff = Math.abs(d) - before;
-  return diff >= 0.05 ? 1 : diff <= -0.05 ? -1 : 0;
+const mean = (F, a, b, f) => {
+  let s = 0;
+  for (let i = a; i <= b; i++) s += f(F[i]);
+  return b >= a ? s / (b - a + 1) : NaN;
+};
+const step = (x, [lo, hi], words) => (!Number.isFinite(x) ? null : x < lo ? words[0] : x > hi ? words[2] : words[1]);
+
+/**
+ * The reading at close i: { t, state (the RSI row's), dir, market, push, dip, back, now (words or null), n (its raw numbers) }.
+ * F: the forces; row: the RSI engine's row of that very close; m: its memory (flowMemories).
+ */
+export function flowAt(F, i, row, m) {
+  const n = {}, out = { t: F[i].t, state: row.state, dir: row.dir, market: null, push: null, dip: null, back: null, now: null, n };
+  n.market = mean(F, Math.max(0, i - FLOW_SPAN.hour + 1), i, (f) => f.all);
+  out.market = step(n.market, FLOW_CUTS.market, ['quiet', 'normal', 'busy']);
+  if (!m || !row.dir || row.dir !== m.dir) return out;
+  const s = m.dir, x = m.x, you = (f) => (s > 0 ? f.buy : f.sell), them = (f) => (s > 0 ? f.sell : f.buy);
+  const low = (f) => (s > 0 ? f.l : -f.h), high = (f) => (s > 0 ? f.h : -f.l);
+  // the push: from the candle after the leg's far end up to X
+  let g = x;
+  for (let j = Math.max(0, x - SCORE.leg); j <= x; j++) if (low(F[j]) < low(F[g])) g = j;
+  if (g === x) g = Math.max(0, x - 1);
+  const from = Math.min(g + 1, x);
+  n.push = mean(F, from, x, you);
+  n.pushThem = mean(F, from, x, them);
+  out.push = step(n.push, FLOW_CUTS.push, ['light', 'normal', 'heavy']);
+  // the dip: after X, without the closing candle when it closed your way
+  const mine = s * (F[i].c - F[i].o) > 0, end = mine && i > x + 1 ? i - 1 : i;
+  if (i > x) {
+    n.them = mean(F, x + 1, end, them);
+    n.dipYou = mean(F, x + 1, end, you);
+    n.dip = n.them / n.push;
+    n.whole = mean(F, x + 1, i, them);
+    let deep = Infinity, spent = 0, gave = 0;
+    for (let j = x + 1; j <= end; j++) { deep = Math.min(deep, low(F[j])); spent += them(F[j]); }
+    for (let j = from; j <= x; j++) gave += you(F[j]);
+    n.give = ((high(F[x]) - deep) / spent) / ((high(F[x]) - low(F[g])) / gave); // what a unit of their force took from the price, against what one of yours gave it
+    const w = step(n.dip, FLOW_CUTS.dip, ['weak', 'even', 'strong']);
+    out.dip = w === 'strong' && n.give < FLOW_CUTS.give ? 'held' : w === 'weak' && out.market === 'quiet' ? 'asleep' : w;
+    if (mine) {
+      n.backYou = you(F[i]);
+      n.backThem = them(F[i]);
+      n.back = n.backYou / n.them;
+      n.d = s * F[i].d;
+      out.back = !Number.isFinite(n.back) ? null : n.d < 0 ? 'quiet' : n.back >= FLOW_CUTS.back ? 'strong' : 'light';
+    }
+  }
+  if (m.e >= 0 && (row.state === 'running' || row.state === 'weak')) {
+    const a = Math.max(m.e + 1, i - FLOW_SPAN.last + 1);
+    n.nowYou = mean(F, a, i, you);
+    n.nowThem = mean(F, a, i, them);
+    n.now = n.nowYou / n.push;
+    const less = n.now < FLOW_CUTS.now || n.nowYou < n.nowThem || n.nowYou < FLOW_CUTS.market[0];
+    out.now = !Number.isFinite(n.now) ? null : less ? 'less' : 'on';
+  }
+  return out;
+}
+
+const hole = ({ t, o, h, l, c }) => ({ t, o, h, l, c, all: NaN, buy: NaN, sell: NaN, d: 0 });
+
+/**
+ * Worked out once per new candle. m1, m15: the finished spot candles the E / I feed keeps ({ t, o, h, l, c, v, bv }, oldest first); P: the
+ * RSI engine's judged closes (src/data/rsiFeed.js last.judged), only read; futures: { five, high } (Maps of open time → { v, bv } of the
+ * finished M5 and M15 futures candles) to read both markets added up, null: spot alone.
+ * → { P, src ('both' | 'spot'), t (the newest close whose volume is here, or null), rows (the readings of the newest FLOW_READ closes, the
+ *   last one P's newest; null: its volume is not here), next: { open, normal (an M5 candle's volume, or null) }: what the running candle is
+ *   read on from }, or null without candles
+ */
+export function flowHistory({ m1, m15, P, futures = null } = {}) {
+  if (!P?.rows?.length || !m1?.length || !m15?.length) return null;
+  const bars = P.H.bars, n = bars.length, i0 = Math.max(0, n - FLOW_FIVES), src = futures ? 'both' : 'spot';
+  let five = m5FromM1(m1.filter((b) => b.t >= bars[i0].t)), high = m15;
+  if (futures) {
+    five = withFutures(five, futures.five);
+    high = withFutures(m15, futures.high);
+  }
+  const known = new Map(five.map((b) => [b.t, b])), place = new Map(bars.slice(i0).map((b, k) => [b.t, i0 + k])), F = bars.map(hole);
+  const have = bars.slice(i0).filter((b) => known.has(b.t)).map((b) => known.get(b.t));
+  for (const f of flowForces(have, high, bars[i0].t)) F[place.get(f.t)] = f;
+  const mem = flowMemories(bars, P.rows), rows = [];
+  for (let i = Math.max(0, n - FLOW_READ); i < n; i++) {
+    if (!Number.isFinite(F[i].all)) { rows.push(null); continue; }
+    const r = flowAt(F, i, P.rows[i], mem[i]), e = mem[i]?.e ?? -1;
+    if (r.now && i - e <= ENTRY_AGE) { // its entry's dip and return stay on the line, as they were then
+      const q = flowAt(F, e, P.rows[e], mem[e]);
+      r.entry = { dip: [q.n.dipYou, q.n.them], back: [q.n.backYou, q.n.backThem] };
+    }
+    r.src = src;
+    rows.push(r);
+  }
+  const open = bars[n - 1].t + M5;
+  return { P, src, t: have.at(-1)?.t ?? null, rows, next: { open, normal: flowNormalAt(high, quarterOf(open)) } };
 }
 
 /**
- * The engine's history, once per finished candle: from the finished official M1 and M15 candles
- * (oldest first, with v and bv) and a FlowBaselines. null when M1 or the baseline is missing.
- * { t (the newest M5's open), M5: { rv, d, trend, div, state }, M1: { t, rv, d }, M15: { t, rv, d } or null }.
+ * The running candle so far, of one or both markets: { v, bv, share (of its five minutes) }, or null while one of them is not known.
+ * parts: [{ v, bv, share }, …], each with its own share (they do not arrive in the same second): added up as if all stood at the least one.
  */
-export function flowHistory({ m1, m15, baselines }) {
-  const B = baselines ?? new FlowBaselines();
-  B.update(m15);
-  const expected = (t, ms) => B.at(t, ms);
-  const S = flowSeries(m5FromM1(m1), M5, expected), i = S.bars.length - 1;
-  const state = flowState(S, i);
-  if (!state) return null;
-  const last = (list, ms) => {
-    const b = (Array.isArray(list) ? list : []).filter(finite).at(-1);
-    if (!b) return null;
-    const e = expected(b.t, ms);
-    return { t: b.t, rv: e > 0 ? b.v / e : null, d: deltaOf(b) };
-  };
-  return {
-    t: S.bars[i].t,
-    M5: { rv: S.rv[i], d: Number.isFinite(S.d[i]) ? S.d[i] : null, trend: pushTrend(S, i), div: flowDivergence(S, i), state },
-    M1: last(m1, M1), M15: last(m15, M15), expected,
-  };
+export function flowPace(parts) {
+  if (!Array.isArray(parts) || !parts.length || !parts.every((p) => p && p.v >= 0 && p.bv >= 0 && p.share > 0)) return null;
+  const share = Math.min(1, ...parts.map((p) => p.share)), sum = (k) => parts.reduce((s, p) => s + (p[k] * share) / p.share, 0);
+  return { v: sum('v'), bv: sum('bv'), share };
 }
 
-/** The running candle's pace: volume so far ÷ (its expected volume × the share of it passed); null in its first FLOW_PACE_FROM. */
-export function flowPace(v, expected, share) {
-  return Number.isFinite(v) && expected > 0 && share >= FLOW_PACE_FROM && share <= 1 ? v / (expected * share) : null;
-}
-
-/** RVOL as a whole number of tenths (≤ 999), or null. */
-const tenths = (x) => (Number.isFinite(x) && x >= 0 ? Math.min(999, Math.round(x * 10)) : null);
-/** Normalized delta in steps of 0.05 (−20 … 20), or null. */
-const steps = (x) => (Number.isFinite(x) ? Math.max(-20, Math.min(20, Math.round(x * 20))) : null);
+const tenths = (x) => (Number.isFinite(x) && x >= 0 ? Math.min(999, Math.round(10 * x)) : null);
+const pair = (you, them) => (Number.isFinite(you) && Number.isFinite(them) ? [tenths(you), tenths(them)] : null);
+const NO_PARTS = Object.freeze({ push: null, dip: null, back: null, now: null });
 
 /**
- * The picture's values (discrete, so an unseen change does not paint again). H: flowHistory or null;
- * pace: the running M5 candle's pace (flowPace) or null; fresh: { M1, M15 } whether their newest
- * finished candle is recent enough to show. null: unknown (FLOW UNKNOWN).
- * { m5: { state, side, stage, bounce }, M5: { r (RVOL tenths), live (r is the running candle's pace),
- *   d (delta steps), trend, div: { dir, stage } or null }, M1: { d } or null, M15: { d } or null }
+ * The picture's words and whole numbers (src/ui/pipDraw.js flowOf). H: flowHistory; R: the RSI line's own model (rsiModel), so that both
+ * lines always speak of the same close; run: the running candle so far (flowPace) or null.
+ * → { kind, word, src, dir, dev (only so far), ago (closes since the entry), wait ('M1' | 'M15' | 'FUT' | null), push, dip, back, now: [your
+ *     side's, the other's] force in tenths, or null }
+ *   kind: 'none' (no data) · 'wait' (that close's volume, or its M15 candle, is not here yet) · 'market' (no side, or the setup is over) ·
+ *         'push' · 'dip' · 'back' · 'now'
  */
-export function flowModel(H, { pace = null, fresh = { M1: true, M15: true } } = {}) {
-  if (!H?.M5?.state) return null;
-  const s = H.M5.state, live = Number.isFinite(pace);
-  const tf = (x, ok) => (x && ok && x.d != null ? { d: steps(x.d) } : null);
-  return {
-    m5: { state: s.state, side: s.side, stage: s.stage, bounce: s.bounce ? { dir: s.bounce.dir, stage: s.bounce.stage } : null },
-    M5: { r: tenths(live ? pace : H.M5.rv), live, d: steps(H.M5.d), trend: H.M5.trend, div: H.M5.div ? { dir: H.M5.div.dir, stage: H.M5.div.stage } : null },
-    M1: tf(H.M1, fresh.M1), M15: tf(H.M15, fresh.M15),
-  };
+export function flowModel(H, R = null, run = null) {
+  const blank = { kind: 'none', word: null, src: H?.src ?? 'spot', dir: 0, dev: false, ago: 0, wait: null, ...NO_PARTS };
+  if (!H?.P) return blank;
+  const last = H.rows.at(-1), waits = (what) => ({ ...blank, kind: 'wait', wait: what, dir: R?.dir ?? 0 });
+  if (!last) return H.t === H.P.rows.at(-1).t - M5 ? waits('M1') : blank;
+  if (H.P.waiting) return H.P.waiting > 1 ? blank : waits('M15');
+  if (H.late) return waits(H.late); // src/data/volumeFeed.js: the futures candle of this close is on its way
+  // what RSI says only for the running candle ("if it closes") changes nothing here but an entry's: its return is read so far
+  const S = !R ? { state: 'none', dir: 0, ago: 0 } : R.dev && R.state !== 'entry' ? shownAt(H.P.rows) : R;
+  const dev = Boolean(R?.dev) && S.state === 'entry', r = S.state === 'entry' && !dev && S.ago ? H.rows.at(-1 - S.ago) : last, n = r?.n;
+  if (!r) return blank;
+  const say = (kind, word, more) => (word ? { ...blank, src: r.src, dir: S.dir, kind, word, ...more } : blank);
+  if (!S.dir || S.state === 'none' || S.state === 'cancelled') return say('market', last.market, { dir: 0 });
+  const push = pair(n.push, n.pushThem), dip = pair(n.dipYou, n.them), back = pair(n.backYou, n.backThem);
+  if (S.state === 'waiting') return say('push', r.push, { push });
+  if (S.state === 'pullback') return say('dip', r.dip, { push, dip, back });
+  if (dev) return say('back', ...returnSoFar(H, S.dir, run, { push, dip }));
+  if (S.state === 'entry') return say('back', r.back, { ago: S.ago, push, dip, back });
+  return say('now', r.now, { push, dip: pair(...(r.entry?.dip ?? [])), back: pair(...(r.entry?.back ?? [])), now: pair(n.nowYou, n.nowThem) });
 }
+
+/** An entry that waits for its close: the return's word and forces, were the running candle to go on like this; 'soon' while too little of it is known. */
+function returnSoFar(H, dir, run, parts) {
+  const all = run?.share >= FLOW_FROM && H.next.normal && run.v > 0 ? run.v / (H.next.normal * run.share) : NaN;
+  const d = run?.v > 0 ? (dir * (2 * run.bv - run.v)) / run.v : 0, you = all * (1 + d), them = all * (1 - d);
+  const dip = H.rows.at(-1)?.n.whole ?? NaN; // the other side's force in all of the dip: the running candle is the return
+  const word = !Number.isFinite(all) || !Number.isFinite(dip) ? 'soon' : d < 0 ? 'quiet' : you / dip >= FLOW_CUTS.back ? 'strong' : 'light';
+  return [word, { ...parts, dev: true, back: pair(you, them) }];
+}
+
+/* Not used by the app: mockups/trendlines/lib/sim.js makes one of these for the volume engine of its time. */
+export class FlowBaselines {}

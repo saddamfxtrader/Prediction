@@ -8,7 +8,7 @@
  */
 import { load, writeJson } from '../lib/candles.js';
 import { geoLevel } from '../lib/flow.js';
-import { flowBaseline } from '../../../src/analyzers/volume.js';
+import { flowBaseline } from '../lib/old-flow.js';
 
 const m15 = load('M15'), m5 = load('M5'), H = 3_600_000, Q = 900_000;
 const at = new Map(); m15.t.forEach((t, j) => at.set(t, j));

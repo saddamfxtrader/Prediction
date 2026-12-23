@@ -5,7 +5,7 @@
  */
 import { kept, keep, load, placeOf, MS } from '../lib/candles.js';
 import { market } from '../lib/flow.js';
-import { FlowBaselines, flowSeries, flowState, FLOW_MS } from '../../../src/analyzers/volume.js';
+import { FlowBaselines, flowSeries, flowState, FLOW_MS } from '../lib/old-flow.js';
 
 const set = process.argv[2] ?? 'work', R = kept(`${set}-rows`), M = market(set), { m5, m15 } = M, NAMES = ['mixed', 'thin', 'fades', 'heavy', 'light', 'heavyPull', 'resumes', 'climax', 'absorbed'];
 const quarters = Array.from({ length: m15.n }, (_, j) => ({ t: m15.t[j], o: m15.o[j], h: m15.h[j], l: m15.l[j], c: m15.c[j], v: m15.v[j], bv: m15.bv[j] })), B = new FlowBaselines(1e9).update(quarters), side = new Float64Array(R.n), state = new Float64Array(R.n).fill(-1), way = new Float64Array(R.n);

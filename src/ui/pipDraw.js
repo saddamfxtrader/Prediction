@@ -85,21 +85,14 @@
  *    and under it RSI 3 · 7 · 14, or for an entry CONFIRMED and then its age, for a cancelled setup why. Then four questions,
  *    each with a tick, a ring (not yet) or a cross: SIDE, DIP, POWER (the score is enough or not, never its number), CANDLE.
  *    What only holds if the running candle closes so is dashed and hollow (IF IT CLOSES), a confirmed entry solid and filled.
- *  - Above the RSI line, right under the chart, the volume engine FLOW (src/analyzers/volume.js; only
- *    with model.flow), at the RSI line's sizes (both shrink by the same factor). At the left, right
- *    over the RSI reading and as wide, the M5 flow state (HEAVY BUYING, SELLING FADES, BUYING CLIMAX, SELLERS ABSORBED, LIGHT
- *    PULLBACK, HEAVY PULLBACK, BUYING RESUMES, THIN MARKET, MIXED FLOW, FLOW UNKNOWN: green / red a
- *    side, amber a push running out, grey none) with its sign (chevrons, a climax bar, a lid, a step,
- *    low bars), under it "M5 SPOT" (Binance Spot only), three dots and its stage, the chip edged by
- *    the bounce the volume backs (solid confirmed, dashed developing). Then participation: "×1.4"
- *    (the volume against what is normal for this hour of the day, UTC) over five circles (0.5, 0.8,
- *    1.5 and 2.5 times light one more), one neutral colour (it has no side), the chip edged dashed
- *    while it is the running candle's pace. Then the push: taker buying against selling of the last
- *    finished M5 candle as a bar from the middle (green right, red left, full at ±0.5), a chevron at
- *    its tip pointing out when it grew, in when it shrank, the chip edged by a delta divergence. At
- *    the right M1 and M15's push as a mark (filled strong, hollow weak, a bar none), a pill behind
- *    them when M1, M5 and M15 push the same way. "––" and NO DATA when unknown. RVOL of M1 and M15,
- *    their divergence and the trade size are computed, not drawn.
+ *  - Above the RSI line, right under the chart, the volume engine FLOW (src/analyzers/volume.js; only with model.flow), at the RSI
+ *    line's sizes (both shrink by the same factor): who pushes how hard inside the RSI line's setup, never a call of its own. At its
+ *    left, right over the RSI line's state and as wide, the word for the part the setup is in (BUYERS HEAVY, SELLERS WEAKER, SELLERS
+ *    ABSORBED, BUYERS RETURN, QUIET BUYING, BUYERS EASE, QUIET MARKET, VOLUME WAITS, FLOW NO DATA …) with a sign of its own shape, and
+ *    under it whose volume it is (SPOT, or SPOT+FUT: Binance futures added) and of when. Then the setup's four parts, right over the RSI
+ *    line's four questions: PUSH, DIP, BACK, NOW, each with the force of its side in times of what is normal (×1.4), a gauge of it and a
+ *    notch at the force it is held against. Your side in its colour, the other one plain grey; the part of now is lit. Only so far: dashed
+ *    and hollow; closed: solid and filled.
  *  - The lines of the engines touch (no gap); the picture is made taller for them
  *    (src/ui/videoPip.js), so the chart keeps its height.
  *  - Phones round the window's corners: the chart stays inside a margin the rounding cannot reach
@@ -1495,50 +1488,51 @@ function rsiCell(c, { name, value, ok, side }, x, r, w, k) {
 
 /* ---------- the volume engine, FLOW (src/analyzers/volume.js) ---------- */
 
-/** Participation has no side: one neutral ink (no green or red, not the volatility's cool-to-warm colours). */
-export const FLOW_NEUTRAL = COLORS.text;
-const flowSide = rsiSide;
-const buyOrSell = (s) => (s > 0 ? 'BUYING' : 'SELLING');
-/** The M5 states' words, colour and sign: green / red a side, amber a push running out, slate none. */
-export const FLOW_STATES = Object.freeze({
-  heavy: { word: (s) => `HEAVY ${buyOrSell(s)}`, color: (s) => flowSide(s), icon: 'chev2' },
-  fades: { word: (s) => `${buyOrSell(s)} FADES`, color: () => RSI_COLORS.warn, icon: 'chev1' },
-  climax: { word: (s) => `${buyOrSell(s)} CLIMAX`, color: () => RSI_COLORS.warn, icon: 'spike' },
-  absorbed: { word: (s) => `${who(s)} ABSORBED`, color: () => RSI_COLORS.warn, icon: 'lid' },
-  light: { word: () => 'LIGHT PULLBACK', color: (s) => flowSide(s), icon: 'step' },
-  heavyPull: { word: () => 'HEAVY PULLBACK', color: () => RSI_COLORS.warn, icon: 'step' },
-  resumes: { word: (s) => `${buyOrSell(s)} RESUMES`, color: (s) => flowSide(s), icon: 'chev2' },
-  thin: { word: () => 'THIN MARKET', color: () => RSI_COLORS.na, icon: 'thin' },
-  mixed: { word: () => 'MIXED FLOW', color: () => RSI_COLORS.na, icon: null },
+/**
+ * What the line's widths are measured from: the words it had before it read the setup's four parts. The RSI line's state chip is as wide
+ * and both lines shrink together (rsiFit), so these stay as they are whatever the line says; everything on it is drawn inside them.
+ */
+const FLOW_WIDEST = Object.freeze({
+  words: Object.freeze([1, -1].flatMap((s) => ['HEAVY *', '* FADES', '* CLIMAX', '* RESUMES'].map((w) => w.replace('*', s > 0 ? 'BUYING' : 'SELLING')).concat(`${who(s)} ABSORBED`))
+    .concat('LIGHT PULLBACK', 'HEAVY PULLBACK', 'THIN MARKET', 'MIXED FLOW', 'FLOW UNKNOWN')),
+  stages: Object.freeze(['DEVELOPING', 'PENDING', 'CONFIRMED', 'FADING', 'INVALIDATED', 'NO SIDE', 'NO DATA']),
 });
-/** A stage's word and how many of the three dots are lit (as the RSI reading's). */
-export const FLOW_STAGES = Object.freeze({
-  dev: ['DEVELOPING', 1], pend: ['PENDING', 2], conf: ['CONFIRMED', 3], fade: ['FADING', 2], void: ['INVALIDATED', 0], none: ['NO SIDE', 0],
+/** The other side's ink: a plain light grey, never its own colour, so nothing on the line can be read as a call the other way. */
+export const FLOW_OTHER = '#c3c9d6';
+/** The words by the part the line speaks of (kind) and what was seen there; dir: the setup's side. */
+export const FLOW_WORDS = Object.freeze({
+  none: { null: () => 'FLOW NO DATA' },
+  wait: { null: () => 'VOLUME WAITS' },
+  market: { quiet: () => 'QUIET MARKET', normal: () => 'NORMAL MARKET', busy: () => 'BUSY MARKET' },
+  push: { light: (d) => `${who(d)} LIGHT`, normal: (d) => `${who(d)} PUSH`, heavy: (d) => `${who(d)} HEAVY` },
+  dip: {
+    weak: (d) => `${who(-d)} WEAKER`, even: (d) => `${who(-d)} EVEN`, strong: (d) => `${who(-d)} STRONGER`, held: (d) => `${who(-d)} ABSORBED`,
+    asleep: () => 'BOTH ASLEEP',
+  },
+  back: { strong: (d) => `${who(d)} RETURN`, quiet: (d) => (d > 0 ? 'QUIET BUYING' : 'QUIET SELLING'), light: () => 'WEAKER RETURN', soon: () => 'RETURN ··' },
+  now: { on: (d) => `${who(d)} STAY`, less: (d) => `${who(d)} EASE` },
 });
-const FLOW_SIDED = new Set(['heavy', 'fades', 'climax', 'absorbed', 'light', 'heavyPull', 'resumes']);
-/** RVOL (tenths) where one more of the five circles lights: 0.5, 0.8, 1.5 and 2.5 times normal. */
-export const FLOW_CIRCLES = Object.freeze([5, 8, 15, 25]);
+/** Whose volume was read: Binance spot alone, or spot and futures added up. */
+export const FLOW_SOURCES = Object.freeze({ spot: 'SPOT', both: 'SPOT+FUT' });
+const FLOW_PARTS = Object.freeze({ market: 'NO SIDE', push: 'IN THE PUSH', dip: 'IN THE DIP', back: 'ON THE CLOSE', now: 'LAST 15 MIN' });
+const FLOW_WAITS = new Set(['M1', 'M15', 'FUT']);
 
 /**
- * The volume engine's value as it can be drawn (src/analyzers/volume.js flowModel), anything else
- * unknown: { m5: { state, side, stage, bounce: { dir, stage } or null } or null, M5: { r (RVOL in
- * tenths), live, d (delta in 0.05 steps, −20 … 20), trend (−1 … 1), div: { dir, stage } or null } or
- * null, M1: { d } or null, M15: { d } or null }.
+ * The volume engine's value as it can be drawn (src/analyzers/volume.js flowModel), anything else no data: { kind, word, src, dir, dev, ago,
+ * wait, push, dip, back, now: [your side's, the other's] force in tenths of normal (0 … 999), or null }.
  */
 export function flowOf(x) {
-  const dir = (v) => (v === 1 || v === -1 ? v : 0);
-  const steps = (v) => (Number.isInteger(v) ? Math.max(-20, Math.min(20, v)) : null);
-  const edge = (e) => (e && dir(e.dir) && FLOW_STAGES[e.stage] && e.stage !== 'void' && e.stage !== 'none' ? { dir: e.dir, stage: e.stage } : null);
-  const m = x?.m5;
-  const m5 = m && FLOW_STATES[m.state] && FLOW_STAGES[m.stage] && (!FLOW_SIDED.has(m.state) || dir(m.side))
-    ? { state: m.state, side: FLOW_SIDED.has(m.state) ? m.side : 0, stage: m.stage, bounce: edge(m.bounce) } : null;
-  const f = x?.M5;
-  const M5 = f ? {
-    r: Number.isInteger(f.r) && f.r >= 0 ? Math.min(999, f.r) : null, live: f.live === true, d: steps(f.d),
-    trend: dir(f.trend), div: edge(f.div),
-  } : null;
-  const tf = (t) => (t && steps(t.d) != null ? { d: steps(t.d) } : null);
-  return { m5, M5, M1: tf(x?.M1), M15: tf(x?.M15) };
+  const empty = { word: null, dir: 0, dev: false, ago: 0, wait: null, push: null, dip: null, back: null, now: null };
+  const src = Object.hasOwn(FLOW_SOURCES, x?.src ?? '') ? x.src : 'spot', none = { kind: 'none', src, ...empty }, dir = x?.dir === 1 || x?.dir === -1 ? x.dir : 0;
+  if (!x || !Object.hasOwn(FLOW_WORDS, x.kind ?? '') || !Object.hasOwn(FLOW_WORDS[x.kind], String(x.word ?? null)) || x.kind === 'none') return none;
+  if (x.kind === 'wait') return FLOW_WAITS.has(x.wait) ? { ...none, kind: 'wait', dir, wait: x.wait } : none;
+  if (x.kind === 'market') return { ...none, kind: 'market', word: x.word };
+  if (!dir) return none;
+  const whole = (v) => Number.isInteger(v) && v >= 0, pair = (p) => (Array.isArray(p) && p.length === 2 && p.every(whole) ? p.map((v) => Math.min(999, v)) : null);
+  return {
+    kind: x.kind, word: x.word, src, dir, dev: x.kind === 'back' && (x.dev === true || x.word === 'soon'), ago: x.kind === 'back' && whole(x.ago) ? Math.min(99, x.ago) : 0, wait: null,
+    push: pair(x.push), dip: pair(x.dip), back: pair(x.back), now: pair(x.now),
+  };
 }
 
 /** "×" before a ratio, drawn (not a font's sign). */
@@ -1555,155 +1549,111 @@ function chevrons(c, x, cy, s, dir, color, n) {
     c.beginPath(); c.moveTo(x - 0.32 * s, y + dir * 0.17 * s); c.lineTo(x, y - dir * 0.17 * s); c.lineTo(x + 0.32 * s, y + dir * 0.17 * s); c.stroke();
   }
 }
-/**
- * A state's sign from x (its left), size s: two chevrons (a push), one (fading), a tall bar among
- * short ones with a burst (a climax), bars under a lid on the side the push went (absorbed), a step
- * (a pullback), three low bars (thin).
- */
-function flowSign(c, kind, x, cy, s, dir, color) {
-  if (kind === 'chev2' || kind === 'chev1') { chevrons(c, x + 0.35 * s, cy, s, dir || 1, color, kind === 'chev2' ? 2 : 1); return; }
-  if (kind === 'step') { stepArrow(c, x, cy, 0.75 * s, dir || 1, color); return; }
-  c.fillStyle = color;
-  if (kind === 'spike') {
-    const bw = 0.14 * s, base = cy + 0.42 * s;
-    for (const [dx, hh] of [[0, 0.3], [0.22, 0.82], [0.44, 0.38]]) c.fillRect(x + dx * s, base - hh * s, bw, hh * s);
-    c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.08 * s); c.lineCap = 'round';
-    const tx = x + 0.29 * s, ty = base - 0.95 * s;
-    c.beginPath(); c.moveTo(tx - 0.2 * s, ty + 0.02 * s); c.lineTo(tx - 0.32 * s, ty - 0.06 * s); c.moveTo(tx + 0.2 * s, ty + 0.02 * s); c.lineTo(tx + 0.32 * s, ty - 0.06 * s); c.stroke();
-  } else if (kind === 'lid') {
-    const bw = 0.16 * s, top = cy - 0.36 * s, bot = cy + 0.42 * s, up = dir >= 0;
-    const y0 = up ? top + 0.14 * s : top, y1 = up ? bot : bot - 0.14 * s;
-    for (const dx of [0.1, 0.32, 0.54]) c.fillRect(x + dx * s, y0, bw, y1 - y0);
-    c.fillRect(x, up ? top - 0.04 * s : bot - 0.04 * s, 0.8 * s, 0.1 * s);
-  } else if (kind === 'thin') {
-    for (const dx of [0, 0.24, 0.48]) c.fillRect(x + dx * s, cy + 0.2 * s, 0.14 * s, 0.2 * s);
-  }
-}
-/** A chip of the line r from x, w wide (as the RSI line's): fill, an edge (solid, or dashed while developing), or a dashed grey edge when unknown. */
-function flowChip(c, x, r, w, { fill = null, edge = null, unknown = false } = {}) {
-  const h = r.h, y0 = r.y + 0.06 * h, ch = 0.88 * h, rad = 0.2 * h;
-  roundRect(c, x, y0, w, ch, rad);
-  if (fill) { c.fillStyle = fill; c.fill(); }
-  if (edge) {
-    roundRect(c, x, y0, w, ch, rad);
-    if (edge.dashed) dashed(c, h, edge.color);
-    else { c.strokeStyle = edge.color; c.lineWidth = Math.max(1.5, 0.05 * h); c.stroke(); }
-  } else if (unknown) { roundRect(c, x, y0, w, ch, rad); dashed(c, h, alpha(RSI_COLORS.na, 0.6)); }
-}
-/** The edge of a bounce or a divergence ({ dir, stage }): its side's colour, dashed until confirmed. */
-const flowEdge = (e) => (e ? { color: flowSide(e.dir), dashed: !(e.stage === 'conf' || e.stage === 'fade') } : null);
-const ratioText = (r) => (r == null ? '––' : r >= 100 ? String(Math.round(r / 10)) : (r / 10).toFixed(1));
-const circlesLit = (r) => (r == null ? 0 : 1 + FLOW_CIRCLES.filter((x) => r >= x).length);
 
-/** The line's widths at line height h, unshrunk: the state chip (as wide as the RSI reading's, at least), the participation chip, M1 / M15. */
+/** The line's widths at line height h, unshrunk, as they were (FLOW_WIDEST): the state chip, and what stood right of it before. */
 function flowWidths(c, h) {
-  const words = Object.values(FLOW_STATES).flatMap((S) => [S.word(1), S.word(-1)]).concat('FLOW UNKNOWN');
-  const top = Math.max(...words.map((w) => measure(c, w, RSI_SIZE.word * h)));
-  const stages = Object.values(FLOW_STAGES).map(([w]) => w).concat('NO DATA');
+  const top = Math.max(...FLOW_WIDEST.words.map((w) => measure(c, w, RSI_SIZE.word * h)));
   const low = measure(c, 'M5', RSI_SIZE.small * h) + 0.12 * h + measure(c, 'SPOT', RSI_SIZE.small * h) + 0.24 * h + dotsW(h)
-    + Math.max(...stages.map((w) => measure(c, w, RSI_SIZE.small * h)));
+    + Math.max(...FLOW_WIDEST.stages.map((w) => measure(c, w, RSI_SIZE.small * h)));
   const state = Math.max(rsiWidths(c, h).state, 0.78 * h + Math.max(top, low) + 0.2 * h);
   return { state, part: 1.25 * h, tf: measure(c, 'M15', RSI_SIZE.label * h) + 0.6 * h, gap: 0.24 * h, push: 2 * h };
 }
-
-/** The M5 state chip from x: sign, state, and "M5 SPOT", three stage dots and the stage; edged by the bounce the volume backs. */
-function flowState(c, m, x, r, k, w) {
-  const T = RSI_COLORS, h = r.h, S = m ? FLOW_STATES[m.state] : null, col = S ? S.color(m.side) : T.na;
-  const [stage, lit] = m ? FLOW_STAGES[m.stage] : ['NO DATA', 0];
-  flowChip(c, x, r, w, { fill: alpha(col, 0.14), edge: flowEdge(m?.bounce), unknown: !m });
-  if (S) flowSign(c, S.icon, x + 0.14 * h * k, r.y + h / 2, 0.55 * h * k, m.side, col);
-  const tx = x + 0.78 * h * k, sy = r.y + 0.72 * h, ss = RSI_SIZE.small * h * k;
-  text(c, S ? S.word(m.side) : 'FLOW UNKNOWN', tx, r.y + 0.36 * h, RSI_SIZE.word * h * k, col);
-  let sx = tx + text(c, 'M5', tx, sy, ss, T.info) + 0.12 * h * k;
-  sx += text(c, 'SPOT', sx, sy, ss, T.label) + 0.12 * h * k;
-  for (let i = 0; i < 3; i++) dot(c, sx + (0.07 + 0.16 * i) * h * k, sy, 0.07 * h * k, i < lit ? col : T.dim);
-  text(c, stage, sx + (dotsW(h) + 0.12 * h) * k, sy, ss, T.muted);
-}
-
-/** Participation: "×1.4" over five circles, neutral; the chip's edge dashed while it is the running candle's pace. */
-function flowPart(c, f, x, r, k, w) {
-  const h = r.h, r10 = f?.r ?? null, cx = x + w / 2, s = RSI_SIZE.num * h * k, y = r.y + 0.37 * h;
-  flowChip(c, x, r, w, { fill: alpha(RSI_COLORS.na, 0.12), edge: f?.live ? { color: alpha(FLOW_NEUTRAL, 0.55), dashed: true } : null, unknown: r10 == null });
-  const str = ratioText(r10), tw = measure(c, str, s), cw = r10 == null ? 0 : 0.52 * s, x0 = cx - (tw + cw) / 2;
-  if (r10 != null) times(c, x0 + 0.24 * s, y, s, FLOW_NEUTRAL);
-  text(c, str, x0 + cw, y, s, r10 == null ? RSI_COLORS.na : FLOW_NEUTRAL);
-  const lit = circlesLit(r10), u = h * k;
-  for (let i = 0; i < 5; i++) dot(c, cx - 0.45 * u + (0.07 + 0.19 * i) * u, r.y + 0.74 * h, 0.07 * u, i < lit ? FLOW_NEUTRAL : RSI_COLORS.dim, i >= lit);
-}
-
-/**
- * The push: the last finished M5 candle's taker buying against selling as a bar from the middle
- * (green right: buyers, red left: sellers; full at ±0.5), and at its tip a chevron, pointing out
- * when the push grew against the candles before, in when it shrank. The chip is edged by a delta
- * divergence (solid confirmed, dashed developing, in its side's colour).
- */
-function flowPush(c, f, x, r, k, w) {
-  const h = r.h, cx = x + w / 2, cy = r.y + h / 2, half = Math.max(0, w / 2 - 0.45 * h * k), th = 0.2 * h * k;
-  flowChip(c, x, r, w, { fill: alpha(RSI_COLORS.na, 0.12), edge: flowEdge(f?.div), unknown: f?.d == null });
-  c.fillStyle = 'rgba(255,255,255,0.10)';
-  roundRect(c, cx - half, cy - th / 2, 2 * half, th, th / 2);
-  c.fill();
-  const d = f?.d;
-  if (d != null && d !== 0) {
-    const sg = Math.sign(d), len = (Math.min(10, Math.abs(d)) / 10) * half;
-    c.fillStyle = flowSide(sg);
-    c.fillRect(sg > 0 ? cx : cx - len, cy - th / 2, len, th);
-    if (f.trend) {
-      const tip = cx + sg * (len + 0.9 * th), a = 0.75 * th, out = f.trend > 0 ? sg : -sg;
-      c.strokeStyle = flowSide(sg); c.lineWidth = Math.max(1.5, 0.32 * th); c.lineCap = 'round'; c.lineJoin = 'round';
-      c.beginPath(); c.moveTo(tip - out * a * 0.6, cy - a); c.lineTo(tip + out * a * 0.6, cy); c.lineTo(tip - out * a * 0.6, cy + a); c.stroke();
-    }
-  }
-  c.fillStyle = FLOW_NEUTRAL;
-  c.fillRect(cx - 0.75, cy - th * 0.9, 1.5, th * 1.8);
-}
-
-/** One timeframe's push (M1, M15): its label and a mark, solid strong (0.15+), hollow weak, a bar none, "––" unknown. */
-function flowTf(c, id, f, x, r, k) {
-  const h = r.h, mid = r.y + h / 2, ms = 0.36 * h * k;
-  const lw = text(c, id, x, mid, RSI_SIZE.label * h * k, RSI_COLORS.label) + 0.08 * h * k;
-  if (f == null) { text(c, '––', x + lw, mid, RSI_SIZE.num * h * k, RSI_COLORS.na); return; }
-  const a = Math.abs(f.d);
-  if (a < 1) bar(c, x + lw + ms / 2, mid, ms, alpha(RSI_COLORS.na, 0.8));
-  else mark(c, x + lw + ms / 2, mid, ms, f.d > 0, a < 3, flowSide(Math.sign(f.d)));
-}
-
-/** The way all three timeframes push (each at least 0.05 the same way), or 0. */
-function flowAligned(f) {
-  const ways = [f.M1?.d, f.M5?.d, f.M15?.d].map((d) => (d != null && Math.abs(d) >= 1 ? Math.sign(d) : 0));
-  return ways[0] && ways.every((w) => w === ways[0]) ? ways[0] : 0;
-}
-
-/**
- * The volume line r: the M5 state chip at the left (right over the RSI reading, as wide), then
- * participation, the push (it takes the room left), and M1 · M15 at the right, a pill behind them
- * when all three timeframes push the same way. Shrunk together only when wider than the line, or
- * by the RSI line's k under it (k), so the two state chips stay one over the other.
- */
+/** The widths of the volume line r and by how much it shrinks (k) for what it had before; the RSI line under it shrinks with it. */
 function flowFit(c, r) {
-  const W = flowWidths(c, r.h);
-  const push = Math.max(W.push, r.w - W.state - W.part - 2 * W.tf - 4 * W.gap);
-  return { W, push, k: Math.min(1, r.w / (W.state + W.part + push + 2 * W.tf + 4 * W.gap)) };
+  const W = flowWidths(c, r.h), rest = W.state + W.part + 2 * W.tf + 4 * W.gap;
+  return { W, k: Math.min(1, r.w / (rest + Math.max(W.push, r.w - rest))) };
 }
-function flowRow(c, f, r, fit = flowFit(c, r), k = fit.k) {
-  const h = r.h, { W } = fit;
-  // shrunk more than it needs (to stay as wide as the RSI line under it): the push takes the room
-  const push = k < fit.k ? (r.w / k) - W.state - W.part - 2 * W.tf - 4 * W.gap : fit.push;
-  let x = r.x;
-  flowState(c, f.m5, x, r, k, W.state * k);
-  x += (W.state + W.gap) * k;
-  flowPart(c, f.M5, x, r, k, W.part * k);
-  x += (W.part + W.gap) * k;
-  flowPush(c, f.M5, x, r, k, push * k);
-  x = r.x + r.w - (2 * W.tf + W.gap) * k;
-  const way = flowAligned(f);
-  if (way) {
-    roundRect(c, x - 0.12 * h * k, r.y + 0.14 * h, (2 * W.tf + W.gap + 0.12 * h) * k, 0.72 * h, 0.36 * h);
-    c.fillStyle = alpha(flowSide(way), 0.25);
-    c.fill();
+
+/** Nothing to say yet: no data, or a candle's volume is on its way. */
+const flowIdle = (m) => m.kind === 'none' || m.kind === 'wait';
+/** A return that is there, on a closed candle (its chip is filled and has an edge). */
+const flowBacked = (m) => m.kind === 'back' && !m.dev && m.word !== 'light';
+const flowInk = (m) => (!m.dir || m.kind === 'wait' || m.word === 'asleep' ? RSI_COLORS.na : m.kind === 'dip' ? FLOW_OTHER : rsiSide(m.dir));
+/** The small words under the state: whose volume it is, and of which part of the setup, or since when. */
+function flowUnder(m) {
+  const part = m.kind === 'none' ? '––' : m.kind === 'wait' ? `NO ${m.wait} YET` : m.dev ? 'SO FAR' : m.ago ? `${5 * m.ago} MIN AGO` : FLOW_PARTS[m.kind];
+  return `${FLOW_SOURCES[m.src]} · ${part}`;
+}
+
+/**
+ * The part's sign of size s centred at (x, y), told by its shape alone: a push two chevrons (a light one one), a dip a step, a return a
+ * triangle (hollow until its candle closed, small when weaker), a side that stays two chevrons, one that eases one, waiting three rings, else a bar.
+ */
+function flowSign(c, m, x, y, s, color) {
+  const d = m.dir || 1;
+  if (m.kind === 'push') chevrons(c, x, y, 0.95 * s, d, color, m.word === 'light' ? 1 : 2);
+  else if (m.kind === 'dip' && m.word !== 'asleep') stepArrow(c, x - 0.42 * s, y, 0.85 * s, d, color);
+  else if (m.kind === 'back') mark(c, x, y, (m.word === 'light' ? 0.85 : 1.25) * s, d > 0, m.dev, color);
+  else if (m.kind === 'now') chevrons(c, x, y, 0.95 * s, d, color, m.word === 'on' ? 2 : 1);
+  else if (m.kind === 'wait') for (const q of [-1, 0, 1]) dot(c, x + 0.38 * q * s, y, 0.11 * s, color, true);
+  else bar(c, x, y, 0.9 * s, color);
+}
+
+/** Tenths as a number: "1.4", from ten times normal on a whole one, "12". */
+const ratioText = (v) => (v >= 100 ? String(Math.round(v / 10)) : (v / 10).toFixed(1));
+/** Where a force (tenths of normal) stands on a gauge, 0 … 1: by its square root, full at six times normal, so a sleepy market and a storm both can be told on it. */
+const flowPlace = (v) => Math.sqrt(Math.min(60, v) / 60);
+/** A gauge from x, w wide: force v filled, or hollow and dashed when only so far; a white notch at the force it is held against. */
+function flowGauge(c, x, y, w, th, v, color, { dev = false, at = null } = {}) {
+  roundRect(c, x, y - th / 2, w, th, th / 2);
+  c.fillStyle = 'rgba(255,255,255,0.10)';
+  c.fill();
+  if (v > 0) {
+    roundRect(c, x, y - th / 2, Math.max(th, flowPlace(v) * w), th, th / 2);
+    if (dev) {
+      c.setLineDash?.([0.5 * th, 0.4 * th]);
+      c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.22 * th); c.stroke();
+      c.setLineDash?.([]);
+    } else { c.fillStyle = color; c.fill(); }
   }
-  flowTf(c, 'M1', f.M1, x, r, k);
-  flowTf(c, 'M15', f.M15, x + (W.tf + W.gap) * k, r, k);
+  if (at == null) return;
+  const nx = x + flowPlace(at) * w;
+  c.fillStyle = '#0c0e13';
+  c.fillRect(nx - 2.6, y - th * 0.95, 5.2, th * 1.9);
+  c.fillStyle = '#ffffff';
+  c.fillRect(nx - 1.2, y - th * 0.95, 2.4, th * 1.9);
+}
+
+/**
+ * The volume line r, shrunk by k with the RSI line under it (flowFit): the state chip at the left, right over the RSI line's and as wide
+ * (its sign, its word, whose volume and of which part), then the setup's four parts, each right over one of the RSI line's questions:
+ * PUSH → DIP → BACK → NOW. A part has the force of the side it belongs to (yours, in the DIP the other one) in times of normal, as a number
+ * and a gauge, and a notch at the force it is held against (PUSH: normal; DIP: your push; BACK: their dip; NOW: your push). The part the word
+ * speaks of is lit, one that is not there yet is a ring. Only the running candle so far: dashed and hollow. m: flowOf.
+ */
+function flowRow(c, m, r, { W }, k) {
+  const T = RSI_COLORS, h = r.h, w = W.state * k, ink = flowInk(m), idle = flowIdle(m), backed = flowBacked(m);
+  c.save(); // the next picture is drawn on the same canvas: no line cap or join of ours may be left behind
+  c.lineCap = 'round'; c.lineJoin = 'round'; // our own, not what the line drawn before left
+  rsiBox(c, r.x, r, w, { fill: alpha(ink, backed ? 0.34 : 0.13), edge: idle || m.dev || backed ? ink : null, dash: idle || m.dev });
+  c.save();
+  flowSign(c, m, r.x + 0.42 * h * k, r.y + h / 2, 0.5 * h * k, ink);
+  c.restore();
+  const tx = r.x + 0.78 * h * k, room = w - 0.9 * h * k;
+  text(c, FLOW_WORDS[m.kind][m.word](m.dir), tx, r.y + 0.36 * h, RSI_SIZE.word * h * k, ink, { maxW: room });
+  text(c, flowUnder(m), tx, r.y + 0.72 * h, RSI_SIZE.small * h, m.dev ? ink : T.muted, { maxW: room });
+  const x0 = r.x + w + W.gap * k, gap = 0.12 * h * k, cw = (r.x + r.w - x0 - 3 * gap) / 4, side = m.dir ? rsiSide(m.dir) : T.na;
+  const cells = [
+    { name: 'PUSH', v: m.push?.[0], at: 10, ink: side }, { name: 'DIP', v: m.dip?.[1], at: m.push?.[0], ink: FLOW_OTHER },
+    { name: 'BACK', v: m.back?.[0], at: m.dip?.[1], ink: side, dev: m.dev }, { name: 'NOW', v: m.now?.[0], at: m.push?.[0], ink: side },
+  ];
+  // the numbers with their × where there is room, without it where there is not, in every cell alike
+  const s = RSI_SIZE.small * h, space = cw - 0.22 * h * k, need = Math.max(...cells.map(({ name }) => measure(c, name, s))) + 0.05 * h + measure(c, '0.0', s);
+  const how = { s, space, number: need <= space, sign: need + 0.52 * s <= space, idle };
+  cells.forEach((cell, i) => flowCell(c, { ...cell, on: cell.name.toLowerCase() === m.kind }, x0 + i * (cw + gap), r, cw, k, how));
+  c.restore();
+}
+/** One part of the setup from x, w wide (flowRow). */
+function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, space, number, sign, idle }) {
+  const T = RSI_COLORS, h = r.h, known = !idle && v != null, color = known ? ink : T.na, y = r.y + 0.32 * h, x0 = x + 0.11 * h * k, x1 = x + w - 0.11 * h * k;
+  rsiBox(c, x, r, w, { fill: alpha(color, on ? 0.24 : 0.08), edge: idle ? T.na : dev ? ink : on ? alpha(ink, 0.75) : null, dash: idle || dev });
+  text(c, name, x0, y, s, on ? T.text : T.muted, { maxW: space });
+  if (known && number) {
+    const str = ratioText(v), nw = measure(c, str, s);
+    if (sign) times(c, x1 - nw - 0.28 * s, y, s, color);
+    text(c, str, x1 - nw, y, s, color);
+  } else if (!known) dot(c, x1 - 0.08 * h * k, y, 0.08 * h * k, T.na, true);
+  flowGauge(c, x0, r.y + 0.7 * h, space, 0.17 * h, known ? v : null, color, { dev, at: known ? at : null });
 }
 
 /**
