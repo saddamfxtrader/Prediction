@@ -57,6 +57,7 @@ export function view(set, d) {
   if (!up) for (const g of [5, 6, 7, 8]) V[`g${g}`] = V[`g${g}`].map((x) => 1 - x);
   V.s7 = smoother(V.r7, 6); V.s14 = smoother(V.r14, 6);
   V.crsi = connors(V.c, V.r3);
+  { const m = (V.mean = new Float64Array(s.n)); let sum = 0; for (let i = 0; i < s.n; i++) { m[i] = sum / Math.min(144, i); if (Number.isFinite(s.atr[i])) sum += s.atr[i]; if (i >= 144 && Number.isFinite(s.atr[i - 144])) sum -= s.atr[i - 144]; } } // mean ATR of the 12 hours before
   V.win = up ? a.up : a.dn; V.far = up ? a.fup : a.fdn;
   for (const m of [3, 6, 12]) { V[`m${m}`] = up ? a[`m${m}`] : mirror(a[`m${m}`]); V[`hi${m}`] = up ? a[`hi${m}`] : mirror(a[`lo${m}`]); V[`lo${m}`] = up ? a[`lo${m}`] : mirror(a[`hi${m}`]); }
   return V;
@@ -64,7 +65,7 @@ export function view(set, d) {
 
 export const FIELDS = ['i', 'setup', 'x', 'depth', 'bars', 'since', 'late', 'leg', 'back', 'speed', 'body', 'cpos', 'over', 'tries', 'reds',
   'min3', 'min7', 'min14', 'cum3', 'r3', 'r7', 'r14', 'top7', 'top14', 'd3', 'd7', 'a7', 'd14', 'pc3', 'pc7', 'pc14', 'crsi', 'kmin', 'hook', 'g5', 'g6', 'g7', 'g8', 'g5n', 'g6n', 'g7n', 'g8n', 's7', 's14', 's7up', 's14up',
-  'f3', 'f7', 'f14', 'hid3', 'hid7', 'hid14', 'reg3', 'reg7', 'reg14', 'h7', 'h14', 'q3', 'q7', 'q14', 'calm', 'hit', 'best', 'nth', 'age', 'vol', 'waits', 'strict', 'inner', 'wait', 'sure', 'confirmed', 'm15', 'win', 'far', 'gross', 'm3', 'm6', 'm12', 'hi3', 'hi6', 'hi12', 'lo3', 'lo6', 'lo12', 't', 'd'];
+  'f3', 'f7', 'f14', 'hid3', 'hid7', 'hid14', 'reg3', 'reg7', 'reg14', 'h7', 'h14', 'q3', 'q7', 'q14', 'calm', 'hit', 'best', 'nth', 'age', 'vol', 'imp', 'impx', 'waits', 'strict', 'inner', 'wait', 'sure', 'confirmed', 'm15', 'win', 'far', 'gross', 'm3', 'm6', 'm12', 'hi3', 'hi6', 'hi12', 'lo3', 'lo6', 'lo12', 't', 'd'];
 
 /**
  * Every possible entry of view V. deep / long: a pullback deeper (ATR) or older (candles) than this cancels the setup; fresh: after such a
@@ -113,7 +114,7 @@ export function possible(V, { deep = 4, long = 24, fresh = false, need = 'E' } =
         top7: Math.max(V.r7[x], V.r7[x - 1], V.r7[x - 2]), top14: Math.max(V.r14[x], V.r14[x - 1], V.r14[x - 2]), d3: V.r3[i] - V.r3[i - 1], d7: V.r7[i] - V.r7[i - 1], a7: V.r7[i] - 2 * V.r7[i - 1] + V.r7[i - 2], d14: V.r14[i] - V.r14[i - 1],
         pc3: mn.p3, pc7: mn.p7, pc14: mn.p14, crsi: mn.crsi, kmin: mn.k, hook: V.k[i] > V.kd[i] ? 1 : 0, g5: mn.g5, g6: mn.g6, g7: mn.g7, g8: mn.g8, g5n: V.g5[i], g6n: V.g6[i], g7n: V.g7[i], g8n: V.g8[i],
         s7: mn.s7, s14: mn.s14, s7up: V.s7[i] > V.s7[i - 1] ? 1 : 0, s14up: V.s14[i] > V.s14[i - 1] ? 1 : 0, f3: mn.w3.now, f7: mn.w7.now, f14: mn.w14.now, h7: V.h7[i], h14: V.h14[i], q3: V.q3[i], q7: V.q7[i], q14: V.q14[i],
-        calm: mn.range / n / Math.max(1e-9, legRange), hit: mn.hit, best, nth, age: i - start, vol: A / V.atr[Math.max(0, i - 48)], waits, strict: V.side[i] === 1 ? 1 : 0, inner: V.I[i] === 1 ? 1 : 0, wait: V.side[i] === 0 ? 1 : 0,
+        calm: mn.range / n / Math.max(1e-9, legRange), hit: mn.hit, best, nth, age: i - start, vol: A / V.atr[Math.max(0, i - 48)], imp: A / V.mean[i], impx: V.atr[x] / V.mean[x], waits, strict: V.side[i] === 1 ? 1 : 0, inner: V.I[i] === 1 ? 1 : 0, wait: V.side[i] === 0 ? 1 : 0,
         sure: V.sure[i], confirmed: V.confirmed[i], m15: V.m15[i], win: V.win[i], far: V.far[i], gross: V.win[i] || V.m6[i], t: V.t[i], d: V.d });
       for (const m of [3, 6, 12]) { row[`m${m}`] = V[`m${m}`][i]; row[`hi${m}`] = V[`hi${m}`][i]; row[`lo${m}`] = V[`lo${m}`][i]; }
       rows.push(row);

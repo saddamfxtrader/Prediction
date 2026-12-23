@@ -1,0 +1,584 @@
+{
+ "learn": {
+  "rule": {
+   "signals": 2006,
+   "a day": 1.13,
+   "right %": 58.7,
+   "95 %": [56.4, 61],
+   "by year": {
+    "2021": 60,
+    "2022": 58.7,
+    "2023": 58.3,
+    "2024": 57.6,
+    "2025": 59.9
+   },
+   "mean move after 3, 6, 12 candles (ATR)": [0.08, 0.18, 0.26],
+   "farthest for / against in 12 candles (ATR)": [2.44, -1.75],
+   "gone from the low at the entry (ATR)": 1.32,
+   "candles from the low": 1.52,
+   "candles from X": 4.32,
+   "depth (ATR)": 2.27
+  },
+  "to beat": {
+   "B1": {
+    "signals": 194941,
+    "a day": 109.33,
+    "right %": 50.2,
+    "95 %": [49.8, 50.6],
+    "by year": {
+     "2021": 50.3,
+     "2022": 50.8,
+     "2023": 51,
+     "2024": 49.5,
+     "2025": 49.5
+    },
+    "the rule over it": 8.6,
+    "over it, 95 %": [6.2, 10.8]
+   },
+   "B2": {
+    "signals": 6383,
+    "a day": 3.58,
+    "right %": 49.5,
+    "95 %": [48.2, 50.9],
+    "by year": {
+     "2021": 48.1,
+     "2022": 50.1,
+     "2023": 48.1,
+     "2024": 51.6,
+     "2025": 49.2
+    },
+    "the rule over it": 9.3,
+    "over it, 95 %": [6.6, 11.9]
+   },
+   "B2lit": {
+    "signals": 2281,
+    "a day": 1.28,
+    "right %": 49,
+    "95 %": [46.7, 51.2],
+    "by year": {
+     "2021": 48.5,
+     "2022": 48.7,
+     "2023": 49.8,
+     "2024": 48.7,
+     "2025": 49.6
+    },
+    "the rule over it": 9.7,
+    "over it, 95 %": [6.3, 13]
+   },
+   "B3 bounce": {
+    "signals": 18582,
+    "a day": 10.42,
+    "right %": 49.7,
+    "95 %": [48.8, 50.5],
+    "by year": {
+     "2021": 51.4,
+     "2022": 47.8,
+     "2023": 50.9,
+     "2024": 48.9,
+     "2025": 49.3
+    },
+    "the rule over it": 9.1,
+    "over it, 95 %": [6.5, 11.4]
+   },
+   "B3 bounce, agreeing": {
+    "signals": 6860,
+    "a day": 3.85,
+    "right %": 50.1,
+    "95 %": [48.8, 51.5],
+    "by year": {
+     "2021": 51.8,
+     "2022": 48.1,
+     "2023": 54.4,
+     "2024": 49.1,
+     "2025": 48.1
+    },
+    "the rule over it": 8.6,
+    "over it, 95 %": [5.9, 11.1]
+   },
+   "B3 watch": {
+    "signals": 505,
+    "a day": 0.28,
+    "right %": 55.7,
+    "95 %": [51.1, 60.6],
+    "by year": {
+     "2021": 59.8,
+     "2022": 56.9,
+     "2023": 53.2,
+     "2024": 52.5,
+     "2025": 55.3
+    },
+    "the rule over it": 3,
+    "over it, 95 %": [-2.5, 8.1]
+   }
+  },
+  "score at the first possible entry": {
+   "high (8 …)": {
+    "signals": 1564,
+    "a day": 0.88,
+    "right %": 58.5,
+    "95 %": [55.9, 61],
+    "by year": {
+     "2021": 58.6,
+     "2022": 58.4,
+     "2023": 57.8,
+     "2024": 57.5,
+     "2025": 61.1
+    }
+   },
+   "low (0 … 3)": {
+    "signals": 13328,
+    "a day": 7.48,
+    "right %": 48.9,
+    "95 %": [48, 49.8],
+    "by year": {
+     "2021": 48.2,
+     "2022": 48.3,
+     "2023": 49.6,
+     "2024": 48.4,
+     "2025": 50
+    }
+   },
+   "middle (4 … 7)": {
+    "signals": 6516,
+    "a day": 3.65,
+    "right %": 50.9,
+    "95 %": [49.6, 52.2],
+    "by year": {
+     "2021": 52.6,
+     "2022": 51,
+     "2023": 49.7,
+     "2024": 50.2,
+     "2025": 51
+    }
+   }
+  },
+  "three gates without a score": {
+   "signals": 21408,
+   "a day": 12.01,
+   "right %": 50.2,
+   "95 %": [49.5, 51],
+   "by year": {
+    "2021": 50,
+    "2022": 50.1,
+    "2023": 50.5,
+    "2024": 49.5,
+    "2025": 50.9
+   }
+  },
+  "every agreeing close with the same impulse (≥ 1.5)": {
+   "closes": 36746,
+   "right %": 52.7
+  },
+  "WAIT is enough": {
+   "signals": 3643,
+   "a day": 2.04,
+   "right %": 53.9,
+   "95 %": [52.2, 55.6],
+   "by year": {
+    "2021": 55.9,
+    "2022": 54,
+    "2023": 55.1,
+    "2024": 52.5,
+    "2025": 52.2
+   },
+   "mean move after 3, 6, 12 candles (ATR)": [0.01, 0.06, 0.16],
+   "farthest for / against in 12 candles (ATR)": [2.13, -1.75],
+   "gone from the low at the entry (ATR)": 0.97,
+   "candles from the low": 0.93,
+   "candles from X": 5.16,
+   "depth (ATR)": 2.62,
+   "against strict, 95 %": [-6.5, -3.1],
+   "entries given while the card waits": {
+    "signals": 2107,
+    "a day": 1.18,
+    "right %": 50.4,
+    "95 %": [48.1, 52.6],
+    "by year": {
+     "2021": 54,
+     "2022": 48.8,
+     "2023": 51.1,
+     "2024": 49.6,
+     "2025": 49.3
+    }
+   },
+   "of these the strict gate never gives": {
+    "signals": 1637,
+    "a day": 0.92,
+    "right %": 39.2,
+    "95 %": [36.6, 41.4],
+    "by year": {
+     "2021": 42.3,
+     "2022": 39,
+     "2023": 39.9,
+     "2024": 36.9,
+     "2025": 38.5
+    }
+   },
+   "the others come earlier by (candles)": 3.2,
+   "how many": 470
+  },
+  "E and I both agree at the entry": {
+   "signals": 1630,
+   "a day": 0.91,
+   "right %": 57.6,
+   "95 %": [55, 60],
+   "by year": {
+    "2021": 58.1,
+    "2022": 56.9,
+    "2023": 57.7,
+    "2024": 57.2,
+    "2025": 58.6
+   },
+   "against E alone, 95 %": [-2.3, 0.1]
+  },
+  "E and I start the context and agree at the entry": {
+   "signals": 1589,
+   "a day": 0.89,
+   "right %": 57.6,
+   "95 %": [55, 60.1],
+   "by year": {
+    "2021": 58,
+    "2022": 57.6,
+    "2023": 57.6,
+    "2024": 57.1,
+    "2025": 58
+   }
+  },
+  "entries of the rule while I is against": {
+   "signals": 440,
+   "a day": 0.25,
+   "right %": 64,
+   "95 %": [58.8, 68.8],
+   "by year": {
+    "2021": 63.1,
+    "2022": 65.8,
+    "2023": 63.2,
+    "2024": 61.5,
+    "2025": 67.7
+   }
+  },
+  "the card CONFIRMED at the entry": {
+   "signals": 1036,
+   "a day": 0.58,
+   "right %": 58.8,
+   "95 %": [55.5, 62],
+   "by year": {
+    "2021": 62.5,
+    "2022": 59.8,
+    "2023": 58.4,
+    "2024": 57,
+    "2025": 57.1
+   }
+  },
+  "not CONFIRMED": {
+   "signals": 970,
+   "a day": 0.54,
+   "right %": 58.7,
+   "95 %": [55.4, 61.8],
+   "by year": {
+    "2021": 57.4,
+    "2022": 57.1,
+    "2023": 58.1,
+    "2024": 58.3,
+    "2025": 63.1
+   }
+  },
+  "first setup of a context": {
+   "signals": 821,
+   "a day": 0.46,
+   "right %": 59.3,
+   "95 %": [55.9, 63.1],
+   "by year": {
+    "2021": 63.6,
+    "2022": 63.9,
+    "2023": 52.7,
+    "2024": 59.3,
+    "2025": 61.8
+   }
+  },
+  "a later one": {
+   "signals": 1185,
+   "a day": 0.66,
+   "right %": 58.3,
+   "95 %": [55.3, 61],
+   "by year": {
+    "2021": 57.3,
+    "2022": 56.1,
+    "2023": 62.5,
+    "2024": 56.3,
+    "2025": 58.6
+   }
+  },
+  "BUY": {
+   "signals": 979,
+   "a day": 0.55,
+   "right %": 57.6,
+   "95 %": [54.2, 60.7],
+   "by year": {
+    "2021": 54.9,
+    "2022": 58.4,
+    "2023": 53.9,
+    "2024": 61.3,
+    "2025": 60.4
+   }
+  },
+  "SELL": {
+   "signals": 1027,
+   "a day": 0.58,
+   "right %": 59.8,
+   "95 %": [56.8, 63.1],
+   "by year": {
+    "2021": 64.2,
+    "2022": 59,
+    "2023": 63.4,
+    "2024": 53.8,
+    "2025": 59.5
+   }
+  }
+ },
+ "check": {
+  "rule": {
+   "signals": 241,
+   "a day": 1.32,
+   "right %": 52.1,
+   "95 %": [45.9, 58.1],
+   "by year": {
+    "check": 52.1
+   },
+   "mean move after 3, 6, 12 candles (ATR)": [0.01, 0.12, 0.14],
+   "farthest for / against in 12 candles (ATR)": [2.13, -1.68],
+   "gone from the low at the entry (ATR)": 1.33,
+   "candles from the low": 1.33,
+   "candles from X": 4.37,
+   "depth (ATR)": 2.25
+  },
+  "to beat": {
+   "B1": {
+    "signals": 21433,
+    "a day": 117.76,
+    "right %": 48.4,
+    "95 %": [47.4, 49.6],
+    "by year": {
+     "check": 48.4
+    },
+    "the rule over it": 3.6,
+    "over it, 95 %": [-2.7, 9.7]
+   },
+   "B2": {
+    "signals": 762,
+    "a day": 4.19,
+    "right %": 47.8,
+    "95 %": [44, 51.9],
+    "by year": {
+     "check": 47.8
+    },
+    "the rule over it": 4.2,
+    "over it, 95 %": [-2.4, 11.5]
+   },
+   "B2lit": {
+    "signals": 271,
+    "a day": 1.49,
+    "right %": 46.3,
+    "95 %": [40, 52.8],
+    "by year": {
+     "check": 46.3
+    },
+    "the rule over it": 5.8,
+    "over it, 95 %": [-3, 14.7]
+   },
+   "B3 bounce": {
+    "signals": 1891,
+    "a day": 10.39,
+    "right %": 51.6,
+    "95 %": [49.1, 54.2],
+    "by year": {
+     "check": 51.6
+    },
+    "the rule over it": 0.4,
+    "over it, 95 %": [-6.3, 7.6]
+   },
+   "B3 bounce, agreeing": {
+    "signals": 705,
+    "a day": 3.87,
+    "right %": 48,
+    "95 %": [43.8, 52.1],
+    "by year": {
+     "check": 48
+    },
+    "the rule over it": 4,
+    "over it, 95 %": [-3.1, 11.7]
+   },
+   "B3 watch": {
+    "signals": 48,
+    "a day": 0.26,
+    "right %": 39,
+    "95 %": [26.3, 53.7],
+    "by year": {
+     "check": 39
+    },
+    "the rule over it": 13,
+    "over it, 95 %": [-3.3, 27.6]
+   }
+  },
+  "score at the first possible entry": {
+   "high (8 …)": {
+    "signals": 199,
+    "a day": 1.09,
+    "right %": 53.5,
+    "95 %": [46.5, 60.4],
+    "by year": {
+     "check": 53.5
+    }
+   },
+   "low (0 … 3)": {
+    "signals": 1376,
+    "a day": 7.56,
+    "right %": 45.7,
+    "95 %": [42.8, 48.5],
+    "by year": {
+     "check": 45.7
+    }
+   },
+   "middle (4 … 7)": {
+    "signals": 714,
+    "a day": 3.92,
+    "right %": 50.5,
+    "95 %": [46.5, 54.4],
+    "by year": {
+     "check": 50.5
+    }
+   }
+  },
+  "three gates without a score": {
+   "signals": 2289,
+   "a day": 12.58,
+   "right %": 47.9,
+   "95 %": [45.5, 50.1],
+   "by year": {
+    "check": 47.9
+   }
+  },
+  "every agreeing close with the same impulse (≥ 1.5)": {
+   "closes": 4672,
+   "right %": 49.8
+  },
+  "WAIT is enough": {
+   "signals": 428,
+   "a day": 2.35,
+   "right %": 52.3,
+   "95 %": [47.5, 57.2],
+   "by year": {
+    "check": 52.3
+   },
+   "mean move after 3, 6, 12 candles (ATR)": [0.03, 0.1, 0.05],
+   "farthest for / against in 12 candles (ATR)": [1.98, -1.77],
+   "gone from the low at the entry (ATR)": 1,
+   "candles from the low": 0.83,
+   "candles from X": 5.11,
+   "depth (ATR)": 2.64,
+   "against strict, 95 %": [-5.8, 6.4],
+   "entries given while the card waits": {
+    "signals": 252,
+    "a day": 1.38,
+    "right %": 51.6,
+    "95 %": [44.5, 58.5],
+    "by year": {
+     "check": 51.6
+    }
+   },
+   "of these the strict gate never gives": {
+    "signals": 187,
+    "a day": 1.03,
+    "right %": 37.3,
+    "95 %": [29.2, 45.8],
+    "by year": {
+     "check": 37.3
+    }
+   },
+   "the others come earlier by (candles)": 2.8,
+   "how many": 65
+  },
+  "E and I both agree at the entry": {
+   "signals": 201,
+   "a day": 1.1,
+   "right %": 50.5,
+   "95 %": [43.6, 57.5],
+   "by year": {
+    "check": 50.5
+   },
+   "against E alone, 95 %": [-5.1, 2]
+  },
+  "E and I start the context and agree at the entry": {
+   "signals": 194,
+   "a day": 1.07,
+   "right %": 51.1,
+   "95 %": [44.1, 58.2],
+   "by year": {
+    "check": 51.1
+   }
+  },
+  "entries of the rule while I is against": {
+   "signals": 49,
+   "a day": 0.27,
+   "right %": 54.5,
+   "95 %": [40, 69.2],
+   "by year": {
+    "check": 54.5
+   }
+  },
+  "the card CONFIRMED at the entry": {
+   "signals": 125,
+   "a day": 0.69,
+   "right %": 52.1,
+   "95 %": [44.4, 60.6],
+   "by year": {
+    "check": 52.1
+   }
+  },
+  "not CONFIRMED": {
+   "signals": 116,
+   "a day": 0.64,
+   "right %": 52,
+   "95 %": [42.2, 61.5],
+   "by year": {
+    "check": 52
+   }
+  },
+  "first setup of a context": {
+   "signals": 100,
+   "a day": 0.55,
+   "right %": 54.8,
+   "95 %": [44.7, 64.3],
+   "by year": {
+    "check": 54.8
+   }
+  },
+  "a later one": {
+   "signals": 141,
+   "a day": 0.77,
+   "right %": 50,
+   "95 %": [41.3, 58.9],
+   "by year": {
+    "check": 50
+   }
+  },
+  "BUY": {
+   "signals": 128,
+   "a day": 0.7,
+   "right %": 53,
+   "95 %": [44.1, 61.2],
+   "by year": {
+    "check": 53
+   }
+  },
+  "SELL": {
+   "signals": 113,
+   "a day": 0.62,
+   "right %": 51,
+   "95 %": [42.7, 59.8],
+   "by year": {
+    "check": 51
+   }
+  }
+ }
+}

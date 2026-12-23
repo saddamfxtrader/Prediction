@@ -1,0 +1,29 @@
+{
+ "written": "2026-12-23, before the sealed years 2019 and 2020 are downloaded",
+ "rule": {
+  "direction": "at the M5 close the Trend card's side = the External structure's side = d. The agreement is remembered through WAIT; an entry needs both again at its own close",
+  "pullback": "X = the best price since the agreement began (or since a cancel); from X to the lowest low after it at least 1 ATR(14); cancelled over 4 ATR or 24 candles, when E turns or the card takes the other side; one X = one setup = at most one entry",
+  "confirmation": "a closed M5 candle in direction d with a body of at least 0.1 ATR, not closing beyond X",
+  "score (0 .. 18), an entry from 8": {
+   "impulse": "ATR now ÷ its mean of the 144 candles before: 1 point each at 1.25, 1.5, 1.75, 2",
+   "m15": "RSI 14 of the newest finished M15 candle: 1 point each at 65, 70",
+   "kept": "RSI 14 of M5 at the close: 2 points each at 70, 75",
+   "reset": "lowest RSI 7 of M5 in the pullback: 2 points each at 45, 38",
+   "back": "2 points when the pullback took back more than half of the leg (from the lowest low of the 24 candles before X)",
+   "room": "2 points when X is not the best price of the last 48 candles (4 hours)"
+  },
+  "SELL": "the same upside down (RSI as 100 − RSI)"
+ },
+ "chosen": {
+  "tries": "159 single ideas (data/tries-1.json), 45,989 whole-number scores (data/tries-2.json), 50 greedy or graded score searches, 22 tables of boosted trees or stumps as a ceiling",
+  "luck": "the best of all scores would need t 3.85 over B1 by luck; this one has 7.5",
+  "finalists seen on the check half-year": 3,
+  "why this one": "the only one of the three that stays above B1, B2 and both B3 on the check too (52.1 against 48.4, 47.8, 51.6, 39.0); the other two gave 50.0 and 50.2",
+  "seen after the plan": "the impulse measure (ATR against its 12-hour mean) and 'room' came from looking at the learning years; they are not among the plan's fifteen families"
+ },
+ "known weakness": "on the check half-year (Dec 2025 .. May 2026) the right % fell from 58.7 to 52.1; its 95 % limits over B1 there hold zero",
+ "gate": "strict: at the entry the card must agree (WAIT is watched only). WAIT entries alone 50.4 % on the learning years against 58.7",
+ "agreement": "card = E. Asking for I as well: fewer entries, not better",
+ "exit warning": "33 warnings tried (data/exit-work.json): none says more than the distance from X already says. The state MOMENTUM WEAK (RSI 7 under 50 after an entry) is a description only",
+ "the sealed years decide": "the rule wins if on 2019 and 2020 together its right % is above B1, B2, B3 bounce and B3 watch and the 95 % limits of its gain over B1 and over B2 are above zero; the score is shown as a number only if low (0-3), middle (4-7) and high (8+) rise in this order there too. No limit is changed after this file"
+}
