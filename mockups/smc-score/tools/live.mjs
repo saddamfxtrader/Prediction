@@ -21,7 +21,8 @@ async function open(root) {
   await page.addInitScript(() => { const f = CanvasRenderingContext2D.prototype.fillText; window.texts = []; CanvasRenderingContext2D.prototype.fillText = function (s, x, y) { window.texts.push(String(s)); if (window.texts.length > 4000) window.texts.splice(0, 2000); return f.call(this, s, x, y); }; });
   await page.goto(`http://127.0.0.1:${s.address().port}/`); return R;
 }
-const shownNow = (page) => page.evaluate(() => { const t = window.texts, i = t.lastIndexOf('BEARISH'), j = t.lastIndexOf('BULLISH'); return i < 0 ? null : { bear: t[i - 2], bull: t[j - 2] }; });
+// (the cards write "26", "%", "74", "%" one after the other, together 100; nothing else on the picture does)
+const shownNow = (page) => page.evaluate(() => { const t = window.texts; for (let i = t.length - 4; i >= 0; i--) if (t[i + 1] === '%' && t[i + 3] === '%' && /^\d+$/.test(t[i]) && Number(t[i]) + Number(t[i + 2]) === 100) return { bear: t[i], bull: t[i + 2] }; return null; });
 const base = 'https://data-api.binance.vision/api/v3', get = async (u) => JSON.parse(execFileSync('curl', ['-sS', '--max-time', '20', u], { encoding: 'utf8', maxBuffer: 1 << 26 }));
 let bad = 0; const rows = [];
 try {

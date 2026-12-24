@@ -110,7 +110,7 @@ import { engulfOf, engulfBack } from './engulfDraw.js';
 import { lineSpan, structureLine, structureWords } from './structureDraw.js';
 import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxNames, adxSegments } from './adxDraw.js';
 import { trendOf, trendRow, TREND_ROW, TREND_H } from './adxCard.js';
-import { scoreOf, scoreRow, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
+import { scoreOf, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -478,10 +478,13 @@ function smcLine(c, rows, r, line = r.h) {
   for (const { row, at, full } of groups) row.cells.forEach((cell, i) => smcCard(c, cell, at[i], y, s, full));
 }
 
-/** The six state cards' box beside the score's cards: at the line's right end, as wide as they are, or what is left of the line. */
-function besideScore(r, line) {
-  const w = Math.min(SMC_WIDTH * 0.72 * line, r.w - (SCORE_W + SCORE_GAP) * line);
-  return { ...r, x: r.x + r.w - w, w };
+/**
+ * The E / I line shared by the score's cards (at its left end) and the six state cards (at its right end): a box for each, and u, the size
+ * the score's cards are drawn at. Where the line is too narrow for all of them they are made smaller alike.
+ */
+function shareSmc(r, line) {
+  const six = SMC_WIDTH * 0.72, k = Math.min(1, r.w / ((SCORE_W + SCORE_GAP + six) * line)), w = six * k * line;
+  return { score: { ...r, w: SCORE_W * k * line }, six: { ...r, x: r.x + r.w - w, w }, u: k * line };
 }
 
 /** A range as the chart can draw it (src/analyzers/range.js), or null. */
@@ -788,6 +791,7 @@ function volLine(c, vol, right, cy, size, maxW) {
  * ex.doubles (doublesOf; undefined: none, the chart as ever): the double top / bottom, its M (W) behind the candles, its marks over them.
  * ex.patterns (patternsOf; undefined: none, the chart as ever): the head & shoulders or flag, drawn as the double tops are.
  * ex.engulfing (engulfOf; undefined: none, the chart as ever): the engulfing candle's frame, behind the candles.
+ * ex.zoom (undefined: none, the chart as ever): the candles' width as a share of the usual one (the floating window: more candles).
  * ex.view (chartView's input; undefined: none, the chart as ever): scrolled back and zoomed (the dashboard), with
  * a price scale of round numbers in the column right of the candles (kept with a view even without a level engine).
  * Returns the view as drawn (undefined without one).
@@ -812,7 +816,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const right = area.x + area.w - gut;
   // a view (the dashboard's chart, scrolled and zoomed): its slot and offset, kept within their limits (chartView)
   const V = ex.view ? chartView(ex.view, all.length, right - area.x, slot0) : null;
-  const slot = V ? V.slot : slot0;
+  const slot = V ? V.slot : ex.zoom > 0 ? Math.min(slot0, Math.max(slot0 * ex.zoom, (right - area.x) / Math.max(1, all.length))) : slot0;
   // list: the candles shown; objs: the candles the chart's objects are placed on, list[k] = objs[i0 + k]. Without a
   // view both are the newest candles that fit, the newest at the right edge; with one the objects keep the whole
   // timeline (a pattern, a line or a range whose candles are partly scrolled off is still drawn, clipped at the edges)
@@ -823,7 +827,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     list = all.slice(i0, Math.min(n, Math.ceil(n - V.offset)));
     objs = all;
   } else {
-    list = all.slice(-Math.max(1, Math.floor((area.w - gut) / slot)));
+    list = all.slice(-Math.max(1, Math.floor((area.w - gut) / slot + 1e-9)));
     objs = list;
   }
   // (y0 .. y1: the candles' box; yf: the top of the floating line at its bottom; fit: the prices at its top and
@@ -1326,14 +1330,6 @@ export function engineExtra(width, base, lines = 1) {
   return n * line - gap;
 }
 
-/**
- * How much taller a picture `width` × `height` of base height `base` is made for the structure score's cards (src/ui/scoreDraw.js): a row
- * as high as the E / I line where they need one of their own, 0 where they stand beside the six state cards.
- */
-export function scoreExtra(width, height, base) {
-  return scoreRow(width, height) ? Math.round(SMC_H * lineOf(width, base).line) : 0;
-}
-
 /** How much taller a picture is made for the RSI engine's line alone (engineExtra of one line). */
 export function rsiExtra(width, base) {
   return engineExtra(width, base, 1);
@@ -1725,27 +1721,29 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * doubles (optional, src/analyzers/doubles.js doubleReading; null: none now): the double top / bottom on the chart (src/ui/doubleDraw.js); with the key missing or null the chart is drawn exactly as before.
  * patterns (optional, src/data/patternFeed.js: hsReading or flagReading; null: none now): the head & shoulders or flag (src/ui/patternDraw.js); engulfing (optional, src/analyzers/engulfing.js engulfReading; null: none now): the engulfing frame (src/ui/engulfDraw.js); with the keys missing or null the chart is drawn exactly as before.
  * score (optional, src/data/scoreFeed.js; not known: dashes): the structure score's two cards, Bearish % and Bullish %, at the left of the
- * E / I line with its six cards moved to the right (a little smaller only where both do not fit), or in a row of their own right above it
- * where the picture is not wide (src/ui/scoreDraw.js); with the key missing the line is drawn exactly as before.
+ * E / I line with its six cards moved to the right, all of them a little smaller where the line is narrow (shareSmc, src/ui/scoreDraw.js);
+ * with the key missing the line is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * view (optional; only the dashboard's chart, src/ui/chartBoard.js, has one: the floating window is drawn
  * without it, exactly as ever): { offset, slot, price } (chartView), the chart scrolled back by `offset` candles
  * and zoomed to `slot` px per candle, on its own price scale `price` (null: the scale fits what is in the
  * window). Everything on the chart moves and scales with the candles. The rest of the picture is the same.
+ * zoom (optional; the floating window's, src/ui/videoPip.js): the candles' width as a share of their usual one, so more of them are seen;
+ * never so narrow that the candles there are leave a part of the chart empty. Left out: the usual width.
  * Returns the layout used; with a view also L.view: the view as drawn (chartView's, with n the candles, slot0
  * the default slot, x0 / x1 the left and right edge of the candles, fit the prices at the chart's top and bottom
  * on the scale that fits, price those on its own scale as drawn (priceView) or null).
  */
-export function drawPip(c, model, { width, height, radius = 0, base = height, view } = {}) {
+export function drawPip(c, model, { width, height, radius = 0, base = height, view, zoom } = {}) {
   const extra = (Array.isArray(model.lines) ? model.lines : []).filter((p) => Array.isArray(p) && p.length);
   const trend = model.trend?.bias ? model.trend : null;
   const rsi = model.rsi === undefined ? null : { now: rsiOf(model.rsi) }; // now null: unknown, the line says so
   const flow = model.flow === undefined ? null : flowOf(model.flow);
   const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
-  const score = model.score === undefined ? null : scoreOf(model.score), own = score && scoreRow(width, height) ? 1 : 0; // own: a row of their own
-  const heights = [SMC_H, ...(own ? [SMC_H] : []), ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : [])];
-  const below = 1 + own + (trend ? 1 : 0) + extra.length;
+  const score = model.score === undefined ? null : scoreOf(model.score);
+  const heights = [SMC_H, ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : [])];
+  const below = 1 + (trend ? 1 : 0) + extra.length;
   const L = pipLayout(width, height, radius, heights.length, b, heights);
   // the RSI and volume lines: their state chips one over the other, as wide (the same k)
   const rsiAt = rsi ? L.rows[below] : null, flowAt = flow ? L.rows[below + (rsi ? 1 : 0)] : null;
@@ -1757,7 +1755,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
   c.fillRect(0, 0, width, height);
   c.globalAlpha = model.live ? 1 : FROZEN;
   const seen = candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.head, L.line, {
-    view,
+    view, zoom,
     adx: adxOf(trend?.M5, model.adx) ?? undefined,
     status: model.status,
     vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
@@ -1768,10 +1766,11 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     patterns: model.patterns == null ? undefined : patternsOf(model.patterns),
     engulfing: model.engulfing == null ? undefined : engulfOf(model.engulfing),
   });
-  smcLine(c, model.smc ?? smcOf(null), score && !own ? besideScore(L.smc, L.line) : L.smc, L.line);
-  if (score) scoreCards(c, score, own ? L.rows[1] : { ...L.smc, w: SCORE_W * L.line }, L.line, Boolean(own), { text, measure, roundRect, mark, alpha, colors: COLORS, card: SMC_CARD });
-  if (trend) trendRow(c, trend, L.rows[1 + own], L.line, { text, measure, roundRect, alpha, colors: TREND_COLORS });
-  extra.forEach((parts, i) => row(c, parts, L.rows[i + 1 + own + (trend ? 1 : 0)]));
+  const share = score ? shareSmc(L.smc, L.line) : null;
+  smcLine(c, model.smc ?? smcOf(null), share?.six ?? L.smc, L.line);
+  if (score) scoreCards(c, score, share.score, share.u, { text, measure, roundRect, mark, alpha, colors: COLORS, card: SMC_CARD });
+  if (trend) trendRow(c, trend, L.rows[1], L.line, { text, measure, roundRect, alpha, colors: TREND_COLORS });
+  extra.forEach((parts, i) => row(c, parts, L.rows[i + 1 + (trend ? 1 : 0)]));
   if (rsi) rsiRow(c, rsi.now, rsiAt, rf, k);
   if (flow) flowRow(c, flow, flowAt, ff, k);
   c.globalAlpha = 1;

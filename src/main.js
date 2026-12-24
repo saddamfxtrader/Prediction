@@ -27,7 +27,7 @@ import { Speaker, BreakoutSound, ConfirmedSound } from './ui/sound.js';
  */
 const win = document.getElementById('app-window');
 const sessions = new SessionBar(win.querySelector('[data-ref="sessions"]'));
-const board = new ChartBoard(win.querySelector('[data-ref="board"]'), { body: win.querySelector('.body'), score: true });
+const board = new ChartBoard(win.querySelector('[data-ref="board"]'), { body: win.querySelector('.body') });
 
 /** Live data: connected, rebuilt and trading. Otherwise the floating window is dimmed. */
 const isLive = (e) => e.status.connection === 'live' && e.synced && !e.isStale() && Boolean(e.session);

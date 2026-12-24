@@ -460,7 +460,7 @@ Bullish % = (27.63 + 50) ÷ (27.63 + 24.17 + 100) × 100 = 51.14 → কার�
 | `src/ui/scoreDraw.js` (নতুন) | দুই কার্ড ও প্রমাণের বার (নকশা E) |
 | `src/data/timeframeEngine.js` | `ctx.closed`: `v`, `bv`-সহ বন্ধ M5 ক্যান্ডেল (একটি লাইন) |
 | `src/main.js`, `src/ui/pipDraw.js` | ছবির model-এ `score`, আর তা আঁকা |
-| `src/ui/videoPip.js`, `src/ui/chartBoard.js` | লম্বা ছবিতে কার্ডের নিজের সারির জন্য ছবি ততটুকু লম্বা |
+| `src/ui/videoPip.js`, `src/ui/chartBoard.js` | লম্বা ছবিতে কার্ডের নিজের সারির জন্য ছবি ততটুকু লম্বা (পরে বাদ: কার্ড এখন সব মাপেই ছয় কার্ডের সারিতে) |
 | `sw.js` | তিন নতুন ফাইল `SHELL`-এ, `CACHE` v82 |
 | `tests/structureScore.test.js`, `scoreFeed.test.js`, `scorePip.test.js` (নতুন), `README.md` | Section 15-এর test; সৎ বর্ণনা |
 
