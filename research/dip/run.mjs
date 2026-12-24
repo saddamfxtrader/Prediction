@@ -9,7 +9,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { parseKline } from '../../src/core/utils.js';
 import { moved, won, money, MS } from '../paper/rule.mjs';
-import { dips } from './rule.mjs';
+import { moments } from './rule.mjs';
 
 const START = Date.UTC(2026, 11, 25), END = Date.UTC(2027, 0, 22), WARM = 1300;
 const here = new URL('./', import.meta.url), run = promisify(execFile), iso = (t) => new Date(t).toISOString().slice(0, 16), pc = (x) => (100 * x).toFixed(1);
@@ -40,20 +40,24 @@ async function candles(interval, ms, first, last) {
   return parts.flat();
 }
 const [M1, M5, M15] = await Promise.all([candles('1m', MS.M1, from, to + 10 * MS.M1), candles('5m', MS.M5, from - WARM * MS.M5, to), candles('15m', MS.M15, from - WARM * MS.M15, to)]);
-const m1 = new Map(M1.map((x) => [x.t, x])), list = [];
-for (const [T, side] of dips(M5, M15)) {
-  if (T < from || T >= to) continue;
+const m1 = new Map(M1.map((x) => [x.t, x])), all = [];
+for (const [T, x] of moments(M5, M15)) {
+  if (T < from || T >= to || x.card < 0) continue;
   const move = moved(m1, T), late = moved(m1, T, 1);
-  if (move !== null && late !== null) list.push({ T, side, first: !list.length, move, late });
+  if (move !== null && late !== null) all.push({ T, ...x, move, late });
 }
-const out = { from: iso(from), to: iso(to), bets: list.length };
-console.log(`${out.from} → ${out.to} UTC: ${list.length} bets, ${(list.length / ((to - from) / 864e5)).toFixed(1)} a day`);
-for (const [key, when] of [['move', 'at once'], ['late', 'a minute late']]) {
-  const r = won(list, 1, key), m = money(list, 1, key);
-  out[key] = { ...r, ...m };
-  console.log(`${when.padEnd(13)} won ${pc(r.p)} % (95 %: ${pc(r.low)} – ${pc(r.high)}) of ${r.n} | $1 → $2: ${m.cash} $, ${((100 * m.cash) / m.staked).toFixed(1)} per 100 staked, worst day ${m.worstDay}, ${m.row} losses in a row`);
+const out = { from: iso(from), to: iso(to) }, days = (to - from) / 864e5;
+console.log(`${out.from} → ${out.to} UTC`);
+for (const [name, take] of [['dip', (x) => x.kind === 'dip'], ['dip on the quarter', (x) => x.kind === 'dip' && x.quarter], ['chase', (x) => x.kind === 'chase']]) {
+  const list = all.filter(take).map((x, i) => ({ ...x, first: !i }));
+  out[name] = { bets: list.length };
+  for (const [key, when] of [['move', 'at once'], ['late', 'a minute late']]) {
+    const r = won(list, 1, key), m = money(list, 1, key);
+    out[name][key] = { ...r, ...m };
+    console.log(`${name.padEnd(18)} ${when.padEnd(13)} ${pc(r.p)} % (95 %: ${pc(r.low)} – ${pc(r.high)}) of ${r.n}, ${(r.n / days).toFixed(1)} a day | $1 → $2: ${m.cash} $, ${((100 * m.cash) / m.staked).toFixed(1)} per 100 staked, worst day ${m.worstDay}, ${m.row} losses in a row`);
+  }
 }
-const up = [out.move.p, out.late.p].map((p) => p > 0.5);
-out.verdict = up.every(Boolean) ? 'HOLDS' : up.some(Boolean) ? 'NOT CLEAR' : 'BROKEN';
-console.log(`the dip: ${out.verdict}`);
+const over = (x) => [x.move.p, x.late.p].map((p) => p > 0.5), say = (l, yes, no) => (l.every((x) => x) ? yes : l.some((x) => x) ? 'NOT CLEAR' : no);
+out.verdict = { dip: say(over(out.dip), 'HOLDS', 'BROKEN'), chase: say(over(out.chase).map((x) => !x), 'HOLDS', 'BROKEN') };
+console.log(`DIP: ${out.verdict.dip}; DON'T CHASE: ${out.verdict.chase}`);
 if (!check) fs.writeFileSync(new URL('result.json', here), `${JSON.stringify(out, null, 1)}\n`);
