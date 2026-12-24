@@ -1,0 +1,30 @@
+{
+ "table": {
+  "M1": {
+   "none": 396,
+   "one": 615,
+   "two": 432,
+   "three": 58,
+   "moved": 0
+  },
+  "M15": {
+   "none": 357,
+   "one": 665,
+   "two": 385,
+   "three": 94,
+   "moved": 0
+  }
+ },
+ "minutes": {
+  "compared": 22785,
+  "different": 0,
+  "secondsWithoutTrade": 117699
+ },
+ "rows": {
+  "seconds": 18000,
+  "lines": 46361,
+  "live": 8686,
+  "different": 0,
+  "distanceOff": 0
+ }
+}

@@ -103,6 +103,7 @@
 import { VOL_LEVELS } from '../analyzers/volatility.js';
 import { ROLES as LEVEL_ROLES, STATES as LEVEL_STATES } from '../analyzers/levels.js';
 import { trendlinesOf, trendBack, trendFront, trendSegments } from './trendDraw.js';
+import { trendlineRowsOf, trendlineRows } from './trendlineRow.js';
 import { doublesOf, doubleBack, doubleFront } from './doubleDraw.js';
 import { patternsOf, patternBack, patternFront } from './patternDraw.js';
 import { engulfOf, engulfBack } from './engulfDraw.js';
@@ -969,6 +970,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // the dashboard's price scale: round numbers in the column, clear of the key level's texts and the floating line
   // (hi and lo: the prices at the box's top and bottom)
   if (V) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area: tags, gut, line, band: lvBand, priceY: priceLine ? priceY : null });
+  // the M1 and M15 trendlines in two rows of words under the ADX line (undefined: none, the chart as ever); they take no room: nothing else moves
+  if (ex.trendlineRows) trendlineRows(c, ex.trendlineRows, { area, right, line, k: AX?.legend.k, measure, text: rimmed, colors: ADX_COLORS });
   // the floating line at the bottom of the chart, over everything on it (it takes no room of its own: what
   // lies behind it is drawn whole and shows between its texts): the key level's reading at its left, the
   // market's volatility at its right
@@ -1713,6 +1716,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
     level: model.level === undefined ? undefined : levelOf(model.level),
     trendlines: model.trendlines == null ? undefined : trendlinesOf(model.trendlines),
+    trendlineRows: model.trendlineRows == null ? undefined : trendlineRowsOf(model.trendlineRows),
     doubles: model.doubles == null ? undefined : doublesOf(model.doubles),
     patterns: model.patterns == null ? undefined : patternsOf(model.patterns),
     engulfing: model.engulfing == null ? undefined : engulfOf(model.engulfing),
