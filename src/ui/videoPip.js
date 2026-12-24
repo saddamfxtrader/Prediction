@@ -1,4 +1,4 @@
-import { drawPip, CORNER_CSS, engineExtra } from './pipDraw.js';
+import { drawPip, CORNER_CSS, engineExtra, scoreExtra } from './pipDraw.js';
 
 /**
  * Mobile pop-out. Phones have no Document Picture-in-Picture, but Android Chrome and
@@ -8,7 +8,8 @@ import { drawPip, CORNER_CSS, engineExtra } from './pipDraw.js';
  * What it shows: the M5 chart and the E / I structure of M1, M5 and M15 (src/ui/pipDraw.js),
  * painted edge to edge and clear of the rounded corners. With the RSI and volume engines (a model
  * with an rsi or flow key) the picture is made taller by their lines, so the chart and the other
- * lines keep their size.
+ * lines keep their size; so it is for the structure score's cards (a score key) where they need a
+ * row of their own (a window that is not wide).
  */
 const FPS_MS = 500;
 /** Shape asked for: 16:9, the usual floating-window shape. Phones may give another; the drawing follows. */
@@ -54,13 +55,13 @@ const engineLines = (lines) => (lines === true ? 1 : Math.max(0, Math.floor(Numb
 
 /**
  * The picture for a base shape: pictureSize's, made taller by the engines' lines (lines: how many,
- * or true for one), never past the tallest shape a window takes. base: the height the chart and
- * lines are sized for.
+ * or true for one) and, with the structure score's cards (score), by their own row where they need
+ * one, never past the tallest shape a window takes. base: the height the chart and lines are sized for.
  */
-export function pictureFrame(aspect, lines = 0) {
-  const { width, height } = pictureSize(aspect), n = engineLines(lines);
-  if (!n) return { width, height, base: height };
-  return { width, height: Math.min(height + engineExtra(width, height, n), Math.floor(width / MIN_ASPECT)), base: height };
+export function pictureFrame(aspect, lines = 0, score = false) {
+  const { width, height } = pictureSize(aspect), n = engineLines(lines), tall = height + (n ? engineExtra(width, height, n) : 0);
+  if (!n && !score) return { width, height, base: height };
+  return { width, height: Math.min(tall + (score ? scoreExtra(width, tall, height) : 0), Math.floor(width / MIN_ASPECT)), base: height };
 }
 
 /**
@@ -68,10 +69,10 @@ export function pictureFrame(aspect, lines = 0) {
  * picture's shape grows with the base's. Gives the same base for the shape its own picture has, so
  * a phone that sizes its window to the picture settles at once.
  */
-export function baseAspect(windowAspect, lines = 0) {
+export function baseAspect(windowAspect, lines = 0, score = false) {
   const want = Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, windowAspect || ASPECT)), n = engineLines(lines);
-  if (!n) return want;
-  const shape = (a) => { const f = pictureFrame(a, n); return f.width / f.height; };
+  if (!n && !score) return want;
+  const shape = (a) => { const f = pictureFrame(a, n, score); return f.width / f.height; };
   let lo = MIN_ASPECT, hi = MAX_ASPECT;
   if (shape(hi) <= want) return hi;
   if (shape(lo) >= want) return lo;
@@ -94,6 +95,7 @@ export class VideoPip {
     this.active = false;
     this.aspect = ASPECT;
     this.lines = 0;
+    this.score = false;
     this.winW = null;
     this.lastDraw = -Infinity;
     this.canvas = document.createElement('canvas');
@@ -178,15 +180,16 @@ export class VideoPip {
       android: /Android/i.test(globalThis.navigator?.userAgent ?? ''),
     });
     const aspect = Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, pw.width / pw.height));
-    const frame = pictureFrame(this.aspect, this.lines), shown = frame.width / frame.height;
-    if (Math.abs(aspect - shown) / shown >= 0.05) this.aspect = baseAspect(aspect, this.lines);
+    const frame = pictureFrame(this.aspect, this.lines, this.score), shown = frame.width / frame.height;
+    if (Math.abs(aspect - shown) / shown >= 0.05) this.aspect = baseAspect(aspect, this.lines, this.score);
     this.refresh(true);
   }
 
   /** Paints the picture, unless it would be exactly the last one (nothing on it changed) and not forced. */
   #draw(model, force = false) {
     this.lines = (model.rsi !== undefined ? 1 : 0) + (model.flow !== undefined ? 1 : 0);
-    const { width, height, base } = pictureFrame(this.aspect, this.lines);
+    this.score = model.score !== undefined;
+    const { width, height, base } = pictureFrame(this.aspect, this.lines, this.score);
     const opts = { width, height, radius: (CORNER_CSS * width) / (this.winW || ASSUMED_CSS_W), base };
     const sig = JSON.stringify([model, opts]);
     if (!force && sig === this.lastSig && this.canvas.width === width && this.canvas.height === height) return;

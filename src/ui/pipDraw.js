@@ -110,6 +110,7 @@ import { engulfOf, engulfBack } from './engulfDraw.js';
 import { lineSpan, structureLine, structureWords } from './structureDraw.js';
 import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxNames, adxSegments } from './adxDraw.js';
 import { trendOf, trendRow, TREND_ROW, TREND_H } from './adxCard.js';
+import { scoreOf, scoreRow, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -475,6 +476,12 @@ function smcLine(c, rows, r, line = r.h) {
     c.fill();
   }
   for (const { row, at, full } of groups) row.cells.forEach((cell, i) => smcCard(c, cell, at[i], y, s, full));
+}
+
+/** The six state cards' box beside the score's cards: at the line's right end, as wide as they are, or what is left of the line. */
+function besideScore(r, line) {
+  const w = Math.min(SMC_WIDTH * 0.72 * line, r.w - (SCORE_W + SCORE_GAP) * line);
+  return { ...r, x: r.x + r.w - w, w };
 }
 
 /** A range as the chart can draw it (src/analyzers/range.js), or null. */
@@ -1319,6 +1326,14 @@ export function engineExtra(width, base, lines = 1) {
   return n * line - gap;
 }
 
+/**
+ * How much taller a picture `width` × `height` of base height `base` is made for the structure score's cards (src/ui/scoreDraw.js): a row
+ * as high as the E / I line where they need one of their own, 0 where they stand beside the six state cards.
+ */
+export function scoreExtra(width, height, base) {
+  return scoreRow(width, height) ? Math.round(SMC_H * lineOf(width, base).line) : 0;
+}
+
 /** How much taller a picture is made for the RSI engine's line alone (engineExtra of one line). */
 export function rsiExtra(width, base) {
   return engineExtra(width, base, 1);
@@ -1709,6 +1724,9 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * trendlines on the chart (src/ui/trendDraw.js); with the key missing or null the chart is drawn exactly as before.
  * doubles (optional, src/analyzers/doubles.js doubleReading; null: none now): the double top / bottom on the chart (src/ui/doubleDraw.js); with the key missing or null the chart is drawn exactly as before.
  * patterns (optional, src/data/patternFeed.js: hsReading or flagReading; null: none now): the head & shoulders or flag (src/ui/patternDraw.js); engulfing (optional, src/analyzers/engulfing.js engulfReading; null: none now): the engulfing frame (src/ui/engulfDraw.js); with the keys missing or null the chart is drawn exactly as before.
+ * score (optional, src/data/scoreFeed.js; not known: dashes): the structure score's two cards, Bearish % and Bullish %, at the left of the
+ * E / I line with its six cards moved to the right (a little smaller only where both do not fit), or in a row of their own right above it
+ * where the picture is not wide (src/ui/scoreDraw.js); with the key missing the line is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * view (optional; only the dashboard's chart, src/ui/chartBoard.js, has one: the floating window is drawn
@@ -1725,8 +1743,9 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
   const rsi = model.rsi === undefined ? null : { now: rsiOf(model.rsi) }; // now null: unknown, the line says so
   const flow = model.flow === undefined ? null : flowOf(model.flow);
   const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
-  const heights = [SMC_H, ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : [])];
-  const below = 1 + (trend ? 1 : 0) + extra.length;
+  const score = model.score === undefined ? null : scoreOf(model.score), own = score && scoreRow(width, height) ? 1 : 0; // own: a row of their own
+  const heights = [SMC_H, ...(own ? [SMC_H] : []), ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : [])];
+  const below = 1 + own + (trend ? 1 : 0) + extra.length;
   const L = pipLayout(width, height, radius, heights.length, b, heights);
   // the RSI and volume lines: their state chips one over the other, as wide (the same k)
   const rsiAt = rsi ? L.rows[below] : null, flowAt = flow ? L.rows[below + (rsi ? 1 : 0)] : null;
@@ -1749,9 +1768,10 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     patterns: model.patterns == null ? undefined : patternsOf(model.patterns),
     engulfing: model.engulfing == null ? undefined : engulfOf(model.engulfing),
   });
-  smcLine(c, model.smc ?? smcOf(null), L.smc, L.line);
-  if (trend) trendRow(c, trend, L.rows[1], L.line, { text, measure, roundRect, alpha, colors: TREND_COLORS });
-  extra.forEach((parts, i) => row(c, parts, L.rows[i + 1 + (trend ? 1 : 0)]));
+  smcLine(c, model.smc ?? smcOf(null), score && !own ? besideScore(L.smc, L.line) : L.smc, L.line);
+  if (score) scoreCards(c, score, own ? L.rows[1] : { ...L.smc, w: SCORE_W * L.line }, L.line, Boolean(own), { text, measure, roundRect, mark, alpha, colors: COLORS, card: SMC_CARD });
+  if (trend) trendRow(c, trend, L.rows[1 + own], L.line, { text, measure, roundRect, alpha, colors: TREND_COLORS });
+  extra.forEach((parts, i) => row(c, parts, L.rows[i + 1 + own + (trend ? 1 : 0)]));
   if (rsi) rsiRow(c, rsi.now, rsiAt, rf, k);
   if (flow) flowRow(c, flow, flowAt, ff, k);
   c.globalAlpha = 1;

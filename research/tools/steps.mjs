@@ -1,0 +1,5 @@
+/* node research/tools/steps.mjs: the starting numbers, each correction alone, and all of them, against the rivals. Tune part. */
+import { scores, tables, auc, jumps } from '../lib/evaluate.mjs'; import { PERIODS } from '../lib/periods.mjs'; import { FIX, FIXED } from '../lib/settings.mjs';
+const part = process.argv[2] ?? 'tune', sets = { START: {}, ...FIX, FIXED, 'FIXED equal': { ...FIXED, part: { W: 0 } } }, D = await scores(PERIODS[part], sets, { step: 15 });
+const names = Object.keys(sets), list = [...names.map((k) => D.s[k]), D.a, D.c], scale = [...names.map(() => 20), 2000, 2000], f = (x) => x.toFixed(4);
+for (const y of ['t1', 't2']) { const r = auc(tables(D, y, list, { scale }), { times: 500 }); console.log(`\n${part} ${y}: ups ${D[y].filter((v) => v > 0).length}, downs ${D[y].filter((v) => v < 0).length}, days ${r.blocks}`); [...names, 'rival a: six directions', 'rival c: place in 40 M15'].forEach((k, i) => console.log(`  ${k.padEnd(26)} ${f(r.auc[i])} [${r.ci[i].map(f)}]   START − this ${f(r.diff[i])} [${r.diffCi[i].map(f)}]`)); }

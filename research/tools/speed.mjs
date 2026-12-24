@@ -1,0 +1,4 @@
+/* node research/tools/speed.mjs: time of one whole calculation (999 candles × 3, with the 60-minute replay). */
+import fs from 'node:fs'; import { prepare, scoreAt, TFS } from '../lib/structureScore.js'; import { FINAL } from '../lib/final.js';
+const D = JSON.parse(fs.readFileSync(new URL('../../mockups/trendlines/data/candles.json', import.meta.url))), C = Object.fromEntries(TFS.map((tf) => [tf, D[tf].slice(-999).map(([t, o, h, l, c, v, , bv]) => ({ t, o, h, l, c, v, bv }))])), asOf = C.M1.at(-1).t + 60000, v = [];
+for (let i = 0; i < 60; i++) { const a = performance.now(); const P = prepare(C, FINAL); for (let k = 59; k >= 0; k--) scoreAt(P, asOf - k * 60000); v.push(performance.now() - a); } v.sort((a, b) => a - b); console.log('ms: median', v[30].toFixed(1), 'most', v.at(-1).toFixed(1));

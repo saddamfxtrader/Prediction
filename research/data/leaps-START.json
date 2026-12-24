@@ -1,0 +1,1725 @@
+{
+ "n": 157,
+ "by": {
+  "M15-I break or failure": 30,
+  "M15-E break": 32,
+  "M15-E failed / came back": 74,
+  "only M5 (and M1)": 21
+ },
+ "m1": {
+  "n": 161280,
+  "p95": 3.72,
+  "max": 19.98,
+  "over15": 28
+ },
+ "list": [
+  {
+   "at": "2026-02-26T09:15",
+   "from": 40,
+   "to": 70,
+   "news": [
+    "M1-I bos▲",
+    "M1-E choch▲",
+    "M5-I choch▲",
+    "M5-E choch▲",
+    "M15-I choch▲"
+   ]
+  },
+  {
+   "at": "2026-02-27T04:15",
+   "from": 56,
+   "to": 83,
+   "news": [
+    "M1-I bos▲",
+    "M15-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-02-27T07:30",
+   "from": 71,
+   "to": 46,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I bos▼",
+    "M1-E choch▼",
+    "M5-I bos▼",
+    "M5-E choch▼",
+    "M15-I choch▼"
+   ]
+  },
+  {
+   "at": "2026-03-01T03:00",
+   "from": 86,
+   "to": 61,
+   "news": [
+    "M1-I bos▼",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-01T19:15",
+   "from": 52,
+   "to": 23,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I bos▼",
+    "M1-E RECLAIMED",
+    "M5-I choch▼",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-03-02T15:00",
+   "from": 48,
+   "to": 78,
+   "news": [
+    "M15-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-03-05T07:45",
+   "from": 59,
+   "to": 33,
+   "news": [
+    "M1-I bos▼",
+    "M15-I RECLAIMED",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-03-06T01:45",
+   "from": 19,
+   "to": 48,
+   "news": [
+    "M1-E choch▲",
+    "M5-I choch▲",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-07T03:15",
+   "from": 33,
+   "to": 62,
+   "news": [
+    "M1-I bos▲",
+    "M15-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-03-07T03:30",
+   "from": 53,
+   "to": 18,
+   "news": [
+    "M1-I bos▼",
+    "M1-I bos▼",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-07T11:15",
+   "from": 24,
+   "to": 66,
+   "news": [
+    "M1-I choch▲",
+    "M1-E choch▲",
+    "M5-I RECLAIMED",
+    "M5-I STRUCTURE_FAILURE",
+    "M5-I choch▲",
+    "M5-E RECLAIMED",
+    "M5-E RECLAIMED",
+    "M5-E bos▲",
+    "M15-I RECLAIMED",
+    "M15-I bos▲"
+   ]
+  },
+  {
+   "at": "2026-03-09T05:45",
+   "from": 50,
+   "to": 84,
+   "news": [
+    "M1-I bos▲",
+    "M1-E RECLAIMED",
+    "M5-I bos▲",
+    "M5-E bos▲",
+    "M15-I bos▲",
+    "M15-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-03-09T10:00",
+   "from": 88,
+   "to": 61,
+   "news": [
+    "M5-E FAILED",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-10T04:00",
+   "from": 81,
+   "to": 54,
+   "news": [
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-10T04:15",
+   "from": 57,
+   "to": 82,
+   "news": [
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-03-11T13:15",
+   "from": 20,
+   "to": 70,
+   "news": [
+    "M1-I bos▲",
+    "M1-E bos▲",
+    "M5-I choch▲",
+    "M5-E choch▲",
+    "M15-I choch▲",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-15T12:45",
+   "from": 65,
+   "to": 37,
+   "news": [
+    "M1-I choch▼",
+    "M1-E choch▼",
+    "M5-I choch▼",
+    "M5-E choch▼",
+    "M15-I RECLAIMED",
+    "M15-I bos▼"
+   ]
+  },
+  {
+   "at": "2026-03-15T22:15",
+   "from": 83,
+   "to": 54,
+   "news": [
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-15T22:45",
+   "from": 60,
+   "to": 87,
+   "news": [
+    "M1-E bos▲",
+    "M5-I bos▲",
+    "M15-I RECLAIMED",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-03-16T23:15",
+   "from": 76,
+   "to": 50,
+   "news": [
+    "M1-I FAILED",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-16T23:30",
+   "from": 50,
+   "to": 81,
+   "news": [
+    "M1-I choch▲",
+    "M1-I bos▲",
+    "M1-E choch▲",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-03-20T04:45",
+   "from": 77,
+   "to": 49,
+   "news": [
+    "M1-I bos▼",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-20T05:00",
+   "from": 50,
+   "to": 76,
+   "news": [
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-03-20T05:30",
+   "from": 72,
+   "to": 44,
+   "news": [
+    "M1-I bos▼",
+    "M1-I bos▼",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-03-20T09:15",
+   "from": 68,
+   "to": 31,
+   "news": [
+    "M1-I bos▼",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-03-21T13:25",
+   "from": 65,
+   "to": 35,
+   "news": [
+    "M1-I choch▼",
+    "M1-E STRUCTURE_FAILURE",
+    "M5-I STRUCTURE_FAILURE",
+    "M5-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-21T15:00",
+   "from": 75,
+   "to": 44,
+   "news": [
+    "M15-I STRUCTURE_FAILURE",
+    "M15-I choch▼",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-23T06:45",
+   "from": 70,
+   "to": 43,
+   "news": [
+    "M1-I bos▼",
+    "M5-E choch▼",
+    "M15-I choch▼"
+   ]
+  },
+  {
+   "at": "2026-03-24T05:05",
+   "from": 67,
+   "to": 39,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I choch▼",
+    "M1-E bos▼",
+    "M5-I choch▼",
+    "M5-E bos▼"
+   ]
+  },
+  {
+   "at": "2026-03-28T08:45",
+   "from": 68,
+   "to": 43,
+   "news": [
+    "M1-I bos▼",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-28T23:15",
+   "from": 51,
+   "to": 19,
+   "news": [
+    "M15-I bos▼",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-03-29T15:55",
+   "from": 32,
+   "to": 63,
+   "news": [
+    "M1-I bos▲",
+    "M5-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-29T16:20",
+   "from": 34,
+   "to": 64,
+   "news": [
+    "M1-I choch▲",
+    "M1-E choch▲",
+    "M5-I choch▲",
+    "M5-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-03-29T17:45",
+   "from": 21,
+   "to": 72,
+   "news": [
+    "M1-I bos▲",
+    "M5-E STRUCTURE_FAILURE",
+    "M15-I FAILED",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-03-29T22:15",
+   "from": 69,
+   "to": 44,
+   "news": [
+    "M1-I bos▼",
+    "M1-I FAILED",
+    "M5-E choch▼",
+    "M15-I choch▼"
+   ]
+  },
+  {
+   "at": "2026-03-30T15:00",
+   "from": 31,
+   "to": 61,
+   "news": [
+    "M1-E choch▲",
+    "M5-I choch▲",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-03-30T17:15",
+   "from": 54,
+   "to": 26,
+   "news": [
+    "M1-I choch▼",
+    "M1-E bos▼",
+    "M5-I bos▼",
+    "M15-I RECLAIMED",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-03-31T11:15",
+   "from": 13,
+   "to": 42,
+   "news": [
+    "M1-I choch▲",
+    "M1-I bos▲",
+    "M1-E bos▲",
+    "M5-I choch▲",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-04-01T13:45",
+   "from": 68,
+   "to": 30,
+   "news": [
+    "M1-I choch▼",
+    "M1-E bos▼",
+    "M5-I bos▼",
+    "M15-I RECLAIMED",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-04-01T14:30",
+   "from": 35,
+   "to": 73,
+   "news": [
+    "M1-I bos▲",
+    "M15-I FAILED",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-04-02T15:00",
+   "from": 69,
+   "to": 43,
+   "news": [
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-04-03T07:10",
+   "from": 43,
+   "to": 69,
+   "news": [
+    "M1-I STRUCTURE_FAILURE",
+    "M1-I RECLAIMED",
+    "M1-I bos▲",
+    "M1-E RECLAIMED",
+    "M5-I bos▲",
+    "M5-E bos▲"
+   ]
+  },
+  {
+   "at": "2026-04-04T01:15",
+   "from": 55,
+   "to": 29,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I choch▼",
+    "M1-E RECLAIMED",
+    "M1-E bos▼",
+    "M5-I choch▼"
+   ]
+  },
+  {
+   "at": "2026-04-04T04:30",
+   "from": 30,
+   "to": 55,
+   "news": [
+    "M1-I bos▲",
+    "M1-E choch▲",
+    "M5-I FAILED",
+    "M5-I choch▲",
+    "M15-I FAILED"
+   ]
+  },
+  {
+   "at": "2026-04-04T20:05",
+   "from": 67,
+   "to": 39,
+   "news": [
+    "M1-I bos▼",
+    "M5-I choch▼",
+    "M5-E bos▼"
+   ]
+  },
+  {
+   "at": "2026-04-05T15:30",
+   "from": 35,
+   "to": 67,
+   "news": [
+    "M1-I bos▲",
+    "M5-E choch▲",
+    "M15-I choch▲",
+    "M15-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-04-07T14:00",
+   "from": 53,
+   "to": 28,
+   "news": [
+    "M1-E RECLAIMED",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-04-07T14:30",
+   "from": 13,
+   "to": 41,
+   "news": [
+    "M5-E FAILED",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-04-10T08:30",
+   "from": 37,
+   "to": 65,
+   "news": [
+    "M1-I bos▲",
+    "M1-I FAILED",
+    "M15-I FAILED",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-04-11T23:05",
+   "from": 79,
+   "to": 53,
+   "news": [
+    "M1-I choch▼",
+    "M1-E bos▼",
+    "M5-I bos▼",
+    "M5-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-04-12T20:45",
+   "from": 29,
+   "to": 56,
+   "news": [
+    "M1-E choch▲",
+    "M5-I choch▲",
+    "M5-E bos▲",
+    "M15-I bos▲"
+   ]
+  },
+  {
+   "at": "2026-04-14T20:15",
+   "from": 33,
+   "to": 64,
+   "news": [
+    "M1-E choch▲",
+    "M5-I choch▲",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-04-15T12:40",
+   "from": 39,
+   "to": 65,
+   "news": [
+    "M1-I bos▲",
+    "M1-E bos▲",
+    "M5-I bos▲",
+    "M5-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-04-16T10:15",
+   "from": 47,
+   "to": 17,
+   "news": [
+    "M1-I bos▼",
+    "M5-I choch▼",
+    "M5-E bos▼",
+    "M15-I bos▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-04-18T08:15",
+   "from": 51,
+   "to": 22,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I bos▼",
+    "M1-E bos▼",
+    "M5-I bos▼",
+    "M5-E bos▼",
+    "M15-I bos▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-04-21T15:00",
+   "from": 68,
+   "to": 43,
+   "news": [
+    "M1-E choch▼",
+    "M5-I choch▼",
+    "M5-E bos▼",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-I choch▼"
+   ]
+  },
+  {
+   "at": "2026-04-21T19:45",
+   "from": 52,
+   "to": 25,
+   "news": [
+    "M5-E bos▼",
+    "M15-I RECLAIMED",
+    "M15-I bos▼",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-04-24T06:00",
+   "from": 30,
+   "to": 56,
+   "news": [
+    "M1-I choch▲",
+    "M1-E RECLAIMED",
+    "M5-I bos▲",
+    "M5-E choch▲",
+    "M15-I choch▲"
+   ]
+  },
+  {
+   "at": "2026-04-27T05:30",
+   "from": 60,
+   "to": 32,
+   "news": [
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-04-27T15:00",
+   "from": 68,
+   "to": 38,
+   "news": [
+    "M1-I bos▼",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-04-29T02:00",
+   "from": 54,
+   "to": 80,
+   "news": [
+    "M1-I choch▼",
+    "M1-I FAILED",
+    "M15-I RECLAIMED",
+    "M15-I bos▲",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-04-30T11:45",
+   "from": 66,
+   "to": 31,
+   "news": [
+    "M1-I bos▼",
+    "M1-E choch▼",
+    "M5-I choch▼",
+    "M5-E bos▼",
+    "M15-I RECLAIMED",
+    "M15-I bos▼"
+   ]
+  },
+  {
+   "at": "2026-04-30T14:00",
+   "from": 81,
+   "to": 54,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I choch▲",
+    "M1-I STRUCTURE_FAILURE",
+    "M1-I choch▼",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-04-30T15:30",
+   "from": 53,
+   "to": 80,
+   "news": [
+    "M1-I bos▲",
+    "M1-I FAILED",
+    "M1-I RECLAIMED",
+    "M1-I bos▲",
+    "M1-E choch▲",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-05-03T21:45",
+   "from": 79,
+   "to": 53,
+   "news": [
+    "M1-I bos▼",
+    "M1-E RECLAIMED",
+    "M5-I choch▼",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-05-04T15:30",
+   "from": 77,
+   "to": 49,
+   "news": [
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-05-04T16:00",
+   "from": 52,
+   "to": 80,
+   "news": [
+    "M1-I bos▲",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-05-04T16:15",
+   "from": 79,
+   "to": 53,
+   "news": [
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-05-05T14:15",
+   "from": 86,
+   "to": 52,
+   "news": [
+    "M1-I choch▼",
+    "M1-E choch▼",
+    "M5-I choch▼",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-05-05T14:30",
+   "from": 54,
+   "to": 82,
+   "news": [
+    "M5-I STRUCTURE_FAILURE",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-05-06T19:15",
+   "from": 77,
+   "to": 51,
+   "news": [
+    "M1-I bos▼",
+    "M1-E RECLAIMED",
+    "M5-I bos▼",
+    "M5-E choch▼",
+    "M15-I choch▼"
+   ]
+  },
+  {
+   "at": "2026-05-07T02:00",
+   "from": 74,
+   "to": 47,
+   "news": [
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-05-07T10:45",
+   "from": 16,
+   "to": 46,
+   "news": [
+    "M1-I bos▲",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-05-09T04:45",
+   "from": 76,
+   "to": 46,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I bos▼",
+    "M1-I bos▼",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-05-10T20:45",
+   "from": 55,
+   "to": 27,
+   "news": [
+    "M1-I bos▼",
+    "M1-E bos▼",
+    "M15-I choch▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-05-10T22:45",
+   "from": 59,
+   "to": 85,
+   "news": [
+    "M1-I choch▼",
+    "M15-I choch▲",
+    "M15-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-05-12T07:45",
+   "from": 48,
+   "to": 21,
+   "news": [
+    "M1-I bos▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-05-15T00:15",
+   "from": 38,
+   "to": 74,
+   "news": [
+    "M1-I bos▲",
+    "M1-E choch▲",
+    "M5-I choch▲",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-05-15T02:00",
+   "from": 75,
+   "to": 40,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-E RECLAIMED",
+    "M5-I choch▼",
+    "M15-I RECLAIMED",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-05-16T23:10",
+   "from": 17,
+   "to": 44,
+   "news": [
+    "M1-I choch▲",
+    "M1-E STRUCTURE_FAILURE",
+    "M5-I STRUCTURE_FAILURE",
+    "M5-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-05-17T19:00",
+   "from": 50,
+   "to": 79,
+   "news": [
+    "M1-E bos▲",
+    "M5-I bos▲",
+    "M5-E choch▲",
+    "M15-I bos▲"
+   ]
+  },
+  {
+   "at": "2026-05-18T11:45",
+   "from": 51,
+   "to": 78,
+   "news": [
+    "M5-E bos▲",
+    "M15-I choch▲",
+    "M15-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-05-18T14:30",
+   "from": 60,
+   "to": 31,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I choch▲",
+    "M1-I STRUCTURE_FAILURE",
+    "M5-E RECLAIMED",
+    "M15-I choch▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-05-18T19:05",
+   "from": 38,
+   "to": 63,
+   "news": [
+    "M1-I FAILED",
+    "M1-I choch▲",
+    "M1-E choch▲",
+    "M5-I RECLAIMED",
+    "M5-I choch▲",
+    "M5-E bos▲"
+   ]
+  },
+  {
+   "at": "2026-05-18T19:45",
+   "from": 41,
+   "to": 72,
+   "news": [
+    "M5-E RECLAIMED",
+    "M15-I RECLAIMED",
+    "M15-I bos▲"
+   ]
+  },
+  {
+   "at": "2026-05-19T13:30",
+   "from": 50,
+   "to": 17,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I bos▼",
+    "M1-E RECLAIMED",
+    "M5-I bos▼",
+    "M5-E bos▼",
+    "M15-I RECLAIMED",
+    "M15-I bos▼"
+   ]
+  },
+  {
+   "at": "2026-05-19T13:35",
+   "from": 17,
+   "to": 44,
+   "news": [
+    "M1-I choch▲",
+    "M5-I STRUCTURE_FAILURE",
+    "M5-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-05-19T14:15",
+   "from": 46,
+   "to": 18,
+   "news": [
+    "M1-I FAILED",
+    "M1-I RECLAIMED",
+    "M1-I bos▼",
+    "M1-E FAILED",
+    "M1-E RECLAIMED",
+    "M5-I RECLAIMED",
+    "M5-E RECLAIMED",
+    "M15-I RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-05-20T00:15",
+   "from": 46,
+   "to": 16,
+   "news": [
+    "M1-E choch▼",
+    "M5-I choch▼",
+    "M5-E bos▼",
+    "M15-I RECLAIMED",
+    "M15-I bos▼"
+   ]
+  },
+  {
+   "at": "2026-05-20T00:30",
+   "from": 16,
+   "to": 55,
+   "news": [
+    "M1-I choch▲",
+    "M5-I STRUCTURE_FAILURE",
+    "M5-E STRUCTURE_FAILURE",
+    "M15-I FAILED"
+   ]
+  },
+  {
+   "at": "2026-05-20T01:30",
+   "from": 52,
+   "to": 19,
+   "news": [
+    "M1-E choch▼",
+    "M5-I RECLAIMED",
+    "M5-I choch▼",
+    "M5-E RECLAIMED",
+    "M15-I RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-05-20T13:30",
+   "from": 65,
+   "to": 38,
+   "news": [
+    "M1-I bos▼",
+    "M1-E choch▼",
+    "M5-I choch▼",
+    "M5-E choch▼",
+    "M15-I choch▼"
+   ]
+  },
+  {
+   "at": "2026-05-21T17:15",
+   "from": 30,
+   "to": 58,
+   "news": [
+    "M1-I bos▲",
+    "M1-E RECLAIMED",
+    "M5-I choch▲",
+    "M5-E choch▲",
+    "M15-I choch▲"
+   ]
+  },
+  {
+   "at": "2026-05-22T17:30",
+   "from": 32,
+   "to": 68,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I FAILED",
+    "M1-I choch▲",
+    "M1-E choch▲",
+    "M5-I RECLAIMED",
+    "M5-I bos▲",
+    "M5-E choch▲",
+    "M15-I choch▲"
+   ]
+  },
+  {
+   "at": "2026-05-24T14:15",
+   "from": 49,
+   "to": 17,
+   "news": [
+    "M1-I bos▼",
+    "M1-E bos▼",
+    "M5-I bos▼",
+    "M5-E choch▼",
+    "M15-I choch▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-05-24T22:15",
+   "from": 29,
+   "to": 67,
+   "news": [
+    "M15-I STRUCTURE_FAILURE",
+    "M15-I choch▲",
+    "M15-E STRUCTURE_FAILURE",
+    "M15-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-05-26T10:30",
+   "from": 38,
+   "to": 68,
+   "news": [
+    "M1-I bos▲",
+    "M5-E bos▲",
+    "M15-I choch▲",
+    "M15-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-05-26T14:45",
+   "from": 75,
+   "to": 40,
+   "news": [
+    "M5-I RECLAIMED",
+    "M5-E RECLAIMED",
+    "M15-I RECLAIMED",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-05-27T04:15",
+   "from": 42,
+   "to": 14,
+   "news": [
+    "M1-I choch▼",
+    "M5-E RECLAIMED",
+    "M15-I bos▼",
+    "M15-E bos▼"
+   ]
+  },
+  {
+   "at": "2026-05-29T03:15",
+   "from": 27,
+   "to": 58,
+   "news": [
+    "M1-I bos▲",
+    "M1-I FAILED",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-05-29T13:15",
+   "from": 48,
+   "to": 18,
+   "news": [
+    "M1-I bos▼",
+    "M1-E RECLAIMED",
+    "M5-I bos▼",
+    "M15-E bos▼"
+   ]
+  },
+  {
+   "at": "2026-05-29T13:45",
+   "from": 21,
+   "to": 54,
+   "news": [
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-05-29T14:00",
+   "from": 53,
+   "to": 24,
+   "news": [
+    "M1-I FAILED",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-05-29T15:15",
+   "from": 44,
+   "to": 71,
+   "news": [
+    "M15-I choch▲",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-05-31T02:30",
+   "from": 71,
+   "to": 42,
+   "news": [
+    "M1-I choch▼",
+    "M1-E bos▼",
+    "M5-I bos▼",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-06-01T02:15",
+   "from": 14,
+   "to": 52,
+   "news": [
+    "M1-I choch▲",
+    "M5-E FAILED",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-06-02T07:45",
+   "from": 22,
+   "to": 48,
+   "news": [
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-06-06T08:30",
+   "from": 32,
+   "to": 59,
+   "news": [
+    "M1-I bos▲",
+    "M1-E bos▲",
+    "M5-E choch▲",
+    "M15-I bos▲"
+   ]
+  },
+  {
+   "at": "2026-06-06T21:15",
+   "from": 29,
+   "to": 55,
+   "news": [
+    "M1-I bos▲",
+    "M1-E bos▲",
+    "M5-I bos▲",
+    "M5-E choch▲",
+    "M15-I choch▲"
+   ]
+  },
+  {
+   "at": "2026-06-07T12:15",
+   "from": 73,
+   "to": 37,
+   "news": [
+    "M5-E choch▼",
+    "M15-I RECLAIMED",
+    "M15-I bos▼"
+   ]
+  },
+  {
+   "at": "2026-06-07T22:15",
+   "from": 35,
+   "to": 63,
+   "news": [
+    "M1-I bos▲",
+    "M1-E choch▲",
+    "M5-I choch▲",
+    "M5-E choch▲",
+    "M15-I choch▲",
+    "M15-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-06-08T23:20",
+   "from": 57,
+   "to": 29,
+   "news": [
+    "M1-I STRUCTURE_FAILURE",
+    "M1-I choch▼",
+    "M1-E choch▼",
+    "M5-I bos▼",
+    "M5-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-06-09T04:35",
+   "from": 30,
+   "to": 59,
+   "news": [
+    "M1-I choch▲",
+    "M1-E bos▲",
+    "M5-I bos▲",
+    "M5-E bos▲"
+   ]
+  },
+  {
+   "at": "2026-06-09T07:30",
+   "from": 67,
+   "to": 40,
+   "news": [
+    "M1-I bos▼",
+    "M1-E bos▼",
+    "M5-I RECLAIMED",
+    "M5-I bos▼",
+    "M15-I choch▼"
+   ]
+  },
+  {
+   "at": "2026-06-11T17:30",
+   "from": 25,
+   "to": 69,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I choch▲",
+    "M1-E RECLAIMED",
+    "M1-E FAILED",
+    "M1-E choch▲",
+    "M5-I choch▲",
+    "M5-E STRUCTURE_FAILURE",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-I choch▲",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-06-12T14:55",
+   "from": 38,
+   "to": 64,
+   "news": [
+    "M1-I choch▲",
+    "M1-E bos▲",
+    "M5-I bos▲",
+    "M5-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-06-12T15:45",
+   "from": 72,
+   "to": 40,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I FAILED",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-06-12T17:00",
+   "from": 34,
+   "to": 75,
+   "news": [
+    "M1-I choch▲",
+    "M15-I RECLAIMED",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-06-12T17:30",
+   "from": 71,
+   "to": 42,
+   "news": [
+    "M1-I bos▼",
+    "M1-I FAILED",
+    "M1-I choch▲",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-06-13T16:25",
+   "from": 73,
+   "to": 47,
+   "news": [
+    "M1-I bos▼",
+    "M1-E bos▼",
+    "M5-I bos▼",
+    "M5-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-06-14T14:30",
+   "from": 44,
+   "to": 19,
+   "news": [
+    "M1-I bos▼",
+    "M1-E bos▼",
+    "M5-I bos▼",
+    "M15-I bos▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-06-16T02:15",
+   "from": 53,
+   "to": 23,
+   "news": [
+    "M1-I bos▼",
+    "M5-E bos▼",
+    "M15-I bos▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-06-17T06:30",
+   "from": 61,
+   "to": 33,
+   "news": [
+    "M1-I choch▼",
+    "M1-E bos▼",
+    "M5-I choch▼",
+    "M5-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-06-17T16:45",
+   "from": 83,
+   "to": 56,
+   "news": [
+    "M1-I choch▼",
+    "M1-I FAILED",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-06-18T15:00",
+   "from": 27,
+   "to": 53,
+   "news": [
+    "M1-E STRUCTURE_FAILURE",
+    "M5-I STRUCTURE_FAILURE",
+    "M5-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-06-18T15:15",
+   "from": 42,
+   "to": 14,
+   "news": [
+    "M1-I RECLAIMED",
+    "M1-I bos▼",
+    "M1-E RECLAIMED",
+    "M5-I bos▼",
+    "M15-I choch▼",
+    "M15-E bos▼"
+   ]
+  },
+  {
+   "at": "2026-06-19T13:45",
+   "from": 57,
+   "to": 86,
+   "news": [
+    "M1-E bos▲",
+    "M5-I bos▲",
+    "M15-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-06-20T13:45",
+   "from": 34,
+   "to": 60,
+   "news": [
+    "M15-I FAILED",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-06-20T14:15",
+   "from": 47,
+   "to": 20,
+   "news": [
+    "M15-I RECLAIMED",
+    "M15-I bos▼",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-06-20T14:45",
+   "from": 40,
+   "to": 67,
+   "news": [
+    "M1-I choch▼",
+    "M1-I STRUCTURE_FAILURE",
+    "M1-I choch▲",
+    "M1-E choch▲",
+    "M5-I choch▲",
+    "M15-I FAILED",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-06-21T07:30",
+   "from": 57,
+   "to": 31,
+   "news": [
+    "M1-I bos▼",
+    "M5-E choch▼",
+    "M15-I RECLAIMED",
+    "M15-I bos▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-06-21T07:45",
+   "from": 42,
+   "to": 76,
+   "news": [
+    "M1-I STRUCTURE_FAILURE",
+    "M1-I RECLAIMED",
+    "M1-I bos▲",
+    "M15-I FAILED",
+    "M15-I FAILED",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-06-21T08:00",
+   "from": 74,
+   "to": 41,
+   "news": [
+    "M5-E RECLAIMED",
+    "M15-I RECLAIMED",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-06-22T01:30",
+   "from": 43,
+   "to": 69,
+   "news": [
+    "M15-I bos▲",
+    "M15-E choch▲"
+   ]
+  },
+  {
+   "at": "2026-06-23T14:15",
+   "from": 24,
+   "to": 50,
+   "news": [
+    "M1-I bos▲",
+    "M5-E bos▲",
+    "M15-I choch▲"
+   ]
+  },
+  {
+   "at": "2026-06-24T11:45",
+   "from": 20,
+   "to": 50,
+   "news": [
+    "M1-E choch▲",
+    "M5-I choch▲",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-06-26T12:45",
+   "from": 49,
+   "to": 23,
+   "news": [
+    "M1-E choch▼",
+    "M5-I choch▼",
+    "M5-E bos▼",
+    "M15-I bos▼"
+   ]
+  },
+  {
+   "at": "2026-06-26T14:00",
+   "from": 41,
+   "to": 69,
+   "news": [
+    "M5-E choch▲",
+    "M15-I choch▲"
+   ]
+  },
+  {
+   "at": "2026-06-28T06:15",
+   "from": 49,
+   "to": 15,
+   "news": [
+    "M1-I bos▼",
+    "M5-I STRUCTURE_FAILURE",
+    "M5-E RECLAIMED",
+    "M15-E RECLAIMED"
+   ]
+  },
+  {
+   "at": "2026-06-28T10:00",
+   "from": 78,
+   "to": 50,
+   "news": [
+    "M1-I bos▼",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-06-28T15:15",
+   "from": 19,
+   "to": 51,
+   "news": [
+    "M1-E STRUCTURE_FAILURE",
+    "M5-I STRUCTURE_FAILURE",
+    "M5-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-06-28T22:45",
+   "from": 45,
+   "to": 19,
+   "news": [
+    "M1-I bos▼",
+    "M1-E bos▼",
+    "M5-I bos▼",
+    "M5-E RECLAIMED",
+    "M15-I choch▼"
+   ]
+  },
+  {
+   "at": "2026-06-29T12:45",
+   "from": 81,
+   "to": 52,
+   "news": [
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-07-01T01:30",
+   "from": 10,
+   "to": 43,
+   "news": [
+    "M1-I RECLAIMED",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-07-01T02:00",
+   "from": 65,
+   "to": 39,
+   "news": [
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-07-03T00:30",
+   "from": 59,
+   "to": 32,
+   "news": [
+    "M1-I bos▼",
+    "M1-E bos▼",
+    "M5-I bos▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-07-05T21:20",
+   "from": 49,
+   "to": 74,
+   "news": [
+    "M1-I choch▲",
+    "M1-E choch▲",
+    "M5-I choch▲",
+    "M5-E bos▲"
+   ]
+  },
+  {
+   "at": "2026-07-06T12:00",
+   "from": 50,
+   "to": 19,
+   "news": [
+    "M1-I choch▼",
+    "M1-E bos▼",
+    "M5-I choch▼",
+    "M5-E bos▼",
+    "M15-I RECLAIMED",
+    "M15-I bos▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-07-08T08:20",
+   "from": 57,
+   "to": 31,
+   "news": [
+    "M1-I bos▼",
+    "M1-E choch▼",
+    "M5-I choch▼",
+    "M5-E bos▼"
+   ]
+  },
+  {
+   "at": "2026-07-09T01:45",
+   "from": 66,
+   "to": 32,
+   "news": [
+    "M1-I bos▼",
+    "M15-I STRUCTURE_FAILURE",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-07-09T06:30",
+   "from": 36,
+   "to": 80,
+   "news": [
+    "M1-I bos▲",
+    "M1-E bos▲",
+    "M5-I RECLAIMED",
+    "M5-I bos▲",
+    "M5-E RECLAIMED",
+    "M15-I bos▲",
+    "M15-E bos▲"
+   ]
+  },
+  {
+   "at": "2026-07-10T20:30",
+   "from": 69,
+   "to": 40,
+   "news": [
+    "M1-E RECLAIMED",
+    "M5-I choch▼",
+    "M5-E bos▼",
+    "M15-I bos▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-07-10T20:45",
+   "from": 47,
+   "to": 72,
+   "news": [
+    "M15-I FAILED",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-07-11T15:45",
+   "from": 73,
+   "to": 41,
+   "news": [
+    "M15-I choch▼",
+    "M15-E FAILED"
+   ]
+  },
+  {
+   "at": "2026-07-12T16:15",
+   "from": 86,
+   "to": 56,
+   "news": [
+    "M1-I bos▼",
+    "M1-E bos▼",
+    "M5-I choch▼",
+    "M15-E STRUCTURE_FAILURE"
+   ]
+  },
+  {
+   "at": "2026-07-12T22:00",
+   "from": 53,
+   "to": 23,
+   "news": [
+    "M15-I bos▼",
+    "M15-E choch▼"
+   ]
+  },
+  {
+   "at": "2026-07-13T00:15",
+   "from": 36,
+   "to": 69,
+   "news": [
+    "M1-I bos▲",
+    "M1-I bos▲",
+    "M15-I choch▲",
+    "M15-E choch▲"
+   ]
+  }
+ ]
+}

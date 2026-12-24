@@ -1,0 +1,486 @@
+{
+ "cfg": "START",
+ "slots": {
+  "M1-I": {
+   "n": 81165,
+   "Q": [
+    0.82,
+    0.945,
+    1.069,
+    1.282,
+    1.481
+   ],
+   "bodyMed": 1.173,
+   "penMed": 0.478,
+   "clvMed": 0.999,
+   "choch": 51.1,
+   "sure": 50.3,
+   "quick": 35.7,
+   "mss": 26.4,
+   "prot": 47.7,
+   "thin": 19.2,
+   "multi": 35.8,
+   "eq": 0,
+   "spike": 7.9,
+   "hh": [
+    28.4,
+    36.7,
+    34.9
+   ],
+   "pow": [
+    1.51,
+    2.088,
+    2.929
+   ],
+   "swingAge": [
+    4,
+    5,
+    8
+   ],
+   "gapMed": 8,
+   "ever": {
+    "FRESH": 100,
+    "WEAKENING": 43.8,
+    "STRUCTURE_FAILURE": 20.4,
+    "EITHER": 39.2,
+    "FAILED": 20.9,
+    "RECLAIMED": 24.4,
+    "RETEST_HELD": 24.2,
+    "LEVEL_LOST": 47.6,
+    "ACCEPTED": 60.6
+   },
+   "failed": 39.2,
+   "live": {
+    "ACCEPTED": 25.8,
+    "FAILED": 11.4,
+    "RETEST_HELD": 11,
+    "LEVEL_LOST": 21.4,
+    "STRUCTURE_FAILURE": 9.5,
+    "RECLAIMED": 18.1,
+    "WEAKENING": 0.9,
+    "FRESH": 1.9
+   },
+   "noBos40": 10.7,
+   "noBos": [
+    12,
+    25,
+    42
+   ]
+  },
+  "M1-E": {
+   "n": 21076,
+   "Q": [
+    0.864,
+    1,
+    1.09,
+    1.308,
+    1.5
+   ],
+   "bodyMed": 1.388,
+   "penMed": 0.534,
+   "clvMed": 0.992,
+   "choch": 54,
+   "sure": 47.8,
+   "quick": 23.8,
+   "mss": 29.9,
+   "prot": 48.7,
+   "thin": 17.7,
+   "multi": 22.7,
+   "eq": 0,
+   "spike": 14.3,
+   "hh": [
+    31.4,
+    36.5,
+    32.1
+   ],
+   "pow": [
+    3.769,
+    4.974,
+    6.811
+   ],
+   "swingAge": [
+    15,
+    21,
+    32
+   ],
+   "gapMed": 32,
+   "ever": {
+    "FRESH": 100,
+    "WEAKENING": 52.6,
+    "RETEST_HELD": 25.6,
+    "LEVEL_LOST": 42.3,
+    "ACCEPTED": 59.4,
+    "FAILED": 27.7,
+    "RECLAIMED": 30.8,
+    "EITHER": 49.3,
+    "STRUCTURE_FAILURE": 27.5
+   },
+   "failed": 49.3,
+   "live": {
+    "FAILED": 19.4,
+    "LEVEL_LOST": 18.7,
+    "ACCEPTED": 20.8,
+    "RECLAIMED": 18.2,
+    "RETEST_HELD": 9.5,
+    "WEAKENING": 0.4,
+    "STRUCTURE_FAILURE": 12.3,
+    "FRESH": 0.7
+   },
+   "noBos40": 57.4,
+   "noBos": [
+    51,
+    101,
+    168
+   ]
+  },
+  "M5-I": {
+   "n": 14732,
+   "Q": [
+    0.787,
+    0.901,
+    1.037,
+    1.236,
+    1.437
+   ],
+   "bodyMed": 0.965,
+   "penMed": 0.373,
+   "clvMed": 0.893,
+   "choch": 54.2,
+   "sure": 47.4,
+   "quick": 31.5,
+   "mss": 21,
+   "prot": 42.3,
+   "thin": 23.6,
+   "multi": 40.1,
+   "eq": 0,
+   "spike": 3.6,
+   "hh": [
+    28.6,
+    37,
+    34.4
+   ],
+   "pow": [
+    1.452,
+    1.916,
+    2.604
+   ],
+   "swingAge": [
+    4,
+    5,
+    8
+   ],
+   "gapMed": 9,
+   "ever": {
+    "FRESH": 100,
+    "WEAKENING": 48.4,
+    "FAILED": 26,
+    "EITHER": 39.6,
+    "ACCEPTED": 57.6,
+    "RETEST_HELD": 30.9,
+    "LEVEL_LOST": 47.4,
+    "RECLAIMED": 24.1,
+    "STRUCTURE_FAILURE": 15.1
+   },
+   "failed": 39.6,
+   "live": {
+    "LEVEL_LOST": 21.3,
+    "ACCEPTED": 22,
+    "WEAKENING": 1,
+    "FAILED": 14.1,
+    "RETEST_HELD": 13.9,
+    "FRESH": 2.1,
+    "RECLAIMED": 17.9,
+    "STRUCTURE_FAILURE": 7.6
+   },
+   "noBos40": 14.9,
+   "noBos": [
+    14,
+    29,
+    49
+   ]
+  },
+  "M5-E": {
+   "n": 3941,
+   "Q": [
+    0.838,
+    0.977,
+    1.088,
+    1.294,
+    1.494
+   ],
+   "bodyMed": 1.219,
+   "penMed": 0.465,
+   "clvMed": 0.875,
+   "choch": 55,
+   "sure": 46.1,
+   "quick": 22.4,
+   "mss": 28.4,
+   "prot": 43.2,
+   "thin": 19.7,
+   "multi": 26.7,
+   "eq": 0,
+   "spike": 9.5,
+   "hh": [
+    30.3,
+    37.7,
+    32
+   ],
+   "pow": [
+    3.323,
+    4.211,
+    5.482
+   ],
+   "swingAge": [
+    15,
+    22,
+    32
+   ],
+   "gapMed": 34,
+   "ever": {
+    "FRESH": 100,
+    "WEAKENING": 56.2,
+    "FAILED": 33.6,
+    "RECLAIMED": 31.5,
+    "EITHER": 51.3,
+    "ACCEPTED": 53.9,
+    "RETEST_HELD": 30.3,
+    "LEVEL_LOST": 39.7,
+    "STRUCTURE_FAILURE": 22.4
+   },
+   "failed": 51.3,
+   "live": {
+    "ACCEPTED": 17.6,
+    "FAILED": 22.4,
+    "STRUCTURE_FAILURE": 10.6,
+    "LEVEL_LOST": 17.1,
+    "WEAKENING": 0.5,
+    "RECLAIMED": 18.7,
+    "FRESH": 0.9,
+    "RETEST_HELD": 12.2
+   },
+   "noBos40": 60.3,
+   "noBos": [
+    55,
+    111,
+    186
+   ]
+  },
+  "M15-I": {
+   "n": 4614,
+   "Q": [
+    0.773,
+    0.889,
+    1.02,
+    1.22,
+    1.428
+   ],
+   "bodyMed": 0.917,
+   "penMed": 0.339,
+   "clvMed": 0.85,
+   "choch": 56.1,
+   "sure": 45.8,
+   "quick": 29.3,
+   "mss": 18.9,
+   "prot": 39,
+   "thin": 24.5,
+   "multi": 43.5,
+   "eq": 34.1,
+   "spike": 3.8,
+   "hh": [
+    27.7,
+    38.9,
+    33.4
+   ],
+   "pow": [
+    1.38,
+    1.824,
+    2.482
+   ],
+   "swingAge": [
+    4,
+    5,
+    8
+   ],
+   "gapMed": 10,
+   "ever": {
+    "FRESH": 100,
+    "WEAKENING": 51.8,
+    "FAILED": 29.6,
+    "RECLAIMED": 24.4,
+    "EITHER": 40.7,
+    "ACCEPTED": 55.3,
+    "RETEST_HELD": 32.5,
+    "STRUCTURE_FAILURE": 12.2,
+    "LEVEL_LOST": 45.7
+   },
+   "failed": 40.7,
+   "live": {
+    "ACCEPTED": 20.7,
+    "FAILED": 15.9,
+    "STRUCTURE_FAILURE": 6.7,
+    "RECLAIMED": 18.4,
+    "LEVEL_LOST": 20.3,
+    "WEAKENING": 1.1,
+    "FRESH": 2.2,
+    "RETEST_HELD": 14.8
+   },
+   "noBos40": 18,
+   "noBos": [
+    16,
+    33,
+    55
+   ]
+  },
+  "M15-E": {
+   "n": 1292,
+   "Q": [
+    0.853,
+    0.98,
+    1.098,
+    1.298,
+    1.497
+   ],
+   "bodyMed": 1.227,
+   "penMed": 0.47,
+   "clvMed": 0.84,
+   "choch": 57.3,
+   "sure": 42.2,
+   "quick": 18.4,
+   "mss": 27.2,
+   "prot": 44.7,
+   "thin": 18.1,
+   "multi": 29.4,
+   "eq": 45.6,
+   "spike": 10.1,
+   "hh": [
+    31.9,
+    37.2,
+    31
+   ],
+   "pow": [
+    3.15,
+    3.948,
+    5.111
+   ],
+   "swingAge": [
+    16,
+    22,
+    34
+   ],
+   "gapMed": 36,
+   "ever": {
+    "FRESH": 100,
+    "ACCEPTED": 55.5,
+    "LEVEL_LOST": 40.5,
+    "WEAKENING": 52.6,
+    "RETEST_HELD": 31.5,
+    "FAILED": 35.1,
+    "RECLAIMED": 29.6,
+    "EITHER": 48.6,
+    "STRUCTURE_FAILURE": 18.1
+   },
+   "failed": 48.6,
+   "live": {
+    "RECLAIMED": 17.2,
+    "ACCEPTED": 19,
+    "FAILED": 24,
+    "RETEST_HELD": 12.5,
+    "LEVEL_LOST": 17.7,
+    "FRESH": 0.9,
+    "WEAKENING": 0.4,
+    "STRUCTURE_FAILURE": 8.3
+   },
+   "noBos40": 62.8,
+   "noBos": [
+    60,
+    123,
+    219
+   ]
+  }
+ },
+ "rules": {
+  "#9+": 61.4,
+  "BOS": 45.6,
+  "#21+": 35.9,
+  "#6+": 31.1,
+  "#20": 30.9,
+  "#10−": 29.1,
+  "#54": 28,
+  "#8−": 26.2,
+  "#6−": 25.4,
+  "#3": 25.1,
+  "#12+": 23.2,
+  "CHoCH": 21.5,
+  "#47": 21.2,
+  "#8+": 20.6,
+  "#21−": 20,
+  "#34": 17.7,
+  "#19": 17.4,
+  "#46": 17.3,
+  "#48": 14.3,
+  "#4": 13.4,
+  "#62": 10.9,
+  "#58": 10.2,
+  "#41+": 10,
+  "#10+": 9.6,
+  "#50+": 8.5,
+  "#38": 7.6,
+  "#63": 7.2,
+  "#39": 7,
+  "#59": 6.8,
+  "#12−": 6.7,
+  "#29": 5.3,
+  "#50−": 5.3,
+  "#15": 4.8,
+  "#32": 4.7,
+  "#64+": 4.3,
+  "#64−": 3.6,
+  "#9−": 3.3,
+  "#45": 2.6,
+  "#43−": 2.6,
+  "#43+": 2.6,
+  "#61": 2.4,
+  "#11": 2.1,
+  "#28": 2,
+  "#27": 1.9,
+  "#44": 1.7,
+  "#30": 1.5,
+  "#41−": 1.4,
+  "#2": 1.3,
+  "#49": 1.1,
+  "#36": 0.9,
+  "#56": 0.7,
+  "#49E": 0.2,
+  "#33": 0
+ },
+ "jump5": {
+  "median": 1.466,
+  "p95": 12.045,
+  "p99": 20.046,
+  "max": 50.144,
+  "over12": 5,
+  "over25": 587
+ },
+ "m1Effect": {
+  "median": 1.693,
+  "p95": 6.516,
+  "max": 17.618,
+  "over15": 0
+ },
+ "strength": [
+  50.559,
+  63.061,
+  67.657,
+  72.137,
+  81.208
+ ],
+ "bull": [
+  7.606,
+  15.737,
+  32.151,
+  50.226,
+  68.669,
+  84.513,
+  92.261
+ ]
+}

@@ -1,0 +1,39 @@
+
+final T1, blocks of 1 day (140); ups 20550, downs 19440
+  proposed                     0.5184 [0.4669,0.5683]   proposed − this +0.0000 [+0.0000,+0.0000]
+  start (instruction v2)       0.4989 [0.4496,0.5487]   proposed − this +0.0195 [+0.0091,+0.0302]
+  b: proposed, equal weights   0.5517 [0.5131,0.5890]   proposed − this −0.0333 [−0.0495,−0.0185]
+  a: six directions counted    0.5354 [0.5013,0.5685]   proposed − this −0.0170 [−0.0444,+0.0112]
+  c: place in 40 M15 candles   0.5967 [0.5555,0.6355]   proposed − this −0.0782 [−0.1070,−0.0486]
+
+final T1, blocks of 7 days (20); ups 20550, downs 19440
+  proposed                     0.5184 [0.4739,0.5597]   proposed − this +0.0000 [+0.0000,+0.0000]
+  start (instruction v2)       0.4989 [0.4537,0.5455]   proposed − this +0.0195 [+0.0068,+0.0323]
+  b: proposed, equal weights   0.5517 [0.5197,0.5806]   proposed − this −0.0333 [−0.0502,−0.0158]
+  a: six directions counted    0.5354 [0.5056,0.5683]   proposed − this −0.0170 [−0.0467,+0.0098]
+  c: place in 40 M15 candles   0.5967 [0.5620,0.6320]   proposed − this −0.0782 [−0.1206,−0.0369]
+  up     16% of the time: proposed 0.5079  start 0.4905  b: 0.5440  a: 0.5383  c: 0.5795   proposed [0.3911,0.6272]
+  down   21% of the time: proposed 0.5333  start 0.5145  b: 0.5559  a: 0.5355  c: 0.6273   proposed [0.4290,0.6277]
+  range  62% of the time: proposed 0.5095  start 0.4877  b: 0.5480  a: 0.5315  c: 0.5881   proposed [0.4520,0.5687]
+  tenths of Bullish %: 11–24: 50.0%  24–31: 50.6%  31–37: 47.6%  37–43: 47.6%  43–50: 51.4%  50–56: 52.6%  56–63: 54.4%  63–69: 53.8%  69–77: 53.8%  77–90: 52.1%
+
+final T2, blocks of 1 day (140); ups 19300, downs 20053
+  proposed                     0.5030 [0.4811,0.5219]   proposed − this +0.0000 [+0.0000,+0.0000]
+  start (instruction v2)       0.5026 [0.4808,0.5212]   proposed − this +0.0004 [−0.0045,+0.0052]
+  b: proposed, equal weights   0.4983 [0.4789,0.5162]   proposed − this +0.0047 [−0.0024,+0.0110]
+  a: six directions counted    0.4960 [0.4789,0.5114]   proposed − this +0.0070 [−0.0053,+0.0185]
+  c: place in 40 M15 candles   0.5123 [0.4934,0.5305]   proposed − this −0.0093 [−0.0218,+0.0031]
+
+final T2, blocks of 7 days (20); ups 19300, downs 20053
+  proposed                     0.5030 [0.4845,0.5178]   proposed − this +0.0000 [+0.0000,+0.0000]
+  start (instruction v2)       0.5026 [0.4818,0.5186]   proposed − this +0.0004 [−0.0050,+0.0061]
+  b: proposed, equal weights   0.4983 [0.4820,0.5124]   proposed − this +0.0047 [−0.0024,+0.0113]
+  a: six directions counted    0.4960 [0.4813,0.5088]   proposed − this +0.0070 [−0.0025,+0.0159]
+  c: place in 40 M15 candles   0.5123 [0.4939,0.5272]   proposed − this −0.0093 [−0.0221,+0.0031]
+  up     16% of the time: proposed 0.5165  start 0.5144  b: 0.5011  a: 0.4851  c: 0.5223   proposed [0.4633,0.5599]
+  down   21% of the time: proposed 0.4968  start 0.4921  b: 0.4951  a: 0.4907  c: 0.4935   proposed [0.4550,0.5346]
+  range  61% of the time: proposed 0.5029  start 0.5033  b: 0.4991  a: 0.5001  c: 0.5149   proposed [0.4773,0.5242]
+  tenths of Bullish %: 11–24: 51.3%  24–31: 50.2%  31–37: 44.8%  37–44: 49.4%  44–50: 47.6%  50–56: 46.3%  56–63: 50.6%  63–70: 51.0%  70–77: 48.6%  77–90: 50.5%
+5-minute change, proposed: median 1.21, 95% 10.01, most 45.7, over 25: 60 of 40319
+5-minute change, start (instruction v2): median 1.44, 95% 12.13, most 51.6, over 25: 174 of 40319
+5-minute change, b: proposed, equal weights: median 2.71, 95% 15.66, most 36.6, over 25: 137 of 40319

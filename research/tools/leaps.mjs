@@ -1,0 +1,9 @@
+/* node research/tools/leaps.mjs [FINAL|START] [validate|tune]. Big moves and their causes; the most M1 alone can do. */
+import fs from 'node:fs';
+import { split } from '../lib/pool.mjs'; import { PERIODS, iso } from '../lib/periods.mjs';
+const cfgName = process.argv[2] ?? 'FINAL', part = process.argv[3] === 'tune' ? 'tune' : 'validate', rs = await split(new URL('../lib/leapJob.mjs', import.meta.url).href, { cfgName, minuteFrom: 0 }, PERIODS[part]), big = rs.flatMap((r) => r.big), m1 = rs.flatMap((r) => r.m1).sort((a, b) => a - b), q = (a, p) => a[Math.min(a.length - 1, Math.floor(p * a.length))].toFixed(2);
+const why = (n) => (n.some((x) => /^M15-E (choch|bos)/.test(x)) ? 'M15-E break' : n.some((x) => /^M15-E/.test(x)) ? 'M15-E failed / came back' : n.some((x) => /^M15-I/.test(x)) ? 'M15-I break or failure' : n.some((x) => /^M5/.test(x)) ? 'only M5 (and M1)' : 'only M1 / age'), c = {};
+for (const b of big) { const k = why(b.news); (c[k] ??= []).push(b); }
+console.log(cfgName, `${part}: 5-minute moves over 25:`, big.length); for (const [k, l] of Object.entries(c)) console.log(`  ${k}: ${l.length}, e.g. ${iso(l[0].t)} ${l[0].from.toFixed(0)}→${l[0].to.toFixed(0)} ${l[0].news.join(', ')}`);
+console.log(`minutes in which only M1 closed: ${m1.length}; move median ${q(m1, 0.5)}, 95% ${q(m1, 0.95)}, 99.9% ${q(m1, 0.999)}, most ${q(m1, 1)}, over 15: ${m1.filter((x) => x > 15).length}`);
+fs.writeFileSync(new URL(`../data/leaps-${cfgName}${part === 'tune' ? '-tune' : ''}.json`, import.meta.url), JSON.stringify({ n: big.length, by: Object.fromEntries(Object.entries(c).map(([k, l]) => [k, l.length])), m1: { n: m1.length, p95: +q(m1, 0.95), max: +q(m1, 1), over15: m1.filter((x) => x > 15).length }, list: big.map((b) => ({ at: iso(b.t), from: Math.round(b.from), to: Math.round(b.to), news: b.news })) }, null, 1));

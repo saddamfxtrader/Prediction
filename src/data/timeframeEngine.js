@@ -156,6 +156,7 @@ export class TimeframeEngine {
     // the head & shoulders, the flags and the engulfing candles of the same finished candles, once per candle (no extra request)
     const shut = bars.candles.filter((b) => b.t < openTime);
     Object.assign(ctx, { hs: hsHistory(shut), flag: flagHistory(shut), eng: engulfHistory(shut) });
+    ctx.closed = shut; // the same finished candles whole, with their volumes, for the structure score (src/data/scoreFeed.js; no extra request)
     if (ctx.open != null || ctx.local) this.ctx = ctx;
     if (local) this.pre = null;
     return ctx;

@@ -1,0 +1,572 @@
+[
+ {
+  "size": "wide",
+  "css": 200,
+  "d": "A",
+  "own": false,
+  "panel": 237,
+  "six": 0.929,
+  "sixNow": 0,
+  "numPx": [
+   5.5,
+   5.5
+  ],
+  "agePx": 3.8,
+  "agePxNow": 4.1,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 200,
+  "d": "B",
+  "own": false,
+  "panel": 241,
+  "six": 0.925,
+  "sixNow": 0,
+  "numPx": [
+   5.2,
+   5.7
+  ],
+  "agePx": 3.8,
+  "agePxNow": 4.1,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 200,
+  "d": "C",
+  "own": false,
+  "panel": 112,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   4.1,
+   4.1
+  ],
+  "agePx": 4.1,
+  "agePxNow": 4.1,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 200,
+  "d": "D",
+  "own": false,
+  "panel": 253,
+  "six": 0.911,
+  "sixNow": 0,
+  "numPx": [
+   4.3,
+   7.7
+  ],
+  "agePx": 3.7,
+  "agePxNow": 4.1,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 200,
+  "d": "E",
+  "own": false,
+  "panel": 270,
+  "six": 0.89,
+  "sixNow": 0,
+  "numPx": [
+   5.9,
+   5.9
+  ],
+  "agePx": 3.6,
+  "agePxNow": 4.1,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 260,
+  "d": "A",
+  "own": false,
+  "panel": 237,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   7.2,
+   7.2
+  ],
+  "agePx": 5.3,
+  "agePxNow": 5.3,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 260,
+  "d": "B",
+  "own": false,
+  "panel": 241,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   6.8,
+   7.4
+  ],
+  "agePx": 5.3,
+  "agePxNow": 5.3,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 260,
+  "d": "C",
+  "own": false,
+  "panel": 112,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   5.4,
+   5.4
+  ],
+  "agePx": 5.3,
+  "agePxNow": 5.3,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 260,
+  "d": "D",
+  "own": false,
+  "panel": 253,
+  "six": 0.991,
+  "sixNow": 0,
+  "numPx": [
+   5.6,
+   9.9
+  ],
+  "agePx": 5.3,
+  "agePxNow": 5.3,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 260,
+  "d": "E",
+  "own": false,
+  "panel": 270,
+  "six": 0.971,
+  "sixNow": 0,
+  "numPx": [
+   7.6,
+   7.6
+  ],
+  "agePx": 5.2,
+  "agePxNow": 5.3,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 300,
+  "d": "A",
+  "own": false,
+  "panel": 237,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   8.3,
+   8.3
+  ],
+  "agePx": 6.1,
+  "agePxNow": 6.1,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 300,
+  "d": "B",
+  "own": false,
+  "panel": 241,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   7.8,
+   8.5
+  ],
+  "agePx": 6.1,
+  "agePxNow": 6.1,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 300,
+  "d": "C",
+  "own": false,
+  "panel": 112,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   6.2,
+   6.2
+  ],
+  "agePx": 6.1,
+  "agePxNow": 6.1,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 300,
+  "d": "D",
+  "own": false,
+  "panel": 253,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   6.5,
+   11.5
+  ],
+  "agePx": 6.1,
+  "agePxNow": 6.1,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "wide",
+  "css": 300,
+  "d": "E",
+  "own": false,
+  "panel": 270,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   8.8,
+   8.8
+  ],
+  "agePx": 6.1,
+  "agePxNow": 6.1,
+  "chart": [
+   466,
+   466
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 200,
+  "d": "A",
+  "own": false,
+  "panel": 162,
+  "six": 0.746,
+  "sixNow": 0,
+  "numPx": [
+   6.7,
+   6.7
+  ],
+  "agePx": 3.7,
+  "agePxNow": 5,
+  "chart": [
+   1002,
+   1002
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 200,
+  "d": "B",
+  "own": true,
+  "panel": 656,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   8.3,
+   9
+  ],
+  "agePx": 5,
+  "agePxNow": 5,
+  "chart": [
+   1002,
+   961
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 200,
+  "d": "C",
+  "own": false,
+  "panel": 77,
+  "six": 0.894,
+  "sixNow": 0,
+  "numPx": [
+   5,
+   5
+  ],
+  "agePx": 4.4,
+  "agePxNow": 5,
+  "chart": [
+   1002,
+   1002
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 200,
+  "d": "D",
+  "own": true,
+  "panel": 656,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   7.2,
+   9.3
+  ],
+  "agePx": 5,
+  "agePxNow": 5,
+  "chart": [
+   1002,
+   961
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 200,
+  "d": "E",
+  "own": true,
+  "panel": 656,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   8.7,
+   8.7
+  ],
+  "agePx": 5,
+  "agePxNow": 5,
+  "chart": [
+   1002,
+   961
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 260,
+  "d": "A",
+  "own": false,
+  "panel": 162,
+  "six": 0.809,
+  "sixNow": 0,
+  "numPx": [
+   8.7,
+   8.7
+  ],
+  "agePx": 5.2,
+  "agePxNow": 6.5,
+  "chart": [
+   1002,
+   1002
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 260,
+  "d": "B",
+  "own": true,
+  "panel": 670,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   10.8,
+   11.7
+  ],
+  "agePx": 6.5,
+  "agePxNow": 6.5,
+  "chart": [
+   1002,
+   961
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 260,
+  "d": "C",
+  "own": false,
+  "panel": 77,
+  "six": 0.957,
+  "sixNow": 0,
+  "numPx": [
+   6.5,
+   6.5
+  ],
+  "agePx": 6.2,
+  "agePxNow": 6.5,
+  "chart": [
+   1002,
+   1002
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 260,
+  "d": "D",
+  "own": true,
+  "panel": 670,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   9.4,
+   12.1
+  ],
+  "agePx": 6.5,
+  "agePxNow": 6.5,
+  "chart": [
+   1002,
+   961
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 260,
+  "d": "E",
+  "own": true,
+  "panel": 670,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   11.3,
+   11.3
+  ],
+  "agePx": 6.5,
+  "agePxNow": 6.5,
+  "chart": [
+   1002,
+   961
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 300,
+  "d": "A",
+  "own": false,
+  "panel": 162,
+  "six": 0.833,
+  "sixNow": 0,
+  "numPx": [
+   10,
+   10
+  ],
+  "agePx": 6.2,
+  "agePxNow": 7.5,
+  "chart": [
+   1002,
+   1002
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 300,
+  "d": "B",
+  "own": true,
+  "panel": 676,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   12.4,
+   13.5
+  ],
+  "agePx": 7.5,
+  "agePxNow": 7.5,
+  "chart": [
+   1002,
+   961
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 300,
+  "d": "C",
+  "own": false,
+  "panel": 77,
+  "six": 0.981,
+  "sixNow": 0,
+  "numPx": [
+   7.5,
+   7.5
+  ],
+  "agePx": 7.3,
+  "agePxNow": 7.5,
+  "chart": [
+   1002,
+   1002
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 300,
+  "d": "D",
+  "own": true,
+  "panel": 676,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   10.8,
+   13.9
+  ],
+  "agePx": 7.5,
+  "agePxNow": 7.5,
+  "chart": [
+   1002,
+   961
+  ]
+ },
+ {
+  "size": "tall",
+  "css": 300,
+  "d": "E",
+  "own": true,
+  "panel": 676,
+  "six": 1,
+  "sixNow": 0,
+  "numPx": [
+   13,
+   13
+  ],
+  "agePx": 7.5,
+  "agePxNow": 7.5,
+  "chart": [
+   1002,
+   961
+  ]
+ }
+]

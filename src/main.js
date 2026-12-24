@@ -11,6 +11,7 @@ import { RsiFeed } from './data/rsiFeed.js';
 import { VolumeFeed } from './data/volumeFeed.js';
 import { FuturesFeed } from './data/futuresFeed.js';
 import { LevelFeed } from './data/levelFeed.js';
+import { ScoreFeed } from './data/scoreFeed.js';
 import { TrendlineFeed } from './data/trendlineFeed.js';
 import { TrendlineRowFeed } from './data/trendlineRowFeed.js';
 import { DoubleFeed } from './data/doubleFeed.js';
@@ -26,7 +27,7 @@ import { Speaker, BreakoutSound, ConfirmedSound } from './ui/sound.js';
  */
 const win = document.getElementById('app-window');
 const sessions = new SessionBar(win.querySelector('[data-ref="sessions"]'));
-const board = new ChartBoard(win.querySelector('[data-ref="board"]'), { body: win.querySelector('.body') });
+const board = new ChartBoard(win.querySelector('[data-ref="board"]'), { body: win.querySelector('.body'), score: true });
 
 /** Live data: connected, rebuilt and trading. Otherwise the floating window is dimmed. */
 const isLive = (e) => e.status.connection === 'live' && e.synced && !e.isStale() && Boolean(e.session);
@@ -59,6 +60,8 @@ const rsiFeed = new RsiFeed({ structures });
 const futures = new FuturesFeed({ now: () => market.now(), onChange: () => loop.change() });
 /** The volume engine (FLOW): the same candles' volumes, the kept seconds and the futures' volume, inside the RSI engine's setup. */
 const volumeFeed = new VolumeFeed({ structures, seconds: market.seconds, futures });
+/** The structure score (Bearish % and Bullish % beside the E / I line): the same finished candles of M1 and M15 and the M5 engine's, asks for nothing. */
+const scoreFeed = new ScoreFeed({ structures });
 /** The key-level engine: the same finished candles and the M5 ranges, asks for nothing. */
 const levelFeed = new LevelFeed({ structures });
 /** The micro-trendline engine: the M5 engine's finished candles (its context) and the running candle, asks for nothing. */
@@ -90,13 +93,15 @@ const patternFeed = new PatternFeed();
  * The double top / bottom (src/data/doubleFeed.js): at most one M or W on the chart, null when there is none.
  * The head & shoulders or flag (src/data/patternFeed.js): at most one, only when no double top / bottom is shown.
  * The engulfing candle (src/analyzers/engulfing.js): the newest one of the last hour, null when there is none.
+ * The structure score (src/data/scoreFeed.js): the two cards beside the E / I line, new at most once a closed candle, dashes while it is not known.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {
   const e = market.engines.M5, ses = e.session, live = isLive(e);
   const status = statusOf({ connection: e.status.connection, session: Boolean(ses), synced: e.synced, stale: e.isStale() });
   boardChart = null;
-  if (!ses) return { live: false, status, rsi: null, flow: null };
+  const score = scoreFeed.value({ now: market.now(), m5: e.ctx?.closed ?? null });
+  if (!ses) return { live: false, status, rsi: null, flow: null, score };
   const c = live ? e.price : ses.current;
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c };
   const fresh = e.ctx?.openTime === ses.openTime;
@@ -106,7 +111,7 @@ function pipModel() {
   const rsi = rsiFeed.value({ now: market.now(), m5: fresh ? { history: e.ctx.rsi, running } : null });
   const { rows, adx } = trends.value({ now: market.now(), m5: fresh ? { history: e.ctx.history, running } : null });
   boardChart = { history: fresh ? e.ctx.history : [], running, ranges: ses.ranges, left, structure: ses.smc, adx };
-  return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc), smc: smcOf({ ...structures.value(), M5: ses.smc }),
+  return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc), smc: smcOf({ ...structures.value(), M5: ses.smc }), score,
     trend: trendOf(rows, trends.card({ now: market.now(), m5: m5Candles(e) }).hint), adx: adx && { ...adx, rows: adx.rows.slice(-recent.length || -1) }, vol, rsi,
     flow: volumeFeed.value({ now: market.now(), judged: rsi && rsiFeed.last?.judged, rsi }),
     level: levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges }),

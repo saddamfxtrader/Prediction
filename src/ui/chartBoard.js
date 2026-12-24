@@ -1,4 +1,5 @@
 import { drawPip, lineOf, chartView, priceView, pipLayout, SMC_H, TREND_H, VIEW_MAX_STRETCH } from './pipDraw.js';
+import { scoreRow } from './scoreDraw.js';
 
 /*
  * The dashboard's chart, under the trading sessions: the floating window's picture (src/ui/pipDraw.js, the
@@ -27,7 +28,9 @@ import { drawPip, lineOf, chartView, priceView, pipLayout, SMC_H, TREND_H, VIEW_
  *  - Its size: the whole width; the chart (the candles' box) CHART_SHARE of the height it would have if the
  *    picture filled the space left under the session card (that space at least the floating window's widest
  *    shape, at most its tallest), and the lines under it at their own size right under it: the picture ends
- *    above the window's bottom, so the page needs no scrolling on a phone.
+ *    above the window's bottom, so the page needs no scrolling on a phone. The structure score's cards stand beside the
+ *    six state cards, or in a row of their own in a picture that is not wide: the picture is that much taller then, the
+ *    chart as high as without them.
  *  - A price scale of round numbers in the column right of the candles (pipDraw draws it with a view only),
  *    the column only as wide as a price needs (narrower than the floating window's).
  *  - One finger dragged up on the price scale stretches it (the candles and everything on them taller: fewer prices
@@ -53,22 +56,23 @@ export const CHART_SHARE = 0.8;
 /** The lines under the dashboard's chart (the E / I line, the trend line, RSI, Volume): the heights the picture is sized for. */
 const ROWS = [SMC_H, TREND_H, 1, 1];
 
-/** The chart's height (CSS px) in a picture w × h CSS px at dpr canvas px a CSS px, with the dashboard's lines under it. */
-function chartHeight(w, h, dpr) {
-  const W = Math.round(w * dpr), H = Math.round(h * dpr);
-  return pipLayout(W, H, RADIUS_CSS * dpr, ROWS.length, H, ROWS).chart.h / dpr;
+/** The chart's height (CSS px) in a picture w × h CSS px at dpr canvas px a CSS px, with the dashboard's lines under it (score: and the score's own row, if it has one). */
+function chartHeight(w, h, dpr, score = false) {
+  const W = Math.round(w * dpr), H = Math.round(h * dpr), rows = score && scoreRow(W, H) ? [SMC_H, ...ROWS] : ROWS;
+  return pipLayout(W, H, RADIUS_CSS * dpr, rows.length, H, rows).chart.h / dpr;
 }
 
 /**
  * The picture's height (CSS px) for a width and the space it would fill: its chart CHART_SHARE as high as in the
  * filling picture, the lines under it at their own size (the chart grows with the picture's height: found by halving).
+ * score: the picture has the structure score's cards; where they need a row of their own, it is added under the same chart.
  */
-export function boardHeight(w, fill, dpr = 1) {
+export function boardHeight(w, fill, dpr = 1, score = false) {
   const want = CHART_SHARE * chartHeight(w, fill, dpr);
   let lo = 0, hi = fill;
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
-    if (chartHeight(w, mid, dpr) < want) lo = mid; else hi = mid;
+    if (chartHeight(w, mid, dpr, score) < want) lo = mid; else hi = mid;
   }
   return Math.round(hi);
 }
@@ -136,10 +140,11 @@ export function glide(offset, v, dt) {
 }
 
 export class ChartBoard {
-  /** el: the section under the session card; body: the scrolling body of the window (the height left). */
-  constructor(el, { body = el?.parentElement } = {}) {
+  /** el: the section under the session card; body: the scrolling body of the window (the height left); score: the pictures have the structure score's cards. */
+  constructor(el, { body = el?.parentElement, score = false } = {}) {
     this.el = el;
     this.body = body;
+    this.score = score;
     this.model = null;
     this.view = { zoom: 1, back: null, price: null };
     this.info = null; // the view as last drawn (pipDraw's L.view)
@@ -196,7 +201,7 @@ export class ChartBoard {
     const left = b ? b.offsetTop + b.clientHeight - pad - this.el.offsetTop : w / 1.6;
     const fill = Math.round(Math.min(w / MIN_ASPECT, Math.max(left, w * MIN_ASPECT, MIN_HEIGHT)));
     const dpr = Math.min(DPR_MAX, Math.max(1, globalThis.devicePixelRatio || 1));
-    const h = boardHeight(w, fill, dpr);
+    const h = boardHeight(w, fill, dpr, this.score);
     if (h !== this.css.h) this.el.style.height = `${h}px`;
     if (w === this.css.w && h === this.css.h) return;
     this.css = { w, h };
