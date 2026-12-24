@@ -1,0 +1,131 @@
+{
+ "before": "075698b",
+ "until": "2026-12-24T12:30:40.000Z",
+ "looks": 2015,
+ "lostOnceKnown": 0,
+ "changedAfterwards": [],
+ "trendLooks": 2007,
+ "trendDiffers": 0,
+ "smcDiffers": 2,
+ "reload": [
+  {
+   "close": "2026-12-24T12:10:00.000Z",
+   "same": true,
+   "was": "[\"setup\",1,0,null,25,1,true,1,1]",
+   "is": "[\"setup\",1,0,null,25,1,true,1,1]"
+  },
+  {
+   "close": "2026-12-24T12:15:00.000Z",
+   "same": true,
+   "was": "[\"setup\",1,1,null,25,1,true,1,1]",
+   "is": "[\"setup\",1,1,null,25,1,true,1,1]"
+  },
+  {
+   "close": "2026-12-24T12:20:00.000Z",
+   "same": true,
+   "was": "[\"pullback\",1,0,null,26,1,false,0,1]",
+   "is": "[\"pullback\",1,0,null,26,1,false,0,1]"
+  },
+  {
+   "close": "2026-12-24T12:25:00.000Z",
+   "same": true,
+   "was": "[\"setup\",1,0,null,26,1,true,1,1]",
+   "is": "[\"setup\",1,0,null,26,1,true,1,1]"
+  },
+  {
+   "close": "2026-12-24T12:30:00.000Z",
+   "same": true,
+   "was": "[\"setup\",1,0,null,26,1,true,1,1]",
+   "is": "[\"setup\",1,0,null,26,1,true,1,1]"
+  }
+ ],
+ "said": [
+  [
+   "12:13:41",
+   "setup 1 dip,even"
+  ],
+  [
+   "12:15:01",
+   "setup 1 wait,"
+  ],
+  [
+   "12:15:03",
+   "setup 1 dip,weak"
+  ],
+  [
+   "12:20:00",
+   "pullback 1 wait,"
+  ],
+  [
+   "12:20:03",
+   "pullback 1 dip,even"
+  ],
+  [
+   "12:21:09",
+   "setup if it closes 1 dip,even"
+  ],
+  [
+   "12:25:01",
+   "setup 1 wait,"
+  ],
+  [
+   "12:25:03",
+   "setup 1 dip,even"
+  ],
+  [
+   "12:30:01",
+   "setup 1 wait,"
+  ],
+  [
+   "12:30:04",
+   "setup 1 dip,even"
+  ]
+ ],
+ "pages": {
+  "now": {
+   "live": 1964,
+   "requests": {
+    "data-api.binance.vision/api/v3/klines 15m": 3,
+    "data-api.binance.vision/api/v3/klines 1m": 18,
+    "data-api.binance.vision/api/v3/klines 1s": 2,
+    "data-api.binance.vision/api/v3/klines 5m": 5,
+    "data-api.binance.vision/api/v3/time": 2,
+    "fapi.binance.com/fapi/v1/klines 15m": 7,
+    "fapi.binance.com/fapi/v1/klines 5m": 7
+   },
+   "connections": {
+    "data-stream.binance.vision/stream": 2,
+    "stream.binance.com:9443/stream": 1
+   },
+   "modelMs": {
+    "median": 0.4,
+    "p99": 1.6
+   },
+   "pageErrors": []
+  },
+  "was": {
+   "live": 2008,
+   "requests": {
+    "data-api.binance.vision/api/v3/klines 15m": 3,
+    "data-api.binance.vision/api/v3/klines 1m": 18,
+    "data-api.binance.vision/api/v3/klines 1s": 1,
+    "data-api.binance.vision/api/v3/klines 5m": 5,
+    "data-api.binance.vision/api/v3/time": 2,
+    "fapi.binance.com/fapi/v1/klines 15m": 7,
+    "fapi.binance.com/fapi/v1/klines 5m": 7
+   },
+   "connections": {
+    "data-stream.binance.vision/stream": 1
+   },
+   "modelMs": {
+    "median": 0.3,
+    "p99": 2.9
+   },
+   "pageErrors": []
+  }
+ },
+ "newAddresses": [
+  "stream.binance.com:9443/stream"
+ ],
+ "ok": false
+}
