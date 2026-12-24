@@ -45,6 +45,7 @@ function recorder() {
   ctx.moveTo = (x, y) => { path.push([x, y]); calls.push(['moveTo', x, y]); };
   ctx.lineTo = (x, y) => { path.push([x, y]); calls.push(['lineTo', x, y]); };
   ctx.arcTo = (x1, y1, x2, y2, r) => { path.push([x1, y1], [x2, y2]); calls.push(['arcTo', x1, y1, x2, y2, r]); };
+  ctx.quadraticCurveTo = (x1, y1, x, y) => { path.push([x1, y1], [x, y]); calls.push(['quadraticCurveTo', x1, y1, x, y]); };
   ctx.fill = () => { shapes.push({ kind: 'fill', color: ctx.fillStyle, alpha: ctx.globalAlpha, pts: path.slice(), arcs: arcs.slice() }); calls.push(['fill']); };
   ctx.stroke = () => { shapes.push({ kind: 'stroke', color: ctx.strokeStyle, alpha: ctx.globalAlpha, lineWidth: ctx.lineWidth, dashed: ctx.dash.length > 0, pts: path.slice(), arcs: arcs.slice() }); calls.push(['stroke']); };
   ctx.dash = [];
@@ -1756,19 +1757,25 @@ test('floating window: the badge and the volatility repaint only when they chang
 
 const { trendOf } = await import('../src/ui/pipDraw.js');
 /** The RSI engine's value as rsiModel gives it: a state of side dir, both direction engines on it. */
-const pull = (state, dir, extra = {}) => ({ state, dir, dev: false, wait: false, ago: 0, reason: null, depth: 0, strong: null, side: dir, E: dir, r: [43, 47, 45], ...extra });
+const pull = (state, dir, extra = {}) => ({ state, dir, dev: false, wait: false, ago: 0, reason: null, depth: 0, power: null, candle: false, side: dir, E: dir, r: [43, 47, 45], ...extra });
 /** Every state the picture shows, unknown ones and the widest. */
 const RSI_CASES = {
-  entry: pull('entry', -1, { depth: 33, strong: true }),
-  'entry of before': pull('entry', 1, { depth: 29, strong: true, ago: 3, r: [89, 72, 66] }),
-  developing: pull('entry', 1, { dev: true, depth: 17, strong: true }),
-  'M15 not there yet': pull('entry', -1, { dev: true, wait: true, depth: 21, strong: true }),
-  waiting: pull('waiting', 1, { strong: false, r: [5, 0, 99] }),
+  entry: pull('entry', -1, { depth: 33, power: 2, candle: true }),
+  'entry of before': pull('entry', 1, { depth: 29, power: 2, candle: true, ago: 3, r: [89, 72, 66] }),
+  developing: pull('entry', 1, { dev: true, depth: 17, power: 2, candle: true }),
+  'M15 not there yet': pull('entry', -1, { dev: true, wait: true, depth: 21, power: 2, candle: true }),
+  setup: pull('setup', 1, { depth: 37, power: 1, candle: true }),
+  'setup of before, the card waits now': pull('setup', -1, { depth: 14, power: 1, candle: true, ago: 1, side: 0 }),
+  'setup developing': pull('setup', -1, { dev: true, depth: 12, power: 1, candle: true }),
+  'setup, M15 not there yet': pull('setup', 1, { dev: true, wait: true, depth: 12, power: 1, candle: true }),
+  waiting: pull('waiting', 1, { power: 0, r: [5, 0, 99] }),
   'waiting, just begun': pull('waiting', -1),
-  pullback: pull('pullback', 1, { depth: 23, strong: true, r: [24, 44, 56] }),
-  'pullback, the card waits': pull('pullback', -1, { depth: 35, strong: false, side: 0 }),
-  running: pull('running', 1, { depth: 37, strong: false }),
-  weak: pull('weak', -1, { depth: 23, strong: true, side: 0 }),
+  pullback: pull('pullback', 1, { depth: 23, power: 2, r: [24, 44, 56] }),
+  'pullback, a good candle': pull('pullback', 1, { depth: 23, power: 0, candle: true }),
+  'pullback, everything missing': pull('pullback', -1, { depth: 11, power: 0, side: 1, E: -1 }),
+  'pullback, the card waits': pull('pullback', -1, { depth: 35, power: 1, side: 0 }),
+  running: pull('running', 1, { depth: 37, power: 0 }),
+  weak: pull('weak', -1, { depth: 23, power: 2, side: 0 }),
   'weak now': pull('weak', 1, { depth: 23, dev: true }),
   'too deep': pull('cancelled', 1, { depth: 99, reason: 'deep', side: 0 }),
   'too long': pull('cancelled', -1, { depth: 14, reason: 'long' }),
@@ -1788,12 +1795,17 @@ const readingOf = (L) => rsiRowsOf(L)[0];
 const rsiBandOf = (L) => { const r = rsiRowsOf(L)[0]; return { ...r, y0: r.y, y1: r.y + r.h }; };
 const textsIn = (c, r) => c.texts.filter((t) => t.y0 >= r.y - 1e-6 && t.y1 <= r.y + r.h + 1e-6);
 
-/** What the RSI line says, chip by chip from the left: [{ words, x0, x1, edge: 'solid' | 'dashed' | null }]. */
+/**
+ * What the RSI line says, chip by chip from the left: [{ words, x0, x1, edge: 'solid' | 'dashed' | null, ink: the edge's colour,
+ * lit: which of POWER's signal bars are lit, null without them }].
+ */
 function rsiSays(c, L) {
-  const r = readingOf(L), T = textsIn(c, r).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0), shapes = shapesIn(c, rsiBandOf(L)).filter((sh) => sh.pts.length === 9);
+  const r = readingOf(L), T = textsIn(c, r).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0), all = shapesIn(c, rsiBandOf(L)).filter((sh) => sh.pts.length === 9);
+  const small = (sh) => box(sh.pts).y1 - box(sh.pts).y0 < 0.5 * r.h, shapes = all.filter((sh) => !small(sh)), signal = all.filter(small).map((sh) => ({ ...box(sh.pts), color: sh.color }));
   return shapes.filter((sh) => sh.kind === 'fill').map((sh) => box(sh.pts)).sort((a, b) => a.x0 - b.x0).map((b) => {
-    const edge = shapes.find((sh) => sh.kind === 'stroke' && Math.abs(box(sh.pts).x0 - b.x0) < 1e-6);
-    return { words: T.filter((t) => t.x0 >= b.x0 - 1e-6 && t.x1 <= b.x1 + 1e-6).map((t) => t.str), x0: b.x0, x1: b.x1, edge: edge ? (edge.dashed ? 'dashed' : 'solid') : null };
+    const edge = shapes.find((sh) => sh.kind === 'stroke' && Math.abs(box(sh.pts).x0 - b.x0) < 1e-6), bars = signal.filter((q) => q.x0 > b.x0 && q.x1 < b.x1).sort((p, q) => p.x0 - q.x0);
+    for (let i = 1; i < bars.length; i++) assert.ok(bars[i].x0 > bars[i - 1].x1 && bars[i].y0 < bars[i - 1].y0 && Math.abs(bars[i].y1 - bars[0].y1) < 1e-6, 'the bars rise side by side');
+    return { words: T.filter((t) => t.x0 >= b.x0 - 1e-6 && t.x1 <= b.x1 + 1e-6).map((t) => t.str), x0: b.x0, x1: b.x1, edge: edge ? (edge.dashed ? 'dashed' : 'solid') : null, ink: edge?.color ?? null, lit: bars.length ? bars.map((q) => [RSI_COLORS.bull, RSI_COLORS.bear].includes(q.color)) : null };
   });
 }
 const rsiLine = (rsi, aspect = 16 / 9) => {
@@ -1819,10 +1831,18 @@ test('RSI line: the state and what it is about at the left, then the four questi
   assert.deepEqual(says('entry of before'), ['BUY ENTRY | 15 MIN AGO', 'SIDE | UP', 'DIP | 2.9 ATR', 'POWER | ENOUGH', 'CANDLE | YES']);
   assert.deepEqual(says('developing'), ['BUY ENTRY | IF IT CLOSES', 'SIDE | UP', 'DIP | 1.7 ATR', 'POWER | ENOUGH', 'CANDLE | ON CLOSE']);
   assert.deepEqual(says('M15 not there yet'), ['SELL ENTRY | WAITS FOR M15', 'SIDE | DOWN', 'DIP | 2.1 ATR', 'POWER | ENOUGH', 'CANDLE | WAITS']);
+  // a setup: the same questions, half of the points; "look at the chart yourself", never "confirmed"
+  assert.deepEqual(says('setup'), ['BUY SETUP | CHECK CHART', 'SIDE | UP', 'DIP | 3.7 ATR', 'POWER | HALF', 'CANDLE | YES']);
+  assert.deepEqual(says('setup of before, the card waits now'), ['SELL SETUP | 5 MIN AGO', 'SIDE | WAITS', 'DIP | 1.4 ATR', 'POWER | HALF', 'CANDLE | YES']);
+  assert.deepEqual(says('setup developing'), ['SELL SETUP | IF IT CLOSES', 'SIDE | DOWN', 'DIP | 1.2 ATR', 'POWER | HALF', 'CANDLE | ON CLOSE']);
+  assert.deepEqual(says('setup, M15 not there yet'), ['BUY SETUP | WAITS FOR M15', 'SIDE | UP', 'DIP | 1.2 ATR', 'POWER | HALF', 'CANDLE | WAITS']);
   assert.deepEqual(says('waiting'), ['WAIT PULLBACK | RSI 05 · 00 · 99', 'SIDE | UP', 'DIP | NOT YET', 'POWER | LOW', 'CANDLE | NOT YET']);
   assert.deepEqual(says('waiting, just begun'), ['WAIT PULLBACK | RSI 43 · 47 · 45', 'SIDE | DOWN', 'DIP | NOT YET', 'POWER | ––', 'CANDLE | NOT YET']);
-  assert.deepEqual(says('pullback'), ['PULLBACK RUNS | RSI 24 · 44 · 56', 'SIDE | UP', 'DIP | 2.3 ATR', 'POWER | ENOUGH', 'CANDLE | NOT YET']);
-  assert.deepEqual(says('pullback, the card waits'), ['PULLBACK RUNS | RSI 43 · 47 · 45', 'SIDE | WAITS', 'DIP | 3.5 ATR', 'POWER | LOW', 'CANDLE | NOT YET']);
+  // a pullback: what it still needs, by name; a good candle is said whatever the others say
+  assert.deepEqual(says('pullback'), ['PULLBACK RUNS | NEEDS CANDLE', 'SIDE | UP', 'DIP | 2.3 ATR', 'POWER | ENOUGH', 'CANDLE | NOT YET']);
+  assert.deepEqual(says('pullback, the card waits'), ['PULLBACK RUNS | NEEDS SIDE + CANDLE', 'SIDE | WAITS', 'DIP | 3.5 ATR', 'POWER | HALF', 'CANDLE | NOT YET']);
+  assert.deepEqual(says('pullback, a good candle'), ['PULLBACK RUNS | NEEDS POWER', 'SIDE | UP', 'DIP | 2.3 ATR', 'POWER | LOW', 'CANDLE | YES']);
+  assert.deepEqual(says('pullback, everything missing'), ['PULLBACK RUNS | NEEDS 3 MORE', 'SIDE | DIFFER', 'DIP | 1.1 ATR', 'POWER | LOW', 'CANDLE | NOT YET']);
   // after an entry: what it was made on
   assert.deepEqual(says('running'), ['MOMENTUM ON | RSI 43 · 47 · 45', 'SIDE | UP', 'DIP | 3.7 ATR', 'POWER | ENOUGH', 'CANDLE | YES']);
   assert.deepEqual(says('weak'), ['MOMENTUM WEAK | RSI 43 · 47 · 45', 'SIDE | WAITS', 'DIP | 2.3 ATR', 'POWER | ENOUGH', 'CANDLE | YES']);
@@ -1833,26 +1853,46 @@ test('RSI line: the state and what it is about at the left, then the four questi
   assert.deepEqual(says('none, the card waits'), ['NO COMMON SIDE | RSI 43 · 47 · 45', 'SIDE | WAITS', 'DIP | NOT YET', 'POWER | ––', 'CANDLE | NOT YET']);
   assert.deepEqual(says('none, they differ'), ['NO COMMON SIDE | RSI 43 · 47 · 45', 'SIDE | DIFFER', 'DIP | NOT YET', 'POWER | ––', 'CANDLE | NOT YET']);
   for (const name of ['unknown', 'junk']) assert.deepEqual(says(name), ['RSI NO DATA', 'SIDE | ––', 'DIP | ––', 'POWER | ––', 'CANDLE | ––']);
-  assert.deepEqual(Object.keys(RSI_STATES), ['none', 'waiting', 'pullback', 'entry', 'running', 'weak', 'cancelled']);
+  assert.deepEqual(Object.keys(RSI_STATES), ['none', 'waiting', 'pullback', 'entry', 'setup', 'running', 'weak', 'cancelled']);
   assert.deepEqual(Object.keys(RSI_REASONS), ['deep', 'long', 'structure', 'trend']);
 });
 
-test('RSI line: only if the candle closes so: dashed and hollow; confirmed: solid and filled; every state has a sign of its own shape', () => {
+test('RSI line: POWER as a phone\'s signal, one, two or three bars lit; none where it is not known; no other question has bars', () => {
+  const lit = (name) => { const cells = rsiLine(RSI_CASES[name]); assert.ok(cells.every((q, i) => i === 3 || q.lit === null), name); return cells[3].lit; };
+  for (const name of ['waiting', 'pullback, a good candle', 'pullback, everything missing']) assert.deepEqual(lit(name).slice(1), [false, false], name);
+  assert.equal(lit('waiting').length, 3);
+  for (const name of ['setup', 'setup developing', 'pullback, the card waits']) assert.deepEqual(lit(name), [true, true, false], name);
+  for (const name of ['entry', 'developing', 'pullback', 'running', 'weak']) assert.deepEqual(lit(name), [true, true, true], name);
+  for (const name of ['waiting, just begun', 'too deep', 'E turned', 'none, they differ', 'unknown']) assert.equal(lit(name), null, name);
+});
+
+test('RSI line: only if the candle closes so: dashed and hollow; confirmed: solid, an entry alone filled strongly; what a pullback still needs has a white edge; every state has a sign of its own shape', () => {
   const edges = (name, aspect) => rsiLine(RSI_CASES[name], aspect).map((b) => b.edge);
   for (const aspect of [16 / 9, 1]) {
     assert.deepEqual(edges('entry', aspect), ['solid', null, null, null, null]);
     assert.deepEqual(edges('developing', aspect), ['dashed', null, null, null, 'dashed']);
     assert.deepEqual(edges('M15 not there yet', aspect), ['dashed', null, null, null, 'dashed']);
     assert.deepEqual(edges('weak now', aspect)[0], 'dashed');
-    for (const name of ['waiting', 'pullback', 'running', 'none, they differ', 'too deep']) assert.deepEqual(edges(name, aspect), [null, null, null, null, null], name);
+    for (const name of ['setup', 'setup of before, the card waits now']) assert.deepEqual(edges(name, aspect), ['solid', null, null, null, null], name);
+    for (const name of ['setup developing', 'setup, M15 not there yet']) assert.deepEqual(edges(name, aspect), ['dashed', null, null, null, 'dashed'], name);
+    for (const name of ['waiting', 'running', 'none, they differ', 'too deep']) assert.deepEqual(edges(name, aspect), [null, null, null, null, null], name);
+    // the questions a pullback still has open, and only those
+    for (const [name, open] of [['pullback', ['CANDLE']], ['pullback, the card waits', ['SIDE', 'CANDLE']], ['pullback, a good candle', ['POWER']], ['pullback, everything missing', ['SIDE', 'POWER', 'CANDLE']]]) {
+      const cells = rsiLine(RSI_CASES[name], aspect).slice(1);
+      assert.deepEqual(cells.filter((q) => q.edge).map((q) => q.words[0]), open, name);
+      for (const q of cells) if (q.edge) assert.deepEqual([q.edge, q.ink], ['solid', 'rgba(255,255,255,0.5)'], name);
+    }
   }
+  // an entry's chip is the only one filled strongly: a setup is never taken for it
+  const fill = (name) => { const frame = pictureFrame(16 / 9, true), c = recorder(), L = drawPip(c, withRsi(RSI_CASES[name]), { ...frame, radius: 0 }), r = readingOf(L); return Number(/([\d.]+)\)$/.exec(shapesIn(c, rsiBandOf(L)).find((sh) => sh.kind === 'fill' && sh.pts.length === 9 && Math.abs(box(sh.pts).x0 - r.x) < 1e-6).color)[1]); };
+  for (const name of ['setup', 'setup developing', 'developing', 'pullback', 'running']) assert.ok(fill(name) < 0.5 * fill('entry'), name);
   // the signs, told apart without their colour: how they are drawn in the state's chip
   const sign = (name) => {
     const frame = pictureFrame(16 / 9, true), c = recorder(), L = drawPip(c, withRsi(RSI_CASES[name]), { ...frame, radius: 0 }), r = readingOf(L);
     const left = shapesIn(c, rsiBandOf(L)).filter((sh) => sh.pts.length !== 9 && sh.pts.length > 0 && sh.pts.every(([x]) => x < r.x + 0.8 * r.h)), bars = c.bars.filter((b) => b.x < r.x + 0.8 * r.h && b.y > r.y && b.y < r.y + r.h && b.w < r.h);
     return JSON.stringify([left.map((sh) => [sh.kind, sh.pts.map(([x, y]) => [Math.round(x - r.x), Math.round(y - r.y)])]), bars.length]);
   };
-  const signs = ['entry of before', 'developing', 'waiting', 'pullback', 'running', 'weak now', 'too deep', 'none, they differ'].map(sign);
+  const signs = ['entry of before', 'developing', 'setup', 'waiting', 'pullback', 'running', 'weak now', 'too deep', 'none, they differ'].map(sign);
   assert.equal(new Set(signs).size, signs.length);
 });
 
@@ -1975,11 +2015,11 @@ test('floating window: with the RSI engine the picture is taller; a phone that f
 });
 
 test('RSI values the picture takes: whole numbers and known words only, anything else unknown', () => {
-  for (const name of ['entry', 'M15 not there yet', 'E turned', 'none, they differ']) assert.deepEqual(rsiOf(RSI_CASES[name]), RSI_CASES[name], name);
+  for (const name of ['entry', 'M15 not there yet', 'setup', 'pullback, a good candle', 'E turned', 'none, they differ']) assert.deepEqual(rsiOf(RSI_CASES[name]), RSI_CASES[name], name);
   for (const x of [null, undefined, 'x', {}, RSI_CASES.junk, { ...RSI_CASES.entry, state: 'strong' }, { ...RSI_CASES.entry, state: 'constructor' }, { ...RSI_CASES.entry, r: [1, 2] }, { ...RSI_CASES.entry, r: [1, NaN, 3] }]) assert.equal(rsiOf(x), null);
   assert.equal(rsiOf({ ...RSI_CASES.entry, dir: 0 }), null, 'a state about a side needs its side');
-  const odd = rsiOf({ ...RSI_CASES.entry, r: [150, -3, 49.6], depth: 1e9, reason: 'toString', strong: 'yes', side: 4, ago: -2, wait: true });
-  assert.deepEqual(odd, { ...RSI_CASES.entry, r: [99, 0, 50], depth: 99, reason: null, strong: null, side: 0, ago: 0, wait: false });
+  const odd = rsiOf({ ...RSI_CASES.entry, r: [150, -3, 49.6], depth: 1e9, reason: 'toString', power: 3, candle: 'yes', side: 4, ago: -2, wait: true });
+  assert.deepEqual(odd, { ...RSI_CASES.entry, r: [99, 0, 50], depth: 99, reason: null, power: null, candle: false, side: 0, ago: 0, wait: false });
 });
 
 test('volume line: the same to the last call whatever the RSI line says, and as wide as before its pullback states', () => {

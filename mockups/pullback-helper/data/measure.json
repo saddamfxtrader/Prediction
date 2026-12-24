@@ -1,0 +1,203 @@
+{
+ "learn": {
+  "days": 1783,
+  "entryNow": {
+   "n": 2006,
+   "perDay": 1.13,
+   "right": 58.7,
+   "of100": [
+    53,
+    37,
+    10
+   ]
+  },
+  "entry": {
+   "n": 1978,
+   "perDay": 1.11,
+   "right": 57.8,
+   "of100": [
+    52,
+    38,
+    10
+   ]
+  },
+  "setup": {
+   "n": 10466,
+   "perDay": 5.87,
+   "right": 50.5,
+   "of100": [
+    45,
+    44,
+    11
+   ]
+  },
+  "setupDay": {
+   "median": 6,
+   "low": 2,
+   "high": 10,
+   "none": 2.3
+  },
+  "noEntry": 46.3,
+  "nothing": 1.5,
+  "dipCloses": 203503,
+  "goodCandleHidden": 34.4,
+  "tooDeep": {
+   "now": 8261,
+   "plan": 5392
+  },
+  "warns": {
+   "now": 81.8,
+   "plan": 24.7
+  },
+  "mainAmber": {
+   "now": 54.8,
+   "plan": 44.5
+  },
+  "ends": {
+   "now": {
+    "told": 98.1,
+    "before": 9,
+    "perTrend": 1.96
+   },
+   "plan": {
+    "told": 97,
+    "before": 8,
+    "perTrend": 1.97
+   }
+  }
+ },
+ "check": {
+  "days": 182,
+  "entryNow": {
+   "n": 241,
+   "perDay": 1.32,
+   "right": 52.1,
+   "of100": [
+    47,
+    44,
+    9
+   ]
+  },
+  "entry": {
+   "n": 250,
+   "perDay": 1.37,
+   "right": 53.7,
+   "of100": [
+    49,
+    42,
+    9
+   ]
+  },
+  "setup": {
+   "n": 1118,
+   "perDay": 6.14,
+   "right": 49.6,
+   "of100": [
+    44,
+    45,
+    11
+   ]
+  },
+  "setupDay": {
+   "median": 6,
+   "low": 2,
+   "high": 10,
+   "none": 1.6
+  },
+  "noEntry": 35.7,
+  "nothing": 1.1,
+  "dipCloses": 21213,
+  "goodCandleHidden": 33.4,
+  "tooDeep": {
+   "now": 925,
+   "plan": 609
+  },
+  "warns": {
+   "now": 82.6,
+   "plan": 23.9
+  },
+  "mainAmber": {
+   "now": 54.6,
+   "plan": 42.4
+  },
+  "ends": {
+   "now": {
+    "told": 97.3,
+    "before": 9,
+    "perTrend": 1.96
+   },
+   "plan": {
+    "told": 96.2,
+    "before": 7,
+    "perTrend": 1.99
+   }
+  }
+ },
+ "old": {
+  "days": 719,
+  "entryNow": {
+   "n": 791,
+   "perDay": 1.1,
+   "right": 52.5,
+   "of100": [
+    44,
+    40,
+    16
+   ]
+  },
+  "entry": {
+   "n": 767,
+   "perDay": 1.07,
+   "right": 52.4,
+   "of100": [
+    44,
+    40,
+    16
+   ]
+  },
+  "setup": {
+   "n": 3920,
+   "perDay": 5.45,
+   "right": 51.8,
+   "of100": [
+    44,
+    41,
+    15
+   ]
+  },
+  "setupDay": {
+   "median": 5,
+   "low": 2,
+   "high": 10,
+   "none": 3.2
+  },
+  "noEntry": 46.3,
+  "nothing": 2.6,
+  "dipCloses": 78012,
+  "goodCandleHidden": 35.8,
+  "tooDeep": {
+   "now": 2774,
+   "plan": 1705
+  },
+  "warns": {
+   "now": 83.1,
+   "plan": 27.9
+  },
+  "mainAmber": {
+   "now": 58.8,
+   "plan": 48.6
+  },
+  "ends": {
+   "now": {
+    "told": 97.9,
+    "before": 10,
+    "perTrend": 1.97
+   },
+   "plan": {
+    "told": 96.8,
+    "before": 8,
+    "perTrend": 1.99
+   }
+  }
+ }
+}

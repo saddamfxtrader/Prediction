@@ -1,4 +1,5 @@
 import { TREND_DEPTHS } from '../analyzers/trend.js';
+import { amberOf } from '../analyzers/trendLife.js';
 
 /*
  * Paints the M5 card of the trend line (src/ui/adxCard.js) on the M5 chart: the trend engine's Micro, Middle and Main as
@@ -6,12 +7,12 @@ import { TREND_DEPTHS } from '../analyzers/trend.js';
  * calls: no DOM, so tests can run it on a recording fake context.
  *  - A bullish side runs UNDER the candles, a bearish one OVER them: Micro next to them, Middle further, Main the furthest.
  *    So the side is told by the place too, not by the colour alone.
- *  - The words of the drawing: small dots = a side is forming; a filled dot = it started; thicker = stronger; thinner
- *    and amber = it is running out; a white core in it = CONFIRMED on those candles (src/analyzers/trendSure.js); a hollow ring = it ended; a thin grey line = no side (it stays where the last side
+ *  - The words of the drawing: small dots = a side is forming; a filled dot = it started; thicker = stronger; thinner = it is
+ *    running out; amber = Main is at risk (src/analyzers/trendLife.js amberOf; without a Main, Middle running out); a white core in it = CONFIRMED on those candles (src/analyzers/trendSure.js); a hollow ring = it ended; a thin grey line = no side (it stays where the last side
  *    was); a double chevron on a dark disc = a FAST CHANGE, pointing the way price went; dashes = the running candle, as it
  *    stands: nothing there is final.
  *  - At the chart's top left the names, "ADX  Micro ▲77  Middle ▽31  Main ▲89", from the newest finished candle: the very row
- *    the card is made of. ▲ ▼ on (amber: running out), △ ▽ ending (amber) or forming, – none; the number: its strength.
+ *    the card is made of. ▲ ▼ on, △ ▽ ending or forming, amber as its line, – none; the number: its strength.
  *  - A line follows the lowest lows (highest highs) of its last few candles, softly. A candle's place never depends on
  *    the candles after it, so what is drawn does not move later (only the price scale can). No line covers a
  *    candle's body: a tall step is done beside the candle, and where price jumps through a line that has just ended, the
@@ -49,11 +50,11 @@ export function adxOf(row, adx) {
   return { byTime, last: row };
 }
 
-/** A depth's word in the row of names, from its state on the card: { name, side, to (the side its mark points to), amber, mark, num }. */
-export function adxWord(d, q) {
+/** A depth's word in the row of names, from its state on the card (amber: amberOf of it): { name, side, to (the side its mark points to), amber, mark, num }. */
+export function adxWord(d, q, amber = false) {
   const to = q.side || q.to, up = to > 0, hollow = !q.side || q.phase === 'ending';
   return {
-    name: NAMES[d], side: q.side, to, amber: q.phase === 'weakening' || q.phase === 'ending',
+    name: NAMES[d], side: q.side, to, amber,
     mark: !to ? '–' : hollow ? (up ? '△' : '▽') : up ? '▲' : '▼', num: q.side ? String(q.strength) : '',
   };
 }
@@ -84,7 +85,7 @@ export function adxPlan(c, adx, G) {
   }
   if (!points.some((p) => p.row)) return null;
   // the row of names: as wide as it is now, and as wide as it can get (the room kept for it does not change with its words)
-  const size = ROW.size * line, w = (s) => (s ? G.measure(c, s, size) : 0), names = TREND_DEPTHS.map((d) => adxWord(d, adx.last[d]));
+  const size = ROW.size * line, w = (s) => (s ? G.measure(c, s, size) : 0), names = TREND_DEPTHS.map((d) => adxWord(d, adx.last[d], amberOf(adx.last, d)));
   const widths = names.map((n) => w(n.name) + ROW.mark * line + w(n.mark) + (n.num ? ROW.num * line + w(n.num) : 0)), tag = w('ADX');
   const k = Math.min(1, (right - area.x) / (tag + widths.reduce((s, x) => s + x + ROW.gap * line, 0)));
   const widest = k * (tag + TREND_DEPTHS.reduce((s, d) => s + w(`${NAMES[d]}▲`) + w('99') + (ROW.mark + ROW.gap) * line, 0));
@@ -93,7 +94,7 @@ export function adxPlan(c, adx, G) {
 
 /**
  * Per depth and lane, what is drawn at every point: null, or { kind: 'line', 'dash' (the running candle), 'none' (no side) or 'dots'
- * (forming), w: its width, side, run: 0 … 1 how far to amber, dot: 'full' (started), 'ring' (ended) or null, was: the ring's side,
+ * (forming), w: its width, side, run: 1 amber, else 0, dot: 'full' (started), 'ring' (ended) or null, was: the ring's side,
  * fast: ±1 a FAST CHANGE's way, sure: CONFIRMED at that candle, soon: it would start on the running candle, near: 0 … 1 how close a forming one is }.
  */
 function tracksOf(points) {
@@ -105,14 +106,14 @@ function tracksOf(points) {
       T[1][i] = T[-1][i] = null;
       if (!q) return;
       if (q.side) {
-        const run = q.phase === 'ending' ? 1 : q.phase === 'weakening' ? 0.55 : 0, full = Math.sqrt(clamp((q.side * q.v) / 2, 0, 1));
+        const run = amberOf(p.row, d) ? 1 : 0, full = Math.sqrt(clamp((q.side * q.v) / 2, 0, 1));
         T[q.side][i] = {
-          kind: ahead ? 'dash' : 'line', w: (thin + (thick - thin) * full) * (run === 1 ? 0.75 : 1), side: q.side, run,
+          kind: ahead ? 'dash' : 'line', w: (thin + (thick - thin) * full) * (q.phase === 'ending' ? 0.75 : 1), side: q.side, run,
           dot: q.phase === 'start' ? 'full' : null, soon: ahead && q.phase === 'start', fast: q.fast === -q.side ? q.fast : 0,
           sure: q.confirmed && !ahead,
         };
         // straight from the other side: that one's line ends here with a ring
-        if (q.was === -q.side && q.age === 0) T[-q.side][i] = { kind: ahead ? 'dash' : 'line', w: thin * 0.8, side: -q.side, run: 1, dot: 'ring', was: -q.side, fast: q.fast };
+        if (q.was === -q.side && q.age === 0) T[-q.side][i] = { kind: ahead ? 'dash' : 'line', w: thin * 0.8, side: -q.side, run: d === 'main' ? 1 : 0, dot: 'ring', was: -q.side, fast: q.fast };
         return;
       }
       const lane = q.last || 1, dot = q.phase === 'end' ? 'ring' : null;

@@ -120,6 +120,10 @@ test('dip: the other side\'s force against your side\'s in the push: weak, even,
   assert.equal(at(3, -0.5, 150, 0.3).word, 'even', '2.1 against 2.4');
   assert.equal(at(3, -2, 250, 0.3).word, 'strong', '3.5 against 2.4, and the price goes as easily');
   assert.equal(at(3, -0.05, 250, 0.3).word, 'held', 'as strong, the price hardly gave way');
+  // the RSI line's setup is of that dip: the same is said of it, on its close and while it stays
+  const dip = [PUSH, [3, -0.5, 75, 0.3, 'pullback']], close = [1, 0.3, 120, 0.75], as = (state, more) => says(scene([...dip, [...close, state, 1, more ?? {}]]));
+  assert.deepEqual(as('setup'), as('pullback'));
+  assert.deepEqual([as('setup').kind, as('setup').word], ['dip', 'weak']);
   // weak against the push, in a market that sleeps for an hour
   assert.equal(says(scene([[6, 1, 40, 0.9, 'waiting'], [12, -0.05, 40, 0.5, 'pullback']])).word, 'asleep');
 });

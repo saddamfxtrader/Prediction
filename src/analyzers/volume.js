@@ -271,7 +271,7 @@ export function flowModel(H, R = null, run = null) {
   if (!S.dir || S.state === 'none' || S.state === 'cancelled') return say('market', last.market, { dir: 0 });
   const push = pair(n.push, n.pushThem), dip = pair(n.dipYou, n.them), back = pair(n.backYou, n.backThem);
   if (S.state === 'waiting') return say('push', r.push, { push });
-  if (S.state === 'pullback') return say('dip', r.dip, { push, dip, back });
+  if (S.state === 'pullback' || S.state === 'setup') return say('dip', r.dip, { push, dip, back });
   if (dev) return say('back', ...returnSoFar(H, S.dir, run, { push, dip }));
   if (S.state === 'entry') return say('back', r.back, { ago: S.ago, push, dip, back });
   return say('now', r.now, { push, dip: pair(...(r.entry?.dip ?? [])), back: pair(...(r.entry?.back ?? [])), now: pair(n.nowYou, n.nowThem) });

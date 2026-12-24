@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { trendHistory, trendAhead, TREND_DEPTHS, TREND_LENGTH, TREND_NOISE, TREND_WARM, TREND_USUAL, TREND_ATR } from '../src/analyzers/trend.js';
-import { nextState, strengthOf, TREND_RULES, TREND_PHASES } from '../src/analyzers/trendLife.js';
+import { nextState, strengthOf, atRisk, amberOf, RISK, RISK_BACK, TREND_RULES, TREND_PHASES } from '../src/analyzers/trendLife.js';
 import { trendWord, trendBias, trendOutput } from '../src/analyzers/trendBias.js';
 import { percent } from '../src/analyzers/trendSure.js';
 import { atrSeries } from '../src/analyzers/range.js';
@@ -454,17 +454,53 @@ test('line: right above the E / I line, one whole line high, at every shape insi
   }
 });
 
-test('line: a depth\'s mark: solid on, amber rim weakening, hollow amber ending, dashed forming, a bar without a side; up for bullish, down for bearish; never by colour alone', () => {
+test('risk: Main ending, Middle against it, or Main weakened to an ordinary noise, until it is clearly back; no Main, no risk; the same said once more row by row at real candles', () => {
+  const at = (main, middle = S(1), was = null) => atRisk({ middle, main: S(1, main) }, was);
+  assert.deepEqual([RISK, RISK_BACK], [0.6, 0.9]);
+  assert.deepEqual([at({}), at({ phase: 'ending' }), at({}, S(-1)), at({}, S(0)), at({ phase: 'steady', v: 0.3 })], [false, true, true, false, false]);
+  assert.deepEqual([0.7, 0.59].map((v) => at({ phase: 'weakening', v })), [false, true]);
+  // once at risk it stays so up to 0.9 while it weakens; not after another side's
+  assert.deepEqual([0.7, 0.89, 0.91].map((v) => at({ phase: 'weakening', v }, S(1), { side: 1, risk: true })), [true, true, false]);
+  assert.equal(at({ phase: 'weakening', v: 0.7 }, S(1), { side: -1, risk: true }), false);
+  assert.equal(at({ phase: 'rising', v: 0.7 }, S(1), { side: 1, risk: true }), false, 'a new best number: over');
+  assert.equal(atRisk({ middle: S(-1), main: S(0) }, null), false);
+  assert.equal(atRisk({ middle: S(1), main: S(-1, { phase: 'weakening', v: -0.5 }) }, null), true, 'the same for a bearish one');
+  let n = 0, risky = 0, back = 0;
+  for (const id of IDS) trendHistory(REAL[id].slice(-1400), id).rows.forEach((r, i, rows) => {
+    const p = rows[i - 1], v = Math.abs(r.main.v), same = p?.main.side === r.main.side && p.main.risk; if (!p) return; n++;
+    const want = r.main.side !== 0 && (r.main.phase === 'ending' || r.middle.side * r.main.side === -1 || (r.main.phase === 'weakening' && (v < 0.6 || (same && v < 0.9))));
+    assert.equal(r.main.risk, want, `${id} ${i}`);
+    if (want) risky++; else if (same) back++;
+  });
+  assert.ok(n > 500 && risky > 100 && back > 5, `${n} ${risky} ${back}`);
+});
+
+test('amber: Main while it is at risk; Middle, running out, only without a Main; Micro never', () => {
+  const out = { phase: 'ending' }, weak = { phase: 'weakening' }, says = (r) => TREND_DEPTHS.filter((d) => amberOf(r, d));
+  assert.deepEqual(says(row(1, 1, 1, { micro: out, middle: out, main: weak })), []);
+  assert.deepEqual(says(row(1, 1, 1, { micro: out, middle: out, main: { ...weak, risk: true } })), ['main']);
+  for (const o of [weak, out]) assert.deepEqual(says(row(1, -1, 0, { micro: out, middle: o })), ['middle']);
+  assert.deepEqual(says(row(1, 1, 0, { micro: out })), []);
+  assert.deepEqual(says(row(0, 0, 0)), []);
+});
+
+test('line: a depth\'s mark: solid on, hollow ending, dashed forming, a bar without a side, amber only while Main is at risk; up for bullish, down for bearish; never by colour alone', () => {
   const T = TREND_COLORS, look = (o, side = 1) => {
     const { shapes, line } = drawn({ M1: null, M5: null, M15: { t: 1, micro: S(0), middle: S(0), main: S(side, o) } });
     return shapes.filter((q) => q.n === 3 && q.x1 - q.x0 > 0.4 * line).map((q) => [q.kind, q.color, q.dashed, q.tip === q.y0 ? 'up' : 'down']);
   };
   assert.deepEqual(look({}), [['fill', T.bull, false, 'up']]);
   assert.deepEqual(look({}, -1), [['fill', T.bear, false, 'down']]);
-  assert.deepEqual(look({ phase: 'weakening' }), [['fill', T.bull, false, 'up'], ['stroke', T.warn, false, 'up']]);
-  assert.deepEqual(look({ phase: 'ending' }, -1), [['stroke', T.warn, false, 'down']]);
+  assert.deepEqual(look({ phase: 'weakening' }), [['fill', T.bull, false, 'up']]);
+  assert.deepEqual(look({ phase: 'weakening', risk: true }), [['fill', T.bull, false, 'up'], ['stroke', T.warn, false, 'up']]);
+  assert.deepEqual(look({ phase: 'ending', risk: true }, -1), [['stroke', T.warn, false, 'down']]);
   assert.deepEqual(look({ phase: 'forming', to: -1 }, 0), [['stroke', T.bear, true, 'down']]);
   assert.deepEqual(look({}, 0), []);
+  // Middle: hollow while it ends; in its own colour under a Main, amber when it leads. The word follows Main alone
+  const middle = (main, o) => drawn({ M1: null, M5: null, M15: row(0, 1, main, { middle: { phase: 'ending' }, main: o }) }), rim = ({ shapes, line }) => shapes.filter((q) => q.n === 3 && q.kind === 'stroke' && q.x1 - q.x0 > 0.2 * line).map((q) => [q.color, q.dashed]);
+  assert.deepEqual([rim(middle(1)), rim(middle(0))], [[[T.bull, false]], [[T.warn, false]]]);
+  const word = (o) => { const { texts } = middle(1, o); return texts.find((t) => ['TREND', 'PAUSE', 'PULLBACK', 'DEEP PULLBACK'].includes(t.str)).color; };
+  assert.equal(word({ phase: 'weakening' }), T.text); assert.equal(word({ phase: 'weakening', risk: true }), T.warn);
   const flat = drawn({ M1: null, M5: null, M15: row(0, 0, 0) });
   assert.equal(flat.shapes.filter((q) => q.kind === 'fill' && q.y1 - q.y0 < 0.1 * flat.line).length, 3, 'three bars');
 });

@@ -350,12 +350,15 @@ test('the card: the hint fills the percent\'s end of the box, behind the number 
   assert.equal(ends(card(rows(1, 0.69))).length, 0);
 });
 
-test('the card: a confirmed depth has a white rim, in any timeframe and whatever the answer; the others keep theirs', () => {
+test('the card: a confirmed depth has a white rim, in any timeframe and whatever the answer; an amber one only Main at risk or, without a Main, Middle running out', () => {
   const rims = (rows) => card(rows).calls.filter((q) => q.k === 'stroke' && q.path.length === 3 && q.ink !== T.onSide).map((q) => q.ink);
   const flat = row(1, 0, 0, 0);
   assert.deepEqual(rims({ M1: flat, M5: flat, M15: row(1, 1, 1, 1, { micro: { confirmed: true }, main: { confirmed: true } }) }), [T.sure, T.sure]);
   assert.deepEqual(rims({ M1: row(1, 1, -1, 0, { middle: { confirmed: true } }), M5: flat, M15: flat }), [T.sure]);
-  assert.deepEqual(rims({ M1: flat, M5: flat, M15: row(1, 1, 1, 1, { middle: { phase: 'weakening' } }) }), [T.warn]);
+  assert.deepEqual(rims({ M1: flat, M5: flat, M15: row(1, 1, 1, 1, { micro: { phase: 'weakening' }, middle: { phase: 'weakening' }, main: { phase: 'weakening' } }) }), [], 'a normal pullback');
+  assert.deepEqual(rims({ M1: flat, M5: flat, M15: row(1, 1, 1, 1, { main: { phase: 'weakening', risk: true } }) }), [T.warn]);
+  assert.deepEqual(rims({ M1: flat, M5: flat, M15: row(1, 1, 1, 0, { micro: { phase: 'weakening' }, middle: { phase: 'weakening' } }) }), [T.warn]);
+  assert.deepEqual(rims({ M1: flat, M5: flat, M15: row(1, 1, 1, 1, { main: { confirmed: true, risk: true } }) }), [T.sure]);
   assert.deepEqual(rims({ M1: flat, M5: flat, M15: row(1, 1, 1, 1) }), []);
 });
 

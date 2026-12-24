@@ -14,9 +14,12 @@ import { trendBias } from './trendBias.js';
  *            BOS's) say the same side, dir. Both are worked out here again for every past close, so a reload remembers
  *            what the page before it knew
  *   dip      since the best price X of this direction (the highest high of a BUY; a SELL is the same, mirrored) the
- *            price went back at least SETUP.dip ATR
+ *            price went back at least SETUP.dip ATR: the ATR now or the one at X, whichever is larger, so that a market
+ *            gone quiet alone never makes a dip deeper
  *   candle   it closed on dir's side, its body at least SETUP.body ATR, and not beyond X
  *   score    at least SCORE.least of SCORE.most points (scoreOf). No part of it is enough or missing alone
+ * A setup is the same three gates with fewer points, SCORE.setup and more: "look at the chart yourself", not an entry. On
+ * its own it was right about every second time (mockups/pullback-helper). It uses up nothing, and may be said again.
  * One X gives at most one entry. The memory of a direction starts at the first close that agrees and ends when E turns,
  * the card says the other side, the dip is deeper than SETUP.deep ATR or older than SETUP.long candles. The card's WAIT
  * is part of a normal dip (most of them have one): it is waited through, never entered in.
@@ -49,11 +52,11 @@ const M5 = 300_000, M15 = 900_000;
 /** The setup's rules: the dip, the body and the deepest dip in ATR, the oldest dip in candles, the finished candles before the first close judged. */
 export const SETUP = Object.freeze({ dip: 1, body: 0.1, deep: 4, long: 24, warm: 160 });
 /**
- * The score's parts: a point value for each step reached (scoreOf). least: the entry's; most: all of them together.
+ * The score's parts: a point value for each step reached (scoreOf). setup: a setup's least; least: the entry's; most: all of them together.
  * leg, highs, usual: how many candles before X the leg up to it and an older, better price are looked for in, and the ATR's usual size.
  */
 export const SCORE = Object.freeze({
-  least: 8, most: 18, leg: 24, highs: 48, usual: 144,
+  setup: 4, least: 8, most: 18, leg: 24, highs: 48, usual: 144,
   push: Object.freeze({ points: 1, at: Object.freeze([1.25, 1.5, 1.75, 2]) }),
   m15: Object.freeze({ points: 1, at: Object.freeze([65, 70]) }),
   m5: Object.freeze({ points: 2, at: Object.freeze([70, 75]) }),
@@ -61,8 +64,8 @@ export const SCORE = Object.freeze({
   back: Object.freeze({ points: 2, at: 0.5 }),
   room: Object.freeze({ points: 2 }),
 });
-/** Closes an entry (after its own) and a cancelled setup (its own among them) stay on the picture. */
-export const ENTRY_STAYS = 3, CANCEL_STAYS = 2;
+/** Closes an entry and a setup (after their own) and a cancelled setup (its own among them) stay on the picture. */
+export const ENTRY_STAYS = 3, SETUP_STAYS = 3, CANCEL_STAYS = 2;
 
 const finite = (b) => b && Number.isFinite(b.t) && [b.o, b.h, b.l, b.c].every(Number.isFinite) && b.h >= b.l;
 /** RSI from Wilder's averages of the gains and the losses; 50 when nothing moved. */
@@ -143,24 +146,25 @@ function scoreOf(H, i, ctx, h14) {
 }
 
 /**
- * Candle i judged: { row, ctx }. was: the memory of the direction before it ({ dir, x: X's candle, X, low: the dip's end,
- * min7: RSI 7's lowest in it, used: X has had its entry, open: a dip of SETUP.dip is running, ran: how deep the last entry's
- * dip was, or 0 }, prices and RSI as a BUY's) or null; it is not changed. side, E: what the two direction engines said; h14:
- * M15's RSI 14. row: { t, state: 'none' (no common side) | 'waiting' (for a dip) | 'pullback' | 'entry' (this very close) |
- * 'running' | 'weak' (after an entry; weak: RSI 7 on the other side of 50) | 'cancelled' (this close ended an open dip) |
- * null (unknown), dir, side, E, reason (of a cancelled one: 'deep' | 'long' | 'structure' | 'trend'), depth (ATR; after an
- * entry the entry's), score }.
+ * Candle i judged: { row, ctx }. was: the memory of the direction before it ({ dir, x: X's candle, X, A: the ATR there, low: the
+ * dip's end, min7: RSI 7's lowest in it, used: X has had its entry, open: a dip of SETUP.dip is running, ran: how deep the last
+ * entry's dip was, or 0, setup: the candle of the setup still shown, or −1 }, prices and RSI as a BUY's) or null; it is not
+ * changed. side, E: what the two direction engines said; h14: M15's RSI 14. row: { t, state: 'none' (no common side) |
+ * 'waiting' (for a dip) | 'pullback' | 'setup' | 'entry' (these two: this very close) | 'running' | 'weak' (after an entry;
+ * weak: RSI 7 on the other side of 50) | 'cancelled' (this close ended an open dip) | null (unknown), dir, side, E, reason (of
+ * a cancelled one: 'deep' | 'long' | 'structure' | 'trend'), depth (ATR; after an entry the entry's), score, candle: in a dip
+ * and closed well, whatever the other gates say, held: closes since the setup a pullback still shows (missing: none) }.
  */
 function judge(H, i, was, { side, E, h14 }) {
   const b = H.bars[i], A = H.atr[i], r7 = H.r[7][i], row = { t: b.t, state: null, dir: 0, side, E, reason: null, depth: 0, score: null };
   if (i < SETUP.warm || !(A > 0)) return { row, ctx: null };
   const agreed = side !== 0 && side === E ? side : 0;
-  const start = (dir, ran = 0) => ({ dir, x: i, X: dir > 0 ? b.h : -b.l, low: Infinity, min7: 100, used: false, open: false, ran });
+  const start = (dir, ran = 0) => ({ dir, x: i, X: dir > 0 ? b.h : -b.l, A, low: Infinity, min7: 100, used: false, open: false, ran, setup: -1 });
   const plain = () => Object.assign(row, { state: agreed ? 'waiting' : 'none', dir: agreed });
   const cancelled = (reason) => Object.assign(row, { state: 'cancelled', dir: was.dir, reason });
   if (!was) return { row: plain(), ctx: agreed ? start(agreed) : null };
   const d = was.dir, buy = d > 0;
-  row.depth = (was.X - Math.min(was.low, buy ? b.l : -b.h)) / A;
+  row.depth = (was.X - Math.min(was.low, buy ? b.l : -b.h)) / Math.max(A, was.A);
   if (E !== d || side === -d) {
     return { row: was.open ? cancelled(E !== d ? 'structure' : 'trend') : plain(), ctx: agreed ? start(agreed) : null };
   }
@@ -171,13 +175,20 @@ function judge(H, i, was, { side, E, h14 }) {
   row.dir = d;
   row.score = scoreOf(H, i, ctx, h14);
   const dip = depth >= SETUP.dip, candle = close > open && close <= ctx.X && (close - open) / A >= SETUP.body;
+  row.candle = dip && candle;
   if (!ctx.used && dip && candle && agreed === d && row.score >= SCORE.least) {
-    Object.assign(ctx, { used: true, ran: depth });
+    Object.assign(ctx, { used: true, ran: depth, setup: -1 });
     row.state = 'entry';
+  } else if (!ctx.used && dip && candle && agreed === d && row.score >= SCORE.setup) {
+    ctx.setup = i;
+    row.state = 'setup';
   } else if (ctx.used || (ctx.ran && !dip)) {
     row.state = up7 < 50 ? 'weak' : 'running';
     row.depth = ctx.ran;
   } else row.state = dip ? 'pullback' : 'waiting';
+  // an earlier setup stays while its side agrees and the dip makes no new low (a new X starts a memory without one)
+  if (ctx.setup < i && (i - ctx.setup > SETUP_STAYS || agreed !== d || ctx.low < was.low)) ctx.setup = -1;
+  if (row.state === 'pullback' && ctx.setup >= 0) row.held = i - ctx.setup;
   if (dip) ctx.open = !ctx.used;
   return { row, ctx: high > ctx.X ? start(d, ctx.ran) : ctx };
 }
@@ -227,10 +238,12 @@ export function pullbackAhead(P, running) {
 
 /**
  * What the picture shows for row i of rows, with ago (closes since it happened): an entry stays for ENTRY_STAYS closes after
- * its own, unless the momentum is weak or its direction ended; a cancelled setup for CANCEL_STAYS closes.
+ * its own, unless the momentum is weak or its direction ended; a setup as long as judge holds it, with what it was made on
+ * and the sides of now; a cancelled setup for CANCEL_STAYS closes.
  */
 export function shownAt(rows, i = rows.length - 1) {
   const now = rows[i];
+  if (now?.held && rows[i - now.held]) return { ...rows[i - now.held], t: now.t, side: now.side, E: now.E, ago: now.held };
   if (now?.state === 'running') {
     for (let k = 1; k <= ENTRY_STAYS && rows[i - k]; k++) {
       if (rows[i - k].state === 'entry') return { ...now, state: 'entry', ago: k };
@@ -243,15 +256,15 @@ export function shownAt(rows, i = rows.length - 1) {
 }
 
 /** What needs its close: the running candle may announce only these. */
-const NEEDS_CLOSE = new Set(['entry', 'cancelled', 'weak']);
+const NEEDS_CLOSE = new Set(['entry', 'setup', 'cancelled', 'weak']);
 /** Rows shownAt looks back at. */
-const BACK = Math.max(ENTRY_STAYS, CANCEL_STAYS) + 1;
+const BACK = Math.max(ENTRY_STAYS, SETUP_STAYS, CANCEL_STAYS) + 1;
 
 /**
  * The picture's values (whole numbers and words) from pullbackHistory's rows and the running candle ({ t, o, h, l, c } or
  * null): { state (judge's), dir, dev: it holds only if the running candle closes so, wait: that candle has closed and its M15
- * candle is not there yet (a second or two each quarter hour), ago (closes since the entry or the cancel), reason, depth
- * (tenths of an ATR), strong: the score is enough (null: not counted), side, E (the two direction engines), r: [RSI 3, 7, 14] now }.
+ * candle is not there yet (a second or two each quarter hour), ago (closes since the entry, the setup or the cancel), reason, depth
+ * (tenths of an ATR), power: the score's step, 0 low, 1 a setup's, 2 an entry's (null: not counted), candle (judge's), side, E (the two direction engines), r: [RSI 3, 7, 14] now }.
  * null: unknown, also when M15 is more than one close late.
  */
 export function rsiModel(P, running = null) {
@@ -263,6 +276,7 @@ export function rsiModel(P, running = null) {
   const r = ahead?.r ?? Object.fromEntries(RSI_PERIODS.map((n) => [n, H.r[n].at(-1)]));
   return {
     state: s.state, dir: s.dir, dev, wait: dev && waiting > 0, ago: s.ago, reason: s.reason, depth: Math.min(99, Math.round(10 * s.depth)),
-    strong: s.score == null ? null : s.score >= SCORE.least, side: s.side, E: s.E, r: RSI_PERIODS.map((n) => Math.min(99, Math.max(0, Math.round(r[n])))),
+    power: s.score == null ? null : s.score >= SCORE.least ? 2 : s.score >= SCORE.setup ? 1 : 0, candle: s.candle === true,
+    side: s.side, E: s.E, r: RSI_PERIODS.map((n) => Math.min(99, Math.max(0, Math.round(r[n])))),
   };
 }

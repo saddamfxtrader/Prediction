@@ -1,5 +1,5 @@
 import { TREND_DEPTHS } from '../analyzers/trend.js';
-import { TREND_PHASES } from '../analyzers/trendLife.js';
+import { TREND_PHASES, amberOf } from '../analyzers/trendLife.js';
 import { trendWord, trendBias, HINT_ON } from '../analyzers/trendBias.js';
 
 /*
@@ -13,8 +13,8 @@ import { trendWord, trendBias, HINT_ON } from '../analyzers/trendBias.js';
  *  - Per timeframe one chip: Micro, Middle and Main as three marks, small to large, then Main's strength (0 – 99), and
  *    under them the word for the three together (TREND, PULLBACK, DEEP PULLBACK, PAUSE, SWING, SIDEWAYS). The chip is tinted by
  *    Main's side, the deeper the stronger; an amber edge: Main is ending. Unknown: a dashed edge and "––".
- *  - A mark: ▲ ▼ the side is on (an amber rim: weakening), hollow and amber: ending, hollow and dashed in its side's
- *    colour: forming, a bar: no side; a white rim: that depth's side is CONFIRMED. The same language as M5's lines on the chart (src/ui/adxDraw.js), from the same row.
+ *  - A mark: ▲ ▼ the side is on, hollow: ending, hollow and dashed: forming, a bar: no side. Amber (its rim, and for Main the
+ *    word too) has one meaning: Main is at risk (src/analyzers/trendLife.js amberOf; without a Main, Middle running out). A white rim: that depth's side is CONFIRMED. The same language as M5's lines on the chart (src/ui/adxDraw.js), from the same row.
  */
 
 /** The three timeframes, in order. */
@@ -59,8 +59,8 @@ export function trendRow(c, t, r, line, { text, measure, roundRect, alpha, color
     c.strokeStyle = edge; c.lineWidth = Math.max(1.5, 0.035 * u); c.stroke();
     c.setLineDash?.([]);
   };
-  /** A depth's mark of size s centred on (x, my); ink: a solid one's colour. */
-  const mark = (x, my, s, q, ink = tone(q.side)) => {
+  /** A depth's mark of size s centred on (x, my); ink: a solid one's colour; amber: amberOf of its depth. */
+  const mark = (x, my, s, q, ink = tone(q.side), amber = false) => {
     const side = q.side || q.to;
     if (!side) {
       roundRect(c, x - 0.42 * s, my - 0.09 * s, 0.84 * s, 0.18 * s, 0.09 * s);
@@ -75,11 +75,11 @@ export function trendRow(c, t, r, line, { text, measure, roundRect, alpha, color
     c.lineWidth = Math.max(2, 0.14 * s);
     if (q.side && q.phase !== 'ending') {
       path(1); c.fillStyle = ink; c.fill();
-      if (q.confirmed) { path(1); c.strokeStyle = T.sure; c.stroke(); } else if (q.phase === 'weakening') { path(0.92); c.strokeStyle = T.warn; c.stroke(); }
+      if (q.confirmed) { path(1); c.strokeStyle = T.sure; c.stroke(); } else if (amber) { path(0.92); c.strokeStyle = T.warn; c.stroke(); }
       return;
     }
     path(0.85);
-    c.strokeStyle = q.side ? T.warn : tone(side);
+    c.strokeStyle = q.side && amber ? T.warn : tone(side);
     if (!q.side) c.setLineDash?.([0.16 * s, 0.13 * s]);
     c.stroke();
     c.setLineDash?.([]);
@@ -119,9 +119,9 @@ export function trendRow(c, t, r, line, { text, measure, roundRect, alpha, color
     }
     chip(cx, cw, main.side ? alpha(tone(main.side), 0.1 + 0.34 * Math.min(1, main.strength / 95)) : alpha(T.na, 0.12), main.phase === 'ending' ? T.warn : null);
     const num = main.side ? String(main.strength) : '', nw = num ? 0.1 * u + measure(c, num, 0.42 * u) : 0, a = cx + (cw - MARKS.w * u - nw) / 2;
-    TREND_DEPTHS.forEach((d, j) => mark(a + MARKS.at[j] * u, y + 0.34 * h, MARKS.size[j] * u, q[d]));
+    TREND_DEPTHS.forEach((d, j) => mark(a + MARKS.at[j] * u, y + 0.34 * h, MARKS.size[j] * u, q[d], undefined, amberOf(q, d)));
     if (num) text(c, num, a + (MARKS.w + 0.1) * u, y + 0.36 * h, 0.42 * u, T.text);
-    const out = main.phase === 'ending' || main.phase === 'weakening';
+    const out = main.risk === true;
     text(c, q.word, cx + cw / 2, y + 0.78 * h, 0.3 * u, out ? T.warn : q.side ? T.text : T.na, { align: 'center', maxW: cw - 0.16 * u });
   });
   c.restore();

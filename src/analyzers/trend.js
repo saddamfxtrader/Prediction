@@ -1,6 +1,6 @@
 import { atrSeries } from './range.js';
 import { addFractalCandle, fractalStructure, INTERNAL_PIVOT } from './structure.js';
-import { nextState } from './trendLife.js';
+import { nextState, atRisk } from './trendLife.js';
 import { nextSwing, measuresOf, chancesOf, sureSide, SURE_TURN, SURE_LENGTH } from './trendSure.js';
 
 /*
@@ -69,6 +69,7 @@ function read(t, c, ema, prev, { id, ref, inner, before }) {
     row[d] = nextState(prev?.[d] ?? null, { v: (((now[d] - ema[d]) / ref) * Math.sqrt(n)) / TREND_NOISE[id][d], move, lower, inner }, d);
     lower = row[d].side;
   }
+  row.main.risk = atRisk(row, prev?.main ?? null);
   return { row, ema: now };
 }
 

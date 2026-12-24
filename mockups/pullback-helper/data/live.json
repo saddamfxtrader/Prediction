@@ -1,0 +1,13 @@
+{
+ "seconds": 86400,
+ "now": {
+  "changesPerHour": 0.8,
+  "announced": 11,
+  "cameTrue": 3
+ },
+ "plan": {
+  "changesPerHour": 1,
+  "announced": 11,
+  "cameTrue": 6
+ }
+}
