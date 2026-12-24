@@ -1,0 +1,31 @@
+{
+ "closes": 316,
+ "repaint": 0,
+ "four": 0,
+ "tests": {
+  "now": {
+   "pass": 490,
+   "fail": 0
+  },
+  "changed": {
+   "pass": 476,
+   "fail": 14,
+   "names": [
+    "the ADX names are the M5 chip's: for every mix of states the same three marks (way, colour, solid or hollow), Main's number the chip's, after \"ADX\", always in the same row",
+    "the ADX at real moments: the lines end in the very row the card is made of, the names say it, and at the newest finished candle each line looks like it: in the floating window at every shape and on the dashboard",
+    "each ADX line has one point per candle and shows step by step what its depth does: dots forming, a filled dot at the start, thicker, amber running out, a ring at the end, grey without a side; a double chevron at a FAST CHANGE; dashed on the running candle",
+    "the row of names: ▲ ▼ on (amber: weakening), a hollow △ ▽ forming (its side's colour) or ending (amber), – without a side; the name in its side's colour, the number only with a side",
+    "the dashboard: scrolled, zoomed and with its price scale dragged, the ADX lines and the structure lines stay with their candles",
+    "RSI line: the state and what it is about at the left, then the four questions SIDE, DIP, POWER, CANDLE, each with its answer",
+    "RSI line: only if the candle closes so: dashed and hollow; confirmed: solid and filled; every state has a sign of its own shape",
+    "RSI: one line above the trend line, touching it, from end to end: the state at its left end, then four chips as wide as each other; the strip under the candles holds the volatility alone",
+    "RSI values the picture takes: whole numbers and known words only, anything else unknown",
+    "rules: the same rows as the engine of the research (mockups/rsi-pullback/lib/engine.js, written on its own), row by row",
+    "running candle: read on without changing the rows; it may only announce an entry, a cancel or a weak momentum, marked dev",
+    "the picture's values: whole numbers and words only, never the score, a price or a chance; unknown without both direction engines",
+    "line: a depth's mark: solid on, amber rim weakening, hollow amber ending, dashed forming, a bar without a side; up for bullish, down for bearish; never by colour alone",
+    "the card: a confirmed depth has a white rim, in any timeframe and whatever the answer; the others keep theirs"
+   ]
+  }
+ }
+}
