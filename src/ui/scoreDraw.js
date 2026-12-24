@@ -6,14 +6,12 @@
  *  - The side ahead has a lit card with a rim; the percent on it is always the real one, never a smoothed one.
  *  - Every percent has one size and one place, whatever it says: nothing jumps. The sign says the side too, so no colour is needed.
  *  - Not known: a dash on both cards and no bar, never a made-up 50 / 50.
- *  - A wide picture has them left of the six cards. One that is not has no room there: they get a row of their own right above, with
- *    the words BEARISH and BULLISH on them (scoreRow).
+ *  - They are always on the six cards' own line, left of them, at every picture shape: an arrow and a percent, no words. Where the line
+ *    is too narrow for all of them, they and the six cards are made smaller alike (shareSmc in src/ui/pipDraw.js).
  */
 
 /** The cards' width beside the six ones and the space between them, in lines. */
 export const SCORE_W = 3.42, SCORE_GAP = 0.16;
-/** Whether the cards need a row of their own: in a picture less than 1.25 times as wide as high. */
-export const scoreRow = (width, height) => width < 1.25 * height;
 
 const NONE = Object.freeze({ bull: null, bear: null, step: 0, lit: 0 });
 /** The feed's value (src/data/scoreFeed.js) as it can be drawn; anything that is not whole is not known: { bull, bear (0 – 100, 100 together, or both null), step, lit }. */
@@ -24,12 +22,12 @@ export function scoreOf(x) {
 }
 
 /**
- * The cards in the box r. s: scoreOf; u: a whole line's height; own: r is a row of their own. kit: pipDraw.js's own drawing
+ * The cards in the box r. s: scoreOf; u: the size they are drawn at (a whole line's height, less where the line is narrow). kit: pipDraw.js's own drawing
  * ({ text, measure, roundRect, mark, alpha, colors, card: { bg, track } }).
  */
-export function scoreCards(c, s, r, u, own, { text, measure, roundRect, mark, alpha, colors: T, card }) {
+export function scoreCards(c, s, r, u, { text, measure, roundRect, mark, alpha, colors: T, card }) {
   const y = r.y + 0.04 * r.h, h = 0.92 * r.h, my = y + h / 2, none = s.bull == null;
-  const bw = (own ? 0.5 : 0.36) * u, gap = (own ? 0.18 : 0.1) * u, w = (r.w - bw - 2 * gap) / 2;
+  const bw = 0.36 * u, gap = 0.1 * u, w = (r.w - bw - 2 * gap) / 2;
   /** A number and its small %, ending at x; no wider than `most`, the size taken from "88" so that it is the same for every percent. → its width */
   const percent = (v, x, size, most, color) => {
     const wide = (str, q) => measure(c, str, q) + (v == null ? 0 : 0.03 * q + measure(c, '%', 0.62 * q));
@@ -44,10 +42,8 @@ export function scoreCards(c, s, r, u, own, { text, measure, roundRect, mark, al
     roundRect(c, x, y, w, h, 0.2 * h);
     c.fillStyle = lit ? alpha(color, 0.42) : card.bg; c.fill();
     if (lit) { c.lineWidth = Math.max(1.5, 0.035 * h); c.strokeStyle = color; c.stroke(); }
-    mark(c, x + (own ? 0.27 : 0.22) * u, my, (own ? 0.42 : 0.37) * u, side > 0, false, none ? T.na : color);
-    if (!own) { percent(v, x + w - 0.08 * u, 0.5 * u, w - 0.48 * u, ink); return; }
-    const nw = percent(v, x + w - 0.16 * u, 0.58 * u, Infinity, ink);
-    text(c, side > 0 ? 'BULLISH' : 'BEARISH', x + 0.56 * u, my + 0.02 * u, 0.34 * u, ink, { maxW: w - nw - 0.86 * u });
+    mark(c, x + 0.22 * u, my, 0.37 * u, side > 0, false, none ? T.na : color);
+    percent(v, x + w - 0.08 * u, 0.5 * u, w - 0.48 * u, ink);
   });
   // the evidence: as many bars filled as the step
   const x0 = r.x + w + gap, b = 0.24 * bw, H = 0.72 * h, foot = y + 0.86 * h;
