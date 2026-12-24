@@ -1,0 +1,30 @@
+{
+ "moments": {
+  "pictures": 120,
+  "withoutTheKey": 0,
+  "outside": 0,
+  "priceColumn": 0,
+  "nextFrame": 0,
+  "otherThanTheMockup": 0,
+  "changed": 1018985
+ },
+ "states": {
+  "pictures": 80,
+  "withoutTheKey": 0,
+  "outside": 0,
+  "priceColumn": 0,
+  "nextFrame": 0,
+  "otherThanTheMockup": 0,
+  "changed": 1167543
+ },
+ "distinct": {
+  "states": 82,
+  "pairs": 3321,
+  "leastPixels": 43,
+  "leastPixelsGrey": 58
+ },
+ "cost": {
+  "drawMsWithout": 5.9,
+  "drawMsWith": 6.2
+ }
+}

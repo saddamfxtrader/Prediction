@@ -1,0 +1,41 @@
+{
+ "m5": {
+  "closes": 5940,
+  "readings": 17820,
+  "differs": 0,
+  "drawnDiffers": 0
+ },
+ "rows": {
+  "seconds": 1291440,
+  "lines": 2902136,
+  "live": 616360,
+  "wordsDiffer": 0,
+  "distanceDiffers": 0
+ },
+ "reload": {
+  "closes": 22959,
+  "differs": 0,
+  "changedInACandle": 0
+ },
+ "turn": {
+  "turns": 22959,
+  "changed": 0
+ },
+ "ms": {
+  "m1": {
+   "times": 20089,
+   "median": 1.32,
+   "p99": 6.041
+  },
+  "m15": {
+   "times": 1435,
+   "median": 3.023,
+   "p99": 13.178
+  },
+  "look": {
+   "times": 1269916,
+   "median": 0.01,
+   "p99": 0.048
+  }
+ }
+}

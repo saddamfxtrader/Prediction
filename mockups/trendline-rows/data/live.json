@@ -1,0 +1,100 @@
+{
+ "until": "2026-12-24T06:01:00.000Z",
+ "looks": 1536,
+ "rows": {
+  "M1": {
+   "closes": 7,
+   "reloadDiffers": [],
+   "changedAfterwards": [],
+   "lostOnceKnown": 0,
+   "thereAndBackAtAClose": [],
+   "wordChanges": 0,
+   "shown": [
+    [
+     "05:54:31.663",
+     "[]"
+    ]
+   ]
+  },
+  "M15": {
+   "closes": 2,
+   "reloadDiffers": [],
+   "changedAfterwards": [],
+   "lostOnceKnown": 0,
+   "thereAndBackAtAClose": [],
+   "wordChanges": 1,
+   "shown": [
+    [
+     "05:54:31.663",
+     "[[1,\"forming\",2,false,0,null],[-1,\"retest\",4,true,0,null]]"
+    ],
+    [
+     "06:00:04.798",
+     "[[-1,\"retest\",4,true,0,null]]"
+    ]
+   ]
+  }
+ },
+ "M5": {
+  "looks": 1520,
+  "differs": []
+ },
+ "pages": {
+  "now": {
+   "live": 1521,
+   "requests": {
+    "data-api.binance.vision/api/v3/klines 15m": 2,
+    "data-api.binance.vision/api/v3/klines 1m": 8,
+    "data-api.binance.vision/api/v3/klines 1s": 1,
+    "data-api.binance.vision/api/v3/klines 5m": 3,
+    "data-api.binance.vision/api/v3/time": 1,
+    "fapi.binance.com/fapi/v1/klines 15m": 6,
+    "fapi.binance.com/fapi/v1/klines 5m": 6
+   },
+   "connections": {
+    "data-stream.binance.vision/stream": 1
+   },
+   "modelMs": {
+    "median": 0.3,
+    "p99": 3.5,
+    "most": 176.9
+   },
+   "pageErrors": [],
+   "console": {
+    "Access to fetch at 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=5m&limit=200' from origin 'http://12 — 127.0.0.1:37887/": 6,
+    "Failed to load resource: net::ERR_FAILED — fapi.binance.com/fapi/v1/klines 5m": 6,
+    "Access to fetch at 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=15m&limit=1000' from origin 'http:// — 127.0.0.1:37887/": 6,
+    "Failed to load resource: net::ERR_FAILED — fapi.binance.com/fapi/v1/klines 15m": 6
+   }
+  },
+  "was": {
+   "live": 1520,
+   "requests": {
+    "data-api.binance.vision/api/v3/klines 15m": 2,
+    "data-api.binance.vision/api/v3/klines 1m": 8,
+    "data-api.binance.vision/api/v3/klines 1s": 1,
+    "data-api.binance.vision/api/v3/klines 5m": 3,
+    "data-api.binance.vision/api/v3/time": 1,
+    "fapi.binance.com/fapi/v1/klines 15m": 6,
+    "fapi.binance.com/fapi/v1/klines 5m": 6
+   },
+   "connections": {
+    "data-stream.binance.vision/stream": 1
+   },
+   "modelMs": {
+    "median": 0.3,
+    "p99": 2,
+    "most": 180.6
+   },
+   "pageErrors": [],
+   "console": {
+    "Access to fetch at 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=5m&limit=200' from origin 'http://12 — 127.0.0.1:41761/": 6,
+    "Failed to load resource: net::ERR_FAILED — fapi.binance.com/fapi/v1/klines 5m": 6,
+    "Access to fetch at 'https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=15m&limit=1000' from origin 'http:// — 127.0.0.1:41761/": 6,
+    "Failed to load resource: net::ERR_FAILED — fapi.binance.com/fapi/v1/klines 15m": 6
+   }
+  }
+ },
+ "newAddresses": [],
+ "ok": true
+}
