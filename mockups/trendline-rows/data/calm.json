@@ -1,0 +1,36 @@
+{
+ "M1": {
+  "minutes": 21524,
+  "held": 275939,
+  "heldBack": 30577,
+  "plain": 435902,
+  "plainBack": 105622,
+  "words": 19475,
+  "wordsBack": 1653,
+  "turn": 21524,
+  "turnMoved": 0,
+  "heldPerMinute": 12.82,
+  "heldBackPerMinute": 1.421,
+  "plainPerMinute": 20.252,
+  "plainBackPerMinute": 4.907,
+  "wordsPerMinute": 0.905,
+  "wordsBackPerMinute": 0.077
+ },
+ "M15": {
+  "minutes": 21524,
+  "held": 45814,
+  "heldBack": 1676,
+  "plain": 145475,
+  "plainBack": 57993,
+  "words": 1912,
+  "wordsBack": 66,
+  "turn": 1435,
+  "turnMoved": 0,
+  "heldPerMinute": 2.129,
+  "heldBackPerMinute": 0.078,
+  "plainPerMinute": 6.759,
+  "plainBackPerMinute": 2.694,
+  "wordsPerMinute": 0.089,
+  "wordsBackPerMinute": 0.003
+ }
+}

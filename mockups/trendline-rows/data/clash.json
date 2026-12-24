@@ -1,0 +1,328 @@
+{
+ "moments": 1076,
+ "from": 1796418000000,
+ "to": 1797709200000,
+ "everyMinutes": 20,
+ "pip": {
+  "letter": 23.7,
+  "shrunk": 0,
+  "designs": {
+   "A": {
+    "candle": 27,
+    "candleOverTenth": 5.8,
+    "candleAreaMean": 1.6,
+    "word": 37.5,
+    "level": 23.3,
+    "otherMarks": 80.4,
+    "clear": 10.6,
+    "noCandleNoWord": 44.3,
+    "width": {
+     "median": 14.97,
+     "p95": 22.58,
+     "max": 23.95,
+     "of": 44.01
+    },
+    "room": {
+     "moved": 94.3,
+     "pressMedian": 14.18,
+     "pressMean": 13.73,
+     "pressMax": 23.37,
+     "maxMoveMedian": 0.78,
+     "maxMoveP95": 0.97,
+     "meanMove": 0.44,
+     "stillCovered": 0,
+     "levelLeft": 0,
+     "marksLeft": 43.7
+    }
+   },
+   "B": {
+    "candle": 30.3,
+    "candleOverTenth": 0.7,
+    "candleAreaMean": 0.6,
+    "word": 22.6,
+    "level": 16.7,
+    "otherMarks": 82.9,
+    "clear": 7.6,
+    "noCandleNoWord": 53.5,
+    "width": {
+     "median": 24.16,
+     "p95": 33.94,
+     "max": 34.55,
+     "of": 44.01
+    },
+    "room": {
+     "moved": 91.9,
+     "pressMedian": 8.58,
+     "pressMean": 8.1,
+     "pressMax": 15.99,
+     "maxMoveMedian": 0.42,
+     "maxMoveP95": 0.78,
+     "meanMove": 0.26,
+     "stillCovered": 0.2,
+     "levelLeft": 0,
+     "marksLeft": 51.6
+    }
+   },
+   "C": {
+    "candle": 45.9,
+    "candleOverTenth": 3.1,
+    "candleAreaMean": 1.6,
+    "word": 45.9,
+    "level": 23.1,
+    "otherMarks": 92.3,
+    "clear": 3.3,
+    "noCandleNoWord": 25.3,
+    "width": {
+     "median": 28.19,
+     "p95": 32.05,
+     "max": 32.82,
+     "of": 44.01
+    },
+    "room": {
+     "moved": 97.2,
+     "pressMedian": 15.93,
+     "pressMean": 15.32,
+     "pressMax": 23.37,
+     "maxMoveMedian": 0.78,
+     "maxMoveP95": 1.18,
+     "meanMove": 0.49,
+     "stillCovered": 0,
+     "levelLeft": 0,
+     "marksLeft": 51.6
+    }
+   },
+   "D": {
+    "candle": 33.2,
+    "candleOverTenth": 5.7,
+    "candleAreaMean": 1.5,
+    "word": 39.8,
+    "level": 23.3,
+    "otherMarks": 83.7,
+    "clear": 8.3,
+    "noCandleNoWord": 38,
+    "width": {
+     "median": 20.52,
+     "p95": 31.44,
+     "max": 33.38,
+     "of": 44.01
+    },
+    "room": {
+     "moved": 98.1,
+     "pressMedian": 17.26,
+     "pressMean": 15.9,
+     "pressMax": 23.37,
+     "maxMoveMedian": 0.78,
+     "maxMoveP95": 1.18,
+     "meanMove": 0.51,
+     "stillCovered": 0,
+     "levelLeft": 0,
+     "marksLeft": 43
+    }
+   },
+   "E": {
+    "candle": 37.5,
+    "candleOverTenth": 4.8,
+    "candleAreaMean": 1.6,
+    "word": 44.4,
+    "level": 23.6,
+    "otherMarks": 88.4,
+    "clear": 4.9,
+    "noCandleNoWord": 30.9,
+    "width": {
+     "median": 21.26,
+     "p95": 21.86,
+     "max": 26.74,
+     "of": 44.01
+    },
+    "room": {
+     "moved": 92,
+     "pressMedian": 14.18,
+     "pressMean": 12.83,
+     "pressMax": 17.26,
+     "maxMoveMedian": 0.78,
+     "maxMoveP95": 0.83,
+     "meanMove": 0.41,
+     "stillCovered": 0,
+     "levelLeft": 0,
+     "marksLeft": 54.3
+    }
+   }
+  },
+  "wordsStepAside": {
+   "design": "D",
+   "moments": 1076,
+   "changed": 53.2,
+   "words": 4304,
+   "movedWords": 820,
+   "lostWords": 3,
+   "stillOnRows": 0,
+   "candlesMoved": 0
+  }
+ },
+ "dash": {
+  "letter": 23.4,
+  "shrunk": 0,
+  "designs": {
+   "A": {
+    "candle": 19,
+    "candleOverTenth": 1,
+    "candleAreaMean": 0.5,
+    "word": 27.8,
+    "level": 16.4,
+    "otherMarks": 66.4,
+    "clear": 22.4,
+    "noCandleNoWord": 56.4,
+    "width": {
+     "median": 14.97,
+     "p95": 22.58,
+     "max": 23.95,
+     "of": 38.8
+    },
+    "room": {
+     "moved": 82.2,
+     "pressMedian": 4.98,
+     "pressMean": 4.1,
+     "pressMax": 7.58,
+     "maxMoveMedian": 0.78,
+     "maxMoveP95": 1.01,
+     "meanMove": 0.34,
+     "stillCovered": 0,
+     "levelLeft": 0,
+     "marksLeft": 48.1
+    }
+   },
+   "B": {
+    "candle": 26.3,
+    "candleOverTenth": 0,
+    "candleAreaMean": 0.2,
+    "word": 15,
+    "level": 13.7,
+    "otherMarks": 74.8,
+    "clear": 12.5,
+    "noCandleNoWord": 60.9,
+    "width": {
+     "median": 24.16,
+     "p95": 33.94,
+     "max": 34.55,
+     "of": 38.8
+    },
+    "room": {
+     "moved": 87,
+     "pressMedian": 2.73,
+     "pressMean": 2.63,
+     "pressMax": 5.19,
+     "maxMoveMedian": 0.42,
+     "maxMoveP95": 0.82,
+     "meanMove": 0.22,
+     "stillCovered": 0.4,
+     "levelLeft": 0,
+     "marksLeft": 59.2
+    }
+   },
+   "C": {
+    "candle": 38.3,
+    "candleOverTenth": 0.2,
+    "candleAreaMean": 0.4,
+    "word": 29.9,
+    "level": 16.4,
+    "otherMarks": 80.5,
+    "clear": 9.1,
+    "noCandleNoWord": 37.8,
+    "width": {
+     "median": 28.19,
+     "p95": 32.05,
+     "max": 32.82,
+     "of": 38.8
+    },
+    "room": {
+     "moved": 91.2,
+     "pressMedian": 5.18,
+     "pressMean": 4.91,
+     "pressMax": 7.58,
+     "maxMoveMedian": 0.78,
+     "maxMoveP95": 1.18,
+     "meanMove": 0.41,
+     "stillCovered": 0,
+     "levelLeft": 0,
+     "marksLeft": 62
+    }
+   },
+   "D": {
+    "candle": 25.5,
+    "candleOverTenth": 0.8,
+    "candleAreaMean": 0.4,
+    "word": 29.3,
+    "level": 16.4,
+    "otherMarks": 70.6,
+    "clear": 18.2,
+    "noCandleNoWord": 49.7,
+    "width": {
+     "median": 20.52,
+     "p95": 31.44,
+     "max": 33.38,
+     "of": 38.8
+    },
+    "room": {
+     "moved": 95.3,
+     "pressMedian": 5.31,
+     "pressMean": 5.28,
+     "pressMax": 7.58,
+     "maxMoveMedian": 0.78,
+     "maxMoveP95": 1.18,
+     "meanMove": 0.44,
+     "stillCovered": 0,
+     "levelLeft": 0,
+     "marksLeft": 51.6
+    }
+   },
+   "E": {
+    "candle": 28.3,
+    "candleOverTenth": 0.6,
+    "candleAreaMean": 0.4,
+    "word": 30.2,
+    "level": 16.7,
+    "otherMarks": 74.6,
+    "clear": 15.1,
+    "noCandleNoWord": 45.6,
+    "width": {
+     "median": 21.26,
+     "p95": 21.86,
+     "max": 26.74,
+     "of": 38.8
+    },
+    "room": {
+     "moved": 77.7,
+     "pressMedian": 4.98,
+     "pressMean": 3.71,
+     "pressMax": 5.31,
+     "maxMoveMedian": 0.78,
+     "maxMoveP95": 0.78,
+     "meanMove": 0.31,
+     "stillCovered": 0.2,
+     "levelLeft": 0,
+     "marksLeft": 57
+    }
+   }
+  },
+  "wordsStepAside": {
+   "design": "D",
+   "moments": 1076,
+   "changed": 32.8,
+   "words": 4304,
+   "movedWords": 459,
+   "lostWords": 0,
+   "stillOnRows": 0,
+   "candlesMoved": 0
+  }
+ },
+ "words": {
+  "E BOS▼": 84,
+  "I CHoCH▼": 25,
+  "E CHoCH▼": 143,
+  "E CHoCH▲": 37,
+  "E BOS▲": 132,
+  "I BOS▼": 4,
+  "I BOS▲": 41,
+  "I CHoCH▲": 5
+ }
+}

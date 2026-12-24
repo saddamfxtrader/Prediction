@@ -1,0 +1,735 @@
+{
+ "states": 82,
+ "pairs": 3321,
+ "letterPx": 14.6,
+ "A": {
+  "own": {
+   "least": 43,
+   "closest": [
+    [
+     43,
+     "support forming 2",
+     "support forming 2 (failed before)"
+    ],
+    [
+     43,
+     "support strong 5",
+     "support strong 5 (failed before)"
+    ],
+    [
+     43,
+     "resistance forming 2",
+     "resistance forming 2 (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 307
+  },
+  "protan": {
+   "least": 43,
+   "closest": [
+    [
+     43,
+     "support forming 2",
+     "support forming 2 (failed before)"
+    ],
+    [
+     43,
+     "support active 3",
+     "support active 3 (failed before)"
+    ],
+    [
+     43,
+     "support strong 5",
+     "support strong 5 (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 286
+  },
+  "deutan": {
+   "least": 42,
+   "closest": [
+    [
+     42,
+     "support active 3",
+     "support active 3 (failed before)"
+    ],
+    [
+     42,
+     "resistance active 3",
+     "resistance active 3 (failed before)"
+    ],
+    [
+     43,
+     "support forming 2",
+     "support forming 2 (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 287
+  },
+  "tritan": {
+   "least": 43,
+   "closest": [
+    [
+     43,
+     "support forming 2",
+     "support forming 2 (failed before)"
+    ],
+    [
+     43,
+     "support strong 5",
+     "support strong 5 (failed before)"
+    ],
+    [
+     43,
+     "resistance forming 2",
+     "resistance forming 2 (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 311
+  },
+  "grey": {
+   "least": 42,
+   "closest": [
+    [
+     42,
+     "support active 3",
+     "support active 3 (failed before)"
+    ],
+    [
+     42,
+     "resistance active 3",
+     "resistance active 3 (failed before)"
+    ],
+    [
+     43,
+     "support forming 2",
+     "support forming 2 (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 275
+  },
+  "asks": {
+   "way": [
+    70,
+    69
+   ],
+   "strength": [
+    81,
+    78
+   ],
+   "running": [
+    74,
+    47
+   ],
+   "sure": [
+    92,
+    79
+   ],
+   "closed": [
+    150,
+    106
+   ],
+   "retest": [
+    79,
+    63
+   ],
+   "failed": [
+    43,
+    42
+   ],
+   "unknown": [
+    380,
+    364
+   ]
+  }
+ },
+ "B": {
+  "own": {
+   "least": 21,
+   "closest": [
+    [
+     21,
+     "support broken real retest?",
+     "support broken real retest? (failed before)"
+    ],
+    [
+     31,
+     "support broken real",
+     "support broken real (failed before)"
+    ],
+    [
+     31,
+     "support retest",
+     "support retest (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 292
+  },
+  "protan": {
+   "least": 20,
+   "closest": [
+    [
+     20,
+     "support broken real retest?",
+     "support broken real retest? (failed before)"
+    ],
+    [
+     29,
+     "support active 3 touch?",
+     "support active 3 touch? (failed before)"
+    ],
+    [
+     29,
+     "support active 3 break?",
+     "support active 3 break? (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 281
+  },
+  "deutan": {
+   "least": 20,
+   "closest": [
+    [
+     20,
+     "support broken real retest?",
+     "support broken real retest? (failed before)"
+    ],
+    [
+     29,
+     "support forming 2 break?",
+     "support forming 2 break? (failed before)"
+    ],
+    [
+     29,
+     "support active 3 touch?",
+     "support active 3 touch? (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 279
+  },
+  "tritan": {
+   "least": 21,
+   "closest": [
+    [
+     21,
+     "support broken real retest?",
+     "support broken real retest? (failed before)"
+    ],
+    [
+     31,
+     "support broken real",
+     "support broken real (failed before)"
+    ],
+    [
+     31,
+     "support retest",
+     "support retest (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 294
+  },
+  "grey": {
+   "least": 20,
+   "closest": [
+    [
+     20,
+     "support broken real retest?",
+     "support broken real retest? (failed before)"
+    ],
+    [
+     28,
+     "support active 3 touch?",
+     "support active 3 touch? (failed before)"
+    ],
+    [
+     29,
+     "support forming 2 break?",
+     "support forming 2 break? (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 271
+  },
+  "asks": {
+   "way": [
+    78,
+    48
+   ],
+   "strength": [
+    41,
+    37
+   ],
+   "running": [
+    73,
+    46
+   ],
+   "sure": [
+    354,
+    352
+   ],
+   "closed": [
+    202,
+    174
+   ],
+   "retest": [
+    51,
+    45
+   ],
+   "failed": [
+    21,
+    20
+   ],
+   "unknown": [
+    405,
+    391
+   ]
+  }
+ },
+ "C": {
+  "own": {
+   "least": 43,
+   "closest": [
+    [
+     43,
+     "support broken may fail",
+     "support broken may fail (failed before)"
+    ],
+    [
+     43,
+     "support broken real",
+     "support broken real (failed before)"
+    ],
+    [
+     43,
+     "support retest",
+     "support retest (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 685
+  },
+  "protan": {
+   "least": 43,
+   "closest": [
+    [
+     43,
+     "support broken may fail",
+     "support broken may fail (failed before)"
+    ],
+    [
+     43,
+     "support broken real",
+     "support broken real (failed before)"
+    ],
+    [
+     43,
+     "support retest",
+     "support retest (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 665
+  },
+  "deutan": {
+   "least": 42,
+   "closest": [
+    [
+     42,
+     "support broken may fail",
+     "support broken may fail (failed before)"
+    ],
+    [
+     42,
+     "support broken real",
+     "support broken real (failed before)"
+    ],
+    [
+     42,
+     "support retest",
+     "support retest (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 659
+  },
+  "tritan": {
+   "least": 43,
+   "closest": [
+    [
+     43,
+     "support broken may fail",
+     "support broken may fail (failed before)"
+    ],
+    [
+     43,
+     "support broken real",
+     "support broken real (failed before)"
+    ],
+    [
+     43,
+     "support retest",
+     "support retest (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 686
+  },
+  "grey": {
+   "least": 41,
+   "closest": [
+    [
+     41,
+     "resistance forming 2 touch?",
+     "resistance forming 2 break?"
+    ],
+    [
+     41,
+     "resistance forming 2 touch? (failed before)",
+     "resistance forming 2 break? (failed before)"
+    ],
+    [
+     42,
+     "support broken may fail",
+     "support broken may fail (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 649
+  },
+  "asks": {
+   "way": [
+    633,
+    604
+   ],
+   "strength": [
+    117,
+    110
+   ],
+   "running": [
+    66,
+    41
+   ],
+   "sure": [
+    105,
+    89
+   ],
+   "closed": [
+    429,
+    402
+   ],
+   "retest": [
+    143,
+    114
+   ],
+   "failed": [
+    43,
+    42
+   ],
+   "unknown": [
+    516,
+    492
+   ]
+  }
+ },
+ "D": {
+  "own": {
+   "least": 42,
+   "closest": [
+    [
+     42,
+     "support strong 5",
+     "support strong 5 (failed before)"
+    ],
+    [
+     42,
+     "support strong 5 touch?",
+     "support strong 5 touch? (failed before)"
+    ],
+    [
+     42,
+     "support strong 5 pierce?",
+     "support strong 5 pierce? (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 895
+  },
+  "protan": {
+   "least": 41,
+   "closest": [
+    [
+     41,
+     "support retest",
+     "support retest (failed before)"
+    ],
+    [
+     41,
+     "resistance retest",
+     "resistance retest (failed before)"
+    ],
+    [
+     42,
+     "support strong 5",
+     "support strong 5 (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 832
+  },
+  "deutan": {
+   "least": 41,
+   "closest": [
+    [
+     41,
+     "support retest",
+     "support retest (failed before)"
+    ],
+    [
+     41,
+     "resistance retest",
+     "resistance retest (failed before)"
+    ],
+    [
+     42,
+     "support strong 5",
+     "support strong 5 (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 819
+  },
+  "tritan": {
+   "least": 42,
+   "closest": [
+    [
+     42,
+     "support strong 5",
+     "support strong 5 (failed before)"
+    ],
+    [
+     42,
+     "support strong 5 touch?",
+     "support strong 5 touch? (failed before)"
+    ],
+    [
+     42,
+     "support strong 5 pierce?",
+     "support strong 5 pierce? (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 867
+  },
+  "grey": {
+   "least": 41,
+   "closest": [
+    [
+     41,
+     "support retest",
+     "support retest (failed before)"
+    ],
+    [
+     41,
+     "resistance retest",
+     "resistance retest (failed before)"
+    ],
+    [
+     42,
+     "support strong 5",
+     "support strong 5 (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 766
+  },
+  "asks": {
+   "way": [
+    73,
+    44
+   ],
+   "strength": [
+    251,
+    247
+   ],
+   "running": [
+    418,
+    363
+   ],
+   "sure": [
+    774,
+    728
+   ],
+   "closed": [
+    435,
+    406
+   ],
+   "retest": [
+    373,
+    360
+   ],
+   "failed": [
+    42,
+    41
+   ],
+   "unknown": [
+    380,
+    364
+   ]
+  }
+ },
+ "E": {
+  "own": {
+   "least": 20,
+   "closest": [
+    [
+     20,
+     "support broken real retest?",
+     "support broken real retest? (failed before)"
+    ],
+    [
+     27,
+     "support forming 2 break? (failed before)",
+     "support active 3 break? (failed before)"
+    ],
+    [
+     27,
+     "resistance forming 2 break? (failed before)",
+     "resistance active 3 break? (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 278
+  },
+  "protan": {
+   "least": 19,
+   "closest": [
+    [
+     19,
+     "support broken real retest?",
+     "support broken real retest? (failed before)"
+    ],
+    [
+     24,
+     "support forming 2 break? (failed before)",
+     "support active 3 break? (failed before)"
+    ],
+    [
+     24,
+     "resistance forming 2 break? (failed before)",
+     "resistance active 3 break? (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 262
+  },
+  "deutan": {
+   "least": 19,
+   "closest": [
+    [
+     19,
+     "support broken real retest?",
+     "support broken real retest? (failed before)"
+    ],
+    [
+     22,
+     "resistance forming 2 break? (failed before)",
+     "resistance active 3 break? (failed before)"
+    ],
+    [
+     23,
+     "support forming 2 break? (failed before)",
+     "support active 3 break? (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 262
+  },
+  "tritan": {
+   "least": 21,
+   "closest": [
+    [
+     21,
+     "support broken real retest?",
+     "support broken real retest? (failed before)"
+    ],
+    [
+     27,
+     "support forming 2 break? (failed before)",
+     "support active 3 break? (failed before)"
+    ],
+    [
+     27,
+     "resistance forming 2 break? (failed before)",
+     "resistance active 3 break? (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 278
+  },
+  "grey": {
+   "least": 19,
+   "closest": [
+    [
+     19,
+     "support broken real retest?",
+     "support broken real retest? (failed before)"
+    ],
+    [
+     21,
+     "resistance forming 2 break? (failed before)",
+     "resistance active 3 break? (failed before)"
+    ],
+    [
+     23,
+     "support forming 2 break? (failed before)",
+     "support active 3 break? (failed before)"
+    ]
+   ],
+   "under15": 0,
+   "median": 251
+  },
+  "asks": {
+   "way": [
+    180,
+    172
+   ],
+   "strength": [
+    27,
+    21
+   ],
+   "running": [
+    75,
+    44
+   ],
+   "sure": [
+    158,
+    154
+   ],
+   "closed": [
+    177,
+    144
+   ],
+   "retest": [
+    37,
+    37
+   ],
+   "failed": [
+    20,
+    19
+   ],
+   "unknown": [
+    643,
+    633
+   ]
+  }
+ }
+}
