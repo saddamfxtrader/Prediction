@@ -6,14 +6,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { ROOT, REPO } from '../lib/moments.mjs';
-import { build } from '../lib/build.mjs';
+import { ROOT } from '../lib/moments.mjs';
+import { build, before } from '../lib/build.mjs';
 import { PICK } from '../lib/changes.mjs';
 import { C } from '../lib/market.mjs';
 const dir = process.argv[2], name = 'BTCUSDT-1s-2026-12-23', zip = path.join(dir, `${name}.zip`), M5 = 300_000;
 if (!fs.existsSync(zip)) fs.writeFileSync(zip, Buffer.from(await (await fetch(`https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1s/${name}.zip`)).arrayBuffer()));
 const secs = execFileSync('unzip', ['-p', zip], { maxBuffer: 1e8 }).toString().trim().split('\n').map((l) => { const x = l.split(','); return { t: Math.round(+x[0] / 1000), o: +x[1], h: +x[2], l: +x[3], c: +x[4], n: +x[8] }; });
-const five = C.M5, from = secs[0].t, copies = { now: path.join(REPO, 'src'), plan: build(PICK) }, out = { seconds: secs.length };
+const five = C.M5, from = secs[0].t, copies = { now: path.join(before(), 'src'), plan: build(PICK) }, out = { seconds: secs.length };
 for (const [id, root] of Object.entries(copies)) {
   const { rsiHistory, pullbackHistory, rsiModel } = await import(pathToFileURL(path.join(root, 'analyzers/rsi.js')).href);
   let was = null, changes = 0, inside = 0, said = 0, kept = 0, P = null, open = null, r = null, devs = new Set();

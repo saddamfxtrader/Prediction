@@ -28,6 +28,7 @@
  *             else in 40 – 49 %). For Main and Micro nothing tells it beforehand.
  *   up, down  the chance that the trend really goes that way (0 … 1), and confirmed: the side's second grade. Filled in by src/analyzers/trend.js from
  *             src/analyzers/trendSure.js for finished candles; on the running candle null and false
+ *   risk      Main's alone: it is at risk (atRisk), the one thing the picture says in amber. Filled in by src/analyzers/trend.js
  * (peak, since, held, hit, fastAge: what the next step needs.)
  */
 export const TREND_RULES = Object.freeze({
@@ -39,6 +40,20 @@ export const TREND_PHASES = Object.freeze(['flat', 'forming', 'end', 'start', 'r
 const PLAIN = 0.6, STRONG = 1, FORM = 0.3, HALF = 0.5, BACK = 0.65, LOW = 0.3, LOW_BACK = 0.4;
 /** Of 100 candles without a trend, how many show less than |v| (measured on real candles turned up or down at random). */
 const SHARE = [[0, 0], [0.3, 31], [0.6, 56], [1, 77], [1.5, 89], [2, 95], [2.5, 97], [3, 98], [4, 99]];
+
+/** Main at risk from |v| RISK down while it weakens, until it is back over RISK_BACK (so that it does not flicker about one number). */
+export const RISK = 0.6, RISK_BACK = 0.9;
+/** Whether Main is at risk at this candle: it is ending, Middle is against it, or it has weakened to an ordinary noise. was: Main's state before it. */
+export function atRisk({ middle, main }, was) {
+  if (!main.side) return false;
+  if (main.phase === 'ending' || middle.side === -main.side) return true;
+  return main.phase === 'weakening' && Math.abs(main.v) < (was?.risk && was.side === main.side ? RISK_BACK : RISK);
+}
+/** Whether depth d of a row is drawn amber: Main while it is at risk; Middle, running out, only while there is no Main (it leads then); Micro never. */
+export function amberOf({ middle, main }, d) {
+  if (main.side) return d === 'main' && main.risk === true;
+  return d === 'middle' && (middle.phase === 'weakening' || middle.phase === 'ending');
+}
 
 /** The strength 0 – 99 of a number's size a ≥ 0. */
 export function strengthOf(a) {

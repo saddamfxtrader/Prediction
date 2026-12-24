@@ -1,13 +1,13 @@
-/* Serves the repository, the three changed copies of src/ (/A, /B, /C) and <folder> (/data) to a page in the installed Chromium. */
+/* Serves the repository, the app before the plan (/was), its three changed copies (/A, /B, /C) and <folder> (/data) to a page in the installed Chromium. */
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { REPO } from '../lib/moments.mjs';
-import { build } from '../lib/build.mjs';
+import { build, before } from '../lib/build.mjs';
 const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.png': 'image/png' };
 export async function page(html, { data, ...opts } = {}) {
-  const roots = { A: build('A'), B: build('B'), C: build('C'), data };
+  const roots = { was: path.join(before(), 'src'), A: build('A'), B: build('B'), C: build('C'), data };
   const server = http.createServer((req, res) => {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (p === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html); return; }

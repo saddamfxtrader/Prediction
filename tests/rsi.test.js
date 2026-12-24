@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   rsiSeries, rsiHistory, rsiReading, pullbackHistory, pullbackAhead, shownAt, rsiModel,
-  RSI_PERIODS, RSI_MIN_CANDLES, RSI_ATR, RSI_PIVOT, RSI_DIV, RSI_FRESH, SETUP, SCORE, ENTRY_STAYS, CANCEL_STAYS,
+  RSI_PERIODS, RSI_MIN_CANDLES, RSI_ATR, RSI_PIVOT, RSI_DIV, RSI_FRESH, SETUP, SCORE, ENTRY_STAYS, SETUP_STAYS, CANCEL_STAYS,
 } from '../src/analyzers/rsi.js';
 import { atrSeries } from '../src/analyzers/range.js';
 import { trendHistory } from '../src/analyzers/trend.js';
@@ -11,6 +11,7 @@ import { trendBias } from '../src/analyzers/trendBias.js';
 import { fractalStructure, EXTERNAL_PIVOT } from '../src/analyzers/structure.js';
 import { RsiFeed, joinBars, structureBias } from '../src/data/rsiFeed.js';
 import { pullbackHistory as prototype } from '../mockups/rsi-pullback/lib/engine.js';
+import { planRows } from '../mockups/pullback-helper/lib/engine.js';
 
 /*
  * The RSI engine (src/analyzers/rsi.js): Wilder's RSI 3 / 7 / 14, the pullback inside an agreed direction, its three gates
@@ -113,32 +114,42 @@ test('the volume engine\'s swing rules, kept here for it, are what they were', (
 
 test('the made-up markets show every state, both sides and every reason of a cancelled setup', () => {
   const by = counts((r) => `${r.state}${r.dir ? (r.dir > 0 ? ' buy' : ' sell') : ''}`), why = counts((r) => r.reason);
-  for (const s of ['waiting', 'pullback', 'entry', 'running', 'weak', 'cancelled']) for (const d of ['buy', 'sell']) assert.ok(by[`${s} ${d}`] > 0, `${s} ${d}`);
+  for (const s of ['waiting', 'pullback', 'setup', 'entry', 'running', 'weak', 'cancelled']) for (const d of ['buy', 'sell']) assert.ok(by[`${s} ${d}`] > 0, `${s} ${d}`);
   for (const r of ['deep', 'long', 'structure', 'trend']) assert.ok(why[r] > 0, r);
   assert.ok(by.none > 0);
 });
 
-test('rules: the same rows as the engine of the research (mockups/rsi-pullback/lib/engine.js, written on its own), row by row', () => {
+test('rules: the same rows as the rules written a second time, on their own (mockups/pullback-helper/lib/engine.js), row by row; and those, with the old yardstick and a setup read as a pullback, as the engine of the research', () => {
   const name = { 'NO DATA': null, NONE: 'none', WAITING: 'waiting', PULLBACK: 'pullback', ENTRY: 'entry', RUNNING: 'running', WEAK: 'weak', CANCELLED: 'cancelled' };
+  let held = 0;
   for (const { m5, m15, P } of MARKETS) {
     const warm = P.rows.length - trendHistory(m5, 'M5').rows.length; // before this one the trend card is not known
-    prototype(m5, m15).forEach((r, i) => {
+    const old = planRows(m5, m15, { yardstick: 'now' });
+    planRows(m5, m15).forEach((r, i) => {
       const a = P.rows[i];
+      assert.deepEqual([a.state, a.dir, a.reason, a.score, a.side, a.E, a.candle === true, a.held ?? 0], [r.state, r.dir, r.reason, r.score, r.side, i < warm ? 0 : r.E, r.candle, r.held], `${i}`);
+      if (r.state !== 'none' && r.state !== 'waiting' && r.state !== 'cancelled' && r.state) assert.ok(close(a.depth, r.depth), `${i}: ${a.depth} ${r.depth}`);
+      if (r.held) held++;
+    });
+    prototype(m5, m15).forEach((r, i) => {
+      const a = old[i], state = a.state === 'setup' ? 'pullback' : a.state;
       // one word is better here: a direction that agrees and whose memory just ended with no dip open waits; the prototype said for one close that no side agreed
-      if (r.state === 'NONE' && a.state === 'waiting') assert.ok(a.side && a.side === a.E);
-      else assert.equal(a.state, name[r.state], `${i}`);
-      assert.deepEqual([a.score, a.side, a.E], [r.score, r.side, i < warm ? 0 : r.E]);
+      if (r.state === 'NONE' && state === 'waiting') assert.ok(a.side && a.side === a.E);
+      else assert.equal(state, name[r.state], `${i}`);
+      assert.deepEqual([a.score, a.side, a.E], [r.score, r.side, r.E]);
     });
   }
+  assert.ok(held > 50, `${held}`);
 });
 
-test('gates: an entry only where the trend card and E agree at that very close, after a dip of 1 – 4 ATR, on a candle of its side with a body, not beyond the best price, with enough score', () => {
-  let entries = 0;
+test('gates: an entry, and a setup, only where the trend card and E agree at that very close, after a dip of 1 – 4 ATR, on a candle of its side with a body, not beyond the best price, with enough score; a setup is all of it with fewer points', () => {
+  const seen = { entry: 0, setup: 0 };
   for (const { m5, m15, P } of MARKETS) {
     const T5 = trendHistory(m5, 'M5'), A = atrSeries(m5, RSI_ATR);
     P.rows.forEach((r, i) => {
-      if (r.state !== 'entry') return;
-      entries++;
+      if (r.state !== 'entry' && r.state !== 'setup') return;
+      seen[r.state]++;
+      assert.equal(r.candle, true);
       // both direction engines worked out again, from what was finished at that close and nothing more
       const T15 = trendHistory(finished(m15, r.t), 'M15');
       const card = trendBias({ M5: T5.rows.find((x) => x.t === r.t), M15: T15.rows.at(-1) }), E = fractalStructure(m5.slice(0, i + 1), { strength: EXTERNAL_PIVOT });
@@ -147,10 +158,49 @@ test('gates: an entry only where the trend card and E agree at that very close, 
       assert.ok(d * (b.c - b.o) >= SETUP.body * A[i], 'a candle of its side');
       assert.ok(d * b.c <= Math.max(...x), 'not beyond the best price');
       assert.ok(r.depth >= SETUP.dip && r.depth <= SETUP.deep, `${r.depth}`);
-      assert.ok(r.score >= SCORE.least && r.score <= SCORE.most, `${r.score}`);
+      if (r.state === 'entry') assert.ok(r.score >= SCORE.least && r.score <= SCORE.most, `${r.score}`);
+      else assert.ok(r.score >= SCORE.setup && r.score < SCORE.least, `${r.score}`);
     });
   }
-  assert.ok(entries >= 25, `${entries}`);
+  assert.ok(seen.entry >= 25 && seen.setup >= 100, JSON.stringify(seen));
+});
+
+test('all four cards ready is always said: a dip with both sides, a good candle and half of the points is a setup or an entry, unless its best price has had its entry', () => {
+  let ready = 0;
+  for (const { P } of MARKETS) for (const r of P.rows) {
+    const all = Boolean(r.side) && r.side === r.E && r.side === r.dir && r.candle === true && r.score >= SCORE.setup;
+    if (all) { ready++; assert.ok(['setup', 'entry', 'running', 'weak'].includes(r.state), r.state); } else assert.ok(r.state !== 'setup' && r.state !== 'entry', r.state);
+  }
+  assert.ok(ready > 100, `${ready}`);
+});
+
+test('a setup uses up nothing: the same best price can still have its entry, and be a setup again', () => {
+  let entered = 0, again = 0;
+  for (const { m5, P } of MARKETS) P.rows.forEach((r, i) => {
+    if (r.state !== 'setup') return;
+    const best = (q) => (r.dir > 0 ? q.h : -q.l);
+    for (let j = i + 1; P.rows[j] && ['pullback', 'waiting', 'setup', 'entry'].includes(P.rows[j].state) && P.rows[j].dir === r.dir; j++) {
+      if (Math.max(...m5.slice(i, j).map(best)) >= Math.max(...m5.slice(Math.max(0, i - SETUP.long), i).map(best))) return; // a new best price since
+      if (P.rows[j].state === 'entry') { entered++; return; }
+      if (P.rows[j].state === 'setup') again++;
+    }
+  });
+  assert.ok(entered > 0 && again > 0, `${entered} ${again}`);
+});
+
+test('a market gone quiet alone never makes a dip too deep: a setup is cancelled for its depth only when that is over SETUP.deep in the ATR at its best price too, so less often than with the ATR of now alone', () => {
+  const deep = { now: 0, then: 0 };
+  for (const { m5, m15, P } of MARKETS) {
+    const A = atrSeries(m5, RSI_ATR), plan = planRows(m5, m15);
+    deep.then += planRows(m5, m15, { yardstick: 'now' }).filter((r) => r.reason === 'deep').length;
+    P.rows.forEach((r, i) => {
+      if (r.reason !== 'deep') return;
+      deep.now++;
+      const { x } = plan[i], d = r.dir, far = (d > 0 ? m5[x].h : -m5[x].l) - Math.min(...m5.slice(x + 1, i + 1).map((q) => (d > 0 ? q.l : -q.h)));
+      assert.ok(far > SETUP.deep * A[x] && far > SETUP.deep * A[i], `${i}`);
+    });
+  }
+  assert.ok(deep.now > 0 && deep.then > deep.now, JSON.stringify(deep));
 });
 
 test('one entry for one best price: a second one only after a new high (BUY) or low (SELL) since, or a new direction', () => {
@@ -172,6 +222,7 @@ test('score: at most its parts together; no part alone can make an entry, and no
   const { push, m15, m5, reset, back, room } = SCORE;
   const parts = [push.points * push.at.length, m15.points * m15.at.length, m5.points * m5.at.length, reset.points * reset.at.length, back.points, room.points];
   assert.equal(parts.reduce((a, b) => a + b), SCORE.most);
+  assert.deepEqual([SCORE.setup, SCORE.least], [4, 8]);
   for (const p of parts) { assert.ok(p < SCORE.least, 'not enough alone'); assert.ok(SCORE.most - p >= SCORE.least, 'enough without it'); }
   assert.ok(m15.points * m15.at.length + m5.points * m5.at.length + reset.points * reset.at.length > SCORE.most / 2, 'most of it is RSI\'s');
 });
@@ -179,7 +230,7 @@ test('score: at most its parts together; no part alone can make an entry, and no
 test('SELL is BUY upside down: the mirrored market gives the mirrored rows', () => {
   for (const seed of [1, 4]) {
     const a = read(market(seed)).rows, b = read(market(seed, 3000, { mirrored: true })).rows;
-    a.forEach((r, i) => assert.deepEqual([b[i].state, b[i].dir + 0, b[i].reason, b[i].score], [r.state, -r.dir + 0, r.reason, r.score], `${i}`));
+    a.forEach((r, i) => assert.deepEqual([b[i].state, b[i].dir + 0, b[i].reason, b[i].score, b[i].candle, b[i].held], [r.state, -r.dir + 0, r.reason, r.score, r.candle, r.held], `${i}`));
   }
 });
 
@@ -200,14 +251,14 @@ test('no repaint: candle after candle, what a close was said to be never changes
     const now = pullbackHistory(H, done);
     assert.equal(now.waiting, 0);
     for (const r of now.rows.slice(-300)) {
-      const s = `${r.state} ${r.dir}`;
+      const s = `${r.state} ${r.dir} ${r.candle} ${r.held}`;
       assert.equal(said.get(r.t) ?? s, s, `${r.t}`);
       said.set(r.t, s);
     }
   }
   assert.ok(quarters >= 50 && waited > 0, `${quarters}, ${waited}`);
   // and the whole market read at once, with candles that came long after, says the same
-  P.rows.slice(2200, 2350).forEach((r) => assert.equal(`${r.state} ${r.dir}`, said.get(r.t)));
+  P.rows.slice(2200, 2350).forEach((r) => assert.equal(`${r.state} ${r.dir} ${r.candle} ${r.held}`, said.get(r.t)));
 });
 
 test('reload: another first candle, the same confirmed rows and the same picture', () => {
@@ -216,21 +267,22 @@ test('reload: another first candle, the same confirmed rows and the same picture
     const a = at(0);
     for (const cut of [1, 3, 50, 90]) {
       const b = at(cut);
-      a.rows.slice(-200).forEach((r, i) => assert.deepEqual([r.state, r.dir, r.reason], [b.rows.at(i - 200).state, b.rows.at(i - 200).dir, b.rows.at(i - 200).reason]));
+      a.rows.slice(-200).forEach((r, i) => { const q = b.rows.at(i - 200); assert.deepEqual([r.state, r.dir, r.reason, r.candle, r.held], [q.state, q.dir, q.reason, q.candle, q.held]); });
       assert.deepEqual(rsiModel(a, running), rsiModel(b, running));
     }
   }
 });
 
-test('running candle: read on without changing the rows; it may only announce an entry, a cancel or a weak momentum, marked dev', () => {
+test('running candle: read on without changing the rows; it may only announce an entry, a setup, a cancel or a weak momentum, marked dev', () => {
+  const NEWS = ['entry', 'setup', 'cancelled', 'weak'];
   let dev = 0, same = 0, all = 0;
   for (const { m5, m15, P } of MARKETS.slice(0, 4)) for (let e = 2000; e < m5.length - 1; e++) {
-    const coming = P.rows[e + 1].state !== P.rows[e].state && ['entry', 'cancelled', 'weak'].includes(P.rows[e + 1].state);
+    const coming = P.rows[e + 1].state !== P.rows[e].state && NEWS.includes(P.rows[e + 1].state);
     if (!coming && e % 100) continue; // the closes right before something happens, and some where nothing does
     const H = rsiHistory(m5.slice(e - 998, e + 1), M5), Q = pullbackHistory(H, finished(m15, m5[e].t)), was = JSON.stringify(Q.rows), next = m5[e + 1], ahead = pullbackAhead(Q, next), done = shownAt(Q.rows), m = rsiModel(Q, next);
     assert.equal(JSON.stringify(Q.rows), was);
     assert.deepEqual(pullbackAhead(Q, next), ahead, 'the same again: nothing is kept from a look ahead');
-    if (m.dev) { dev++; assert.ok(['entry', 'cancelled', 'weak'].includes(m.state)); assert.equal(m.state, ahead.state); assert.equal(m.ago, 0); } else assert.deepEqual([m.state, m.dir, m.ago], [done.state, done.dir, done.ago]);
+    if (m.dev) { dev++; assert.ok(NEWS.includes(m.state)); assert.equal(m.state, ahead.state); assert.equal(m.ago, 0); } else assert.deepEqual([m.state, m.dir, m.ago], [done.state, done.dir, done.ago]);
     all++;
     if (ahead.state === P.rows[e + 1].state) same++;
   }
@@ -252,13 +304,32 @@ test('shown: an entry stays ENTRY_STAYS closes after its own, with its age, but 
   assert.equal(shownAt([]), null);
 });
 
+test('shown: a setup stays as long as its row says it is held, with its age and what it was made on, the sides of now; never longer than SETUP_STAYS closes, nor past a new low of the dip or a side that left', () => {
+  const made = { t: 0, state: 'setup', dir: 1, side: 1, E: 1, depth: 2, score: 5, candle: true }, later = (o) => ({ t: 1, state: 'pullback', dir: 1, side: 1, E: 1, depth: 2.4, score: 3, candle: false, ...o });
+  assert.equal(SETUP_STAYS, 3);
+  assert.deepEqual(shownAt([made]), { ...made, ago: 0 });
+  assert.deepEqual(shownAt([made, later({ held: 1 })]), { ...made, t: 1, ago: 1 });
+  assert.deepEqual(shownAt([made, later({})]), { ...later({}), ago: 0 }, 'not held: the pullback itself');
+  let shown = 0;
+  for (const { P } of MARKETS) P.rows.forEach((r, i) => {
+    if (!r.held) return;
+    shown++;
+    const back = P.rows.slice(i - r.held, i + 1), low = (k) => (r.dir > 0 ? P.H.bars[k].l : -P.H.bars[k].h);
+    assert.ok(r.held <= SETUP_STAYS && r.state === 'pullback' && back[0].state === 'setup' && back.slice(1).every((x) => x.side === r.dir && x.E === r.dir), `${i}`);
+    for (let k = i - r.held + 1; k <= i; k++) assert.ok(low(k) >= low(i - r.held) || low(k) >= Math.min(...Array.from({ length: SETUP.long }, (_, j) => low(i - r.held - j))), 'no new low');
+    const s = shownAt(P.rows, i);
+    assert.deepEqual([s.state, s.ago, s.depth, s.score, s.t], ['setup', r.held, back[0].depth, back[0].score, r.t]);
+  });
+  assert.ok(shown > 50, `${shown}`);
+});
+
 /** Every value of a model: whole numbers 0 – 99 (−1 … 1 a side), the engine's words, true / false / null. */
 function discrete(m) {
-  assert.deepEqual(Object.keys(m).sort(), ['E', 'ago', 'depth', 'dev', 'dir', 'r', 'reason', 'side', 'state', 'strong', 'wait']);
+  assert.deepEqual(Object.keys(m).sort(), ['E', 'ago', 'candle', 'depth', 'dev', 'dir', 'power', 'r', 'reason', 'side', 'state', 'wait']);
   for (const k of ['dir', 'side', 'E']) assert.ok([-1, 0, 1].includes(m[k]), k);
   for (const v of [m.ago, m.depth, ...m.r]) assert.ok(Number.isInteger(v) && v >= 0 && v <= 99, `${v}`);
-  for (const k of ['dev', 'wait']) assert.equal(typeof m[k], 'boolean');
-  assert.ok([true, false, null].includes(m.strong), 'the score itself is not in it');
+  for (const k of ['dev', 'wait', 'candle']) assert.equal(typeof m[k], 'boolean');
+  assert.ok([0, 1, 2, null].includes(m.power), 'the score in three steps: itself it is not in it');
   assert.match(m.state, /^[a-z]+$/);
   assert.ok(m.reason === null || /^[a-z]+$/.test(m.reason));
 }

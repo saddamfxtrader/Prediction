@@ -1291,6 +1291,7 @@ export const RSI_STATES = Object.freeze({
   waiting: { word: () => 'WAIT PULLBACK', color: (d) => rsiSide(d) },
   pullback: { word: () => 'PULLBACK RUNS', color: (d) => rsiSide(d) },
   entry: { word: (d) => `${d > 0 ? 'BUY' : 'SELL'} ENTRY`, color: (d) => rsiSide(d) },
+  setup: { word: (d) => `${d > 0 ? 'BUY' : 'SELL'} SETUP`, color: (d) => rsiSide(d) },
   running: { word: () => 'MOMENTUM ON', color: (d) => rsiSide(d) },
   weak: { word: () => 'MOMENTUM WEAK', color: () => RSI_COLORS.warn },
   cancelled: { word: () => 'SETUP CANCELLED', color: () => RSI_COLORS.na },
@@ -1325,7 +1326,7 @@ export function rsiExtra(width, base) {
 
 /**
  * The RSI engine's value as it can be drawn (src/analyzers/rsi.js rsiModel), anything else unknown (null): { state, dir, dev,
- * wait, ago, reason, depth (tenths of an ATR, 0 – 99), strong (true, false or null), side, E, r: [RSI 3, 7, 14] 0 – 99 }.
+ * wait, ago, reason, depth (tenths of an ATR, 0 – 99), power (0, 1, 2 or null), candle, side, E, r: [RSI 3, 7, 14] 0 – 99 }.
  */
 export function rsiOf(x) {
   const dir = (v) => (v === 1 || v === -1 ? v : 0), whole = (v) => Math.max(0, Math.min(99, Math.round(v)));
@@ -1335,7 +1336,7 @@ export function rsiOf(x) {
   return {
     state: x.state, dir: x.state === 'none' ? 0 : x.dir, dev, wait: dev && x.wait === true, ago: Number.isInteger(x.ago) && x.ago > 0 ? Math.min(99, x.ago) : 0,
     reason: Object.hasOwn(RSI_REASONS, x.reason ?? '') ? x.reason : null, depth: Number.isFinite(x.depth) ? whole(x.depth) : 0,
-    strong: typeof x.strong === 'boolean' ? x.strong : null, side: dir(x.side), E: dir(x.E), r: x.r.map(whole),
+    power: [0, 1, 2].includes(x.power) ? x.power : null, candle: x.candle === true, side: dir(x.side), E: dir(x.E), r: x.r.map(whole),
   };
 }
 
@@ -1425,65 +1426,92 @@ function tick(c, x, y, s, color) {
 }
 /**
  * A state's sign of size s centred at (x, y), told by its shape alone: an entry a triangle (hollow until its candle closed), a
- * running momentum two chevrons, a weak one one, a pullback a step, a cancelled setup a cross, waiting a small hollow triangle, else a bar.
+ * running momentum two chevrons, a weak one one, a pullback a step, a setup an eye, a cancelled one a cross, waiting a small hollow
+ * triangle, else a bar.
  */
 function rsiSign(c, m, x, y, s, color) {
   const d = m?.dir || 1, state = m?.state;
   if (state === 'entry') mark(c, x, y, 1.25 * s, d > 0, m.dev, color);
   else if (state === 'running' || state === 'weak') chevrons(c, x, y, 0.95 * s, d, color, state === 'running' ? 2 : 1);
   else if (state === 'pullback') stepArrow(c, x - 0.42 * s, y, 0.85 * s, d, color);
+  else if (state === 'setup') eye(c, x, y, 1.15 * s, color, m.dev);
   else if (state === 'cancelled') cross(c, x, y, s, color);
   else if (state === 'waiting') mark(c, x, y, 0.8 * s, d > 0, true, color);
   else bar(c, x, y, 0.9 * s, color);
 }
-/** The small words under the state: whether an entry is confirmed and since when, why a setup was cancelled, else RSI 3 · 7 · 14. */
+/** An eye of size s centred at (x, y), "look for yourself": its pupil filled, or a ring until its candle closed. */
+function eye(c, x, y, s, color, hollow = false) {
+  const w = 0.44 * s, h = 0.42 * s;
+  c.strokeStyle = color; c.lineWidth = Math.max(1.5, 0.12 * s); c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x, y - 1.35 * h, x + w, y); c.quadraticCurveTo(x, y + 1.35 * h, x - w, y); c.closePath(); c.stroke();
+  dot(c, x, y, (hollow ? 0.12 : 0.17) * s, color, hollow);
+}
+/** The questions a running pullback still has open: their names. */
+const rsiNeeds = (m) => (m?.state === 'pullback' ? rsiCells(m).filter((q) => !q.ok).map((q) => q.name) : []);
+/** The small words under the state: whether an entry or a setup is confirmed and since when, what a pullback still needs, why a setup was cancelled, else RSI 3 · 7 · 14. */
 function rsiUnder(m) {
   if (m.dev) return m.wait ? 'WAITS FOR M15' : 'IF IT CLOSES';
-  if (m.state === 'entry') return m.ago ? `${5 * m.ago} MIN AGO` : 'CONFIRMED';
+  if (m.state === 'entry' || m.state === 'setup') return m.ago ? `${5 * m.ago} MIN AGO` : m.state === 'setup' ? 'CHECK CHART' : 'CONFIRMED';
+  const need = rsiNeeds(m);
+  if (need.length) return `NEEDS ${need.length > 2 ? '3 MORE' : need.join(' + ')}`;
   return (m.state === 'cancelled' && RSI_REASONS[m.reason]) || `RSI ${m.r.map((v) => String(v).padStart(2, '0')).join(' · ')}`;
 }
 
-/** The four questions right of the state: { name, value, ok: 1 yes, 0.5 only if the candle closes so, 0 not yet, −1 this ended the setup; side: its colour's }. m null: unknown. */
+/** POWER's three steps: under a setup's, a setup's, an entry's. */
+const POWER = Object.freeze(['LOW', 'HALF', 'ENOUGH']);
+/** The four questions right of the state: { name, value, ok: 1 yes, 0.5 only if the candle closes so, 0 not yet, −1 this ended the setup; side: its colour's; power: POWER's step }. m null: unknown. */
 function rsiCells(m) {
   if (!m) return ['SIDE', 'DIP', 'POWER', 'CANDLE'].map((name) => ({ name, value: '––', ok: 0, side: 0 }));
   const { state, dir, dev } = m, dead = state === 'cancelled', turned = dead && (m.reason === 'structure' || m.reason === 'trend');
-  const fired = state === 'entry' || state === 'running' || state === 'weak', side = m.side && m.side === m.E ? m.side : 0;
-  const dip = fired || dead || state === 'pullback', enough = fired || (!dead && m.strong);
+  const entered = state === 'entry' || state === 'running' || state === 'weak', made = entered || state === 'setup', side = m.side && m.side === m.E ? m.side : 0;
+  const dip = made || dead || state === 'pullback', power = dead ? null : entered ? 2 : m.power, good = state === 'pullback' && m.candle;
   return [
     { name: 'SIDE', side, ...(turned ? { value: 'TURNED', ok: -1 } : side ? { value: side > 0 ? 'UP' : 'DOWN', ok: 1 } : { value: m.side ? 'DIFFER' : 'WAITS', ok: 0 }) },
     { name: 'DIP', side: dir, value: dip ? `${(m.depth / 10).toFixed(1)} ATR` : 'NOT YET', ok: dead ? (turned ? 0 : -1) : dip ? 1 : 0 },
-    { name: 'POWER', side: dir, value: enough ? 'ENOUGH' : dead || m.strong == null ? '––' : 'LOW', ok: enough ? 1 : 0 },
-    { name: 'CANDLE', side: dir, value: !fired ? 'NOT YET' : m.wait ? 'WAITS' : dev ? 'ON CLOSE' : 'YES', ok: !fired ? 0 : dev ? 0.5 : 1 },
+    { name: 'POWER', side: dir, power, value: power == null ? '––' : POWER[power], ok: power ? 1 : 0 },
+    { name: 'CANDLE', side: dir, value: made && dev ? (m.wait ? 'WAITS' : 'ON CLOSE') : made || good ? 'YES' : 'NOT YET', ok: made && dev ? 0.5 : made || good ? 1 : 0 },
   ];
 }
 
 /**
  * The RSI line r, shrunk by k: the state chip at the left (right under the volume line's, as wide: its sign, its word, the small
  * words under it), then the four questions of a setup in the room left, each a name with a tick, a ring (not yet) or a cross
- * and its answer: SIDE (the trend card and M5's E agree), DIP (how deep the pullback is), POWER (the score is enough; the number
- * itself is never shown), CANDLE (one closed on that side). After an entry DIP, POWER and CANDLE say what it was made on.
- * Only if the running candle closes so: dashed and hollow. Confirmed: solid and filled. m null: "RSI NO DATA" and "––".
+ * and its answer: SIDE (the trend card and M5's E agree), DIP (how deep the pullback is), POWER (the score in three steps, as a
+ * phone's signal bars; the number itself is never shown), CANDLE (one closed on that side). While a pullback runs, what it still
+ * needs is named under the state and those cards have a white edge. After an entry or a setup DIP, POWER and CANDLE say what it
+ * was made on. Only if the running candle closes so: dashed and hollow. Confirmed: solid; only an entry's chip is filled.
+ * m null: "RSI NO DATA" and "––".
  */
 function rsiRow(c, m, r, { W }, k) {
   const T = RSI_COLORS, h = r.h, w = W.state * k, S = m && RSI_STATES[m.state], ink = S ? S.color(m.dir) : T.na;
   c.save(); // the volume line is drawn after this one: no line cap or join of ours may be left behind
   const sure = m?.state === 'entry' && !m.dev;
-  rsiBox(c, r.x, r, w, { fill: alpha(ink, sure ? 0.34 : 0.13), edge: !m || m.dev || sure || m.state === 'weak' ? ink : null, dash: !m || m.dev });
+  rsiBox(c, r.x, r, w, { fill: alpha(ink, sure ? 0.34 : 0.13), edge: !m || m.dev || sure || m.state === 'weak' ? ink : m.state === 'setup' ? alpha(ink, 0.6) : null, dash: !m || m.dev });
   rsiSign(c, m, r.x + 0.42 * h * k, r.y + h / 2, 0.5 * h * k, ink);
   const tx = r.x + 0.78 * h * k, room = w - 0.9 * h * k;
   text(c, S ? S.word(m.dir) : 'RSI NO DATA', tx, r.y + (m ? 0.36 : 0.5) * h, RSI_SIZE.word * h * k, ink, { maxW: room });
   if (m) text(c, rsiUnder(m), tx, r.y + 0.72 * h, RSI_SIZE.small * h, m.dev ? ink : T.muted, { maxW: room });
   const x0 = r.x + w + W.gap * k, gap = 0.12 * h * k, cw = (r.x + r.w - x0 - 3 * gap) / 4;
-  rsiCells(m).forEach((cell, i) => rsiCell(c, cell, x0 + i * (cw + gap), r, cw, k));
+  const open = rsiNeeds(m);
+  rsiCells(m).forEach((cell, i) => rsiCell(c, { ...cell, need: open.includes(cell.name) }, x0 + i * (cw + gap), r, cw, k));
   c.restore();
 }
+/** Three rising bars of size s centred at (x, y), the first `lit` of them lit: POWER's step, as a phone shows its signal. */
+function signal(c, x, y, s, lit, color) {
+  for (const q of [0, 1, 2]) {
+    const h = (0.42 + 0.29 * q) * s, w = 0.24 * s;
+    roundRect(c, x + (q - 1) * 0.35 * s - w / 2, y + 0.5 * s - h, w, h, 0.06 * s);
+    c.fillStyle = q < lit ? color : 'rgba(255,255,255,0.20)'; c.fill();
+  }
+}
 /** One question from x, w wide (rsiCells). */
-function rsiCell(c, { name, value, ok, side }, x, r, w, k) {
+function rsiCell(c, { name, value, ok, side, power, need }, x, r, w, k) {
   const T = RSI_COLORS, h = r.h, s = RSI_SIZE.small * h, y = r.y + 0.31 * h, ink = ok < 0 ? T.warn : ok ? rsiSide(side) : T.na;
-  rsiBox(c, x, r, w, { fill: alpha(ink, ok ? 0.2 : 0.08), edge: ok === 0.5 ? ink : null, dash: true });
+  rsiBox(c, x, r, w, { fill: alpha(ink, ok ? (power === 1 ? 0.13 : 0.2) : 0.08), edge: ok === 0.5 ? ink : need ? 'rgba(255,255,255,0.5)' : null, dash: ok === 0.5 });
   const sign = 0.36 * h * k, nw = measure(c, name, s), x0 = x + (w - Math.min(w, nw + sign)) / 2;
-  text(c, name, x0, y, s, ok ? T.text : T.muted, { maxW: w - sign });
+  text(c, name, x0, y, s, ok || need ? T.text : T.muted, { maxW: w - sign });
   if (ok < 0) cross(c, x0 + nw + 0.26 * h * k, y, 0.3 * h * k, ink);
+  else if (power != null) signal(c, x0 + nw + 0.26 * h * k, y, 0.34 * h * k, power + 1, ink);
   else if (ok === 1) tick(c, x0 + nw + 0.26 * h * k, y, 0.32 * h * k, ink);
   else dot(c, x0 + nw + 0.24 * h * k, y, 0.08 * h * k, ink, true);
   text(c, value, x + w / 2, r.y + 0.7 * h, 0.32 * h * k, ink, { align: 'center', maxW: w - 0.08 * h * k });

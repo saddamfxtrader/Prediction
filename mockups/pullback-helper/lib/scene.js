@@ -1,11 +1,11 @@
-/* In the page: a real moment as a copy of the app draws it. look 'now': src/ as it is; 'A' | 'B' | 'C': the changed copies (lib/build.mjs), served under /A, /B, /C. */
+/* In the page: a real moment as a copy of the app draws it. look 'now': the app before the plan, under /was; 'A' | 'B' | 'C': its changed copies (lib/build.mjs), under /A, /B, /C; 'app': src/ as it is today. */
 export const LOOKS = {};
 export let models = null;
 let frameFor = null, corner = 0;
 export const SHAPES = { '16:9': 16 / 9, '1:1': 1, '9:16': 9 / 16 };
 export async function start() {
-  for (const [id, at] of [['now', '/src'], ['A', '/A'], ['B', '/B'], ['C', '/C']]) LOOKS[id] = await import(`${at}/ui/pipDraw.js`);
-  frameFor = (await import('/src/ui/videoPip.js')).pictureFrame; corner = LOOKS.now.CORNER_CSS;
+  for (const [id, at] of [['now', '/was'], ['A', '/A'], ['B', '/B'], ['C', '/C'], ['app', '/src']]) LOOKS[id] = await import(`${at}/ui/pipDraw.js`);
+  frameFor = (await import('/was/ui/videoPip.js')).pictureFrame; corner = LOOKS.now.CORNER_CSS;
   models = await (await fetch('/data/models.json')).json(); await document.fonts.load('800 24px system-ui'); await document.fonts.ready;
 }
 /** The whole picture of model m; css: the window's width on the phone (its corner's radius). → the layout */

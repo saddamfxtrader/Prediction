@@ -6,13 +6,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { MOMENTS, REPO, local } from '../lib/moments.mjs';
-import { build } from '../lib/build.mjs';
+import { MOMENTS, local } from '../lib/moments.mjs';
+import { build, before } from '../lib/build.mjs';
 import { PICK } from '../lib/changes.mjs';
 import { market } from '../lib/market.mjs';
 const [, , out, which, what] = process.argv, FROM = Date.parse('2026-12-23T08:25:00Z'), file = (a, b) => path.join(out, `${a}-${b}.json`), read = (a, b) => JSON.parse(fs.readFileSync(file(a, b)));
 if (which) { // one of the four parts, each its own process
-  const app = await market(which === 'now' ? path.join(REPO, 'src') : build(PICK));
+  const app = await market(which === 'now' ? path.join(before(), 'src') : build(PICK));
   fs.writeFileSync(file(which, what), JSON.stringify(what === 'closes' ? app.closes(FROM).map(({ t, bar, rsi, row, trend }) => ({ t, bar, rsi, dir: row.dir, score: row.score, trend })) : Object.fromEntries(MOMENTS.map((m) => [m.id, { pip: app.modelAt(m), board: app.modelAt(m, { board: true }) }]))));
 } else {
   fs.mkdirSync(out, { recursive: true });

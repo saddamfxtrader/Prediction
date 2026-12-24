@@ -9,15 +9,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ROOT, REPO } from '../lib/moments.mjs';
-import { build } from '../lib/build.mjs';
+import { ROOT } from '../lib/moments.mjs';
+import { build, before } from '../lib/build.mjs';
 import { PICK } from '../lib/changes.mjs';
 const [, , from, tmp, part] = process.argv, DAY = 86_400_000, WARM = 1500, CHUNK = 12_000;
 const K = await import(pathToFileURL(path.resolve(from, 'lib/candles.js')).href), U = Date.UTC;
 const SPANS = { learn: ['work', U(2021, 0, 13), U(2025, 11, 1)], check: ['work', U(2025, 11, 1), U(2026, 5, 1)], old: ['sealed', U(2019, 0, 13), U(2021, 0, 1)] };
 if (part) {
   const [set, k, of] = part.split(':'), five = K.load('M5', set), high = K.load('M15', set), after = K.kept(`${set}-after`), rows = [];
-  const copies = { now: path.join(REPO, 'src'), plan: path.join(tmp, 'src') }, A = {};
+  const copies = { now: path.join(tmp, 'now/src'), plan: path.join(tmp, 'plan/src') }, A = {};
   for (const [id, root] of Object.entries(copies)) A[id] = { ...(await import(pathToFileURL(path.join(root, 'analyzers/rsi.js')).href)), ...(await import(pathToFileURL(path.join(root, 'analyzers/trend.js')).href)), ...(await import(pathToFileURL(path.join(root, 'analyzers/trendBias.js')).href)) };
   const chunks = Math.ceil((five.n - WARM) / CHUNK);
   for (let q = +k; q < chunks; q += +of) {
@@ -35,7 +35,7 @@ if (part) {
   }
   fs.writeFileSync(path.join(tmp, `${part.replaceAll(':', '-')}.json`), JSON.stringify(rows)); process.exit();
 }
-const work = fs.mkdtempSync(path.join(os.tmpdir(), 'measure-')); build(PICK, path.join(work, 'src'));
+const work = fs.mkdtempSync(path.join(os.tmpdir(), 'measure-')); for (const f of ['now', 'plan']) fs.mkdirSync(path.join(work, f)); before(undefined, path.join(work, 'now')); build(PICK, path.join(work, 'plan'));
 const jobs = [...[0, 1, 2].map((k) => `work:${k}:3`), 'sealed:0:1'];
 await Promise.all(jobs.map((j) => new Promise((ok, no) => spawn(process.execPath, ['--max-old-space-size=3000', fileURLToPath(import.meta.url), from, work, j], { stdio: 'inherit' }).on('exit', (c) => (c ? no(new Error(j)) : ok())))));
 const all = { work: [], sealed: [] }; for (const j of jobs) for (const r of JSON.parse(fs.readFileSync(path.join(work, `${j.replaceAll(':', '-')}.json`)))) all[j.split(':')[0]].push(r);

@@ -1,6 +1,6 @@
 /*
- * Every change the plan makes to the app, as [file, the text now, the text then]. src/ itself is not touched: lib/build.mjs makes a changed copy in a
- * temporary folder, and the pictures and the checks run on that copy. So this list is also exactly what Phase 2 would do (with its tests, README and sw.js).
+ * Every change the plan makes to the app, as [file, the text before, the text then]. lib/build.mjs makes a changed copy of the app before it in a temporary
+ * folder, and the pictures and the checks run on that copy. Phase 2 put ENGINE and the look B in src/ (the same behaviour, its lines tidied up): tools/check-app.mjs.
  *   ENGINE  the RSI engine's three rules and the calm amber     LOOK.A / B / C  how the RSI line shows it, one of them
  */
 export const ENGINE = [
