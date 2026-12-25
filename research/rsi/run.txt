@@ -1,0 +1,19 @@
+$ node research/rsi/count.mjs <folder>
+closes 791474, 2019-01-01 00:00 → 2026-07-13 23:55 UTC; the last minute opened: 2026-07-13 23:59
+entries in long stretches 3045, setups 31626; read again as the page does: 38671 closes, not the same: 0
+entries that count 3045; without a price at their start or end 0; bets 3045
+NOT LEARNED            bets  808 on 397 days | at once 43.25 % (39.85 – 46.64) of 807, 1 even | a minute late 45.92 % (42.75 – 49.08) of 808, 0 even
+  2019 – 2020          bets  778 on 379 days | at once 42.47 % (39.00 – 45.95) of 777, 1 even | a minute late 45.76 % (42.54 – 48.97) of 778, 0 even
+  2026-06-01 → 07-13   bets   30 on 18 days | at once 63.33 % (50.51 – 76.16) of 30, 0 even | a minute late 50.00 % (30.21 – 69.79) of 30, 0 even
+LEARNED                bets 1987 on 971 days | at once 49.37 % (47.17 – 51.57) of 1987, 0 even | a minute late 48.72 % (46.57 – 50.87) of 1987, 0 even
+CHOSEN ON              bets  250 on 122 days | at once 52.21 % (46.25 – 58.17) of 249, 1 even | a minute late 50.00 % (43.66 – 56.34) of 250, 0 even
+all                    bets 3045 on 1490 days | at once 47.98 % (46.21 – 49.75) of 3043, 2 even | a minute late 48.08 % (46.36 – 49.79) of 3045, 0 even
+year 2019              bets  393 on 192 days | at once 42.09 % (37.31 – 46.87) of 392, 1 even | a minute late 41.98 % (37.59 – 46.38) of 393, 0 even
+year 2020              bets  385 on 187 days | at once 42.86 % (37.77 – 47.95) of 385, 0 even | a minute late 49.61 % (44.97 – 54.25) of 385, 0 even
+year 2021              bets  276 on 158 days | at once 50.00 % (44.10 – 55.90) of 276, 0 even | a minute late 53.26 % (47.63 – 58.89) of 276, 0 even
+year 2022              bets  449 on 193 days | at once 49.00 % (44.41 – 53.59) of 449, 0 even | a minute late 49.67 % (45.22 – 54.11) of 449, 0 even
+year 2023              bets  522 on 227 days | at once 44.64 % (40.34 – 48.93) of 522, 0 even | a minute late 45.59 % (41.38 – 49.81) of 522, 0 even
+year 2024              bets  419 on 219 days | at once 52.74 % (47.80 – 57.69) of 419, 0 even | a minute late 46.78 % (42.07 – 51.49) of 419, 0 even
+year 2025              bets  382 on 199 days | at once 51.57 % (46.58 – 56.56) of 382, 0 even | a minute late 51.83 % (46.67 – 57.00) of 382, 0 even
+year 2026              bets  219 on 115 days | at once 55.50 % (49.34 – 61.67) of 218, 1 even | a minute late 48.40 % (41.84 – 54.96) of 219, 0 even
+PASS needs the whole 95 % interval of NOT LEARNED, a minute late, over 50 %: 42.75 – 49.08 → NOT PASSED
