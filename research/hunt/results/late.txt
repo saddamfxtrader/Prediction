@@ -1,0 +1,8 @@
+app 1-minute trades trend side [20]: 2 s 61.8, 5 s 60.1, 10 s 59.2, 15 s 57.7, 20 s 57.3, 30 s 55.2, 60 s 52.8
+app 1-minute trades trend side [75]: 2 s 58.0, 5 s 57.0, 10 s 56.0, 15 s 55.2, 20 s 54.5, 30 s 53.4, 60 s 52.2
+app 5-minute trades trend side [20]: 2 s 59.4, 5 s 59.2, 10 s 59.5, 15 s 59.0, 20 s 59.0, 30 s 59.1, 60 s 58.1
+app 5-minute trades trend side [75]: 2 s 57.5, 5 s 57.4, 10 s 57.4, 15 s 57.3, 20 s 57.2, 30 s 57.0, 60 s 56.2
+full 1-minute trades trend side [20]: 2 s 65.2, 5 s 63.2, 10 s 60.2, 15 s 58.7, 20 s 57.4, 30 s 54.9, 60 s 52.6
+full 1-minute trades trend side [75]: 2 s 61.2, 5 s 59.4, 10 s 57.8, 15 s 56.3, 20 s 55.1, 30 s 53.9, 60 s 52.1
+full 5-minute trades trend side [20]: 2 s 61.1, 5 s 61.0, 10 s 60.6, 15 s 60.0, 20 s 59.7, 30 s 59.3, 60 s 58.7
+full 5-minute trades trend side [75]: 2 s 58.2, 5 s 58.1, 10 s 57.7, 15 s 57.5, 20 s 57.4, 30 s 57.0, 60 s 56.0

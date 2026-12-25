@@ -1,0 +1,16 @@
+75/d 5 s late, steps (1,): 26 rounds/day, won 56.9 % (level 50.0), PF 1.32, +3.55/day, deepest fall $19, lost rounds in a row 10 | coin toss: won 49.4 %, -0.32/day, fall $132
+75/d 5 s late, steps (1, 2): 18 rounds/day, won 81.4 % (level 75.0), PF 1.46, +4.61/day, deepest fall $29, lost rounds in a row 5 | coin toss: won 74.0 %, -0.66/day, fall $226
+75/d 5 s late, steps (1, 2, 4): 16 rounds/day, won 92.0 % (level 87.5), PF 1.64, +5.75/day, deepest fall $48, lost rounds in a row 3 | coin toss: won 86.6 %, -1.01/day, fall $354
+75/d 5 s late, steps (1, 2, 4, 8): 15 rounds/day, won 96.7 % (level 93.8), PF 1.92, +7.06/day, deepest fall $58, lost rounds in a row 2 | coin toss: won 93.0 %, -1.67/day, fall $531
+75/d 60 s late, steps (1,): 26 rounds/day, won 56.3 % (level 50.0), PF 1.29, +3.28/day, deepest fall $20, lost rounds in a row 10 | coin toss: won 50.1 %, +0.05/day, fall $70
+75/d 60 s late, steps (1, 2): 18 rounds/day, won 81.0 % (level 75.0), PF 1.42, +4.30/day, deepest fall $25, lost rounds in a row 5 | coin toss: won 74.9 %, -0.05/day, fall $146
+75/d 60 s late, steps (1, 2, 4): 16 rounds/day, won 91.7 % (level 87.5), PF 1.57, +5.31/day, deepest fall $50, lost rounds in a row 3 | coin toss: won 87.9 %, +0.43/day, fall $167
+75/d 60 s late, steps (1, 2, 4, 8): 15 rounds/day, won 96.1 % (level 93.8), PF 1.66, +5.78/day, deepest fall $96, lost rounds in a row 2 | coin toss: won 93.8 %, +0.00/day, fall $283
+300/d 5 s late, steps (1,): 85 rounds/day, won 53.9 % (level 50.0), PF 1.17, +6.63/day, deepest fall $36, lost rounds in a row 10 | coin toss: won 50.0 %, +0.04/day, fall $259
+300/d 5 s late, steps (1, 2): 58 rounds/day, won 78.9 % (level 75.0), PF 1.24, +8.97/day, deepest fall $53, lost rounds in a row 5 | coin toss: won 74.9 %, -0.34/day, fall $391
+300/d 5 s late, steps (1, 2, 4): 51 rounds/day, won 90.4 % (level 87.5), PF 1.35, +11.82/day, deepest fall $95, lost rounds in a row 3 | coin toss: won 87.7 %, +0.85/day, fall $370
+300/d 5 s late, steps (1, 2, 4, 8): 48 rounds/day, won 95.6 % (level 93.8), PF 1.46, +14.37/day, deepest fall $119, lost rounds in a row 2 | coin toss: won 93.6 %, -0.75/day, fall $697
+300/d 60 s late, steps (1,): 85 rounds/day, won 53.3 % (level 50.0), PF 1.14, +5.60/day, deepest fall $31, lost rounds in a row 11 | coin toss: won 50.2 %, +0.32/day, fall $132
+300/d 60 s late, steps (1, 2): 58 rounds/day, won 78.3 % (level 75.0), PF 1.21, +7.70/day, deepest fall $47, lost rounds in a row 5 | coin toss: won 75.3 %, +0.65/day, fall $190
+300/d 60 s late, steps (1, 2, 4): 50 rounds/day, won 90.2 % (level 87.5), PF 1.31, +10.65/day, deepest fall $71, lost rounds in a row 3 | coin toss: won 87.6 %, +0.24/day, fall $236
+300/d 60 s late, steps (1, 2, 4, 8): 47 rounds/day, won 95.3 % (level 93.8), PF 1.36, +12.06/day, deepest fall $108, lost rounds in a row 2 | coin toss: won 94.0 %, +1.91/day, fall $297

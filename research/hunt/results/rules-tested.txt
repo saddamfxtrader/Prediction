@@ -1,0 +1,10 @@
+[1, 5] learned 69.2 2024 66.9 | t25 57.7/57.4 3/d | SOL 59.7/60.0 2/d | BNB 50.7/50.7 3/d | XRP 53.5/52.8 2/d M15 stoch14 <= -0.717 & from vwap 1h <= -2 & H4 from ema9 >= 1 & H1 I age <= 11
+[1, 5] learned 69.3 2024 66.1 | t25 62.1/60.1 1/d | SOL 58.4/57.2 5/d | BNB 55.2/52.8 2/d | XRP 58.9/57.5 3/d M1 ema 9-21 <= -1.12 & H4 atr share >= 209 & M15 macd hist step <= -0.079 & M1 macd hist step <= 0.0228
+[5, 15] learned 64.6 2024 61.8 | t25 58.2/58.3 6/d | SOL 57.0/57.4 4/d | BNB 50.9/51.0 6/d | XRP 56.2/55.0 4/d M15 stoch14 <= -0.717 & from vwap 1h <= -2 & H1 mfi >= 0.12 & M5 stoch48 <= -0.71
+[5, 15] learned 65.8 2024 58.9 | t25 56.8/56.3 5/d | SOL 59.1/57.1 4/d | BNB 54.0/52.4 6/d | XRP 54.9/53.8 4/d from vwap 1h <= -2 & M15 adx >= 0.361 & M15 cci <= 0.949 & H4 takers12 >= -0.0126 & M15 body <= 0.249
+[15, 50] learned 62.0 2024 57.4 | t25 54.4/54.0 11/d | SOL 55.2/54.4 25/d | BNB 52.4/52.1 15/d | XRP 55.1/54.7 21/d M1 slope ema50 <= -0.138 & H4 atr share >= 149 & H1 ema 9-21 >= 0.585 & M5 body <= 0.0103
+[15, 50] learned 60.5 2024 58.2 | t25 54.8/54.6 18/d | SOL 55.1/54.4 17/d | BNB 52.5/51.7 18/d | XRP 53.8/53.3 16/d M1 rsi5 <= -17.4 & M15 rsi3 <= -25.3 & M15 move6 <= -0.274 & hour <= 15
+[50, 100] learned 58.2 2024 56.3 | t25 55.0/54.4 43/d | SOL 54.2/53.9 71/d | BNB 52.7/52.1 56/d | XRP 54.7/54.4 71/d M1 rsi14 <= -13.2 & M5 from ema9 <= -0.494 & M1 atr share >= 4.12 & M15 move3 <= -0.123
+[50, 100] learned 58.5 2024 56.0 | t25 54.2/53.7 44/d | SOL 55.0/54.6 55/d | BNB 52.5/51.8 51/d | XRP 54.9/54.6 57/d M1 from ema21 <= -1.78 & M1 atr share >= 4.12 & app M15.micro.strength <= -34
+[100, 300] learned 57.5 2024 55.1 | t25 54.2/53.9 72/d | SOL 53.5/53.5 104/d | BNB 51.5/51.3 83/d | XRP 53.8/53.6 108/d M15 rsi2 <= -10.4 & app M1.main.strength <= -58 & app M1.middle.strength <= 1 & H4 atr share >= 116 & M15 close in bar <= 0.356
+[100, 300] learned 57.5 2024 54.8 | t25 54.0/53.6 70/d | SOL 53.4/53.2 112/d | BNB 51.6/51.6 84/d | XRP 53.8/53.6 114/d M1 E place <= -0.748 & from vwap 1h <= -1.21 & H4 atr share >= 116 & M5 push x volume <= 0.124 & M15 boll10 <= 1.13

@@ -1,0 +1,3 @@
+import zipfile,numpy as np,pandas as pd; from datetime import datetime,timezone as Z; t0=int(datetime(2026,7,1,tzinfo=Z.utc).timestamp()); N=13*86400
+for s in ('BTCUSDT','ETHUSDT'):
+    a=np.concatenate([(lambda z:pd.read_csv(z.open(z.namelist()[0]),header=None).to_numpy(float))(zipfile.ZipFile(f'z/day-{s}-1s-2026-07-{i:02d}.zip')) for i in range(1,14)]); t=a[:,0]; t=np.where(t>1e14,t/1e6,t/1e3); i=(t-t0).round().astype(int); O=np.full((7,N),np.nan,np.float32); O[:,i]=a[:,[1,2,3,4,5,9,8]].T; print(s,'missing',np.isnan(O[0]).sum(),i.min(),i.max()+1,N); assert not np.isnan(O).any(); np.save(f'd/{s}-2026-07.npy',O)

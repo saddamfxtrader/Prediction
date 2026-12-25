@@ -1,0 +1,8 @@
+app trend side 5/d: 61.9 (58.8-65.2) | a minute late 59.2 (55.8-62.6) | days with signals 230/273, days above half 67 %, signals on a day: median 5, middle half 2-8
+app trend side 20/d: 59.2 (57.5-61.0) | a minute late 58.1 (56.3-59.9) | days with signals 270/273, days above half 73 %, signals on a day: median 18, middle half 12-26
+app trend side 75/d: 57.4 (56.4-58.5) | a minute late 56.2 (55.2-57.2) | days with signals 273/273, days above half 82 %, signals on a day: median 71, middle half 50-91
+app trend side 300/d: 54.0 (53.4-54.6) | a minute late 53.2 (52.6-53.7) | days with signals 273/273, days above half 78 %, signals on a day: median 284, middle half 235-349
+full trend side 5/d: 61.9 (58.8-64.9) | a minute late 60.5 (57.4-63.6) | days with signals 226/273, days above half 65 %, signals on a day: median 4, middle half 2-8
+full trend side 20/d: 61.0 (59.3-62.6) | a minute late 58.7 (57.0-60.4) | days with signals 268/273, days above half 75 %, signals on a day: median 16, middle half 10-24
+full trend side 75/d: 58.1 (57.1-59.0) | a minute late 56.0 (55.0-56.9) | days with signals 273/273, days above half 84 %, signals on a day: median 63, middle half 47-89
+full trend side 300/d: 54.5 (54.0-55.0) | a minute late 53.1 (52.6-53.6) | days with signals 273/273, days above half 81 %, signals on a day: median 278, middle half 225-352
