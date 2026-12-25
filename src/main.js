@@ -21,13 +21,13 @@ import { DoubleFeed } from './data/doubleFeed.js';
 import { PatternFeed } from './data/patternFeed.js';
 import { MarketScoreFeed } from './data/marketScoreFeed.js';
 import { engulfReading } from './analyzers/engulfing.js';
-import { Speaker, BreakoutSound, ConfirmedSound, DipSound, FiveSound } from './ui/sound.js';
+import { Speaker, BreakoutSound, ConfirmedSound, DipSound, FiveSound, CONFIRMED_SOUND } from './ui/sound.js';
 
 /*
  * One window: the trading sessions, under them the floating window's picture as the dashboard's chart
  * (scrolled and zoomed with a finger or the mouse, src/ui/chartBoard.js), and Pop out, on one market feed
  * (M5 for the chart and its ranges; its E / I line also shows M1 and M15). A range breakout plays its sound once,
- * and so does the trend card's answer when it becomes CONFIRMED, and a DIP.
+ * and so do a DIP and a new five-minute call; the trend card's CONFIRMED only when its switch is on (src/ui/sound.js).
  */
 const win = document.getElementById('app-window');
 const sessions = new SessionBar(win.querySelector('[data-ref="sessions"]'));
@@ -50,7 +50,7 @@ const loop = new RenderLoop(() => {
   sessions.render(market.now());
   const m5 = market.engines.M5;
   breakoutSound.check(m5.session, m5.tf.ms);
-  confirmedSound.check(trends.card({ now: market.now(), m5: m5Candles(m5) }).sound);
+  if (CONFIRMED_SOUND) confirmedSound.check(trends.card({ now: market.now(), m5: m5Candles(m5) }).sound);
   dipSound.check(dipNow(m5));
   fiveSound.check(fiveNow(m5));
   board.refresh(boardModel);

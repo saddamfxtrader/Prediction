@@ -5,7 +5,7 @@
  *    by the E CHoCH candle itself sounds too, though the CHoCH drops it from the chart and the count;
  *  - the trend card's answer becoming CONFIRMED (src/data/trendFeed.js card): three rising notes for
  *    BULL SIDE ONLY, three falling ones for BEAR SIDE ONLY; not for the 70 % hint, and not again for the
- *    same side within an hour;
+ *    same side within an hour. Switched off now, the card's ✓ alone says it: CONFIRMED_SOUND below;
  *  - a DIP on the chart (src/data/dipFeed.js), in its first minute only: two low notes and a higher one in a trend up, a lower one in a
  *    trend down, softer in kind than the other two (a triangle wave); a STRONG DIP says its last note twice. DON'T CHASE has no sound;
  *  - the five-minute call (src/data/fiveFeed.js), only with the trend and only when it is new (not said by one of the five minutes before): two very
@@ -16,6 +16,9 @@
  * Browsers only let a page play sound after the user touched it: the first tap or key on the
  * page (the Pop out button too) starts the sound; one before that is not played.
  */
+
+/** The one switch of the CONFIRMED sound: true plays it again, nothing else has to be changed (src/main.js asks it). */
+export const CONFIRMED_SOUND = false;
 
 /** The notes: [frequency Hz, start s, length s]. Up: E5 then B5; down: A4 then D4. */
 export const BREAKOUT_TONES = Object.freeze({

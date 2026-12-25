@@ -271,7 +271,7 @@ test('feed: the card\'s hint and sound, from the same candles as the answer, wor
   // src/main.js: the feed's sound to the speaker the breakout has too
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /const speaker = new Speaker\(\), breakoutSound = new BreakoutSound\(\{ speaker \}\), confirmedSound = new ConfirmedSound\(\{ speaker \}\);/);
-  assert.match(main, /breakoutSound\.check\(m5\.session, m5\.tf\.ms\);\n  confirmedSound\.check\(trends\.card\(\{ now: market\.now\(\), m5: m5Candles\(m5\) \}\)\.sound\);/, 'the breakout first');
+  assert.match(main, /breakoutSound\.check\(m5\.session, m5\.tf\.ms\);\n  if \(CONFIRMED_SOUND\) confirmedSound\.check\(trends\.card\(\{ now: market\.now\(\), m5: m5Candles\(m5\) \}\)\.sound\);/, 'the breakout first');
 });
 
 // ---------- the card ----------
