@@ -56,6 +56,7 @@ function recorder() {
 
 const { drawPip, chartView, priceView, VIEW_MIN_SLOT, VIEW_MAX_ZOOM, VIEW_MAX_STRETCH, VIEW_KEEP, CANDLE_BODY, COLORS, chartOf, smcOf, statusOf, volOf, lineOf, pipLayout, SMC_H, TREND_H, LEVEL_GUTTER, LEVEL_COLORS,
   scaleStep, SCALE_STEPS, SCALE_SIZE, SCALE_GAP } = await import('../src/ui/pipDraw.js');
+const { RANGE_COLORS } = await import('../src/ui/rangeDraw.js');
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { trendlineHistory, trendlineReading } = await import('../src/analyzers/trendlines.js');
 const { offsetIn, backOf, zoomOffset, glide, ChartBoard, boardHeight, CHART_SHARE, LIVE_SHOW, DRAG_SLOP, SCALE_DRAG, stretchPrice, shiftPrice } = await import('../src/ui/chartBoard.js');
@@ -315,15 +316,19 @@ test('every object on the candles moves and scales with them: the ranges, the st
       const { c, L } = render(m, view, aspect);
       const V = L.view, all = m.chart.candles, at = `${aspect.toFixed(2)} ${JSON.stringify(view)}`;
       const x = (j) => midOf(L, j), clamp = (v) => Math.max(V.x0, v);
-      // the running range: its POC line from its first candle (or the window's left edge) to the newest candle's right edge
-      const pocs = c.bars.filter((b) => b.color === COLORS.poc);
+      // the running range: its room from its first candle (or the window's left edge) to the newest candle's right edge, its outline and its POC on to there
+      const ends = (pts) => { const xs = pts.map(([px]) => px); return [Math.min(...xs), Math.max(...xs)]; }, wide = L.line * 0.2;
+      const rangeAt = (C, a, b, what) => {
+        assert.ok(c.fills.some((f) => f.color === C.fill && Math.abs(ends(f.pts)[0] - a) < e && Math.abs(ends(f.pts)[1] - b) < e), `${at}: ${what}`);
+        for (const ink of [C.edge, C.poc]) assert.ok(c.strokes.some((s) => s.color === ink && ends(s.pts)[0] >= a - e && ends(s.pts)[0] < Math.min(a + wide, b + e) && Math.abs(ends(s.pts)[1] - b) < e), `${at}: ${what}: ${ink}`);
+      };
       const run = rangeOf(idx(20), 14), broken = rangeOf(idx(2), 10, idx(14));
       const edge = V.x1 + V.offset * V.slot;
       const runX0 = clamp(x(all.findIndex((b) => b.t === run.start)) - V.slot / 2);
-      assert.ok(pocs.some((p) => Math.abs(p.x - runX0) < e && Math.abs(p.x + p.w - edge) < e), `${at}: the running range's POC`);
+      rangeAt(RANGE_COLORS.run, runX0, edge, 'the running range');
       // the broken range: to its breakout candle's middle
       const brX0 = clamp(x(all.findIndex((b) => b.t === broken.start)) - V.slot / 2), brX1 = x(idx(14));
-      if (brX1 > brX0) assert.ok(pocs.some((p) => Math.abs(p.x - brX0) < e && Math.abs(p.x + p.w - brX1) < e), `${at}: the broken range's POC`);
+      if (brX1 > brX0) rangeAt(RANGE_COLORS.out, brX0, brX1, 'the broken range');
       // the structure lines: from the swing's candle to the breaking candle
       for (const [from, to] of [[idx(51), idx(63)], [idx(45), idx(57)]]) {
         const x0 = x(from), x1 = x(to);
@@ -484,8 +489,8 @@ test('the chart moved up or down (its own price scale): everything on it (candle
         const a = bodiesOf(flat.c, L.view.slot), b = bodiesOf(c, L.view.slot);
         assert.equal(b.length, a.length, `${at}: the same candles`);
         a.forEach((x, i) => assert.ok(Math.abs(b[i].x - x.x) < e && Math.abs(b[i].y - (x.y + dy)) < 1e-6 && Math.abs(b[i].h - x.h) < 1e-6, `${at}: candle ${i} moved by ${dy}`));
-        // every bar on the chart (wicks, the ranges' POC lines, the structure lines, the price line) and every line
-        // (trendlines, the key level's line): there dy lower, while still on the chart
+        // every bar on the chart (wicks, the ranges' profiles, the structure lines, the price line) and every line
+        // (trendlines, the ranges' outlines and POC lines, the key level's line): there dy lower, while still on the chart
         const tab0 = labelOf(flat.c), tab = labelOf(c);
         for (const x of flat.c.bars) {
           if (!inBox(x.y) || !inBox(x.y + dy) || x.x < A.x || x.x + x.w > A.x + A.w + e || x.y + x.h > A.y + A.h) continue;

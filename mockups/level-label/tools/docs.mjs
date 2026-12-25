@@ -1,9 +1,10 @@
 /*
- * The README's pictures of the key level's label on its line, drawn by the app's own code (src/) on real BTC/USDT candles the repository
+ * The README's pictures of the key level's label on its line and of the ranges, drawn by the app's own code (src/) on real BTC/USDT candles the repository
  * has (mockups/doubles/data/candles.json), every value from the app's own engines, nothing set by hand:
  *   docs/pip-levels.png         the whole floating window, wide and tall, at one moment
  *   docs/pip-levels-states.png  the label as it stands at other moments: its states, one to three dots, on its line, under the rows, off the scale
  *   docs/pip-trendline-rows.png the whole window with the M1 and M15 rows under the volatility's
+ *   docs/pip-range.png          the whole window, wide and tall, with ranges: the one that runs and broken ones
  *
  *   node mockups/level-label/tools/docs.mjs          (--list: the moments to choose from)
  */
@@ -13,7 +14,7 @@ import { start } from '../../tools/serve.mjs';
 
 const LIST = process.argv.includes('--list');
 /** The moments (UTC) shown. */
-const WHOLE = '2026-12-16T11:02', ROWS = '2026-12-19T07:17';
+const WHOLE = '2026-12-16T11:02', ROWS = '2026-12-19T07:17', RANGE = '2026-12-15T17:59';
 const STATES = [
   ['2026-12-16T18:11', 'APPROACH: two dots'], ['2026-12-18T19:41', 'SWEPT: three dots'], ['2026-12-16T19:17', 'BROKEN: a faint dotted line'], ['2026-12-15T14:08', 'RETEST: a broken one the price is back at'],
   ['2026-12-15T12:29', 'far above the candles: at the top, with an arrow'], ['2026-12-16T07:11', 'far below the candles: at the bottom, with an arrow'],
@@ -24,7 +25,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   page.on('pageerror', (e) => { console.error('pageerror', e.message); process.exitCode = 1; });
   await page.goto(`${url}/mockups/doubles/data/candles.json`);
-  const out = await page.evaluate(async ({ base, LIST, WHOLE, ROWS, STATES }) => {
+  const out = await page.evaluate(async ({ base, LIST, WHOLE, ROWS, RANGE, STATES }) => {
     const at = (f) => import(`${base}/src/${f}`);
     const { drawPip, chartOf, smcOf, trendOf, volOf, statusOf, CORNER_CSS } = await at('ui/pipDraw.js'), { pictureFrame, PIP_ZOOM } = await at('ui/videoPip.js');
     const { buildContext } = await at('session/context.js'), { trendlineHistory } = await at('analyzers/trendlines.js'), { structureOf, shownStructure } = await at('analyzers/structure.js'), { TrendFeed } = await at('data/trendFeed.js');
@@ -48,7 +49,7 @@ try {
     const time = (s) => Date.parse(`${s}:00Z`);
     if (LIST) {
       const rows = [];
-      for (let now = C.M1.at(-1).t - 5 * 86_400_000; now < C.M1.at(-1).t; now += 33 * MS.M1) { const m = modelAt(now), L = m?.level, seen = m?.chart.candles.slice(-52), off = L && (L.price > Math.max(...seen.map((b) => b.h)) + L.a ? ' ABOVE' : L.price < Math.min(...seen.map((b) => b.l)) - L.a ? ' BELOW' : ''); if (L) rows.push(`${new Date(now).toISOString().slice(0, 16)} ${L.tags.join('·')} ${L.str} ${L.st}${L.dev ? '?' : ''} ${L.role} ${L.d}${off}`); }
+      for (let now = C.M1.at(-1).t - 5 * 86_400_000; now < C.M1.at(-1).t; now += 33 * MS.M1) { const m = modelAt(now), L = m?.level, seen = m?.chart.candles.slice(-52), off = L && (L.price > Math.max(...seen.map((b) => b.h)) + L.a ? ' ABOVE' : L.price < Math.min(...seen.map((b) => b.l)) - L.a ? ' BELOW' : ''); if (L) rows.push(`${new Date(now).toISOString().slice(0, 16)} ${L.tags.join('·')} ${L.str} ${L.st}${L.dev ? '?' : ''} ${L.role} ${L.d}${off}  ranges: ${m.chart.ranges.filter((r) => !r.out || r.out.t >= seen[0].t).map((r) => `${r.out ? (r.out.dir > 0 ? 'up' : 'down') : 'RUNS'}${'!'.repeat(r.failed?.length ?? 0)} ${Math.round((100 * (r.hi - r.lo)) / (Math.max(...seen.map((b) => b.h)) - Math.min(...seen.map((b) => b.l))))}%/${Math.round(((r.out?.t ?? now) - r.start) / MS.M5)}`).join(', ')}`); }
       return { rows };
     }
     const picture = (now, aspect, css) => {
@@ -58,8 +59,11 @@ try {
     };
     await document.fonts.ready;
     const sheet = (w, h) => { const cv = Object.assign(document.createElement('canvas'), { width: w, height: h }), c = cv.getContext('2d'); c.fillStyle = '#0f141c'; c.fillRect(0, 0, w, h); return [cv, c]; };
-    const wide = picture(time(WHOLE), 16 / 9, 300).cv, tall = picture(time(WHOLE), 9 / 16, 220).cv, h = 720, w1 = Math.round((wide.width * h) / wide.height), w2 = Math.round((tall.width * h) / tall.height);
-    const [whole, c] = sheet(w1 + w2 + 60, h + 40); c.imageSmoothingQuality = 'high'; c.drawImage(wide, 20, 20, w1, h); c.drawImage(tall, w1 + 40, 20, w2, h);
+    const pair = (at) => {
+      const wide = picture(time(at), 16 / 9, 300).cv, tall = picture(time(at), 9 / 16, 220).cv, h = 720, w1 = Math.round((wide.width * h) / wide.height), w2 = Math.round((tall.width * h) / tall.height);
+      const [both, c] = sheet(w1 + w2 + 60, h + 40); c.imageSmoothingQuality = 'high'; c.drawImage(wide, 20, 20, w1, h); c.drawImage(tall, w1 + 40, 20, w2, h);
+      return both.toDataURL();
+    };
     const cols = 2, cap = 36, W = 1280, k = 0.75, cells = STATES.map(([iso, what]) => ({ iso, what, ...picture(time(iso), 16 / 9, 300) })), cut = cells.length ? cells[0].L.chart.h + 14 : 0;
     const [states, s] = sheet(cols * W * k + (cols + 1) * 20, Math.ceil(cells.length / cols) * (cut * k + cap + 14) + 20); s.imageSmoothingQuality = 'high';
     cells.forEach(({ iso, what, cv, L }, i) => {
@@ -67,8 +71,8 @@ try {
       s.fillStyle = '#e8ecf4'; s.font = '600 19px system-ui, sans-serif'; s.textBaseline = 'middle'; s.fillText(`${what}  ·  ${iso.replace('T', ' ')} UTC`, x, y + cap / 2);
       s.drawImage(cv, 0, top, W, cut, x, y + cap, W * k, cut * k); s.strokeStyle = '#263042'; s.strokeRect(x - 0.5, y + cap - 0.5, W * k + 1, cut * k + 1);
     });
-    return { 'pip-levels.png': whole.toDataURL(), 'pip-levels-states.png': cells.length ? states.toDataURL() : null, 'pip-trendline-rows.png': picture(time(ROWS), 16 / 9, 300).cv.toDataURL() };
-  }, { base: url, LIST, WHOLE, ROWS, STATES });
+    return { 'pip-levels.png': pair(WHOLE), 'pip-range.png': pair(RANGE), 'pip-levels-states.png': cells.length ? states.toDataURL() : null, 'pip-trendline-rows.png': picture(time(ROWS), 16 / 9, 300).cv.toDataURL() };
+  }, { base: url, LIST, WHOLE, ROWS, RANGE, STATES });
   if (LIST) console.log(out.rows.join('\n'));
   else for (const [f, png] of Object.entries(out)) if (png) { fs.writeFileSync(path.join(root, 'docs', f), Buffer.from(png.split(',')[1], 'base64')); console.log('wrote', `docs/${f}`); }
 } finally {
