@@ -1,16 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { drawPip, COLORS, TREND_COLORS, LEVEL_GUTTER, chartOf, smcOf, statusOf, trendOf, volOf } from '../src/ui/pipDraw.js';
+import { drawPip, COLORS, TREND_COLORS, LEVEL_COLORS, chartOf, smcOf, statusOf, trendOf, volOf } from '../src/ui/pipDraw.js';
 import { trendlineRows, trendlineRowsOf, tlWordOf, awayOf, TL_ROW, TL_WORDS, NO_DATA } from '../src/ui/trendlineRow.js';
 import { TL_COLORS } from '../src/ui/trendDraw.js';
 import { pictureSize } from '../src/ui/videoPip.js';
 import { TrendFeed } from '../src/data/trendFeed.js';
 
 /*
- * The M1 and M15 trendline rows under the ADX line (src/ui/trendlineRow.js, called from src/ui/pipDraw.js), on a fake 2D context that
+ * The M1 and M15 trendline rows under the volatility's row (src/ui/trendlineRow.js, called from src/ui/pipDraw.js), on a fake 2D context that
  * records every call, at every picture shape and on the dashboard. Without the model's `trendlineRows` key the picture is what it
- * always was, call for call; with it, its calls are only added, in one run of their own that gives every canvas setting back.
+ * always was, call for call; with it, its calls are only added, in one run of their own that gives every canvas setting back
+ * (the key level's label, drawn after them, keeps off them: it alone may stand elsewhere).
  */
 const STATE = ['font', 'fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'textAlign', 'textBaseline', 'globalAlpha', 'dash'];
 function recorder(char = 0.62) {
@@ -47,7 +48,7 @@ function render(m, aspect = 16 / 9, view) {
   for (const t of c.texts) assert.doesNotMatch(t.str, /undefined|NaN|Infinity|null|\[object/);
   for (const [n, ...a] of c.calls) for (const x of a) if (typeof x === 'number') assert.ok(Number.isFinite(x), `${n} got ${x}`);
   assert.equal(c.stack.length, 0);
-  return { c, L, width, right: L.chart.x + L.chart.w - (m.level === undefined || view ? 0 : Math.round(LEVEL_GUTTER * L.chart.w)) };
+  return { c, L, width };
 }
 /** The calls `a` has beyond `b`: one run at one place, or it fails. */
 function added(a, b) {
@@ -64,29 +65,44 @@ const KINDS = [1, -1].flatMap((d) => [0, 1, 2].flatMap((fails) => [
   ...[[false, 'broken'], [true, 'broken'], [true, 'retest']].flatMap(([sure, st]) => [null, 'retest'].map((live) => line({ d, st, sure, live, fails }))),
 ]));
 
-test('without the key the picture is what it always was, call for call; with it, its calls are only added, in one run: every shape, live and frozen, with and without the ADX lines, on the dashboard', () => {
+/** A picture's calls cut at the key level's label: before it, the label's own ([] without one), after it. */
+function cutAtLabel(calls) {
+  const fill = calls.findIndex((x) => x[0] === 'fill' && x[2] === LEVEL_COLORS.tab);
+  if (fill < 0) return [calls, [], []];
+  let from = calls.slice(0, fill).findLastIndex(([n]) => n === 'beginPath');
+  if (calls[from - 1][0] === 'fillRect' && calls[from - 1][5] === LEVEL_COLORS.line) from--; // (its stem, where it stands under the rows)
+  const to = calls.findIndex((x, i) => i > fill && x[0] === 'fillText' && / ATR$/.test(x[1])) + 1;
+  assert.ok(from >= 0 && to > fill, 'the label from its plate to its distance');
+  return [calls.slice(0, from), calls.slice(from, to), calls.slice(to)];
+}
+
+test('without the key the picture is what it always was, call for call; with it, its calls are only added, in one run (the key level\'s label says the same, clear of them): every shape, live and frozen, with and without the ADX lines, on the dashboard', () => {
   for (const [aspect, view] of [...SHAPES.map((a) => [a]), [1, { offset: 0 }], [1, { offset: 40, slot: 12 }]]) for (const live of [true, false]) for (const adx of [true, false]) for (const level of [undefined, LEVEL]) {
     const o = { live, adx, level, board: Boolean(view) }, base = render(model(o), aspect, view).c.calls;
     for (const tl of [null, 'x', 5]) assert.deepEqual(render(model({ ...o, tl }), aspect, view).c.calls, base);
     for (const tl of [rows([line(), line({ d: -1, st: 'broken', sure: true })], [line({ st: 'retest', live: 'retest' })]), rows([], null), {}]) {
-      const { c } = render(model({ ...o, tl }), aspect, view), run1 = added(c.calls, base);
+      const { c } = render(model({ ...o, tl }), aspect, view), [now, label, end] = cutAtLabel(c.calls), [was, label0, end0] = cutAtLabel(base), run1 = added(now, was);
+      assert.deepEqual(end, end0, 'what is drawn after the label');
+      const says = (x) => x.filter(([n]) => n === 'fillText').map(([, s, , , color, font]) => [s, color, font]);
+      assert.equal(label.length > 0, level !== undefined && (!view || label0.length > 0)); assert.deepEqual(says(label), says(label0), 'the label: the same words');
       assert.deepEqual(run1.filter(([n]) => n === 'save').length, run1.filter(([n]) => n === 'restore').length);
       assert.deepEqual(run1.filter(([n]) => n === 'fillText').map(([, s]) => s).filter((s) => s === 'M1' || s === 'M15'), ['M1', 'M15']);
     }
   }
 });
 
-test('right under the ADX line, M1 then M15, in its very letters: size, weight, rim, colour of the labels; every shape', () => {
+test('right under the volatility\'s row, M1 then M15, from the same left edge, in the smallest letters: size, weight, rim, colour of the labels; every shape', () => {
   for (const [aspect, view] of [...SHAPES.map((a) => [a]), [1, { offset: 0 }]]) {
-    const { c, L } = render(model({ tl: rows([line()], [line({ d: -1 })]), board: Boolean(view) }), aspect, view), adx = c.texts.find((t) => t.str === 'ADX');
-    const [m1, m15] = ['M1', 'M15'].map((s) => c.texts.find((t) => t.str === s && t.x === adx.x && t.y > adx.y && t.y < adx.y + L.line)), w = c.texts.find((t) => t.str === 'ACTIVE');
-    for (const t of [m1, m15, w]) assert.equal(t.font, adx.font);
-    assert.equal(m1.color, adx.color); assert.ok(Math.abs(m1.size - TL_ROW.size * L.line) < 0.06);
-    assert.ok(Math.abs(m1.y - adx.y - TL_ROW.pitch * L.line) < 1e-6 && Math.abs(m15.y - m1.y - TL_ROW.pitch * L.line) < 1e-6);
+    const { c, L } = render(model({ tl: rows([line()], [line({ d: -1 })]), board: Boolean(view) }), aspect, view), vol = c.texts.find((t) => t.str === 'VOL');
+    const [m1, m15] = ['M1', 'M15'].map((s) => c.texts.find((t) => t.str === s && t.x === vol.x && t.y > vol.y && t.y < vol.y + L.line)), w = c.texts.find((t) => t.str === 'ACTIVE');
+    for (const t of [m15, w]) assert.equal(t.font, m1.font);
+    assert.match(m1.font, /^800 /); assert.equal(m1.color, TREND_COLORS.label); assert.equal(m15.color, m1.color); assert.ok(Math.abs(m1.size - TL_ROW.size * L.line) < 0.06);
+    assert.ok(Math.abs(vol.y - L.chart.y - TL_ROW.y * L.line) < 1e-6, 'the volatility in the first row');
+    assert.ok(Math.abs(m1.y - vol.y - TL_ROW.pitch * L.line) < 1e-6 && Math.abs(m15.y - m1.y - TL_ROW.pitch * L.line) < 1e-6);
   }
 });
 
-test('the labels never move: whatever the lines are, none, not known, with or without the ADX line', () => {
+test('the labels never move: whatever the lines are, none, not known, with or without the ADX lines', () => {
   for (const aspect of SHAPES) {
     const at = [rows([]), rows(null, null), rows([line(), line({ d: -1, x: -12.4 }), line({ st: 'broken' })], null), rows([line({ live: 'pierce' })], [line()])].flatMap((tl) => [true, false].map((adx) => {
       const { c, L } = render(model({ tl, adx }), aspect); return JSON.stringify(['M1', 'M15'].map((s) => c.texts.find((t) => t.str === s && t.x === L.chart.x && t.y < L.chart.y + 1.2 * L.line)).map((t) => [t.x, t.y, t.size]));
@@ -142,7 +158,7 @@ test('never in the price column: three lines at their widest, every room, letter
 
 test('every canvas setting is given back, and the picture frozen dims the rows with it', () => {
   for (const L of KINDS) { const c = recorder(); Object.assign(c, { strokeStyle: '#123456', lineWidth: 7, lineCap: 'square', lineJoin: 'bevel', globalAlpha: 0.4, dash: [3, 1], fillStyle: '#abcdef' }); const was = c.now(); trendlineRows(c, trendlineRowsOf(rows([L], null)), G(c)); assert.deepEqual(c.now(), was); for (const t of c.texts) assert.equal(t.a, 0.4); }
-  const a = (live) => render(model({ tl: rows([line({ st: 'strong' })]), live })).c.texts.filter((t) => ['STRONG', 'ADX'].includes(t.str)).map((t) => t.a), frozen = a(false);
+  const a = (live) => render(model({ tl: rows([line({ st: 'strong' })]), live })).c.texts.filter((t) => ['STRONG', 'VOL'].includes(t.str)).map((t) => t.a), frozen = a(false);
   assert.equal(frozen[0], frozen[1]); assert.ok(frozen[1] < 1); assert.deepEqual(a(true), [1, 1]);
 });
 

@@ -12,9 +12,8 @@
  *    solid, wider and with a soft glow. One small dot on the line at every touch, filled: how many
  *    times it held, counted at a glance.
  *  - Behind the candles, from its first point to the right edge of the candles (the running one):
- *    it never hides a candle, and the price column at the right (LEVEL_GUTTER) and the top line are
- *    never reached (clipped to the candles' area, which goes down behind the floating line at the
- *    chart's bottom: that line is drawn over it).
+ *    it never hides a candle, and the price column at the right of the dashboard and the top line are
+ *    never reached (clipped to the candles' area).
  *  - A break: the line fades up to its breaking candle and goes on beyond it dotted and grey (where
  *    the broken line is now: price may come back to it from the other side). A small diamond on the
  *    breaking candle, in the colour of the break's way (a broken support red, a broken resistance
@@ -82,7 +81,7 @@ function lastOf(tl, G) {
 const xOf = (G, iLast, b) => G.midOf(iLast - b);
 const priceOf = (L, b) => L.p0 + L.s * (L.b0 - b);
 
-/** Clips to the candles' area (never the price column or the top line; down behind the floating line at the chart's bottom). */
+/** Clips to the candles' area (never the price column or the top line). */
 function clipArea(c, G) {
   c.beginPath();
   c.rect(G.area.x, G.area.y, Math.max(0, G.right - G.area.x), G.area.h);

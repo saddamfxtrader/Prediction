@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { drawPip, COLORS, CANDLE_BODY, LEVEL_GUTTER, chartOf, smcOf, statusOf, volOf, lineOf } from '../src/ui/pipDraw.js';
+import { drawPip, COLORS, CANDLE_BODY, chartOf, smcOf, statusOf, volOf, lineOf } from '../src/ui/pipDraw.js';
 import { scoreOf, SCORE_BARS, SCORE_W, SCORE_GAP } from '../src/ui/scoreDraw.js';
 import { pictureSize, pictureFrame, baseAspect, VideoPip, PIP_ZOOM } from '../src/ui/videoPip.js';
 import { trendOf } from '../src/ui/adxCard.js';
@@ -124,7 +124,7 @@ const drawn = (m, aspect, opts) => { const f = pictureFrame(aspect, 2), c = reco
 test('zoomed out: narrower candles, a third more of them, the newest at the same edge; the chart\'s box and all that is not on it stay as they are', () => {
   for (const aspect of SHAPES) for (const level of [undefined, null]) {
     const m = model(X(62, 1), level === undefined ? {} : { level }), a = drawn(m, aspect), b = drawn(m, aspect, { zoom: PIP_ZOOM }), at = `${aspect.toFixed(2)} ${level}`;
-    const room = a.L.chart.w - (level === undefined ? 0 : Math.round(LEVEL_GUTTER * a.L.chart.w)), slot = Math.max(PIP_ZOOM * a.slot0, room / m.chart.candles.length), was = bodies(a.c.calls, a.slot0), now = bodies(b.c.calls, slot), right = a.L.chart.x + room;
+    const room = a.L.chart.w, slot = Math.max(PIP_ZOOM * a.slot0, room / m.chart.candles.length), was = bodies(a.c.calls, a.slot0), now = bodies(b.c.calls, slot), right = a.L.chart.x + room;
     assert.deepEqual([was.length, now.length], [Math.floor(room / a.slot0), Math.min(m.chart.candles.length, Math.floor(room / slot + 1e-9))], at); assert.ok(now.length >= 1.3 * was.length || now.length === m.chart.candles.length, `${at}: ${was.length} → ${now.length}`);
     for (const [x, s] of [[was, a.slot0], [now, slot]]) { assert.ok(Math.abs(right - x.at(-1)[1] - (s - s * CANDLE_BODY) / 2) < 1e-6, `${at}: the newest at the right edge`); assert.ok(x[0][0] >= a.L.chart.x && x[0][0] < a.L.chart.x + 1.05 * s, `${at}: the chart is full`); }
     assert.deepEqual([a.L.chart, a.L.rows, a.L.head], [b.L.chart, b.L.rows, b.L.head]);

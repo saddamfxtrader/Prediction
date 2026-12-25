@@ -5,7 +5,7 @@ import { TrendlineRowFeed, TL_ROWS, TL_ROW_HOLD, TL_ROW_LAG_MS } from '../src/da
 import { trendlineHistory, trendlineReading } from '../src/analyzers/trendlines.js';
 
 /*
- * The micro trendlines of M1 and M15 for the rows under the ADX line (src/data/trendlineRowFeed.js), on real BTC/USDT candles
+ * The micro trendlines of M1 and M15 for the rows under the volatility's row (src/data/trendlineRowFeed.js), on real BTC/USDT candles
  * (mockups/trendlines/data: the app never downloads them) and 1-second bars made to fit them: the engine's own words and nothing
  * else, from closed candles only what is final, never an old history with a candle two further on, no guess for a second not known.
  */

@@ -123,7 +123,7 @@ test('with nothing to say the picture is what it always was, call for call; anyt
   assert.equal(fiveOf(undefined), null); assert.deepEqual(fiveOf(X(-1, 2, { extra: 1 })), { side: -1, grade: 2, late: false, dip: false });
 });
 
-test('its words at every shape, whole inside the candles\' area, clear of the words at the top left and of the floating line, away from where the price came from', () => {
+test('its words at every shape, whole inside the candles\' area, clear of the words at the top left, away from where the price came from', () => {
   for (const aspect of SHAPES) for (const side of [1, -1]) {
     const w = side > 0 ? 'UP' : 'DOWN';
     for (const [x, want, lines] of [[X(side, 2), [`STRONG ${w}`, '5 MIN', 'WITH TREND'], 1], [X(side, 1), [w, '5 MIN', 'WITH TREND'], 1], [X(side, 1, { dip: true }), [w, '5 MIN', 'WITH TREND + DIP'], 1], [X(side, 0), [w, '5 MIN', 'NO CLEAR TREND'], 0], [X(side, 2, { late: true }), [`STRONG ${w}`, '5 MIN', 'WITH TREND', 'LATE'], 0]]) {

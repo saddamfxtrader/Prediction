@@ -82,7 +82,7 @@ test('with nothing to say the picture is what it always was, call for call; anyt
   assert.equal(dipOf(undefined), null); assert.deepEqual(dipOf(X('chase', -1, true)), { side: -1, chase: true, strong: false, late: false });
 });
 
-test('its words at every shape, up and down, whole inside the candles\' area and clear of the words at the top left and the floating line', () => {
+test('its words at every shape, up and down, whole inside the candles\' area and clear of the words at the top left', () => {
   for (const aspect of SHAPES) for (const side of [1, -1]) {
     const trend = side > 0 ? 'UP TREND' : 'DOWN TREND', ran = side > 0 ? 'JUST RAN UP' : 'JUST RAN DOWN';
     for (const [x, want, lines] of [[X('dip', side), ['DIP', trend, 'LOOK NOW'], 1], [X('dip', side, true), ['STRONG DIP', trend, 'LOOK NOW'], 1], [X('dip', side, true, true), ['STRONG DIP', trend, 'LATE'], 0], [X('chase', side), ["DON'T CHASE", ran], 0]]) {

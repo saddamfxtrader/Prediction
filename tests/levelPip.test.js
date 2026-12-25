@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 
 /*
  * The key level on the phone's floating window (src/ui/pipDraw.js): one dashed line behind the
- * candles, its price and role in a narrow column at the right, its reading on the floating line at
- * the chart's bottom (over the candles, beside the volatility). Run on a fake 2D context that records every call, at every picture shape. With the model's
+ * candles and on it, at the chart's left, one label with all there is to say in one row: names, importance, state,
+ * price, distance. Nothing of it anywhere else. Run on a fake 2D context that records every call, at every picture shape. With the model's
  * `level` key missing the chart must be what it always was.
  */
 
@@ -23,7 +23,10 @@ function recorder() {
       calls.push(['fillText', String(str), x, y]);
     },
   };
-  for (const name of ['closePath', 'save', 'restore', 'clip', 'setTransform']) ctx[name] = (...a) => { calls.push([name, ...a]); };
+  const kept = []; // (save and restore keep the dash, as a canvas does)
+  ctx.save = () => { kept.push(ctx.dash.slice()); calls.push(['save']); };
+  ctx.restore = () => { ctx.dash = kept.pop() ?? []; calls.push(['restore']); };
+  for (const name of ['closePath', 'clip', 'setTransform']) ctx[name] = (...a) => { calls.push([name, ...a]); };
   ctx.fillRect = (x, y, w, h) => { bars.push({ x, y, w, h, color: ctx.fillStyle }); calls.push(['fillRect', x, y, w, h, ctx.fillStyle]); };
   ctx.beginPath = () => { path = []; arcs = []; calls.push(['beginPath']); };
   ctx.arc = (x, y, r, a0, a1) => { arcs.push({ x, y, r }); calls.push(['arc', x, y, r, a0, a1]); };
@@ -37,7 +40,7 @@ function recorder() {
   return ctx;
 }
 
-const { drawPip, pipLayout, COLORS, TREND_COLORS, chartOf, smcOf, statusOf, volOf, levelOf, LEVEL_COLORS, LEVEL_GUTTER, LEVEL_CAP_ATR, lineOf } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, COLORS, TREND_COLORS, chartOf, smcOf, statusOf, volOf, levelOf, LEVEL_COLORS, LEVEL_CAP_ATR } = await import('../src/ui/pipDraw.js');
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { ROLES, STATES } = await import('../src/analyzers/levels.js');
 
@@ -96,8 +99,17 @@ function render(m, aspect = 16 / 9, radius = 80) {
   for (const [name, ...args] of c.calls) for (const x of args) if (typeof x === 'number') assert.ok(Number.isFinite(x), `${at}: ${name} got ${x}`);
   return { c, L, width, height };
 }
-/** The chart less the floating line at its bottom (0.72 of a line): where the level's column texts stay; the line's reading lies under it, over the candles' bottom. */
-const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h - 0.6 * L.line * 1.2 });
+const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h });
+/** The level's label: its box, the texts in it left to right, its dots { x, y, r, full }, and its arrow (off the scale) or null. */
+function labelOf(c) {
+  const tabs = c.fills.filter((f) => f.color === LEVEL_COLORS.tab);
+  assert.equal(tabs.length, 1, 'one label');
+  const xs = tabs[0].pts.map((p) => p[0]), ys = tabs[0].pts.map((p) => p[1]), box = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  const holds = (x, y) => x > box.x0 && x < box.x1 && y > box.y0 && y < box.y1;
+  const dots = [...c.fills.map((f) => [f, true]), ...c.strokes.map((f) => [f, false])].flatMap(([f, full]) => f.arcs.filter((a) => holds(a.x, a.y) && VIOLET.test(rgbOf(f.color))).map((a) => ({ ...a, full }))).sort((a, b) => a.x - b.x);
+  return { box, texts: c.texts.filter((t) => holds((t.x0 + t.x1) / 2, (t.y0 + t.y1) / 2)).sort((a, b) => a.x0 - b.x0), dots, arrow: c.fills.find((f) => f.color === LEVEL_COLORS.line && f.pts.length === 3) ?? null };
+}
+const rgbOf = (x) => (x.startsWith('#') ? [1, 3, 5].map((i) => parseInt(x.slice(i, i + 2), 16)).join(',') : x);
 const slotOf = (L) => Math.max(5, 0.4 * L.line);
 const VIOLET = /180,\s*140,\s*255|141,\s*123,\s*184/; // the level's violet, and its dimmed one (broken)
 const violetStrokes = (c) => c.strokes.filter((s) => VIOLET.test(s.color) && s.dash.length > 0);
@@ -133,15 +145,17 @@ test('without the level key the chart is what it was: full width, no violet, no 
   assert.deepEqual(a, b);
 });
 
-test('the engine without a level: the column is kept (the candles do not change width when a level comes and goes), nothing is drawn in it', () => {
+test('the candles have the whole width: as many with a level, with none now and without the engine; none now draws nothing', () => {
   for (const aspect of SHAPES) {
-    const none = render(model(null), aspect), some = render(model(lv(100_070)), aspect);
-    const A = areaOf(none.L), slot = slotOf(none.L), gut = Math.round(LEVEL_GUTTER * A.w);
-    assert.equal(candleCount(none.c), Math.min(61, Math.floor((A.w - gut) / slot)));
+    const none = render(model(null), aspect), some = render(model(lv(100_070)), aspect), bare = render(model(undefined), aspect);
+    const A = areaOf(none.L), slot = slotOf(none.L);
+    assert.equal(candleCount(none.c), Math.min(61, Math.floor(A.w / slot)));
     assert.equal(candleCount(some.c), candleCount(none.c), 'the same candles with and without a level');
+    assert.deepEqual(none.c.calls, bare.c.calls, 'without a level the picture is the one without the engine, call for call');
+    const right = Math.max(...some.c.rects.filter((r) => [COLORS.bull, COLORS.bear, COLORS.na].includes(r.color)).map((r) => r.x + r.w));
+    assert.ok(A.x + A.w - right < slot, 'the newest candle at the right edge: no column beside it');
     assert.equal(violetStrokes(none.c).length, 0);
     assert.ok(!none.c.calls.some((x) => VIOLET.test(JSON.stringify(x))), 'nothing violet');
-    assert.ok(candleCount(none.c) < Math.min(61, Math.floor(A.w / slot)) || A.w / slot > 61 + 8, 'narrower than without the engine (unless the candles are few anyway)');
   }
   // an invalid value draws like none
   assert.deepEqual(render(model({ price: 1 })).c.calls, render(model(null)).c.calls);
@@ -182,57 +196,77 @@ test('the level line is told from every other line by more than its colour: its 
   assert.match(violetStrokes(render(model(lv(100_070, { st: 'BROKEN' }))).c)[0].color, /141,\s*123,\s*184/);
 });
 
-test('texts: the price and the role in the column away from the price now, the reading in the strip, every text whole and big enough, none over another', () => {
+test('one label, on the line: the names, three dots, the state, the price and the distance in one row of the smallest letters, at the left; every text of the picture whole and none over another', () => {
   for (const aspect of SHAPES) {
-    for (const [name, price] of [['inside, above', 100_090], ['inside, below', 99_960], ['just beyond the candles', 100_150], ['far beyond', 100_600]]) {
-      const { c, L } = render(model(lv(price)), aspect);
-      const A = areaOf(L), gut = Math.round(LEVEL_GUTTER * A.w), colX = A.x + A.w - gut;
-      const at = `${aspect.toFixed(2)} ${name}`;
-      assert.ok(c.texts.every((t) => !/undefined|NaN|Infinity|null|\[object/.test(t.str)), at);
-      const word = c.texts.find((t) => t.str === Math.round(price).toLocaleString('en-US'));
-      assert.ok(word, `${at}: the price is written`);
-      assert.ok(word.x0 >= colX - 1e-6 && word.x1 <= A.x + A.w + 1e-6, `${at}: inside the column`);
-      assert.ok(word.y0 >= A.y - 1e-6 && word.y1 <= A.y + A.h + 1e-6, `${at}: inside the chart`);
-      // the reading in the strip: names, state, distance, in the strip's height, at its left, never reaching the volatility
-      const strip = c.texts.filter((t) => t.y0 >= A.y + A.h - 1e-6 && t.x0 < A.x + A.w * 0.5 + 1 && /TESTING|PDH/.test(t.str));
-      assert.ok(strip.length >= 2, `${at}: the reading`);
-      for (const t of strip) assert.ok(t.x1 <= A.x + A.w * 0.5 + 1e-6, `${at}: ${t.str} stays on the left half`);
-      // text size: the smallest of the level's texts is at least 0.3 of a line
-      const mine = [word, ...strip, ...c.texts.filter((t) => /^(RES|SUP|BSL|SSL)/.test(t.str) && t.x0 >= colX)];
-      for (const t of mine) assert.ok(t.size >= 0.3 * L.line - 1e-6, `${at}: ${t.str} ${t.size.toFixed(1)} < 0.3 line ${L.line}`);
-      // no two texts of the picture overlap
-      for (let i = 0; i < c.texts.length; i++) for (let j = i + 1; j < c.texts.length; j++) {
-        assert.ok(!overlap(c.texts[i], c.texts[j]), `${at}: "${c.texts[i].str}" over "${c.texts[j].str}"`);
+    for (const [name, price] of [['inside, above', 100_090], ['inside, below', 99_960], ['just beyond the candles', 100_110], ['far beyond', 100_600]]) {
+      const { c, L } = render(model(lv(price)), aspect), A = areaOf(L), at = `${aspect.toFixed(2)} ${name}`, { box, texts, dots } = labelOf(c);
+      assert.deepEqual(texts.map((t) => t.str), ['PDH·EQH', 'TESTING', Math.round(price).toLocaleString('en-US'), `${Math.abs(lv(price).d).toFixed(1)} ATR`], at);
+      for (const t of texts) {
+        assert.ok(Math.abs(t.size - 0.3 * L.line) < 0.06, `${at}: ${t.str} in the smallest letters of the picture`);
+        assert.equal(t.y0, texts[0].y0, `${at}: one row`);
+        assert.ok(t.x0 >= box.x0 + 0.05 * L.line && t.x1 <= box.x1 - 0.05 * L.line && t.y0 >= box.y0 && t.y1 <= box.y1, `${at}: "${t.str}" inside its label`);
       }
+      for (let i = 1; i < texts.length; i++) assert.ok(texts[i].x0 > texts[i - 1].x1 + 0.1 * L.line, `${at}: a gap`);
+      // the dots: between the names and the state, on the row's middle
+      assert.equal(dots.length, 3, at);
+      for (const d of dots) assert.ok(d.x - d.r > texts[0].x1 && d.x + d.r < texts[1].x0 && Math.abs(d.y - (texts[0].y0 + texts[0].y1) / 2) < 1e-6, `${at}: the dots`);
+      assert.ok(box.x0 >= A.x - 1e-6 && box.x1 <= A.x + 0.75 * A.w && box.y0 >= A.y - 1e-6 && box.y1 <= A.y + A.h + 1e-6, `${at}: inside the chart, the newest quarter free`);
+      const line = violetStrokes(c)[0];
+      if (line) { const y = line.pts[0][1]; assert.ok((y >= box.y0 - 1e-6 && y <= box.y1 + 1e-6) || y < box.y0, `${at}: the line runs into it`); } else assert.equal(name, 'far beyond');
+      // nowhere else: one price, no role
+      assert.equal(c.texts.filter((t) => /^\d{1,3}(,\d{3})+$/.test(t.str)).length, 1, `${at}: one price`);
+      assert.ok(!c.texts.some((t) => ROLES.includes(t.str)), `${at}: no role`);
     }
   }
 });
 
-test('the column: the price and the role on the far side of the line from the price now, nothing of the candles, ranges or structure there', () => {
+test('the dots in the label: as many filled as the level is important', () => {
+  for (const aspect of SHAPES) for (const str of [1, 2, 3]) {
+    const { dots } = labelOf(render(model(lv(100_050, { str })), aspect).c);
+    assert.deepEqual(dots.map((d) => d.full), [0, 1, 2].map((i) => i < str), `${aspect.toFixed(2)}: importance ${str}`);
+  }
+});
+
+test('the label stands in the middle of its line, or, at the chart\'s edges, with the line still running through it; over the candles and the line', () => {
+  const lo = Math.min(...CHART.map((b) => b.l), running.l);
+  for (const aspect of SHAPES) for (const price of [100_050, 99_990, lo, lo + 1]) {
+    const { c, L } = render(model(lv(price)), aspect), A = areaOf(L), { box } = labelOf(c), y = violetStrokes(c)[0].pts[0][1], mid = (box.y0 + box.y1) / 2;
+    assert.equal(box.x0, A.x, 'at the left edge');
+    assert.ok(y >= box.y0 - 1e-6 && y <= box.y1 + 1e-6, 'on its line');
+    if (y - A.y > 1.5 * L.line && A.y + A.h - y > 0.5 * L.line) assert.ok(Math.abs(mid - y) < 1e-6, 'its middle on the line');
+    const at = c.calls.findIndex(([n, color]) => n === 'fill' && color === LEVEL_COLORS.tab);
+    assert.ok(at > c.calls.findLastIndex((x) => x[0] === 'rect' && [COLORS.bull, COLORS.bear, COLORS.na].includes(x[5])), 'over the candles');
+    assert.ok(at > c.calls.findIndex(([n, color]) => n === 'stroke' && VIOLET.test(color)), 'over its line');
+  }
+});
+
+test('the label never lies on the rows at the top left (the volatility, M1 and M15): under them, further right along its line, or under them on a stem', () => {
+  const tl = (n) => ({ lines: Array.from({ length: n }, (_, i) => ({ d: i % 2 ? -1 : 1, st: 'broken', n: 5, x: -1.2, live: null, sure: true, fails: 2 })) }), seen = new Set();
+  const top = Math.max(...CHART.map((b) => b.h), running.h);
+  for (const aspect of SHAPES) for (const [a, b] of [[0, 0], [1, 1], [3, 1], [1, 3], [3, 3]]) for (let price = top + 38; price > 99_960; price -= 4) {
+    const { c, L } = render({ ...model(lv(price)), trendlineRows: { M1: tl(a), M15: tl(b) } }, aspect), A = areaOf(L), { box } = labelOf(c), y = violetStrokes(c)[0].pts[0][1], at = `${aspect.toFixed(2)} ${a} ${b} ${price}`;
+    const rows = c.texts.filter((t) => t.y1 <= A.y + 1.1 * L.line && t.y0 >= A.y - 1 && !(t.x0 >= box.x0 && t.x1 <= box.x1 && t.y0 >= box.y0 && t.y1 <= box.y1));
+    assert.ok(rows.some((t) => t.str === 'VOL') && rows.some((t) => t.str === 'M15'), at);
+    for (const t of rows) assert.ok(!overlap(t, box), `${at}: on "${t.str}"`);
+    assert.ok(box.x1 <= A.x + 0.75 * A.w + 1e-6, `${at}: the newest candles are free`);
+    if (box.x0 > A.x) { seen.add('right'); assert.ok(Math.abs((box.y0 + box.y1) / 2 - y) < 0.5 * (box.y1 - box.y0) + 1e-6, `${at}: on its line`); continue; }
+    if (y >= box.y0 - 1e-6) { seen.add('on'); assert.ok(y <= box.y1 + 1e-6, at); continue; }
+    seen.add('stem'); // tied to its line by a thin upright stroke
+    assert.ok(c.bars.some((q) => VIOLET.test(rgbOf(q.color)) && Math.abs(q.y - y) < 1e-6 && Math.abs(q.y + q.h - box.y0) < 1e-6 && q.x > box.x0 && q.x < box.x1 && q.w < 0.05 * L.line), `${at}: the stem`);
+  }
+  assert.deepEqual([...seen].sort(), ['on', 'right', 'stem']);
+});
+
+test('ranges and structure words: whole and clear of the label', () => {
   const m = (price, role) => model(lv(price, { role }), { ranges: [rangeOf(40, 12)], structure: STRUCT });
-  for (const aspect of SHAPES) {
-    for (const [price, role, dir] of [[100_050, 'RES', -1], [99_990, 'SUP', 1], [100_050, 'BSL', -1], [99_990, 'SSL', 1]]) {
-      const { c, L } = render(m(price, role), aspect);
-      const A = areaOf(L), gut = Math.round(LEVEL_GUTTER * A.w), colX = A.x + A.w - gut;
-      const y = violetStrokes(c)[0].pts[0][1];
-      const word = c.texts.find((t) => t.str === price.toLocaleString('en-US')), tag = c.texts.find((t) => t.str === role);
-      assert.ok(word && tag, `${aspect} ${role}`);
-      const mid = (t) => (t.y0 + t.y1) / 2;
-      assert.ok(dir < 0 ? mid(word) < y && mid(tag) < mid(word) : mid(word) > y && mid(tag) > mid(word), `${aspect} ${role}: price next to the line, role beyond it, away from the price now`);
-      // both inside the column, at its right
-      for (const t of [word, tag]) assert.ok(t.x0 >= colX - 1e-6 && t.x1 <= A.x + A.w + 1e-6, `${aspect} ${role}: "${t.str}" in the column`);
-      // three importance dots, drawn on the canvas (not typed), all in the column, beside the role
-      const dots = c.strokes.concat(c.fills).flatMap((s) => s.arcs).filter((a) => a.x >= colX - 1);
-      assert.equal(dots.length, 3, 'three dots');
-      for (const d of dots) assert.ok(Math.abs(d.y - mid(tag)) < 1 && d.x >= tag.x1 - 1e-6, 'the dots stand at the role\'s right');
-      // nothing else of the chart in the column: candles and the words of the structure end at its left edge
-      for (const r of c.rects) assert.ok(r.x + r.w <= colX + 1e-6, 'a candle in the column');
-      for (const t of c.texts.filter((x) => /CHoCH|BOS/.test(x.str))) assert.ok(t.x1 <= colX + 1e-6, `${t.str} reaches the column`);
-    }
+  for (const aspect of SHAPES) for (const [price, role] of [[100_050, 'RES'], [99_990, 'SUP'], [100_050, 'BSL'], [99_990, 'SSL']]) {
+    const { c } = render(m(price, role), aspect), { box } = labelOf(c), words = c.texts.filter((x) => /CHoCH|BOS/.test(x.str));
+    assert.ok(words.length >= 1);
+    for (const t of words) assert.ok(!overlap(t, box), `${aspect} ${role}: ${t.str}`);
   }
 });
 
-test('the scale: a level within the candles or LEVEL_CAP_ATR beyond them is at its true price; a farther one only gets a tag and leaves the candles alone', () => {
+test('the scale: a level within the candles or LEVEL_CAP_ATR beyond them is at its true price; a farther one only gets its label at the edge and leaves the candles alone', () => {
   assert.equal(LEVEL_CAP_ATR, 1);
   for (const aspect of SHAPES) {
     const base = render(model(null), aspect), A = areaOf(base.L);
@@ -251,39 +285,35 @@ test('the scale: a level within the candles or LEVEL_CAP_ATR beyond them is at i
     // 0.5 ATR below the lowest low
     const below = render(model(lv(lo - 0.5 * ATR)), aspect);
     assert.ok(botY(below.c) < botY(base.c) - 1, 'the scale grew at the bottom');
-    // beyond the cap: the candles are not moved, there is no line, a tag at the edge with the arrow and the distance
+    // beyond the cap: the candles are not moved, there is no line, the label at the edge with an arrow and the distance
     for (const [price, up] of [[hi + 3 * ATR, true], [lo - 3 * ATR, false]]) {
       const far = render(model(lv(price)), aspect);
       assert.equal(topY(far.c), topY(base.c), 'the candles stay');
       assert.equal(botY(far.c), botY(base.c));
       assert.equal(violetStrokes(far.c).length, 0, 'no line at a price off the scale');
-      const tag = far.c.texts.find((t) => /^[+−]\d+\.\d( ?ATR)?$/.test(t.str));
-      assert.ok(tag, 'the distance in ATR');
-      assert.ok(tag.str.startsWith(up ? '+' : '−'), 'above is +, below is −');
-      assert.ok(far.c.texts.some((t) => ROLES.includes(t.str)), 'and its role');
-      assert.ok(tag.y0 >= A.y - 1e-6 && tag.y1 <= A.y + A.h + 1e-6);
-      // an arrow (a canvas triangle) beside the price where it fits at 0.3 line (the wide pictures): up for above, down for below; the sign tells it anyway
-      const arrow = far.c.fills.find((f) => f.color === LEVEL_COLORS.line && f.pts.length === 3);
-      if (aspect >= 1.7) assert.ok(arrow, `${aspect.toFixed(2)}: an arrow`);
-      if (arrow) {
-        const [tip, l, r] = arrow.pts;
-        assert.ok(up ? tip[1] < l[1] && tip[1] < r[1] : tip[1] > l[1] && tip[1] > r[1], 'it points the way');
-        assert.ok(arrow.pts.every(([x, y]) => x >= A.x + A.w - Math.round(LEVEL_GUTTER * A.w) - 1e-6 && y >= A.y - 1e-6 && y <= A.y + A.h + 1e-6), 'inside the column');
-      }
-      assert.ok(far.c.texts.some((t) => t.str === Math.round(price).toLocaleString('en-US')), 'the price too');
+      const { box, texts, arrow } = labelOf(far.c);
+      assert.deepEqual(texts.map((t) => t.str), ['PDH·EQH', 'TESTING', Math.round(price).toLocaleString('en-US'), `${Math.abs(lv(price).d).toFixed(1)} ATR`]);
+      assert.equal(box.x0, A.x, 'at the left');
+      const vol = far.c.texts.find((t) => t.str === 'VOL');
+      if (up) assert.ok(box.y0 >= vol.y1 - 1e-6 && box.y0 < vol.y1 + 0.2 * far.L.line, 'right under the volatility\'s row'); else assert.ok(Math.abs(box.y1 - (A.y + A.h)) < 1e-6, 'at the bottom edge');
+      // an arrow (a canvas triangle) before the names: up for above, down for below
+      assert.ok(arrow, `${aspect.toFixed(2)}: an arrow`);
+      const [tip, l, r] = arrow.pts;
+      assert.ok(up ? tip[1] < l[1] && tip[1] < r[1] : tip[1] > l[1] && tip[1] > r[1], 'it points the way');
+      assert.ok(arrow.pts.every(([x, y]) => x > box.x0 && x < texts[0].x0 && y > box.y0 && y < box.y1), 'inside the label, before its words');
     }
   }
 });
 
-test('with a range and the E CHoCH / BOS lines on the chart: they stay as they are, the words stay out of the column, the line is one more line', () => {
+test('with a range and the E CHoCH / BOS lines on the chart: they stay as they are, the line is one more line', () => {
   const m = (level) => model(level, { ranges: [rangeOf(40, 12)], structure: STRUCT });
   for (const aspect of SHAPES) {
     const { c, L } = render(m(lv(100_030 + 0.3 * ATR)), aspect);
-    const A = areaOf(L), gut = Math.round(LEVEL_GUTTER * A.w), colX = A.x + A.w - gut;
+    const A = areaOf(L);
     assert.equal(violetStrokes(c).length, 1);
     const words = c.texts.filter((t) => /CHoCH|BOS/.test(t.str));
     assert.ok(words.length >= 1, 'the structure words are still there');
-    for (const w of words) assert.ok(w.x1 <= colX + 1e-6);
+    for (const w of words) assert.ok(w.x1 <= A.x + A.w + 1e-6);
     // the blue range edges, the amber POC and the structure lines are drawn as ever
     assert.ok(c.bars.some((b) => b.color === COLORS.poc));
     assert.ok(c.bars.some((b) => b.color === COLORS.info));
@@ -295,57 +325,47 @@ test('every shape, every state and role, a level in the candles, just beyond and
   for (const aspect of SHAPES) {
     for (const st of STATES) for (const role of ROLES) for (const price of [100_070, 99_950, 100_200, 99_800, 101_000]) {
       const { c, L } = render(model(lv(price, { st, role, dev: st === 'REJECT' })), aspect);
-      const A = areaOf(L), gut = Math.round(LEVEL_GUTTER * A.w), colX = A.x + A.w - gut;
-      // the level's texts (in the column, and the strip's reading) are at least 0.3 of a line
-      for (const t of c.texts) if ((t.y1 > A.y && t.y0 < A.y + A.h && t.x0 >= colX - 1e-6) || /PDH|TESTING|SWEPT|BROKEN|RETEST|FRESH|TESTED|APPROACH|REJECT/.test(t.str)) {
-        assert.ok(t.size >= 0.3 * L.line - 1e-6, `${aspect.toFixed(2)} ${st} ${role} ${price}: "${t.str}" ${(t.size / L.line).toFixed(3)} line`);
-      }
-      assert.ok(c.texts.some((t) => t.str === Math.round(price).toLocaleString('en-US')), 'the price is written');
+      const A = areaOf(L), { box, texts, arrow } = labelOf(c), at = `${aspect.toFixed(2)} ${st} ${role} ${price}`;
+      assert.deepEqual(texts.map((t) => t.str), ['PDH·EQH', st === 'REJECT' ? 'REJECT?' : st, Math.round(price).toLocaleString('en-US'), `${Math.abs(lv(price).d).toFixed(1)} ATR`], at);
+      for (const t of texts) assert.ok(t.size >= 0.3 * L.line - 0.06, `${at}: "${t.str}" ${(t.size / L.line).toFixed(3)} line`);
+      assert.ok(box.x0 >= A.x - 1e-6 && box.y0 >= A.y - 1e-6 && box.y1 <= A.y + A.h + 1e-6, at);
+      assert.equal(violetStrokes(c).length, arrow ? 0 : 1, `${at}: a line, or an arrow in the label`);
     }
   }
 });
 
-test('the floating line (the reading at its left, the volatility at its right) takes no room: the candles and the level line reach the chart\'s bottom behind it, it is drawn over them, no text of the chart under it', () => {
+test('nothing stands at the chart\'s bottom: the candles and the level line go down to it, the volatility is at the top left', () => {
   const low = Math.min(...CHART.map((b) => b.l), running.l);
   for (const aspect of SHAPES) {
     const at = aspect.toFixed(2);
-    // a support right at the lowest low: its line lies at the very bottom of the chart, behind the floating line
-    const { c, L } = render(model(lv(low, { role: 'SUP' }), { structure: STRUCT }), aspect);
-    const bottom = L.chart.y + L.chart.h, band = { y0: bottom - 0.6 * L.line * 1.2, y1: bottom };
-    // without a level below them the lowest wick shown is the scale's bottom: the chart's bottom, under the floating line
-    const plain = render(model(null), aspect).c.rects.filter((r) => [COLORS.bull, COLORS.bear, COLORS.na].includes(r.color));
-    assert.ok(Math.abs(Math.max(...plain.map((r) => r.y + r.h)) - bottom) < 1e-6, `${at}: the lowest wick at the chart's bottom`);
-    const [line] = violetStrokes(c);
-    assert.ok(Math.abs(line.pts[0][1] - bottom) < 1e-6, `${at}: the level line at the chart's bottom, under the floating line`);
-    // the floating line: its texts in the band, drawn after every candle and the level line
-    const idx = (f) => c.calls.findIndex(f), last = (f) => c.calls.findLastIndex(f);
-    const reading = c.texts.find((t) => t.str.startsWith('PDH')), vol = c.texts.find((t) => t.str === 'VOL');
-    for (const t of [reading, vol]) assert.ok(t.y0 >= band.y0 - 1e-6 && t.y1 <= band.y1 + 1e-6, `${at}: ${t.str} on the floating line`);
-    const first = Math.min(idx((x) => x[0] === 'fillText' && x[1] === reading.str), idx((x) => x[0] === 'fillText' && x[1] === 'VOL'));
-    assert.ok(first > last((x) => x[0] === 'rect' && [COLORS.bull, COLORS.bear, COLORS.na].includes(x[5])), `${at}: over the candles`);
-    assert.ok(first > last((x) => x[0] === 'stroke' && VIOLET.test(x[1])), `${at}: over the level line`);
-    // the chart's own texts (the price and role in the column, the CHoCH / BOS words) stay where they were, above it (render: none over another)
-    for (const t of c.texts.filter((x) => /^(\d{1,3}(,\d{3})+|SUP|RES|CHoCH|BOS)/.test(x.str))) assert.ok((t.y0 + t.y1) / 2 <= band.y0 + 1e-6, `${at}: "${t.str}" above the floating line`);
+    const { c, L } = render(model(lv(low, { role: 'SUP' }), { structure: STRUCT }), aspect), A = areaOf(L), bottom = A.y + A.h;
+    const plain = render(model(null), aspect), wicks = plain.c.rects.filter((r) => [COLORS.bull, COLORS.bear, COLORS.na].includes(r.color));
+    assert.ok(Math.abs(Math.max(...wicks.map((r) => r.y + r.h)) - bottom) < 1e-6, `${at}: the lowest wick at the chart's bottom`);
+    assert.ok(Math.abs(violetStrokes(c)[0].pts[0][1] - bottom) < 1e-6, `${at}: the level line at the chart's bottom`);
+    // without a level there is no text in the chart's lower part at all
+    assert.ok(!plain.c.texts.some((t) => t.y1 > A.y + 0.5 * A.h && t.y0 < bottom - 1e-6), `${at}: no text at the bottom`);
+    const vol = c.texts.find((t) => t.str === 'VOL');
+    assert.ok(Math.abs(vol.x0 - A.x) < 1e-6 && Math.abs((vol.y0 + vol.y1) / 2 - (A.y + 0.17 * L.line)) < 1e-6, `${at}: the volatility at the top left`);
     // the picture keeps its size and the chart its box
     assert.deepEqual(L, render(model(undefined), aspect).L);
   }
 });
 
-test('the reading in the strip: names, three dots, the state and the distance; a developing rejection is marked; too narrow: the distance goes first, then names', () => {
-  const { c } = render(model(lv(100_090, { st: 'REJECT', dev: true })));
-  const txt = c.texts.map((t) => t.str);
-  assert.ok(txt.includes('PDH·EQH'));
-  assert.ok(txt.includes('REJECT?'), 'a rejection the running candle makes only is not yet confirmed');
-  assert.ok(txt.includes('1.5 ATR'));
-  assert.ok(render(model(lv(100_090, { st: 'REJECT', dev: false }))).c.texts.some((t) => t.str === 'REJECT'));
-  // long names in a narrow picture: the reading is shortened, never printed smaller than 0.3 line
-  const long = lv(100_090, { tags: ['S240', 'S60', 'S15'] });
-  for (const aspect of [9 / 16, 0.5]) {
-    const { c: cc, L } = render(model(long), aspect);
-    const strip = cc.texts.filter((t) => t.y0 >= areaOf(L).y + areaOf(L).h - 1e-6 && /S240|S60|S15|TESTING/.test(t.str));
-    assert.ok(strip.length >= 2);
-    for (const t of strip) assert.ok(t.size >= 0.3 * L.line - 1e-6);
+test('the label: a rejection the running candle makes only is marked; too wide for the chart: the names after the first go, then the distance, never the letters\' size', () => {
+  const says = (level, aspect) => { const { c, L } = render(model(level), aspect), { box, texts } = labelOf(c); return { words: texts.map((t) => t.str), sizes: texts.map((t) => t.size / L.line), share: (box.x1 - box.x0) / L.chart.w }; };
+  assert.deepEqual(says(lv(100_090, { st: 'REJECT', dev: true })).words, ['PDH·EQH', 'REJECT?', '100,090', '1.5 ATR']);
+  assert.deepEqual(says(lv(100_090, { st: 'REJECT', dev: false })).words, ['PDH·EQH', 'REJECT', '100,090', '1.5 ATR']);
+  const long = ['S240', 'S60', 'S15'], seen = new Set();
+  for (const aspect of SHAPES) for (const pad of ['', 'XXXX', 'XXXXXXXX', 'XXXXXXXXXXXXXXXXXXXXXXXXXXXXXX']) {
+    const tags = long.map((t) => t + pad), { words, sizes, share } = says(lv(100_090, { tags }), aspect);
+    assert.ok(words[0].startsWith(tags[0]) && tags.join('·').startsWith(words[0]), 'the first name always');
+    assert.deepEqual(words.slice(1, 3), ['TESTING', '100,090'], 'the state and the price always');
+    assert.ok(words.length === 4 || words[0] === tags[0], 'the distance goes last');
+    for (const x of sizes) assert.ok(Math.abs(x - 0.3) < 2e-3);
+    if (words.length === 4) assert.ok(share <= 0.62 + 1e-6, `${share}`);
+    seen.add(`${words[0].split('·').length} ${words.length}`);
   }
+  assert.ok(seen.has('3 4') && seen.has('2 4') && seen.has('1 4') && seen.has('1 3'), [...seen].join());
 });
 
 test('the level adds no row and no height: the layout is the same with and without it, at every shape', () => {

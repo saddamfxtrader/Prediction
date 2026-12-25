@@ -893,7 +893,7 @@ const outAt = (i, dir) => ({ out: { t: CHART[i].t, dir } });
 // the E / I line is left out here (no rows, nothing drawn): these tests count the chart's own paths and fills
 const withRanges = (ranges, extra = {}) => model({ chart: chartOf(CHART, running, 'M5', ranges, LEFT), smc: [], ...extra });
 /** The chart's candle area, as candleChart lays it out. */
-/** The candles' area (as pipDraw): the whole chart, down behind the floating line at its bottom (the volatility). */
+/** The candles' area (as pipDraw): the whole chart. */
 const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h });
 /** Left and right edge of CHART candle j's slot (60 finished + the running one at the right edge). */
 const slotOf = (A, slot, j) => [A.x + A.w - (61 - j) * slot, A.x + A.w - (60 - j) * slot];
@@ -1204,7 +1204,7 @@ test('chart lines: two words that would cover each other, the BOS word moves to 
   checkDrawing(withLines(x), 16 / 9, 80, 'two words');
 });
 
-// ---------- the status badge (top centre) and the volatility line (bottom right) ----------
+// ---------- the status badge (top centre) and the volatility (the chart's top left) ----------
 
 /** The volatility as the picture takes it (volOf's value): level 0 QUIET … 5 WILD, trend ±1 / 0, a burst or not. */
 const VOLS = (level, trend = 0, spike = false) => ({ level, trend, spike });
@@ -1216,10 +1216,10 @@ const box = (pts) => {
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
 };
-/** The chart's top row (label, time, badge: from the top line down to the candles) and the floating line over the candles' bottom (the volatility, 0.72 of a line), at a picture's layout. */
+/** The chart's top row (label, time, badge: from the top line down to the candles) and the volatility's row at the chart's top left (0.34 of a line; its bolt reaches a hair further), at a picture's layout. */
 const rowsOf = (L) => {
   const ls = 0.7 * L.line, ps = 0.6 * L.line, A = areaOf(L);
-  return { ls, ps, A, top: { y0: L.head.y, y1: A.y }, strip: { y0: L.chart.y + L.chart.h - ps * 1.2, y1: L.chart.y + L.chart.h } };
+  return { ls, ps, A, top: { y0: L.head.y, y1: A.y }, strip: { y0: L.chart.y - 0.04 * L.line, y1: L.chart.y + 0.38 * L.line, mid: L.chart.y + 0.17 * L.line } };
 };
 /** The shapes drawn inside a horizontal band (all their points and arcs). */
 const shapesIn = (c, band) => c.shapes.filter((sh) => {
@@ -1507,7 +1507,7 @@ test('badge: a crowded top row shrinks the word first, then keeps only the shape
   }
 });
 
-test('volatility: five rising bars, the level\'s word, bottom right under the candles, one line, in the place of the lowest price', () => {
+test('volatility: five rising bars, the level\'s word, at the chart\'s top left, one line; no price there', () => {
   for (const aspect of SHAPES) {
     const { width, height } = pictureSize(aspect);
     for (let level = 0; level < VOL_LEVELS.length; level++) {
@@ -1520,22 +1520,20 @@ test('volatility: five rising bars, the level\'s word, bottom right under the ca
         assert.equal(word.color, VOL_COLORS[level], label);
         assert.equal(tag.color, COLORS.muted, label);
         assert.ok(tag.size < word.size, `${label}: the tag is the smaller`);
-        assert.ok(word.size <= 0.38 * L.line + 0.06, `${label}: the tiny size, shrunk at most`);
+        assert.ok(word.size <= 0.34 * L.line + 0.06 && word.size >= 0.3 * L.line - 0.06, `${label}: the tiny size, shrunk at most`);
         assert.ok(tag.x1 < word.x0, label);
-        // in the strip under the candles, on its line, the right end at the chart's right edge
+        // at the chart's top left, on its line, from the chart's left edge
         const mid = (word.y0 + word.y1) / 2;
-        assert.ok(Math.abs(mid - (R.strip.y0 + R.ps * 0.6)) < 1e-6, `${label}: the strip's line`);
-        assert.ok(word.y0 >= R.strip.y0 - 1e-6 && word.y1 <= R.strip.y1 + 1e-6, `${label}: inside the strip`);
+        assert.ok(Math.abs(mid - R.strip.mid) < 1e-6, `${label}: the row's line`);
+        assert.ok(word.y0 >= R.strip.y0 - 1e-6 && word.y1 <= R.strip.y1 + 1e-6, `${label}: inside the row`);
         const parts = shapesIn(c, R.strip);
         const xs = [...parts.flatMap((sh) => [...sh.pts.map((p) => p[0]), ...sh.arcs.flatMap((a) => [a.x - a.r, a.x + a.r])]), word.x0, word.x1, tag.x0];
-        assert.ok(Math.max(...xs) <= L.chart.x + L.chart.w + 0.5, `${label}: not past the right edge`);
-        // right-aligned: the arrows end at the edge; the dot of "neither" sits in the middle of the same cell, so the line does not jump between them
-        assert.ok(L.chart.x + L.chart.w - Math.max(...xs) < (trend ? 0.3 : 1.4) * word.size, `${label}: right-aligned`);
-        assert.ok(Math.max(...xs) - Math.min(...xs) <= 0.9 * L.chart.w + 0.5, `${label}: one line, at most 90 % of the chart's width`);
+        assert.ok(Math.abs(Math.min(...xs) - L.chart.x) < 1e-6 && Math.abs(tag.x0 - L.chart.x) < 1e-6, `${label}: from the left edge`);
+        assert.ok(Math.max(...xs) <= L.chart.x + 0.9 * L.chart.w, `${label}: one line, at most 90 % of the chart's width`);
       }
     }
   }
-  // the old lowest price is gone from the bottom right
+  // no price anywhere
   const c = recorder();
   drawPip(c, full(), { width: 1280, height: 720 });
   assert.deepEqual(pricesOf(c), []);
@@ -1557,7 +1555,7 @@ test('volatility: the bars: as many filled as the level has (QUIET 1 … WILD 5)
     const tag = c.texts.find((t) => t.str === 'VOL'), word = c.texts.find((t) => t.str === VOL_LEVELS[level]);
     assert.ok(bars[0].x0 >= tag.x1 && bars[4].x1 <= word.x0, 'between the tag and the word');
     // clear of the text's own line
-    assert.ok(bars[4].y0 >= R.strip.y0 - 1e-6 && bars[0].y1 <= R.strip.y1 + 1e-6, 'inside the strip');
+    assert.ok(bars[4].y0 >= R.strip.y0 - 1e-6 && bars[0].y1 <= R.strip.y1 + 1e-6, 'inside the row');
   }
 });
 
@@ -1589,6 +1587,8 @@ test('volatility: expanding = two arrows pointing out, contracting = two pointin
   assert.equal(flat.strokes.length, 0);
   assert.equal(flat.dots.length, 1);
   assert.equal(flat.dots[0].color, `${rgbaOf(COLORS.muted)},0.8)`);
+  const dot = flat.dots[0].arcs[0];
+  assert.ok(dot.x - dot.r > flat.word.x1 && dot.x - dot.r < flat.word.x1 + 0.6 * flat.word.size, 'right after the word');
   // none of it is a triangle (the E / I rows' marks are 3-point paths) or a font arrow
   for (const t of [up, down, flat]) {
     assert.ok(!shapesIn(t.c, rowsOf(t.L).strip).some((sh) => sh.pts.length === 3));
@@ -1615,8 +1615,8 @@ test('volatility: a burst of the running candle puts a small bolt before the wor
     assert.ok(b.x1 <= on.word.x0 + 1e-6 && b.x0 > on.c.texts.find((t) => t.str === 'VOL').x1, 'between the bars and the word');
     const bars = shapesIn(on.c, rowsOf(on.L).strip).filter((s) => s.pts.length === 9);
     assert.ok(b.x0 >= Math.max(...bars.map((s) => box(s.pts).x1)) - 0.2 * on.word.size, 'after the bars');
-    assert.ok(Math.abs(on.word.x0 - off.word.x0) < 1e-6, 'right-aligned: the word stays, the line grows to the left');
-    assert.ok(on.c.texts.find((t) => t.str === 'VOL').x0 < off.c.texts.find((t) => t.str === 'VOL').x0, 'the tag moved left');
+    assert.equal(on.c.texts.find((t) => t.str === 'VOL').x0, off.c.texts.find((t) => t.str === 'VOL').x0, 'from the left edge: the tag and the bars stay');
+    assert.ok(on.word.x0 > off.word.x0 && on.word.x0 - off.word.x0 < 1.3 * on.word.size, 'the word moves right by the bolt\'s room');
   }
 });
 
@@ -1640,8 +1640,8 @@ test('volatility: unknown, or the data not live: "VOL --", never a guess; nothin
     assert.ok(!strs.some((x) => VOL_LEVELS.includes(x)), `${name}: no level word`);
     assert.equal(c.texts.find((t) => t.str === '--').color, COLORS.na, `${name}: grey`);
     assert.equal(shapesIn(c, R.strip).length, 0, `${name}: no bars`);
-    const d = c.texts.find((t) => t.str === '--');
-    assert.ok(Math.abs(d.x1 - (L.chart.x + L.chart.w)) < 1e-6, `${name}: at the right edge`);
+    const v = c.texts.find((t) => t.str === 'VOL'), d = c.texts.find((t) => t.str === '--');
+    assert.ok(Math.abs(v.x0 - L.chart.x) < 1e-6 && d.x0 > v.x1 && d.x0 < v.x1 + L.line, `${name}: at the left edge`);
     for (const aspect of SHAPES) checkDrawing(m, aspect, 80, `${name} @ ${aspect.toFixed(2)}`);
   }
   // not live: even a known level is not shown
@@ -1680,12 +1680,12 @@ test('volatility: colours: no green or red (those mean bullish and bearish), tol
   // cool when slow, warm when restless: QUIET and SLOW are on the blue side, ACTIVE … WILD are not
   assert.ok(hueOf(VOL_COLORS[0]).h > 190 && hueOf(VOL_COLORS[1]).h > 190);
   assert.ok(hueOf(VOL_COLORS[3]).h < 60 && hueOf(VOL_COLORS[4]).h < 60);
-  // every colour drawn on the strip is one of the ramp, the muted greys or the dim bars: never the candles' green and red
+  // every colour drawn in the row is one of the ramp, the muted greys or the dim bars: never the candles' green and red
   for (let level = 0; level < 6; level++) {
     const { c, L } = draw(full('live', VOLS(level, 1, true)));
     const colors = [...shapesIn(c, rowsOf(L).strip).map((sh) => sh.color), ...c.texts.filter((t) => t.y0 >= rowsOf(L).strip.y0 - 1e-6 && t.y1 <= rowsOf(L).strip.y1 + 1e-6 && t.x0 > L.pad).map((t) => t.color)];
     assert.ok(colors.length >= 8, 'bars, bolt, arrows and texts');
-    assert.ok(!colors.some((x) => x === COLORS.bull || x === COLORS.bear || x.startsWith(rgbaOf(COLORS.bull)) || x.startsWith(rgbaOf(COLORS.bear))), `level ${level}: no green or red in the strip`);
+    assert.ok(!colors.some((x) => x === COLORS.bull || x === COLORS.bear || x.startsWith(rgbaOf(COLORS.bull)) || x.startsWith(rgbaOf(COLORS.bear))), `level ${level}: no green or red in the row`);
   }
 });
 
@@ -1906,7 +1906,7 @@ test('RSI line: as easy to read as the trend line under it: its state ≥ 0.38 l
   }
 });
 
-test('RSI: one line above the trend line, touching it, from end to end: the state at its left end, then four chips as wide as each other; the strip under the candles holds the volatility alone', () => {
+test('RSI: one line above the trend line, touching it, from end to end: the state at its left end, then four chips as wide as each other; nothing of it in the chart, whose candles reach its bottom', () => {
   for (const aspect of SHAPES) {
     const frame = pictureFrame(aspect, true), c = recorder();
     const L = drawPip(c, withRsi(RSI_CASES.entry, { vol: VOLS(2) }), { ...frame, radius: (CORNER_CSS * frame.width) / 260 });
@@ -1921,15 +1921,15 @@ test('RSI: one line above the trend line, touching it, from end to end: the stat
       assert.ok(chips[i].x0 > chips[i - 1].x1, `${at}: a gap`);
       assert.ok(Math.abs(chips[i].x1 - chips[i].x0 - (chips[1].x1 - chips[1].x0)) < 1e-6, `${at}: as wide as each other`);
     }
-    // nothing of it in the chart: the candles down to the chart's bottom, the volatility alone floating over them
+    // nothing of it in the chart: the candles down to the chart's bottom, the volatility alone at the chart's top left
     assert.ok(!c.texts.some((t) => t.str === 'SELL ENTRY' && t.y1 <= L.chart.y + L.chart.h), at);
     const R = rowsOf(L), vol = c.texts.find((t) => t.str === 'VOL');
-    assert.ok(Math.abs((vol.y0 + vol.y1) / 2 - (R.strip.y0 + R.ps * 0.6)) < 1e-6, `${at}: the volatility on the floating line's line`);
+    assert.ok(Math.abs((vol.y0 + vol.y1) / 2 - R.strip.mid) < 1e-6 && Math.abs(vol.x0 - L.chart.x) < 1e-6, `${at}: the volatility's row at the chart's top left`);
     const rects = c.calls.filter((x) => x[0] === 'rect');
     assert.ok(rects.length > 0 && rects.every(([, , y, , h]) => y + h <= R.A.y + R.A.h + 1e-6), `${at}: no candle below the chart`);
-    assert.ok(Math.abs(Math.max(...rects.map(([, , y, , h]) => y + h)) - (R.A.y + R.A.h)) < 1e-6, `${at}: the lowest wick reaches the chart's bottom, behind the floating line`);
+    assert.ok(Math.abs(Math.max(...rects.map(([, , y, , h]) => y + h)) - (R.A.y + R.A.h)) < 1e-6, `${at}: the lowest wick reaches the chart's bottom`);
     const volAt = c.calls.findIndex((x) => x[0] === 'fillText' && Math.abs(x[1] - vol.x0) < 1e-6 && Math.abs(x[2] - (vol.y0 + vol.y1) / 2) < 1e-6);
-    assert.ok(volAt > c.calls.findLastIndex((x) => x[0] === 'rect'), `${at}: the floating line drawn over the candles`);
+    assert.ok(volAt > c.calls.findLastIndex((x) => x[0] === 'rect'), `${at}: the volatility drawn over the candles`);
     assert.ok(L.chart.y + L.chart.h < r.y, 'the chart above the line');
   }
 });

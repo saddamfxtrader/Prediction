@@ -9,8 +9,8 @@
  *    box is wide and blue, the patterns champagne lines), and it stays under every line and mark.
  *  - Fresh: the frame drawn whole. Failed (a later close beyond its far end): grey and dashed,
  *    fainter. Gone EG_KEEP candles later.
- *  - Behind the candles, clipped to the candles' area (never the price column or the top line; down
- *    behind the floating line at the chart's bottom). It never changes the price scale. Dimmed with
+ *  - Behind the candles, clipped to the candles' area (never the price column or the top line).
+ *    It never changes the price scale. Dimmed with
  *    the whole picture, once.
  */
 

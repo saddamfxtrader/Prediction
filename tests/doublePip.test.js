@@ -54,7 +54,7 @@ function recorder({ gradient = false } = {}) {
   return ctx;
 }
 
-const { drawPip, COLORS, TREND_COLORS, LEVEL_COLORS, LEVEL_GUTTER, chartOf, smcOf, statusOf, volOf } = await import('../src/ui/pipDraw.js');
+const { drawPip, COLORS, TREND_COLORS, LEVEL_COLORS, chartOf, smcOf, statusOf, volOf } = await import('../src/ui/pipDraw.js');
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { TL_COLORS } = await import('../src/ui/trendDraw.js');
 const { DB_COLORS, DB_STYLE, doublesOf } = await import('../src/ui/doubleDraw.js');
@@ -123,7 +123,7 @@ const model = ({ db, tl, level, live = true, sc = MAIN, left = 222, structure = 
   if (db !== undefined) m.doubles = db;
   return m;
 };
-/** A key level as the engine gives it (the price column at the right). */
+/** A key level as the engine gives it. */
 const LEVEL = { price: 100_060, role: 'RES', tags: ['PDH'], str: 2, st: 'FRESH', dev: false, d: 0.8, a: 20 };
 
 function render(m, aspect = 16 / 9, radius = 80, o) {
@@ -134,7 +134,7 @@ function render(m, aspect = 16 / 9, radius = 80, o) {
   for (const [name, ...args] of c.calls) for (const x of args) if (typeof x === 'number') assert.ok(Number.isFinite(x), `${name} got ${x}`);
   return { c, L, width, height };
 }
-/** The candles' area (as pipDraw: the whole chart, down behind the floating line at its bottom). */
+/** The candles' area (as pipDraw: the whole chart). */
 const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h });
 
 /**
@@ -296,18 +296,18 @@ test('with a pattern its calls are only added, in two runs: the M right after th
   }
 });
 
-test('both runs are clipped to the candles\' area: never the price column or the top line, down behind the floating line at the chart\'s bottom', () => {
+test('both runs are clipped to the candles\' area: the whole width, down to the chart\'s bottom, never the top line', () => {
   for (const aspect of SHAPES) {
     for (const level of [undefined, LEVEL]) {
       const { L } = render(model({ level }), aspect);
-      const A = areaOf(L), gut = level ? Math.round(LEVEL_GUTTER * A.w) : 0;
+      const A = areaOf(L);
       for (const run of runsOf(model({ db: READING, level }), aspect)) {
         const [s, b, rect, clip] = run.calls;
         assert.deepEqual([s[0], b[0], rect[0], clip[0]], ['save', 'beginPath', 'rect', 'clip']);
         const [, x, y, w, h] = rect;
         assert.ok(Math.abs(x - A.x) < 1e-6 && Math.abs(y - A.y) < 1e-6, `${aspect.toFixed(2)}: from the candles' top left`);
-        assert.ok(Math.abs(x + w - (A.x + A.w - gut)) < 1e-6, 'up to the price column (or the right edge without it)');
-        assert.ok(Math.abs(h - A.h) < 1e-6, 'down to the chart\'s bottom (behind the floating line)');
+        assert.ok(Math.abs(x + w - (A.x + A.w)) < 1e-6, 'up to the right edge, with a level or without');
+        assert.ok(Math.abs(h - A.h) < 1e-6, 'down to the chart\'s bottom');
       }
     }
   }
@@ -317,7 +317,7 @@ test('the marks sit on candles inside the candles\' area: a bar on each top at i
   for (const aspect of SHAPES) {
     for (const level of [undefined, LEVEL]) {
       const { L } = render(model({ level }), aspect);
-      const A = areaOf(L), gut = level ? Math.round(LEVEL_GUTTER * A.w) : 0, right = A.x + A.w - gut, slot = Math.max(5, 0.4 * L.line);
+      const A = areaOf(L), right = A.x + A.w, slot = Math.max(5, 0.4 * L.line);
       const onCandle = (x) => Math.abs((right - slot / 2 - x) / slot - Math.round((right - slot / 2 - x) / slot)) < 1e-6;
       const [back, front] = runsOf(model({ db: READING, level }), aspect);
       const S = shapes(front.calls);
@@ -327,7 +327,7 @@ test('the marks sit on candles inside the candles\' area: a bar on each top at i
       }
       const bars = S.filter((m) => m.kind === 'bar'), chevrons = S.filter((m) => m.kind === 'chevron');
       // the candles shown: the M's first top (11 candles back from the newest finished one) may be off a narrow picture's left edge
-      const shown = Math.min(MAIN.C.length + 1, Math.floor((A.w - gut) / slot));
+      const shown = Math.min(MAIN.C.length + 1, Math.floor(A.w / slot));
       assert.equal(bars.length, (shown - 2 >= READING.pat.p1 ? 1 : 0) + (shown - 2 >= READING.pat.p2 ? 1 : 0), `${aspect.toFixed(2)}: a bar on each top shown`);
       if (bars.length === 2) assert.equal(bars[0].y, bars[1].y, 'tops alike: at one height');
       assert.equal(chevrons.length, 1);
@@ -399,7 +399,7 @@ test('a second top forming (developing): the M dashed, the forming bar hollow an
 });
 
 test('the running candle\'s developing marks: the neckline giving way now, the tops given way now, back inside now, the move reached now; on the running candle, hollow', () => {
-  const lastX = (L, level) => { const A = areaOf(L), gut = level ? Math.round(LEVEL_GUTTER * A.w) : 0; return A.x + A.w - gut - Math.max(5, 0.4 * L.line) / 2; };
+  const lastX = (L) => { const A = areaOf(L); return A.x + A.w - Math.max(5, 0.4 * L.line) / 2; };
   const cases = [
     ['armed', 99_985, 'break', 'chevron', DB_COLORS.line],
     ['armed', 100_052, 'over', 'cross', DB_COLORS.dim],
@@ -414,7 +414,7 @@ test('the running candle\'s developing marks: the neckline giving way now, the t
     for (const level of [undefined, LEVEL]) {
       const m = model({ db: sc.reading, sc, level });
       const { L } = render(m);
-      const marks = shapes(runsOf(m, 16 / 9)[1].calls), x = lastX(L, level);
+      const marks = shapes(runsOf(m, 16 / 9)[1].calls), x = lastX(L);
       const mine = marks.filter((s) => Math.abs(s.x - x) < 1e-6);
       assert.equal(mine.length, 1, `${live}: one mark on the running candle`);
       assert.equal(mine[0].kind, kind);

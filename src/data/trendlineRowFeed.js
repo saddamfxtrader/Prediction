@@ -3,7 +3,7 @@ import { TrendlineFeed } from './trendlineFeed.js';
 import { candleStart } from '../core/utils.js';
 
 /*
- * The micro trendlines of M1 and M15, for the two rows of words under the ADX line (src/ui/trendlineRow.js), read from what
+ * The micro trendlines of M1 and M15, for the two rows of words under the volatility's row (src/ui/trendlineRow.js), read from what
  * the page already has: no request, no connection of its own. Found by the very M5 engine (src/analyzers/trendlines.js), its
  * rules and limits as they are (every measure there is in ATRs and candles), each timeframe with a TrendlineFeed of its own.
  *  - The history: a timeframe's own finished candles (src/data/structureFeed.js keeps 999), worked out once per list of candles.
