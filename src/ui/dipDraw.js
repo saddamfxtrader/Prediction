@@ -33,7 +33,7 @@ export function dipBack(c, m, { area, right, line, alpha }) {
   c.restore();
 }
 
-function arrow(c, x, y, s, up, color) {
+export function arrow(c, x, y, s, up, color) {
   const k = up ? 1 : -1;
   c.beginPath(); c.moveTo(x - s / 2, y + 0.36 * k * s); c.lineTo(x + s / 2, y + 0.36 * k * s); c.lineTo(x, y - 0.44 * k * s); c.closePath();
   c.fillStyle = color; c.fill();

@@ -1,0 +1,1 @@
+from lib import *; m=M('2023-01-01','2026-07-14'); m.g.save_model('final.txt'); k=np.flatnonzero(T>=ms('2026-05-01')); print('learned, splits use',(m.g.feature_importance()>0).sum(),'of',len(names),'measures')

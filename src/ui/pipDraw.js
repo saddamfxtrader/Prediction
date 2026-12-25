@@ -115,6 +115,7 @@ import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxNames, adxSeg
 import { trendOf, trendRow, TREND_ROW, TREND_H } from './adxCard.js';
 import { scoreOf, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
 import { dipOf, dipBack, dipFront } from './dipDraw.js';
+import { fiveOf, fiveFront } from './fiveDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -906,6 +907,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const adx = AX && adxPlace(AX, py, ADX_COLORS);
   const DP = ex.dip && (!V || V.offset < 1) ? ex.dip : null; // of now: not over older candles the dashboard is scrolled back to
   clipOn();
+  const FV = ex.five && (!V || V.offset < 1) ? ex.five : null; // the five-minute call: of now too
   if (DP) dipBack(c, DP, { area, right, line, alpha }); // DON'T CHASE: its field, behind everything on the candles
   if (adx) adxLines(c, adx, AX); // the depths' lines, behind everything that is drawn on the candles
   const egG = EG ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line } : null;
@@ -991,7 +993,9 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (V) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area: tags, gut, line, band: lvBand, priceY: priceLine ? priceY : null });
   // the M1 and M15 trendlines in two rows of words under the ADX line (undefined: none, the chart as ever); they take no room: nothing else moves
   const rowsEnd = ex.trendlineRows ? trendlineRows(c, ex.trendlineRows, { area, right, line, k: AX?.legend.k, measure, text: rimmed, colors: ADX_COLORS }) : null;
-  if (DP) dipFront(c, DP, { area, right, line, strip, words: rowsEnd ? [...topWords, rowsEnd] : topWords, text, measure, roundRect, alpha }); // DIP or DON'T CHASE: its plate, over the candles
+  const plate = { area, right, line, strip, words: rowsEnd ? [...topWords, rowsEnd] : topWords, text, measure, roundRect, alpha };
+  if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
+  else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
   // the floating line at the bottom of the chart, over everything on it (it takes no room of its own: what
   // lies behind it is drawn whole and shows between its texts): the key level's reading at its left, the
   // market's volatility at its right
@@ -1730,6 +1734,7 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * doubles (optional, src/analyzers/doubles.js doubleReading; null: none now): the double top / bottom on the chart (src/ui/doubleDraw.js); with the key missing or null the chart is drawn exactly as before.
  * patterns (optional, src/data/patternFeed.js: hsReading or flagReading; null: none now): the head & shoulders or flag (src/ui/patternDraw.js); engulfing (optional, src/analyzers/engulfing.js engulfReading; null: none now): the engulfing frame (src/ui/engulfDraw.js); with the keys missing or null the chart is drawn exactly as before.
  * dip (optional, src/data/dipFeed.js; null: nothing now): DIP or DON'T CHASE on the chart (src/ui/dipDraw.js); with the key missing or null the chart is drawn exactly as before.
+ * five (optional, src/data/fiveFeed.js; null: nothing now): the five-minute call on the chart (src/ui/fiveDraw.js), over DIP's plate; with the key missing or null the chart is drawn exactly as before.
  * score (optional, src/data/scoreFeed.js; not known: dashes): the structure score's two cards, Bearish % and Bullish %, at the left of the
  * E / I line with its six cards moved to the right, all of them a little smaller where the line is narrow (shareSmc, src/ui/scoreDraw.js);
  * with the key missing the line is drawn exactly as before.
@@ -1776,6 +1781,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     patterns: model.patterns == null ? undefined : patternsOf(model.patterns),
     engulfing: model.engulfing == null ? undefined : engulfOf(model.engulfing),
     dip: model.dip == null ? undefined : dipOf(model.dip),
+    five: model.five == null ? undefined : fiveOf(model.five),
   });
   const share = score ? shareSmc(L.smc, L.line) : null;
   smcLine(c, model.smc ?? smcOf(null), share?.six ?? L.smc, L.line);

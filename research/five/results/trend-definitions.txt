@@ -1,0 +1,16 @@
+choosing months | not against (as before) | share of minutes 0.5 | 76/day 55.6 54.7
+choosing months | main, else H1 | share of minutes 0.38 | 76/day 54.5 53.8
+choosing months | H1's side, Main not against (DIP's) | share of minutes 0.35 | 76/day 54.5 54.0
+choosing months | Main and H1 both | share of minutes 0.24 | 76/day 54.4 53.7
+not against (as before) [0.128, 0.127, 0.12, 0.126, 0.117, 0.119]
+   Oct-Jun: 19944 signals, 73/day, 57.0 (56.0-58.1) | a minute late 55.4 | PF 1.33/1.24 | one at a time 27/day 56.7, 9 losses in a row | 25-10 57/56 (2184) 25-11 57/57 (2017) 25-12 58/58 (1989) 26-01 58/56 (2989) 26-02 57/55 (2046) 26-03 56/53 (1828) 26-04 59/58 (2018) 26-05 56/55 (2602) 26-06 55/52 (2271)
+   July: 946 signals, 73/day, 56.9 (51.1-62.9) | a minute late 55.6 | PF 1.32/1.25 | one at a time 27/day 58.7, 8 losses in a row | 26-07 57/56 (946)
+main, else H1 [0.112, 0.109, 0.102, 0.107, 0.102, 0.102]
+   Oct-Jun: 19829 signals, 73/day, 56.3 (55.3-57.3) | a minute late 54.7 | PF 1.29/1.21 | one at a time 26/day 56.3, 9 losses in a row | 25-10 55/54 (2135) 25-11 57/55 (2026) 25-12 58/58 (1962) 26-01 57/56 (2845) 26-02 56/54 (2071) 26-03 56/53 (2153) 26-04 57/55 (2026) 26-05 56/54 (2505) 26-06 55/53 (2106)
+   July: 964 signals, 74/day, 55.7 (50.9-60.8) | a minute late 54.7 | PF 1.26/1.21 | one at a time 27/day 56.0, 6 losses in a row | 26-07 56/55 (964)
+H1's side, Main not against (DIP's) [0.108, 0.107, 0.1, 0.104, 0.099, 0.097]
+   Oct-Jun: 19716 signals, 72/day, 56.3 (55.2-57.3) | a minute late 54.6 | PF 1.29/1.21 | one at a time 26/day 56.3, 8 losses in a row | 25-10 55/54 (2185) 25-11 57/56 (2054) 25-12 58/57 (1978) 26-01 57/56 (2792) 26-02 56/55 (2034) 26-03 55/52 (2140) 26-04 57/54 (2034) 26-05 56/54 (2441) 26-06 55/54 (2058)
+   July: 954 signals, 73/day, 56.7 (51.5-62.8) | a minute late 55.5 | PF 1.31/1.25 | one at a time 26/day 57.1, 4 losses in a row | 26-07 57/56 (954)
+Main and H1 both [0.087, 0.087, 0.078, 0.08, 0.08, 0.08]
+   Oct-Jun: 20124 signals, 74/day, 54.9 (53.8-56.0) | a minute late 54.1 | PF 1.22/1.18 | one at a time 25/day 54.1, 10 losses in a row | 25-10 57/57 (2310) 25-11 57/56 (1885) 25-12 55/54 (1972) 26-01 55/54 (2559) 26-02 54/53 (2118) 26-03 54/52 (2487) 26-04 55/54 (2125) 26-05 54/53 (2533) 26-06 53/53 (2135)
+   July: 855 signals, 66/day, 58.6 (51.9-65.5) | a minute late 57.6 | PF 1.41/1.36 | one at a time 22/day 53.5, 6 losses in a row | 26-07 59/58 (855)
