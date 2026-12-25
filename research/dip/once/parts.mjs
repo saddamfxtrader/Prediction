@@ -1,0 +1,9 @@
+/* node parts.mjs 2026-07-14 2026-12-01 : the bets of research/dip/run.mjs taken apart, from the archive's minutes; same rule files, same warm-up. */
+import { load } from '../dipdemo/data.mjs'; const R = '/home/user/Prediction/research/', { moved, won, money, MS } = await import(R + 'paper/rule.mjs'), { moments } = await import(R + 'dip/rule.mjs');
+const [from, to] = process.argv.slice(2, 4).map((s) => Date.parse(`${s}T00:00:00Z`)), WARM = 1300; if (to > Date.UTC(2026, 11, 1)) throw new Error('December');
+const C = load(from - WARM * MS.M15, to), m1 = new Map(C.M1.map((x) => [x.t, x])), M5 = C.M5.filter((x) => x.t >= from - WARM * MS.M5), all = []; let none = 0;
+for (const [T, x] of moments(M5, C.M15)) { if (T < from || T >= to || x.card < 0) continue; const move = moved(m1, T), late = moved(m1, T, 1); if (move !== null && late !== null) all.push({ T, ...x, move, late }); else { none++; console.log('no minute for', new Date(T).toISOString(), x.kind); } }
+const pc = (x) => (100 * x).toFixed(2), flat = (l, k) => l.reduce((s, b) => s + (b[k] ? (b[k] === b.side ? 1 : -1) : 0), 0);
+const say = (n, l) => { for (const k of ['move', 'late']) { const r = won(l, 1, k), m = money(l, 1, k); console.log(`${n.padEnd(20)} ${k}  bets ${l.length}  ${pc(r.p)} % (${pc(r.low)} – ${pc(r.high)}) ${r.won} of ${r.n}, back ${l.length - r.n}, days ${r.days} | flat ${flat(l, k)} $ | row ${m.row} | 1→2 ${m.cash} $`); } };
+console.log('M1', C.M1.length, 'first', new Date(C.M1[0].t).toISOString(), 'last', new Date(C.M1.at(-1).t).toISOString(), 'without a minute', none);
+for (const kind of ['dip', 'chase']) { const l = all.filter((x) => x.kind === kind); say(kind, l); if (kind === 'dip') say('dip on the quarter', l.filter((x) => x.quarter)); for (let y = new Date(from).getUTCMonth(); y < (new Date(to).getUTCMonth() || 12); y++) { const p = l.filter((x) => new Date(x.T).getUTCMonth() === y); if (p.length > 1) say(`  ${kind} 2026-${String(y + 1).padStart(2, '0')}`, p); } }

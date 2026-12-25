@@ -1,0 +1,28 @@
+DIP, all             at once         859 bets  51.9 % (48.4 – 55.5) 444 of 855, back 4 | 33 $ | 11 losses in a row
+DIP, all             a minute late   859 bets  53.9 % (50.6 – 57.3) 460 of 853, back 6 | 67 $ | 6 losses in a row
+  STRONG DIP         at once         404 bets  49.8 % (45.0 – 54.5) 200 of 402, back 2 | -2 $ | 6 losses in a row
+  STRONG DIP         a minute late   404 bets  52.4 % (47.4 – 57.3) 210 of 401, back 3 | 19 $ | 8 losses in a row
+  DIP, plain         at once         455 bets  53.9 % (48.9 – 58.8) 244 of 453, back 2 | 35 $ | 7 losses in a row
+  DIP, plain         a minute late   455 bets  55.3 % (50.9 – 59.8) 250 of 452, back 3 | 48 $ | 5 losses in a row
+DON'T CHASE          at once        2236 bets  44.6 % (42.5 – 46.7) 995 of 2231, back 5 | -241 $ | 11 losses in a row
+DON'T CHASE          a minute late  2236 bets  44.9 % (42.8 – 47.0) 1002 of 2232, back 4 | -228 $ | 11 losses in a row
+DIP 2026-07          at once          90 bets  58.9 % (43.0 – 74.8) 53 of 90, back 0 | 16 $ | 7 losses in a row
+DIP 2026-07          a minute late    90 bets  61.4 % (50.0 – 72.7) 54 of 88, back 2 | 20 $ | 6 losses in a row
+DIP 2026-08          at once         186 bets  50.0 % (42.6 – 57.4) 92 of 184, back 2 | 0 $ | 6 losses in a row
+DIP 2026-08          a minute late   186 bets  53.3 % (44.0 – 62.5) 98 of 184, back 2 | 12 $ | 6 losses in a row
+DIP 2026-09          at once         159 bets  55.3 % (47.6 – 63.1) 88 of 159, back 0 | 17 $ | 5 losses in a row
+DIP 2026-09          a minute late   159 bets  58.5 % (50.9 – 66.1) 93 of 159, back 0 | 27 $ | 4 losses in a row
+DIP 2026-10          at once         240 bets  48.7 % (41.9 – 55.6) 116 of 238, back 2 | -6 $ | 11 losses in a row
+DIP 2026-10          a minute late   240 bets  49.2 % (43.3 – 55.0) 117 of 238, back 2 | -4 $ | 6 losses in a row
+DIP 2026-11          at once         184 bets  51.6 % (44.9 – 58.4) 95 of 184, back 0 | 6 $ | 6 losses in a row
+DIP 2026-11          a minute late   184 bets  53.3 % (46.9 – 59.6) 98 of 184, back 0 | 12 $ | 5 losses in a row
+DON'T CHASE 2026-07  at once         321 bets  46.4 % (40.8 – 52.0) 148 of 319, back 2 | -23 $ | 11 losses in a row
+DON'T CHASE 2026-07  a minute late   321 bets  48.9 % (43.6 – 54.2) 157 of 321, back 0 | -7 $ | 8 losses in a row
+DON'T CHASE 2026-08  at once         477 bets  45.0 % (40.0 – 49.9) 214 of 476, back 1 | -48 $ | 11 losses in a row
+DON'T CHASE 2026-08  a minute late   477 bets  46.0 % (40.8 – 51.2) 218 of 474, back 3 | -38 $ | 11 losses in a row
+DON'T CHASE 2026-09  at once         452 bets  44.5 % (39.2 – 49.7) 201 of 452, back 0 | -50 $ | 9 losses in a row
+DON'T CHASE 2026-09  a minute late   452 bets  44.7 % (40.3 – 49.1) 202 of 452, back 0 | -48 $ | 9 losses in a row
+DON'T CHASE 2026-10  at once         506 bets  43.3 % (38.8 – 47.7) 218 of 504, back 2 | -68 $ | 11 losses in a row
+DON'T CHASE 2026-10  a minute late   506 bets  43.4 % (39.3 – 47.4) 219 of 505, back 1 | -67 $ | 9 losses in a row
+DON'T CHASE 2026-11  at once         480 bets  44.6 % (39.6 – 49.6) 214 of 480, back 0 | -52 $ | 10 losses in a row
+DON'T CHASE 2026-11  a minute late   480 bets  42.9 % (37.7 – 48.1) 206 of 480, back 0 | -68 $ | 9 losses in a row

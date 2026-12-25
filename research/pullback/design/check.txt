@@ -1,0 +1,20 @@
+C days 20 closes 5760 with a main trend 83.7% (4819/5760) DIP 97 chase 308
+turns of H1 that hold an hour 12
+
+today
+  1 same without a main trend true
+  2 DIP leans against 53.6% (52/97), leans with 20.6% (20/97), its side 22 other 28 neutral 48
+  3 60+ in a chase 30.2% (93/308), else 10.3% (453/4414); middle 56 / 32
+  4 at H1's turns later by 0 min (middle), 75 % 0, 90 % 0; never within 3 h 0 (today 0); takes the lead -155 min from the turn (today -155)
+    at M15 Main's turns (19) later by 0 (middle), 75 % 0, 90 % 0; from the turn -95 (today -95)
+  5 changes over per hour 1.10 (20 hours); a minute moves it 1 / 7 / 19
+  leans against the main trend 15.7% (757/4819); pullback part in Neutral when there: NaN, 5+ in 0.0% (0/4819); turn on 0.0% (0/4819), in DIPs 0.0% (0/97)
+
+NEW
+  1 same without a main trend true
+  2 DIP leans against 0.0% (0/97), leans with 95.9% (93/97), its side 25 other 4 neutral 69
+  3 60+ in a chase 2.6% (8/308), else 11.0% (487/4414); middle 51 / 34
+  4 at H1's turns later by 5 min (middle), 75 % 20, 90 % 25; never within 3 h 0 (today 0); takes the lead -120 min from the turn (today -155)
+    at M15 Main's turns (19) later by 10 (middle), 75 % 30, 90 % 95; from the turn -65 (today -95)
+  5 changes over per hour 0.50 (20 hours); a minute moves it 1 / 6 / 22
+  leans against the main trend 2.1% (103/4819); pullback part in Neutral when there: 9, 5+ in 31.7% (1526/4819); turn on 0.0% (0/4819), in DIPs 0.0% (0/97)

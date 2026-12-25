@@ -1,0 +1,9 @@
+run 2026-12-25 18:42:08 UTC
+2026-07-14T00:00 → 2026-12-01T00:00 UTC
+dip                at once       51.9 % (95 %: 48.4 – 55.5) of 855, 6.1 a day | $1 → $2: 54 $, 4.8 per 100 staked, worst day -11, 11 losses in a row
+dip                a minute late 53.9 % (95 %: 50.6 – 57.3) of 853, 6.1 a day | $1 → $2: 88 $, 7.8 per 100 staked, worst day -9, 6 losses in a row
+dip on the quarter at once       49.8 % (95 %: 45.0 – 54.5) of 402, 2.9 a day | $1 → $2: 1 $, 0.2 per 100 staked, worst day -5, 6 losses in a row
+dip on the quarter a minute late 52.4 % (95 %: 47.4 – 57.3) of 401, 2.9 a day | $1 → $2: 26 $, 4.9 per 100 staked, worst day -9, 8 losses in a row
+chase              at once       44.6 % (95 %: 42.5 – 46.7) of 2231, 15.9 a day | $1 → $2: -298 $, -9.8 per 100 staked, worst day -13, 11 losses in a row
+chase              a minute late 44.9 % (95 %: 42.8 – 47.0) of 2232, 15.9 a day | $1 → $2: -282 $, -9.3 per 100 staked, worst day -15, 11 losses in a row
+DIP: HOLDS; DON'T CHASE: HOLDS

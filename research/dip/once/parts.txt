@@ -1,0 +1,27 @@
+M1 221100 first 2026-06-30T11:00:00.000Z last 2026-11-30T23:59:00.000Z without a minute 0
+dip                  move  bets 859  51.93 % (48.39 – 55.46) 444 of 855, back 4, days 129 | flat 33 $ | row 11 | 1→2 54 $
+dip                  late  bets 859  53.93 % (50.57 – 57.28) 460 of 853, back 6, days 129 | flat 67 $ | row 6 | 1→2 88 $
+dip on the quarter   move  bets 404  49.75 % (44.95 – 54.55) 200 of 402, back 2, days 125 | flat -2 $ | row 6 | 1→2 1 $
+dip on the quarter   late  bets 404  52.37 % (47.40 – 57.34) 210 of 401, back 3, days 125 | flat 19 $ | row 8 | 1→2 26 $
+  dip 2026-07        move  bets 90  58.89 % (42.99 – 74.79) 53 of 90, back 0, days 18 | flat 16 $ | row 7 | 1→2 23 $
+  dip 2026-07        late  bets 90  61.36 % (50.04 – 72.68) 54 of 88, back 2, days 18 | flat 20 $ | row 6 | 1→2 21 $
+  dip 2026-08        move  bets 186  50.00 % (42.57 – 57.43) 92 of 184, back 2, days 29 | flat 0 $ | row 6 | 1→2 -7 $
+  dip 2026-08        late  bets 186  53.26 % (44.04 – 62.48) 98 of 184, back 2, days 29 | flat 12 $ | row 6 | 1→2 10 $
+  dip 2026-09        move  bets 159  55.35 % (47.63 – 63.06) 88 of 159, back 0, days 28 | flat 17 $ | row 5 | 1→2 37 $
+  dip 2026-09        late  bets 159  58.49 % (50.86 – 66.12) 93 of 159, back 0, days 28 | flat 27 $ | row 4 | 1→2 42 $
+  dip 2026-10        move  bets 240  48.74 % (41.87 – 55.60) 116 of 238, back 2, days 28 | flat -6 $ | row 11 | 1→2 -10 $
+  dip 2026-10        late  bets 240  49.16 % (43.35 – 54.97) 117 of 238, back 2, days 28 | flat -4 $ | row 6 | 1→2 -9 $
+  dip 2026-11        move  bets 184  51.63 % (44.87 – 58.39) 95 of 184, back 0, days 26 | flat 6 $ | row 6 | 1→2 11 $
+  dip 2026-11        late  bets 184  53.26 % (46.91 – 59.62) 98 of 184, back 0, days 26 | flat 12 $ | row 5 | 1→2 23 $
+chase                move  bets 2236  44.60 % (42.46 – 46.74) 995 of 2231, back 5, days 140 | flat -241 $ | row 11 | 1→2 -298 $
+chase                late  bets 2236  44.89 % (42.81 – 46.97) 1002 of 2232, back 4, days 140 | flat -228 $ | row 11 | 1→2 -282 $
+  chase 2026-07      move  bets 321  46.39 % (40.81 – 51.98) 148 of 319, back 2, days 18 | flat -23 $ | row 11 | 1→2 -30 $
+  chase 2026-07      late  bets 321  48.91 % (43.58 – 54.24) 157 of 321, back 0, days 18 | flat -7 $ | row 8 | 1→2 0 $
+  chase 2026-08      move  bets 477  44.96 % (40.01 – 49.91) 214 of 476, back 1, days 31 | flat -48 $ | row 11 | 1→2 -68 $
+  chase 2026-08      late  bets 477  45.99 % (40.79 – 51.19) 218 of 474, back 3, days 31 | flat -38 $ | row 11 | 1→2 -67 $
+  chase 2026-09      move  bets 452  44.47 % (39.22 – 49.72) 201 of 452, back 0, days 30 | flat -50 $ | row 9 | 1→2 -52 $
+  chase 2026-09      late  bets 452  44.69 % (40.25 – 49.13) 202 of 452, back 0, days 30 | flat -48 $ | row 9 | 1→2 -42 $
+  chase 2026-10      move  bets 506  43.25 % (38.80 – 47.70) 218 of 504, back 2, days 31 | flat -68 $ | row 11 | 1→2 -83 $
+  chase 2026-10      late  bets 506  43.37 % (39.35 – 47.39) 219 of 505, back 1, days 31 | flat -67 $ | row 9 | 1→2 -91 $
+  chase 2026-11      move  bets 480  44.58 % (39.58 – 49.58) 214 of 480, back 0, days 30 | flat -52 $ | row 10 | 1→2 -68 $
+  chase 2026-11      late  bets 480  42.92 % (37.75 – 48.09) 206 of 480, back 0, days 30 | flat -68 $ | row 9 | 1→2 -85 $

@@ -152,3 +152,43 @@ test('which number stands out: the biggest, five before the next; none in a figh
   assert.equal(lit(72, 0, 28), 'bull'); assert.equal(lit(17, 47, 36), 'bear'); assert.equal(lit(9, 5, 86), 'neutral'); assert.equal(lit(45, 14, 41), null); assert.equal(lit(45, 15, 40), 'bull');
   assert.equal(lit(31, 29, 40), null, 'a fight'); assert.equal(lit(32, 27, 41), 'neutral'); assert.equal(lit(24, 24, 52), 'neutral', 'both small: no fight'); assert.equal(litOf({ bull: null, bear: null, neutral: null }), null);
 });
+
+/* With a main trend (facts.main): research/pullback/README.md. What speaks for a pullback, by the config itself, and what counts as ever. */
+const SMALL = (x) => x.family === 'PATTERN' || / M[15]$/.test(x.name), lean = (x) => Math.sign(x.d), upside = (f) => ({ ...mirror(f), main: -f.main || 0 }), G_ON = MANY.flatMap((f) => [1, -1].map((main) => ({ ...f, main })));
+test('without a main trend the score is what it always was, number for number', () => {
+  for (const f of [UP, PHOTO, FIGHT, QUIET, ...MANY]) { const x = marketScore(f); for (const main of [0, null]) assert.deepEqual(marketScore({ ...f, main }), x); assert.equal(x.main, 0); assert.equal(x.back, 0); assert.equal(x.pullback, false); }
+});
+
+test('with a main trend: what M1, M5 and M5\'s patterns say against it goes to Neutral, whole; every other word counts as ever, against it too', () => {
+  const seen = new Set();
+  for (const f of G_ON) {
+    const was = marketScore({ ...f, main: 0 }).ledger, x = marketScore(f), chased = f.dip?.kind === 'chase' && f.dip.side === f.main; assert.equal(x.ledger.length, was.length);
+    x.ledger.forEach((r, i) => {
+      const o = was[i], against = o.state === 'READY' && lean(o) === -f.main; assert.deepEqual([r.name, r.d, r.m, r.state, r.u], [o.name, o.d, o.m, o.state, o.u]);
+      if (against && SMALL(o)) { assert.deepEqual([r.b, r.s, r.n], [0, 0, r.m], r.name); assert.ok(Math.abs(r.m * r.back - o.b - o.s) < 1e-12); seen.add(o.name); }
+      else if (!chased || against || !o.d) assert.deepEqual([r.b, r.s, r.n, r.back], [o.b, o.s, o.n, undefined], r.name);
+    });
+  }
+  assert.deepEqual([...seen].sort(), ['CHoCH / BOS M1', 'CHoCH / BOS M5', 'Double', 'Engulfing', 'Flag', 'Range M1', 'Range M5', 'Trend M1', 'Trend M5', 'Trendline M1', 'Trendline M5']);
+  // (these speak against it aloud: a big timeframe's turn is never called a pullback)
+  const turned = marketScore({ ...mirror(UP), main: 1 }); for (const name of ['Trend M15', 'EMA H1', 'Structure Score', 'CHoCH / BOS M15', 'Range M15', 'Trendline M15', 'Key Level', 'RSI Pullback', '5 MIN', 'FLOW']) assert.ok(turned.ledger.find((x) => x.name === name).s > 0, name); assert.ok(turned.bear > turned.bull);
+});
+
+test('a pullback is told from the other side\'s strength and from a quiet market: whole numbers, 100 together, upside down the same; its points are Neutral\'s own', () => {
+  let runs = 0;
+  for (const f of G_ON) {
+    const x = marketScore(f), y = marketScore(upside(f)); assert.equal(x.bull + x.bear + x.neutral, 100); assert.ok(three(x).every((v) => Number.isInteger(v) && v >= 0)); assert.ok(Math.max(x.bull, x.bear) <= 91);
+    assert.deepEqual(three(y), [x.bear, x.bull, x.neutral]); assert.equal(y.pullback, x.pullback); assert.ok(Math.abs(y.back - x.back) < 1e-9); assert.equal(x.main, f.main); assert.ok(x.back >= 0 && x.back <= x.neutral + 1); assert.ok(Math.abs(x.back - (100 * MARKET.eta * x.ledger.reduce((s, r) => s + r.m * (r.back ?? 0), 0)) / x.D) < 1e-9); assert.equal(x.pullback, x.back >= MARKET.main.shown); if (x.pullback) runs++;
+    if (f.dip?.kind !== 'chase') { const was = marketScore({ ...f, main: 0 }), [mine, other] = f.main > 0 ? ['bull', 'bear'] : ['bear', 'bull']; assert.ok(x[mine] >= was[mine] && x[other] <= was[other], 'never the other way'); }
+  }
+  assert.ok(runs > 100 && runs < G_ON.length - 100);
+  const photo = marketScore({ ...PHOTO, main: 1 }); assert.deepEqual(three(photo), [27, 0, 73]); assert.equal(photo.pullback, true); assert.deepEqual(say(PHOTO), [21, 43, 36]);
+  const quiet = marketScore({ ...QUIET, main: 1 }); assert.ok(quiet.neutral >= 90); assert.equal(quiet.pullback, false);
+  const none = marketScore({ ...PHOTO, main: 1, trend: { ...PHOTO.trend, M5: null, M15: null }, hour: null, score: null }); assert.deepEqual([...three(none), none.main, none.back, none.pullback], [null, null, null, 0, 0, false]);
+});
+
+test('DON\'T CHASE in the main trend lowers what speaks with the trend, of every family; for the other side, or without a main trend, nothing more than ever', () => {
+  const on = { ...UP, dip: { side: 1, kind: 'chase', strong: false } }, was = marketScore(on), x = marketScore({ ...on, main: 1 }), r = (s, n) => s.ledger.find((q) => q.name === n).r;
+  for (const q of was.ledger.filter((q) => q.state === 'READY' && q.d > 0)) assert.ok(Math.abs(r(x, q.name) - q.r * (['TREND', 'MOMENTUM'].includes(q.family) ? 1 : 0.8)) < 1e-12, q.name);
+  assert.ok(x.bull < was.bull && x.neutral > was.neutral && x.bear <= was.bear); assert.deepEqual(three(marketScore({ ...UP, main: 1, dip: { side: -1, kind: 'chase', strong: false } })), three(marketScore({ ...UP, main: 1 })));
+});

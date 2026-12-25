@@ -1,0 +1,29 @@
+BTC days 240 2023-01-15 → 2025-09-28 {"closes":69120,"gap":18,"main":58079,"markAndChase":4,"dipNoMark":6,"noPrice":2}
+ক pullback + DIP           1353 bets   5.6 a day | at once 56.7 (54.0 – 59.4) won 766 of 1351, back 2, 100 bets 13.4 $ | a minute late 55.9 (53.3 – 58.6) won 755 of 1350, back 3, 100 bets 11.9 $
+খ pullback, no DIP        17835 bets  74.3 a day | at once 50.9 (50.2 – 51.6) won 9037 of 17746, back 89, 100 bets 1.8 $ | a minute late 50.9 (50.2 – 51.6) won 9033 of 17745, back 90, 100 bets 1.8 $
+গ M5 back after it         3056 bets  12.7 a day | at once 47.1 (45.4 – 48.9) won 1437 of 3048, back 8, 100 bets -5.7 $ | a minute late 47.5 (45.8 – 49.3) won 1448 of 3046, back 10, 100 bets -4.9 $
+ঘ trend, no pullback      35265 bets 146.9 a day | at once 48.5 (47.9 – 49.1) won 17026 of 35104, back 161, 100 bets -3.0 $ | a minute late 48.6 (48.1 – 49.1) won 17058 of 35090, back 175, 100 bets -2.8 $
+ঙ DON'T CHASE              3628 bets  15.1 a day | at once 43.6 (41.8 – 45.3) won 1578 of 3622, back 6, 100 bets -12.9 $ | a minute late 44.4 (42.7 – 46.0) won 1606 of 3619, back 9, 100 bets -11.2 $
+all with a main trend     58077 bets 242.0 a day | at once 49.1 (48.7 – 49.5) won 28407 of 57819, back 258, 100 bets -1.7 $ | a minute late 49.2 (48.8 – 49.6) won 28450 of 57800, back 277, 100 bets -1.6 $
+ঘ with the chases         38889 bets 162.0 a day | at once 48.0 (47.5 – 48.6) won 18604 of 38722, back 167, 100 bets -3.9 $ | a minute late 48.2 (47.7 – 48.7) won 18662 of 38705, back 184, 100 bets -3.6 $
+
+2023
+ক pullback + DIP            421 bets   1.8 a day | at once 59.1 (53.7 – 64.6) won 249 of 421, back 0, 100 bets 18.3 $ | a minute late 53.1 (48.0 – 58.2) won 223 of 420, back 1, 100 bets 6.2 $
+খ pullback, no DIP         5923 bets  24.7 a day | at once 51.1 (49.6 – 52.5) won 3006 of 5887, back 36, 100 bets 2.1 $ | a minute late 50.9 (49.5 – 52.3) won 2996 of 5890, back 33, 100 bets 1.7 $
+গ M5 back after it          870 bets   3.6 a day | at once 44.3 (40.8 – 47.9) won 385 of 869, back 1, 100 bets -11.4 $ | a minute late 47.4 (43.8 – 50.9) won 411 of 868, back 2, 100 bets -5.3 $
+ঘ trend, no pullback      11529 bets  48.0 a day | at once 47.9 (46.8 – 48.9) won 5478 of 11442, back 87, 100 bets -4.2 $ | a minute late 48.0 (47.0 – 49.0) won 5492 of 11438, back 91, 100 bets -4.0 $
+ঙ DON'T CHASE              1018 bets   4.2 a day | at once 40.4 (37.5 – 43.3) won 411 of 1017, back 1, 100 bets -19.2 $ | a minute late 43.1 (40.3 – 45.8) won 437 of 1015, back 3, 100 bets -13.9 $
+
+2024
+ক pullback + DIP            553 bets   2.3 a day | at once 55.6 (51.7 – 59.6) won 307 of 552, back 1, 100 bets 11.2 $ | a minute late 58.3 (54.2 – 62.3) won 321 of 551, back 2, 100 bets 16.5 $
+খ pullback, no DIP         7384 bets  30.8 a day | at once 51.3 (50.3 – 52.3) won 3776 of 7357, back 27, 100 bets 2.7 $ | a minute late 51.6 (50.5 – 52.8) won 3800 of 7360, back 24, 100 bets 3.3 $
+গ M5 back after it         1337 bets   5.6 a day | at once 48.1 (45.4 – 50.7) won 641 of 1334, back 3, 100 bets -3.9 $ | a minute late 46.5 (43.7 – 49.2) won 619 of 1332, back 5, 100 bets -7.1 $
+ঘ trend, no pullback      14557 bets  60.7 a day | at once 48.6 (47.8 – 49.5) won 7062 of 14524, back 33, 100 bets -2.8 $ | a minute late 48.8 (48.0 – 49.5) won 7079 of 14519, back 38, 100 bets -2.5 $
+ঙ DON'T CHASE              1533 bets   6.4 a day | at once 43.9 (41.2 – 46.6) won 673 of 1532, back 1, 100 bets -12.1 $ | a minute late 45.0 (42.6 – 47.4) won 689 of 1532, back 1, 100 bets -10.1 $
+
+2025
+ক pullback + DIP            379 bets   1.6 a day | at once 55.6 (50.5 – 60.6) won 210 of 378, back 1, 100 bets 11.1 $ | a minute late 55.7 (51.1 – 60.3) won 211 of 379, back 0, 100 bets 11.3 $
+খ pullback, no DIP         4528 bets  18.9 a day | at once 50.1 (48.8 – 51.4) won 2255 of 4502, back 26, 100 bets 0.2 $ | a minute late 49.8 (48.5 – 51.1) won 2237 of 4495, back 33, 100 bets -0.5 $
+গ M5 back after it          849 bets   3.5 a day | at once 48.6 (45.5 – 51.7) won 411 of 845, back 4, 100 bets -2.7 $ | a minute late 49.4 (46.4 – 52.5) won 418 of 846, back 3, 100 bets -1.2 $
+ঘ trend, no pullback       9179 bets  38.2 a day | at once 49.1 (48.0 – 50.2) won 4486 of 9138, back 41, 100 bets -1.8 $ | a minute late 49.1 (48.2 – 50.1) won 4487 of 9133, back 46, 100 bets -1.7 $
+ঙ DON'T CHASE              1077 bets   4.5 a day | at once 46.0 (42.6 – 49.5) won 494 of 1073, back 4, 100 bets -7.9 $ | a minute late 44.8 (41.2 – 48.3) won 480 of 1072, back 5, 100 bets -10.4 $

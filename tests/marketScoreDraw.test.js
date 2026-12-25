@@ -4,12 +4,14 @@ import { drawPip, COLORS, STATUS, chartOf, smcOf, statusOf } from '../src/ui/pip
 import { marketOf, MARKET_COLORS, NOT_KNOWN } from '../src/ui/marketScoreDraw.js';
 import { litOf } from '../src/analyzers/marketScore.js';
 import { pictureSize } from '../src/ui/videoPip.js';
+import { DIP_COLORS } from '../src/ui/dipDraw.js';
 
 /*
  * The three numbers on the chart's top line (src/ui/marketScoreDraw.js, called from src/ui/pipDraw.js), on a fake 2D context that records every call, at every
  * picture shape and on the dashboard. Without the model's `market` key the picture is what it always was, call for call.
  */
 const STATE = ['font', 'fillStyle', 'strokeStyle', 'lineWidth', 'lineCap', 'lineJoin', 'textAlign', 'textBaseline', 'globalAlpha'];
+const SHADE = { addColorStop() {} };
 function recorder(char = 0.62) {
   const calls = [], texts = [], fills = [], stack = []; let path = [], clip = null;
   let font = '10px sans-serif'; // (its name tells the letters' width too: pipDraw.js keeps the widths by font)
@@ -26,6 +28,7 @@ function recorder(char = 0.62) {
   ctx.clip = () => { clip = box(); calls.push(['clip']); };
   ctx.fill = () => { fills.push({ ...box(), color: ctx.fillStyle, alpha: ctx.globalAlpha }); calls.push(['fill', ctx.fillStyle, ctx.globalAlpha]); }; ctx.stroke = () => { calls.push(['stroke', ctx.strokeStyle, ctx.lineWidth, ctx.lineCap, ctx.lineJoin, ctx.globalAlpha]); };
   ctx.fillRect = (x, y, w, h) => { fills.push({ x0: x, x1: x + w, y0: y, y1: y + h, kind: 'fillRect', color: ctx.fillStyle, alpha: ctx.globalAlpha, clip }); calls.push(['fillRect', x, y, w, h, ctx.fillStyle, ctx.globalAlpha]); };
+  ctx.createLinearGradient = (...a) => { calls.push(['gradient', ...a]); return SHADE; };
   for (const n of ['setTransform', 'strokeText', 'strokeRect']) ctx[n] = (...a) => { calls.push([n, ...a]); };
   return ctx;
 }
@@ -97,4 +100,44 @@ test('marketOf: whole numbers that make 100, or nothing at all', () => {
 
 test('nothing on it tells to trade or promises anything', () => {
   for (const v of [V(90, 0, 10), V(0, 90, 10), V(4, 4, 92), UNKNOWN]) for (const t of render(model({ market: v })).says) assert.match(t.str, /^(\d{1,3}|%|--)$/);
+});
+
+/* The main trend's rim and a pullback's cut one: what is there now, never a call to enter. */
+const W = (bull, bear, neutral, main, back = 0) => ({ ...V(bull, bear, neutral), main, back });
+/** The panel's own calls: those that a picture without it does not have, after the panel itself. */
+function after(r, m, aspect) { const { market, ...rest } = m, n = r.c.calls.length - render(rest, aspect).c.calls.length, at = r.c.calls.findIndex((x) => x[1] === MARKET_COLORS.panel); assert.ok(market); const from = r.c.calls.slice(0, at).findLastIndex(([k]) => k === 'beginPath'); return r.c.calls.slice(at + 1, from + n); }
+/** The rims among them: { x0, x1, color, width, cut }. */
+function rims(calls) {
+  const out = []; let xs = [], cut = false;
+  for (const [n, ...a] of calls) { if (n === 'beginPath') xs = []; else if (n === 'arcTo') xs.push(a[0], a[2]); else if (n === 'setLineDash') cut = a[0].length > 0; else if (n === 'stroke' && xs.length) out.push({ x0: Math.min(...xs), x1: Math.max(...xs), color: a[0], width: a[1], cut }); }
+  assert.equal(cut, false, 'the next line is whole again'); return out.filter((q) => q.color !== MARKET_COLORS.edge);
+}
+const seen = (market, aspect, more = {}) => { const m = { ...model({ market }), ...more }, r = render(m, aspect), calls = after(r, m, aspect); return { r, calls, rims: rims(calls) }; };
+
+test('without a main trend the panel is what it was, call for call; with one a thin rim around its side\'s number, whatever the numbers say', () => {
+  for (const aspect of SHAPES) {
+    const was = seen(V(17, 47, 36), aspect); assert.equal(was.rims.length, 0); for (const main of [0, undefined, null, 2, '1']) assert.deepEqual(render(model({ market: { ...V(17, 47, 36), main, back: 20 } }), aspect).c.calls, was.r.c.calls);
+    for (const [main, i] of [[1, 0], [-1, 1]]) { const { r, rims: [rim, ...more] } = seen(W(17, 47, 36, main), aspect), cell = (r.panel.x1 - r.panel.x0) / 3; assert.equal(more.length, 0); assert.equal(rim.cut, false); assert.equal(Math.floor(((rim.x0 + rim.x1) / 2 - r.panel.x0) / cell), i); assert.ok(rim.x0 > r.panel.x0 && rim.x1 < r.panel.x1); }
+  }
+});
+
+test('a pullback: a cut rim around Neutral, a hollow sign the way the price goes, and that way\'s colour on the end of the rail, as long as its points', () => {
+  for (const aspect of SHAPES) for (const main of [1, -1]) {
+    const v = main > 0 ? W(20, 15, 65, 1, 20) : W(15, 20, 65, -1, 20), { r, calls, rims: [side, cut, ...more] } = seen(v, aspect), way = main > 0 ? COLORS.bear : COLORS.bull, cell = (r.panel.x1 - r.panel.x0) / 3; assert.equal(more.length, 0); assert.deepEqual([side.cut, cut.cut], [false, true]); assert.equal(Math.floor(((cut.x0 + cut.x1) / 2 - r.panel.x0) / cell), 2);
+    const rail = r.own.filter((f) => f.color === MARKET_COLORS.rail)[2], w = rail.x1 - rail.x0, end = r.own.filter((f) => f.kind === 'fillRect' && f.color === way && f.x0 > rail.x0); assert.equal(end.length, 1); assert.ok(Math.abs(end[0].x1 - rail.x0 - 0.65 * w) < 1e-6); assert.ok(Math.abs((end[0].x1 - end[0].x0) / w - 0.2) < 0.06);
+    assert.equal(r.own.filter((f) => f.kind === 'arc' && f.y1 < r.panel.y1).length, 0, 'no full dot'); const i = calls.findIndex(([n, color], k) => n === 'stroke' && color === way && calls.slice(k - 5, k).filter(([m]) => m === 'lineTo').length === 2); assert.ok(i > 0, 'the hollow sign'); const [tip, foot] = [calls.slice(0, i).findLast(([n]) => n === 'moveTo')[2], calls.slice(0, i).findLast(([n]) => n === 'lineTo')[2]]; assert.equal(tip > foot, main > 0, 'down in a rise, up in a fall');
+  }
+  const quiet = render(model({ market: W(9, 1, 90, 1, 0) })); assert.equal(quiet.own.filter((f) => f.kind === 'arc' && f.y1 < quiet.panel.y1).length, 1, 'a quiet market keeps its dot'); assert.deepEqual(marketOf(W(9, 1, 90, -1, 95)), W(9, 1, 90, -1, 90)); assert.deepEqual(marketOf({ ...W(9, 1, 90, 1), back: NaN }), W(9, 1, 90, 1, 0));
+});
+
+test('neither looks like a call to enter: the same words in the same places, nothing filled for them, thinner and paler than a plate\'s own rim; a DIP and a DON\'T CHASE plate are drawn as ever', () => {
+  const plates = [[{ side: 1, kind: 'dip', strong: false }, 'DIP', DIP_COLORS.up], [{ side: -1, kind: 'dip', strong: true }, 'STRONG DIP', DIP_COLORS.white], [{ side: 1, kind: 'chase', strong: false }, "DON'T CHASE", DIP_COLORS.no]];
+  for (const aspect of SHAPES) for (const [x, title, edge] of plates) {
+    const dip = { t: 0, late: false, ...x }, plain = seen(V(20, 15, 65), aspect, { dip }), now = seen(W(20, 15, 65, dip.side, 20), aspect, { dip }), rest = (q) => q.r.c.calls.slice(0, q.r.c.calls.findIndex((y) => y[1] === MARKET_COLORS.panel)), word = now.r.c.texts.find((t) => t.str === title);
+    const letters = (q) => q.r.c.texts.map((t) => ({ ...t })); assert.deepEqual(letters(now), letters(plain)); assert.deepEqual(rest(now), rest(plain)); assert.ok(word, title);
+    const rim = rest(now).filter(([n, color]) => n === 'stroke' && color === edge); assert.ok(rim.length > 0); assert.equal(now.rims.length, 2);
+    for (const q of now.rims) { assert.match(q.color, /^rgba\(.*,0\.7\)$/); assert.ok(rim.some((s) => s[2] >= q.width), `${title} ${aspect}`); }
+    assert.ok(word.size > 0.9 * now.r.says[0].size, `the plate's word is no smaller than the numbers: ${title} ${aspect}`);
+  }
+  for (const v of [W(90, 0, 10, 1), W(0, 30, 70, -1, 25), W(4, 4, 92, 1, 0)]) for (const t of render(model({ market: v })).says) assert.match(t.str, /^(\d{1,3}|%)$/);
 });
