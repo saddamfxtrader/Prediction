@@ -116,6 +116,7 @@ import { scoreOf, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
 import { rangeBack, rangeFront, rangeEdge, rangeEdges, rangeScale, profileWidth } from './rangeDraw.js';
 import { dipOf, dipBack, dipFront } from './dipDraw.js';
 import { fiveOf, fiveFront } from './fiveDraw.js';
+import { marketOf, marketPanel } from './marketScoreDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -651,7 +652,7 @@ function statusShape(c, kind, x, y, d, color, beat, spin) {
  * text size ls: a tinted pill with the state's shape and word. Too narrow: the pill (shape and word)
  * shrinks to 0.66, then only the shape stays in a small pill, then nothing. Always at full
  * brightness, also when the picture is dimmed. beat: the dot is lit (the market clock's second is
- * even); spin: the second, for the turning ring.
+ * even); spin: the second, for the turning ring. Returns the pill's right end (undefined: none drawn).
  */
 function statusBadge(c, st, x0, x1, cy, ls, beat, spin) {
   const S = STATUS[st];
@@ -677,15 +678,24 @@ function statusBadge(c, st, x0, x1, cy, ls, beat, spin) {
   statusShape(c, st, left + (padX + d / 2) * k, cy, d * k, S.color, beat, spin);
   if (word) text(c, S.word, left + (padX + d + gap) * k, cy, size * k, S.color);
   c.globalAlpha = was;
+  return left + w;
 }
 
-/** The badge of a chart whose label ended at labelW and whose time left took leftW (0: none), in its top line r with text size ls. */
+/** The badge of a chart whose label ended at labelW and whose time left took leftW (0: none), in its top line r with text size ls. Returns its right end (undefined: none). */
 function statusAt(c, ch, r, ls, labelW, leftW, st) {
   if (!STATUS[st]) return;
   const cx = r.x + r.w / 2, gap = 0.5 * ls;
   const lim = Math.min(cx - (r.x + labelW + gap), r.x + r.w - leftW - gap - cx); // half the free span around the middle
   const left = Number.isFinite(ch.left) ? ch.left : null;
-  statusBadge(c, st, cx - lim, cx + lim, r.y + r.h / 2, ls, left == null || left % 2 === 0, left ?? 0);
+  return statusBadge(c, st, cx - lim, cx + lim, r.y + r.h / 2, ls, left == null || left % 2 === 0, left ?? 0);
+}
+
+/**
+ * The market score's three numbers (marketOf's; undefined: none, the top line as ever) in what the badge (its right end, or undefined: the label's) and the time
+ * left leave free of the top line r. Room for the time left is kept also while there is none, and for its widest digits: the panel stays where it is.
+ */
+function marketAt(c, v, r, ls, labelW, leftW, badgeEnd) {
+  if (v) marketPanel(c, v, { x0: badgeEnd ?? r.x + labelW, x1: r.x + r.w - Math.max(leftW, measure(c, '0:00', ls)), y: r.y + r.h / 2, ls }, { text, measure, roundRect, alpha, colors: COLORS });
 }
 
 /**
@@ -807,7 +817,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const seenView = V ? { ...V, n: all.length, slot0, x0: area.x, x1: right, y0: area.y, y1: area.y + area.h, fit: null } : undefined;
   if (!list.length || !(area.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
-    statusAt(c, ch, head, ls, labelW, 0, ex.status);
+    marketAt(c, ex.market, head, ls, labelW, 0, statusAt(c, ch, head, ls, labelW, 0, ex.status));
     return seenView;
   }
   // newest candle at the right edge (moved right by the view's offset: `edge` is then off the chart)
@@ -852,7 +862,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   for (const { b, span } of marks) if (span.early) span.far = !(py(b.price) >= area.y && py(b.price) <= area.y + area.h);
   // top right: the time left until the running candle closes; between it and the label: the status badge
   const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), head.x + head.w, hy, ls, COLORS.text, { align: 'right', maxW: Math.max(0, head.w - labelW - ls) }) : 0;
-  statusAt(c, ch, head, ls, labelW, leftW, ex.status);
+  const badgeEnd = statusAt(c, ch, head, ls, labelW, leftW, ex.status);
   // with a view, what lies on the candles is clipped to the window (a candle or a box half scrolled off is cut at the edge)
   const clipOn = () => { if (!V) return; c.save(); c.beginPath(); c.rect(area.x, area.y, right - area.x, area.h); c.clip(); };
   const clipOff = () => { if (V) c.restore(); };
@@ -972,6 +982,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const plate = { area, right, line, words: topWords, text, measure, roundRect, alpha };
   if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
   else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
+  marketAt(c, ex.market, head, ls, labelW, leftW, badgeEnd); // the market score, on the top line, over everything of the chart
   return seenView;
 }
 
@@ -1682,6 +1693,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * score (optional, src/data/scoreFeed.js; not known: dashes): the structure score's two cards, Bearish % and Bullish %, at the left of the
  * E / I line with its six cards moved to the right, all of them a little smaller where the line is narrow (shareSmc, src/ui/scoreDraw.js);
  * with the key missing the line is drawn exactly as before.
+ * market (optional, src/data/marketScoreFeed.js; not known: dashes): Bull %, Bear % and Neutral % on the chart's top line, between the badge and the time
+ * left (src/ui/marketScoreDraw.js); with the key missing the picture is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * view (optional; only the dashboard's chart, src/ui/chartBoard.js, has one: the floating window is drawn
@@ -1727,6 +1740,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     engulfing: model.engulfing == null ? undefined : engulfOf(model.engulfing),
     dip: model.dip == null ? undefined : dipOf(model.dip),
     five: model.five == null ? undefined : fiveOf(model.five),
+    market: model.market === undefined ? undefined : marketOf(model.market),
   });
   const share = score ? shareSmc(L.smc, L.line) : null;
   smcLine(c, model.smc ?? smcOf(null), share?.six ?? L.smc, L.line);
