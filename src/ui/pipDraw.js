@@ -14,18 +14,16 @@
  *  - The top line (label, badge, time left) sits at the top edge (1.5% of the shorter side away),
  *    moved in from the sides just as far as the rounded corners need there (cornerInset): the label
  *    a little right, the time a little left. The candles start right under it.
- *  - Bottom right, on the floating line at the chart's bottom: the
+ *  - At the chart's top left, in one row, the
  *    market's volatility (src/analyzers/volatility.js): "VOL", five rising bars (as many filled as
  *    the level has, QUIET 1 … WILD 5), the level's word (QUIET · SLOW · NORMAL · ACTIVE · VOLATILE ·
  *    WILD) and whether it is expanding (outward arrows) or contracting (inward arrows; a dot: neither).
  *    A small bolt before the word: a burst of the running candle is lifting the level now. It has no
  *    direction, so no green or red: cool slate and blue when slow, white at normal, then yellow,
  *    orange and magenta when restless (every pair told apart with every kind of colour vision).
- *    "--" when the data is not live or too short, never a guess. The floating line is 0.72 of a line
- *    high and takes no room of its own: the candles and everything on the chart go down behind it to
- *    the chart's bottom, whole (nothing cut or hidden, no backdrop: they show between its texts), and
- *    it is drawn last, over them. At its left the key level's reading (with the level engine). The
- *    chart's own words (the key level's column, the CHoCH / BOS words) stay above it.
+ *    "--" when the data is not live or too short, never a guess. M1's and M15's trendline rows are right under it.
+ *    Nothing else stands at the chart's edges: the key level's one label is on its own line (levelTab), so the
+ *    candles have the chart's whole height, and in the floating window its whole width.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a thin line at its high and at its low (the box of its candle bodies: it never grows) and
  *    its POC, a stronger amber line (its strongest price), from its first candle on. While it
@@ -48,7 +46,7 @@
  *  - On the chart, the M5 chip of the trend line (src/ui/adxDraw.js; only with model.adx): the trend engine's Micro,
  *    Middle and Main as three lines, one point per candle: a bullish side under the candles, a bearish one over them; small
  *    dots while a side forms, a dot where it starts, thicker the stronger it is, thinner and amber as it runs out, a
- *    ring where it ended, dashes on the running candle; their names at the chart's top left. Unknown on the
+ *    ring where it ended, dashes on the running candle; their strengths are on the trend line's M5 chip. Unknown on the
  *    card: nothing. M1's and M15's trend is never on the chart.
  *  - On the chart, the micro trendlines (src/analyzers/trendlines.js, drawn by src/ui/trendDraw.js;
  *    only with model.trendlines): short aqua diagonal lines behind the candles along the swings of a
@@ -106,12 +104,12 @@
 import { VOL_LEVELS } from '../analyzers/volatility.js';
 import { ROLES as LEVEL_ROLES, STATES as LEVEL_STATES } from '../analyzers/levels.js';
 import { trendlinesOf, trendBack, trendFront, trendSegments } from './trendDraw.js';
-import { trendlineRowsOf, trendlineRows } from './trendlineRow.js';
+import { trendlineRowsOf, trendlineRows, TL_ROW } from './trendlineRow.js';
 import { doublesOf, doubleBack, doubleFront } from './doubleDraw.js';
 import { patternsOf, patternBack, patternFront } from './patternDraw.js';
 import { engulfOf, engulfBack } from './engulfDraw.js';
 import { lineSpan, structureLine, structureWords } from './structureDraw.js';
-import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxNames, adxSegments } from './adxDraw.js';
+import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxSegments } from './adxDraw.js';
 import { trendOf, trendRow, TREND_ROW, TREND_H } from './adxCard.js';
 import { scoreOf, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
 import { dipOf, dipBack, dipFront } from './dipDraw.js';
@@ -159,7 +157,7 @@ export function lineOf(width, base) {
  *    top and the bottom, where the window's edge is straight.
  *  - head: the chart's top line (its label, the badge, the time left), up at the top edge, moved in
  *    from the sides as far as the corners need (cornerInset), the same on both sides.
- *  - chart: the candles and the floating line over their bottom, from under the head (never above pad,
+ *  - chart: the candles, from under the head (never above pad,
  *    so its corners are clear of the rounded ones) down to a gap above the top line.
  *  - rows: `rows` lines of text, the lowest first, down at the bottom edge, touching each other;
  *    `smc` (the E / I line) is always the lowest. heights: each line's height × line (default 1,
@@ -641,6 +639,8 @@ export const VOL_COLORS = Object.freeze(['#7184a6', '#4fb0ff', '#e4e9f2', '#ffd5
 /** Tall bars of the level meter, as a share of its height, and the empty ones' colour. */
 const VOL_BARS = Object.freeze([0.4, 0.55, 0.7, 0.85, 1]);
 const VOL_DIM = 'rgba(255,255,255,0.16)';
+/** The volatility row's letters (in lines). */
+const VOL_SIZE = 0.34;
 
 /**
  * The volatility line's value as it can be drawn, or null (unknown: "--"): { level (0–5, an index of
@@ -721,11 +721,11 @@ function statusAt(c, ch, r, ls, labelW, leftW, st) {
 
 /**
  * Two small arrows of text size s from x on, a width of 2.6 s: outward ← → = expanding, inward → ← =
- * contracting, a dot = neither (clearly not the ▲ / ▼ of the rows below). Open strokes, no font.
+ * contracting, a dot at its left = neither (clearly not the ▲ / ▼ of the rows below). Open strokes, no font.
  */
 function trendArrows(c, x, cy, s, trend, color) {
   const w = 2.6 * s;
-  if (!trend) { c.beginPath(); c.arc(x + w / 2, cy, 0.14 * s, 0, TAU); c.fillStyle = alpha(COLORS.muted, 0.8); c.fill(); return w; }
+  if (!trend) { c.beginPath(); c.arc(x + 0.14 * s, cy, 0.14 * s, 0, TAU); c.fillStyle = alpha(COLORS.muted, 0.8); c.fill(); return w; }
   c.lineCap = 'round';
   c.lineJoin = 'round';
   const arrow = (x1, x2, headLeft) => { // a shaft x1 → x2 with its head at the left or the right end
@@ -751,19 +751,19 @@ function bolt(c, x, cy, s, color) {
 }
 
 /**
- * The volatility line: one line, right-aligned at `right` on the line cy, text size `size`, shrunk
+ * The volatility row: one line from `left` on the line cy, text size `size`, shrunk
  * together to fit maxW. "VOL", five rising bars, the level's word, a bolt on a burst, and the arrows.
- * vol: volOf's value, or null: "VOL --" in grey.
+ * vol: volOf's value, or null: "VOL --" in grey. text: the one with the dark rim (a candle may be behind it). Returns its width.
  */
-function volLine(c, vol, right, cy, size, maxW) {
-  const lab = 'VOL', labS = 0.8 * size, gap = 0.45 * size;
+function volLine(c, vol, left, cy, size, maxW, text) {
+  const lab = 'VOL', labS = 0.9 * size, gap = 0.45 * size;
   const col = vol ? VOL_COLORS[vol.level] : COLORS.na, word = vol ? VOL_LEVELS[vol.level] : '--';
   const labW = measure(c, lab, labS), wordW = measure(c, word, size);
   const meterW = 5 * 0.2 * size + 4 * 0.1 * size, arrowW = 2.6 * size * 0.9, boltW = 1.2 * size;
   const parts = vol ? [labW, meterW, wordW, arrowW] : [labW, wordW];
   const total = parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1) + (vol?.spike ? boltW : 0);
   const k = Math.min(1, maxW / total), s = size * k, g = gap * k;
-  let x = right - total * k;
+  let x = left;
   text(c, lab, x, cy, labS * k, COLORS.muted);
   x += labW * k + g;
   if (vol) {
@@ -779,17 +779,18 @@ function volLine(c, vol, right, cy, size, maxW) {
   }
   x += text(c, word, x, cy, s, col) + g;
   if (vol) trendArrows(c, x, cy, s * 0.9, vol.trend, vol.trend > 0 ? COLORS.text : COLORS.muted);
+  return total * k;
 }
 
 /**
  * The candle chart: its top line in box `head` (the label at the left, the time left at the right,
  * the badge between them), and in box r as many of the newest candles as fit at `slot` px each, the
- * ranges and the latest CHoCH / BOS lines among them, down to the box's bottom, and over them a
- * floating line 0.72 line high at that bottom (the volatility, the key level's reading), drawn last.
+ * ranges and the latest CHoCH / BOS lines among them, over the box's whole height; at its top left
+ * the volatility's row, on the key level's line its label.
  * No candles: "no data yet".
  * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left, lines } (chartOf).
  * ex: { level (levelOf: the key level; null: none now; undefined: no level engine, the chart as ever), status (statusOf: the badge, none without it), vol (volOf's value or null: the volatility
- * line, "--" for null; none when undefined) }. The badge is also drawn without candles.
+ * row, "--" for null; none when undefined) }. The badge is also drawn without candles.
  * ex.adx (adxOf; undefined: none, the chart as ever): the M5 card's trend depths, three lines under and over the candles.
  * ex.trendlines (trendlinesOf; undefined: none, the chart as ever): the micro trendlines, on the candles'
  * price scale (which they never change), behind the candles, their marks over them.
@@ -803,16 +804,12 @@ function volLine(c, vol, right, cy, size, maxW) {
  * Returns the view as drawn (undefined without one).
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
-  const ls = 0.7 * line, ps = 0.6 * line, slot0 = Math.max(5, 0.4 * line), strip = ps * 1.2;
-  // the candles and everything on them fill the whole box, down behind the floating line at its bottom (the
-  // volatility and the key level's reading, drawn last, over them); the chart's words (the key level's column,
-  // the CHoCH / BOS words) stay above that line (tags), so no text lies under its text
-  const area = { x: r.x, y: r.y, w: r.w, h: r.h }, tags = { ...area, h: r.h - strip }, hy = head.y + head.h / 2;
+  const ls = 0.7 * line, ps = 0.6 * line, slot0 = Math.max(5, 0.4 * line);
+  const area = { x: r.x, y: r.y, w: r.w, h: r.h }, hy = head.y + head.h / 2;
   const labelW = text(c, ch.label, head.x, hy, ls, COLORS.info, { maxW: head.w * 0.4 });
   const LV = ex.level; // undefined: no level engine (the chart as ever); null: none now; else the key level (levelOf)
-  // the narrow price column at the right, kept while the engine runs; on the dashboard always (its price scale),
-  // and only as wide as a price needs there
-  const gut = ex.view ? scaleGutter(c, ch, LV, line, area.w) : LV === undefined ? 0 : Math.round(LEVEL_GUTTER * area.w);
+  // the narrow column at the right: only on the dashboard, for its price scale, and only as wide as a price needs
+  const gut = ex.view ? scaleGutter(c, ch, LV, line, area.w) : 0;
   const TL = ex.trendlines; // undefined or null: no trendlines (the chart as ever)
   const DB = ex.doubles; // undefined: no double tops / bottoms (the chart as ever)
   const CP = ex.patterns; // undefined: no head & shoulders / flag (the chart as ever)
@@ -836,10 +833,10 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     list = all.slice(-Math.max(1, Math.floor((area.w - gut) / slot + 1e-9)));
     objs = list;
   }
-  // (y0 .. y1: the candles' box; yf: the top of the floating line at its bottom; fit: the prices at its top and
+  // (y0 .. y1: the candles' box; fit: the prices at its top and
   // bottom were the scale fitted to what is in the window, price: those of its own scale as drawn, null when it fits)
-  const seenView = V ? { ...V, n: all.length, slot0, x0: area.x, x1: right, y0: area.y, y1: area.y + area.h, yf: area.y + tags.h, fit: null } : undefined;
-  if (!list.length || !(tags.h > 0)) {
+  const seenView = V ? { ...V, n: all.length, slot0, x0: area.x, x1: right, y0: area.y, y1: area.y + area.h, fit: null } : undefined;
+  if (!list.length || !(area.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
     statusAt(c, ch, head, ls, labelW, 0, ex.status);
     return seenView;
@@ -865,24 +862,24 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   for (const b of list) { if (b.h > hi) hi = b.h; if (b.l < lo) lo = b.l; }
   for (const { r: rg, x0, xEnd } of drawn) if (inView(x0, xEnd)) { hi = Math.max(hi, rg.hi); lo = Math.min(lo, rg.lo); } // a box drawn is whole on the scale
   for (const { b, span } of marks) if (!span.early && inView(span.x0, span.x1)) { hi = Math.max(hi, b.price); lo = Math.min(lo, b.price); } // and a line drawn
-  const lvP = LV ? levelPlan(LV, hi, lo) : null; // the key level: on the scale (within LEVEL_CAP_ATR of the candles), else only a tag at the edge
+  const lvP = LV ? levelPlan(LV, hi, lo) : null; // the key level: on the scale (within LEVEL_CAP_ATR of the candles), else only its label at the edge
   if (lvP?.scale) { hi = Math.max(hi, LV.price); lo = Math.min(lo, LV.price); }
   if (!(hi > lo)) { hi += 1; lo -= 1; }
-  // the M5 card's ADX depths (undefined: the chart as ever): their lines, their names at the top left; room for them, only what is missing
-  const AX = ex.adx ? adxPlan(c, ex.adx, { all, i0: all.length - objs.length, midOf, slot, slot0, area, right, strip, line, measure,
+  // the M5 card's ADX depths (undefined: the chart as ever): their lines; room for them and for the row at the top left, only what is missing
+  const AX = ex.adx ? adxPlan(c, ex.adx, { all, i0: all.length - objs.length, midOf, slot, slot0, area, right, line,
     tops: new Set(drawn.filter((d) => d.span.out).map((d) => d.span.out.t)),
     lines: [...(lvP?.scale ? [{ price: LV.price, x0: area.x }] : []), ...marks.filter(({ span }) => !span.early && inView(span.x0, span.x1)).map(({ b, span }) => ({ price: b.price, x0: span.x0 }))] }) : null;
   if (AX) ({ hi, lo } = adxScale(AX, { hi, lo }));
   // with a view, the chart may have a price scale of its own (priceView: stretched or squeezed on the price scale,
   // moved up or down with a finger on the chart): everything on the chart is drawn on it; the top line, the
-  // floating line and the lines under the chart stay where they are; what leaves the chart's box is clipped
+  // rows at the top left and the lines under the chart stay where they are; what leaves the chart's box is clipped
   const fit = { hi, lo }, own = V ? priceView(V.price, fit) : null;
   if (own) ({ hi, lo } = own);
   if (V) Object.assign(seenView, { fit, price: own });
   const py = (p) => area.y + ((hi - p) / (hi - lo)) * area.h;
   const onChart = (y) => !V || (y >= area.y && y <= area.y + area.h);
-  // a break further back whose price is off the chart (or behind the floating line): no arrow at its price, only its word at that edge
-  for (const { b, span } of marks) if (span.early) span.far = !(py(b.price) >= tags.y && py(b.price) <= tags.y + tags.h);
+  // a break further back whose price is off the chart: no arrow at its price, only its word at that edge
+  for (const { b, span } of marks) if (span.early) span.far = !(py(b.price) >= area.y && py(b.price) <= area.y + area.h);
   // top right: the time left until the running candle closes; between it and the label: the status badge
   const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), head.x + head.w, hy, ls, COLORS.text, { align: 'right', maxW: Math.max(0, head.w - labelW - ls) }) : 0;
   statusAt(c, ch, head, ls, labelW, leftW, ex.status);
@@ -962,9 +959,18 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     cc.strokeText?.(str, x, y);
     return text(cc, str, x, y, size, color, opts);
   };
-  const taken = AX ? adxNames(c, AX, ADX_COLORS, rimmed) : [];
-  const topWords = [...taken]; // (the CHoCH / BOS words are added to `taken` below)
-  const wordArea = gut ? { ...tags, w: tags.w - gut } : tags; // the words stay out of the price column and the floating line
+  // at the chart's top left the volatility's row, under it the M1 and M15 trendlines in two rows of words (undefined: none, the chart as ever)
+  const taken = [], vs = VOL_SIZE * line, vy = area.y + TL_ROW.y * line;
+  if (ex.vol !== undefined) taken.push({ x0: area.x, x1: area.x + volLine(c, ex.vol, area.x, vy, vs, right - area.x, rimmed), y0: area.y, y1: vy + vs / 2 });
+  const rowsEnd = ex.trendlineRows ? trendlineRows(c, ex.trendlineRows, { area, right, line, measure, text: rimmed, colors: ADX_COLORS }) : null;
+  if (rowsEnd) taken.push({ x0: area.x, x1: rowsEnd.x1, y0: area.y, y1: rowsEnd.y1 });
+  // the key level's label: on its line, clear of those rows; every other word keeps clear of it
+  // (on the chart's own price scale, a line that is off the chart: its label at that edge, as for a level beyond the scale)
+  const lvAt = lvP?.scale && own && !onChart(py(LV.price)) ? { ...lvP, scale: false, side: py(LV.price) < area.y ? 1 : -1 } : lvP;
+  const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken }) : null;
+  const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what DIP's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
+  if (tab) taken.push(tab);
+  const wordArea = gut ? { ...area, w: area.w - gut } : area; // the words stay out of the price column
   // (with a view: a word only for a line in the window, centred on its part there)
   const worded = !V ? marks : marks.filter(({ b, span }) => span.early || (inView(span.x0, span.x1) && onChart(py(b.price))))
     .map(({ b, span }) => ({ b, span: { ...span, x0: Math.max(span.x0, area.x), x1: Math.min(span.x1, right) } }));
@@ -984,24 +990,13 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     c.fillRect(area.x, py(ch.price) - price / 2, area.w, price);
     c.globalAlpha = was;
   }
-  // (on the chart's own price scale, the level's line off the chart: its tag at that edge, as for a level beyond
-  // the scale, not its price at the edge as if it were there)
-  const lvAt = lvP?.scale && own && !onChart(py(LV.price)) ? { ...lvP, scale: false, side: py(LV.price) < area.y ? 1 : -1 } : lvP;
-  const lvBand = LV ? levelColumn(c, LV, lvAt, { py, area: tags, gut, line }) : null;
-  // the dashboard's price scale: round numbers in the column, clear of the key level's texts and the floating line
+  if (tab) tabFront(c, LV, tab, line);
+  // the dashboard's price scale: round numbers in the column, clear of the key level's line
   // (hi and lo: the prices at the box's top and bottom)
-  if (V) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area: tags, gut, line, band: lvBand, priceY: priceLine ? priceY : null });
-  // the M1 and M15 trendlines in two rows of words under the ADX line (undefined: none, the chart as ever); they take no room: nothing else moves
-  const rowsEnd = ex.trendlineRows ? trendlineRows(c, ex.trendlineRows, { area, right, line, k: AX?.legend.k, measure, text: rimmed, colors: ADX_COLORS }) : null;
-  const plate = { area, right, line, strip, words: rowsEnd ? [...topWords, rowsEnd] : topWords, text, measure, roundRect, alpha };
+  if (V) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area, gut, line, levelY: lvAt?.scale ? py(LV.price) : null, priceY: priceLine ? priceY : null });
+  const plate = { area, right, line, words: topWords, text, measure, roundRect, alpha };
   if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
   else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
-  // the floating line at the bottom of the chart, over everything on it (it takes no room of its own: what
-  // lies behind it is drawn whole and shows between its texts): the key level's reading at its left, the
-  // market's volatility at its right
-  const fy = r.y + r.h - strip / 2;
-  if (LV) levelStrip(c, LV, r.x, fy, line, r.w * 0.5);
-  if (ex.vol !== undefined) volLine(c, ex.vol, r.x + r.w, fy, 0.38 * line, r.w * 0.9);
   return seenView;
 }
 
@@ -1062,24 +1057,23 @@ export function chartView(view, n, width, slot0) {
 
 /*
  * The key level (src/analyzers/levels.js): ONE horizontal line across the chart, behind the candles,
- * its price and role in a narrow column at the right, the rest on the floating line at the chart's bottom.
+ * and on it one label with all there is to say, in one row.
  *  - The line is violet and dashed (a dash pattern and a width per state, so it is told from the
  *    blue range lines, the amber POC and the green / red structure lines without the colour: with
  *    some kinds of colour vision violet and blue look alike). Behind the candles: it never hides one.
- *  - The column (LEVEL_GUTTER of the chart's width, at the right, kept while the engine runs so
- *    the candles do not change width when a level comes and goes) holds the price and the role with
- *    its three importance dots, on the side of the line away from the price now, above the floating
- *    line. No candle, price line, range, structure line or word or top line is ever there.
- *  - The floating line's free left side holds the names it is made of, the importance, the state and the
- *    distance in ATR; shortened (the distance first, then the names), never smaller than 0.3 line.
+ *  - The label (levelTab) stands on the line at the chart's left, over the oldest candles: the names the level is made of,
+ *    three dots for its importance (as many filled as it has), its state, its price and its distance in ATR. Its
+ *    letters are the smallest of the picture (0.3 line); too wide, the names after the first go, then the distance.
+ *    It never lies on the rows at the top left: a line right under them has it at their edge, a line among them
+ *    further right, or, with no room there, under them on a short stem. The newest quarter of the chart stays free of it.
  *  - The level is on the price scale when it is within the candles or LEVEL_CAP_ATR of them; farther
- *    out only a tag at the top (or bottom) of the column with an arrow and its distance in ATR,
+ *    out there is no line, only the label at the chart's top (or bottom) edge with an arrow,
  *    so one far level never flattens the candles.
  */
-export const LEVEL_COLORS = Object.freeze({ line: '#b48cff', ink: '#f3edff', dim: '#8d7bb8' });
-/** The price column's share of the chart's width. */
+export const LEVEL_COLORS = Object.freeze({ line: '#b48cff', ink: '#f3edff', dim: '#8d7bb8', name: '#c7b3f2', tab: 'rgba(22,17,38,0.88)' });
+/** The dashboard's price column is never wider than this share of the chart. */
 export const LEVEL_GUTTER = 0.135;
-/** A level this far (ATR) beyond the candles still widens the price scale to its true place; farther it gets only a tag. */
+/** A level this far (ATR) beyond the candles still widens the price scale to its true place; farther it gets only its label at the edge. */
 export const LEVEL_CAP_ATR = 1;
 /** The line per state: width (in lines), dash pattern (at 79 px a line), opacity. */
 const LEVEL_STYLE = Object.freeze({
@@ -1098,7 +1092,7 @@ export function levelOf(m) {
 }
 
 const levelPrice = (p) => Math.round(p).toLocaleString('en-US');
-/** Where a level is against the candles' price span: on the scale, or (farther than LEVEL_CAP_ATR beyond) only a tag; side +1 above, −1 below. */
+/** Where a level is against the candles' price span: on the scale, or (farther than LEVEL_CAP_ATR beyond) only its label; side +1 above, −1 below. */
 function levelPlan(lv, hi, lo) {
   const side = lv.price > hi ? 1 : lv.price < lo ? -1 : 0;
   const out = side > 0 ? (lv.price - hi) / lv.a : side < 0 ? (lo - lv.price) / lv.a : 0;
@@ -1140,57 +1134,55 @@ function levelArrow(c, x, y, s, up) {
   c.fill();
 }
 
+/** The label (in lines): its letters, its height, the room at its ends, the gap between two parts. */
+const TAB = Object.freeze({ size: 0.3, height: 0.44, pad: 0.1, gap: 0.16 });
+/** The part of the chart's width it stays in when it stands further right, and the widest it gets. */
+const TAB_REACH = 0.75, TAB_WIDEST = 0.62;
+
 /**
- * The column: the price over / under the line and the role with its dots (right-aligned at xr, inside
- * gw), or, for a level off the scale, the tag at the edge. Every text is at least 0.3 line: what does
- * not fit at that size is left out (the arrow, then "ATR" after the distance) or moves to a row of its own.
- * Returns the band its texts (and the level's line) take in the column: { y0, y1 } (the price scale keeps out of it).
+ * Where the key level's label stands and what it says: { x0, x1, y0, y1, parts, arrow, stem }.
+ * P: levelPlan's; y: the line's height; rows: the boxes of the rows at the chart's top left, which it never lies on.
+ * arrow: ±1 off the scale (there is no line: the label stands at that edge); stem: the line's height when the label hangs under the rows.
  */
-function levelColumn(c, lv, P, { py, area, gut, line }) {
-  const fs = 0.34 * line, fmin = 0.3 * line, gw = gut - 8, xr = area.x + area.w - 3;
-  const word = levelPrice(lv.price), ww = measure(c, word, 1) || 1;
-  const s1 = Math.min(1.12 * fs, (0.98 * gw) / ww), s2 = Math.min(s1, Math.max(0.8 * s1, fmin));
-  /** The role (and its tail or the dots) in one row at y: its width at s2, and the size it is drawn in (never shrunk below fmin: null when it does not fit). */
-  const fit = (str, tail) => {
-    const rw = measure(c, str, s2), dw = tail ? measure(c, tail, s2) : 1.38 * s2, gap = 0.3 * s2;
-    const k = Math.min(1, gw / (rw + gap + dw));
-    return k * s2 >= fmin - 1e-6 ? { k, rw, dw, gap } : null;
-  };
-  const role = (y, tail) => {
-    const f = fit(lv.role, tail);
-    if (!f) { // the column is too narrow even for the role and the dots at 0.3 line: the role alone, as big as the column lets it
-      text(c, lv.role, xr, y, s2, LEVEL_COLORS.line, { align: 'right', maxW: gw });
-      return;
-    }
-    text(c, lv.role, xr - (f.rw + f.gap + f.dw) * f.k, y, s2 * f.k, LEVEL_COLORS.line);
-    if (tail) text(c, tail, xr, y, s2 * f.k, LEVEL_COLORS.line, { align: 'right' });
-    else levelDots(c, xr - f.dw * f.k, y, s2 * f.k, lv.str);
-  };
-  if (P.scale) {
-    const dir = lv.role === 'RES' || lv.role === 'BSL' ? -1 : 1; // away from the price now
-    const cy = Math.min(Math.max(py(lv.price), area.y + 2.3 * s1), area.y + area.h - 2.3 * s1);
-    text(c, word, xr, cy + dir * 0.85 * s1, s1, LEVEL_COLORS.ink, { align: 'right', maxW: gw });
-    role(cy + dir * 1.95 * s1);
-    const ys = [py(lv.price), cy + dir * 0.35 * s1, cy + dir * 2.45 * s1];
-    return { y0: Math.min(...ys), y1: Math.max(...ys) };
+function levelTab(c, lv, P, { y, area, right, line, rows }) {
+  const size = TAB.size * line, h = TAB.height * line, pad = TAB.pad * line, gap = TAB.gap * line;
+  const state = lv.st === 'REJECT' && lv.dev ? 'REJECT?' : lv.st, tone = lv.st === 'BROKEN' ? LEVEL_COLORS.dim : LEVEL_COLORS.line;
+  const arrow = P.scale ? 0 : P.side, lead = arrow ? size + 0.5 * gap : 0;
+  let parts, w;
+  for (const [n, far] of [[3, true], [2, true], [1, true], [1, false]]) {
+    parts = [[lv.tags.slice(0, n).join('·'), LEVEL_COLORS.name], [null], [state, tone], [levelPrice(lv.price), LEVEL_COLORS.ink], ...(far ? [[`${Math.abs(lv.d).toFixed(1)} ATR`, COLORS.muted]] : [])]
+      .map(([s, color]) => ({ s, color, w: s === null ? 1.38 * size : measure(c, s, size) })); // (null: the dots)
+    w = 2 * pad + lead + parts.reduce((sum, q) => sum + q.w, 0) + gap * (parts.length - 1);
+    if (w <= TAB_WIDEST * (right - area.x)) break;
   }
-  // off the scale: a tag at the top (or the bottom) edge: the price (with an arrow if it fits at 0.3 line), then
-  // the role with the distance in ATR; when they do not fit side by side, the role with its dots and the distance each in a row
-  const up = P.side > 0, sign = up ? '+' : '−', dist = Math.abs(lv.d).toFixed(1);
-  const tail = [`${sign}${dist}ATR`, `${sign}${dist}`].find((t) => fit(lv.role, t));
-  const rows = tail ? 2 : 3, row = (i) => (up ? area.y + (1.1 + 1.15 * i) * s1 : area.y + area.h - (1.1 + 1.15 * (rows - 1 - i)) * s1);
-  const arrow = (0.98 * (gw - 1.2 * s1)) / ww >= fmin; // room for the arrow beside the price at 0.3 line or more
-  if (arrow) levelArrow(c, area.x + area.w - gut + 5 + 0.45 * s1, row(0), 0.8 * s1, up);
-  text(c, word, xr, row(0), arrow ? Math.min(s1, (0.98 * (gw - 1.2 * s1)) / ww) : s1, LEVEL_COLORS.ink, { align: 'right' });
-  if (tail) role(row(1), tail);
-  else {
-    role(row(1));
-    const size = (t) => Math.min(s2, (0.98 * gw) / (measure(c, t, 1) || 1));
-    const t3 = [`${sign}${dist} ATR`, `${sign}${dist}`].find((t) => size(t) >= fmin - 1e-6) ?? `${sign}${dist}`;
-    text(c, t3, xr, row(2), size(t3), LEVEL_COLORS.line, { align: 'right' });
+  const lowest = area.y + area.h - h, under = Math.max(area.y, ...rows.map((o) => o.y1)) + 0.04 * line; // right under the rows
+  let x0 = area.x, y0 = Math.min(Math.max(y - h / 2, area.y), lowest), stem = null;
+  if (arrow) y0 = arrow > 0 ? under : lowest;
+  else if (y0 < under && y >= under) y0 = under; // the line still runs through it
+  else if (y0 < under && rows.length) {
+    const end = Math.max(...rows.filter((o) => o.y1 > y0).map((o) => o.x1), area.x) + 0.25 * line;
+    x0 = area.x + Math.ceil((end - area.x) / line) * line; // (a whole line at a time: it does not creep with the rows' digits)
+    if (x0 + w > area.x + TAB_REACH * (right - area.x)) { x0 = area.x; y0 = under; stem = y; }
   }
-  const ys = [row(0) - 0.5 * s1, row(rows - 1) + 0.5 * s1];
-  return { y0: Math.min(...ys), y1: Math.max(...ys) };
+  y0 = Math.min(y0, lowest);
+  return { x0, x1: x0 + w, y0, y1: y0 + h, parts, arrow, stem, size, tone, lead };
+}
+
+/** Draws the label over the candles: a dark tab with a violet rim, so what is behind it does not disturb its letters. */
+function tabFront(c, lv, tab, line) {
+  const { x0, x1, y0, y1, size, tone } = tab, cy = (y0 + y1) / 2, rim = Math.max(1.5, 0.024 * line);
+  if (tab.stem !== null) { c.fillStyle = tone; c.fillRect(x0 + measure(c, 'M15', TL_ROW.size * line) + 0.2 * TL_ROW.size * line - rim / 2, tab.stem, rim, y0 - tab.stem); } // (in the gap after the rows' M1 and M15)
+  roundRect(c, x0, y0, x1 - x0, y1 - y0, 0.1 * line);
+  c.fillStyle = LEVEL_COLORS.tab; c.fill();
+  c.strokeStyle = alpha(tone, 0.9); c.lineWidth = rim; c.stroke();
+  let x = x0 + TAB.pad * line;
+  if (tab.arrow) levelArrow(c, x + 0.5 * size, cy, 0.72 * size, tab.arrow > 0);
+  x += tab.lead;
+  for (const q of tab.parts) {
+    if (q.s === null) levelDots(c, x, cy, size, lv.str);
+    else text(c, q.s, x, cy, size, q.color);
+    x += q.w + TAB.gap * line;
+  }
 }
 
 /** The price scale's steps: a round number is one of these times a power of ten. */
@@ -1212,8 +1204,7 @@ export function scaleStep(pxPer, gap) {
 
 /**
  * The dashboard's price column: as wide as its widest price needs at the price scale's size (the least text size
- * of the picture: the key level's price there is drawn at it too, the floating window's column holds it larger),
- * never wider than the floating window's column. The widest price: the highest of the candles, the price now and
+ * of the picture), never wider than LEVEL_GUTTER of the chart. The widest price: the highest of the candles, the price now and
  * the key level, its digits measured as zeros (the column keeps its width while the price moves, so the candles
  * do not shift; a label wider still, on the chart's own scale far up, is drawn a little smaller).
  */
@@ -1235,41 +1226,19 @@ function scaleDecimals(step) {
 
 /**
  * The dashboard's price scale in the column right of the candles: a label at every multiple of a round step
- * (scaleStep) between lo and hi, right-aligned as the key level's texts, in the muted grey, at its price's
- * height. Only labels wholly inside the area (above the floating line), clear of the key level's band and of the
+ * (scaleStep) between lo and hi, right-aligned, in the muted grey, at its price's
+ * height. Only labels wholly inside the area, clear of the key level's line (levelY) and of the
  * price line (priceY, as a trading chart hides the labels by the price now).
  */
-function priceScale(c, { py, pxPer, hi, lo, area, gut, line, band, priceY }) {
+function priceScale(c, { py, pxPer, hi, lo, area, gut, line, levelY, priceY }) {
   const size = SCALE_SIZE * line, step = scaleStep(pxPer, SCALE_GAP * size);
   if (!step || !(gut > 8)) return;
   const d = scaleDecimals(step), xr = area.x + area.w - 3, half = 0.5 * size, clear = 0.3 * size;
   for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + 1e-9 * step; k++) {
     const p = k * step, y = py(p);
     if (y - half < area.y || y + half > area.y + area.h) continue;
-    if (band && y + half > band.y0 - clear && y - half < band.y1 + clear) continue;
-    if (priceY != null && Math.abs(y - priceY) < half + clear) continue; // the price line would cross it
+    if ([levelY, priceY].some((q) => q != null && Math.abs(y - q) < half + clear)) continue; // a line would cross it
     text(c, p.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }), xr, y, size, COLORS.muted, { align: 'right', maxW: gut - 8 });
-  }
-}
-
-/** The floating line's reading at its left: the names, the dots, the state and the distance, shortened to maxW (never below 0.3 line). */
-function levelStrip(c, lv, x, y, line, maxW) {
-  const fs = 0.38 * line, gap = 0.6 * fs, floor = (0.3 * line) / fs;
-  const state = lv.st === 'REJECT' && lv.dev ? 'REJECT?' : lv.st;
-  const dist = `${Math.abs(lv.d).toFixed(1)} ATR`;
-  const stateColor = lv.st === 'BROKEN' ? LEVEL_COLORS.dim : LEVEL_COLORS.line;
-  for (const [names, far] of [[lv.tags, true], [lv.tags, false], [lv.tags.slice(0, 2), false], [lv.tags.slice(0, 1), false]]) {
-    const parts = [{ s: names.join('·'), col: LEVEL_COLORS.dim }, { dots: true }, { s: state, col: stateColor }, ...(far ? [{ s: dist, col: COLORS.muted }] : [])];
-    const ws = parts.map((p) => (p.dots ? 1.38 * fs : measure(c, p.s, fs)));
-    const total = ws.reduce((a, b) => a + b, 0) + gap * (parts.length - 1), k = Math.min(1, maxW / total);
-    if (k < floor) continue;
-    let px = x;
-    parts.forEach((p, i) => {
-      if (p.dots) levelDots(c, px, y, fs * k, lv.str);
-      else text(c, p.s, px, y, fs * k, p.col);
-      px += (ws[i] + gap) * k;
-    });
-    return;
   }
 }
 
@@ -1727,7 +1696,7 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * flow (optional, src/analyzers/volume.js flowModel; null: unknown): the volume line above the RSI
  * line (above the lines under it without RSI); none when the key is missing.
  * level (optional, src/analyzers/levels.js readLevel; null: no level now): the key level, one line across
- * the chart with its price and role in a narrow column at the right and its reading on the floating line; with
+ * the chart with one label on it (levelTab); with
  * the key missing the chart is drawn exactly as before (levelOf).
  * trendlines (optional, src/analyzers/trendlines.js trendlineReading; null: none now): the micro
  * trendlines on the chart (src/ui/trendDraw.js); with the key missing or null the chart is drawn exactly as before.

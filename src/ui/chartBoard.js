@@ -84,7 +84,7 @@ export const DRAG_SLOP = 8;
 export const SCALE_DRAG = 2;
 /** A tap on the price scale: at most this long (ms) and this far (CSS px); two within DOUBLE_TAP ms fit the scale to the candles. */
 const TAP_MS = 300, TAP_PX = 10, DOUBLE_TAP = 350;
-/** The button's size and its distance from the price scale and the floating line (CSS px). */
+/** The button's size and its distance from the price scale and the chart's bottom (CSS px). */
 const LIVE_SIZE = 34, LIVE_GAP = 8;
 
 /**
@@ -227,9 +227,9 @@ export class ChartBoard {
     };
     place(this.touch, L.chart.x, I.x1);
     place(this.scale, I.x1, L.chart.x + L.chart.w);
-    // the button: by the price scale, above the floating line; shown while scrolled back or on the chart's own scale
+    // the button: by the price scale, at the chart's bottom; shown while scrolled back or on the chart's own scale
     const b = this.live.style;
-    b.left = `${I.x1 * k - LIVE_GAP - LIVE_SIZE}px`; b.top = `${I.yf * k - LIVE_GAP - LIVE_SIZE}px`;
+    b.left = `${I.x1 * k - LIVE_GAP - LIVE_SIZE}px`; b.top = `${I.y1 * k - LIVE_GAP - LIVE_SIZE}px`;
     const show = I.offset > LIVE_SHOW || I.price != null;
     if (show !== ('show' in this.live.dataset)) {
       if (show) this.live.dataset.show = ''; else delete this.live.dataset.show;

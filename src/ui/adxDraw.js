@@ -11,15 +11,13 @@ import { amberOf } from '../analyzers/trendLife.js';
  *    running out; amber = Main is at risk (src/analyzers/trendLife.js amberOf; without a Main, Middle running out); a white core in it = CONFIRMED on those candles (src/analyzers/trendSure.js); a hollow ring = it ended; a thin grey line = no side (it stays where the last side
  *    was); a double chevron on a dark disc = a FAST CHANGE, pointing the way price went; dashes = the running candle, as it
  *    stands: nothing there is final.
- *  - At the chart's top left the names, "ADX  Micro ▲77  Middle ▽31  Main ▲89", from the newest finished candle: the very row
- *    the card is made of. ▲ ▼ on, △ ▽ ending or forming, amber as its line, – none; the number: its strength.
+ *  - Their strengths are on the card (its M5 chip), not on the chart.
  *  - A line follows the lowest lows (highest highs) of its last few candles, softly. A candle's place never depends on
  *    the candles after it, so what is drawn does not move later (only the price scale can). No line covers a
  *    candle's body: a tall step is done beside the candle, and where price jumps through a line that has just ended, the
  *    line stops at its last candle. The price scale gives the lines the room they miss, no more.
  */
 
-const NAMES = Object.freeze({ micro: 'Micro', middle: 'Middle', main: 'Main' });
 /** Per depth (in lines): how far its line is from the candles, its width from the weakest to the strongest, the radius of its dots. */
 const OFF = Object.freeze({ micro: 0.2, middle: 0.45, main: 0.76 });
 const WIDTH = Object.freeze({ micro: [0.05, 0.1], middle: [0.065, 0.15], main: [0.09, 0.22] });
@@ -30,8 +28,8 @@ const NONE = 0.024;
 const PATH = Object.freeze({ micro: [2, 0.36], middle: [5, 0.24], main: [10, 0.15] });
 /** Candles before the window its path is followed from; the most a line moves away on a steep stretch; the least room to the chart's edge. */
 const WARM = 60, STEEP = 1.9, EDGE = 0.06;
-/** The row of names (in lines): letters, the row's height, the gap between two depths, between a name and its mark, before its number. */
-const ROW = Object.freeze({ size: 0.3, height: 0.36, gap: 0.22, mark: 0.06, num: 0.02 });
+/** The room at the chart's top left that is kept for the volatility's row (src/ui/pipDraw.js), in lines. */
+const ROW = Object.freeze({ height: 0.36, width: 5.2 });
 /** A side's place: 1 under the candles, −1 over them. */
 const LANES = [1, -1];
 
@@ -47,22 +45,13 @@ export function adxOf(row, adx) {
   if (!row || !adx?.rows?.length || adx.t !== row.t || adx.rows.at(-1).t !== row.t) return null;
   const byTime = new Map(adx.rows.map((r) => [r.t, r]));
   for (const r of adx.ahead ?? []) byTime.set(r.t, { ...r, ahead: true });
-  return { byTime, last: row };
-}
-
-/** A depth's word in the row of names, from its state on the card (amber: amberOf of it): { name, side, to (the side its mark points to), amber, mark, num }. */
-export function adxWord(d, q, amber = false) {
-  const to = q.side || q.to, up = to > 0, hollow = !q.side || q.phase === 'ending';
-  return {
-    name: NAMES[d], side: q.side, to, amber,
-    mark: !to ? '–' : hollow ? (up ? '△' : '▽') : up ? '▲' : '▼', num: q.side ? String(q.strength) : '',
-  };
+  return { byTime };
 }
 
 /**
  * The lines before there is a price scale. G: the chart's { all: its candles, i0: the first one placed, midOf(i): a
- * candle's middle x, slot, slot0: a candle's width now and by default, area, right: the candles' right edge, line, strip: the floating line's height,
- * measure, tops: the times of candles with a mark over them, lines: [{ price, x0 }] the lines drawn across the chart }.
+ * candle's middle x, slot, slot0: a candle's width now and by default, area, right: the candles' right edge, line,
+ * tops: the times of candles with a mark over them, lines: [{ price, x0 }] the lines drawn across the chart }.
  * null when no candle in the window has a row.
  */
 export function adxPlan(c, adx, G) {
@@ -84,12 +73,7 @@ export function adxPlan(c, adx, G) {
     if (i >= first) points.push(p);
   }
   if (!points.some((p) => p.row)) return null;
-  // the row of names: as wide as it is now, and as wide as it can get (the room kept for it does not change with its words)
-  const size = ROW.size * line, w = (s) => (s ? G.measure(c, s, size) : 0), names = TREND_DEPTHS.map((d) => adxWord(d, adx.last[d], amberOf(adx.last, d)));
-  const widths = names.map((n) => w(n.name) + ROW.mark * line + w(n.mark) + (n.num ? ROW.num * line + w(n.num) : 0)), tag = w('ADX');
-  const k = Math.min(1, (right - area.x) / (tag + widths.reduce((s, x) => s + x + ROW.gap * line, 0)));
-  const widest = k * (tag + TREND_DEPTHS.reduce((s, d) => s + w(`${NAMES[d]}▲`) + w('99') + (ROW.mark + ROW.gap) * line, 0));
-  return { points, tracks: tracksOf(points), G, unit: line * clamp(Math.sqrt(slot / G.slot0), 0.4, 1), legend: { names, widths, tag, k, size: size * k, widest } };
+  return { points, tracks: tracksOf(points), G, unit: line * clamp(Math.sqrt(slot / G.slot0), 0.4, 1), row: Math.min(ROW.width * line, right - area.x) };
 }
 
 /**
@@ -127,17 +111,17 @@ function tracksOf(points) {
 /** How far from the candles the outermost line reaches at point i in a lane (in units; 0: none there). */
 const reach = (plan, i, lane) => Math.max(0, ...TREND_DEPTHS.filter((d) => plan.tracks[d][lane][i]).map((d) => OFF[d] + WIDTH[d][1] / 2));
 
-/** The price scale { hi, lo } with room for the lines and the row of names: `fit` stretched by what is missing, no more. */
+/** The price scale { hi, lo } with room for the lines and the row at the top left: `fit` stretched by what is missing, no more. */
 export function adxScale(plan, fit) {
-  const { points, legend, unit, G } = plan, { area, right, strip, line, slot } = G, over = [], under = [];
+  const { points, unit, G } = plan, { area, right, line, slot } = G, over = [], under = [];
   points.forEach((p, i) => {
     if (p.x <= area.x - slot / 2 || p.x >= right + slot / 2) return;
-    const row = p.x < area.x + legend.widest + slot ? ROW.height * line : 0, up = reach(plan, i, -1), down = reach(plan, i, 1);
+    const row = p.x < area.x + plan.row + slot ? ROW.height * line : 0, up = reach(plan, i, -1), down = reach(plan, i, 1);
     if (up) over.push({ p: p.b.h, px: (up + EDGE) * unit * 1.1 + row });
     else if (row) over.push({ p: p.b.h, px: row + (G.tops?.has(p.b.t) ? 0.32 : 0.04) * line });
-    under.push({ p: p.b.l, px: (down ? (down + EDGE) * unit * 1.1 : 0.1 * line) + strip });
+    under.push({ p: p.b.l, px: (down ? (down + EDGE) * unit * 1.1 : 0.1 * line) });
   });
-  for (const l of G.lines ?? []) if (l.x0 < area.x + legend.widest) over.push({ p: l.price, px: (ROW.height + 0.06) * line });
+  for (const l of G.lines ?? []) if (l.x0 < area.x + plan.row) over.push({ p: l.price, px: (ROW.height + 0.06) * line });
   let top = fit.hi, bottom = fit.lo;
   for (let k = 0; k < 24; k++) { // each side's room depends on the other's
     for (const n of under) { const r = n.px / area.h; if (r < 0.6) bottom = Math.min(bottom, top - (top - n.p) / (1 - r)); }
@@ -148,10 +132,10 @@ export function adxScale(plan, fit) {
 
 /** The lines on the price scale py: [{ d, lane, pts: [{ x, y, t (tracksOf's, with its ink rgb), lane, cut: no line comes to this point }] }], with `.inks`. */
 export function adxPlace(plan, py, colors) {
-  const { points, unit, legend, tracks, G } = plan, { area, slot, line, strip } = G, out = [];
+  const { points, unit, tracks, G } = plan, { area, slot, line } = G, out = [];
   const C = { 1: rgbOf(colors.bull), [-1]: rgbOf(colors.bear), 0: rgbOf(colors.na), warn: rgbOf(colors.warn), bg: rgbOf(colors.bg), sure: colors.sure };
-  const floor = area.y + area.h - strip - EDGE * unit;
-  const roof = (x) => area.y + (x < area.x + legend.widest + slot ? ROW.height * line : 0) + EDGE * unit; // (a candle further: its line begins under the names)
+  const floor = area.y + area.h - EDGE * unit;
+  const roof = (x) => area.y + (x < area.x + plan.row + slot ? ROW.height * line : 0) + EDGE * unit; // (a candle further: its line begins under the row)
   const near = points.map((p) => ({ 1: py(p.rail.micro.lo), [-1]: py(p.rail.micro.hi) }));
   // on a steep stretch the lines keep the same distance from each other across, so they move further away up or down
   // (from the last two steps, never the next one: a closed candle's place stays)
@@ -271,21 +255,6 @@ export function adxDots(c, at, plan, bg) {
     }
   }
   c.restore();
-}
-
-/** The row of names at the chart's top left. text(c, str, x, y, size, color): pipDraw's. → its box, for the words to keep clear of. */
-export function adxNames(c, plan, colors, text) {
-  const { legend: { names, widths, tag, k, size }, G: { area, line } } = plan, y = area.y + 0.17 * line;
-  const tone = (side) => (side > 0 ? colors.bull : side < 0 ? colors.bear : colors.na);
-  text(c, 'ADX', area.x, y, size, colors.label);
-  let x = area.x + k * (tag + ROW.gap * line);
-  names.forEach((n, i) => {
-    let at = x + text(c, n.name, x, y, size, tone(n.side)) + k * ROW.mark * line;
-    at += text(c, n.mark, at, y, size, n.amber ? colors.warn : tone(n.to));
-    if (n.num) text(c, n.num, at + ROW.num * line * k, y, size, colors.text);
-    x += k * (widths[i] + ROW.gap * line);
-  });
-  return [{ x0: area.x, x1: x, y0: y - size / 2, y1: y + size / 2 }];
 }
 
 /**

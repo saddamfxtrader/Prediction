@@ -11,7 +11,7 @@
  *  - A break older than the candles shown is not lost: a small arrow at the left edge at its price ("it is
  *    further back") with its word; its price off the scale, or nothing but candles there: a small "‹" and the
  *    word at the nearest clear spot in the left half. So the chart holds as many of the four as the card does.
- *  - A word never lies on another text, in the price column or on the floating line, and takes the spot along
+ *  - A word never lies on another text, or in the price column, and takes the spot along
  *    its line with the fewest candles and lines behind it (wordSpot).
  *  - A line without a level (one structure alone, pipDraw's structureLines) is drawn as E, its word without
  *    the letter, centred.
@@ -157,7 +157,7 @@ function spotsAlong(L, R, y, w, size, gap, dir, left) {
 }
 
 /**
- * The words of the structure lines (marks: [{ b, span }]), inside the area (above the floating line, left of
+ * The words of the structure lines (marks: [{ b, span }]), inside the area (left of
  * the price column), none on a box of `taken` (their own boxes are added to it).
  * text(c, str, x, y, size, color, opts), measure(c, str, size): pipDraw's.
  * Without a level: centred on its line, over an up break and under a down one; on the other side when that would

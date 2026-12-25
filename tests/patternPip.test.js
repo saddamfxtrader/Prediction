@@ -54,7 +54,7 @@ function recorder({ gradient = false } = {}) {
   return ctx;
 }
 
-const { drawPip, COLORS, TREND_COLORS, LEVEL_COLORS, LEVEL_GUTTER, chartOf, smcOf, statusOf, volOf } = await import('../src/ui/pipDraw.js');
+const { drawPip, COLORS, TREND_COLORS, LEVEL_COLORS, chartOf, smcOf, statusOf, volOf } = await import('../src/ui/pipDraw.js');
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { TL_COLORS } = await import('../src/ui/trendDraw.js');
 const { DB_COLORS, DB_STYLE } = await import('../src/ui/doubleDraw.js');
@@ -349,7 +349,7 @@ test('with a head & shoulders or a flag its calls are only added, in two runs: b
 
 test('with an engulfing its calls are only added, in one run: after the key level line, before the double top, the patterns, the trendlines and the candles', () => {
   for (const aspect of SHAPES) {
-    for (const level of [undefined, LEVEL]) {
+    for (const level of [undefined, { ...LEVEL, price: EG.C.at(-1).c }]) {
       for (const tl of [undefined, tlOf(EG.C)]) {
         const without = render(model({ sc: EG, level, tl }), aspect).c.calls;
         const all = render(model({ sc: EG, eg: EG.reading, level, tl }), aspect).c.calls;
@@ -360,7 +360,10 @@ test('with an engulfing its calls are only added, in one run: after the key leve
         assert.ok(!r.some(([n]) => n === 'fillText'));
         const mine = painted(all, isFrame);
         assert.ok(mine.length === 2 && mine[1] < firstCandleOf(all), 'a frame (fill and outline) behind the candles');
-        if (level) assert.ok(all.findIndex(([n, color]) => n === 'stroke' && /180,\s*140,\s*255/.test(color)) < mine[0]);
+        if (level) { // (the line is a stroke across the chart, the label's come after the candles)
+          const at = all.findIndex(([n, color]) => n === 'stroke' && /180,\s*140,\s*255/.test(color));
+          assert.ok(at >= 0 && at < mine[0], 'the key level line first');
+        }
         if (tl) assert.ok(mine[1] < painted(all, isTrend)[0], 'behind the trendlines');
       }
     }
@@ -372,19 +375,19 @@ test('with an engulfing its calls are only added, in one run: after the key leve
   assert.ok(runs[0].at < painted(base, isChampagne)[0], 'before the double top and the pattern');
 });
 
-test('every run is clipped to the candles\' area: never the price column or the top line, down behind the floating line at the chart\'s bottom', () => {
+test('every run is clipped to the candles\' area: the whole width, down to the chart\'s bottom, never the top line', () => {
   for (const aspect of SHAPES) {
     for (const level of [undefined, LEVEL]) {
       const { L } = render(model({ level }), aspect);
-      const A = areaOf(L), gut = level ? Math.round(LEVEL_GUTTER * A.w) : 0;
+      const A = areaOf(L);
       const runs = [...runsOf(model({ cp: HS.reading, level }), aspect), ...runsOf(model({ sc: FL, cp: FL.reading, level }), aspect), ...runsOf(model({ sc: EG, eg: EG.reading, level }), aspect, 'engulfing')];
       for (const run of runs) {
         const [s, b, rect, clip] = run.calls;
         assert.deepEqual([s[0], b[0], rect[0], clip[0]], ['save', 'beginPath', 'rect', 'clip']);
         const [, x, y, w, h] = rect;
         assert.ok(Math.abs(x - A.x) < 1e-6 && Math.abs(y - A.y) < 1e-6, `${aspect.toFixed(2)}: from the candles' top left`);
-        assert.ok(Math.abs(x + w - (A.x + A.w - gut)) < 1e-6, 'up to the price column (or the right edge without it)');
-        assert.ok(Math.abs(h - A.h) < 1e-6, 'down to the chart\'s bottom (behind the floating line)');
+        assert.ok(Math.abs(x + w - (A.x + A.w)) < 1e-6, 'up to the right edge, with a level or without');
+        assert.ok(Math.abs(h - A.h) < 1e-6, 'down to the chart\'s bottom');
       }
     }
   }
@@ -394,7 +397,7 @@ test('a head & shoulders\' marks sit on candles inside the candles\' area: a bar
   for (const aspect of SHAPES) {
     for (const level of [undefined, LEVEL]) {
       const { L } = render(model({ level }), aspect);
-      const A = areaOf(L), gut = level ? Math.round(LEVEL_GUTTER * A.w) : 0, right = A.x + A.w - gut, slot = Math.max(5, 0.4 * L.line);
+      const A = areaOf(L), right = A.x + A.w, slot = Math.max(5, 0.4 * L.line);
       const onCandle = (x) => Math.abs((right - slot / 2 - x) / slot - Math.round((right - slot / 2 - x) / slot)) < 1e-6;
       const [back, front] = runsOf(model({ cp: HS.reading, level }), aspect);
       const S = shapes(front.calls);
@@ -402,7 +405,7 @@ test('a head & shoulders\' marks sit on candles inside the candles\' area: a bar
         assert.ok(m.x >= A.x && m.x <= right && m.y >= A.y && m.y <= A.y + A.h, `${aspect.toFixed(2)}: ${m.kind}`);
         if (m.kind !== 'tick') assert.ok(onCandle(m.x), `${aspect.toFixed(2)}: the ${m.kind} on a candle`);
       }
-      const shown = Math.floor((A.w - gut) / slot) - 1, P = HS.reading.pat;
+      const shown = Math.floor(A.w / slot) - 1, P = HS.reading.pat;
       const bars = S.filter((m) => m.kind === 'bar'), chevrons = S.filter((m) => m.kind === 'chevron');
       assert.equal(bars.length, (shown - 1 >= P.ls ? 1 : 0) + 1, `${aspect.toFixed(2)}: a bar on each shoulder shown`);
       if (bars.length === 2) assert.equal(bars[0].y, bars[1].y, 'shoulders alike: at one height');
@@ -512,7 +515,7 @@ test('forming now (developing): the pattern dashed, no glow, the forming point a
 });
 
 test('the running candle\'s developing marks: on the running candle, one mark each, hollow until the close', () => {
-  const lastX = (L, level) => { const A = areaOf(L), gut = level ? Math.round(LEVEL_GUTTER * A.w) : 0; return A.x + A.w - gut - Math.max(5, 0.4 * L.line) / 2; };
+  const lastX = (L) => { const A = areaOf(L); return A.x + A.w - Math.max(5, 0.4 * L.line) / 2; };
   const cases = [
     [hsScene, 'armed', 99_985, {}, 'break', 'chevron', CP_COLORS.line],
     [hsScene, 'armed', 100_055, {}, 'over', 'cross', CP_COLORS.dim],
@@ -529,7 +532,7 @@ test('the running candle\'s developing marks: on the running candle, one mark ea
     for (const level of [undefined, LEVEL]) {
       const m = model({ cp: sc.reading, sc, level });
       const { L } = render(m);
-      const x = lastX(L, level), mine = shapes(runsOf(m)[1].calls).filter((s) => Math.abs(s.x - x) < 1e-6);
+      const x = lastX(L), mine = shapes(runsOf(m)[1].calls).filter((s) => Math.abs(s.x - x) < 1e-6);
       assert.equal(mine.length, 1, `${live}: one mark on the running candle`);
       assert.equal(mine[0].kind, kind);
       if (kind === 'chevron') assert.equal(mine[0].hollow, true);

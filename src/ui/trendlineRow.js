@@ -1,15 +1,15 @@
 import { TL_COLORS } from './trendDraw.js';
 
 /*
- * The micro trendlines of M1 and M15 in two rows of words right under the ADX line at the chart's top left, called from
- * src/ui/pipDraw.js. Words and signs only: nothing of M1 or M15 is ever drawn among the M5 candles. The letters are the ADX
- * line's own (size, weight, dark rim); every sign is a path, never a glyph of the phone's font.
+ * The micro trendlines of M1 and M15 in two rows of words right under the volatility's row at the chart's top left, called from
+ * src/ui/pipDraw.js. Words and signs only: nothing of M1 or M15 is ever drawn among the M5 candles. The letters
+ * have a dark rim; every sign is a path, never a glyph of the phone's font.
  * A line reads: its icon, one word, its touches (grey), the price from it (+ over the line, − under it, in ATRs of that
  * timeframe), and a grey ◇ for every break that failed before (two at the most).
  *  - The icon speaks the M5 chart's language (src/ui/trendDraw.js): a rising stroke is a support, a falling one a resistance;
  *    dashed FORMING (2 touches), solid ACTIVE (3), thick STRONG (4 or more); on it ◇ hollow: a break that may still fail,
  *    ◆ filled: a real one, dotted grey beyond it; ◯ at its end: a retest. Red: a support broke; green: a resistance; aqua: a
- *    line that stands. No triangle: those are the ADX line's, right above.
+ *    line that stands. No triangle: those are the trend card's.
  *  - What only the running candle says ends in "?": TOUCH? (◉), PIERCE? (a small ◇), BREAK? (the stroke parted, a full ◇),
  *    RETEST? A word without it is a closed candle's.
  *  - No line to show: a short dash. Nothing known: NO DATA.
@@ -18,7 +18,7 @@ import { TL_COLORS } from './trendDraw.js';
  * broken lines, then the second grey ◇, then every touch count (the word still says how strong); never into the price column.
  */
 
-/** In lines, as the ADX row's (src/ui/adxDraw.js): the letters, that row's middle under the chart's top edge, from row to row. */
+/** In lines: the letters, the volatility row's middle under the chart's top edge, from row to row. */
 export const TL_ROW = Object.freeze({ size: 0.3, y: 0.17, pitch: 0.36 });
 export const TL_WORDS = Object.freeze({
   forming: 'FORMING', active: 'ACTIVE', strong: 'STRONG', mayFail: 'BREAK', broken: 'BROKEN', retest: 'RETEST',
@@ -114,11 +114,11 @@ function fitted(lines, save, s, width) {
 }
 
 /**
- * Draws the two rows. rows: trendlineRowsOf's; G: the chart's { area, right (the candles' right edge), line, k (the ADX row's own
- * shrink), measure(c, str, size), text(c, str, x, y, size, color) → width (the ADX row's, with the rim), colors }.
+ * Draws the two rows. rows: trendlineRowsOf's; G: the chart's { area, right (the candles' right edge), line,
+ * measure(c, str, size), text(c, str, x, y, size, color) → width (with the rim), colors }.
  */
-export function trendlineRows(c, rows, { area, right, line, k = 1, measure, text, colors }) {
-  const s = TL_ROW.size * line * k, width = (str) => measure(c, str, s), say = (str, x, y, color) => text(c, str, x, y, s, color);
+export function trendlineRows(c, rows, { area, right, line, measure, text, colors }) {
+  const s = TL_ROW.size * line, width = (str) => measure(c, str, s), say = (str, x, y, color) => text(c, str, x, y, s, color);
   c.save();
   const x0 = area.x + width('M15') + 0.42 * s;
   let far = x0;

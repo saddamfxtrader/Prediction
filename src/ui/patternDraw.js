@@ -20,8 +20,8 @@
  *    kept): the pattern dashed, the forming point hollow and breathing with the market clock; the
  *    running candle's marks as the double tops' (hollow chevron, hollow grey cross, hollow ring).
  *  - Behind the candles (lines, glow, channel) and over them (bars and marks), clipped to the
- *    candles' area: never the price column or the top line; down behind the floating line at the
- *    chart's bottom. It never changes the price scale (what is off it is cut). Dimmed with the whole picture, once (no canvas opacity here).
+ *    candles' area: never the price column or the top line.
+ *    It never changes the price scale (what is off it is cut). Dimmed with the whole picture, once (no canvas opacity here).
  */
 import { DB_COLORS, DB_STYLE } from './doubleDraw.js';
 
@@ -75,7 +75,7 @@ function lastOf(cp, G) {
   return i >= 0 && G.list[i].t === cp.t ? i : -1;
 }
 
-/** Clips to the candles' area (never the price column or the top line; down behind the floating line at the chart's bottom). */
+/** Clips to the candles' area (never the price column or the top line). */
 function clipArea(c, G) {
   c.beginPath();
   c.rect(G.area.x, G.area.y, Math.max(0, G.right - G.area.x), G.area.h);

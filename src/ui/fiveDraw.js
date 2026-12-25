@@ -15,7 +15,7 @@ export function fiveOf(x) {
 }
 
 /** Over everything on the candles: the frame and the plate. k: as dipFront's (src/ui/dipDraw.js). */
-export function fiveFront(c, m, { area, right, line, strip, words = [], text, measure, roundRect, alpha }) {
+export function fiveFront(c, m, { area, right, line, words = [], text, measure, roundRect, alpha }) {
   const up = m.side > 0, color = up ? T.up : T.down, called = m.grade > 0 && !m.late, lit = called && m.grade === 2;
   if (called) {
     const w = (lit ? 0.13 : 0.06) * line, o = 0.07 * line + w / 2;
@@ -28,7 +28,7 @@ export function fiveFront(c, m, { area, right, line, strip, words = [], text, me
   // no wider than the candles' area: a narrow picture makes the plate smaller, never the words cut
   const k = Math.min(1, (right - area.x - 2 * gap) / (Math.max(head, foot) + 2 * pad)), U = k * u, P = k * pad, S = k * small;
   const w = k * (Math.max(head, foot) + 2 * pad), h = 2.1 * U, x = right - w - gap; // the corner away from where the price has come from
-  const y = up ? Math.max(area.y, ...words.filter((q) => q.x1 > x - gap).map((q) => q.y1)) + gap : area.y + area.h - strip - h - gap;
+  const y = up ? Math.max(area.y, ...words.filter((q) => q.x1 > x - gap).map((q) => q.y1)) + gap : area.y + area.h - h - gap;
   const ink = lit ? T.ink : called ? T.white : T.soft, quiet = lit ? T.ink : T.soft;
   roundRect(c, x, y, w, h, 0.34 * U);
   c.fillStyle = lit ? color : T.plate; c.fill();

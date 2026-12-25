@@ -46,10 +46,10 @@ function sign(c, x, y, r) {
 }
 
 /**
- * Over everything on the candles: the frame and the plate. k: { area, right, line, strip (the floating line's height), words: the ends { x1, y1 } of the words at the chart's
+ * Over everything on the candles: the frame and the plate. k: { area, right, line, words: the ends { x1, y1 } of the words at the chart's
  * top left (the plate goes under those it would lie on), text, measure, roundRect, alpha }.
  */
-export function dipFront(c, m, { area, right, line, strip, words = [], text, measure, roundRect, alpha }) {
+export function dipFront(c, m, { area, right, line, words = [], text, measure, roundRect, alpha }) {
   const up = m.side > 0, color = up ? T.up : T.down, lit = m.strong && !m.late;
   if (!m.chase && !m.late) {
     const w = (lit ? 0.13 : 0.06) * line, o = 0.07 * line + w / 2;
@@ -62,7 +62,7 @@ export function dipFront(c, m, { area, right, line, strip, words = [], text, mea
   // no wider than the candles' area: a narrow picture makes the plate smaller, never the words cut
   const k = Math.min(1, (right - area.x - 2 * gap) / (Math.max(head, foot) + 2 * pad)), U = k * u, P = k * pad, S = k * small, R = k * r;
   const w = k * (Math.max(head, foot) + 2 * pad), h = 2.1 * U, x = right - w - gap, atTop = m.chase ? !up : up; // away from the price
-  const y = atTop ? Math.max(area.y, ...words.filter((q) => q.x1 > x - gap).map((q) => q.y1)) + gap : area.y + area.h - strip - h - gap, ink = lit ? T.ink : m.late ? T.soft : T.white;
+  const y = atTop ? Math.max(area.y, ...words.filter((q) => q.x1 > x - gap).map((q) => q.y1)) + gap : area.y + area.h - h - gap, ink = lit ? T.ink : m.late ? T.soft : T.white;
   roundRect(c, x, y, w, h, 0.34 * U);
   c.fillStyle = lit ? color : T.plate; c.fill();
   c.lineWidth = Math.max(2, 0.07 * U); c.strokeStyle = lit ? T.white : m.chase ? T.no : m.late ? T.quiet : color; c.stroke();

@@ -57,11 +57,10 @@ const box = (pts) => ({ x0: Math.min(...pts.map((p) => p[0])), x1: Math.max(...p
 const { drawPip, chartOf, cardLines, structureLines, smcOf, trendOf, statusOf, volOf, COLORS, TREND_COLORS, CANDLE_BODY } = await import('../src/ui/pipDraw.js');
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { STRUCTURE_STYLE, structureWordOf } = await import('../src/ui/structureDraw.js');
-const { adxOf, adxWord, adxPlan, adxPlace, adxBetween, adxSegments } = await import('../src/ui/adxDraw.js');
+const { adxOf, adxPlan, adxPlace, adxBetween, adxSegments } = await import('../src/ui/adxDraw.js');
 const { buildContext } = await import('../src/session/context.js');
 const { shownStructure, structureOf } = await import('../src/analyzers/structure.js');
 const { trendHistory, trendAhead, TREND_DEPTHS } = await import('../src/analyzers/trend.js');
-const { amberOf } = await import('../src/analyzers/trendLife.js');
 const { trendlineHistory, trendlineReading } = await import('../src/analyzers/trendlines.js');
 const { doubleHistory, doubleReading } = await import('../src/analyzers/doubles.js');
 
@@ -148,7 +147,7 @@ function adxSaid({ c, L }) {
     parts: open.filter((q) => !chevron(q)).map((q) => ({ color: q.color, w: q.width, dash: q.dash.length > 0, pts: q.pts })),
     chevrons: open.filter(chevron).map((q) => ({ x: q.pts[1][0], y: q.pts[1][1], up: q.pts[1][1] < q.pts[0][1], color: q.color, disc: (1.25 / 0.55) * (q.pts[2][0] - q.pts[1][0]) })),
     dots: mine.filter((q) => q.round).map((q) => ({ ...q.round, hollow: !q.fill, color: q.color, after: q.after })),
-    words: c.texts.filter((t) => DEPTH.test(t.str)), tag: c.texts.filter((t) => t.str === 'ADX'),
+    words: c.texts.filter((t) => DEPTH.test(t.str) || t.str === 'ADX'), // (no name of a depth is written anywhere)
   };
 }
 /** The strokes that arrive at the middle x of a candle from the one before it, in a lane (1 under the candle, −1 over it), the nearest to the candle first. */
@@ -181,16 +180,13 @@ function placesOf(x, { c, L }) {
   return { slot, candles, bodies, mid: (t) => run - ((x.T - t) / M5) * slot, right: L.view?.x1 ?? run + slot / 2 };
 }
 const SIDE = { 1: TREND_COLORS.bull, [-1]: TREND_COLORS.bear, 0: TREND_COLORS.na };
-/** The mark right of a name in the row of names, with its colour ('' when there is none). */
-const markOf = (c, word) => { const m = c.texts.find((t) => /^[▲▼△▽–]$/.test(t.str) && t.size === word.size && t.y0 === word.y0 && t.x0 >= word.x1 - 1 && t.x0 < word.x1 + word.size); return m ? [m.str, m.color] : ['', null]; };
-
 /** The three marks of the M5 chip under the chart, Micro · Middle · Main: { up, color, look: 'on' (solid), 'risk' (solid, amber rim), 'out' (hollow), 'form' (hollow, dashed) } or null (a bar: no side). */
 function chipMarks({ c, L }) {
   const r = L.rows[1], label = c.texts.filter((t) => t.str === 'M5' && t.y0 >= r.y && t.y1 <= r.y + r.h).at(-1), next = c.texts.find((t) => t.str === 'M15' && t.y0 >= r.y && t.y1 <= r.y + r.h);
   const mine = (q) => q.x0 > label.x1 && q.x1 < next.x0 && q.y0 >= r.y && q.y1 <= r.y + r.h, tris = [...c.fills.map((q) => ({ ...q, fill: true })), ...c.strokes].filter((q) => mine(q) && q.pts.length === 3), mids = new Map();
   for (const q of tris) { const x = q.pts[0][0].toFixed(2); mids.set(x, [...(mids.get(x) ?? []), q]); }
   for (const q of c.fills.filter((b) => mine(b) && b.pts.length === 9 && b.y1 - b.y0 < 0.1 * L.line)) mids.set(((q.x0 + q.x1) / 2).toFixed(2), null);
-  return [...mids].sort((a, b) => a[0] - b[0]).map(([, q]) => q && { up: q[0].pts[0][1] < q[0].pts[1][1], color: q[0].color, look: q[0].fill ? (q.length > 1 ? 'risk' : 'on') : q[0].dash.length ? 'form' : 'out' });
+  return [...mids].sort((a, b) => a[0] - b[0]).map(([, q]) => q && { up: q[0].pts[0][1] < q[0].pts[1][1], color: q[0].color, look: q[0].fill ? (q.some((z) => z.color === TREND_COLORS.warn) ? 'risk' : 'on') : q[0].dash.length ? 'form' : 'out' }); // (a confirmed one has a white rim)
 }
 /** A depth's state made up: its side, phase and what else is changed. */
 const Q = (side, phase = side ? 'steady' : 'flat', o = {}) => ({ v: side * 1.1, side, was: side, to: 0, level: 3 * side, phase, way: null, fast: 0, last: side, age: 9, more: false, strength: side ? 79 : 9, ...o });
@@ -205,6 +201,9 @@ function struct(x, { choch, bos }) {
   return { choch: choch?.dir ?? 0, bos: bos?.dir ?? 0, chochT: choch ? at(choch.back).t : null, bosT: bos ? at(bos.back).t : null, chochBreak: br(choch) ?? null, bosBreak: br(bos) ?? null };
 }
 
+/** A trendline row of n lines, as wide as they get. */
+const tlRow = (n) => ({ lines: Array.from({ length: n }, (_, i) => ({ d: i % 2 ? -1 : 1, st: 'broken', n: 5, x: -12.4, live: null, sure: true, fails: 2 })) });
+
 // ---------- (a) the chart and the M5 card are the same ----------
 
 test('the chart says of I and E exactly what the M5 cards of the E / I line say: the same breaks, sides, lit and grey; in the floating window at every shape and on the dashboard', () => {
@@ -215,6 +214,7 @@ test('the chart says of I and E exactly what the M5 cards of the E / I line say:
       const m = model(x, { where }), said = saidOf(draw(m, view, aspect)), card = cardSays(m);
       assert.deepEqual(said, card, `${new Date(T).toISOString()} ${where} ${aspect.toFixed(2)}`);
       words += Object.keys(said).length; lit += Object.values(said).filter(Boolean).length;
+      for (const n of [0, 1, 3]) assert.deepEqual(saidOf(draw({ ...m, trendlineRows: { M1: tlRow(n), M15: tlRow(3 - n) } }, view, aspect)), card, `with the M1 and M15 rows: ${new Date(T).toISOString()} ${where} ${aspect.toFixed(2)}`);
     }
   }
   assert.ok(words > 600 && lit > 250, `${words} words, ${lit} lit`);
@@ -251,33 +251,29 @@ test('a new break shows on the chart in the same drawing as on the card', () => 
   assert.deepEqual(saidOf(draw(model(x, { smc: { internal: null, external: null } }))), {}, 'the card knows nothing: nothing on the chart');
 });
 
-test('the ADX names are the M5 chip\'s: for every mix of states the same three marks (way, colour, solid or hollow), Main\'s number the chip\'s, after "ADX", always in the same row', () => {
-  const x = moment(MOMENTS[0]), rows = new Set(), ambers = new Set(), W = TREND_COLORS.warn, kinds = [Q(1), Q(-1), Q(0), Q(1, 'start'), Q(-1, 'weakening', { v: -0.5 }), Q(1, 'weakening'), Q(-1, 'ending'), Q(1, 'ending'), Q(0, 'forming', { to: 1 }), Q(0, 'forming', { to: -1 }), Q(0, 'end')];
+/** How a depth's mark on the chip should look, said here a second time: as chipMarks gives it. */
+function chipWant(q, amber) {
+  const to = q.side || q.to;
+  if (!to) return null;
+  const look = !q.side ? 'form' : q.phase === 'ending' ? 'out' : amber ? 'risk' : 'on';
+  return { up: to > 0, color: look === 'out' && amber ? TREND_COLORS.warn : SIDE[to], look };
+}
+
+test('the strengths stand on the M5 chip alone: for every mix of states its three marks (way, colour, solid or hollow, amber) and Main\'s number; the chart writes no name and no number of them', () => {
+  const x = moment(MOMENTS[0]), ambers = new Set(), kinds = [Q(1), Q(-1), Q(0), Q(1, 'start'), Q(-1, 'weakening', { v: -0.5 }), Q(1, 'weakening'), Q(-1, 'ending'), Q(1, 'ending'), Q(0, 'forming', { to: 1 }), Q(0, 'forming', { to: -1 }), Q(0, 'end')];
   for (const [i, a] of kinds.entries()) for (const [j, b] of kinds.entries()) {
-    const M = rowWith(x, a, b, kinds[(i + 2 * j) % kinds.length]), r = draw(model(x, { trend: { ...x.trend, M5: M } })), said = adxSaid(r), chip = chipMarks(r);
-    assert.deepEqual(said.words.map((w) => w.str), ['Micro', 'Middle', 'Main']);
-    assert.equal(chip.length, 3);
-    TREND_DEPTHS.forEach((d, k) => {
-      const [mark, color] = markOf(r.c, said.words[k]), c = chip[k], at = `${d} ${M[d].phase} ${M[d].side}`;
-      assert.equal(said.words[k].color, SIDE[M[d].side], at);
-      if (!c) { assert.equal(mark, '–', at); return; }
-      const amber = amberSaid(M)[d];
-      if (amber) ambers.add(`${d} ${M[d].phase}`);
-      assert.equal(mark, { on: c.up ? '▲' : '▼', risk: c.up ? '▲' : '▼', out: c.up ? '△' : '▽', form: c.up ? '△' : '▽' }[c.look], at);
-      assert.equal(color, amber ? W : c.color, at);
-      assert.equal(c.look === 'risk' || (c.look === 'out' && c.color === W), amber, at);
-      if (c.look === 'on' || c.look === 'risk') assert.equal(c.color, SIDE[M[d].side], at);
-    });
-    const num = r.c.texts.filter((t) => t.str === '79' && t.y0 >= r.L.rows[1].y && t.y1 <= r.L.rows[1].y + r.L.rows[1].h);
-    assert.equal(r.c.texts.filter((t) => t.str === '79' && t.y0 === said.words[0].y0).length, TREND_DEPTHS.filter((d) => M[d].side).length, 'a number for every side');
-    assert.ok(num.length >= (M.main.side ? 1 : 0));
-    rows.add([said.tag[0].x0, said.tag[0].y0, said.words[0].x0].join());
+    const M = rowWith(x, a, b, kinds[(i + 2 * j) % kinds.length]), r = draw(model(x, { trend: { ...x.trend, M5: M } })), amber = amberSaid(M);
+    assert.deepEqual(chipMarks(r), TREND_DEPTHS.map((d) => chipWant(M[d], amber[d])), TREND_DEPTHS.map((d) => `${d} ${M[d].phase} ${M[d].side}`).join());
+    for (const d of TREND_DEPTHS) if (amber[d]) ambers.add(`${d} ${M[d].phase}`);
+    const nums = r.c.texts.filter((t) => t.str === '79'), row = r.L.rows[1];
+    if (M.main.side) assert.ok(nums.some((t) => t.y0 >= row.y && t.y1 <= row.y + row.h), 'Main\'s number on the chip');
+    assert.ok(nums.every((t) => t.y0 >= row.y), 'no number of them on the chart');
+    assert.equal(adxSaid(r).words.length, 0, 'no names');
   }
-  assert.equal(rows.size, 1);
   assert.deepEqual([...ambers].sort(), ['main ending', 'main start', 'main steady', 'main weakening', 'middle ending', 'middle weakening']);
 });
 
-test('the ADX at real moments: the lines end in the very row the card is made of, the names say it, and at the newest finished candle each line looks like it: in the floating window at every shape and on the dashboard', () => {
+test('the ADX at real moments: the lines end in the very row the card is made of, and at the newest finished candle each line looks like it: in the floating window at every shape and on the dashboard', () => {
   let lines = 0;
   for (const T of MOMENTS) {
     const x = moment(T), t = trendOf(x.trend), last = x.adx.rows.at(-1);
@@ -286,8 +282,7 @@ test('the ADX at real moments: the lines end in the very row the card is made of
     for (const [where, aspect, view] of [...SHAPES.map((a) => ['pip', a]), ['board', 1, { offset: 0 }], ['board', 0.75, { offset: 0 }]]) {
       const r = draw(model(x, { where }), view, aspect), said = adxSaid(r), at = `${new Date(T).toISOString()} ${where} ${aspect.toFixed(2)}`, chip = chipMarks(r);
       TREND_DEPTHS.forEach((d, i) => {
-        const word = adxWord(d, last[d], amberOf(last, d));
-        assert.deepEqual([said.words[i].str, said.words[i].color, markOf(r.c, said.words[i])[0]], [word.name, SIDE[last[d].side], word.mark], at);
+        assert.deepEqual(chip[i], chipWant(last[d], amberSaid(last)[d]), `${at} ${d}`);
         assert.equal(chip[i]?.up ?? null, last[d].side || last[d].to ? (last[d].side || last[d].to) > 0 : null, at);
       });
       lines += looksRight(x, r, said, x.done.length - 1, at);
@@ -417,7 +412,7 @@ test('what is drawn never moves later: on one price scale a closed candle\'s poi
     /** The picture when the newest candle was the k-th from the end, its places from the left of the timeline. */
     const then = (k) => {
       const list = all.slice(0, all.length - k), last = list.at(-1).t, rows = x.adx.rows.filter((r) => r.t <= last), ahead = last === x.T ? x.adx.ahead : [], row = rows.at(-1), off = (all.length - 45) * slot;
-      const plan = adxPlan(null, adxOf(row, { t: row.t, rows, ahead }), { all: list, i0: 0, midOf: (i) => i * slot - off, slot, slot0: slot, area, right: 1500, strip: 0, line: 79, measure: () => 1, lines: [] }), at = adxPlace(plan, py, colors), out = new Map();
+      const plan = adxPlan(null, adxOf(row, { t: row.t, rows, ahead }), { all: list, i0: 0, midOf: (i) => i * slot - off, slot, slot0: slot, area, right: 1500, line: 79, lines: [] }), at = adxPlace(plan, py, colors), out = new Map();
       for (const { d, lane, pts } of at) pts.forEach((p, i) => { const b = plan.points[i].b; if (b.t === x.T || i < 3 || p.x < 100) return; out.set(`${d} ${lane} ${b.t}`, p.t ? [p.y, p.t.kind, p.t.w, p.t.rgb.join(), p.t.dot, p.t.fast, p.cut, ...(pts[i - 1].t ? [0.2, 0.5, 0.8].map((s) => adxBetween(pts, i - 1, s).y) : [])] : null); });
       return out;
     };
@@ -433,7 +428,7 @@ test('what is drawn never moves later: on one price scale a closed candle\'s poi
 
 test('what the chip does not know is not on the chart: no M5 row, a broken one, other candles than the card\'s', () => {
   const x = moment(MOMENTS[0]);
-  const none = (o) => { const s = adxSaid(draw(model(x, o))); assert.deepEqual([s.parts.length, s.dots.length, s.words.length, s.tag.length], [0, 0, 0, 0]); };
+  const none = (o) => { const s = adxSaid(draw(model(x, o))); assert.deepEqual([s.parts.length, s.dots.length, s.words.length], [0, 0, 0]); };
   none({ trend: { ...x.trend, M5: null }, adx: x.adx });
   none({ trend: { ...x.trend, M5: rowWith(x, Q(1), Q(1), Q(1, 'steady', { strength: 400 })) }, adx: x.adx });
   none({ adx: null });
@@ -444,16 +439,12 @@ test('what the chip does not know is not on the chart: no M5 row, a broken one, 
   assert.equal(adxSaid(draw(m)).parts.length, 0);
 });
 
-test('the row of names: ▲ ▼ on, a hollow △ ▽ forming or ending, – without a side; amber as its line, never by its phase alone; the name in its side\'s colour, the number only with a side', () => {
-  const word = (q, amber) => { const w = adxWord('main', q, amber); return [w.name, w.side, w.mark, w.to, w.amber, w.num]; };
-  assert.deepEqual(word(Q(1)), ['Main', 1, '▲', 1, false, '79']);
-  assert.deepEqual(word(Q(-1, 'start')), ['Main', -1, '▼', -1, false, '79']);
-  assert.deepEqual(word(Q(-1, 'weakening')), ['Main', -1, '▼', -1, false, '79']);
-  assert.deepEqual(word(Q(-1, 'weakening'), true), ['Main', -1, '▼', -1, true, '79']);
-  assert.deepEqual(word(Q(1, 'ending')), ['Main', 1, '△', 1, false, '79']);
-  assert.deepEqual(word(Q(1, 'ending'), true), ['Main', 1, '△', 1, true, '79']);
-  assert.deepEqual(word(Q(0, 'forming', { to: -1 })), ['Main', 0, '▽', -1, false, '']);
-  assert.deepEqual(word(Q(0, 'end')), ['Main', 0, '–', 0, false, '']);
+test('at the chart\'s top left stands the volatility, where the depths\' names were: whatever the depths do, at every shape and on the dashboard, no name of them is anywhere', () => {
+  for (const T of MOMENTS) for (const [where, aspect, view] of [...SHAPES.map((a) => ['pip', a]), ['board', 1, { offset: 0 }], ['board', 1, { offset: 30, slot: 12 }]]) {
+    const r = draw(model(moment(T), { where }), view, aspect), first = r.c.texts.filter((t) => t.y0 >= r.L.chart.y - e && t.y0 < r.L.chart.y + 0.1 * r.L.line && t.x0 < r.L.chart.x + 1);
+    assert.deepEqual(first.map((t) => t.str), ['VOL']);
+    assert.equal(adxSaid(r).words.length, 0);
+  }
 });
 
 // ---------- (b) nothing of M1 or M15 on the chart ----------
@@ -472,7 +463,7 @@ test('whatever M1 and M15 are (structure, trend, unknown), the chart is the same
     ];
     for (const [where, view, aspect] of [['pip', undefined, 16 / 9], ['pip', undefined, 0.5625], ['board', { offset: 0 }, 1], ['board', { offset: 6 }, 1]]) {
       const now = draw(model(x, { where }), view, aspect), was = chartCalls(now), lines = now.c.calls.length;
-      assert.ok(was.some((s) => s.includes('ADX')) || view?.offset, 'the chart is among the calls compared');
+      assert.ok(was.some((s) => s.includes('VOL')) && was.length > 100, `the chart is among the calls compared: ${was.length}`);
       for (const o of ways) {
         const other = draw(model(x, { where, ...o }), view, aspect);
         assert.deepEqual(chartCalls(other), was);
@@ -543,12 +534,13 @@ test('no word lies on any other text, every text is inside: every shape, every v
   assert.equal(n, 10 * SHAPES.length * views.length);
 });
 
-test('the ADX lines never cover a candle\'s body or its own candle\'s wick, the row of names or the floating line, and are behind the candles, in the floating window and on the dashboard', () => {
+test('the ADX lines never cover a candle\'s body or its own candle\'s wick, the volatility\'s row or the chart\'s bottom, and are behind the candles, in the floating window and on the dashboard', () => {
   let n = 0;
   for (const T of MOMENTS) for (const [where, aspect, view] of [...SHAPES.map((a) => ['pip', a]), ['board', 1, { offset: 0 }], ['board', 1, { offset: 5 }], ['board', 1, { offset: 0, slot: 60 }], ['board', 1, { offset: 0, slot: 9 }], ['board', 1, { offset: 0, slot: 4 }]]) {
-    const x = moment(T), r = draw(model(x, { where }), view, aspect), { c, L } = r, said = adxSaid(r), { candles, bodies, right } = placesOf(x, r), at = `${new Date(T).toISOString()} ${where} ${aspect.toFixed(2)} ${JSON.stringify(view)}`;
+    const x = moment(T), r = draw({ ...model(x, { where }), vol: volOf({ level: 4, trend: 1, spike: true }) }, view, aspect), { c, L } = r, said = adxSaid(r), { candles, bodies, right } = placesOf(x, r), at = `${new Date(T).toISOString()} ${where} ${aspect.toFixed(2)} ${JSON.stringify(view)}`;
     assert.ok(candles.length > 5 && said.parts.length >= 3, at);
-    const names = { x1: Math.max(...said.words.map((w) => w.x1)), y1: said.tag[0].y1 }, floor = L.chart.y + L.chart.h - 0.7 * L.line, half = (bodies[0]?.w ?? 1) / 2, slot = placesOf(x, r).slot;
+    const word = c.texts.find((t) => t.str === 'VOLATILE'), vol = { x1: word.x1 + 2.8 * word.size, y1: word.y1 }, floor = L.chart.y + L.chart.h, // (the row at its widest: its arrows reach 2.8 letters beyond the word)
+       half = (bodies[0]?.w ?? 1) / 2, slot = placesOf(x, r).slot;
     const by = new Map(bodies.map((b) => [Math.round((b.x + half) / slot - (bodies[0].x + half) / slot), b]));
     for (const q of said.parts) for (const [px, y] of q.pts) {
       if (px < L.chart.x || px > right) continue;
@@ -559,11 +551,11 @@ test('the ADX lines never cover a candle\'s body or its own candle\'s wick, the 
         assert.ok(y + q.w / 2 <= b.y + room || y - q.w / 2 >= b.y + b.h - room, `${at}: over a body at ${px.toFixed(0)}`);
       }
       if (k) assert.ok(y - q.w / 2 > k.y1 - 0.1 || y + q.w / 2 < k.y0 + 0.1, `${at}: on its own candle`);
-      if (px < names.x1) assert.ok(y - q.w / 2 > names.y1 - 0.5, `${at}: in the row of names`);
-      assert.ok(y + q.w / 2 <= floor + 0.5, `${at}: under the floating line`);
+      if (px < vol.x1) assert.ok(y - q.w / 2 > vol.y1 - 0.5, `${at}: in the volatility's row`);
+      assert.ok(y + q.w / 2 <= floor + 0.5, `${at}: below the chart`);
     }
     for (const d of said.dots) if (d.x - d.r > L.chart.x && d.x < right) assert.ok(d.y - d.r >= L.chart.y - 0.5 && d.y + d.r <= floor + 0.5, `${at}: a dot cut off at ${d.x.toFixed(0)}, ${d.y.toFixed(0)}`);
-    for (const k of candles) if (k.x < names.x1 && k.x > L.chart.x) assert.ok(k.y0 > names.y1 - 0.1, `${at}: a candle in the row of names`);
+    for (const k of candles) if (k.x < vol.x1 && k.x > L.chart.x) assert.ok(k.y0 > vol.y1 - 0.1, `${at}: a candle in the volatility's row`);
     assert.ok(said.parts.every((q) => q.pts.length >= 2), 'behind the candles: every line is drawn before them (adxSaid)');
   }
   assert.ok(n > 100_000, `${n} places looked at`);
@@ -613,7 +605,7 @@ test('without the new keys the picture is what it always was: no ADX without `ad
   assert.deepEqual(m.chart.lines, structureLines(x.smc.external));
   assert.ok(m.chart.lines.every((b) => b.level === undefined));
   const { c, L } = draw(m), said = adxSaid({ c, L });
-  assert.deepEqual([said.parts.length, said.dots.length, said.words.length, said.tag.length], [0, 0, 0, 0]);
+  assert.deepEqual([said.parts.length, said.dots.length, said.words.length], [0, 0, 0]);
   assert.equal(c.texts.filter((t) => WORD.test(t.str)).length, 0);
 });
 

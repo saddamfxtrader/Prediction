@@ -46,7 +46,7 @@ function recorder() {
   return ctx;
 }
 
-const { drawPip, COLORS, TREND_COLORS, LEVEL_COLORS, LEVEL_GUTTER, chartOf, smcOf, statusOf, volOf } = await import('../src/ui/pipDraw.js');
+const { drawPip, COLORS, TREND_COLORS, LEVEL_COLORS, chartOf, smcOf, statusOf, volOf } = await import('../src/ui/pipDraw.js');
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { TL_COLORS, TL_STYLE, trendlinesOf } = await import('../src/ui/trendDraw.js');
 const { trendlineHistory, trendlineReading } = await import('../src/analyzers/trendlines.js');
@@ -84,7 +84,7 @@ const model = ({ tl, level, live = true, structure = STRUCT } = {}) => {
   if (tl !== undefined) m.trendlines = tl;
   return m;
 };
-/** A key level as the engine gives it (the price column at the right). */
+/** A key level as the engine gives it. */
 const LEVEL = { price: C.at(-1).c + 40, role: 'RES', tags: ['PDH'], str: 2, st: 'FRESH', dev: false, d: 0.8, a: 48 };
 
 function render(m, aspect = 16 / 9, radius = 80) {
@@ -95,7 +95,7 @@ function render(m, aspect = 16 / 9, radius = 80) {
   for (const [name, ...args] of c.calls) for (const x of args) if (typeof x === 'number') assert.ok(Number.isFinite(x), `${name} got ${x}`);
   return { c, L, width, height };
 }
-/** The candles' area (as pipDraw: the whole chart, down behind the floating line at its bottom), and its right edge (less the price column when a level engine runs). */
+/** The candles' area (as pipDraw: the whole chart). */
 const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h });
 
 /**
@@ -182,19 +182,19 @@ test('with trendlines their calls are only added, in two runs: the lines right b
   }
 });
 
-test('the lines are clipped to the candles\' area: never the price column or the top line, down behind the floating line at the chart\'s bottom', () => {
+test('the lines are clipped to the candles\' area: the whole width, down to the chart\'s bottom, never the top line', () => {
   for (const aspect of SHAPES) {
     for (const level of [undefined, LEVEL]) {
       const without = render(model({ level }), aspect).c.calls;
       const { c, L } = render(model({ tl: READING, level }), aspect);
       const [back] = inserted(c.calls, without);
-      const A = areaOf(L), gut = level ? Math.round(LEVEL_GUTTER * A.w) : 0;
+      const A = areaOf(L);
       const [s, b, rect, clip] = back.calls;
       assert.deepEqual([s[0], b[0], rect[0], clip[0]], ['save', 'beginPath', 'rect', 'clip']);
       const [, x, y, w, h] = rect;
       assert.ok(Math.abs(x - A.x) < 1e-6 && Math.abs(y - A.y) < 1e-6, `${aspect.toFixed(2)}: from the candles' top left`);
-      assert.ok(Math.abs(x + w - (A.x + A.w - gut)) < 1e-6, 'up to the price column (or the right edge without it)');
-      assert.ok(Math.abs(h - A.h) < 1e-6, 'down to the chart\'s bottom (behind the floating line)');
+      assert.ok(Math.abs(x + w - (A.x + A.w)) < 1e-6, 'up to the right edge, with a level or without');
+      assert.ok(Math.abs(h - A.h) < 1e-6, 'down to the chart\'s bottom');
     }
   }
 });

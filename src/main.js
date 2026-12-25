@@ -81,7 +81,7 @@ const levelFeed = new LevelFeed({ structures });
 /** The micro-trendline engine: the M5 engine's finished candles (its context) and the running candle, asks for nothing. */
 const trendlineFeed = new TrendlineFeed();
 /**
- * The micro trendlines of M1 and M15 for the two rows of words under the ADX line (the only thing of M1 and M15 in the chart's
+ * The micro trendlines of M1 and M15 for the two rows of words under the volatility's row (the only thing of M1 and M15 in the chart's
  * box, and never among its candles): the same candles and the kept seconds, asks for nothing.
  */
 const trendlineRowFeed = new TrendlineRowFeed({ structures, seconds: market.seconds });
