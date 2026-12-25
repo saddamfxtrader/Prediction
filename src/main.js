@@ -16,6 +16,7 @@ import { DipFeed } from './data/dipFeed.js';
 import { FiveFeed } from './data/fiveFeed.js';
 import { TrendlineFeed } from './data/trendlineFeed.js';
 import { TrendlineRowFeed } from './data/trendlineRowFeed.js';
+import { RangeRowFeed } from './data/rangeRowFeed.js';
 import { DoubleFeed } from './data/doubleFeed.js';
 import { PatternFeed } from './data/patternFeed.js';
 import { engulfReading } from './analyzers/engulfing.js';
@@ -81,10 +82,12 @@ const levelFeed = new LevelFeed({ structures });
 /** The micro-trendline engine: the M5 engine's finished candles (its context) and the running candle, asks for nothing. */
 const trendlineFeed = new TrendlineFeed();
 /**
- * The micro trendlines of M1 and M15 for the two rows of words under the volatility's row (the only thing of M1 and M15 in the chart's
- * box, and never among its candles): the same candles and the kept seconds, asks for nothing.
+ * The micro trendlines of M1 and M15 for the two rows of words under the volatility's row (with the ranges' rows the only thing of M1 and
+ * M15 in the chart's box, and never among its candles): the same candles and the kept seconds, asks for nothing.
  */
 const trendlineRowFeed = new TrendlineRowFeed({ structures, seconds: market.seconds });
+/** The ranges of M1 and M15 for the two rows under those, by the M5 ranges' own engine: the same candles and the kept seconds, asks for nothing. */
+const rangeRowFeed = new RangeRowFeed({ structures, seconds: market.seconds });
 /** The double top / bottom engine: the M5 engine's finished candles (its context) and the running candle, asks for nothing. */
 const doubleFeed = new DoubleFeed();
 /** The head & shoulders and flag engines: the same finished candles and the running candle, asks for nothing; a double top / bottom goes first. */
@@ -132,7 +135,7 @@ function pipModel() {
     flow: volumeFeed.value({ now: market.now(), judged: rsi && rsiFeed.last?.judged, rsi }),
     level: levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges }),
     trendlines: trendlineFeed.value({ history: fresh ? e.ctx.tl : null, running }),
-    trendlineRows: trendlineRowFeed.value({ now: market.now() }),
+    trendlineRows: trendlineRowFeed.value({ now: market.now() }), rangeRows: rangeRowFeed.value({ now: market.now() }),
     doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }),
     patterns: patternFeed.value({ hs: fresh ? e.ctx.hs : null, flag: fresh ? e.ctx.flag : null, running, doubles: doubleFeed.prev }),
     engulfing: fresh ? engulfReading(e.ctx.eng) : null, dip: dipNow(e), five: fiveNow(e) };

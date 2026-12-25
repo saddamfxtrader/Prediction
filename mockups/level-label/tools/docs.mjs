@@ -5,6 +5,7 @@
  *   docs/pip-levels-states.png  the label as it stands at other moments: its states, one to three dots, on its line, under the rows, off the scale
  *   docs/pip-trendline-rows.png the whole window with the M1 and M15 rows under the volatility's
  *   docs/pip-range.png          the whole window, wide and tall, with ranges: the one that runs and broken ones
+ *   docs/pip-range-rows.png     the same with the rows of M1's and M15's ranges: one that runs, one that broke
  *
  *   node mockups/level-label/tools/docs.mjs          (--list: the moments to choose from)
  */
@@ -14,7 +15,7 @@ import { start } from '../../tools/serve.mjs';
 
 const LIST = process.argv.includes('--list');
 /** The moments (UTC) shown. */
-const WHOLE = '2026-12-16T11:02', ROWS = '2026-12-19T07:17', RANGE = '2026-12-15T17:59';
+const WHOLE = '2026-12-16T11:02', ROWS = '2026-12-19T07:17', RANGE = '2026-12-15T17:59', RANGE_ROWS = '2026-12-16T12:13';
 const STATES = [
   ['2026-12-16T18:11', 'APPROACH: two dots'], ['2026-12-18T19:41', 'SWEPT: three dots'], ['2026-12-16T19:17', 'BROKEN: a faint dotted line'], ['2026-12-15T14:08', 'RETEST: a broken one the price is back at'],
   ['2026-12-15T12:29', 'far above the candles: at the top, with an arrow'], ['2026-12-16T07:11', 'far below the candles: at the bottom, with an arrow'],
@@ -25,11 +26,11 @@ try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   page.on('pageerror', (e) => { console.error('pageerror', e.message); process.exitCode = 1; });
   await page.goto(`${url}/mockups/doubles/data/candles.json`);
-  const out = await page.evaluate(async ({ base, LIST, WHOLE, ROWS, RANGE, STATES }) => {
+  const out = await page.evaluate(async ({ base, LIST, WHOLE, ROWS, RANGE, RANGE_ROWS, STATES }) => {
     const at = (f) => import(`${base}/src/${f}`);
     const { drawPip, chartOf, smcOf, trendOf, volOf, statusOf, CORNER_CSS } = await at('ui/pipDraw.js'), { pictureFrame, PIP_ZOOM } = await at('ui/videoPip.js');
     const { buildContext } = await at('session/context.js'), { trendlineHistory } = await at('analyzers/trendlines.js'), { structureOf, shownStructure } = await at('analyzers/structure.js'), { TrendFeed } = await at('data/trendFeed.js');
-    const { LevelFeed } = await at('data/levelFeed.js'), { TrendlineFeed } = await at('data/trendlineFeed.js'), { TrendlineRowFeed } = await at('data/trendlineRowFeed.js'), { volatilityHistory, volatilityNow, elapsedShare } = await at('analyzers/volatility.js');
+    const { LevelFeed } = await at('data/levelFeed.js'), { TrendlineFeed } = await at('data/trendlineFeed.js'), { TrendlineRowFeed } = await at('data/trendlineRowFeed.js'), { RangeRowFeed } = await at('data/rangeRowFeed.js'), { volatilityHistory, volatilityNow, elapsedShare } = await at('analyzers/volatility.js');
     const MS = { M1: 60_000, M5: 300_000, M15: 900_000 }, kept = await (await fetch(`${base}/mockups/doubles/data/candles.json`)).json();
     const C = Object.fromEntries(Object.keys(MS).map((id) => [id, kept[id].map(([t, o, h, l, c, v]) => ({ t, o, h, l, c, v }))]));
     const finished = (id, now) => C[id].filter((b) => b.t + MS[id] <= now).slice(-999);
@@ -44,7 +45,8 @@ try {
       return { live: true, status: statusOf({ connection: 'live', session: true, synced: true, stale: false }), chart: chartOf(recent, running, 'M5', ranges, left, smc),
         smc: smcOf({ M1: structureOf(m1, MS.M1), M15: structureOf(m15, MS.M15), M5: smc }), trend: trendOf(rows), adx: adx && { ...adx, rows: adx.rows.slice(-recent.length) },
         vol: volOf(volatilityNow(volatilityHistory(done), running, elapsedShare(left * 1000, MS.M5))), level: new LevelFeed({ structures }).value({ now, price: running.c, running, ranges }),
-        trendlines: new TrendlineFeed().value({ history: trendlineHistory(done), running }), trendlineRows: new TrendlineRowFeed({ structures, seconds: null }).value({ now }) };
+        trendlines: new TrendlineFeed().value({ history: trendlineHistory(done), running }), trendlineRows: new TrendlineRowFeed({ structures, seconds: null }).value({ now }),
+        rangeRows: new RangeRowFeed({ structures, seconds: { bars: new Map() } }).value({ now }) }; // (a whole minute: M15's running candle is made of M1 candles alone)
     };
     const time = (s) => Date.parse(`${s}:00Z`);
     if (LIST) {
@@ -71,8 +73,8 @@ try {
       s.fillStyle = '#e8ecf4'; s.font = '600 19px system-ui, sans-serif'; s.textBaseline = 'middle'; s.fillText(`${what}  ·  ${iso.replace('T', ' ')} UTC`, x, y + cap / 2);
       s.drawImage(cv, 0, top, W, cut, x, y + cap, W * k, cut * k); s.strokeStyle = '#263042'; s.strokeRect(x - 0.5, y + cap - 0.5, W * k + 1, cut * k + 1);
     });
-    return { 'pip-levels.png': pair(WHOLE), 'pip-range.png': pair(RANGE), 'pip-levels-states.png': cells.length ? states.toDataURL() : null, 'pip-trendline-rows.png': picture(time(ROWS), 16 / 9, 300).cv.toDataURL() };
-  }, { base: url, LIST, WHOLE, ROWS, RANGE, STATES });
+    return { 'pip-levels.png': pair(WHOLE), 'pip-range.png': pair(RANGE), 'pip-range-rows.png': pair(RANGE_ROWS), 'pip-levels-states.png': cells.length ? states.toDataURL() : null, 'pip-trendline-rows.png': picture(time(ROWS), 16 / 9, 300).cv.toDataURL() };
+  }, { base: url, LIST, WHOLE, ROWS, RANGE, RANGE_ROWS, STATES });
   if (LIST) console.log(out.rows.join('\n'));
   else for (const [f, png] of Object.entries(out)) if (png) { fs.writeFileSync(path.join(root, 'docs', f), Buffer.from(png.split(',')[1], 'base64')); console.log('wrote', `docs/${f}`); }
 } finally {
