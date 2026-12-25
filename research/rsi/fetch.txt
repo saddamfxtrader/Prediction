@@ -1,0 +1,4 @@
+$ node research/rsi/fetch.mjs <folder>
+M1 4001991 candles, 2018-12-01T00:00 → 2026-07-13T23:59, places where candles are missing 22, sha256 0e8031ab139e85b0c1fb5edf28afb5280103c6bbac362cb011cf0a31301bba80
+M5 800402 candles, 2018-12-01T00:00 → 2026-07-13T23:55, places where candles are missing 21, sha256 e5f14f6c04670264036592f27c07493cda4993ae0ff4bc4ff5a051dd1b2e2065
+M15 266803 candles, 2018-12-01T00:00 → 2026-07-13T23:45, places where candles are missing 21, sha256 d972bc71b161beb8c58ef1227f9f38c67293592ba70884a8120ddc04de673e42
