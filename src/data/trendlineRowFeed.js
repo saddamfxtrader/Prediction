@@ -27,6 +27,24 @@ export const TL_ROW_HOLD = 0.1;
 
 const tenth = (x) => Math.round(x * 10) / 10 || 0; // (never −0)
 
+/**
+ * The candle of length ms that opened at `open`, up to now: { h, l, c }, or null (not known up to now, or no trade in it yet).
+ * m1: the finished M1 candles (a longer candle is begun with them), bars: the kept 1-second bars.
+ */
+export function runningCandle({ m1, bars, open, ms, now }) {
+  const end = Math.min(candleStart(now, 1000), open + ms);
+  if (!bars || end <= open) return null;
+  let t = open, h = -Infinity, l = Infinity, c = null;
+  const add = (b) => { h = Math.max(h, b.h); l = Math.min(l, b.l); c = b.c; };
+  if (ms > 60_000) for (const b of m1 ?? []) if (b.t === t && t + 60_000 <= end) { add(b); t += 60_000; }
+  for (; t < end; t += 1000) {
+    const b = bars.get(t);
+    if (!b) break;
+    if (!b.empty && b.n !== 0) add(b);
+  }
+  return c === null || t < end - TL_ROW_LAG_MS ? null : { h, l, c };
+}
+
 export class TrendlineRowFeed {
   /** structures: the E / I structure feed (its kept candles of M1 and M15); seconds: the store of 1-second bars. */
   constructor({ structures = null, seconds = null } = {}) {
@@ -46,25 +64,10 @@ export class TrendlineRowFeed {
     return S.history;
   }
 
-  /** The candle that opened at `open`, up to now: { h, l, c }, or null (not known up to now, or no trade in it yet). */
-  #running(open, ms, now) {
-    const end = Math.min(candleStart(now, 1000), open + ms), bars = this.seconds?.bars;
-    if (!bars || end <= open) return null;
-    let t = open, h = -Infinity, l = Infinity, c = null;
-    const add = (b) => { h = Math.max(h, b.h); l = Math.min(l, b.l); c = b.c; };
-    if (ms > 60_000) for (const b of this.#candles('M1') ?? []) if (b.t === t && t + 60_000 <= end) { add(b); t += 60_000; }
-    for (; t < end; t += 1000) {
-      const b = bars.get(t);
-      if (!b) break;
-      if (!b.empty && b.n !== 0) add(b);
-    }
-    return c === null || t < end - TL_ROW_LAG_MS ? null : { h, l, c };
-  }
-
   #row({ id, ms }, now) {
     const H = this.#history(id), S = this.rows[id];
     if (!H || !(H.t >= candleStart(now, ms) - 2 * ms)) return null;
-    const running = this.#running(H.t + ms, ms, now), R = S.feed.value({ history: H, running });
+    const running = runningCandle({ m1: this.#candles('M1'), bars: this.seconds?.bars, open: H.t + ms, ms, now }), R = S.feed.value({ history: H, running });
     if (!R || !(R.a > 0)) return null;
     if (S.t !== H.t) Object.assign(S, { t: H.t, shown: new Map() });
     return { lines: R.lines.map((L) => {

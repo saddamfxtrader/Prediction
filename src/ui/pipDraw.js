@@ -21,7 +21,8 @@
  *    A small bolt before the word: a burst of the running candle is lifting the level now. It has no
  *    direction, so no green or red: cool slate and blue when slow, white at normal, then yellow,
  *    orange and magenta when restless (every pair told apart with every kind of colour vision).
- *    "--" when the data is not live or too short, never a guess. M1's and M15's trendline rows are right under it.
+ *    "--" when the data is not live or too short, never a guess. M1's and M15's trendline rows are right under it
+ *    (src/ui/trendlineRow.js), and under those the rows of their ranges (src/ui/rangeRow.js).
  *    Nothing else stands at the chart's edges: the key level's one label is on its own line (levelTab), so the
  *    candles have the chart's whole height, and in the floating window its whole width.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
@@ -104,6 +105,7 @@ import { VOL_LEVELS } from '../analyzers/volatility.js';
 import { ROLES as LEVEL_ROLES, STATES as LEVEL_STATES } from '../analyzers/levels.js';
 import { trendlinesOf, trendBack, trendFront, trendSegments } from './trendDraw.js';
 import { trendlineRowsOf, trendlineRows, TL_ROW } from './trendlineRow.js';
+import { rangeRowsOf, rangeRows } from './rangeRow.js';
 import { doublesOf, doubleBack, doubleFront } from './doubleDraw.js';
 import { patternsOf, patternBack, patternFront } from './patternDraw.js';
 import { engulfOf, engulfBack } from './engulfDraw.js';
@@ -930,11 +932,13 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     cc.strokeText?.(str, x, y);
     return text(cc, str, x, y, size, color, opts);
   };
-  // at the chart's top left the volatility's row, under it the M1 and M15 trendlines in two rows of words (undefined: none, the chart as ever)
+  // at the chart's top left the volatility's row, under it the M1 and M15 trendlines in two rows of words, under them their ranges in two (undefined: none, the chart as ever)
   const taken = [], vs = VOL_SIZE * line, vy = area.y + TL_ROW.y * line;
   if (ex.vol !== undefined) taken.push({ x0: area.x, x1: area.x + volLine(c, ex.vol, area.x, vy, vs, right - area.x, rimmed), y0: area.y, y1: vy + vs / 2 });
   const rowsEnd = ex.trendlineRows ? trendlineRows(c, ex.trendlineRows, { area, right, line, measure, text: rimmed, colors: ADX_COLORS }) : null;
   if (rowsEnd) taken.push({ x0: area.x, x1: rowsEnd.x1, y0: area.y, y1: rowsEnd.y1 });
+  const rangesEnd = ex.rangeRows ? rangeRows(c, ex.rangeRows, { area, right, line, measure, text: rimmed, plain: text, colors: ADX_COLORS }) : null;
+  if (rangesEnd) taken.push({ x0: area.x, x1: rangesEnd.x1, y0: area.y, y1: rangesEnd.y1 });
   // the key level's label: on its line, clear of those rows; every other word keeps clear of it
   // (on the chart's own price scale, a line that is off the chart: its label at that edge, as for a level beyond the scale)
   const lvAt = lvP?.scale && own && !onChart(py(LV.price)) ? { ...lvP, scale: false, side: py(LV.price) < area.y ? 1 : -1 } : lvP;
@@ -1717,6 +1721,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     level: model.level === undefined ? undefined : levelOf(model.level),
     trendlines: model.trendlines == null ? undefined : trendlinesOf(model.trendlines),
     trendlineRows: model.trendlineRows == null ? undefined : trendlineRowsOf(model.trendlineRows),
+    rangeRows: model.rangeRows == null ? undefined : rangeRowsOf(model.rangeRows),
     doubles: model.doubles == null ? undefined : doublesOf(model.doubles),
     patterns: model.patterns == null ? undefined : patternsOf(model.patterns),
     engulfing: model.engulfing == null ? undefined : engulfOf(model.engulfing),
