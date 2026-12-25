@@ -1,0 +1,61 @@
+app measured days 273
+trend side [75] 5 s late: 20738 signals, 76/day, win 57.4 % (+-0.7), PF 1.35, longest losing run 33, $+14.8 per $100 staked
+    $1->$2 rounds one at a time: 4931 rounds, 18/day, won 81.4 % (level = 75.0), PF 1.46, total $+1258 (+4.61/day), deepest fall $29
+    months: 25-10 56.9/82 25-11 57.3/80 25-12 57.8/81 26-01 58.5/82 26-02 59.2/83 26-03 57.0/81 26-04 59.0/84 26-05 56.2/81 26-06 54.6/79
+trend side [75] 60 s late: 20734 signals, 76/day, win 56.2 % (+-0.7), PF 1.28, longest losing run 32, $+12.4 per $100 staked
+    $1->$2 rounds one at a time: 4911 rounds, 18/day, won 81.0 % (level = 75.0), PF 1.42, total $+1175 (+4.30/day), deepest fall $25
+    months: 25-10 56.9/81 25-11 56.5/80 25-12 58.0/83 26-01 55.9/77 26-02 59.1/84 26-03 54.2/80 26-04 57.3/82 26-05 55.1/80 26-06 53.0/82
+any side [75] 5 s late: 20889 signals, 77/day, win 58.2 % (+-0.7), PF 1.39, longest losing run 24, $+16.4 per $100 staked
+    $1->$2 rounds one at a time: 5195 rounds, 19/day, won 82.6 % (level = 75.0), PF 1.58, total $+1571 (+5.75/day), deepest fall $41
+    months: 25-10 56.2/84 25-11 56.9/83 25-12 59.3/84 26-01 58.3/81 26-02 59.5/82 26-03 59.6/83 26-04 59.8/83 26-05 57.2/83 26-06 57.2/80
+any side [75] 60 s late: 20902 signals, 77/day, win 57.1 % (+-0.7), PF 1.33, longest losing run 24, $+14.2 per $100 staked
+    $1->$2 rounds one at a time: 5158 rounds, 19/day, won 81.1 % (level = 75.0), PF 1.43, total $+1258 (+4.61/day), deepest fall $33
+    months: 25-10 56.3/82 25-11 55.9/78 25-12 58.2/83 26-01 56.9/81 26-02 60.3/82 26-03 57.3/82 26-04 58.4/81 26-05 55.7/82 26-06 55.3/78
+trend side [20] 5 s late: 5668 signals, 21/day, win 59.2 % (+-1.3), PF 1.45, longest losing run 18, $+18.5 per $100 staked
+    $1->$2 rounds one at a time: 1616 rounds, 6/day, won 83.4 % (level = 75.0), PF 1.68, total $+544 (+1.99/day), deepest fall $23
+    months: 25-10 59.6/82 25-11 54.7/78 25-12 59.6/86 26-01 61.4/85 26-02 60.9/86 26-03 60.1/84 26-04 62.1/84 26-05 57.5/83 26-06 57.1/82
+trend side [20] 60 s late: 5672 signals, 21/day, win 58.1 % (+-1.3), PF 1.39, longest losing run 22, $+16.2 per $100 staked
+    $1->$2 rounds one at a time: 1606 rounds, 6/day, won 82.1 % (level = 75.0), PF 1.53, total $+454 (+1.66/day), deepest fall $26
+    months: 25-10 58.2/79 25-11 54.7/78 25-12 57.1/81 26-01 59.8/85 26-02 60.3/83 26-03 58.0/80 26-04 62.1/86 26-05 58.1/84 26-06 54.5/79
+any side [20] 5 s late: 5739 signals, 21/day, win 59.7 % (+-1.3), PF 1.48, longest losing run 16, $+19.4 per $100 staked
+    $1->$2 rounds one at a time: 1680 rounds, 6/day, won 84.3 % (level = 75.0), PF 1.79, total $+624 (+2.29/day), deepest fall $17
+    months: 25-10 58.2/84 25-11 59.9/86 25-12 62.1/85 26-01 59.5/87 26-02 60.4/83 26-03 61.6/85 26-04 58.7/81 26-05 57.5/84 26-06 59.8/83
+any side [20] 60 s late: 5742 signals, 21/day, win 57.5 % (+-1.3), PF 1.35, longest losing run 15, $+14.9 per $100 staked
+    $1->$2 rounds one at a time: 1654 rounds, 6/day, won 82.3 % (level = 75.0), PF 1.55, total $+486 (+1.78/day), deepest fall $22
+    months: 25-10 57.2/83 25-11 59.3/82 25-12 60.7/83 26-01 55.7/83 26-02 60.8/84 26-03 59.5/85 26-04 56.6/82 26-05 54.2/82 26-06 54.0/76
+trend side, whole minutes [75] 5 s late: 20733 signals, 76/day, win 57.2 % (+-0.7), PF 1.34, longest losing run 30, $+14.4 per $100 staked
+    $1->$2 rounds one at a time: 5007 rounds, 18/day, won 81.6 % (level = 75.0), PF 1.48, total $+1318 (+4.83/day), deepest fall $27
+    months: 25-10 56.2/81 25-11 57.3/79 25-12 58.3/84 26-01 57.9/82 26-02 58.4/83 26-03 56.4/80 26-04 59.2/84 26-05 56.0/80 26-06 54.6/80
+trend side, whole minutes [75] 60 s late: 20741 signals, 76/day, win 56.1 % (+-0.7), PF 1.28, longest losing run 25, $+12.3 per $100 staked
+    $1->$2 rounds one at a time: 4990 rounds, 18/day, won 80.9 % (level = 75.0), PF 1.41, total $+1177 (+4.31/day), deepest fall $43
+    months: 25-10 56.7/81 25-11 57.2/80 25-12 58.1/85 26-01 55.8/80 26-02 58.0/84 26-03 54.7/79 26-04 57.2/82 26-05 55.0/80 26-06 52.5/79
+trend side, 5 min apart [75] 5 s late: 20355 signals, 75/day, win 54.2 % (+-0.7), PF 1.18, longest losing run 10, $+8.3 per $100 staked
+    $1->$2 rounds one at a time: 10523 rounds, 39/day, won 79.4 % (level = 75.0), PF 1.28, total $+1851 (+6.78/day), deepest fall $47
+    months: 25-10 55.2/81 25-11 53.4/78 25-12 54.3/80 26-01 54.1/79 26-02 55.2/80 26-03 52.9/78 26-04 55.7/81 26-05 54.7/80 26-06 52.3/78
+trend side, 5 min apart [75] 60 s late: 20352 signals, 75/day, win 53.4 % (+-0.7), PF 1.15, longest losing run 12, $+6.8 per $100 staked
+    $1->$2 rounds one at a time: 10500 rounds, 38/day, won 78.2 % (level = 75.0), PF 1.20, total $+1356 (+4.97/day), deepest fall $53
+    months: 25-10 54.8/80 25-11 52.9/78 25-12 53.0/78 26-01 53.5/78 26-02 54.3/79 26-03 51.8/77 26-04 54.3/78 26-05 53.5/78 26-06 53.0/78
+trend side [5] 5 s late: 1484 signals, 5/day, win 61.9 % (+-2.5), PF 1.63, longest losing run 9, $+23.9 per $100 staked
+    $1->$2 rounds one at a time: 513 rounds, 2/day, won 84.8 % (level = 75.0), PF 1.86, total $+201 (+0.74/day), deepest fall $9
+    months: 25-10 65.5/92 25-11 58.3/83 25-12 61.4/80 26-01 61.9/86 26-02 58.7/82 26-03 64.5/86 26-04 64.0/85 26-05 63.4/88 26-06 59.2/82
+trend side [5] 60 s late: 1480 signals, 5/day, win 59.2 % (+-2.5), PF 1.45, longest losing run 11, $+18.4 per $100 staked
+    $1->$2 rounds one at a time: 508 rounds, 2/day, won 81.7 % (level = 75.0), PF 1.49, total $+136 (+0.50/day), deepest fall $17
+    months: 25-10 62.6/86 25-11 60.0/83 25-12 62.7/76 26-01 56.0/78 26-02 60.8/82 26-03 62.4/86 26-04 58.4/85 26-05 58.8/82 26-06 51.4/78
+any side [5] 5 s late: 1515 signals, 6/day, win 59.9 % (+-2.5), PF 1.50, longest losing run 12, $+19.9 per $100 staked
+    $1->$2 rounds one at a time: 512 rounds, 2/day, won 83.0 % (level = 75.0), PF 1.63, total $+164 (+0.60/day), deepest fall $12
+    months: 25-10 62.8/88 25-11 54.1/82 25-12 62.0/85 26-01 55.6/83 26-02 65.2/85 26-03 62.4/79 26-04 60.0/79 26-05 59.4/86 26-06 62.9/82
+any side [5] 60 s late: 1515 signals, 6/day, win 58.0 % (+-2.5), PF 1.38, longest losing run 15, $+16.0 per $100 staked
+    $1->$2 rounds one at a time: 505 rounds, 2/day, won 82.2 % (level = 75.0), PF 1.54, total $+145 (+0.53/day), deepest fall $20
+    months: 25-10 57.9/85 25-11 55.1/78 25-12 66.9/92 26-01 54.1/82 26-02 65.2/81 26-03 60.7/84 26-04 56.8/81 26-05 56.4/80 26-06 53.8/75
+trend side [300] 5 s late: 81571 signals, 299/day, win 54.0 % (+-0.3), PF 1.18, longest losing run 40, $+8.1 per $100 staked
+    $1->$2 rounds one at a time: 15834 rounds, 58/day, won 78.9 % (level = 75.0), PF 1.24, total $+2449 (+8.97/day), deepest fall $53
+    months: 25-10 54.3/78 25-11 54.0/78 25-12 54.2/80 26-01 54.1/79 26-02 55.5/79 26-03 52.6/79 26-04 54.8/80 26-05 54.2/79 26-06 52.7/78
+trend side [300] 60 s late: 81543 signals, 299/day, win 53.2 % (+-0.3), PF 1.14, longest losing run 46, $+6.4 per $100 staked
+    $1->$2 rounds one at a time: 15758 rounds, 58/day, won 78.3 % (level = 75.0), PF 1.21, total $+2101 (+7.70/day), deepest fall $47
+    months: 25-10 54.2/79 25-11 53.7/77 25-12 53.5/78 26-01 52.9/78 26-02 54.6/81 26-03 51.3/78 26-04 53.4/78 26-05 53.3/78 26-06 52.0/78
+any side [300] 5 s late: 82106 signals, 301/day, win 55.8 % (+-0.3), PF 1.26, longest losing run 37, $+11.5 per $100 staked
+    $1->$2 rounds one at a time: 16798 rounds, 62/day, won 80.1 % (level = 75.0), PF 1.34, total $+3446 (+12.62/day), deepest fall $43
+    months: 25-10 54.8/80 25-11 54.2/79 25-12 56.3/80 26-01 56.7/81 26-02 56.7/80 26-03 56.1/80 26-04 56.7/80 26-05 55.9/81 26-06 54.3/79
+any side [300] 60 s late: 82106 signals, 301/day, win 54.8 % (+-0.3), PF 1.21, longest losing run 37, $+9.6 per $100 staked
+    $1->$2 rounds one at a time: 16696 rounds, 61/day, won 79.2 % (level = 75.0), PF 1.27, total $+2776 (+10.17/day), deepest fall $58
+    months: 25-10 54.2/80 25-11 53.6/78 25-12 55.5/80 26-01 55.2/79 26-02 56.3/80 26-03 54.8/80 26-04 55.2/80 26-05 54.7/79 26-06 53.7/78

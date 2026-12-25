@@ -1,13 +1,17 @@
 /*
- * The app's two sounds, each once, when its M5 candle has just closed:
+ * The app's four sounds, each once, when its M5 candle (the last one: its M1 candle) has just closed:
  *  - the breakout of the M5 range (src/analyzers/range.js): a candle that closes above the
  *    range plays two rising notes, one that closes below it two falling, lower notes. A range broken
  *    by the E CHoCH candle itself sounds too, though the CHoCH drops it from the chart and the count;
  *  - the trend card's answer becoming CONFIRMED (src/data/trendFeed.js card): three rising notes for
  *    BULL SIDE ONLY, three falling ones for BEAR SIDE ONLY; not for the 70 % hint, and not again for the
- *    same side within an hour.
+ *    same side within an hour;
+ *  - a DIP on the chart (src/data/dipFeed.js), in its first minute only: two low notes and a higher one in a trend up, a lower one in a
+ *    trend down, softer in kind than the other two (a triangle wave); a STRONG DIP says its last note twice. DON'T CHASE has no sound;
+ *  - the five-minute call (src/data/fiveFeed.js), only with the trend and only when it is new (not said by one of the five minutes before): two very
+ *    short high notes, rising for UP, falling for DOWN; STRONG says the pair twice.
  * Never for an older candle read from history, and not again after a reload or a reconnect (the last one
- * played is remembered). Both at the same close: one after the other, the breakout first.
+ * played is remembered). More than one at the same close: one after the other, the breakout first, then the card, the DIP, the five-minute call.
  *
  * Browsers only let a page play sound after the user touched it: the first tap or key on the
  * page (the Pop out button too) starts the sound; one before that is not played.
@@ -23,10 +27,24 @@ export const CONFIRMED_TONES = Object.freeze({
   1: [[523.3, 0, 0.13], [659.3, 0.13, 0.13], [784, 0.26, 0.42]],
   '-1': [[659.3, 0, 0.13], [523.3, 0.13, 0.13], [440, 0.26, 0.42]],
 });
+/** By side, ±2: a STRONG DIP. The last note up: G4; down: C3. */
+export const DIP_TONES = Object.freeze({
+  1: [[196, 0, 0.11], [196, 0.17, 0.11], [392, 0.36, 0.34]],
+  '-1': [[196, 0, 0.11], [196, 0.17, 0.11], [131, 0.36, 0.4]],
+  2: [[196, 0, 0.11], [196, 0.17, 0.11], [392, 0.36, 0.2], [392, 0.62, 0.38]],
+  '-2': [[196, 0, 0.11], [196, 0.17, 0.11], [131, 0.36, 0.2], [131, 0.62, 0.44]],
+});
+/** By side, ±2: STRONG. Up: A5 then D6; down: D6 then A5, lower by an octave. */
+export const FIVE_TONES = Object.freeze({
+  1: [[880, 0, 0.07], [1174.7, 0.09, 0.14]],
+  '-1': [[587.3, 0, 0.07], [440, 0.09, 0.14]],
+  2: [[880, 0, 0.07], [1174.7, 0.09, 0.14], [880, 0.32, 0.07], [1174.7, 0.41, 0.2]],
+  '-2': [[587.3, 0, 0.07], [440, 0.09, 0.14], [587.3, 0.32, 0.07], [440, 0.41, 0.2]],
+});
 const VOLUME = 0.22;
 /** The silence between two sounds that come together (s). */
 const BETWEEN = 0.25;
-const KEY = 'btc-range-breakout-v1', CONFIRMED_KEY = 'btc-trend-confirmed-v1';
+const KEY = 'btc-range-breakout-v1', CONFIRMED_KEY = 'btc-trend-confirmed-v1', DIP_KEY = 'btc-dip-v1', FIVE_KEY = 'btc-five-v1';
 
 /**
  * The breakout of the candle that closed just before the one opening at openTime (candles of
@@ -59,13 +77,13 @@ export class Speaker {
   }
 
   /** Plays the notes (after a sound that is still playing), when sound has been started. */
-  play(notes = []) {
+  play(notes = [], wave = 'sine') {
     const ctx = this.ctx;
     if (!ctx || ctx.state === 'closed') return false;
     const t0 = Math.max(ctx.currentTime + 0.02, this.free);
     for (const [freq, at, len] of notes) {
       const osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.type = 'sine';
+      osc.type = wave;
       osc.frequency.setValueAtTime(freq, t0 + at);
       gain.gain.setValueAtTime(0.0001, t0 + at);
       gain.gain.exponentialRampToValueAtTime(VOLUME, t0 + at + 0.015);
@@ -83,8 +101,9 @@ export class Speaker {
 /** One kind of sound: the notes of its two directions, and the last one played, so that each plays once. */
 class Sound {
   /** storage: where the last one played is kept. speaker: shared by the page's sounds (not given: its own, from audio and doc). */
-  constructor(tones, key, { storage = globalThis.localStorage, speaker, ...own } = {}) {
+  constructor(tones, key, { storage = globalThis.localStorage, speaker, ...own } = {}, wave = 'sine') {
     this.tones = tones;
+    this.wave = wave;
     this.key = key;
     this.storage = storage;
     this.speaker = speaker ?? new Speaker(own);
@@ -105,7 +124,7 @@ class Sound {
   }
 
   /** The notes of one direction (+1 up, −1 down), when sound has been started. */
-  play(dir) { return this.speaker.play(this.tones[dir]); }
+  play(dir) { return this.speaker.play(this.tones[dir], this.wave); }
 }
 
 export class BreakoutSound extends Sound {
@@ -120,4 +139,18 @@ export class ConfirmedSound extends Sound {
 
   /** Plays the side that became CONFIRMED with the candle that just closed, once. sound: { t, dir } or null (src/data/trendFeed.js card). */
   check(sound) { return this.once(sound); }
+}
+
+export class DipSound extends Sound {
+  constructor(options) { super(DIP_TONES, DIP_KEY, options, 'triangle'); }
+
+  /** Plays the DIP of the candle that just closed, once, in its first minute. dip: src/data/dipFeed.js value() (null, late or DON'T CHASE: nothing). */
+  check(dip) { return dip?.kind === 'dip' && !dip.late ? this.once({ t: dip.t, dir: dip.side * (dip.strong ? 2 : 1) }) : 0; }
+}
+
+export class FiveSound extends Sound {
+  constructor(options) { super(FIVE_TONES, FIVE_KEY, options); }
+
+  /** Plays a new five-minute call with the trend, once, in its own minute. five: src/data/fiveFeed.js value() (null, late, not fresh: nothing). */
+  check(five) { return five?.fresh && !five.late ? this.once({ t: five.t, dir: five.side * (five.grade === 2 ? 2 : 1) }) : 0; }
 }

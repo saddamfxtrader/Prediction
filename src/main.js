@@ -12,18 +12,20 @@ import { VolumeFeed } from './data/volumeFeed.js';
 import { FuturesFeed } from './data/futuresFeed.js';
 import { LevelFeed } from './data/levelFeed.js';
 import { ScoreFeed } from './data/scoreFeed.js';
+import { DipFeed } from './data/dipFeed.js';
+import { FiveFeed } from './data/fiveFeed.js';
 import { TrendlineFeed } from './data/trendlineFeed.js';
 import { TrendlineRowFeed } from './data/trendlineRowFeed.js';
 import { DoubleFeed } from './data/doubleFeed.js';
 import { PatternFeed } from './data/patternFeed.js';
 import { engulfReading } from './analyzers/engulfing.js';
-import { Speaker, BreakoutSound, ConfirmedSound } from './ui/sound.js';
+import { Speaker, BreakoutSound, ConfirmedSound, DipSound, FiveSound } from './ui/sound.js';
 
 /*
  * One window: the trading sessions, under them the floating window's picture as the dashboard's chart
  * (scrolled and zoomed with a finger or the mouse, src/ui/chartBoard.js), and Pop out, on one market feed
  * (M5 for the chart and its ranges; its E / I line also shows M1 and M15). A range breakout plays its sound once,
- * and so does the trend card's answer when it becomes CONFIRMED.
+ * and so does the trend card's answer when it becomes CONFIRMED, and a DIP.
  */
 const win = document.getElementById('app-window');
 const sessions = new SessionBar(win.querySelector('[data-ref="sessions"]'));
@@ -37,6 +39,8 @@ const m5Candles = (e) => (e.session && e.ctx?.openTime === e.session.openTime ? 
 
 let floating = null;
 const speaker = new Speaker(), breakoutSound = new BreakoutSound({ speaker }), confirmedSound = new ConfirmedSound({ speaker });
+const dipSound = new DipSound({ speaker });
+const fiveSound = new FiveSound({ speaker });
 
 // Draw about twice a second: on live messages when the last drawing is 500 ms old, and
 // within 400 ms of any other change (the timer is the backup). The floating window follows.
@@ -45,6 +49,8 @@ const loop = new RenderLoop(() => {
   const m5 = market.engines.M5;
   breakoutSound.check(m5.session, m5.tf.ms);
   confirmedSound.check(trends.card({ now: market.now(), m5: m5Candles(m5) }).sound);
+  dipSound.check(dipNow(m5));
+  fiveSound.check(fiveNow(m5));
   board.refresh(boardModel);
   floating?.refreshPip();
 });
@@ -62,6 +68,14 @@ const futures = new FuturesFeed({ now: () => market.now(), onChange: () => loop.
 const volumeFeed = new VolumeFeed({ structures, seconds: market.seconds, futures });
 /** The structure score (Bearish % and Bullish % beside the E / I line): the same finished candles of M1 and M15 and the M5 engine's, asks for nothing. */
 const scoreFeed = new ScoreFeed({ structures });
+/** DIP and DON'T CHASE: the M5 engine's finished candles and the M15 ones above, asks for nothing. */
+const dipFeed = new DipFeed({ structures });
+/** What it says now; nothing while the data is not live. */
+const dipNow = (e) => (isLive(e) ? dipFeed.value({ now: market.now(), m5: m5Candles(e) }) : null);
+/** The five-minute call: the finished candles of M1 and M15 above and the M5 engine's, asks for nothing. */
+const fiveFeed = new FiveFeed({ structures });
+/** What it says for this minute; nothing while the data is not live. */
+const fiveNow = (e) => (isLive(e) ? fiveFeed.value({ now: market.now(), m5: m5Candles(e), dip: dipNow(e) }) : null);
 /** The key-level engine: the same finished candles and the M5 ranges, asks for nothing. */
 const levelFeed = new LevelFeed({ structures });
 /** The micro-trendline engine: the M5 engine's finished candles (its context) and the running candle, asks for nothing. */
@@ -94,6 +108,8 @@ const patternFeed = new PatternFeed();
  * The head & shoulders or flag (src/data/patternFeed.js): at most one, only when no double top / bottom is shown.
  * The engulfing candle (src/analyzers/engulfing.js): the newest one of the last hour, null when there is none.
  * The structure score (src/data/scoreFeed.js): the two cards beside the E / I line, new at most once a closed candle, dashes while it is not known.
+ * DIP or DON'T CHASE (src/data/dipFeed.js): for the running candle, null when there is nothing or the data is not live.
+ * The five-minute call (src/data/fiveFeed.js): for the running minute, null when there is nothing or the data is not live.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {
@@ -119,7 +135,7 @@ function pipModel() {
     trendlineRows: trendlineRowFeed.value({ now: market.now() }),
     doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }),
     patterns: patternFeed.value({ hs: fresh ? e.ctx.hs : null, flag: fresh ? e.ctx.flag : null, running, doubles: doubleFeed.prev }),
-    engulfing: fresh ? engulfReading(e.ctx.eng) : null };
+    engulfing: fresh ? engulfReading(e.ctx.eng) : null, dip: dipNow(e), five: fiveNow(e) };
 }
 
 /** The dashboard chart's own candles (every finished one of the download, to scroll back), from the latest picture model. */

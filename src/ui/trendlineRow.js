@@ -121,6 +121,7 @@ export function trendlineRows(c, rows, { area, right, line, k = 1, measure, text
   const s = TL_ROW.size * line * k, width = (str) => measure(c, str, s), say = (str, x, y, color) => text(c, str, x, y, s, color);
   c.save();
   const x0 = area.x + width('M15') + 0.42 * s;
+  let far = x0;
   // never the price column (cut at whole pixels: a cut within one would change the edges of every sign a little)
   const from = Math.floor(area.x - s), top = Math.floor(area.y);
   c.beginPath(); c.rect(from, top, Math.floor(right) - from, Math.ceil(area.h)); c.clip();
@@ -143,7 +144,9 @@ export function trendlineRows(c, rows, { area, right, line, k = 1, measure, text
       x += say(awayOf(L.x), x, y, colors.text) + 0.2 * s;
       for (let f = 0; f < fails; f++) { diamond(c, x + 0.28 * s, y, 0.3 * s, TL_COLORS.dim, true, s); x += 0.64 * s; }
       x += end - 0.2 * s;
+      far = Math.max(far, x);
     }
   });
   c.restore();
+  return { x1: far, y1: area.y + (TL_ROW.y + (IDS.length + 0.5) * TL_ROW.pitch) * line }; // where the rows' words end, for what must keep clear of them
 }

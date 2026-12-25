@@ -53,6 +53,9 @@
  *  - On the chart, the micro trendlines (src/analyzers/trendlines.js, drawn by src/ui/trendDraw.js;
  *    only with model.trendlines): short aqua diagonal lines behind the candles along the swings of a
  *    small leg, their touches, breaks and retests as small marks over the candles. None: the chart as ever.
+ *  - On the chart, DIP or DON'T CHASE (src/analyzers/dip.js, drawn by src/ui/dipDraw.js; only with model.dip), for one candle at a time:
+ *    a plate in the corner away from the price, with DIP a frame around the chart for the first minute, with DON'T CHASE a hatched field
+ *    behind the candles. A call to look, not to trade.
  *  - At the very bottom one line: the structure of M1, M5 and M15 (each from its own finished candles,
  *    src/analyzers/structure.js), I (the small swings) on the left, E (the large ones) on the right, a thin
  *    divider between; inside each, M1 · M5 · M15 left to right (no letters, no numbers: the order is the
@@ -111,6 +114,8 @@ import { lineSpan, structureLine, structureWords } from './structureDraw.js';
 import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxNames, adxSegments } from './adxDraw.js';
 import { trendOf, trendRow, TREND_ROW, TREND_H } from './adxCard.js';
 import { scoreOf, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
+import { dipOf, dipBack, dipFront } from './dipDraw.js';
+import { fiveOf, fiveFront } from './fiveDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -791,6 +796,7 @@ function volLine(c, vol, right, cy, size, maxW) {
  * ex.doubles (doublesOf; undefined: none, the chart as ever): the double top / bottom, its M (W) behind the candles, its marks over them.
  * ex.patterns (patternsOf; undefined: none, the chart as ever): the head & shoulders or flag, drawn as the double tops are.
  * ex.engulfing (engulfOf; undefined: none, the chart as ever): the engulfing candle's frame, behind the candles.
+ * ex.dip (dipOf; null or undefined: none, the chart as ever): DIP or DON'T CHASE, a plate in the corner away from the price.
  * ex.zoom (undefined: none, the chart as ever): the candles' width as a share of the usual one (the floating window: more candles).
  * ex.view (chartView's input; undefined: none, the chart as ever): scrolled back and zoomed (the dashboard), with
  * a price scale of round numbers in the column right of the candles (kept with a view even without a level engine).
@@ -899,7 +905,10 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     ...marks.filter(({ span }) => !span.early).map(({ b, span }) => level(py(b.price), span.x0, span.x1, b)),
   ];
   const adx = AX && adxPlace(AX, py, ADX_COLORS);
+  const DP = ex.dip && (!V || V.offset < 1) ? ex.dip : null; // of now: not over older candles the dashboard is scrolled back to
   clipOn();
+  const FV = ex.five && (!V || V.offset < 1) ? ex.five : null; // the five-minute call: of now too
+  if (DP) dipBack(c, DP, { area, right, line, alpha }); // DON'T CHASE: its field, behind everything on the candles
   if (adx) adxLines(c, adx, AX); // the depths' lines, behind everything that is drawn on the candles
   const egG = EG ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line } : null;
   if (egG) engulfBack(c, EG, egG); // the engulfing frame, behind the patterns and the candles
@@ -954,6 +963,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     return text(cc, str, x, y, size, color, opts);
   };
   const taken = AX ? adxNames(c, AX, ADX_COLORS, rimmed) : [];
+  const topWords = [...taken]; // (the CHoCH / BOS words are added to `taken` below)
   const wordArea = gut ? { ...tags, w: tags.w - gut } : tags; // the words stay out of the price column and the floating line
   // (with a view: a word only for a line in the window, centred on its part there)
   const worded = !V ? marks : marks.filter(({ b, span }) => span.early || (inView(span.x0, span.x1) && onChart(py(b.price))))
@@ -982,7 +992,10 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // (hi and lo: the prices at the box's top and bottom)
   if (V) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area: tags, gut, line, band: lvBand, priceY: priceLine ? priceY : null });
   // the M1 and M15 trendlines in two rows of words under the ADX line (undefined: none, the chart as ever); they take no room: nothing else moves
-  if (ex.trendlineRows) trendlineRows(c, ex.trendlineRows, { area, right, line, k: AX?.legend.k, measure, text: rimmed, colors: ADX_COLORS });
+  const rowsEnd = ex.trendlineRows ? trendlineRows(c, ex.trendlineRows, { area, right, line, k: AX?.legend.k, measure, text: rimmed, colors: ADX_COLORS }) : null;
+  const plate = { area, right, line, strip, words: rowsEnd ? [...topWords, rowsEnd] : topWords, text, measure, roundRect, alpha };
+  if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
+  else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
   // the floating line at the bottom of the chart, over everything on it (it takes no room of its own: what
   // lies behind it is drawn whole and shows between its texts): the key level's reading at its left, the
   // market's volatility at its right
@@ -1720,6 +1733,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * trendlines on the chart (src/ui/trendDraw.js); with the key missing or null the chart is drawn exactly as before.
  * doubles (optional, src/analyzers/doubles.js doubleReading; null: none now): the double top / bottom on the chart (src/ui/doubleDraw.js); with the key missing or null the chart is drawn exactly as before.
  * patterns (optional, src/data/patternFeed.js: hsReading or flagReading; null: none now): the head & shoulders or flag (src/ui/patternDraw.js); engulfing (optional, src/analyzers/engulfing.js engulfReading; null: none now): the engulfing frame (src/ui/engulfDraw.js); with the keys missing or null the chart is drawn exactly as before.
+ * dip (optional, src/data/dipFeed.js; null: nothing now): DIP or DON'T CHASE on the chart (src/ui/dipDraw.js); with the key missing or null the chart is drawn exactly as before.
+ * five (optional, src/data/fiveFeed.js; null: nothing now): the five-minute call on the chart (src/ui/fiveDraw.js), over DIP's plate; with the key missing or null the chart is drawn exactly as before.
  * score (optional, src/data/scoreFeed.js; not known: dashes): the structure score's two cards, Bearish % and Bullish %, at the left of the
  * E / I line with its six cards moved to the right, all of them a little smaller where the line is narrow (shareSmc, src/ui/scoreDraw.js);
  * with the key missing the line is drawn exactly as before.
@@ -1765,6 +1780,8 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     doubles: model.doubles == null ? undefined : doublesOf(model.doubles),
     patterns: model.patterns == null ? undefined : patternsOf(model.patterns),
     engulfing: model.engulfing == null ? undefined : engulfOf(model.engulfing),
+    dip: model.dip == null ? undefined : dipOf(model.dip),
+    five: model.five == null ? undefined : fiveOf(model.five),
   });
   const share = score ? shareSmc(L.smc, L.line) : null;
   smcLine(c, model.smc ?? smcOf(null), share?.six ?? L.smc, L.line);
