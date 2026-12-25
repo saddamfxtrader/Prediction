@@ -41,6 +41,7 @@ function recorder() {
 }
 
 const { drawPip, pipLayout, COLORS, TREND_COLORS, chartOf, smcOf, statusOf, volOf, levelOf, LEVEL_COLORS, LEVEL_CAP_ATR } = await import('../src/ui/pipDraw.js');
+const { RANGE_COLORS, rangeEdge } = await import('../src/ui/rangeDraw.js');
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { ROLES, STATES } = await import('../src/analyzers/levels.js');
 
@@ -314,10 +315,25 @@ test('with a range and the E CHoCH / BOS lines on the chart: they stay as they a
     const words = c.texts.filter((t) => /CHoCH|BOS/.test(t.str));
     assert.ok(words.length >= 1, 'the structure words are still there');
     for (const w of words) assert.ok(w.x1 <= A.x + A.w + 1e-6);
-    // the blue range edges, the amber POC and the structure lines are drawn as ever
-    assert.ok(c.bars.some((b) => b.color === COLORS.poc));
-    assert.ok(c.bars.some((b) => b.color === COLORS.info));
+    // the range's outline, its POC and the structure lines are drawn as ever
+    assert.ok(c.strokes.some((s) => s.color === RANGE_COLORS.run.edge));
+    assert.ok(c.strokes.some((s) => s.color === RANGE_COLORS.run.poc));
     assert.ok(c.bars.some((b) => b.color === COLORS.bull));
+  }
+});
+
+test('a level at the price of a range\'s edge is not lost under the outline: its dashes run on inside that edge, and only there', () => {
+  const own = rangeOf(40, 12), inks = (c) => c.strokes.filter((s) => s.color === RANGE_COLORS.level);
+  for (const aspect of SHAPES) {
+    for (const [price, end] of [[own.hi, 0], [own.lo, 1]]) {
+      const { c, L } = render(model(lv(price), { ranges: [own] }), aspect), w = rangeEdge(L.line, true);
+      const ys = c.strokes.find((s) => s.color === RANGE_COLORS.run.edge).pts.map(([, y]) => y), edge = end ? Math.max(...ys) : Math.min(...ys), [dash] = inks(c);
+      assert.equal(inks(c).length, 1, `${aspect.toFixed(2)}: one edge`);
+      assert.ok(dash.pts.every(([, y]) => Math.abs(y - edge) < 1e-6) && dash.width < w && dash.width > 0.4 * w && dash.dash.length === 2, 'inside the edge, which stays seen around it');
+      assert.equal(violetStrokes(c).length, 1, 'the level\'s own line as ever');
+    }
+    assert.equal(inks(render(model(lv((own.hi + own.lo) / 2), { ranges: [own] }), aspect).c).length, 0, 'in the middle of the range: nothing to add');
+    assert.equal(inks(render(model(null, { ranges: [own] }), aspect).c).length, 0, 'no level: nothing');
   }
 });
 

@@ -25,14 +25,13 @@
  *    Nothing else stands at the chart's edges: the key level's one label is on its own line (levelTab), so the
  *    candles have the chart's whole height, and in the floating window its whole width.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
- *    a thin line at its high and at its low (the box of its candle bodies: it never grows) and
- *    its POC, a stronger amber line (its strongest price), from its first candle on. While it
- *    runs the three reach the right edge (the running candle): every candle that closes inside
+ *    a room (src/ui/rangeDraw.js) as high as the box of its candle bodies (it never grows), from its first candle on,
+ *    with a thick outline, its small volume profile from the left edge while its own candles are shown, and
+ *    its POC, a light dashed line (its strongest price). While it
+ *    runs it is deep blue with an ice-blue outline and reaches the right edge (the running candle): every candle that closes inside
  *    adds its volume, so the POC moves to where it traded the most. Once a body closes beyond,
- *    they end at the middle of that breakout candle and the POC stays where it was. A small
- *    volume profile from its left edge (white bars, the fullest one amber) while its own candles
- *    are shown. Blue edges while it runs; after a breakout the broken edge turns green (above)
- *    or red (below), the other one grey, and a small ▲ / ▼ marks the breakout candle. A failed
+ *    it ends at the middle of that breakout candle, in a quiet grey blue, and the POC stays where it was;
+ *    a small ▲ / ▼ in green / red marks the breakout candle. A failed
  *    breakout (price closed back before it went far) is a hollow grey △ / ▽ on its candle, the
  *    same range running on (one place, one range: no second box). When E CH
  *    turns, those of the old trend are gone (the ones since the I CHoCH that began the new
@@ -112,12 +111,13 @@ import { lineSpan, structureLine, structureWords } from './structureDraw.js';
 import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxSegments } from './adxDraw.js';
 import { trendOf, trendRow, TREND_ROW, TREND_H } from './adxCard.js';
 import { scoreOf, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
+import { rangeBack, rangeFront, rangeEdge, rangeEdges, rangeScale, profileWidth } from './rangeDraw.js';
 import { dipOf, dipBack, dipFront } from './dipDraw.js';
 import { fiveOf, fiveFront } from './fiveDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
-  text: '#eef1f7', muted: '#aab2c3', bg: '#05070b', line: '#263042', poc: '#f5b83d', vol: '#ffffff',
+  text: '#eef1f7', muted: '#aab2c3', bg: '#05070b', line: '#263042', poc: '#f5b83d',
 };
 /** Corner radius of a phone's floating window in CSS px (Android about 28): the margin is sized from it. */
 export const CORNER_CSS = 28;
@@ -533,41 +533,8 @@ function rangeSpan(list, r) {
   return { i0, i1, iOut, out };
 }
 
-/**
- * Line widths: a range's edges thin, its POC stronger, the price now as thin as the edges
- * (2, 3 and 2 px in a 1280 × 720 picture).
- */
-const rangeLines = (line) => ({ edge: Math.max(1, 0.025 * line), poc: Math.max(1.5, 0.038 * line), price: Math.max(1, 0.025 * line) });
-
-/** The width of a range's volume profile (its fullest bar): from x0, the range drawn to xEnd. */
-const profileWidth = (x0, xEnd, slot) => Math.min(0.45 * (xEnd - x0), 5 * slot);
-
-/**
- * A range, behind the candles: while its own candles (x0 .. x1) are shown, its volume profile
- * (white bars from its left edge, plain to see; the fullest one, the POC's, amber), and over it a
- * thin line at its high and at its low from its first candle shown (x0) to xEnd (the right edge
- * while it runs, the breakout candle's middle once broken).
- */
-function rangeBack(c, r, x0, x1, xEnd, py, line, slot) {
-  const { edge } = rangeLines(line);
-  const yT = py(r.hi), yB = py(r.lo), dir = r.out?.dir ?? 0;
-  if (x1 > x0) { // its own candles are shown (none: no profile)
-    const bins = Array.isArray(r.profile) ? r.profile : [];
-    const binH = (yB - yT) / Math.max(1, bins.length), gap = Math.min(2, binH * 0.25);
-    const maxW = profileWidth(x0, xEnd, slot);
-    bins.forEach((v, k) => {
-      const w = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) * maxW : 0;
-      if (w < 0.5) return;
-      c.fillStyle = k === r.pocBin ? COLORS.poc : COLORS.vol;
-      c.fillRect(x0 + edge, yB - (k + 1) * binH + gap / 2, w, Math.max(1, binH - gap));
-    });
-  }
-  const grey = alpha(COLORS.na, 0.55);
-  c.fillStyle = dir < 0 ? grey : dir > 0 ? COLORS.bull : COLORS.info;
-  c.fillRect(x0, yT - edge / 2, xEnd - x0, edge);
-  c.fillStyle = dir > 0 ? grey : dir < 0 ? COLORS.bear : COLORS.info;
-  c.fillRect(x0, yB - edge / 2, xEnd - x0, edge);
-}
+/** The width of the line at the price now: 2 px in a 1280 × 720 picture. */
+const priceWidth = (line) => Math.max(1, 0.025 * line);
 
 /**
  * A small ▲ (up) or ▼ (down) beyond the breakout candle, inside the area: the other side when no
@@ -844,15 +811,15 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // newest candle at the right edge (moved right by the view's offset: `edge` is then off the chart)
   const shift = V ? V.offset * slot : 0, edge = right + shift;
   const midOf = (i) => right - (objs.length - 1 - i) * slot - slot / 2 + shift;
-  // the ranges seen: from their first candle shown (x0; own candles up to x1) on to the right
-  // edge while they run, to the breakout candle's middle once broken (xEnd)
+  // the ranges seen: from their first candle shown (x0; own candles up to x1; began: that is where the range began) on to
+  // the right edge while they run, to the breakout candle's middle once broken (xEnd)
   const drawn = (ch.ranges ?? []).map((r) => {
     const span = rangeSpan(objs, r);
     if (!span) return null;
     const x0 = Math.max(area.x, span.i0 < 0 ? area.x : midOf(span.i0) - slot / 2);
     const x1 = span.i1 < 0 ? area.x : midOf(span.i1) + slot / 2;
     const xEnd = span.iOut >= 0 ? midOf(span.iOut) : span.out ? x1 : edge;
-    return xEnd > x0 ? { r, span, x0, x1, xEnd } : null;
+    return xEnd > x0 ? { r, span, runs: !span.out, x0, x1, xEnd, began: span.i0 >= 0 && midOf(span.i0) - slot / 2 >= area.x - 1e-6 } : null;
   }).filter(Boolean);
   // the latest CHoCH and BOS lines whose breaking candle is shown (of the M5 card's, also those further back: `early`, at the left edge)
   const marks = (ch.lines ?? []).map((b) => ({ b, span: lineSpan(objs, b, midOf, area) })).filter((m) => m.span);
@@ -865,6 +832,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const lvP = LV ? levelPlan(LV, hi, lo) : null; // the key level: on the scale (within LEVEL_CAP_ATR of the candles), else only its label at the edge
   if (lvP?.scale) { hi = Math.max(hi, LV.price); lo = Math.min(lo, LV.price); }
   if (!(hi > lo)) { hi += 1; lo -= 1; }
+  ({ hi, lo } = rangeScale(drawn.filter((d) => inView(d.x0, d.xEnd)), { hi, lo }, area.h, line)); // and the outlines of the boxes
   // the M5 card's ADX depths (undefined: the chart as ever): their lines; room for them and for the row at the top left, only what is missing
   const AX = ex.adx ? adxPlan(c, ex.adx, { all, i0: all.length - objs.length, midOf, slot, slot0, area, right, line,
     tops: new Set(drawn.filter((d) => d.span.out).map((d) => d.span.out.t)),
@@ -887,7 +855,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const clipOn = () => { if (!V) return; c.save(); c.beginPath(); c.rect(area.x, area.y, right - area.x, area.h); c.clip(); };
   const clipOff = () => { if (V) c.restore(); };
   clipOn();
-  for (const d of drawn) rangeBack(c, d.r, d.x0, d.x1, d.xEnd, py, line, slot);
+  const rangeG = { py, line, slot, levelY: lvP?.scale ? py(LV.price) : null };
+  for (const d of drawn) rangeBack(c, d, rangeG);
   clipOff();
   if (lvP?.scale) { // behind the candles (with a view, clipped to the chart's box: it may be moved off it)
     if (V) { c.save(); c.beginPath(); c.rect(area.x, area.y, area.w, area.h); c.clip(); }
@@ -897,7 +866,10 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // the lines on the chart (what a word keeps clear of): the ranges', the key level's, the trendlines', the structure's
   const level = (y, x0, x1, b = null) => ({ x0, x1, y0: y, y1: y, b });
   const rules = [
-    ...drawn.flatMap(({ r: g, x0, xEnd }) => [g.hi, g.lo, g.poc].map((p) => level(py(p), x0, xEnd))),
+    ...drawn.flatMap(({ r: g, runs, x0, xEnd }) => { // (an edge is thick: both its sides)
+      const { top, bottom } = rangeEdges(g, runs, rangeG), half = rangeEdge(line, runs) / 2;
+      return [top - half, top + half, bottom - half, bottom + half, py(g.poc)].map((y) => level(y, x0, xEnd));
+    }),
     ...(lvP?.scale ? [level(py(LV.price), area.x, area.x + area.w)] : []),
     ...marks.filter(({ span }) => !span.early).map(({ b, span }) => level(py(b.price), span.x0, span.x1, b)),
   ];
@@ -933,12 +905,11 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     for (const [x, y, w, h] of rects) c.rect(x, y, w, h);
     c.fill();
   }
-  // over the candles: each range's POC line (its strongest price), the hollow marks of its failed
+  // over the candles: each range's outline and its POC line (its strongest price), the hollow marks of its failed
   // breakouts and the mark on its breakout candle
-  const { poc } = rangeLines(line);
-  for (const { r: rg, span, x0, xEnd } of drawn) {
-    c.fillStyle = COLORS.poc;
-    c.fillRect(x0, py(rg.poc) - poc / 2, xEnd - x0, poc);
+  for (const d of drawn) {
+    const { r: rg, span } = d;
+    rangeFront(c, d, rangeG);
     for (const f of failedOf(rg)) {
       const k = objs.findIndex((b) => b.t === f.t);
       if (k >= 0) breakoutMark(c, objs[k], midOf(k), f.dir, py, area, line, true);
@@ -984,7 +955,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const priceY = Number.isFinite(ch.price) ? py(ch.price) : NaN;
   const priceLine = Number.isFinite(ch.price) && ch.running && (!V || (priceY >= area.y && priceY <= area.y + area.h));
   if (priceLine) {
-    const was = c.globalAlpha, { price } = rangeLines(line);
+    const was = c.globalAlpha, price = priceWidth(line);
     c.globalAlpha = was * 0.35;
     c.fillStyle = COLORS.text;
     c.fillRect(area.x, py(ch.price) - price / 2, area.w, price);
@@ -1059,7 +1030,7 @@ export function chartView(view, n, width, slot0) {
  * The key level (src/analyzers/levels.js): ONE horizontal line across the chart, behind the candles,
  * and on it one label with all there is to say, in one row.
  *  - The line is violet and dashed (a dash pattern and a width per state, so it is told from the
- *    blue range lines, the amber POC and the green / red structure lines without the colour: with
+ *    ranges' blue outlines, their POC and the green / red structure lines without the colour: with
  *    some kinds of colour vision violet and blue look alike). Behind the candles: it never hides one.
  *  - The label (levelTab) stands on the line at the chart's left, over the oldest candles: the names the level is made of,
  *    three dots for its importance (as many filled as it has), its state, its price and its distance in ATR. Its
