@@ -32,6 +32,8 @@ const M1 = 60_000, M5 = 300_000, M15 = 900_000, H1 = 3_600_000, TFS = Object.fre
 /** H1's two averages, the closed hours their gap is measured against, and the fewest hours that say anything. */
 const HOUR = Object.freeze({ fast: 9, slow: 21, usual: 20, least: 60 });
 const NOTHING = Object.freeze({ bull: null, bear: null, neutral: null, lit: null });
+/** What the picture shows of a score. main: the main trend's side; back: the points of Neutral that are a pullback's, 0 when none runs. */
+const shownOf = (s) => Object.freeze({ bull: s.bull, bear: s.bear, neutral: s.neutral, lit: s.lit, main: s.main, back: s.pullback ? Math.round(s.back) : 0 });
 
 const emaLast = (closes, n) => { let e = closes[0]; for (const c of closes) e += (2 / (n + 1)) * (c - e); return e; };
 
@@ -42,6 +44,12 @@ export function hourGap(m15) {
   let v = 0;
   for (let i = n - HOUR.usual; i < n; i++) v += (c[i] - c[i - 1]) ** 2 / HOUR.usual;
   return v > 0 ? (emaLast(c, HOUR.fast) - emaLast(c, HOUR.slow)) / Math.sqrt(v) : null;
+}
+
+/** The main trend, by DIP's own rule (src/analyzers/dip.js): H1's two averages, when neither M15's Main nor the trend card (trendBias) is against them; 0: none. */
+export function mainTrend(hour, rows, card) {
+  const side = Math.sign(hour ?? 0);
+  return side && rows.M5 && rows.M15 && rows.M15.main.side !== -side && card.side !== -side ? side : 0;
 }
 
 /** The newest break of each structure of a timeframe (structureOf). */
@@ -71,6 +79,7 @@ export function marketFacts({ T, m1, m15, ctx, kept = {}, flow }) {
   const rows = each((tf) => of('trend', tf, () => trendHistory(L[tf], tf))?.rows.at(-1) ?? null);
   const lines = (H) => (trendlineReading(H, null)?.lines ?? []).map((l) => ({ side: l.d, st: l.st, age: l.brk, sure: l.sure }));
   const score = scoreAt(each((tf) => of('score', tf, () => scoreHistory(L[tf], tf))), T);
+  const card = trendBias({ M5: rows.M5, M15: rows.M15 }), hour = hourGap(m15);
   const range = (N) => ({ runs: Boolean(N.run), out: N.out && { side: N.out.d, age: N.out.k, failed: N.out.failed } });
   const held = kept.level?.(T5, m15) ?? { held: holdLevel(boardsOf({ m1, m15, ranges: ctx.context.range?.ranges ?? [] })) };
   const key = held.held ? readLevel(held.held.level, held.held.board, null, null) : null;
@@ -79,7 +88,7 @@ export function marketFacts({ T, m1, m15, ctx, kept = {}, flow }) {
   const said = five.out && dip?.kind !== 'chase' && dip?.side !== -five.out.side ? five.out : null; // (DIP and DON'T CHASE go first: src/data/fiveFeed.js)
   const F = flowModel(flow === undefined ? flowHistory({ m1, m15, P: judged }) : flow, rsi, null);
   return {
-    T, hour: hourGap(m15), fast: trendBias({ M5: rows.M5, M15: rows.M15 }).why === 'FAST CHANGE',
+    T, main: mainTrend(hour, rows, card), hour, fast: card.why === 'FAST CHANGE',
     trend: each((tf) => rows[tf] && { micro: rows[tf].micro, middle: rows[tf].middle, main: rows[tf].main }),
     score: score.status === 'ok' ? { bull: score.bull, step: strengthStep(score.strength) } : null,
     breaks: each((tf) => breaksOf(of('structure', tf, () => structureOf(L[tf], TFS[tf])))),
@@ -131,7 +140,7 @@ export class MarketScoreFeed {
   }
 
   /**
-   * What the picture shows: { bull, bear, neutral (whole numbers, 100 in all; null: not known), lit }, the same object until a new minute's score is there.
+   * What the picture shows: { bull, bear, neutral (whole numbers, 100 in all; null: not known), lit, main, back }, the same object until a new minute's score is there.
    * now: the market's clock; live: the data is live; ctx: the M5 engine's context of its running candle, or null.
    */
   value({ now, live = false, ctx = null } = {}) {
@@ -143,7 +152,7 @@ export class MarketScoreFeed {
       const wait = flow === null && (now < T5 + FLOW_FUTURES_MS || this.volume.futures?.loading), facts = wait ? null : marketFacts({ T, m1, m15, ctx, kept: this.kept, flow });
       if (facts) {
         const s = marketScore(facts);
-        this.last = { T, facts, score: s, shown: Object.freeze({ bull: s.bull, bear: s.bear, neutral: s.neutral, lit: s.lit }) };
+        this.last = { T, facts, score: s, shown: shownOf(s) };
       }
     }
     return this.last && this.last.T >= candleStart(now, M1) - M1 ? this.last.shown : NOTHING;

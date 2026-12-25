@@ -162,3 +162,13 @@ test('the sound: only a fresh call, once, in its own minute, also after a reload
   assert.deepEqual(list, [1, -1, 2, -2].map((d) => [FIVE_TONES[d], 'sine']));
   for (const d of [1, -1]) { assert.ok(d * (FIVE_TONES[d].at(-1)[0] - FIVE_TONES[d][0][0]) > 0); assert.equal(FIVE_TONES[2 * d].length, 4); for (const T of [BREAKOUT_TONES, CONFIRMED_TONES, DIP_TONES]) assert.notDeepEqual(FIVE_TONES[d], T[d]); }
 });
+
+test('a DIP in a five-minute call stands out: its word on a plate of its own behind it, in a larger line; without a DIP the plate is what it was', () => {
+  for (const aspect of SHAPES) for (const side of [1, -1]) for (const grade of [1, 2]) {
+    const on = paint(X(side, grade, { dip: true }), aspect), off = paint(X(side, grade), aspect), said = (p, s) => p.c.calls.findLastIndex(([n, t]) => n === 'fillText' && t === s), size = (p, s) => parseFloat(/([\d.]+)px/.exec(p.c.calls[said(p, s)][5])[1]);
+    const i = said(on, 'WITH TREND + DIP'), before = on.c.calls.slice(0, i), at = before.findLastIndex(([n]) => n === 'beginPath'), path = before.slice(at), xs = path.filter(([n]) => n === 'arcTo').flatMap((a) => [a[1], a[3]]), ys = path.filter(([n]) => n === 'arcTo').flatMap((a) => [a[2], a[4]]), t = on.c.texts.find((q) => q.str === 'WITH TREND + DIP'), w = (t.x1 - t.x0) / 16;
+    assert.ok(path.some(([n]) => n === 'fill') && path.some(([n]) => n === 'stroke')); assert.ok(Math.min(...xs) < t.x1 - 3 * w + 1e-6 && Math.min(...xs) > t.x1 - 4 * w && Math.max(...xs) > t.x1 && Math.min(...ys) < t.y0 && Math.max(...ys) > t.y1, 'around the word DIP alone');
+    assert.ok(size(on, 'WITH TREND + DIP') / size(on, '5 MIN') > 1.3); assert.ok(Math.abs(size(off, 'WITH TREND') - size(off, '5 MIN')) < 1e-6); assert.ok(Math.max(...xs) < on.L.chart.x + on.L.chart.w && Math.min(...ys) > on.L.chart.y && Math.max(...ys) < on.L.chart.y + on.L.chart.h);
+  }
+  const late = paint(X(1, 2, { dip: true, late: true }), 1.5); assert.ok(!late.c.calls.flat().includes(DIP_COLORS.call)); assert.ok(paint(X(1, 1, { dip: true }), 1.5).c.calls.flat().includes(DIP_COLORS.call));
+});

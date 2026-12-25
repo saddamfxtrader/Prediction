@@ -18,6 +18,11 @@
  * So a fight (both sides high) and a quiet market (Neutral high) never look alike; what is unclear goes to Neutral and is not lost; and the same market
  * upside down gives exactly the same numbers with Bull and Bear changed over. Because of K no side ever passes 91.
  *
+ * With a main trend (facts.main, the one DIP has: src/analyzers/dip.js) a small move against it is a pullback, not the other side's strength: what M1, M5
+ * and M5's patterns say against it goes to Neutral, and `back` tells how many of Neutral's points that is. M15, H1, the Structure Score (one number of three
+ * timeframes), the key level, FLOW, RSI, DIP and the five-minute call count against it as ever. Without a main trend nothing is different.
+ * The main trend and a pullback are what is there now, not a call to enter: what came of entering on them is in research/pullback/README.md.
+ *
  * The weights are a judgement, not a measurement. Two things were set from how the engines speak on real candles, never from what the price did
  * next: the Structure Score's full scale (`full`: it leaves 50 by more than 30 in one minute of ten at the most), and `lit`.
  */
@@ -47,6 +52,9 @@ export const MARKET = freeze({
   pattern: { confirmed: 1, fresh: 0.7, armed: 0.4, done: 0.4, failed: -0.5, half: 12 },
   /** What has no side of its own: r of the breakouts in a QUIET or SLOW market, of everything in a WILD one, of the trend's and the momentum's evidence on DON'T CHASE's side. */
   calm: 0.7, wild: 0.8, chase: 0.6,
+  /** With a main trend: whose words against it are a pullback's (a timeframe's, a family's); what is left of the other families' r on DON'T CHASE's side; and from
+      how many points of Neutral a pullback is said to run. */
+  main: { pullback: ['M1', 'M5', 'PATTERN'], late: 0.8, shown: 5 },
 });
 
 const TFS = ['M1', 'M5', 'M15'];
@@ -63,11 +71,12 @@ export function litOf({ bull, bear, neutral }, P = MARKET) {
 }
 
 /**
- * The evidence added up: { bull, bear, neutral (whole numbers, 100 in all; null: too little is known), lit, coverage, B, S, N, D, ledger }.
- * evidence: [{ family, name, share, d, r, state, u }]; the ledger is the same list with each one's m and what it gave: b, s, n.
+ * The evidence added up: { bull, bear, neutral (whole numbers, 100 in all; null: too little is known), lit, back, coverage, B, S, N, D, ledger }.
+ * evidence: [{ family, name, share, d, r, state, u, back }]; the ledger is the same list with each one's m and what it gave: b, s, n.
+ * back: how many of Neutral's points are a pullback's (withMain).
  */
 export function marketPercents(evidence, P = MARKET) {
-  let B = 0, S = 0, N = 0, all = 0, known = 0;
+  let B = 0, S = 0, N = 0, all = 0, known = 0, back = 0;
   const ledger = evidence.map((x) => {
     const m = P.family[x.family] * x.share, row = { ...x, m, b: 0, s: 0, n: 0 };
     all += m;
@@ -79,22 +88,24 @@ export function marketPercents(evidence, P = MARKET) {
     row.b = row.m * r * Math.max(d, 0);
     row.s = row.m * r * Math.max(-d, 0);
     row.n = row.m * (1 - r * Math.abs(d));
-    B += row.b; S += row.s; N += row.n;
+    B += row.b; S += row.s; N += row.n; back += row.m * (x.back ?? 0);
     return row;
   });
-  const coverage = all ? known / all : 0, D = B + S + P.eta * N + P.K, out = { bull: null, bear: null, neutral: null, lit: null, coverage, B, S, N, D, ledger };
+  const coverage = all ? known / all : 0, D = B + S + P.eta * N + P.K, out = { bull: null, bear: null, neutral: null, lit: null, back: 0, coverage, B, S, N, D, ledger };
   if (coverage < P.coverage - 1e-9) return out;
   out.bull = Math.round((100 * B) / D);
   out.bear = Math.round((100 * S) / D);
   out.neutral = 100 - out.bull - out.bear;
   out.lit = litOf(out, P);
+  out.back = (100 * P.eta * back) / D;
   return out;
 }
 
 /**
  * The engines' words as evidence. facts (src/data/marketScoreFeed.js marketFacts), +1 always bull and −1 bear:
- *   trend   { M1, M5, M15 }: { micro, middle, main }, each { side, phase }, or null    fast: the trend card says FAST CHANGE
- *   hour    H1's EMA 9 over its EMA 21, in ordinary hours' moves, or null              score: { bull (exact %), step (1 – 3) } or null
+ *   main    the main trend: +1, −1, 0 none                                             fast: the trend card says FAST CHANGE
+ *   trend   { M1, M5, M15 }: { micro, middle, main }, each { side, phase }, or null    hour: H1's EMA 9 over its EMA 21, in ordinary hours' moves, or null
+ *   score   { bull (exact %), step (1 – 3) } or null
  *   breaks  { M1, M5, M15 }: the newest break of E and of I: [{ scope, kind, side, age, run }]
  *   range   { M1, M5, M15 }: { runs, out: { side, age, failed } or null }              lines: { … }: [{ side (its own), st, age (of its break), sure }]
  *   key     { role, st, d (ATR), str } or null      rsi { state, side } or null: not known      dip { side, kind, strong } or null      five { side, grade } or null
@@ -180,8 +191,22 @@ export function marketEvidence(f, P = MARKET) {
   const first = new Map();
   for (const e of events) { const k = `${e.age}|${e.side}`, was = first.get(k); if (!was || weight(piece(e)) > weight(was)) first.set(k, piece(e)); }
   for (const e of events) { const x = piece(e); if (first.get(`${e.age}|${e.side}`) !== x) x.u = P.same; }
-  return out;
+  return f.main ? withMain(out, f, P) : out;
 }
 
-/** The score of the engines' words: marketPercents of their evidence. */
-export const marketScore = (facts, P = MARKET) => marketPercents(marketEvidence(facts, P), P);
+/** The evidence seen with the main trend: what is a pullback's goes to Neutral (x.back: how much of the piece that is); in DON'T CHASE all that speaks with the trend is lowered. */
+function withMain(list, f, P) {
+  const G = f.main, small = (k) => P.main.pullback.includes(k), chase = f.dip?.kind === 'chase' && f.dip.side === G;
+  for (const x of list) {
+    if (x.state !== 'READY' || !x.d) continue;
+    if (Math.sign(x.d) === G) { if (chase && x.family !== 'TREND' && x.family !== 'MOMENTUM') x.r *= P.main.late; continue; } // (those two have P.chase already)
+    if (small(x.family) || small(x.name.split(' ').at(-1))) { x.back = x.r * Math.abs(x.d); x.r = 0; }
+  }
+  return list;
+}
+
+/** The score of the engines' words: marketPercents of their evidence, with the main trend it was seen with and whether a pullback runs in it. */
+export function marketScore(facts, P = MARKET) {
+  const s = marketPercents(marketEvidence(facts, P), P), main = s.bull === null ? 0 : facts.main ?? 0;
+  return { ...s, main, pullback: main !== 0 && s.back >= P.main.shown };
+}

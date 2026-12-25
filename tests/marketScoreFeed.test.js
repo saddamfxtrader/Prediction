@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MarketScoreFeed, marketFacts, hourGap } from '../src/data/marketScoreFeed.js';
+import { MarketScoreFeed, marketFacts, hourGap, mainTrend } from '../src/data/marketScoreFeed.js';
 import { marketScore } from '../src/analyzers/marketScore.js';
+import { trendHistory } from '../src/analyzers/trend.js';
 import { TrendFeed } from '../src/data/trendFeed.js';
 import { ScoreFeed } from '../src/data/scoreFeed.js';
 import { TrendlineRowFeed } from '../src/data/trendlineRowFeed.js';
@@ -146,4 +147,21 @@ test('the page: one feed of what is there already, no request, no sound, nothing
   for (const f of files) { const code = file(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''); assert.doesNotMatch(code, /fetch|WebSocket|XMLHttp|https?:|localStorage|indexedDB|Audio|Oscillator|sound|Speaker|Date\.now|Math\.random|setTimeout|setInterval/i, f); assert.doesNotMatch(code, /['"`][^'"`]*\b(BUY|SELL|WIN)\b/, f); assert.ok(sw.includes(`'./${f}'`)); }
   assert.equal(main.match(/new MarketScoreFeed\(/g).length, 1); assert.deepEqual(/new MarketScoreFeed\(\{ ([^}]*) \}\)/.exec(main)[1].split(', ').map((x) => x.split(':')[0]), ['structures', 'trends', 'scores', 'trendlineRows', 'rangeRows', 'levels', 'rsi', 'volume', 'dips', 'fives'], 'nothing worked out twice'); assert.equal(main.match(/market: marketNow\(e\)/g).length, 2, 'with a candle and without'); assert.doesNotMatch(main, /marketNow[^\n]*sound|Sound[^\n]*marketNow/i);
   assert.doesNotMatch(file('src/data/marketScoreFeed.js').replace(/\/\*[\s\S]*?\*\//g, ''), /(trends|scores|trendlineRows|rangeRows|levels|rsi|volume|dips|fives)\??\.value\(/, 'no other feed is asked');
+});
+
+test('the main trend is the one DIP has: H1\'s averages, when neither M15\'s Main nor the trend card is against them', () => {
+  const rows = (side) => ({ M5: { main: { side: 1 } }, M15: { main: { side } } }), of = (hour, m15, card) => mainTrend(hour, rows(m15), { side: card }) || 0;
+  for (const s of [1, -1]) { for (const [m15, card] of [[s, s], [0, 0], [s, 0], [0, s]]) assert.equal(of(0.3 * s, m15, card), s); for (const [m15, card] of [[-s, 0], [0, -s], [-s, -s]]) assert.equal(of(0.3 * s, m15, card), 0); }
+  assert.equal(of(0, 1, 1), 0); assert.equal(of(null, 1, 1), 0); assert.equal(mainTrend(1, { M5: null, M15: { main: { side: 1 } } }, { side: 0 }), 0); assert.equal(mainTrend(1, { M5: { main: { side: 1 } }, M15: null }, { side: 0 }), 0);
+  let dips = 0; for (let T = S.start + 5 * MIN; T < S.start + 360 * MIN; T += 5 * MIN) { const f = facts(T); if (f.dip) { dips++; assert.equal(f.main, f.dip.side); } } assert.equal(dips, 3);
+  const T = [0, 1, 2, 3, 4, 5].map((h) => from + h * 60 * MIN).find((t) => facts(t).main), was = facts(T), s = was.main, turned = facts(T, { kept: { trend: (tf, list) => { const H = trendHistory(list, tf), row = structuredClone(H.rows.at(-1)); if (tf === 'M15') row.main.side = -s; return { rows: [row] }; } } }); assert.ok(s); assert.equal(turned.main, 0, 'M15\'s Main against it'); assert.equal(turned.hour, was.hour);
+});
+
+test('what the picture is given: the main trend\'s side and a pullback\'s points in whole numbers, 0 when none runs; the same after a reload', () => {
+  const a = page(), seen = new Set();
+  for (let i = 0; i < 48; i++) {
+    const T = from + i * 7 * MIN, x = a.go(T + 4000), s = marketScore(facts(T)); assert.deepEqual(x, { bull: s.bull, bear: s.bear, neutral: s.neutral, lit: s.lit, main: s.main, back: s.pullback ? Math.round(s.back) : 0 }); assert.ok(Object.isFrozen(x));
+    assert.ok(x.back === 0 || (x.main && x.back >= 5 && x.back <= x.neutral)); seen.add(x.main ? (x.back ? 'pullback' : 'main') : 'none');
+  }
+  assert.ok(seen.size >= 2, [...seen].join());
 });
