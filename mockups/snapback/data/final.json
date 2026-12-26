@@ -1,0 +1,153 @@
+{
+ "before: 2026-04-01 to 2026-08-06": {
+  "ETHUSDT": {
+   "went back": [
+    56.5,
+    53.7,
+    59.1
+   ],
+   "pushes": 1220
+  },
+  "SOLUSDT": {
+   "went back": [
+    55.5,
+    52.9,
+    58.1
+   ],
+   "pushes": 1223
+  },
+  "XRPUSDT": {
+   "went back": [
+    56.0,
+    53.2,
+    58.9
+   ],
+   "pushes": 1274
+  },
+  "all": {
+   "went back": [
+    56.0,
+    54.1,
+    57.8
+   ],
+   "pushes": 3717,
+   "a day and coin": 9.7
+  },
+  "in the middle of a candle": {
+   "went back": [
+    53.2,
+    51.1,
+    55.4
+   ],
+   "pushes": 3670
+  },
+  "the close less the middle": [
+   2.8,
+   0.1,
+   5.4
+  ],
+  "how much oftener at the close than in the middle": 1.01,
+  "the push turned the colour": {
+   "went back": [
+    60.1,
+    56.6,
+    63.6
+   ],
+   "pushes": 914
+  },
+  "it did not": {
+   "went back": [
+    54.7,
+    52.6,
+    56.7
+   ],
+   "pushes": 2803
+  },
+  "an M15 close too": {
+   "went back": [
+    58.1,
+    54.2,
+    61.7
+   ],
+   "pushes": 1068
+  }
+ },
+ "after: 2026-08-14 to 2026-12-20": {
+  "ETHUSDT": {
+   "went back": [
+    49.6,
+    46.5,
+    52.8
+   ],
+   "pushes": 967
+  },
+  "SOLUSDT": {
+   "went back": [
+    53.5,
+    50.7,
+    56.2
+   ],
+   "pushes": 899
+  },
+  "XRPUSDT": {
+   "went back": [
+    48.6,
+    45.6,
+    51.6
+   ],
+   "pushes": 801
+  },
+  "all": {
+   "went back": [
+    50.6,
+    48.5,
+    52.7
+   ],
+   "pushes": 2667,
+   "a day and coin": 6.9
+  },
+  "in the middle of a candle": {
+   "went back": [
+    53.5,
+    51.7,
+    55.3
+   ],
+   "pushes": 3593
+  },
+  "the close less the middle": [
+   -2.9,
+   -5.4,
+   -0.3
+  ],
+  "how much oftener at the close than in the middle": 0.74,
+  "the push turned the colour": {
+   "went back": [
+    47.9,
+    42.7,
+    53.0
+   ],
+   "pushes": 403
+  },
+  "it did not": {
+   "went back": [
+    51.1,
+    48.8,
+    53.4
+   ],
+   "pushes": 2264
+  },
+  "an M15 close too": {
+   "went back": [
+    49.8,
+    45.6,
+    54.1
+   ],
+   "pushes": 685
+  }
+ },
+ "pass": {
+  "1 it was there": true,
+  "2 it still is": false,
+  "3 it is the close": false
+ }
+}
