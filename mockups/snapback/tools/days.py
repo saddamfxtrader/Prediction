@@ -15,7 +15,7 @@ def one(q):
     if len(t) != 86400 or t[0] != day or not np.all(np.diff(t) == 1): return f'{s} {d}: not whole ({len(t)})'
     np.save(out, np.column_stack([A[::5, 1], A[4::5, 2]])); return None
 if __name__ == '__main__':
-    s, a, b = sys.argv[1], *(dt.date.fromisoformat(x) for x in sys.argv[2:4]); assert s in ('ETHUSDT', 'SOLUSDT', 'XRPUSDT') or b <= dt.date(2026, 7, 13), 'kept for the paper tests'
+    s, a, b = sys.argv[1], *(dt.date.fromisoformat(x) for x in sys.argv[2:4]); assert s != 'BTCUSDT' or b <= dt.date(2026, 7, 13), 'kept for the paper tests'
     os.makedirs(os.path.join(HERE, s), exist_ok=True); days = [(s, str(a + dt.timedelta(i))) for i in range((b - a).days + 1)]
     with ProcessPoolExecutor(int(sys.argv[4]) if len(sys.argv) > 4 else 6) as ex: bad = [x for x in ex.map(one, days) if x]
     print(s, len(days), 'days;', len(bad), 'not there', *bad)
