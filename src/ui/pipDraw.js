@@ -31,8 +31,8 @@
  *    its POC, a light dashed line (its strongest price). While it
  *    runs it is deep blue with an ice-blue outline and reaches the right edge (the running candle): every candle that closes inside
  *    adds its volume, so the POC moves to where it traded the most. Once a body closes beyond,
- *    it ends at the middle of that breakout candle, in a quiet grey blue, and the POC stays where it was;
- *    a small ▲ / ▼ in green / red marks the breakout candle. A failed
+ *    it ends at the middle of that breakout candle, its outline a quiet grey blue, its fill a light green upwards and a light red
+ *    downwards, and the POC stays where it was; a small ▲ / ▼ in green / red marks the breakout candle. A failed
  *    breakout (price closed back before it went far) is a hollow grey △ / ▽ on its candle, the
  *    same range running on (one place, one range: no second box). When E CH
  *    turns, those of the old trend are gone (the ones since the I CHoCH that began the new

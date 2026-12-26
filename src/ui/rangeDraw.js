@@ -2,8 +2,9 @@
  * The consolidation ranges on the M5 chart (src/analyzers/range.js), called from src/ui/pipDraw.js. Only canvas calls: no DOM.
  * Everything else on the chart is a line, so a range is a room: a filled box that is seen at a glance.
  *  - The room now (it runs): deep blue, lit along its two edges; an ice-blue outline, thick, closed and rounded at the left where it
- *    began, open at the right. A broken one: the same room in a quiet grey blue, up to the middle of its breakout candle.
- *    No green or red in it, those are the candles': which way it broke is told by its ▲ / ▼ alone (breakoutMark, src/ui/pipDraw.js).
+ *    began, open at the right. A broken one: the same room with a quiet grey blue outline, up to the middle of its breakout candle, and
+ *    its fill says which way it broke: a light green upwards, a light red downwards, both far darker than the candles on it. Its
+ *    ▲ / ▼ says the same without a colour (breakoutMark, src/ui/pipDraw.js).
  *  - The outline's upper and lower edge lie outside the box, against its high and its low: they cover no body of the range.
  *  - The volume profile from its left edge, behind the candles, in the room's own blue; the fullest bar, the POC's, is the lightest.
  *  - The POC, a light dashed line over the candles.
@@ -11,9 +12,12 @@
  */
 export const RANGE_COLORS = Object.freeze({
   run: Object.freeze({ edge: '#86d0ff', fill: 'rgba(47,128,255,0.34)', bar: 'rgba(90,166,255,0.55)', top: 'rgba(214,239,255,0.85)', poc: 'rgba(214,239,255,0.95)', light: 'rgba(134,208,255,0.34)', dark: 'rgba(134,208,255,0)' }),
-  out: Object.freeze({ edge: '#7f97b8', fill: 'rgba(100,132,180,0.22)', bar: 'rgba(127,156,198,0.34)', top: 'rgba(185,203,228,0.64)', poc: 'rgba(169,189,217,0.6)' }),
+  out: Object.freeze({ edge: '#7f97b8', up: 'rgba(34,197,139,0.22)', down: 'rgba(255,83,103,0.22)', bar: 'rgba(127,156,198,0.34)', top: 'rgba(185,203,228,0.64)', poc: 'rgba(169,189,217,0.6)' }),
   rim: 'rgba(5,7,11,0.8)', level: '#5a21d8',
 });
+
+/** A range's fill: the blue of the one that runs, the green or red of the way it broke. */
+export const rangeFill = (r, runs) => (runs ? RANGE_COLORS.run.fill : r.out.dir > 0 ? RANGE_COLORS.out.up : RANGE_COLORS.out.down);
 
 /** The thickness of a range's outline (6 px in a 1280 × 720 picture while it runs, 4 px once broken) and of its POC line (3 px). */
 export const rangeEdge = (line, runs) => Math.max(2, (runs ? 0.075 : 0.05) * line);
@@ -47,7 +51,7 @@ const corner = (d, h, line) => (d.began ? Math.min(0.12 * line, (d.xEnd - d.x0) 
 export function rangeBack(c, d, { py, line, slot }) {
   const { r, runs, x0, x1, xEnd } = d, C = runs ? RANGE_COLORS.run : RANGE_COLORS.out, yT = py(r.hi), yB = py(r.lo), h = yB - yT;
   room(c, x0, xEnd, yT, yB, corner(d, h, line));
-  c.fillStyle = C.fill; c.fill();
+  c.fillStyle = rangeFill(r, runs); c.fill();
   if (runs && typeof c.createLinearGradient === 'function') {
     const far = Math.min(0.5 * h, 0.3 * line);
     for (const [y, to] of [[yT, yT + far], [yB, yB - far]]) {

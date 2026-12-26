@@ -906,7 +906,7 @@ const candlesAt = (c) => c.shapes.find((s) => s.kind === 'fill' && [COLORS.bull,
 const barsOf = (c, runs = true) => c.bars.filter((b) => [KIND(runs).bar, KIND(runs).top].includes(b.color));
 const KIND = (runs) => (runs ? RANGE_COLORS.run : RANGE_COLORS.out);
 /** The rooms, the outlines ({ x0, x1, top, bottom: the middles of its two edges, w: their thickness, closed: at the left }) and the POC lines, as drawn. */
-const roomsOf = (c, runs = true) => c.shapes.filter((s) => s.kind === 'fill' && s.color === KIND(runs).fill);
+const roomsOf = (c, runs = true) => c.shapes.filter((s) => s.kind === 'fill' && (runs ? [RANGE_COLORS.run.fill] : [RANGE_COLORS.out.up, RANGE_COLORS.out.down]).includes(s.color));
 const outlinesOf = (c, runs = true) => c.shapes.filter((s) => s.kind === 'stroke' && s.color === KIND(runs).edge).map((s) => {
   const xs = s.pts.map(([x]) => x), ys = s.pts.map(([, y]) => y);
   return { x0: Math.min(...xs), x1: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys), w: s.lineWidth, dashed: s.dashed, at: s.at, closed: s.pts.length > 4, pts: s.pts };
@@ -994,9 +994,10 @@ test('ranges: a room with a thick outline from the first candle on to the right 
   assert.ok(near(outlinesOf(big)[0].w, rangeEdge(LB.line, true)) && near(outlinesOf(big)[0].w, 2 * o.w));
 });
 
-test('a range\'s colours: never the candles\' green and red, nor the amber and white it once had; the one that runs is the brighter', () => {
+test('a range\'s colours: blue, but for the fill of a broken one: a light green upwards, a light red downwards, the candles plain on it; the one that runs is the brighter', () => {
   const rgb = (s) => (s[0] === '#' ? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) : s.match(/[\d.]+/g).slice(0, 3).map(Number));
   for (const kind of ['run', 'out']) for (const [name, color] of Object.entries(RANGE_COLORS[kind])) {
+    if (kind === 'out' && (name === 'up' || name === 'down')) continue;
     const [r, g, b] = rgb(color);
     assert.ok(b > g && g >= r, `${kind} ${name}: a blue, ${color}`);
     assert.ok(![COLORS.bull, COLORS.bear, COLORS.poc, '#ffffff'].includes(color));
@@ -1004,12 +1005,22 @@ test('a range\'s colours: never the candles\' green and red, nor the amber and w
   const light = (s) => { const [r, g, b] = rgb(s); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const opacity = (s) => Number(s.match(/[\d.]+/g)[3]);
   assert.ok(light(RANGE_COLORS.run.edge) > 1.25 * light(RANGE_COLORS.out.edge), 'its outline');
-  for (const part of ['fill', 'bar', 'top', 'poc']) assert.ok(opacity(RANGE_COLORS.run[part]) > opacity(RANGE_COLORS.out[part]), part);
+  for (const part of ['bar', 'top', 'poc']) assert.ok(opacity(RANGE_COLORS.run[part]) > opacity(RANGE_COLORS.out[part]), part);
+  // the fill of a broken one: the candles' own green and red, thin, so that a body of either colour stands out on either
+  const shown = (s) => rgb(s).map((v, i) => v * opacity(s) + rgb(COLORS.bg)[i] * (1 - opacity(s)));
+  const lum = (v) => v.map((x) => x / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)).reduce((m, x, i) => m + x * [0.2126, 0.7152, 0.0722][i], 0);
+  const { up, down, fill = null } = RANGE_COLORS.out;
+  assert.equal(fill, null, 'no fill without a side');
+  assert.deepEqual([rgb(up), rgb(down)], [rgb(COLORS.bull), rgb(COLORS.bear)]);
+  for (const f of [up, down]) {
+    assert.ok(opacity(f) >= 0.15 && opacity(f) < opacity(RANGE_COLORS.run.fill), `light, but seen: ${f}`);
+    for (const body of [COLORS.bull, COLORS.bear]) assert.ok((lum(rgb(body)) + 0.05) / (lum(shown(f)) + 0.05) > 4.5, `${body} on ${f}`);
+  }
   assert.ok(rangeEdge(79, true) > rangeEdge(79, false) && rangeEdge(79, false) > rangePoc(79), 'and the thicker');
   assert.ok(rangeEdge(1, true) >= 2 && rangePoc(1) >= 1.5, 'never a hair');
 });
 
-test('range breakout: the room turns quiet, neither edge green nor red, it ends at the breakout candle\'s middle, a ▲ / ▼ on it', () => {
+test('range breakout: the room turns quiet, its fill green upwards and red downwards, neither edge green nor red, it ends at the breakout candle\'s middle, a ▲ / ▼ on it', () => {
   for (const [dir, tone] of [[1, COLORS.bull], [-1, COLORS.bear]]) {
     const c = painter();
     const L = drawPip(c, withRanges([rangeOf(48, 6, outAt(58, dir))]), { width: 1280, height: 720 });
@@ -1019,6 +1030,8 @@ test('range breakout: the room turns quiet, neither edge green nor red, it ends 
     const [o] = outlinesOf(c, false), [room] = roomsOf(c, false), [line] = pocsOf(c, false);
     assert.equal(outlinesOf(c, false).length, 1);
     assert.ok(near(o.w, rangeEdge(L.line, false)) && !o.dashed && near(o.x0 - o.w / 2, x0) && near(o.x1, mid), 'solid, up to the breakout candle\'s middle');
+    assert.deepEqual(roomsOf(c, false).map((s) => s.color), [dir > 0 ? RANGE_COLORS.out.up : RANGE_COLORS.out.down], 'filled once, in the colour of the way it broke');
+    assert.ok(room.at < candlesAt(c), 'behind the candles');
     const rx = room.pts.map(([x]) => x);
     assert.ok(near(Math.min(...rx), x0) && near(Math.max(...rx), mid), 'the room too');
     assert.ok(line.x0 < x0 + 3 * o.w && near(line.x1, mid), 'and the POC');
@@ -1049,6 +1062,7 @@ test('a failed breakout: a hollow grey △ / ▽ on its candle (not filled), the
   // it runs on: the bright room to the right edge, no filled mark, two hollow grey ones
   assert.equal(outlinesOf(c).length, 1);
   assert.equal(outlinesOf(c, false).length, 0);
+  assert.deepEqual([roomsOf(c).length, roomsOf(c, false).length], [1, 0], 'blue, whichever way it had tried');
   assert.ok(near(outlinesOf(c)[0].x1, A.x + A.w), 'it runs: to the right edge');
   assert.ok(!c.shapes.some((s) => s.kind === 'fill' && [COLORS.bull, COLORS.bear].includes(s.color) && s.at > pocAt), 'no ▲ / ▼');
   const marks = hollow(c);
