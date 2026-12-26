@@ -1,0 +1,38 @@
+{
+ "checks": {
+  "opened: as the exchange's own candles give it": true,
+  "after the M5 close": true,
+  "loaded again": true,
+  "loaded again: the same as before": true,
+  "the network gone: nothing shown": true,
+  "no error in the page": true
+ },
+ "close": [
+  {
+   "s": "none",
+   "at": -5.8
+  },
+  {
+   "s": "not live, none",
+   "at": 2.9
+  },
+  {
+   "s": "none",
+   "at": 4.6
+  }
+ ],
+ "opened": {
+  "live": true,
+  "open": 1798300800000,
+  "breaks": null,
+  "known": 1798300800000,
+  "now": 1798300898316
+ },
+ "after": {
+  "live": true,
+  "open": 1798301100000,
+  "breaks": null,
+  "known": 1798301100000,
+  "now": 1798301125146
+ }
+}

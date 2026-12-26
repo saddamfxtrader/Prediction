@@ -25,6 +25,7 @@ import { MoveFeed } from './data/moveFeed.js';
 import { FootFeed } from './data/footFeed.js';
 import { AbsorbFeed } from './data/absorbFeed.js';
 import { TouchFeed } from './data/touchFeed.js';
+import { BreakFeed } from './data/breakFeed.js';
 import { engulfReading } from './analyzers/engulfing.js';
 import { Speaker, BreakoutSound, ConfirmedSound, DipSound, FiveSound, chaseNow, CONFIRMED_SOUND } from './ui/sound.js';
 
@@ -114,6 +115,8 @@ const footFeed = new FootFeed({ seconds: market.seconds, now: () => market.now()
 const absorbFeed = new AbsorbFeed({ structures, now: () => market.now() });
 /** The Touch Probability (the chance that price touches the key level within 30 minutes, in the level's label): the same finished M1 candles, the Expected Move's size and the kept seconds, asks for nothing. */
 const touchFeed = new TouchFeed({ structures, seconds: market.seconds, now: () => market.now() });
+/** The Break Watch (what became of the last breaks of the key level, the beads and the word at the broken price): the same finished M1 and M15 candles and the M5 engine's, asks for nothing. */
+const breakFeed = new BreakFeed({ structures, now: () => market.now() });
 
 /**
  * The floating window's picture: the M5 chart with its running candle, the ranges of the trend
@@ -140,6 +143,7 @@ const touchFeed = new TouchFeed({ structures, seconds: market.seconds, now: () =
  * The Expected Move (src/data/moveFeed.js): two distances from the last M5 close, new once an M5 candle; null while they are not known or the data is not live.
  * The Footprint (src/data/footFeed.js): of the running M15 candle, new once a second; the Level Absorption (src/data/absorbFeed.js): of the last three closed candles of M1, of M5 and of M15, each new once at its own close; null while they are not known or the data is not live.
  * The Touch Probability (src/data/touchFeed.js): the chance in whole % that price touches the key level within 30 minutes, new once a minute; null while it is not known, price is at the level or the data is not live.
+ * The Break Watch (src/data/breakFeed.js): how many M5 closes the last breaks of the key level have stayed and whether price came back, new once an M5 candle; null while there is none, it is not known or the data is not live.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {
@@ -147,7 +151,7 @@ function pipModel() {
   const status = statusOf({ connection: e.status.connection, session: Boolean(ses), synced: e.synced, stale: e.isStale() });
   boardChart = null;
   const score = scoreFeed.value({ now: market.now(), m5: e.ctx?.closed ?? null });
-  if (!ses) return { live: false, status, rsi: null, flow: null, score, market: marketNow(e), midline: midlineNow(e), move: null, foot: null, absorb: null, touch: null };
+  if (!ses) return { live: false, status, rsi: null, flow: null, score, market: marketNow(e), midline: midlineNow(e), move: null, foot: null, absorb: null, touch: null, breaks: null };
   const c = live ? e.price : ses.current;
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c };
   const fresh = e.ctx?.openTime === ses.openTime;
@@ -168,7 +172,7 @@ function pipModel() {
     doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }),
     patterns: patternFeed.value({ hs: fresh ? e.ctx.hs : null, flag: fresh ? e.ctx.flag : null, running, doubles: doubleFeed.prev }),
     engulfing: fresh ? engulfReading(e.ctx.eng) : null, dip: dipNow(e), five: fiveNow(e), market: marketNow(e), midline: midlineNow(e),
-    move, foot: footFeed.value({ live, openTime: ses.openTime }), absorb: absorbFeed.value({ live, level }), touch: touchFeed.value({ live, level, move }) };
+    move, foot: footFeed.value({ live, openTime: ses.openTime }), absorb: absorbFeed.value({ live, level }), touch: touchFeed.value({ live, level, move }), breaks: breakFeed.value({ live, ctx: fresh ? e.ctx : null }) };
 }
 
 /** The dashboard chart's own candles (every finished one of the download, to scroll back), from the latest picture model. */
