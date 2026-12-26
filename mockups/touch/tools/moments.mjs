@@ -1,0 +1,12 @@
+/* node mockups/touch/tools/moments.mjs : the real moments of ../footprint (its tools/moments.mjs [m15]) as the app draws them today, with Footprint, Level Absorption and the touch chance → .data/moments.json. Nothing is learnt from them. */
+import fs from 'node:fs'; import { SecondStore } from '../../../src/store/secondStore.js'; import { FootFeed } from '../../../src/data/footFeed.js'; import { AbsorbFeed } from '../../../src/data/absorbFeed.js'; import { MOVE } from '../../../src/analyzers/expectedMove.js'; import { touchOf } from '../lib/touch.mjs';
+const F = new URL('../../footprint/.data/', import.meta.url).pathname, O = new URL('../../midline/.data/', import.meta.url).pathname, read = (p) => JSON.parse(fs.readFileSync(p)), bar = ([t, o, h, l, c, v, bv]) => ({ t, o, h, l, c, v, bv }), M1 = read(`${O}btc-M1.json`).map(bar), M15 = read(`${O}btc-M15.json`).map(bar), model = read(new URL('../data/model.json', import.meta.url));
+const upTo = (L, ms, now) => { const candles = L.filter((b) => b.t + ms <= now).slice(-999); return { candles, last: candles.at(-1).t }; }, out = {};
+for (const [file, s] of [['moments', 's'], ['moments15', 's15']]) for (const m of read(`${F}${file}.json`)) {
+  if (out[m.id]) continue; const now = Date.parse(m.at), T = m.T, store = new SecondStore({}, null); for (const k of read(`${F}${s}-${T}.json`)) if (k[0] < now) store.bars.set(k[0], bar([k[0], +k[1], +k[2], +k[3], +k[4], +k[5], +k[9]]));
+  const m1 = upTo(M1, 6e4, now), foot = new FootFeed({ seconds: store, now: () => now }).value({ live: true, openTime: T }), absorb = new AbsorbFeed({ structures: { state: { M1: m1, M15: upTo(M15, 9e5, now) } }, now: () => now }).value({ live: true, level: m.wide.level });
+  const last = m1.candles.at(-1); if (now - last.t - 6e4 >= 6e4) throw new Error('an old minute'); const touch = m.wide.level && touchOf({ bar: last, level: m.wide.level.price, size: m.wide.move.near / MOVE.near / m.wide.move.p, model });
+  for (const k of ['wide', 'board']) Object.assign(m[k], { foot, absorb }); out[m.id] = { id: m.id, at: m.at, touch, wide: m.wide, board: m.board }; const lv = m.wide.level;
+  console.log(m.id.padEnd(6), m.at.slice(5, 19), lv ? `${lv.tags.join('·')} ${lv.st} ${lv.price} ${lv.d} ATR` : 'no level', '| last minute', last.l, last.h, last.c, '|', JSON.stringify(touch), foot ? foot.word : 'no footprint');
+}
+fs.writeFileSync(new URL('../.data/moments.json', import.meta.url), JSON.stringify(out));
