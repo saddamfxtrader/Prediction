@@ -1,0 +1,5 @@
+/* node mockups/expected-move/tools/hours.mjs : the meter "used" starts at the full hour: how often the hour stays inside its 80% then, on the test's days (1 Jan … 13 Jul 2026) → data/hours.json */
+import fs from 'node:fs'; import { expectedMove, NEEDS, M5 } from '../lib/move.mjs';
+const C = JSON.parse(fs.readFileSync(new URL('../.data/m5.json', import.meta.url))).map(([t, o, h, l, c, v]) => ({ t, o, h, l, c, v })), M = JSON.parse(fs.readFileSync(new URL('../data/model.json', import.meta.url))), A = Date.UTC(2026, 0, 1); let ok = 0, n = 0;
+for (let i = NEEDS; i < C.length - 12; i++) { const T = C[i].t + M5; if (T < A || T % 36e5) continue; const d = expectedMove(C.slice(i - NEEDS + 1, i + 1), T, M)[2].d[80], c = C[i].c, way = C.slice(i + 1, i + 13); n++; if (Math.max(Math.max(...way.map((b) => b.h)) / c - 1, 1 - Math.min(...way.map((b) => b.l)) / c) <= d) ok++; }
+const r = { inside: +((100 * ok) / n).toFixed(1), hours: n }; fs.writeFileSync(new URL('../data/hours.json', import.meta.url), JSON.stringify(r)); console.log(r);
