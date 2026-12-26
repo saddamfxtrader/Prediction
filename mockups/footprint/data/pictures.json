@@ -1,0 +1,210 @@
+{
+ "pictures without a design that differ from the app": 0,
+ "pictures not live with anything new": 0,
+ "rows": [
+  {
+   "id": "F1",
+   "size": "wide",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "F1",
+   "size": "tall",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "F1",
+   "size": "board",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "F2",
+   "size": "wide",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "F2",
+   "size": "tall",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "F2",
+   "size": "board",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "F3",
+   "size": "wide",
+   "candles where they were": true,
+   "chart changed %": 0.215
+  },
+  {
+   "id": "F3",
+   "size": "tall",
+   "candles where they were": true,
+   "chart changed %": 0.31
+  },
+  {
+   "id": "F3",
+   "size": "board",
+   "candles where they were": true,
+   "chart changed %": 0.375
+  },
+  {
+   "id": "F4",
+   "size": "wide",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "F4",
+   "size": "tall",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "F4",
+   "size": "board",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "F5",
+   "size": "wide",
+   "candles where they were": true,
+   "chart changed %": 0,
+   "a cell, css px": 4.1
+  },
+  {
+   "id": "F5",
+   "size": "tall",
+   "candles where they were": true,
+   "chart changed %": 0,
+   "a cell, css px": 3.6
+  },
+  {
+   "id": "F5",
+   "size": "board",
+   "candles where they were": true,
+   "chart changed %": 0,
+   "a cell, css px": 6.5
+  },
+  {
+   "id": "L1",
+   "size": "wide",
+   "candles where they were": true,
+   "chart changed %": 0.14
+  },
+  {
+   "id": "L1",
+   "size": "tall",
+   "candles where they were": true,
+   "chart changed %": 0.057
+  },
+  {
+   "id": "L1",
+   "size": "board",
+   "candles where they were": true,
+   "chart changed %": 0.098
+  },
+  {
+   "id": "L2",
+   "size": "wide",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "L2",
+   "size": "tall",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "L2",
+   "size": "board",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "L3",
+   "size": "wide",
+   "candles where they were": true,
+   "chart changed %": 0.482
+  },
+  {
+   "id": "L3",
+   "size": "tall",
+   "candles where they were": true,
+   "chart changed %": 0.192
+  },
+  {
+   "id": "L3",
+   "size": "board",
+   "candles where they were": true,
+   "chart changed %": 0.267
+  },
+  {
+   "id": "L4",
+   "size": "wide",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "L4",
+   "size": "tall",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "L4",
+   "size": "board",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "L5",
+   "size": "wide",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "L5",
+   "size": "tall",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "L5",
+   "size": "board",
+   "candles where they were": true,
+   "chart changed %": 0
+  },
+  {
+   "id": "F5+L1",
+   "size": "wide",
+   "candles where they were": true,
+   "chart changed %": 0.14,
+   "a cell, css px": 4.1
+  },
+  {
+   "id": "F5+L1",
+   "size": "tall",
+   "candles where they were": true,
+   "chart changed %": 0.057,
+   "a cell, css px": 3.6
+  },
+  {
+   "id": "F5+L1",
+   "size": "board",
+   "candles where they were": true,
+   "chart changed %": 0.098,
+   "a cell, css px": 6.5
+  }
+ ]
+}

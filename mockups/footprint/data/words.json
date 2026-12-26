@@ -1,0 +1,28 @@
+{
+ "cuts": {
+  "band": 0.25,
+  "candles": 3,
+  "hit": 1,
+  "heavy": 2,
+  "light": 0.15,
+  "through": 0.1
+ },
+ "closes": 13830,
+ "near": 5812,
+ "seconds": {
+  "THROUGH": 21,
+  "UNSURE": 6.2,
+  "ABSORBED": 18.4,
+  "LIGHT": 33.6,
+  "NOBODY": 20.8
+ },
+ "m1": {
+  "THROUGH": 21.1,
+  "UNSURE": 6.2,
+  "LIGHT": 33.3,
+  "ABSORBED": 17.5,
+  "NOBODY": 21.9
+ },
+ "same_word": 92.4,
+ "median_force_error": 0.12
+}

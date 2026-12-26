@@ -1,0 +1,17 @@
+/* In the page: a real moment as the app draws it, with one of the designs (null: the app as it is). */
+import { drawPip } from '/src/ui/pipDraw.em.js'; import { drawPip as plain, CORNER_CSS } from '/src/ui/pipDraw.js'; import { pictureFrame, baseAspect, PIP_ZOOM } from '/src/ui/videoPip.js'; import { boardHeight } from '/src/ui/chartBoard.js'; import { design as make, FOOTS, LEVELS } from './draw.js'; export { FOOTS, LEVELS };
+let all = null; export const moment = (id) => all[id === 'off' ? 'held' : id];
+export async function start() { all = Object.fromEntries((await (await fetch('/mockups/footprint/.data/moments.json')).json()).map((m) => [m.id, m])); await document.fonts.load('800 24px system-ui'); for (const w of [400, 600, 700]) { await document.fonts.load(`${w} 15px NB`, 'ক'); await document.fonts.load(`${w} 15px IN`, 'a'); } await document.fonts.ready; }
+/** wide: the floating window as it opens; tall: made narrow; board: the page's chart on a phone 396 px wide. */
+export function frameOf(size, z = 1) { let f; if (size === 'board') { const w = 396, dpr = 2.625, h = boardHeight(w, 620, dpr); f = { width: Math.round(w * dpr), height: Math.round(h * dpr), base: Math.round(h * dpr), radius: 10 * dpr, view: { offset: 0 } }; } else { const p = pictureFrame(size === 'tall' ? baseAspect(9 / 16, 2) : 16 / 9, 2); f = { ...p, radius: (CORNER_CSS * p.width) / (size === 'tall' ? 220 : 300), zoom: PIP_ZOOM }; } return z === 1 ? f : { ...f, width: f.width * z, height: f.height * z, base: f.base * z, radius: f.radius * z }; }
+export function paint(cv, id, names, size = 'wide', { app = false, opt, z = 1 } = {}) {
+  const off = id === 'off', m = moment(id), base = m[size === 'board' ? 'board' : 'wide'], model = off ? { ...base, live: false, status: 'offline', market: { bull: null, bear: null, neutral: null, lit: null }, midline: { buy: null, sell: null }, move: null, dip: null, five: null } : base, f = frameOf(size, z), seen = {};
+  cv.width = f.width; cv.height = f.height; const em = names ? design(names, off ? null : m, opt, seen) : undefined; return { L: (app ? plain : drawPip)(cv.getContext('2d'), app ? model : { ...model, em: em ?? { front: (c, G) => { seen.G = G; } } }, f), f, seen };
+}
+function design(names, m, opt, seen) { const d = make(names, m, opt); return d ? { ...d, front: (c, G) => { seen.G = G; d.front(c, G); } } : { front: (c, G) => { seen.G = G; } }; }
+/** A part of the picture, big. where: 'top' the left margin from the top, 'level' the left margin at the key level, 'price' the left margin at the last closed candle's prices, 'candle' that candle, 'wall' the candles at the level, 'tab' the end of the level's label. */
+export function part(cv, id, names, size, where, { w = 1.7, h = 3.4, z = 3 } = {}) {
+  const big = document.createElement('canvas'), { L, f, seen } = paint(big, id, names, size, { z }), G = seen.G, u = L.line, W = Math.round(w * u), H = Math.round(Math.min(h * u, G.area.h)), foot = moment(id).foot, end = G.area.y + G.area.h, candle = (G.py(foot.hi) + G.py(foot.lo)) / 2, lv = Number.isFinite(G.levelY) ? G.levelY : G.area.y;
+  const mid = { top: 0, level: lv, price: candle, candle, wall: lv, tab: G.tab ? (G.tab.y0 + G.tab.y1) / 2 : 0 }[where], xx = where === 'candle' || where === 'wall' ? f.width - W : where === 'tab' && G.tab ? G.tab.x1 - 0.62 * W : 0, yy = Math.min(end - H, Math.max(G.area.y - 0.12 * u, mid - H / 2));
+  cv.width = W; cv.height = H; cv.getContext('2d').drawImage(big, Math.round(xx), Math.round(yy), W, H, 0, 0, W, H);
+}

@@ -1,0 +1,72 @@
+{
+ "part": [
+  "2026-04-01",
+  "2026-07-13"
+ ],
+ "footprint": {
+  "candles": 29952,
+  "words": {
+   "EVEN": 18.9,
+   "SELLERS": 31.6,
+   "TRAPPED": 18.9,
+   "BUYERS": 30.6
+  },
+  "trapped_next_against_the_stuck": {
+   "n": 5659,
+   "percent": 48.7,
+   "limits": [
+    47.5,
+    50
+   ]
+  },
+  "buyers_sellers_next_the_same_way": {
+   "n": 18636,
+   "percent": 48.1,
+   "limits": [
+    47.5,
+    48.8
+   ]
+  }
+ },
+ "absorption": {
+  "closes_with_a_level": 23599,
+  "absorbed": {
+   "n": 1690,
+   "percent": 48.6,
+   "limits": [
+    45.2,
+    52.4
+   ]
+  },
+  "light": {
+   "n": 3342,
+   "percent": 47.8,
+   "limits": [
+    45.2,
+    50.5
+   ]
+  },
+  "heavy": {
+   "n": 670,
+   "percent": 46.3,
+   "limits": [
+    41.1,
+    51.8
+   ]
+  },
+  "absorbed_less_light_at_the_same_distance": {
+   "n": 5032,
+   "percent": -3.7,
+   "limits": [
+    -7.4,
+    -0.1
+   ]
+  }
+ },
+ "conditions": {
+  "1": true,
+  "2": true,
+  "3": false,
+  "4": false
+ }
+}
