@@ -1,8 +1,10 @@
-/* Serves the repository to a page in the installed Chromium. /src/ui/pipDraw.em.js is the app's own pipDraw.js with a few places where a design may draw (model.em); the file itself is not touched, and without model.em it draws the very same picture (pictures.mjs check). */
-import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { createRequire } from 'node:module';
+/* Serves the repository to a page in the installed Chromium. /src/ui/pipDraw.em.js is the app's own pipDraw.js (as it was before H came into it) with a few places where a design may draw (model.em); the file itself is not touched, and without model.em it draws the very same picture (pictures.mjs check). */
+import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { execFileSync } from 'node:child_process'; import { createRequire } from 'node:module';
+/** The app before the engine came into it: what the designs were drawn on. */
+const BEFORE = '7feba4f';
 const REPO = new URL('../../../', import.meta.url).pathname, TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2' };
 function hooked() {
-  let s = fs.readFileSync(`${REPO}src/ui/pipDraw.js`, 'utf8'); const put = (a, b) => { if (s.split(a).length !== 2) throw new Error(`pipDraw.js has changed: ${a}`); s = s.replace(a, () => b); };
+  let s = execFileSync('git', ['-C', REPO, 'show', `${BEFORE}:src/ui/pipDraw.js`], { encoding: 'utf8', maxBuffer: 1 << 26 }); const put = (a, b) => { if (s.split(a).length !== 2) throw new Error(`pipDraw.js has changed: ${a}`); s = s.replace(a, () => b); };
   put('const gut = ex.view ? scaleGutter(c, ch, LV, line, area.w) : 0;', 'const gut = ex.view ? ex.em?.slim?.(line) ?? scaleGutter(c, ch, LV, line, area.w) : 0;');
   put('if (V) priceScale(c,', 'if (V && !ex.em?.slim) priceScale(c,');
   put('const right = area.x + area.w - gut;', 'const right = area.x + area.w - gut - (ex.em?.room?.(line) ?? 0);');
