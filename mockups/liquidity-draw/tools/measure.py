@@ -1,7 +1,7 @@
 """
 The test of PLAN.md on the 5-second bars of ../close-odds/tools/days.py (Binance's archive of 1-second candles). A pool: a swing high (low) of M15 (the app's own rule, src/analyzers/levels.js swingsOf: two candles lower on each side)
 of the last DAYS days that price has not been at since. The nearest above and the nearest below: which one does price reach first? Said: the distance to the other one, as a share of both.
-python3 -I tools/measure.py choose : 2025 -> data/choose.json | final : 1 January to 13 July 2026, once -> data/final.json
+python3 -I tools/measure.py choose : 2025 -> data/choose.json | said : for tools/parity.mjs | final : 1 January to 13 July 2026, once -> data/final.json
 """
 import sys, os, json, datetime as dt, numpy as np
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); FROM = os.path.join(HERE, '../close-odds/.data/days'); DAYS = 5; KEEP = DAYS * 96; WAIT = 288; BINS = np.arange(0, 101, 10)
@@ -69,6 +69,12 @@ def pull(a, b):
         if f and f[0] != 2: rows.append((r[0], f[0] == s))
     P = np.array(rows, float); band = bands(P); return [*band(P[:, 1] * 100, np.ones(len(P), bool)), len(P)]
 if __name__ == '__main__':
+    if sys.argv[1] == 'said': # every 7th M5 close (and 2:30 into the next candle) of December 2025 and January 2026: the pools and the chance, and the M5 candles, for tools/parity.mjs
+        a, b = '2025-12-01', '2026-01-31'; t0, S = load(a, b); n = len(S) // 60; C = S[:n * 60].reshape(n, 60, 4); K = np.column_stack([t0 + 300 * np.arange(n), C[:, 0, 0], C[:, :, 1].max(1), C[:, :, 2].min(1), C[:, -1, 3]]); out = []
+        for k in (0, 150):
+            A = moments(a, b, k)[::7]; s = np.where(np.isfinite(A[:, 2]) & np.isfinite(A[:, 3]), said(A), -1)
+            for r, x in zip(A, s): i = int((r[0] - k - t0) // 300); part = S[i * 60:i * 60 + k // 5]; out.append([int(r[0]), k, r[1], None if np.isnan(r[2]) else r[2], None if np.isnan(r[3]) else r[3], None if x < 0 else round(float(x), 6), *(([float(part[:, 1].max()), float(part[:, 2].min())]) if k else [])])
+        json.dump({'candles': K.tolist(), 'said': out}, open(os.path.join(HERE, '.data/said.json'), 'w')); print(len(out)); sys.exit()
     a, b = ('2025-01-01', '2025-12-31') if sys.argv[1] == 'choose' else ('2025-12-26', '2026-07-13'); at = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc).timestamp() if sys.argv[1] == 'final' else 0
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(3) as ex: f, g, q = ex.submit(moments, a, b), ex.submit(moments, a, b, 150), ex.submit(pull, a, b); A, B, P = f.result(), g.result(), q.result()
