@@ -1,0 +1,13 @@
+"""mockups/fake-breakout/tools/facts.py : 2024 and 2025, the level on the chart: how often a break stays (the next six M5 closes all beyond), by its distance and by the closes so far; and what each sign adds at the same distance: the highest third against the lowest third, what is due to the distance taken out -> data/facts.json"""
+import sys, json, warnings, numpy as np; warnings.filterwarnings('ignore'); sys.path.insert(0, __file__.rsplit('/', 2)[0]); from lib.past import *
+from sklearn.linear_model import LogisticRegression
+knots = [0.03, 0.08, 0.15, 0.3, 0.5, 0.8, 1.2, 2.0]; base = lambda z: (lambda q: np.stack([q] + [np.maximum(q - np.log(t), 0) for t in knots], 1))(np.log(np.maximum(z, 0.003)))
+X, y, I = table(breaks(range(24)), tuple(range(7))); m = I[:, 2] == 1; X, y, I = X[m], y[m], I[m]; age, L, atr = I[:, 4], I[:, 5], I[:, 6]; d = np.abs(c[I[:, 1].astype(int)] - L) / atr; pc = lambda v: round(100 * float(v), 1); f = age == 0
+out = {'breaks': int(f.sum()), 'a day': round(float(f.sum()) / 731, 1), 'stay %': pc(y[f].mean()), 'by distance at the close, ATR': {n: [int(q.sum()), pc(y[q].mean())] for n, q in ((f'{a}-{b}', f & (d >= a) & (d < b)) for a, b in ((0, .1), (.1, .25), (.25, .5), (.5, 1), (1, 99)))}, 'after so many closes beyond, the next six stay %': {int(a) + 1: [int((age == a).sum()), pc(y[age == a].mean())] for a in range(7)}}
+ahead = {}; k0 = I[f, 0].astype(int); s0 = I[f, 3]; L0 = L[f]
+back = np.array([next((j for j in range(1, 7) if s * (c[k + j] - q) <= 0), 0) for k, s, q in zip(k0, s0, L0)]); out['came back at close no.'] = {j: pc((back == j).mean()) for j in range(1, 7)}
+A = LogisticRegression(C=0.05, max_iter=3000).fit(base(X[f, NAMES['A z']]), y[f]).predict_proba(base(X[f, NAMES['A z']]))[:, 1]; r = y[f] - A; day = (k0 // 288); days = np.unique(day); at = np.searchsorted(days, day); pick = np.random.default_rng(5).integers(0, len(days), (1000, len(days))); S = lambda v: np.bincount(at, v, len(days))[pick].sum(1); signs = {}
+for n, i in NAMES.items():
+    if n[0] == 'A' or n == 'B up or down': continue
+    v = X[f, i] + 1e-9 * np.random.default_rng(1).random(f.sum()); t1, t2 = np.quantile(v, [1 / 3, 2 / 3]); hi, lo = (v >= t2).astype(float), (v <= t1).astype(float); b = np.sort(S(r * hi) / S(hi) - S(r * lo) / S(lo)); signs[n[2:]] = [pc(r[hi > 0].mean() - r[lo > 0].mean()), pc(b[24]), pc(b[974])]
+out['at the same distance: highest third less lowest third, points, 95% limits'] = dict(sorted(signs.items(), key=lambda q: -abs(q[1][0]))); json.dump(out, open(HERE / 'data/facts.json', 'w'), indent=1); print(json.dumps(out)[:900]); print('\n'.join(f'{k:28s} {v}' for k, v in list(out['at the same distance: highest third less lowest third, points, 95% limits'].items())))
