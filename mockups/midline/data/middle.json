@@ -1,0 +1,408 @@
+{
+ "at": "2026-12-26T07:50:00.000Z",
+ "count": {
+  "buy": 13,
+  "sell": 17,
+  "known": 30,
+  "of": 36
+ },
+ "pcrByOpenInterest": 0.7834258986136284,
+ "rows": {
+  "1": {
+   "name": "EMA",
+   "now": {
+    "value": 49085.03,
+    "mid": 49104.535508093686,
+    "side": -1
+   },
+   "buyShare": 47.8,
+   "turnsPerDay": 24.02,
+   "over": "60 days"
+  },
+  "2": {
+   "name": "ADX",
+   "now": {
+    "value": 7.744401168739922,
+    "mid": 0,
+    "side": 1
+   },
+   "buyShare": 50.7,
+   "turnsPerDay": 23.23,
+   "over": "60 days"
+  },
+  "3": {
+   "name": "RSI",
+   "now": {
+    "value": 57.56371819361893,
+    "mid": 50,
+    "side": 1
+   },
+   "buyShare": 48.7,
+   "turnsPerDay": 34.1,
+   "over": "60 days"
+  },
+  "4": {
+   "name": "ATR",
+   "now": {
+    "value": 49085.03,
+    "mid": 49118.88944012252,
+    "side": -1
+   },
+   "buyShare": 49.9,
+   "turnsPerDay": 7.88,
+   "over": "60 days"
+  },
+  "5": {
+   "name": "Volume",
+   "now": {
+    "value": 41.697070294150784,
+    "mid": 50,
+    "side": -1
+   },
+   "buyShare": 46.9,
+   "turnsPerDay": 27.33,
+   "over": "60 days"
+  },
+  "6": {
+   "name": "CVD",
+   "now": {
+    "value": -656.2061900000001,
+    "mid": 0,
+    "side": -1
+   },
+   "buyShare": 56.2,
+   "turnsPerDay": 5.75,
+   "over": "60 days"
+  },
+  "7": {
+   "name": "Volume Profile",
+   "now": {
+    "value": 49085.03,
+    "mid": 50025,
+    "side": -1
+   },
+   "buyShare": 44.6,
+   "turnsPerDay": 15.2,
+   "over": "60 days"
+  },
+  "8": {
+   "name": "VWAP",
+   "now": {
+    "value": 49085.03,
+    "mid": 49392.223118508635,
+    "side": -1
+   },
+   "buyShare": 48.3,
+   "turnsPerDay": 18.07,
+   "over": "60 days"
+  },
+  "9": {
+   "name": "Pivot Points",
+   "now": {
+    "value": 49085.03,
+    "mid": 49903.93333333333,
+    "side": -1
+   },
+   "buyShare": 44.2,
+   "turnsPerDay": 7,
+   "over": "60 days"
+  },
+  "10": {
+   "name": "ZigZag",
+   "now": {
+    "value": 49085.03,
+    "mid": 49034.884999999995,
+    "side": 1
+   },
+   "buyShare": 48.5,
+   "turnsPerDay": 27.43,
+   "over": "60 days"
+  },
+  "11": {
+   "name": "DOM",
+   "now": {
+    "value": 53.41910565407301,
+    "mid": 50,
+    "side": 1
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "12": {
+   "name": "Open Interest",
+   "now": {
+    "value": 132620,
+    "mid": 0,
+    "side": 1
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "13": {
+   "name": "COT",
+   "now": {
+    "value": -5273,
+    "mid": -3235.6153846153848,
+    "side": -1
+   },
+   "buyShare": 76.2,
+   "turnsPerDay": 0.02,
+   "over": "365 days"
+  },
+  "14": {
+   "name": "Short Interest",
+   "now": {
+    "value": null,
+    "mid": null,
+    "side": null
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "15": {
+   "name": "Funding Rate",
+   "now": {
+    "value": 0.000517,
+    "mid": 0,
+    "side": 1
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "16": {
+   "name": "Liquidation Heatmap",
+   "now": {
+    "value": 58.41130996004633,
+    "mid": 50,
+    "side": 1
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "17": {
+   "name": "Put/Call Ratio",
+   "now": {
+    "value": 1.0909011456413922,
+    "mid": 1,
+    "side": -1
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "18": {
+   "name": "VIX (DVOL)",
+   "now": {
+    "value": 59.12,
+    "mid": 68.56737704918032,
+    "side": 1
+   },
+   "buyShare": 54.6,
+   "turnsPerDay": 0.14,
+   "over": "365 days"
+  },
+  "19": {
+   "name": "GEX",
+   "now": {
+    "value": 49171.76,
+    "mid": 47327.81900000009,
+    "side": 1
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "20": {
+   "name": "A/D Line",
+   "now": {
+    "value": 0,
+    "mid": 50,
+    "side": -1
+   },
+   "buyShare": 56.6,
+   "turnsPerDay": 4.44,
+   "over": "5 days"
+  },
+  "21": {
+   "name": "RS Line",
+   "now": {
+    "value": 31.4228656662911,
+    "mid": 31.414798992058405,
+    "side": 1
+   },
+   "buyShare": 48.4,
+   "turnsPerDay": 27.15,
+   "over": "60 days"
+  },
+  "22": {
+   "name": "Correlation",
+   "now": {
+    "value": -0.9356678426427452,
+    "mid": 0,
+    "side": -1
+   },
+   "buyShare": 48.8,
+   "turnsPerDay": 20.44,
+   "over": "60 days"
+  },
+  "23": {
+   "name": "Seasonality",
+   "now": {
+    "value": 2.6355338847591163,
+    "mid": 0,
+    "side": 1
+   },
+   "buyShare": 48.7,
+   "turnsPerDay": 12.1,
+   "over": "60 days"
+  },
+  "24": {
+   "name": "IV Skew",
+   "now": {
+    "value": -8.079999999999998,
+    "mid": 0,
+    "side": -1
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "25": {
+   "name": "DIX",
+   "now": {
+    "value": null,
+    "mid": null,
+    "side": null
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "26": {
+   "name": "ETF Flows",
+   "now": {
+    "value": 281.7,
+    "mid": 0,
+    "side": 1
+   },
+   "buyShare": 45.6,
+   "turnsPerDay": 0.25,
+   "over": "365 days"
+  },
+  "27": {
+   "name": "AAII (Fear & Greed)",
+   "now": {
+    "value": 15,
+    "mid": 50,
+    "side": -1
+   },
+   "buyShare": 18.6,
+   "turnsPerDay": 0.05,
+   "over": "365 days"
+  },
+  "28": {
+   "name": "Yield Curve",
+   "now": {
+    "value": 0.14999999999999947,
+    "mid": 0.46595238095238084,
+    "side": -1
+   },
+   "buyShare": 23.5,
+   "turnsPerDay": 0.02,
+   "over": "365 days"
+  },
+  "29": {
+   "name": "High Yield Spread",
+   "now": {
+    "value": null,
+    "mid": null,
+    "side": null
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "30": {
+   "name": "Exchange Netflow",
+   "now": {
+    "value": -2993.302779399999,
+    "mid": 0,
+    "side": 1
+   },
+   "buyShare": 60.7,
+   "turnsPerDay": 0.43,
+   "over": "365 days"
+  },
+  "31": {
+   "name": "MVRV Z-Score",
+   "now": {
+    "value": 1.0090929776800275,
+    "mid": 1.3338064057440309,
+    "side": -1
+   },
+   "buyShare": 13.7,
+   "turnsPerDay": 0.02,
+   "over": "365 days"
+  },
+  "32": {
+   "name": "P/E",
+   "now": {
+    "value": null,
+    "mid": null,
+    "side": null
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "33": {
+   "name": "Insider Ratio",
+   "now": {
+    "value": null,
+    "mid": null,
+    "side": null
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "34": {
+   "name": "Economic Surprise",
+   "now": {
+    "value": null,
+    "mid": null,
+    "side": null
+   },
+   "buyShare": null,
+   "turnsPerDay": null,
+   "over": null
+  },
+  "35": {
+   "name": "Global Liquidity",
+   "now": {
+    "value": 238.42963875090368,
+    "mid": 246.73162263903248,
+    "side": -1
+   },
+   "buyShare": 32.8,
+   "turnsPerDay": 0.02,
+   "over": "365 days"
+  },
+  "36": {
+   "name": "Active Addresses",
+   "now": {
+    "value": 507616,
+    "mid": 678340.9,
+    "side": -1
+   },
+   "buyShare": 51.9,
+   "turnsPerDay": 0.4,
+   "over": "365 days"
+  }
+ }
+}

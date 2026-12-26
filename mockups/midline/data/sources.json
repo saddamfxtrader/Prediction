@@ -1,0 +1,23 @@
+[
+  {"name":"Order book","nos":[11],"every":"M5","host":"data-api.binance.vision","status":200,"bytes":10393,"cors":true},
+  {"name":"BTC perpetual","nos":[12,15],"every":"M5","host":"www.deribit.com","status":200,"bytes":393,"cors":true},
+  {"name":"Binance futures: OI","nos":[12],"every":"-","host":"fapi.binance.com","status":451,"bytes":224,"cors":false},
+  {"name":"COT","nos":[13],"every":"day","host":"publicreporting.cftc.gov","status":200,"bytes":712,"cors":true},
+  {"name":"Binance futures: long / short","nos":[14],"every":"-","host":"fapi.binance.com","status":451,"bytes":224,"cors":false},
+  {"name":"OKX long / short","nos":[14],"every":"-","host":"www.okx.com","status":200,"bytes":2387,"cors":false},
+  {"name":"Liquidations","nos":[16],"every":"M5","host":"www.okx.com","status":200,"bytes":1660,"cors":true},
+  {"name":"Options","nos":[17,19,24],"every":"hour","host":"www.deribit.com","status":200,"bytes":50444,"cors":true},
+  {"name":"DVOL","nos":[18],"every":"hour","host":"www.deribit.com","status":200,"bytes":1024,"cors":true},
+  {"name":"20 coins, 24 hours","nos":[20],"every":"M5","host":"data-api.binance.vision","status":200,"bytes":1533,"cors":true},
+  {"name":"ETH candles","nos":[21,22],"every":"M5","host":"data-api.binance.vision","status":200,"bytes":204,"cors":true},
+  {"name":"DIX","nos":[25],"every":"-","host":"squeezemetrics.com","status":200,"bytes":225909,"cors":false},
+  {"name":"ETF flows","nos":[26],"every":"day","host":"etfs.llama.fi","status":200,"bytes":10800,"cors":true},
+  {"name":"Fear & Greed","nos":[27],"every":"day","host":"api.alternative.me","status":200,"bytes":187,"cors":true},
+  {"name":"10Y and 2Y","nos":[28],"every":"day","host":"api.db.nomics.world","status":200,"bytes":1056558,"cors":true},
+  {"name":"FRED high yield spread","nos":[29],"every":"-","host":"fred.stlouisfed.org","status":200,"bytes":12690,"cors":false},
+  {"name":"On chain","nos":[30,31,36],"every":"day","host":"community-api.coinmetrics.io","status":200,"bytes":3173,"cors":true},
+  {"name":"Coin Metrics NVT","nos":[32],"every":"-","host":"community-api.coinmetrics.io","status":403,"bytes":142,"cors":true},
+  {"name":"Binance futures: top traders","nos":[33],"every":"-","host":"fapi.binance.com","status":451,"bytes":224,"cors":false},
+  {"name":"OKX top traders","nos":[33],"every":"-","host":"www.okx.com","status":200,"bytes":1282,"cors":false},
+  {"name":"Stablecoins","nos":[35],"every":"day","host":"community-api.coinmetrics.io","status":200,"bytes":3706,"cors":true}
+]

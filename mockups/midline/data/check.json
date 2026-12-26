@@ -1,0 +1,17 @@
+[
+  {"id":"A","size":"wide","other":0,"m5":1.18,"badge":0.28,"widths":1,"number":["8.2","8.2"],"word":"4.1"},
+  {"id":"A","size":"tall","other":0,"m5":0.4,"badge":0.28,"widths":1,"number":["8.8","8.8"],"word":"0.0"},
+  {"id":"A","size":"board","other":0,"m5":0.98,"badge":0.28,"widths":1,"number":["13.7","13.7"],"word":"6.9"},
+  {"id":"B","size":"wide","other":0,"m5":2.18,"badge":0.28,"widths":1,"number":["7.8","7.8"],"word":"0.0"},
+  {"id":"B","size":"tall","other":0,"m5":0.4,"badge":0.28,"widths":1,"number":["8.3","8.3"],"word":"0.0"},
+  {"id":"B","size":"board","other":0,"m5":0.98,"badge":0.28,"widths":1,"number":["15.0","15.0"],"word":"0.0"},
+  {"id":"C","size":"wide","other":0,"m5":1.18,"badge":0.28,"widths":1,"number":["7.1","7.1"],"word":"0.0"},
+  {"id":"C","size":"tall","other":0,"m5":0.4,"badge":0.28,"widths":1,"number":["7.6","7.6"],"word":"0.0"},
+  {"id":"C","size":"board","other":0,"m5":0.98,"badge":0.28,"widths":1,"number":["13.7","13.7"],"word":"0.0"},
+  {"id":"D","size":"wide","other":0,"m5":1.98,"badge":0.28,"widths":1,"number":["5.8","9.3"],"word":"4.5"},
+  {"id":"D","size":"tall","other":0,"m5":0.4,"badge":0.28,"widths":1,"number":["6.2","9.9"],"word":"0.0"},
+  {"id":"D","size":"board","other":0,"m5":0.98,"badge":0.28,"widths":1,"number":["11.2","17.9"],"word":"8.7"},
+  {"id":"E","size":"wide","other":0,"m5":1.98,"badge":0.28,"widths":1,"number":["7.6","7.6"],"word":"4.3"},
+  {"id":"E","size":"tall","other":0,"m5":0.4,"badge":0.28,"widths":1,"number":["8.1","8.1"],"word":"0.0"},
+  {"id":"E","size":"board","other":0,"m5":0.98,"badge":0.28,"widths":1,"number":["12.8","12.8"],"word":"7.3"}
+]
