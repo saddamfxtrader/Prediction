@@ -11,7 +11,7 @@
  *    while), OFFLINE (a red cross). It is also there while there is no candle yet ("no data yet"),
  *    and it stays at full brightness when the rest of the picture is dimmed. Shapes are paths, not
  *    font glyphs. The word shrinks to fit between the label and the time; then only the shape stays.
- *  - Right before the badge the Midline engine's two cards (src/ui/midlineDraw.js; only with model.midline): how many of 36 indicators say BUY, how many SELL.
+ *  - Right before the badge the Midline engine's two cards (src/ui/midlineDraw.js; only with model.midline): how many of its indicators say BUY, how many SELL.
  *  - The top line (label, badge, time left) sits at the top edge (1.5% of the shorter side away),
  *    moved in from the sides just as far as the rounded corners need there (cornerInset): the label
  *    a little right, the time a little left. The candles start right under it.
@@ -1722,7 +1722,7 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * with the key missing the line is drawn exactly as before.
  * market (optional, src/data/marketScoreFeed.js; not known: dashes): Bull %, Bear % and Neutral % on the chart's top line, between the badge and the time
  * left (src/ui/marketScoreDraw.js); with the key missing the picture is drawn exactly as before.
- * midline (optional, src/data/midlineFeed.js; not known: dashes): how many of 36 indicators say BUY and how many SELL, two cards on the chart's top line, right
+ * midline (optional, src/data/midlineFeed.js; not known: dashes): how many of its indicators say BUY and how many SELL, two cards on the chart's top line, right
  * before the badge (src/ui/midlineDraw.js); with the key missing the picture is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).

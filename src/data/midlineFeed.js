@@ -1,39 +1,40 @@
-import { MIDLINE, LIST, HOW_MANY, mark, voteOf, countVotes, ownMarks, bookMark, advanceMark, ethMarks, interestMark, liquidationMark, optionsRead, ownAverage } from '../analyzers/midline.js';
+import { MIDLINE, LIST, HOW_MANY, mark, voteOf, countVotes, ownMarks, bookMark, advanceMark, ethMarks, interestMark, liquidationMark, optionsRead, ownAverage, premiumMark } from '../analyzers/midline.js';
 import { CONFIG } from '../config.js';
 import { candleStart } from '../core/utils.js';
 
 /*
- * The Midline engine's data (src/analyzers/midline.js): how many of the 36 indicators say BUY and how many SELL.
+ * The Midline engine's data (src/analyzers/midline.js): how many of its indicators say BUY and how many SELL.
  *  - Worked out once a closed M5 candle: ASK_AFTER_MS after the close what is due is asked for, once, and when all of it has answered or failed (ASK_MS at the
  *    most) the count is made and stays until the next one. Until then the last candle's stays. Older than that, or the data is not live: not known.
- *  - Eleven come from the M5 engine's finished candles: no request. For the others SOURCES says who is asked and how often: once a candle, an hour, a day
- *    or a week, each address once for all its indicators. No key, no connection, no timer of its own (the page's drawing calls value()).
+ *  - Eleven come from the M5 engine's finished candles: no request. For the others SOURCES says who is asked and how often: once a candle or an hour,
+ *    each address once for all its indicators. No key, no connection, no timer of its own (the page's drawing calls value()).
  *  - A source that does not answer blocks nothing: its indicators do not vote, and it is asked again ever more seldom (a candle, two, four … LONGEST_MS).
  *  - What came is kept in the browser (localStorage: a few KB of numbers), so a reload shows the same count and asks for nothing twice. What is too old
  *    (`old`, by the data's own date) does not vote.
  *  - The addresses are asked for public market data alone: no cookie, no key, and not even this page's address goes with it.
  */
-const M5 = 300_000, H1 = 3_600_000, DAY = 86_400_000, WEEK = 7 * DAY;
+const M1 = 60_000, M5 = 300_000, H1 = 3_600_000;
 /** The candle's final numbers are there a moment after its close, when the other feeds have asked for theirs. */
 export const ASK_AFTER_MS = 4000;
-/** One source may take this long, whatever hosts it has; a big one, which nobody waits for, SLOW_MS. */
-export const ASK_MS = 10_000, SLOW_MS = 60_000;
+/** One source may take this long, whatever hosts it has. */
+export const ASK_MS = 10_000;
 export const LONGEST_MS = 6 * H1;
-/** A day's (a week's) numbers are asked for from 5:00 UTC on: America's day and the chain's are in by then. */
-const MORNING_MS = 5 * H1;
 export const KEPT_KEY = 'btc-midline';
+/** What is kept has this form; an older app's is not read (its count was of other indicators). */
+export const KEPT_FORM = 2;
 const NOTHING = Object.freeze({ buy: null, sell: null });
 
-const DERIBIT = 'https://www.deribit.com/api/v2/public/', CHAIN = 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?frequency=1d&page_size=10000';
+const DERIBIT = 'https://www.deribit.com/api/v2/public/';
 export const COINS = Object.freeze(['ETH', 'BNB', 'SOL', 'XRP', 'DOGE', 'ADA', 'TRX', 'AVAX', 'LINK', 'DOT', 'LTC', 'BCH', 'NEAR', 'UNI', 'APT', 'SUI', 'XLM', 'HBAR', 'ATOM', 'FIL']);
-const spot = (path) => CONFIG.restHosts.map((host) => `${host}/api/v3/${path}`), ago = (now, days) => new Date(now - days * DAY).toISOString().slice(0, 10), dayOf = (s) => Date.parse(`${String(s).slice(0, 10)}T00:00:00Z`);
-const num = (x) => (x === null || x === undefined || x === '' ? NaN : Number(x)), last = (list, f) => list.map(f).at(-1);
-/** Newest last, whatever order they came in; only those with a time. */
-const byTime = (list, time) => (list ?? []).map((x) => ({ ...x, at: time(x) })).filter((x) => Number.isFinite(x.at)).sort((a, b) => a.at - b.at);
+const spot = (path) => CONFIG.restHosts.map((host) => `${host}/api/v3/${path}`), num = (x) => (x === null || x === undefined || x === '' ? NaN : Number(x));
+/** Of rows [time, value] (the oldest first) the value at each of the last n M5 closes up to T: the newest one that is `lag` before the close or older, though not by a candle; none: NaN. */
+function atCloses(rows, T, n, lag = 0) {
+  return Array.from({ length: n }, (_, i) => { const close = T - (n - 1 - i) * M5, x = rows.findLast(([t]) => t <= close - lag); return x && x[0] > close - lag - M5 ? num(x[1]) : NaN; });
+}
 
 /**
  * Who is asked. nos: their indicators; every: how often at the most; old: how old the data's own time may be (left out: it must be of this very candle);
- * urls: the addresses, tried in this order ({ now, kept, T, futures }: null, nothing to ask); read(answer, { now, T, C, kept }) → { at: the data's own time, marks: { no:
+ * urls: the addresses, tried in this order ({ now, kept, T, futures }; null: nothing to ask); read(answer, { now, T, C, kept }) → { at: the data's own time, marks: { no:
  * mark }, and what is kept beside them (flip: the price level that 19 holds M5's close against) }, or null: it says nothing.
  */
 export const SOURCES = Object.freeze({
@@ -47,8 +48,19 @@ export const SOURCES = Object.freeze({
       const closes = [...before, ...fresh.map((k) => k.c)].slice(-MIDLINE.ratio);
       return { at: T, closes, marks: ethMarks(C, closes) };
     } },
-  perpetual: { nos: [12, 15], every: M5, urls: () => [`${DERIBIT}get_book_summary_by_instrument?instrument_name=BTC-PERPETUAL`],
-    read: (x, { T, kept }) => { const p = x.result[0], now = { oi: num(p.open_interest), price: num(p.last) }; return { at: T, now, marks: { 12: interestMark(now, kept?.at === T - M5 ? kept.now : null), 15: mark(num(p.funding_8h), 0) } }; } },
+  perpetual: { nos: [12], every: M5, urls: () => [`${DERIBIT}get_book_summary_by_instrument?instrument_name=BTC-PERPETUAL`],
+    read: (x, { T, kept }) => { const p = x.result[0], now = { oi: num(p.open_interest), price: num(p.last), funding: num(p.current_funding) }; return { at: T, now, marks: { 12: interestMark(now, kept?.at === T - M5 ? kept.now : null) } }; } },
+  // the funding's last two hours, once: from then on the perpetual's own number goes on with them (#carry), so no second request is needed
+  funding: { nos: [15], every: M5, urls: ({ T, kept }) => (kept?.at === T - M5 && kept.list.every(Number.isFinite) ? null : [`${DERIBIT}get_funding_chart_data?instrument_name=BTC-PERPETUAL&length=8h`]),
+    read: (x, { T }) => fundingOf(atCloses(x.result.data.map((k) => [k.timestamp, k.interest_8h]), T, MIDLINE.funding), T) },
+  dvol: { nos: [18], every: M5, urls: ({ T, now }) => [`${DERIBIT}get_volatility_index_data?currency=BTC&start_timestamp=${T - (MIDLINE.dvol + 1) * M5}&end_timestamp=${now}&resolution=60`],
+    read: (x, { T }) => ({ at: T, marks: { 18: ownAverage(atCloses(x.result.data.map((k) => [k[0], k[4]]), T, MIDLINE.dvol, M1), MIDLINE.dvol) } }) },
+  // USDC's price in USDT: under its own average USDT is the dearer one, so money comes in (35); it also makes dollars of Binance's price for Coinbase's premium
+  usdt: { nos: [35], every: M5, urls: () => spot(`klines?symbol=USDCUSDT&interval=5m&limit=${MIDLINE.premium + 2}`),
+    read: (x, { T }) => { const L = x.filter((k) => k[0] + M5 <= T).slice(-MIDLINE.premium); if (L.at(-1)?.[0] !== T - M5 || L[0][0] !== T - L.length * M5) return null; const closes = L.map((k) => num(k[4])); return { at: T, closes, marks: { 35: ownAverage(closes, MIDLINE.usdt) } }; } },
+  // `end` is this very moment, so no copy of an older answer comes (they are kept for five minutes there, with a last candle that had only begun)
+  coinbase: { nos: [], every: M5, urls: ({ T, now }) => [`https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=300&start=${new Date(T - MIDLINE.premium * M5).toISOString()}&end=${new Date(now).toISOString()}`],
+    read: (x, { T }) => { const at = new Map(x.map((k) => [1000 * k[0], num(k[4])])); return { at: T, closes: Array.from({ length: MIDLINE.premium }, (_, i) => at.get(T - (MIDLINE.premium - i) * M5) ?? null), marks: {} }; } },
   liquidations: { nos: [16], every: M5, urls: () => ['https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&uly=BTC-USDT&state=filled&limit=100'],
     read: (x, { now, T }) => ({ at: T, marks: { 16: liquidationMark(x.data.flatMap((d) => d.details), now) } }) },
   // Binance's futures (their address is handed in by src/main.js); they do not answer everywhere
@@ -56,20 +68,9 @@ export const SOURCES = Object.freeze({
   traders: { nos: [33], every: M5, urls: ({ futures }) => futures && [`${futures}/futures/data/topLongShortPositionRatio?symbol=${CONFIG.symbol}&period=5m&limit=1`], read: (x, { T, now }) => ratioOf(x, 33, T, now) },
   options: { nos: [17, 19, 24], every: H1, old: 3 * H1, urls: () => [`${DERIBIT}get_book_summary_by_currency?currency=BTC&kind=option`],
     read: (x, { now }) => { const o = optionsRead(x.result, now); return o && { at: now, flip: o.flip, marks: { 17: mark(o.pcr ?? NaN, 1), 19: o.flip ? null : mark(o.gamma ?? NaN, 0), 24: mark(o.skew ?? NaN, 0) } }; } },
-  dvol: { nos: [18], every: H1, old: DAY, urls: ({ now }) => [`${DERIBIT}get_volatility_index_data?currency=BTC&start_timestamp=${now - 30 * DAY}&end_timestamp=${now}&resolution=43200`],
-    read: (x) => { const L = x.result.data, all = L.map((k) => num(k[4])); return { at: L.at(-1)[0], marks: { 18: all.length >= 40 ? ownAverage(all, all.length) : null } }; } },
-  chain: { nos: [30, 31, 36], every: DAY, old: 5 * DAY, urls: ({ now }) => [`${CHAIN}&start_time=${ago(now, MIDLINE.mvrv + 8)}&assets=btc&metrics=AdrActCnt,CapMVRVCur,FlowInExNtv,FlowOutExNtv`],
-    read: (x) => { const L = byTime(x.data, (d) => dayOf(d.time)); return { at: L.at(-1).at, marks: { 30: mark(last(L, (d) => num(d.FlowInExNtv) - num(d.FlowOutExNtv)), 0), 31: ownAverage(L.map((d) => num(d.CapMVRVCur)), MIDLINE.mvrv), 36: ownAverage(L.map((d) => num(d.AdrActCnt)), MIDLINE.active) } }; } },
-  stablecoins: { nos: [35], every: DAY, old: 5 * DAY, urls: ({ now }) => [`${CHAIN}&start_time=${ago(now, MIDLINE.stable + 8)}&assets=usdt,usdc&metrics=SplyCur`],
-    read: (x) => { const days = new Map(); for (const d of byTime(x.data, (q) => dayOf(q.time))) days.set(d.at, [...(days.get(d.at) ?? []), num(d.SplyCur)]); const L = [...days].filter(([, v]) => v.length === 2); return { at: L.at(-1)[0], marks: { 35: ownAverage(L.map(([, [a, b]]) => (a + b) / 1e9), MIDLINE.stable) } }; } },
-  cot: { nos: [13], every: DAY, old: 24 * DAY, urls: () => [`https://publicreporting.cftc.gov/resource/gpe5-46if.json?$select=report_date_as_yyyy_mm_dd,lev_money_positions_long,lev_money_positions_short&$where=cftc_contract_market_code=%27133741%27&$order=report_date_as_yyyy_mm_dd%20DESC&$limit=${MIDLINE.cot}`],
-    read: (x) => { const L = byTime(x, (d) => dayOf(d.report_date_as_yyyy_mm_dd)); return { at: L.at(-1).at, marks: { 13: ownAverage(L.map((d) => num(d.lev_money_positions_long) - num(d.lev_money_positions_short)), MIDLINE.cot) } }; } },
-  fear: { nos: [27], every: DAY, old: 3 * DAY, urls: () => ['https://api.alternative.me/fng/?limit=1'], read: (x) => ({ at: 1000 * num(x.data[0].timestamp), marks: { 27: mark(num(x.data[0].value), 50) } }) },
-  etf: { nos: [26], every: DAY, old: 7 * DAY, urls: () => ['https://etfs.llama.fi/flows'], read: (x) => { const L = byTime(x.filter((d) => d.gecko_id === 'bitcoin'), (d) => dayOf(d.day)); return { at: L.at(-1).at, marks: { 26: mark(num(L.at(-1).total_flow_usd), 0) } }; } },
-  // a megabyte, two weeks behind and slow to change: once a week, and no count waits for it
-  curve: { nos: [28], every: WEEK, old: 40 * DAY, slow: true, urls: () => ['https://api.db.nomics.world/v22/series?series_ids=FED/H15/RIFLGFCY10_N.B,FED/H15/RIFLGFCY02_N.B&observations=1&metadata=0'],
-    read: (x) => { const of = (code) => { const s = x.series.docs.find((d) => d.series_code.includes(code)); return new Map(s.period.map((p, i) => [p, s.value[i]])); }, two = of('CY02'), L = byTime([...of('CY10')].map(([p, v]) => ({ p, v: typeof v === 'number' && typeof two.get(p) === 'number' ? v - two.get(p) : null })).filter((d) => d.v !== null), (d) => dayOf(d.p)); return { at: L.at(-1).at, marks: { 28: ownAverage(L.map((d) => d.v), MIDLINE.curve) } }; } },
 });
+/** The funding's marks: the list of its last M5 closes, the newest last. */
+const fundingOf = (list, T) => ({ at: T, list, marks: { 15: ownAverage(list, MIDLINE.funding) } });
 /** Binance's long / short ratio, 1 its middle: the newest one, of the last quarter of an hour. */
 function ratioOf(list, no, T, now) {
   const x = list.at(-1);
@@ -100,7 +101,7 @@ export class MidlineFeed {
   /** futures: the address of Binance's futures, or null (14 and 33 do not vote then). ask, store: the network and the browser's store (tests). onChange: a new count. */
   constructor({ futures = null, ask = askJson, store = browserStore, onChange = () => {} } = {}) {
     Object.assign(this, { futures, ask, store, onChange });
-    const kept = store.get(), good = kept?.v === 1;
+    const kept = store.get(), good = kept?.v === KEPT_FORM;
     /** What each source said last: { [name]: { asked, at, marks, … } }. */
     this.kept = good ? { ...kept.kept } : {};
     /** The latest count: { T, shown, marks }. */
@@ -113,8 +114,7 @@ export class MidlineFeed {
   #due(name, now) {
     const S = SOURCES[name], was = this.kept[name]?.asked;
     if (this.busy.has(name) || now < (this.later[name]?.due ?? 0)) return false;
-    if (S.every <= M5 || !Number.isFinite(was) || was > now) return true;
-    return S.every < DAY ? now - was >= S.every - M5 / 2 : candleStart(now - MORNING_MS, S.every) > candleStart(was - MORNING_MS, S.every);
+    return S.every <= M5 || !Number.isFinite(was) || was > now || now - was >= S.every - M5 / 2;
   }
 
   async #ask(name, { now, T, C }) {
@@ -123,15 +123,20 @@ export class MidlineFeed {
     try {
       const urls = S.urls({ now, T, kept, futures: this.futures });
       if (!urls) return;
-      const said = S.read(await this.ask(urls, S.slow ? SLOW_MS : ASK_MS), { now, T, C, kept });
+      const said = S.read(await this.ask(urls, ASK_MS), { now, T, C, kept });
       if (!said || !Number.isFinite(said.at)) throw new Error('nothing in it');
       this.kept[name] = { asked: now, ...said };
       delete this.later[name];
-      if (S.slow) this.#keep();
     } catch {
       const n = (this.later[name]?.n ?? 0) + 1;
       this.later[name] = { n, due: now + Math.min(LONGEST_MS, M5 * 2 ** (n - 1)) - M5 / 2 };
     } finally { this.busy.delete(name); }
+  }
+
+  /** The perpetual's funding goes on with the list that ended a candle ago. */
+  #carry(T) {
+    const F = this.kept.funding, now = this.kept.perpetual;
+    if (F?.at === T - M5 && now?.at === T && Number.isFinite(now.now.funding)) this.kept.funding = { asked: F.asked, ...fundingOf([...F.list, now.now.funding].slice(-MIDLINE.funding), T) };
   }
 
   /** Every mark that holds at T: the candles' own and those of the sources that are not too old. */
@@ -143,20 +148,23 @@ export class MidlineFeed {
       for (const no of S.nos) out[no] = K.marks[no] ?? null;
       if (K.flip) out[19] = mark(C.at(-1).c, K.flip);
     }
+    const { coinbase, usdt } = this.kept;
+    if (coinbase?.at === T && usdt?.at === T) out[26] = premiumMark(C, coinbase.closes, usdt.closes);
     return out;
   }
 
   #count(T, C) {
+    this.#carry(T);
     const marks = this.#marks(T, C), { buy, sell } = countVotes(marks);
     this.last = { T, marks, shown: buy + sell ? Object.freeze({ buy, sell }) : NOTHING };
     this.#keep();
     this.onChange();
   }
 
-  #keep() { this.store.set({ v: 1, last: this.last, kept: this.kept }); }
+  #keep() { this.store.set({ v: KEPT_FORM, last: this.last, kept: this.kept }); }
 
   /**
-   * What the two cards show: { buy, sell } (how many of the 36; both null: not known), the same object until the next candle's count is there.
+   * What the two cards show: { buy, sell } (how many of those that can vote; both null: not known), the same object until the next candle's count is there.
    * now: the market's clock; live: the data is live; ctx: the M5 engine's context of its running candle, or null.
    */
   value({ now, live = false, ctx = null } = {}) {
@@ -164,8 +172,8 @@ export class MidlineFeed {
     const C = ctx?.closed, T = ctx?.openTime;
     if (C?.length && C.at(-1).t === T - M5 && this.asked !== T && this.last?.T !== T && now >= T + ASK_AFTER_MS && now < T + M5) {
       this.asked = T;
-      const at = { now: Math.floor(now), T, C } /* (the page's clock may stand on half a millisecond, which an address refuses) */, names = Object.keys(SOURCES).filter((name) => this.#due(name, now)), going = names.map((name) => [name, this.#ask(name, at)]);
-      Promise.all(going.filter(([name]) => !SOURCES[name].slow).map(([, p]) => p)).then(() => { if (this.asked === T) this.#count(T, C); });
+      const at = { now: Math.floor(now), T, C } /* (the page's clock may stand on half a millisecond, which an address refuses) */, names = Object.keys(SOURCES).filter((name) => this.#due(name, now)), going = names.map((name) => this.#ask(name, at));
+      Promise.all(going).then(() => { if (this.asked === T) this.#count(T, C); });
     }
     return this.last && this.last.T <= now && this.last.T >= candleStart(now, M5) - M5 ? this.last.shown : NOTHING;
   }

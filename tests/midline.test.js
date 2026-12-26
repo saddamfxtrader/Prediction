@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MIDLINE, LIST, HOW_MANY, INVERSE, NO_SOURCE, mark, voteOf, countVotes, ownMarks, bookMark, advanceMark, ethMarks, interestMark, liquidationMark, optionName, optionsRead, ownAverage } from '../src/analyzers/midline.js';
+import { MIDLINE, LIST, HOW_MANY, INVERSE, NO_SOURCE, TOO_SLOW, VOTERS, mark, voteOf, countVotes, ownMarks, bookMark, advanceMark, ethMarks, interestMark, liquidationMark, optionName, optionsRead, ownAverage, premiumMark } from '../src/analyzers/midline.js';
 
 /* The Midline engine's one rule (src/analyzers/midline.js): over the Middle Level BUY, under it SELL, on it or without data no vote; and every indicator's own Middle Level. */
 const M5 = 300_000, H1 = 3_600_000, DAY = 86_400_000, T = Date.UTC(2026, 11, 24, 14, 35), OWN = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 23];
@@ -8,9 +8,12 @@ const M5 = 300_000, H1 = 3_600_000, DAY = 86_400_000, T = Date.UTC(2026, 11, 24,
 const candles = (f, { v = 2, buys = 0.5, wick = 1, n = 1000 } = {}) => Array.from({ length: n }, (_, i) => { const k = n - 1 - i, o = f(k + 1), c = f(k); return { t: T - (k + 1) * M5, o, c, h: Math.max(o, c) + wick, l: Math.min(o, c) - wick, v, bv: v * buys }; });
 const RISE = candles((k) => 50_000 - 5 * k, { buys: 0.6 }), FALL = candles((k) => 50_000 + 5 * k, { buys: 0.4 }), FLAT = candles(() => 100.5, { wick: 0 }); // (the middle of a price bin of the Volume Profile, where its POC can stand)
 
-test('the list is the owner\'s 36; the vote of each: over its Middle Level BUY, under it SELL (three are turned over), exactly on it or without data none', () => {
-  assert.equal(HOW_MANY, 36); assert.equal(LIST.length, 37); assert.equal(new Set(LIST).size, 37); assert.deepEqual(INVERSE, [17, 18, 30]); assert.deepEqual(NO_SOURCE, [25, 29, 32, 34]);
-  for (let no = 1; no <= 36; no++) for (const middle of [0, 50, 1, 48_000.5, -3]) {
+const COUNTED = LIST.map((_, no) => no).filter((no) => no && !NO_SOURCE.includes(no) && !TOO_SLOW.includes(no));
+
+test('the list is the owner\'s 36, of which 26 can vote; the vote of each: over its Middle Level BUY, under it SELL (three are turned over), exactly on it or without data none', () => {
+  assert.equal(HOW_MANY, 36); assert.equal(LIST.length, 37); assert.equal(new Set(LIST).size, 37); assert.deepEqual(INVERSE, [17, 18, 35]); assert.deepEqual(NO_SOURCE, [25, 29, 32, 34]); assert.deepEqual(TOO_SLOW, [13, 27, 28, 30, 31, 36]); assert.equal(VOTERS, 26); assert.equal(COUNTED.length, 26);
+  for (const no of [...NO_SOURCE, ...TOO_SLOW]) for (const m of [[1, 0], [0, 1], [0, 0], null]) assert.equal(voteOf(no, m), null, `${LIST[no]} never votes`);
+  for (const no of COUNTED) for (const middle of [0, 50, 1, 48_000.5, -3]) {
     const s = INVERSE.includes(no) ? -1 : 1; assert.equal(voteOf(no, [middle + 0.001, middle]), s, LIST[no]); assert.equal(voteOf(no, [middle - 0.001, middle]), -s, LIST[no]); assert.equal(voteOf(no, [middle, middle]), 0, LIST[no]);
     for (const none of [null, undefined, [NaN, middle], [middle, undefined], [Infinity, middle], [null, middle]]) assert.equal(voteOf(no, none), null, LIST[no]);
   }
@@ -19,8 +22,9 @@ test('the list is the owner\'s 36; the vote of each: over its Middle Level BUY, 
 
 test('every vote is one vote: how far over or under does not count, and what does not vote is on neither card', () => {
   const all = (f) => Object.fromEntries(Array.from({ length: 36 }, (_, i) => [i + 1, f(i + 1)])), up = (no) => (INVERSE.includes(no) ? [0, 1] : [1, 0]), down = (no) => up(no).toReversed();
-  assert.deepEqual(countVotes(all(up)), { buy: 36, sell: 0 }); assert.deepEqual(countVotes(all(down)), { buy: 0, sell: 36 }); assert.deepEqual(countVotes({}), { buy: 0, sell: 0 });
-  for (let no = 1; no <= 36; no++) { assert.deepEqual(countVotes({ ...all(up), [no]: down(no) }), { buy: 35, sell: 1 }); assert.deepEqual(countVotes({ ...all(up), [no]: down(no).map((x) => 1e9 * x) }), { buy: 35, sell: 1 }); assert.deepEqual(countVotes({ ...all(up), [no]: null }), { buy: 35, sell: 0 }); assert.deepEqual(countVotes({ ...all(up), [no]: [7, 7] }), { buy: 35, sell: 0 }); }
+  assert.deepEqual(countVotes(all(up)), { buy: 26, sell: 0 }); assert.deepEqual(countVotes(all(down)), { buy: 0, sell: 26 }); assert.deepEqual(countVotes({}), { buy: 0, sell: 0 });
+  for (const no of COUNTED) { assert.deepEqual(countVotes({ ...all(up), [no]: down(no) }), { buy: 25, sell: 1 }); assert.deepEqual(countVotes({ ...all(up), [no]: down(no).map((x) => 1e9 * x) }), { buy: 25, sell: 1 }); assert.deepEqual(countVotes({ ...all(up), [no]: null }), { buy: 25, sell: 0 }); assert.deepEqual(countVotes({ ...all(up), [no]: [7, 7] }), { buy: 25, sell: 0 }); }
+  for (const no of [...NO_SOURCE, ...TOO_SLOW]) assert.deepEqual(countVotes({ ...all(up), [no]: down(no) }), { buy: 26, sell: 0 });
 });
 
 test('the eleven of the app\'s own candles: a steady rise is BUY, a steady fall SELL, a market that does not move is no vote, for each of them', () => {
@@ -83,9 +87,19 @@ test('options: the put / call ratio, the price where gamma turns, and the skew a
 });
 
 test('against its own average: the newest over it, under it, on it; fewer numbers than asked for, or a hole among them: not known', () => {
-  assert.equal(voteOf(31, ownAverage([1, 1, 2], 3)), 1); assert.equal(voteOf(31, ownAverage([2, 2, 1], 3)), -1); assert.equal(voteOf(31, ownAverage([2, 2, 2], 3)), 0); assert.deepEqual(ownAverage([100, 1, 1, 4], 3), [4, 2]); assert.equal(ownAverage([1, 2], 3), null); assert.equal(ownAverage([1, NaN, 2], 3), null); assert.equal(ownAverage(undefined, 3), null);
+  assert.equal(voteOf(15, ownAverage([1, 1, 2], 3)), 1); assert.equal(voteOf(15, ownAverage([2, 2, 1], 3)), -1); assert.equal(voteOf(15, ownAverage([2, 2, 2], 3)), 0);
+  for (const x of [1.00103, 0.1, 61.17, 1.3e-5]) for (const n of [9, 20, 24]) assert.equal(voteOf(15, ownAverage(Array(n).fill(x), n)), 0, 'nothing moved: the computer\'s rounding is no vote');
+  assert.equal(voteOf(35, ownAverage([...Array(19).fill(1.00103), 1.00104], 20)), -1, 'the smallest step there is does count'); assert.deepEqual(ownAverage([100, 1, 1, 4], 3), [4, 2]); assert.equal(ownAverage([1, 2], 3), null); assert.equal(ownAverage([1, NaN, 2], 3), null); assert.equal(ownAverage(undefined, 3), null);
+});
+
+test('Coinbase\'s premium: dearer there than its own average BUY, cheaper SELL, as ever none; the dollar\'s own price is taken out; the newest candle must be known', () => {
+  const C = FLAT.slice(-60).map((b) => ({ ...b, c: 50_000 })), n = 48, one = Array(n).fill(1), at = (last, k = 50_010) => [...Array(n - 1).fill(k), last], v = (cb, us = one) => voteOf(26, premiumMark(C, cb, us));
+  assert.deepEqual([v(at(50_020)), v(at(50_000)), v(at(50_010))], [1, -1, 0]); assert.ok(Math.abs(premiumMark(C, at(50_050), one)[0] - 10) < 1e-6, 'ten in 1/10000');
+  assert.equal(v(at(50_010), [...Array(n - 1).fill(1), 1.001]), 1, 'USDT fell, Coinbase\'s dollars did not: dearer there'); assert.equal(v(Array.from({ length: n }, (_, i) => 50_000 / (1 + i / 1e4)), one.map((_, i) => 1 + i / 1e4)), 0, 'only the dollar moved');
+  const holes = (k, last = 50_020) => at(last).map((x, i) => (i < k ? null : x)); assert.equal(v(holes(8)), 1); assert.equal(v(holes(9)), null, 'too few'); assert.equal(v(at(null)), null, 'not the newest'); assert.equal(v(at(NaN)), null);
+  for (const [a, b, c] of [[C, at(1).slice(1), one], [C, at(1), one.slice(1)], [C, null, one], [C, at(1), undefined], [null, at(1), one], [C.slice(-47), at(1), one]]) assert.equal(premiumMark(a, b, c), null);
 });
 
 test('the settings are the usual ones and cannot be changed by the way', () => {
-  assert.deepEqual([MIDLINE.ema, MIDLINE.dmi, MIDLINE.rsi, MIDLINE.superLen, MIDLINE.superAtr, MIDLINE.volume, MIDLINE.corr], [50, 14, 14, 10, 3, 20, 50]); assert.ok([MIDLINE, LIST, INVERSE, NO_SOURCE].every(Object.isFrozen));
+  assert.deepEqual([MIDLINE.ema, MIDLINE.dmi, MIDLINE.rsi, MIDLINE.superLen, MIDLINE.superAtr, MIDLINE.volume, MIDLINE.corr], [50, 14, 14, 10, 3, 20, 50]); assert.deepEqual([MIDLINE.dvol, MIDLINE.funding, MIDLINE.usdt, MIDLINE.premium], [9, 24, 20, 48]); assert.ok([MIDLINE, LIST, INVERSE, NO_SOURCE, TOO_SLOW].every(Object.isFrozen));
 });
