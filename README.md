@@ -25,6 +25,7 @@
        - **OFFLINE** (লাল ✕, আঁকা): সংযোগ বন্ধ।
        - `LIVE` ঠিক তখনই, যখন ছবি ঝাপসা হয় না (ঝাপসা হওয়ার নিয়ম আগের মতোই)। ব্যাজ ছবি ঝাপসা থাকলেও পূর্ণ উজ্জ্বল থাকে, আর চলতি ক্যান্ডেল আসার আগেও ("no data yet"-এর সাথে) আঁকা হয়।
        - আকারগুলো ফন্টের অক্ষর নয়, আঁকা। শব্দ মেপে বসে; জায়গা কম হলে আগে শব্দ ছোট হয়, তারপর শুধু আকারটি থাকে, `M5` বা সময়ের ওপর কখনো পড়ে না।
+     - `M5` আর ব্যাজের মাঝে দুটি কার্ড, **BUY** (▲ সবুজ) ও **SELL** (▼ লাল): ৩৬টি ইন্ডিকেটরের কতটি এখন কোন পাশে (**Midline**, `src/analyzers/midline.js`, নিচে বিস্তারিত)। M5 ক্যান্ডেল বন্ধ হলে একবার বদলায়; বেশি ভোটের কার্ডটি জ্বলে। এটি ঢোকার সংকেত নয়। ডেটা LIVE না হলে দুটিই `--`।
      - ব্যাজ আর সময়ের মাঝে, একটি নীল ঘরে **Market Score**-এর তিনটি সংখ্যা: **Bull %** (▲ সবুজ), **Bear %** (▼ লাল), **Neutral %** (● ধূসর), যোগফল সবসময় ১০০ (`src/analyzers/marketScore.js`, নিচে বিস্তারিত)। মূল ট্রেন্ডের পক্ষের সংখ্যায় একটি সরু বেড়, আর Pullback চললে Neutral-এ কাটা-কাটা বেড়; কোনোটিই ঢোকার সংকেত নয়। ডেটা LIVE না হলে তিনটিই `--`,
      - চার্টের ওপরে বাঁ কোণে, M1 ও M15-এর সারিগুলোর (Trendline-এর দুটি, তার নিচে Range-এর দুটি) ঠিক ওপরে, বাজারের **ভোলাটালিটি** (`src/analyzers/volatility.js`, নিচে বিস্তারিত): `VOL`, পাঁচটি ক্রমবর্ধমান বার, স্তরের শব্দ, আর বাজার অস্থির হচ্ছে না শান্ত হচ্ছে তার চিহ্ন। দামের স্কেল আগের মতোই (দেখানো ক্যান্ডেল, Range ও লাইনের High-Low)।
        - ছয়টি স্তর: **QUIET · SLOW · NORMAL · ACTIVE · VOLATILE · WILD**। যত স্তর, তত বার ভরাট (QUIET ১টি … WILD ৫টি), বাকিগুলো ম্লান।
@@ -1278,8 +1279,97 @@ BTCUSDT spot, ২০২৫-১০-০১ থেকে ২০২৬-০৬-৩০
 
 **টেস্ট:** `tests/marketScore.test.js` (সূত্র, এগারোটি পরিস্থিতি, উল্টো বাজারে উল্টো সংখ্যা, প্রতিটি ইঞ্জিনের প্রভাব, মূল ট্রেন্ড ছাড়া হুবহু আগের সংখ্যা, Pullback Neutral-এ যাওয়া), `tests/marketScoreFeed.test.js` (আসল ছয় ঘণ্টায় অন্য ফিডগুলোর সাথে মিল, মিনিটের মাঝে না নড়া, পুরোনো ডেটায় `--`), `tests/marketScoreDraw.test.js` (সব আকারে জায়গা, নতুন ঘর ছাড়া ছবি হুবহু আগের মতো, বেড় ও Pullback-এ কোনো শব্দ নেই আর ফলকের চেয়ে শান্ত)।
 
+## Midline (BUY ও SELL কার্ড) কীভাবে পড়া হয়
+ওপরের সারিতে, `LIVE` ব্যাজের ঠিক বাঁ পাশে, দুটি কার্ড: ৩৬টি ইন্ডিকেটরের কতটি এখন BUY বলছে, আর কতটি SELL।
+
+![আসল মুহূর্তে দুই কার্ড: BUY এগিয়ে, SELL এগিয়ে, সমান, অল্প এগিয়ে, বাইরের উৎস বন্ধ, LIVE নয়](docs/pip-midline.png)
+
+(অ্যাপের আসল আঁকার কোডে, ডিসেম্বর ২০২৬-এর আসল BTCUSDT ক্যান্ডেলে।)
+
+> ⚠️ **এটি জেতার সম্ভাবনা নয়, ট্রেডের সংকেতও নয়।** কার্ড শুধু বলে কতটি ইন্ডিকেটর এখন নিজের মাঝের কোন পাশে আছে। পরের ক্যান্ডেল মেলে কি না, তা পরীক্ষা করা হয়নি।
+
+**নিয়ম একটাই:** মান নিজের Middle Level-এর ওপরে থাকলে BUY, নিচে থাকলে SELL। সবার ভোট সমান, কত দূরে আছে তা গোনা হয় না। ঠিক মাঝে থাকলে বা ডেটা না থাকলে কোনো কার্ডেই গোনা হয় না, আন্দাজও করা হয় না।
+
+| যা দেখবেন | মানে |
+|---|---|
+| **BUY 17 · SELL 6**, BUY কার্ড জ্বলছে | ২৩টির ডেটা আছে, ১৭টি নিজের মাঝের BUY পাশে |
+| **BUY 11 · SELL 11**, কোনোটি জ্বলছে না | সমান |
+| নিচের দাগ | পুরো দৈর্ঘ্য = ৩৬টি। রঙিন অংশ = এই কার্ডের ভোট |
+| হলুদ চিহ্ন | যতগুলোর ভোট আছে তার অর্ধেক। যে কার্ডের রং এটি পেরোয়, সেটি এগিয়ে ও জ্বলে |
+| ফোঁটা ফোঁটা অংশ | এতগুলোর ডেটা নেই |
+| `--` `--` | ডেটা LIVE নয়, বা প্রথম হিসাব এখনো হয়নি |
+
+- **কখন বদলায়:** প্রতি M5 ক্যান্ডেল বন্ধ হওয়ার কয়েক সেকেন্ড পরে একবার। পরের ক্যান্ডেল বন্ধ না হওয়া পর্যন্ত নড়ে না, রিলোডেও একই থাকে।
+- **জায়গা কম হলে** আগে সব একটু ছোট হয়, তারপর BUY ও SELL শব্দ বাদ যায় (▲ ▼ থাকে), তারপর সংখ্যা ছোট হয়। `M5` বা ব্যাজ কখনো ঢাকে না। কার্ড ও সংখ্যার জায়গা সংখ্যা বদলালেও নড়ে না।
+
+### ৩৬টির Middle Level (`src/analyzers/midline.js`)
+**(উল্টো)** = মান বাড়া মানে Seller শক্তিশালী, তাই মাঝের নিচে থাকলে BUY। **(বিকল্প)** = আসলটি BTC-তে নেই বা ফ্রি নয়, তাই কাছাকাছি একটি।
+
+| # | ইন্ডিকেটর | কী মাপা হয় | Middle Level | উৎস |
+|---:|---|---|---|---|
+| 1 | EMA | দাম | EMA 50 লাইন | অ্যাপের M5 |
+| 2 | ADX | (+DI) − (−DI), 14 | 0 | অ্যাপের M5 |
+| 3 | RSI | RSI 14 | 50 | অ্যাপের M5 |
+| 4 | ATR | দাম | Supertrend লাইন (10, 3) | অ্যাপের M5 |
+| 5 | Volume | শেষ ২০ ক্যান্ডেলের Volume-এ ওঠা ক্যান্ডেলের ভাগ | 50% | অ্যাপের M5 |
+| 6 | CVD | আজকের Taker Buy − Sell (UTC দিন) | 0 | অ্যাপের M5 |
+| 7 | Volume Profile | দাম | শেষ ২৪ ঘণ্টার POC | অ্যাপের M5 |
+| 8 | VWAP | দাম | আজকের VWAP | অ্যাপের M5 |
+| 9 | Pivot Points | দাম | আগের দিনের Pivot (P) | অ্যাপের M5 |
+| 10 | ZigZag | দাম | শেষ High ও Low-এর মাঝ (3 ATR) | অ্যাপের M5 |
+| 11 | DOM | দামের কাছের Order Book-এ Bid-এর ভাগ (সর্বোচ্চ ±0.5%, দুই পাশে সমান দূর) | 50% | Binance Spot |
+| 12 | Open Interest | OI-এর বদল × দামের দিক, এক ক্যান্ডেলে | 0 | Deribit |
+| 13 | COT | CME Bitcoin-এ Leveraged Money-র Net | নিজের ১৩ সপ্তাহের গড় | CFTC |
+| 14 | Short Interest (বিকল্প) | Long/Short Ratio | 1.0 | Binance Futures |
+| 15 | Funding Rate | ৮ ঘণ্টার Funding | 0 | Deribit |
+| 16 | Liquidation Heatmap | সবচেয়ে নতুন ১০০টি Liquidation-এ Short-এর ভাগ | 50% | OKX |
+| 17 | Put/Call Ratio (উল্টো) | Put ÷ Call, ২৪ ঘণ্টার Volume | 1.0 | Deribit |
+| 18 | VIX (বিকল্প, উল্টো) | DVOL | নিজের ৩০ দিনের গড় | Deribit |
+| 19 | GEX | দাম | Zero Gamma Level | Deribit |
+| 20 | A/D Line | ২০ কয়েনের কতটি ২৪ ঘণ্টায় উঠেছে | 50% | Binance Spot |
+| 21 | RS Line | BTC ÷ ETH | নিজের EMA 50 | Binance Spot |
+| 22 | Correlation | ETH-এর সাথে Correlation (50) × ETH-এর দিক | 0 | Binance Spot |
+| 23 | Seasonality | আগের ৩ দিনে দিনের এই ঘণ্টায় M5-এর গড় চলন | 0 | অ্যাপের M5 |
+| 24 | IV Skew | 25Δ Call IV − Put IV, প্রায় ৩০ দিনের | 0 | Deribit |
+| 25 | DIX | — | — | ব্রাউজারে পড়া যায় না: গোনা হয় না |
+| 26 | ETF Flows | BTC ETF-এর দৈনিক Net Flow | 0 | DefiLlama |
+| 27 | AAII (বিকল্প) | Fear & Greed | 50 | alternative.me |
+| 28 | Yield Curve | 10Y − 2Y | নিজের ১ বছরের গড় | DBnomics |
+| 29 | High Yield Spread | — | — | ব্রাউজারে পড়া যায় না: গোনা হয় না |
+| 30 | Exchange Netflow (উল্টো) | Exchange-এ ঢোকা − বের হওয়া BTC | 0 | Coin Metrics |
+| 31 | MVRV Z-Score | MVRV | নিজের ১ বছরের গড় | Coin Metrics |
+| 32 | P/E | — | — | ফ্রি উৎস নেই: গোনা হয় না |
+| 33 | Insider Ratio (বিকল্প) | Top Trader Ratio | 1.0 | Binance Futures |
+| 34 | Economic Surprise | — | — | ফ্রি উৎস নেই: গোনা হয় না |
+| 35 | Global Liquidity (বিকল্প) | USDT + USDC-র সরবরাহ | নিজের ৯০ দিনের গড় | Coin Metrics |
+| 36 | Active Addresses | দৈনিক সক্রিয় ঠিকানা | নিজের ৩০ দিনের গড় | Coin Metrics |
+
+তাই সর্বোচ্চ **৩২টি** ভোট। Binance Futures না খুললে **৩০টি**, আর অ্যাপ খোলার প্রথম ক্যান্ডেলে Open Interest-ও বাদ থাকে (তার আগের ক্যান্ডেলের মান লাগে)।
+
+**যা মনে রাখা ভালো**
+- ৮টি ভোট (13, 26, 27, 28, 30, 31, 35, 36) দিনে বড়জোর একবার বদলায়, চার্টে যা-ই হোক।
+- সব ভোট আলাদা মত নয়: EMA, RSI, ATR, Volume Profile, VWAP, Pivot ও ZigZag একই দামকে আলাদা রেখার সাথে মাপে, তাই জোরালো চলনে একসাথে ঘোরে।
+- Open Interest ও Funding শুধু Deribit-এর, Liquidation শুধু OKX-এর; পুরো বাজারের নয়।
+
+### ডেটা (`src/data/midlineFeed.js`)
+| কখন | কোথায় | অনুরোধ |
+|---|---|---:|
+| প্রতি M5 ক্যান্ডেলে একবার, বন্ধ হওয়ার ৪ সেকেন্ড পরে | Binance Spot ৩, Deribit ১, OKX ১ | ৫ |
+| একই সময়ে, মালিকের অনুমতিতে | Binance Futures (14, 33) | ২ |
+| ঘণ্টায় একবার | Deribit-এর Option তালিকা ও DVOL | ২ |
+| দিনে একবার (UTC ৫টার পরে) | Coin Metrics ২, CFTC, alternative.me, DefiLlama | ৫ |
+| সপ্তাহে একবার | DBnomics (প্রায় ১ MB) | ১ |
+
+- **ঘণ্টায় ৮৬টি অনুরোধ, Binance Futures না খুললে প্রায় ৬২টি।** অ্যাপের ১১টি ইন্ডিকেটরের জন্য কোনো অনুরোধ নেই।
+- **একটি উৎস বন্ধ থাকলে** আর কিছু আটকায় না: শুধু তার ভোট বাদ যায়, আর তাকে ক্রমশ দেরিতে আবার জিজ্ঞাসা করা হয় (৫, ১০, ২০ মিনিট … সর্বোচ্চ ৬ ঘণ্টা)। ১০ সেকেন্ডে উত্তর না এলে তাকে ছাড়াই গোনা হয়।
+- **পুরোনো ডেটা ভোট দেয় না:** প্রতি ক্যান্ডেলের মান শুধু সেই ক্যান্ডেলের, Option ৩ ঘণ্টা, DVOL ১ দিন, দৈনিকগুলো ৩ থেকে ৭ দিন, COT ২৪ দিন, Yield Curve ৪০ দিন।
+- যা এসেছে তা ব্রাউজারে রাখা থাকে (localStorage, কয়েক KB), তাই রিলোডে আবার আনা হয় না। কোনো key, cookie, library, timer বা সাউন্ড নেই, আর এই পেজের ঠিকানাও পাঠানো হয় না।
+- প্রতিটি ইন্ডিকেটরের মান, Middle Level ও ভোটের খাতা: `MidlineFeed.explain()`।
+
+**টেস্ট:** `tests/midline.test.js` (প্রতিটি ইন্ডিকেটর ওপরে, নিচে, ঠিক মাঝে ও ডেটা ছাড়া; সমান ভোট), `tests/midlineFeed.test.js` (ক্যান্ডেলে একবার গোনা, রিলোডে একই, পুরো এক দিনের অনুরোধ গোনা, বন্ধ উৎস, পুরোনো ডেটা), `tests/midlineDraw.test.js` (দুই কার্ড ছাড়া ছবি হুবহু আগের মতো, সব আকারে `M5` ও ব্যাজ না ছোঁয়া)। পাঁচটি নকশা ও মাপ: [`mockups/midline/README.md`](mockups/midline/README.md) (E-ই বাস্তবে এসেছে)।
+
 ## ডেটা
-- Binance-এর public market-data (key ছাড়া): একটি WebSocket (শুধু aggTrade), আর REST। এর বাইরে শুধু Volume ইঞ্জিনের Futures (নিচে)।
+- Binance-এর public market-data (key ছাড়া): একটি WebSocket (শুধু aggTrade), আর REST। এর বাইরে শুধু Volume ইঞ্জিনের Futures আর Midline-এর উৎসগুলো (নিচে)।
 - প্রতি M5 ক্যান্ডেলে একটি REST অনুরোধ: শেষ ১০০০টি M5 ক্যান্ডেল (E/I কাঠামো, Range ও চার্ট; ভাসমান উইন্ডো দেখায় শেষ ৬০টি, পেজের চার্টে পেছনে স্ক্রল করলে সবগুলো; Binance একবারে সর্বোচ্চ ১০০০টি দেয়)। এটি ক্লোজের আগের মিনিটে আনা হয়, তাই নতুন ক্যান্ডেলের শুরুতে কিছু নামাতে হয় না।
 - পেজ খোলার সময় চলতি ক্যান্ডেলের হারানো সেকেন্ডগুলো 1s kline দিয়ে পূরণ হয়; সেকেন্ডগুলো ব্রাউজারে (IndexedDB) ১০ মিনিট রাখা থাকে, তাই রিলোডে আবার নামাতে হয় না।
 - ট্রেন্ড ইঞ্জিনের জন্য আলাদা কোনো অনুরোধ, সংযোগ বা subscription নেই (`src/data/trendFeed.js`): M5 ওই ১০০০টি M5 ক্যান্ডেল থেকে, M1 ও M15 E/I লাইনের ফিডের রাখা ক্যান্ডেল থেকে (নতুন ক্যান্ডেল এলে একবার)। আগে এর নিজের ঘণ্টায় ৭৬টি অনুরোধ লাগত। কোনো টাইমফ্রেমের শেষ বন্ধ ক্যান্ডেল দুই ক্যান্ডেলের বেশি পুরোনো হলে `––`।
@@ -1292,7 +1382,8 @@ BTCUSDT spot, ২০২৫-১০-০১ থেকে ২০২৬-০৬-৩০
 - DIP ও DON'T CHASE-এর জন্যও আলাদা কোনো অনুরোধ, সংযোগ বা subscription নেই (`src/data/dipFeed.js`): M5 ইঞ্জিন ও M15-এর একই বন্ধ ক্যান্ডেল।
 - ৫ মিনিটের সংকেতের জন্যও নেই (`src/data/fiveFeed.js`): M1, M15 ও M5-এর একই বন্ধ ক্যান্ডেল, মিনিটে একবার হিসাব।
 - Market Score-এর জন্যও নেই (`src/data/marketScoreFeed.js`): ওপরের ফিডগুলোর জমা হিসাব, মিনিটে একবার।
-- সব মিলিয়ে অনুরোধ খুবই কম, Binance-এর সীমার অনেক নিচে।
+- Midline-এর নিজের অনুরোধ আছে (`src/data/midlineFeed.js`; মালিকের অনুমতিতে): প্রতি M5 ক্যান্ডেলে ৭টি, ঘণ্টায় ২টি, দিনে ৫টি, সপ্তাহে ১টি; কোনো সংযোগ বা subscription নেই। Binance ছাড়া Deribit, OKX, Coin Metrics, CFTC, alternative.me, DefiLlama ও DBnomics-এ যায় (ওপরে Midline অংশে তালিকা)।
+- সব মিলিয়ে অনুরোধ কম, Binance-এর সীমার অনেক নিচে।
 
 ## চালানো (শুধু মালিকের জন্য)
 ES module, তাই ফাইল ডাবল-ক্লিক করে খুললে চলবে না; একটি HTTP সার্ভার লাগে:
@@ -1322,6 +1413,7 @@ npm test
 - `src/analyzers/dip.js`: DIP ও DON'T CHASE; সব সংখ্যা `DIP`-এ। `src/data/dipFeed.js`: তার ডেটা, অন্য ফিড থেকে শুধু পড়ে। `src/ui/dipDraw.js`: চার্টে তার ফলক।
 - `src/analyzers/five.js`: ৫ মিনিটের সংকেত; সব সংখ্যা `FIVE`-এ। `fiveMeasures.js`: তার মাপ। `fiveModel.js`: শেখা গাছ, হাতে লেখা নয় (`research/five/code/export.py`)। `src/data/fiveFeed.js`: তার ডেটা। `src/ui/fiveDraw.js`: চার্টে তার ফলক।
 - `src/analyzers/marketScore.js`: Market Score (Bull %, Bear %, Neutral %) ও তার খাতা; সব সংখ্যা `MARKET`-এ। `src/data/marketScoreFeed.js`: তার ডেটা, অন্য ফিডের জমা হিসাব থেকে শুধু পড়ে। `src/ui/marketScoreDraw.js`: ওপরের সারিতে তার নীল ঘর।
+- `src/analyzers/midline.js`: Midline (৩৬টি ইন্ডিকেটরের মান, Middle Level ও ভোট); সব সংখ্যা `MIDLINE`-এ। `src/data/midlineFeed.js`: তার উৎস (`SOURCES`), কখন কাকে জিজ্ঞাসা করা হয় আর ব্রাউজারে রাখা। `src/ui/midlineDraw.js`: ওপরের সারির BUY ও SELL কার্ড।
 - `src/analyzers/trend.js`: ট্রেন্ড ইঞ্জিন (ADX v2): M1/M5/M15-এর Micro · Middle · Main, প্রতি বন্ধ ক্যান্ডেলে। `src/analyzers/trendLife.js`: প্রতিটির অবস্থা (তৈরি হচ্ছে, শুরু, বাড়ছে, স্থির, দুর্বল, শেষ হচ্ছে, শেষ; স্তর; FAST CHANGE)। `src/analyzers/trendSure.js`: দিক কতটা নিশ্চিত (%), আর দ্বিতীয় স্তর CONFIRMED; `src/analyzers/trendSureTable.js`: তার শেখা টেবিল। `src/analyzers/trendBias.js`: এক শব্দ, `BULL` / `BEAR` / `WAIT` সিদ্ধান্ত, আর অন্য ইঞ্জিনের পড়ার আউটপুট।
 - `src/analyzers/range.js`: M5-এর Range (বডি দিয়ে; চলতি ট্রেন্ডের সব), তাদের POC, আর E ও I-এর Breakout গণনা। `src/data/rangeRowFeed.js`: একই ইঞ্জিনে M1 ও M15-এর Range; `src/ui/rangeRow.js`: চার্টের ওপরে তার দুটি সারি।
 - `src/analyzers/volatility.js`: Market Volatility (ছয়টি স্তর, বাড়ছে/কমছে, চলতি ক্যান্ডেলের ছোটা), `range.js`-এর ATR দিয়ে।
@@ -1330,6 +1422,7 @@ npm test
 - `src/analyzers/levels.js`: Key Level (প্রার্থী লেভেল, ০.২ ATR-এ এক লেভেল, Importance ১ থেকে ৩, ভূমিকা `RES` · `SUP` · `BSL` · `SSL`, অবস্থা, একটি লেভেল বাছা ও ধরে রাখা); `src/data/levelFeed.js`: তার ডেটা, অন্য ফিড থেকে শুধু পড়ে।
 - `src/ui/`: সেশন কার্ড, ভাসমান উইন্ডো, PiP-এর ছবি (স্ট্যাটাস ব্যাজ, ভোলাটালিটি ও Key Level সহ), পেজের চার্ট যা সরানো ও জুম করা যায় (`chartBoard.js`), Breakout, CONFIRMED ও DIP-এর সাউন্ড (`sound.js`)। চার্টে M5 কার্ড দুটি: I/E CHoCH ও BOS (`structureDraw.js`), ADX-এর Micro · Middle · Main লাইন (`adxDraw.js`); নিচে তার কার্ড (`adxCard.js`)।
 - `docs/`: PiP-এর ছবির নমুনা, আসল কোড আর আসল ডেটা থেকে আঁকা। `pip-adx.png` ট্রেন্ড ইঞ্জিনের লাইন ও কার্ড (`node mockups/adx-v2/tools/pictures4.mjs`), `pip-smc-row.png` নিচের E/I লাইনের অবস্থা-কার্ড (`node mockups/tools/make-docs-row-image.mjs`), `pip-trendlines.png`, `pip-doubles.png`, `pip-patterns.png` ও `pip-engulfing.png`-এ নতুন ট্রেন্ড কার্ড আছে, কিন্তু চার্টের ADX লাইনগুলো আঁকা হয়নি। `pip-rsi.png` ও `pip-rsi-states.png` RSI Pullback-এর লাইন (`node mockups/rsi-pullback/tools/docs.mjs`); `pip-volume.png` ও `pip-volume-states.png` FLOW-এর লাইন (`node mockups/flow-force/tools/docs.mjs`); বাকিগুলোতে FLOW-এর লাইনও আগের ইঞ্জিনের; অন্য ছবিগুলোতে RSI-এর লাইন আগের ইঞ্জিনের। `pip-score.png` Structure Score-এর দুই কার্ড (`node mockups/smc-score/tools/docs.mjs`); অন্য কোনো ছবিতে এগুলো নেই। `pip-levels.png`, `pip-levels-states.png`, `pip-trendline-rows.png`, `pip-range-rows.png` ও `pip-range.png`-এ এখনকার চেহারা: লাইনের গায়ে Key Level-এর লেবেল, ওপরে বাঁয়ে VOL আর M1 ও M15-এর সারি, নীল ঘরে Range (`node mockups/level-label/tools/docs.mjs`); অন্য সব ছবিতে VOL, `ADX` নামের সারি ও Key Level-এর লেখা আগের জায়গায়, আর Range আগের সরু লাইনে; M1 ও M15-এর Range সারি সেখানে নেই। বাকি `pip-*.png` E/I লাইন ও ট্রেন্ড কার্ড বদলানোর আগের ছবি।
+- `mockups/midline/`: BUY ও SELL কার্ডের পাঁচটি নকশা (E-ই বাস্তবে এসেছে), Middle Level-এর মাপ ও টুল। `docs/pip-midline.png` আঁকে `node mockups/midline/tools/docs.mjs`।
 - `mockups/pullback-helper/`: `SETUP`, স্বাধীন CANDLE ঘর আর শান্ত অ্যাম্বারের মকআপ, পরিকল্পনা, মাপা ফল ও পরীক্ষার টুল।
 - `mockups/`: নিচের E/I লাইনের নতুন নকশার মকআপ (চারটি নকশা A–D, আসল BTC/USDT ডেটায়; D-ই বাস্তবে এসেছে) আর সেগুলো আঁকার টুল; অ্যাপ এগুলো ব্যবহার করে না। `mockups/README.md`-তে বিস্তারিত।
 - `research/AFTER-JAN-22.md`: ২২ জানুয়ারি ২০২৭-এ কাগুজে পরীক্ষা শেষ হওয়ার পরে যে কাজগুলো বাকি, তার তালিকা।

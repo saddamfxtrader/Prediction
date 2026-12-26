@@ -2,7 +2,9 @@
 
 নিয়ম একটাই: মান নিজের Middle Level-এর ওপরে থাকলে BUY, নিচে থাকলে SELL। সবার ভোট সমান। BUY কার্ড = কতটি BUY বলছে, SELL কার্ড = কতটি SELL বলছে।
 
-ছবিতে আসল BTC/USDT ক্যান্ডেল, অ্যাপের নিজের আঁকার কোড (`src/ui/pipDraw.js`) আর ৩৬টির আসল হিসাব। LIVE-এর বাঁয়ের দুটি কার্ড ছাড়া আর একটি পিক্সেলও বদলায়নি (`node mockups/midline/tools/pictures.mjs check`, ১৫টি মিলে 0 pixel)। **এখনো শুধু মকআপ: `src/`, `tests/`, `docs/` ও মূল `README.md` ছোঁয়া হয়নি।**
+ছবিতে আসল BTC/USDT ক্যান্ডেল, অ্যাপের নিজের আঁকার কোড (`src/ui/pipDraw.js`) আর ৩৬টির আসল হিসাব। LIVE-এর বাঁয়ের দুটি কার্ড ছাড়া আর একটি পিক্সেলও বদলায়নি (`node mockups/midline/tools/pictures.mjs check`, ১৫টি মিলে 0 pixel)। 
+
+**মালিক E বেছেছেন, আর সেটিই এখন অ্যাপে** (`src/analyzers/midline.js`, `src/data/midlineFeed.js`, `src/ui/midlineDraw.js`)। মকআপ E-র সাথে অ্যাপের ছবি পিক্সেল ধরে মেলে (`tools/same.mjs`), ভোটও মেলে (`tools/engine.mjs`)। নিচের লেখা বাছাইয়ের আগের রিপোর্ট; বানানোর সময় যা ভুল পাওয়া গেছে, তা [শেষে](#বানানোর-সময়-পাওয়া-সংশোধন)।
 
 - **পাশাপাশি তুলনা:** [`png/compare.png`](png/compare.png)
 - **একেকটি:** [`A`](png/A.png), [`B`](png/B.png), [`C`](png/C.png), [`D`](png/D.png), [`E`](png/E.png)
@@ -141,3 +143,14 @@
 ## নিজে চালাতে
 
 `node mockups/midline/tools/fetch.mjs` (আসল ডেটা) → `middle.mjs` → `alternatives.mjs` → `moments.mjs` → `pictures.mjs`। ছবির বাংলা অক্ষরের জন্য `npm i --prefix mockups/midline/.data/fonts @fontsource/noto-sans-bengali @fontsource/inter`। `.data/` git-এ নেই।
+
+## বানানোর সময় পাওয়া সংশোধন
+
+| কোথায় | আগে যা লিখেছিলাম | আসলে |
+|---|---|---|
+| 16 Liquidation | "২৪ ঘণ্টার" | OKX একবারে সবচেয়ে নতুন ১০০টি দেয়; সেদিন তা ছিল মাত্র ১ ঘণ্টার। অ্যাপে "সবচেয়ে নতুন ১০০টি" |
+| 11 DOM | "±0.5%" | ১০০০ স্তরে দুই পাশ সমান দূর যায় না (সেদিন −302 ও +237 USD)। অ্যাপে দুই পাশে সমান দূর পর্যন্ত গোনা হয় |
+| 23 Seasonality | শেষ বন্ধ ক্যান্ডেলের ঘণ্টা | অ্যাপে যে ঘণ্টা এখন চলছে। তফাত শুধু ঘণ্টার প্রথম হিসাবে |
+| Coin Metrics | ৩ KB | MVRV-এর এক বছরের গড়ের জন্য ৪০০ দিন লাগে: দিনে প্রায় ৩০ KB |
+| Yield Curve | দিনে একবার | প্রস্তাব অনুযায়ী সপ্তাহে একবার |
+| মোট অনুরোধ | ঘণ্টায় ৬২টি | ৬২টি শুধু Binance Futures না খুললে; খুললে ৮৬টি |

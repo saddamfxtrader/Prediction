@@ -11,6 +11,7 @@
  *    while), OFFLINE (a red cross). It is also there while there is no candle yet ("no data yet"),
  *    and it stays at full brightness when the rest of the picture is dimmed. Shapes are paths, not
  *    font glyphs. The word shrinks to fit between the label and the time; then only the shape stays.
+ *  - Right before the badge the Midline engine's two cards (src/ui/midlineDraw.js; only with model.midline): how many of 36 indicators say BUY, how many SELL.
  *  - The top line (label, badge, time left) sits at the top edge (1.5% of the shorter side away),
  *    moved in from the sides just as far as the rounded corners need there (cornerInset): the label
  *    a little right, the time a little left. The candles start right under it.
@@ -118,6 +119,7 @@ import { rangeBack, rangeFront, rangeEdge, rangeEdges, rangeScale, profileWidth,
 import { dipOf, dipBack, dipFront } from './dipDraw.js';
 import { fiveOf, fiveFront } from './fiveDraw.js';
 import { marketOf, marketPanel } from './marketScoreDraw.js';
+import { midlineOf, midlineCards } from './midlineDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -648,6 +650,12 @@ function statusShape(c, kind, x, y, d, color, beat, spin) {
   }
 }
 
+/** How wide the badge with this word is on a line of text size ls. */
+function badgeWide(c, word, ls) {
+  const d = 0.4 * ls, padX = 0.34 * ls, gap = 0.26 * ls;
+  return 2 * padX + d + gap + measure(c, word, 0.6 * ls);
+}
+
 /**
  * The badge in the free span [x0, x1] of the top row, centred on its middle, on the line cy of
  * text size ls: a tinted pill with the state's shape and word. Too narrow: the pill (shape and word)
@@ -660,7 +668,7 @@ function statusBadge(c, st, x0, x1, cy, ls, beat, spin) {
   if (!S || !(x1 > x0)) return;
   const hw = (x1 - x0) / 2, cx = (x0 + x1) / 2;
   const hp = 0.86 * ls, size = 0.6 * ls, d = 0.4 * ls, padX = 0.34 * ls, gap = 0.26 * ls;
-  const fullW = 2 * padX + d + gap + measure(c, S.word, size);
+  const fullW = badgeWide(c, S.word, ls);
   let k = Math.min(1, (2 * hw) / fullW), word = true;
   if (k < 0.66) { // the word does not fit: the shape alone
     word = false;
@@ -697,6 +705,16 @@ function statusAt(c, ch, r, ls, labelW, leftW, st) {
  */
 function marketAt(c, v, r, ls, labelW, leftW, badgeEnd) {
   if (v) marketPanel(c, v, { x0: badgeEnd ?? r.x + labelW, x1: r.x + r.w - Math.max(leftW, measure(c, '0:00', ls)), y: r.y + r.h / 2, ls }, { text, measure, roundRect, alpha, colors: COLORS });
+}
+
+/**
+ * The Midline engine's two cards (midlineOf's; undefined: none, the top line as ever) right before the badge, whose right end is badgeEnd (undefined: none drawn), on
+ * the top line r after its label. They are as wide as the widest badge lets them be, so their size stays when the badge's word changes.
+ */
+function midlineAt(c, v, r, ls, labelW, badgeEnd) {
+  if (!v) return;
+  const cx = r.x + r.w / 2, x0 = r.x + labelW, widest = cx - Math.max(...Object.values(STATUS).map((s) => badgeWide(c, s.word, ls))) / 2;
+  midlineCards(c, v, { x0, x1: badgeEnd === undefined ? widest : 2 * cx - badgeEnd, room: widest - x0, y: r.y + r.h / 2, ls }, { text, measure, roundRect, alpha, colors: COLORS });
 }
 
 /**
@@ -818,7 +836,9 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const seenView = V ? { ...V, n: all.length, slot0, x0: area.x, x1: right, y0: area.y, y1: area.y + area.h, fit: null } : undefined;
   if (!list.length || !(area.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
-    marketAt(c, ex.market, head, ls, labelW, 0, statusAt(c, ch, head, ls, labelW, 0, ex.status));
+    const badgeEnd = statusAt(c, ch, head, ls, labelW, 0, ex.status);
+    marketAt(c, ex.market, head, ls, labelW, 0, badgeEnd);
+    midlineAt(c, ex.midline, head, ls, labelW, badgeEnd);
     return seenView;
   }
   // newest candle at the right edge (moved right by the view's offset: `edge` is then off the chart)
@@ -986,6 +1006,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
   else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
   marketAt(c, ex.market, head, ls, labelW, leftW, badgeEnd); // the market score, on the top line, over everything of the chart
+  midlineAt(c, ex.midline, head, ls, labelW, badgeEnd); // the Midline's two cards, on the badge's other side
   return seenView;
 }
 
@@ -1701,6 +1722,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * with the key missing the line is drawn exactly as before.
  * market (optional, src/data/marketScoreFeed.js; not known: dashes): Bull %, Bear % and Neutral % on the chart's top line, between the badge and the time
  * left (src/ui/marketScoreDraw.js); with the key missing the picture is drawn exactly as before.
+ * midline (optional, src/data/midlineFeed.js; not known: dashes): how many of 36 indicators say BUY and how many SELL, two cards on the chart's top line, right
+ * before the badge (src/ui/midlineDraw.js); with the key missing the picture is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * view (optional; only the dashboard's chart, src/ui/chartBoard.js, has one: the floating window is drawn
@@ -1747,6 +1770,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     dip: model.dip == null ? undefined : dipOf(model.dip),
     five: model.five == null ? undefined : fiveOf(model.five),
     market: model.market === undefined ? undefined : marketOf(model.market),
+    midline: model.midline === undefined ? undefined : midlineOf(model.midline),
   });
   const share = score ? shareSmc(L.smc, L.line) : null;
   smcLine(c, model.smc ?? smcOf(null), share?.six ?? L.smc, L.line);
