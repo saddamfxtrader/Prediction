@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { drawPip, COLORS, CANDLE_BODY, chartOf, smcOf, statusOf, volOf, lineOf } from '../src/ui/pipDraw.js';
-import { scoreOf, SCORE_BARS, SCORE_W, SCORE_GAP } from '../src/ui/scoreDraw.js';
+import { scoreOf, SCORE_BARS, SCORE_W, SCORE_GAP, CALM } from '../src/ui/scoreDraw.js';
 import { pictureSize, pictureFrame, baseAspect, VideoPip, PIP_ZOOM } from '../src/ui/videoPip.js';
 import { trendOf } from '../src/ui/adxCard.js';
 
@@ -71,6 +71,21 @@ test('the evidence: one, two or three of three bars filled, in no side\'s colour
     const { fills } = cards(render(model(X(51, 0, step)), aspect)); assert.equal(fills.filter((b) => b.color === SCORE_BARS).length, step);
   }
   assert.ok(SCORE_BARS !== COLORS.bull && SCORE_BARS !== COLORS.bear);
+});
+
+test('quiet: a weight, not a call. Both percents have one ink; of the side ahead there is a little colour in its card and a thin, faint rim; the signs and the bars are faint; nothing after it on the picture is', () => {
+  for (const aspect of SHAPES) for (const [bull, lit] of [[96, 1], [4, -1], [52, 0]]) {
+    const f = pictureFrame(aspect, 2), c = recorder(), seen = [], { fill, stroke } = c;
+    c.fill = () => { fill(); seen.push({ ...c.fills.at(-1), share: c.globalAlpha }); }; c.stroke = () => { stroke(); seen.push({ ...c.strokes.at(-1), rim: c.lineWidth, share: c.globalAlpha }); };
+    const L = drawPip(c, model(X(bull, lit, 3)), { ...f, radius: 40 }), { r, texts } = cards({ c, L }), mine = seen.filter((b) => (b.y0 + b.y1) / 2 > r.y && (b.y0 + b.y1) / 2 < r.y + r.h && (b.x0 + b.x1) / 2 > r.x && (b.x0 + b.x1) / 2 < r.x + r.w), at = `${aspect.toFixed(2)} ${bull}`;
+    assert.deepEqual([...new Set(texts.map((t) => t.color))], [COLORS.muted], at);
+    const rim = mine.filter((b) => b.rim), sides = mine.filter((b) => !b.rim && [COLORS.bull, COLORS.bear].includes(b.color)), tint = mine.filter((b) => /^rgba?\(/.test(b.color) && !b.rim).map((b) => +(/([\d.]+)\)$/.exec(b.color)[1]));
+    assert.equal(rim.length, lit ? 1 : 0, at); for (const b of rim) assert.ok(b.share <= 0.4 && b.rim <= Math.max(1, 0.02 * r.h), at);
+    assert.equal(sides.length, 2, at); for (const b of sides) assert.equal(b.share, CALM.sign, at);
+    const bars = mine.filter((b) => b.color === SCORE_BARS); assert.equal(bars.length, 3); for (const b of bars) assert.equal(b.share, CALM.bars);
+    assert.ok(tint.every((a) => a <= 0.15), `${at}: ${tint}`); assert.equal(c.globalAlpha, 1, at);
+  }
+  assert.ok(CALM.fill <= 0.15 && CALM.rim <= 0.4 && CALM.sign < 1 && CALM.bars < 1);
 });
 
 test('nothing jumps: every percent has its size and its end at one place, whatever it says and whichever is ahead', () => {

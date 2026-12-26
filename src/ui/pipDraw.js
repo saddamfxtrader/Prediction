@@ -81,9 +81,9 @@
  *    one answer, BULL SIDE ONLY, BEAR SIDE ONLY or WAIT, and why (or CONFIRMED, in a filled box); then per timeframe a chip with Micro, Middle and
  *    Main as three marks, Main's strength and the word for the three together. A whole line high (TREND_H).
  *  - Above those, the RSI engine (src/analyzers/rsi.js; only with model.rsi): M5's pullback in one line, nothing under 0.3 of
- *    it high. At its left the state: NO COMMON SIDE, WAIT PULLBACK, PULLBACK RUNS, BUY ENTRY / SELL ENTRY, MOMENTUM ON,
- *    MOMENTUM WEAK, SETUP CANCELLED or RSI NO DATA (green / red its side, amber weak, grey none) with a sign of its own shape,
- *    and under it RSI 3 · 7 · 14, or for an entry CONFIRMED and then its age, for a cancelled setup why. Then four questions,
+ *    it high. At its left the state: NO COMMON SIDE, WAIT PULLBACK, PULLBACK RUNS, BUY SETUP / SELL SETUP, PULLBACK TURNED (the engine's
+ *    entry), MOMENTUM ON, MOMENTUM WEAK, SETUP CANCELLED or RSI NO DATA (green / red its side, amber weak, grey none) with a sign of its own
+ *    shape, and under it RSI 3 · 7 · 14, or for an entry JUST NOW and then its age, for a cancelled setup why. Then four questions,
  *    each with a tick, a ring (not yet) or a cross: SIDE, DIP, POWER (the score is enough or not, never its number), CANDLE.
  *    What only holds if the running candle closes so is dashed and hollow (IF IT CLOSES), a confirmed entry solid and filled.
  *  - Above the RSI line, right under the chart, the volume engine FLOW (src/analyzers/volume.js; only with model.flow), at the RSI
@@ -1264,12 +1264,15 @@ export const RSI_COLORS = Object.freeze({
 });
 const rsiSide = (d) => RSI_COLORS[d > 0 ? 'bull' : d < 0 ? 'bear' : 'na'];
 const who = (s) => (s > 0 ? 'BUYERS' : 'SELLERS');
-/** The states' words and colour (dir: the side the setup is about): green / red a side, amber a momentum gone weak, slate none. */
+/**
+ * The states' words and colour (dir: the side the setup is about): green / red a side, amber a momentum gone weak, slate none.
+ * An entry says what happened, not what to do: in the five-minute bet it was right less than half the time (research/rsi/README.md).
+ */
 export const RSI_STATES = Object.freeze({
   none: { word: () => 'NO COMMON SIDE', color: () => RSI_COLORS.na },
   waiting: { word: () => 'WAIT PULLBACK', color: (d) => rsiSide(d) },
   pullback: { word: () => 'PULLBACK RUNS', color: (d) => rsiSide(d) },
-  entry: { word: (d) => `${d > 0 ? 'BUY' : 'SELL'} ENTRY`, color: (d) => rsiSide(d) },
+  entry: { word: () => 'PULLBACK TURNED', color: (d) => rsiSide(d) },
   setup: { word: (d) => `${d > 0 ? 'BUY' : 'SELL'} SETUP`, color: (d) => rsiSide(d) },
   running: { word: () => 'MOMENTUM ON', color: (d) => rsiSide(d) },
   weak: { word: () => 'MOMENTUM WEAK', color: () => RSI_COLORS.warn },
@@ -1427,10 +1430,10 @@ function eye(c, x, y, s, color, hollow = false) {
 }
 /** The questions a running pullback still has open: their names. */
 const rsiNeeds = (m) => (m?.state === 'pullback' ? rsiCells(m).filter((q) => !q.ok).map((q) => q.name) : []);
-/** The small words under the state: whether an entry or a setup is confirmed and since when, what a pullback still needs, why a setup was cancelled, else RSI 3 · 7 · 14. */
+/** The small words under the state: whether an entry or a setup is there and since when, what a pullback still needs, why a setup was cancelled, else RSI 3 · 7 · 14. */
 function rsiUnder(m) {
   if (m.dev) return m.wait ? 'WAITS FOR M15' : 'IF IT CLOSES';
-  if (m.state === 'entry' || m.state === 'setup') return m.ago ? `${5 * m.ago} MIN AGO` : m.state === 'setup' ? 'CHECK CHART' : 'CONFIRMED';
+  if (m.state === 'entry' || m.state === 'setup') return m.ago ? `${5 * m.ago} MIN AGO` : m.state === 'setup' ? 'CHECK CHART' : 'JUST NOW';
   const need = rsiNeeds(m);
   if (need.length) return `NEEDS ${need.length > 2 ? '3 MORE' : need.join(' + ')}`;
   return (m.state === 'cancelled' && RSI_REASONS[m.reason]) || `RSI ${m.r.map((v) => String(v).padStart(2, '0')).join(' · ')}`;

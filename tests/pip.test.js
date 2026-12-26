@@ -1840,10 +1840,10 @@ test('RSI line: every state, unknown and broken values, at every shape: inside t
 
 test('RSI line: the state and what it is about at the left, then the four questions SIDE, DIP, POWER, CANDLE, each with its answer', () => {
   const says = (name) => rsiLine(RSI_CASES[name]).map((b) => b.words.join(' | '));
-  assert.deepEqual(says('entry'), ['SELL ENTRY | CONFIRMED', 'SIDE | DOWN', 'DIP | 3.3 ATR', 'POWER | ENOUGH', 'CANDLE | YES']);
-  assert.deepEqual(says('entry of before'), ['BUY ENTRY | 15 MIN AGO', 'SIDE | UP', 'DIP | 2.9 ATR', 'POWER | ENOUGH', 'CANDLE | YES']);
-  assert.deepEqual(says('developing'), ['BUY ENTRY | IF IT CLOSES', 'SIDE | UP', 'DIP | 1.7 ATR', 'POWER | ENOUGH', 'CANDLE | ON CLOSE']);
-  assert.deepEqual(says('M15 not there yet'), ['SELL ENTRY | WAITS FOR M15', 'SIDE | DOWN', 'DIP | 2.1 ATR', 'POWER | ENOUGH', 'CANDLE | WAITS']);
+  assert.deepEqual(says('entry'), ['PULLBACK TURNED | JUST NOW', 'SIDE | DOWN', 'DIP | 3.3 ATR', 'POWER | ENOUGH', 'CANDLE | YES']);
+  assert.deepEqual(says('entry of before'), ['PULLBACK TURNED | 15 MIN AGO', 'SIDE | UP', 'DIP | 2.9 ATR', 'POWER | ENOUGH', 'CANDLE | YES']);
+  assert.deepEqual(says('developing'), ['PULLBACK TURNED | IF IT CLOSES', 'SIDE | UP', 'DIP | 1.7 ATR', 'POWER | ENOUGH', 'CANDLE | ON CLOSE']);
+  assert.deepEqual(says('M15 not there yet'), ['PULLBACK TURNED | WAITS FOR M15', 'SIDE | DOWN', 'DIP | 2.1 ATR', 'POWER | ENOUGH', 'CANDLE | WAITS']);
   // a setup: the same questions, half of the points; "look at the chart yourself", never "confirmed"
   assert.deepEqual(says('setup'), ['BUY SETUP | CHECK CHART', 'SIDE | UP', 'DIP | 3.7 ATR', 'POWER | HALF', 'CANDLE | YES']);
   assert.deepEqual(says('setup of before, the card waits now'), ['SELL SETUP | 5 MIN AGO', 'SIDE | WAITS', 'DIP | 1.4 ATR', 'POWER | HALF', 'CANDLE | YES']);
@@ -1868,6 +1868,23 @@ test('RSI line: the state and what it is about at the left, then the four questi
   for (const name of ['unknown', 'junk']) assert.deepEqual(says(name), ['RSI NO DATA', 'SIDE | ––', 'DIP | ––', 'POWER | ––', 'CANDLE | ––']);
   assert.deepEqual(Object.keys(RSI_STATES), ['none', 'waiting', 'pullback', 'entry', 'setup', 'running', 'weak', 'cancelled']);
   assert.deepEqual(Object.keys(RSI_REASONS), ['deep', 'long', 'structure', 'trend']);
+});
+
+test('RSI line: an entry says what happened and never to enter; a setup beside it keeps words, small words and a sign of its own', () => {
+  for (const [name, x] of Object.entries(RSI_CASES)) for (const { words } of rsiLine(x)) for (const w of words) assert.doesNotMatch(w, /ENTRY|ENTER|CONFIRMED|\bNOW!|\bGO\b/, name);
+  const E = RSI_CASES.entry, S = RSI_CASES.setup, top = (m) => rsiLine(m)[0].words;
+  for (const dir of [1, -1]) for (const ago of [0, 1, 3]) {
+    const e = top({ ...E, dir, ago }), q = top({ ...S, dir, ago });
+    assert.deepEqual(e, ['PULLBACK TURNED', ago ? `${5 * ago} MIN AGO` : 'JUST NOW']); assert.deepEqual(q, [`${dir > 0 ? 'BUY' : 'SELL'} SETUP`, ago ? `${5 * ago} MIN AGO` : 'CHECK CHART']);
+    for (const w of e) assert.doesNotMatch(w, /BUY|SELL|SETUP|CHECK/);
+  }
+  const words = Object.values(RSI_STATES).map((x) => x.word(1)); assert.equal(new Set(words).size, words.length, 'no two states say the same');
+  // at the smallest window too its words are whole, and its sign is not the setup's eye
+  for (const aspect of SHAPES) {
+    const frame = pictureFrame(aspect, true), draw = (m) => { const c = recorder(), L = drawPip(c, withRsi(m), { ...frame, radius: (CORNER_CSS * frame.width) / 260 }); return textsIn(c, readingOf(L)); };
+    const e = draw(E).find((t) => t.str === 'PULLBACK TURNED'), long = draw(RSI_CASES['too deep']).find((t) => t.str === 'SETUP CANCELLED');
+    assert.ok(e && long && e.size >= long.size - 0.1, `${aspect.toFixed(2)}: as large as the longest word there was`);
+  }
 });
 
 test('RSI line: POWER as a phone\'s signal, one, two or three bars lit; none where it is not known; no other question has bars', () => {
@@ -1935,7 +1952,7 @@ test('RSI: one line above the trend line, touching it, from end to end: the stat
       assert.ok(Math.abs(chips[i].x1 - chips[i].x0 - (chips[1].x1 - chips[1].x0)) < 1e-6, `${at}: as wide as each other`);
     }
     // nothing of it in the chart: the candles down to the chart's bottom, the volatility alone at the chart's top left
-    assert.ok(!c.texts.some((t) => t.str === 'SELL ENTRY' && t.y1 <= L.chart.y + L.chart.h), at);
+    assert.ok(!c.texts.some((t) => t.str === 'PULLBACK TURNED' && t.y1 <= L.chart.y + L.chart.h), at);
     const R = rowsOf(L), vol = c.texts.find((t) => t.str === 'VOL');
     assert.ok(Math.abs((vol.y0 + vol.y1) / 2 - R.strip.mid) < 1e-6 && Math.abs(vol.x0 - L.chart.x) < 1e-6, `${at}: the volatility's row at the chart's top left`);
     const rects = c.calls.filter((x) => x[0] === 'rect');
@@ -2225,8 +2242,8 @@ test('volume line: right under the chart, above the RSI line, touching it; its s
     for (let k = 1; k < L.rows.length; k++) assert.equal(L.rows[k].y + L.rows[k].h, L.rows[k - 1].y, 'the lines touch');
     assert.ok(L.chart.y + L.chart.h < F.y, 'the chart above it');
     // the RSI line under it, the reading at its left end
-    assert.ok(textsIn(c, L.rows[2]).some((t) => t.str === 'SELL ENTRY'), at);
-    const T = textsIn(c, F).sort((a, b) => a.x0 - b.x0), word = T.find((t) => t.str === 'SELLERS RETURN'), reading = textsIn(c, readingOf(L)).find((t) => t.str === 'SELL ENTRY');
+    assert.ok(textsIn(c, L.rows[2]).some((t) => t.str === 'PULLBACK TURNED'), at);
+    const T = textsIn(c, F).sort((a, b) => a.x0 - b.x0), word = T.find((t) => t.str === 'SELLERS RETURN'), reading = textsIn(c, readingOf(L)).find((t) => t.str === 'PULLBACK TURNED');
     assert.ok(Math.abs(word.x0 - reading.x0) < 1e-6, `${at}: over the reading (${word.x0} vs ${reading.x0})`);
     // chip over chip: the same left and right ends, at every shape
     const chips = (band) => shapesIn(c, bandOf(band)).filter((sh) => sh.kind === 'fill' && sh.pts.length === 9).map((sh) => box(sh.pts)).filter((b) => b.y1 - b.y0 > 0.8 * F.h).sort((a, b) => a.x0 - b.x0);
@@ -2331,7 +2348,7 @@ test('RSI drawing unchanged by the volume line: the same texts at the same sizes
     const sh = ({ c, L }) => shapesIn(c, bandOf(L.rows[2])).map((s) => [s.kind, s.color, s.dashed ?? false, s.pts.length, s.arcs.length]);
     assert.deepEqual(sh(b), sh(a), `RSI shapes @ ${at}`);
     // the state is in that line (its left end), so it is the same too
-    assert.ok(row(a).some(([str]) => str === 'SELL ENTRY'), at);
+    assert.ok(row(a).some(([str]) => str === 'PULLBACK TURNED'), at);
   }
 });
 

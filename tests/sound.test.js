@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Speaker, BreakoutSound, ConfirmedSound, freshBreakout, BREAKOUT_TONES, CONFIRMED_TONES } from '../src/ui/sound.js';
+import { readFileSync } from 'node:fs';
+import { Speaker, BreakoutSound, ConfirmedSound, freshBreakout, BREAKOUT_TONES, CONFIRMED_TONES, CONFIRMED_SOUND } from '../src/ui/sound.js';
 
 /*
  * The range breakout sounds: rising notes for a close above the range, falling, lower ones for a
@@ -125,4 +126,15 @@ test('one speaker for both: at the same close the breakout first, as ever, then 
   audio.notes.length = 0; audio.currentTime += 60;
   sure.check({ t: OPEN + 12 * M5, dir: -1 });
   assert.ok(near(audio.notes[0].start, audio.currentTime + 0.02));
+});
+
+test('the card\'s CONFIRMED is silent now: one switch, off, asked by src/main.js before it asks the card; the ✓ is drawn without asking it', () => {
+  assert.equal(CONFIRMED_SOUND, false);
+  const read = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8'), main = read('main.js');
+  assert.match(main, /import \{[^}]*\bCONFIRMED_SOUND\b[^}]*\} from '\.\/ui\/sound\.js';/);
+  const asked = main.split('\n').filter((line) => line.includes('confirmedSound.')); // every use of that sound
+  assert.deepEqual(asked, ['  if (CONFIRMED_SOUND) confirmedSound.check(trends.card({ now: market.now(), m5: m5Candles(m5) }).sound);']);
+  assert.ok(!main.replace(asked[0], '').replace(/import .*sound\.js';/, '').includes('CONFIRMED_SOUND'), 'the switch does nothing else');
+  assert.ok(!read('ui/pipDraw.js').includes('CONFIRMED_SOUND') && !read('data/trendFeed.js').includes('CONFIRMED_SOUND'));
+  assert.match(read('ui/sound.js'), /^export const CONFIRMED_SOUND = false;$/m);
 });
