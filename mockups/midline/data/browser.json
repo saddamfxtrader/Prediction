@@ -1,0 +1,23 @@
+[
+  {"name":"Order book","nos":[11],"read":true,"status":200},
+  {"name":"20 coins, 24 hours","nos":[20],"read":true,"status":200},
+  {"name":"ETH candles","nos":[21,22],"read":true,"status":200},
+  {"name":"BTC perpetual","nos":[12,15],"read":true,"status":200},
+  {"name":"Liquidations","nos":[16],"read":true,"status":200},
+  {"name":"Options","nos":[17,19,24],"read":true,"status":200},
+  {"name":"DVOL","nos":[18],"read":true,"status":200},
+  {"name":"On chain","nos":[30,31,36],"read":true,"status":200},
+  {"name":"Stablecoins","nos":[35],"read":true,"status":200},
+  {"name":"COT","nos":[13],"read":true,"status":200},
+  {"name":"Fear & Greed","nos":[27],"read":true,"status":200},
+  {"name":"ETF flows","nos":[26],"read":true,"status":200},
+  {"name":"10Y and 2Y","nos":[28],"read":true,"status":200},
+  {"name":"Binance futures: OI","nos":[12],"read":false,"status":"Failed to fetch"},
+  {"name":"Binance futures: long / short","nos":[14],"read":false,"status":"Failed to fetch"},
+  {"name":"Binance futures: top traders","nos":[33],"read":false,"status":"Failed to fetch"},
+  {"name":"OKX long / short","nos":[14],"read":false,"status":"Failed to fetch"},
+  {"name":"OKX top traders","nos":[33],"read":false,"status":"Failed to fetch"},
+  {"name":"FRED high yield spread","nos":[29],"read":false,"status":"Failed to fetch"},
+  {"name":"DIX","nos":[25],"read":false,"status":"Failed to fetch"},
+  {"name":"Coin Metrics NVT","nos":[32],"read":false,"status":403}
+]

@@ -1,0 +1,11 @@
+/* node mockups/midline/tools/middle.mjs : is every Middle Level really in the middle? How often each says BUY, and how often it changes its mind → data/middle.json */
+import fs from 'node:fs'; import { load, votesAt, snapshot, count, LIST, M5, DAY, OUTSIDE } from '../lib/votes.mjs';
+const D = load(), end = D.C.at(-1).t + M5, rows = {}, DAILY = [13, 18, 26, 27, 28, 30, 31, 35, 36], names = {};
+const from = end - 60 * DAY, T5 = []; for (let T = from; T <= end; T += M5) T5.push(T);
+const track = {}; for (const T of T5) { const V = votesAt(D, T); if (!V) continue; for (const n of Object.keys(V)) if (!DAILY.includes(+n) && V[n].side) (track[n] ??= []).push(V[n].side); }
+for (const n of DAILY) { track[n] = []; for (let T = end - 365 * DAY; T <= end; T += DAY) { const x = OUTSIDE[n](D, T); if (x?.every(Number.isFinite)) track[n].push(Math.sign(x[0] - x[1]) * ([18, 30].includes(n) ? -1 : 1)); } }
+const before = fs.existsSync(new URL('../.data/before.json', import.meta.url)) ? JSON.parse(fs.readFileSync(new URL('../.data/before.json', import.meta.url))) : null, extra = snapshot(D, before), V = votesAt(D, end, { extra });
+for (let n = 1; n <= 36; n++) { const s = track[n], daily = DAILY.includes(n); rows[n] = { name: LIST[n], now: V[n], buyShare: s?.length ? +((100 * s.filter((x) => x > 0).length) / s.length).toFixed(1) : null, turnsPerDay: s?.length ? +(s.reduce((q, x, i) => q + (i && x !== s[i - 1] ? 1 : 0), 0) / (daily ? s.length : s.length / 288)).toFixed(2) : null, over: daily ? '365 days' : s?.length ? `${Math.round(s.length / 288)} days` : null }; }
+fs.writeFileSync(new URL('../data/middle.json', import.meta.url), `${JSON.stringify({ at: new Date(end).toISOString(), count: count(V), pcrByOpenInterest: extra.pcrOpen, rows }, null, 1)}\n`);
+console.log(new Date(end).toISOString(), count(V), 'pcr by open interest', extra.pcrOpen?.toFixed(2)); const f = (x) => (x == null ? '-' : Math.abs(x) >= 1000 ? x.toFixed(0) : x.toFixed(3));
+for (const [n, r] of Object.entries(rows)) console.log(n.padStart(2), r.name.padEnd(22), f(r.now.value).padStart(9), 'mid', f(r.now.mid).padStart(9), { 1: 'BUY', '-1': 'SELL' }[r.now.side] ?? '-', '| BUY', r.buyShare ?? '-', '%  turns/day', r.turnsPerDay ?? '-', r.over ?? '');

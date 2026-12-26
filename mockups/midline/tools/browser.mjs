@@ -1,0 +1,7 @@
+/* node mockups/midline/tools/browser.mjs : may a page in a real browser read each source? The very addresses of tools/fetch.mjs, asked with fetch() → data/browser.json */
+import fs from 'node:fs'; import { page } from './server.mjs';
+const src = fs.readFileSync(new URL('./fetch.mjs', import.meta.url), 'utf8'), D = 864e5, NOW = Date.now(), parts = src.slice(src.indexOf('const LIVE = ['), src.indexOf('const live = {}')), head = src.match(/export const COINS = .*;/)[0].replace('export ', ''), cm = src.match(/^const CM = .*;$/m)[0];
+const LIVE = new Function('NOW', 'DAY', 'M5', `const SPOT = 'https://data-api.binance.vision/api/v3/'; ${head} ${cm} ${parts} return LIVE;`)(NOW, D, 3e5);
+const { pg, close } = await page('<script>window.ready = true</script>', process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1' } } : {});
+const out = await pg.evaluate((L) => Promise.all(L.map(async ([name, nos, , url]) => { try { const r = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(25000) }); const t = await r.text(); return { name, nos, read: r.ok && t.length > 20, status: r.status }; } catch (e) { return { name, nos, read: false, status: String(e.message).slice(0, 40) }; } })), LIVE); await close();
+fs.writeFileSync(new URL('../data/browser.json', import.meta.url), `[\n${out.map((x) => `  ${JSON.stringify(x)}`).join(',\n')}\n]\n`); for (const x of out) console.log(x.read ? 'reads ' : 'NO    ', String(x.nos).padEnd(9), x.name, x.status);

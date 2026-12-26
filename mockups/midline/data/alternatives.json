@@ -1,0 +1,14 @@
+[
+  {"what":"MVRV 1 (Z 0)","days":5473,"buyShare":87.5,"turns":52,"now":1},
+  {"what":"MVRV 1 (Z 0)","days":366,"buyShare":94.3,"turns":2,"now":1},
+  {"what":"MVRV own year","days":5109,"buyShare":50.1,"turns":131,"now":-1},
+  {"what":"MVRV own year","days":366,"buyShare":13.7,"turns":6,"now":-1},
+  {"what":"COT 0","days":366,"buyShare":0,"turns":0,"now":-1},
+  {"what":"COT own 52 weeks","days":366,"buyShare":100,"turns":0,"now":1},
+  {"what":"COT own 13 weeks","days":366,"buyShare":76.2,"turns":9,"now":-1},
+  {"what":"10Y-2Y 0","days":366,"buyShare":100,"turns":0,"now":1},
+  {"what":"10Y-2Y own year","days":366,"buyShare":23.5,"turns":9,"now":-1},
+  {"what":"10Y-2Y own year","days":701,"buyShare":60.1,"turns":9,"now":-1},
+  {"what":"Fear & Greed 50","days":366,"buyShare":18.6,"turns":11,"now":-1},
+  {"what":"Fear & Greed 50","days":801,"buyShare":40.1,"turns":45,"now":-1}
+]
