@@ -1,0 +1,58 @@
+{
+ "checks": {
+  "the wall is there at once, as the exchange's own candles give it": true,
+  "the footprint is there within 5 seconds of the close": true,
+  "the footprint is the exchange's own seconds'": true,
+  "its high, low, close and volume are the exchange's own M5 candle's": true,
+  "the wall after the close": true,
+  "loaded again: the same footprint at once": true,
+  "loaded again: the same wall": true,
+  "the network gone: neither is shown": true,
+  "no error in the page": true
+ },
+ "closed": "2026-12-26T13:30:00.000Z",
+ "shown after, s": 0.838,
+ "foot": {
+  "lo": 49311.23,
+  "hi": 49390.48,
+  "c": 49345.92,
+  "buy": [
+   2.0010827946307694,
+   1.8383307788629635,
+   1.0396585379911623,
+   1.2459423001930054,
+   0.31467108035584046,
+   0.5741657088900487,
+   0.0509827401407147,
+   0.25307605893549706
+  ],
+  "sell": [
+   2.0645523371344647,
+   4.67557246040085,
+   4.192071288456152,
+   6.1518495545925065,
+   1.2815688814404371,
+   0.2861052181605031,
+   0.4074817654161823,
+   0.7425784943989051
+  ],
+  "poc": 3,
+  "word": "SELLERS",
+  "side": -1
+ },
+ "absorb": null,
+ "level": {
+  "price": 49468,
+  "role": "BSL",
+  "tags": [
+   "S60",
+   "S5",
+   "S15"
+  ],
+  "str": 2,
+  "st": "REJECT",
+  "dev": false,
+  "d": 1.7,
+  "a": 72.9
+ }
+}
