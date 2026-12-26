@@ -25,7 +25,7 @@ export function wordOf({ buy, sell, vol, delta, at }, K = FOOT) {
   return { poc, vol, delta, word, side: word === 'TRAPPED' ? (stuckUp ? 1 : -1) : word === 'BUYERS' ? 1 : word === 'SELLERS' ? -1 : 0 };
 }
 
-/** band: half of the zone round the level, in ATR (the level engine's own TESTING); candles: how far back; hit, heavy: how many times a side's usual candle must have come at it; through: a close this far beyond (ATR; the level engine's break). */
+/** band: half of the zone round the level, in ATR (the level engine's own TESTING); candles: how far back; hit, heavy: how many times a side's usual candle must have come at it; through: a close this far beyond (ATR; the level engine itself says BROKEN later, from 0.5 on). */
 export const ABSORB = Object.freeze({ band: 0.25, candles: 3, hit: 1, heavy: 2, light: 0.15, through: 0.1 });
 /**
  * What came at a level in the last three closed candles. list: their seconds; level: its price; a: the M5 ATR; side: 1 the price is held up from below (support), −1 held down (resistance): that of the

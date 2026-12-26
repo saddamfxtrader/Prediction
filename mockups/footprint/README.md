@@ -1,6 +1,6 @@
 # Footprint ও Level Absorption: মকআপ
 
-অ্যাপে এখনো বসানো হয়নি, `src/` ছোঁয়া হয়নি। নকশা বাছাইয়ের জন্য।
+মালিক **F5 ও L1** বেছেছেন; দুটিই এখন অ্যাপে আছে (মূল [`README.md`](../../README.md)-এর "Footprint ও Level Absorption" অংশ)। বাকি নকশাগুলো শুধু এখানে।
 
 | ছবি | কী আছে |
 |---|---|
@@ -52,5 +52,8 @@ python3 -I tools/fetch.py && node tools/candles.mjs && node tools/levels.mjs   #
 python3 -I tools/true.py && node tools/words.mjs && node tools/words2.mjs      # শর্ত ১ ও বাছাইয়ের অংশ
 node tools/final.mjs                                                            # শর্ত ২ – ৪
 node tools/moments.mjs && node tools/pictures.mjs && node tools/pictures.mjs check
+node tools/docs.mjs same    # অ্যাপের আঁকা বনাম বাছাই করা নকশা: ৫৪ ছবিতে ০ পিক্সেল তফাত
+node tools/docs.mjs         # docs/pip-foot.png
+node tools/live.mjs         # আসল অ্যাপ, আসল লাইভ ডেটায়, একটি M5 ক্লোজ পেরিয়ে → data/live.json
 ```
 `moments.mjs` ও ছবির ফন্ট `../midline/.data` থেকে আসে।
