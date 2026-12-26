@@ -4,14 +4,17 @@ import { volumeProfile, niceStep } from './levels.js';
 import { candleStart } from '../core/utils.js';
 
 /*
- * The Midline engine: 36 indicators, one rule. Each has its own Middle Level, as RSI has 50: over it the buyers are the stronger ones (BUY), under it the
+ * The Midline engine: the owner's 36 indicators, one rule. Each has its own Middle Level, as RSI has 50: over it the buyers are the stronger ones (BUY), under it the
  * sellers (SELL). Every vote is one vote, none weighs more; what comes out is only how many say BUY and how many say SELL.
  *  - Exactly on the Middle Level, or no data: no vote, on neither card. Nothing is ever guessed.
- *  - Of the BTC candles only M5's finished ones are read. A daily or weekly number votes with its newest known value.
+ *  - Of the BTC candles only M5's finished ones are read.
+ *  - Ten of the 36 are not counted. Four have no free source (NO_SOURCE). Six come once a day or a week and stay on one side for days or months whatever M5 does
+ *    (TOO_SLOW): their votes only leaned on one card, and a number that comes once a day cannot be cut smaller than a day. So 26 can vote (VOTERS).
+ *  - Four that were as slow are measured with what the market says every minute, against their own average of the last hours (DVOL, funding, and two live
+ *    substitutes: Coinbase's premium for the ETF flows, the demand for USDT for the liquidity). They say where it is going now, not where it stands.
  *  - INVERSE: a bigger number is the sellers' there; it is turned over, so the one rule holds for all.
  *  - An indicator without a side of its own (ADX, ATR, Volume, Open Interest, Correlation) is measured together with the price's.
- *  - Where the usual Middle Level leaves an indicator on one side for years (COT, 10Y-2Y, MVRV) it is its own long average: a vote that never changes says
- *    nothing. What was measured for that: mockups/midline/README.md.
+ *    What was measured for all of this: mockups/midline/README.md.
  * A mark is [value, Middle Level] or null (not known). Pure functions: the data comes from src/data/midlineFeed.js, the two cards are src/ui/midlineDraw.js.
  * How many indicators stand on a side now is not a chance to win, and was never tested as one.
  */
@@ -20,26 +23,29 @@ const M5 = 300_000, H1 = 3_600_000, DAY = 86_400_000;
 /** Every setting: the usual one of each indicator, none tuned on results. */
 export const MIDLINE = Object.freeze({
   ema: 50, dmi: 14, rsi: 14, superLen: 10, superAtr: 3, volume: 20, profile: 288, profileStep: 0.5, zigzagLen: 14, zigzagAtr: 3, sameHour: 3,
-  ratio: 300, ratioEma: 50, corr: 50, near: 0.005, coins: 15, liqMs: DAY, cot: 13, curve: 252, mvrv: 365, stable: 90, active: 30, delta: 0.25, skewMs: 30 * DAY,
+  ratio: 300, ratioEma: 50, corr: 50, near: 0.005, coins: 15, liqMs: DAY, delta: 0.25, skewMs: 30 * DAY,
+  dvol: 9, funding: 24, usdt: 20, premium: 48, premiumLeast: 40, // (M5 candles of the own average: 45 minutes, 2 hours, 1 h 40, 4 hours; long enough to cross in well under 40 minutes on the average)
 });
 
-/** The 36, in the owner's order. A substitute's own name is in brackets. Those of NO_SOURCE have no free source a web page may read: they never vote. */
+/** The 36, in the owner's order. A substitute's own name is in brackets. Those of NO_SOURCE have no free source a web page may read, those of TOO_SLOW change their side after days or months: they never vote. */
 export const LIST = Object.freeze([null, 'EMA', 'ADX', 'RSI', 'ATR', 'Volume', 'CVD', 'Volume Profile', 'VWAP', 'Pivot Points', 'ZigZag', 'Depth of Market', 'Open Interest',
   'Commitment of Traders', 'Short Interest (Long/Short Ratio)', 'Funding Rate', 'Liquidations', 'Put/Call Ratio', 'Volatility Index (DVOL)', 'Gamma Exposure', 'Advance/Decline',
-  'Relative Strength', 'Correlation', 'Seasonality', 'IV Skew', 'Dark Pool Index', 'ETF Flows', 'Sentiment (Fear & Greed)', 'Yield Curve', 'High Yield Spread', 'Exchange Netflow',
-  'MVRV', 'Price/Earnings', 'Insider Ratio (Top Traders)', 'Economic Surprise', 'Global Liquidity (Stablecoins)', 'Active Addresses']);
+  'Relative Strength', 'Correlation', 'Seasonality', 'IV Skew', 'Dark Pool Index', 'ETF Flows (Coinbase Premium)', 'Sentiment (Fear & Greed)', 'Yield Curve', 'High Yield Spread', 'Exchange Netflow',
+  'MVRV', 'Price/Earnings', 'Insider Ratio (Top Traders)', 'Economic Surprise', 'Global Liquidity (USDT Demand)', 'Active Addresses']);
 export const HOW_MANY = LIST.length - 1;
-export const INVERSE = Object.freeze([17, 18, 30]);
-export const NO_SOURCE = Object.freeze([25, 29, 32, 34]);
+export const INVERSE = Object.freeze([17, 18, 35]);
+export const NO_SOURCE = Object.freeze([25, 29, 32, 34]), TOO_SLOW = Object.freeze([13, 27, 28, 30, 31, 36]);
+/** How many can vote at all. */
+export const VOTERS = HOW_MANY - NO_SOURCE.length - TOO_SLOW.length;
 
 const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
 const emaLast = (a, n) => { let e = a[0]; for (const x of a) e += (2 / (n + 1)) * (x - e); return e; };
 /** [value, Middle Level] when both are numbers, else null. */
 export const mark = (value, middle) => (Number.isFinite(value) && Number.isFinite(middle) ? [value, middle] : null);
 
-/** The vote of indicator no: +1 BUY, −1 SELL, 0 exactly on the Middle Level, null not known. */
+/** The vote of indicator no: +1 BUY, −1 SELL, 0 exactly on the Middle Level, null not known or not counted. */
 export function voteOf(no, m) {
-  if (!m || !m.every(Number.isFinite)) return null;
+  if (NO_SOURCE.includes(no) || TOO_SLOW.includes(no) || !m || !m.every(Number.isFinite)) return null;
   const side = Math.sign(m[0] - m[1]);
   return side && INVERSE.includes(no) ? -side : side;
 }
@@ -179,5 +185,23 @@ export function optionsRead(list, now) {
   return { pcr, flip, gamma: held.length ? gammaAt(price) : null, skew: call && put ? 100 * (call.iv - put.iv) : null };
 }
 
+/** x against the average m; what only the computer's rounding tells apart (less than `tiny`) is the same. */
+const against = (x, m, tiny) => mark(x, Math.abs(x - m) < tiny ? x : m);
+
 /** The newest number against the average of the newest n (itself among them), or null: fewer than n of them. */
-export const ownAverage = (list, n) => (list?.length >= n && list.slice(-n).every(Number.isFinite) ? mark(list.at(-1), mean(list.slice(-n))) : null);
+export function ownAverage(list, n) {
+  if (!(list?.length >= n) || !list.slice(-n).every(Number.isFinite)) return null;
+  return against(list.at(-1), mean(list.slice(-n)), 1e-12 * Math.abs(list.at(-1)));
+}
+
+/**
+ * Coinbase's premium: how much dearer (in 1/10000) a BTC is there, in dollars, than on Binance; over its own average America buys more than the others.
+ * C as ownMarks'; coinbase, usdc: the closes of the same candles (USDC's price in USDT, which makes dollars of Binance's price), the newest last. A candle without a
+ * trade there is left out (null); the newest must be known, and premiumLeast of them.
+ */
+export function premiumMark(C, coinbase, usdc) {
+  const n = MIDLINE.premium;
+  if (!(C?.length >= n && coinbase?.length >= n && usdc?.length >= n)) return null;
+  const b = C.slice(-n), d = usdc.slice(-n), all = coinbase.slice(-n).map((x, i) => (x > 0 && d[i] > 0 ? 1e4 * ((x * d[i]) / b[i].c - 1) : null)), known = all.filter((x) => x !== null);
+  return known.length >= MIDLINE.premiumLeast && all.at(-1) !== null ? against(all.at(-1), mean(known), 1e-9) : null;
+}

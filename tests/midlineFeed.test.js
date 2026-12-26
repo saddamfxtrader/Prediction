@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MidlineFeed, SOURCES, COINS, ASK_AFTER_MS, ASK_MS, SLOW_MS, LONGEST_MS, KEPT_KEY, askJson, browserStore } from '../src/data/midlineFeed.js';
-import { LIST, MIDLINE, NO_SOURCE, voteOf } from '../src/analyzers/midline.js';
+import { MidlineFeed, SOURCES, COINS, ASK_AFTER_MS, ASK_MS, LONGEST_MS, KEPT_KEY, KEPT_FORM, askJson, browserStore } from '../src/data/midlineFeed.js';
+import { LIST, MIDLINE, NO_SOURCE, TOO_SLOW, voteOf, premiumMark } from '../src/analyzers/midline.js';
 
 /* The Midline engine's data (src/data/midlineFeed.js): every source's answer over, under and on the Middle Level and without data; who is asked, how often, and what a failure does. */
 const M5 = 300_000, H1 = 3_600_000, DAY = 86_400_000, T0 = Date.UTC(2026, 11, 22, 6, 0), FUTURES = 'https://futures.example', iso = (t) => new Date(t).toISOString();
@@ -10,25 +10,22 @@ const M5 = 300_000, H1 = 3_600_000, DAY = 86_400_000, T0 = Date.UTC(2026, 11, 22
 const priceAt = (t) => 50_000 + 300 * Math.sin(t / 9e6), bar = (t) => { const o = priceAt(t), c = priceAt(t + M5); return { t, o, c, h: Math.max(o, c) + 5, l: Math.min(o, c) - 5, v: 2, bv: 1.1 }; };
 const closed = (T) => Array.from({ length: 1000 }, (_, i) => bar(T - (1000 - i) * M5)), ctxAt = (T) => ({ openTime: T, closed: closed(T) });
 
-/** What each address answers; s: +1 over the Middle Level, −1 under it, 0 on it (of the number itself: 17, 18 and 30 are then turned over). */
-const days = (T, n, f) => Array.from({ length: n }, (_, i) => f(T - (T % DAY) - (n - i) * DAY, i === n - 1));
+/** What each address answers; s: +1 over the Middle Level, −1 under it, 0 on it (of the number itself: 17, 18 and 35 are then turned over). */
+const M1 = 60_000, minutes = (T, n, f) => Array.from({ length: n }, (_, i) => f(T - (n - 1 - i) * M1, i === n - 1)); // (the last one at T)
 const ANSWERS = {
   book: (s) => ({ bids: [['49999', String(2 + s)], ['49900', '1']], asks: [['50001', '2'], ['50100', '1']] }),
   coins: (s) => COINS.map((_, i) => ({ openPrice: '10', lastPrice: i < 10 + 5 * s ? '11' : '9' })),
   eth: (s, T, limit = 302) => Array.from({ length: limit }, (_, i) => { const t = T - (limit - 1 - i) * M5, back = (T - M5 - t) / M5; return [t, '0', '0', '0', String(s ? priceAt(t + M5) / (30 + s * 0.001 * Math.max(0, 60 - back)) : 1500)]; }),
-  perpetual: (s) => ({ result: [{ open_interest: 1000, last: 50_000, funding_8h: 0.0001 * s }] }),
+  perpetual: (s) => ({ result: [{ open_interest: 1000, last: 50_000, funding_8h: 77, current_funding: 0.0001 + 0.00001 * s }] }),
+  funding: (s, T) => ({ result: { data: minutes(T, 480, (timestamp, end) => ({ timestamp, interest_8h: 0.0001 + (end ? 0.00001 * s : 0) })) } }),
+  usdt: (s, T, n = 50) => Array.from({ length: n + 1 }, (_, i) => { const t = T - (n - i) * M5; return [t, '1', '1', '1', String(t === T - M5 ? 1.001 + 0.0001 * s : t === T ? 9 : 1.001)]; }),
+  coinbase: (s, T) => Array.from({ length: 49 }, (_, i) => { const t = T - i * M5; return [t / 1000, 1, 2, 1, i ? priceAt(t + M5) * (i === 1 ? 1 + 0.001 * s : 1) : 7, 3]; }),
   liquidations: (s, T) => ({ data: [{ details: [{ posSide: 'short', sz: String(2 + s), ts: String(T - H1) }, { posSide: 'long', sz: '2', ts: String(T - H1) }] }] }),
   accounts: (s, T) => [{ longShortRatio: String(1 + 0.2 * s), timestamp: T - M5 }], traders: (s, T) => [{ longShortRatio: String(1 + 0.2 * s), timestamp: T - M5 }],
   options: (s) => ({ result: ['C', 'P'].flatMap((kind) => [45_000, 50_000, 55_000].map((k) => ({ instrument_name: `BTC-29JAN27-${k}-${kind}`, mark_iv: kind === 'C' ? 50 + s : 50, open_interest: kind === 'C' ? (s > 0 ? 9 : s ? 0 : 5) : s > 0 ? 0 : s ? 9 : 5, volume: kind === 'P' ? 2 + s : 2, underlying_price: 50_000, estimated_delivery_price: 50_000 }))) }),
-  dvol: (s, T) => ({ result: { data: Array.from({ length: 60 }, (_, i) => [T - (59 - i) * (DAY / 2), 0, 0, 0, 50 + (i === 59 ? s : 0)]) } }),
-  chain: (s, T) => ({ data: days(T, 372, (t, end) => ({ time: iso(t), AdrActCnt: String(600_000 + (end ? s : 0)), CapMVRVCur: String(1.5 + (end ? s : 0)), FlowInExNtv: String(100 + s), FlowOutExNtv: '100' })) }),
-  stablecoins: (s, T) => ({ data: ['usdc', 'usdt'].flatMap((asset) => days(T, 98, (t, end) => ({ asset, time: iso(t), SplyCur: String(1e11 + (end ? 1e9 * s : 0)) }))) }),
-  cot: (s, T) => days(T, 13, (t, end) => ({ report_date_as_yyyy_mm_dd: iso(t), lev_money_positions_long: String(5000 + (end ? s : 0)), lev_money_positions_short: '9000' })).toReversed(),
-  fear: (s, T) => ({ data: [{ value: String(50 + s), timestamp: String((T - (T % DAY)) / 1000) }] }),
-  etf: (s, T) => [...days(T, 5, (t, end) => ({ gecko_id: 'bitcoin', day: iso(t), total_flow_usd: end ? 1e6 * s : 5 })), { gecko_id: 'ethereum', day: iso(T), total_flow_usd: -77 }],
-  curve: (s, T) => ({ series: { docs: [['RIFLGFCY10_N.B', 4], ['RIFLGFCY02_N.B', 3]].map(([series_code, v], j) => { const L = days(T, 260, (t, end) => [iso(t).slice(0, 10), v + (end && !j ? s : 0)]); return { series_code, period: L.map((x) => x[0]), value: L.map((x, i) => (i === 100 ? 'NA' : x[1])) }; }) } }),
+  dvol: (s, T) => ({ result: { data: minutes(T, 51, (t, end) => [t, 0, 0, 0, end ? 999 : t === T - M1 ? 50 + s : 50]) } }),
 };
-const nameOf = (url) => Object.entries({ 'depth?': 'book', 'ticker/24hr': 'coins', ETHUSDT: 'eth', 'BTC-PERPETUAL': 'perpetual', 'liquidation-orders': 'liquidations', globalLong: 'accounts', topLong: 'traders', 'kind=option': 'options', volatility_index: 'dvol', AdrActCnt: 'chain', SplyCur: 'stablecoins', 'cftc.gov': 'cot', '/fng/': 'fear', '/flows': 'etf', dbnomics: 'curve', 'nomics.world': 'curve' }).find(([k]) => url.includes(k))[1];
+const nameOf = (url) => Object.entries({ 'depth?': 'book', 'ticker/24hr': 'coins', ETHUSDT: 'eth', USDCUSDT: 'usdt', 'BTC-PERPETUAL&length': 'funding', 'book_summary_by_instrument': 'perpetual', 'liquidation-orders': 'liquidations', globalLong: 'accounts', topLong: 'traders', 'kind=option': 'options', volatility_index: 'dvol', coinbase: 'coinbase' }).find(([k]) => url.includes(k))[1];
 const settle = async () => { for (let i = 0; i < 20; i++) await null; };
 /** A page: its feed, its clock, what it asked for. say(name, T, url): the answer, or throws. */
 function page({ say = (name, T, url) => ANSWERS[name](1, T, name === 'eth' ? Number(/limit=(\d+)/.exec(url)[1]) : undefined), futures = FUTURES, kept = null } = {}) {
@@ -39,46 +36,65 @@ function page({ say = (name, T, url) => ANSWERS[name](1, T, name === 'eth' ? Num
   P.names = (T) => P.asked.filter((x) => T === undefined || x.T === T).map((x) => x.name).sort();
   return P;
 }
-const FAST = ['accounts', 'book', 'coins', 'eth', 'liquidations', 'perpetual', 'traders'], HOURLY = ['dvol', 'options'], DAILY = ['chain', 'cot', 'etf', 'fear', 'stablecoins'];
+const FAST = ['accounts', 'book', 'coinbase', 'coins', 'dvol', 'eth', 'liquidations', 'perpetual', 'traders', 'usdt'], ONCE = ['funding', 'options']; // (the funding's chart once, the options once an hour)
 
 test('every indicator from outside, from its source\'s own answer: over its Middle Level, under it, exactly on it, and nothing in the answer', () => {
   const C = closed(T0), read = (name, s) => { const K = SOURCES[name].read(ANSWERS[name](s, T0), { now: T0 + 5000, T: T0, C, kept: null }); return K; }, seen = new Set();
   for (const name of Object.keys(SOURCES)) for (const no of SOURCES[name].nos) {
     seen.add(no); if ([12, 19, 22].includes(no)) continue; // (below)
-    const [over, under, on] = [1, -1, 0].map((s) => voteOf(no, read(name, s).marks[no])), turn = [17, 18, 30].includes(no) ? -1 : 1;
+    const [over, under, on] = [1, -1, 0].map((s) => voteOf(no, read(name, s).marks[no])), turn = [17, 18, 35].includes(no) ? -1 : 1;
     assert.equal(over, turn, `${LIST[no]} over`); assert.equal(under, -turn, `${LIST[no]} under`); if (name !== 'eth') assert.equal(on, 0, `${LIST[no]} on it`);
   }
-  assert.deepEqual([...seen, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 23, ...NO_SOURCE].sort((a, b) => a - b), Array.from({ length: 36 }, (_, i) => i + 1), 'all 36: a source, the candles, or none at all');
+  const prem = [1, -1, 0].map((s) => voteOf(26, premiumMark(C, read('coinbase', s).closes, read('usdt', 0).closes.map(() => 1)))); assert.deepEqual(prem, [1, -1, 0], LIST[26]); seen.add(26);
+  assert.deepEqual([...seen, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 23, ...NO_SOURCE, ...TOO_SLOW].sort((a, b) => a - b), Array.from({ length: 36 }, (_, i) => i + 1), 'all 36: a source, the candles, or not counted');
   assert.equal(voteOf(19, read('options', 1).marks[19]), 1, 'calls alone'); assert.equal(voteOf(19, read('options', -1).marks[19]), -1, 'puts alone');
-  const perp = (oi, last, kept) => voteOf(12, SOURCES.perpetual.read({ result: [{ open_interest: oi, last, funding_8h: 0 }] }, { T: T0, kept }).marks[12]), was = { at: T0 - M5, now: { oi: 100, price: 10 } }; assert.deepEqual([perp(110, 11, was), perp(110, 9, was), perp(100, 11, was)], [1, -1, 0]); assert.equal(perp(110, 11, null), null); assert.equal(perp(110, 11, { ...was, at: T0 - 2 * M5 }), null, 'only against the candle before');
-  const empty = { book: {}, coins: [], eth: [], perpetual: { result: [{}] }, liquidations: { data: [] }, accounts: [], traders: [], options: { result: [] }, dvol: { result: { data: [[T0, 0, 0, 0, 50]] } }, chain: { data: [{ time: iso(T0) }] }, stablecoins: { data: ['usdc', 'usdt'].map((asset) => ({ asset, time: iso(T0), SplyCur: null })) }, cot: [{ report_date_as_yyyy_mm_dd: iso(T0) }], fear: { data: [{ timestamp: '1' }] }, etf: [{ gecko_id: 'bitcoin', day: iso(T0), total_flow_usd: null }], curve: { series: { docs: ['CY10', 'CY02'].map((series_code) => ({ series_code, period: ['2026-12-10'], value: [4] })) } } };
+  const perp = (oi, last, kept) => voteOf(12, SOURCES.perpetual.read({ result: [{ open_interest: oi, last }] }, { T: T0, kept }).marks[12]), was = { at: T0 - M5, now: { oi: 100, price: 10 } }; assert.deepEqual([perp(110, 11, was), perp(110, 9, was), perp(100, 11, was)], [1, -1, 0]); assert.equal(perp(110, 11, null), null); assert.equal(perp(110, 11, { ...was, at: T0 - 2 * M5 }), null, 'only against the candle before');
+  const empty = { book: {}, coins: [], eth: [], perpetual: { result: [{}] }, liquidations: { data: [] }, accounts: [], traders: [], options: { result: [] }, dvol: { result: { data: [[T0, 0, 0, 0, 50]] } }, funding: { result: { data: [] } }, usdt: [], coinbase: [] };
   for (const [name, x] of Object.entries(empty)) for (const no of SOURCES[name].nos) assert.equal(voteOf(no, SOURCES[name].read(x, { now: T0, T: T0, C, kept: null })?.marks[no]), null, LIST[no]);
   assert.equal(SOURCES.accounts.read([{ longShortRatio: '2', timestamp: T0 - H1 }], { T: T0, now: T0 }), null, 'an old ratio');
 });
 
 test('a count is made once a closed candle, a moment after the close, and stays until the next one is there', async () => {
   const P = page(), at = T0 + ASK_AFTER_MS; P.T = T0; assert.deepEqual(P.look(at - 1), { buy: null, sell: null }); assert.equal(P.asked.length, 0, 'not before the candle is final');
-  const a = await P.go(at); assert.ok(Object.isFrozen(a)); assert.equal(P.news, 1); assert.deepEqual(P.names(), [...FAST, ...HOURLY, ...DAILY, 'curve'].sort()); assert.ok(a.buy > 0 && a.sell > 0); assert.ok(a.buy + a.sell >= 28 && a.buy + a.sell <= 32);
-  P.say = (name, T, url) => ANSWERS[name](-1, T, 302); for (const s of [1, 60, 200, 290]) assert.equal(await P.go(at + s * 1000), a, 'the same object: nothing moves inside the candle'); assert.equal(P.asked.length, 15);
+  const a = await P.go(at); assert.ok(Object.isFrozen(a)); assert.equal(P.news, 1); assert.deepEqual(P.names(), [...FAST, ...ONCE].sort()); assert.ok(a.buy > 0 && a.sell > 0); assert.ok(a.buy + a.sell >= 22 && a.buy + a.sell <= 26);
+  P.say = (name, T, url) => ANSWERS[name](-1, T, 302); for (const s of [1, 60, 200, 290]) assert.equal(await P.go(at + s * 1000), a, 'the same object: nothing moves inside the candle'); assert.equal(P.asked.length, 12);
   P.T = T0 + M5; assert.equal(P.look(T0 + M5 + 1000), a, 'the last one stays until the new one is there'); const b = await P.go(T0 + M5 + ASK_AFTER_MS); assert.notDeepEqual(b, a); assert.deepEqual(P.names(T0 + M5), FAST, 'an hour\'s and a day\'s numbers are kept'); assert.equal(P.news, 2);
 });
 
 test('while the answers are on their way the last count stays; an answer that never comes holds nothing up longer than its time', async () => {
   const P = page(); await P.go(T0 + 5000); const a = P.look(T0 + 6000); let let1; P.say = (name, T, url) => (name === 'book' ? new Promise((_, no) => { let1 = no; }) : ANSWERS[name](1, T, 302)); assert.equal(await P.go(T0 + M5 + 5000), a); let1(new Error('timeout')); await settle();
-  const b = P.look(T0 + M5 + 16_000); assert.notEqual(b, a); assert.equal(P.feed.explain().T, T0 + M5); assert.equal(P.feed.explain().votes[10].vote, null, 'the order book has no vote'); assert.ok(P.asked.every((x) => x.ms === (x.name === 'curve' ? SLOW_MS : ASK_MS))); assert.ok(ASK_MS <= 10_000);
-  const Q = page({ say: (name, T) => (name === 'curve' ? new Promise(() => {}) : ANSWERS[name](1, T, 302)) }); assert.ok((await Q.go(T0 + 5000)).buy > 0, 'nobody waits for the big one');
+  const b = P.look(T0 + M5 + 16_000); assert.notEqual(b, a); assert.equal(P.feed.explain().T, T0 + M5); assert.equal(P.feed.explain().votes[10].vote, null, 'the order book has no vote'); assert.ok(P.asked.every((x) => x.ms === ASK_MS)); assert.ok(ASK_MS <= 10_000);
 });
 
 test('the page\'s clock may stand on half a millisecond: the addresses get whole numbers', async () => {
-  const P = page(); await P.go(T0 + 5000.5); assert.match(P.asked.find((x) => x.name === 'dvol').urls[0], /start_timestamp=\d+&end_timestamp=\d+&/); assert.equal(P.asked.length, 15);
+  const P = page(); await P.go(T0 + 5000.5); assert.match(P.asked.find((x) => x.name === 'dvol').urls[0], /start_timestamp=\d+&end_timestamp=\d+&/); assert.equal(P.asked.length, 12);
 });
 
-test('requests: once a candle, an hour, a day, a week; a whole day of them counted', async () => {
+test('requests: once a candle or an hour, the funding\'s chart only once; a whole day of them counted', async () => {
   const P = page(); for (let T = T0; T < T0 + DAY; T += M5) await P.go(T + 5000);
-  const n = (name) => P.asked.filter((x) => x.name === name).length; for (const name of FAST) assert.equal(n(name), 288, name); for (const name of HOURLY) assert.equal(n(name), 24, name); for (const name of DAILY) assert.equal(n(name), 2, `${name}: at the start and the next morning`); assert.equal(n('curve'), 1);
-  for (let T = T0 + DAY; T < T0 + DAY + H1; T += M5) assert.ok(P.names(T).length <= 9); const late = P.asked.filter((x) => x.name === 'chain' && x.T > T0 + H1); assert.deepEqual(late.map((x) => iso(x.T).slice(11, 16)), ['05:00']);
+  const n = (name) => P.asked.filter((x) => x.name === name).length; for (const name of FAST) assert.equal(n(name), 288, name); assert.equal(n('options'), 24); assert.equal(n('funding'), 1); assert.equal(P.asked.length, 10 * 288 + 24 + 1);
   const eth = P.asked.filter((x) => x.name === 'eth').map((x) => Number(/limit=(\d+)/.exec(x.urls[0])[1])); assert.equal(eth[0], 302); assert.deepEqual([...new Set(eth.slice(1))], [4], 'then only the new candle');
-  const R = page({ kept: P.saved }), T = T0 + 8 * DAY; await R.go(T + 5000); assert.ok(R.names().includes('curve'), 'a week later');
+});
+
+test('the funding: its chart once, then the perpetual\'s own number goes on with it; after a gap or a hole the chart again', async () => {
+  let f = 0.0001; const P = page({ say: (name, T) => (name === 'perpetual' ? { result: [{ open_interest: 1, last: 1, funding_8h: 77, current_funding: f }] } : ANSWERS[name](0, T, 302)) }), fund = () => P.feed.explain().votes[14], at = (k) => P.go(T0 + k * M5 + 5000);
+  await at(0); assert.equal(fund().vote, 0, 'nothing moved'); assert.equal(fund().value, 0.0001); f = 0.0003; await at(1); assert.equal(fund().vote, 1); assert.equal(fund().value, 0.0003, 'the funding of now, not the 8 hours\' average'); assert.ok(Math.abs(fund().middle - (23 * 0.0001 + 0.0003) / 24) < 1e-12);
+  f = 0.0001; await at(2); assert.equal(fund().vote, -1, 'positive, but less than its own average'); assert.equal(P.saved.kept.funding.list.length, 24); assert.deepEqual(P.names().filter((x) => x === 'funding').length, 1);
+  await at(4); assert.ok(P.names(T0 + 4 * M5).includes('funding'), 'a candle was missed'); f = undefined; await at(5); assert.equal(fund().vote, null); assert.ok(!P.names(T0 + 5 * M5).includes('funding')); f = 0.0001; await at(6); assert.ok(P.names(T0 + 6 * M5).includes('funding')); assert.notEqual(fund().vote, null);
+  P.saved.kept.funding.list[3] = null; const Q = page({ kept: P.saved }); await Q.go(T0 + 7 * M5 + 5000); assert.ok(Q.names().includes('funding'), 'a hole in what was kept');
+});
+
+test('the four fast ones read this very candle\'s close: not the running candle, and nothing that is a candle old', () => {
+  const read = (name, x) => SOURCES[name].read(x, { now: T0 + 5000, T: T0, C: closed(T0), kept: null }), dv = ANSWERS.dvol(1, T0), us = ANSWERS.usdt(1, T0), cb = ANSWERS.coinbase(1, T0);
+  assert.equal(read('dvol', dv).marks[18][0], 51, 'the last minute before the close'); assert.equal(read('dvol', { result: { data: dv.result.data.slice(0, -7) } }).marks[18], null, 'a DVOL that has stood still for a candle'); assert.equal(read('dvol', { result: { data: dv.result.data.slice(0, -4) } }).marks[18][0], 50, 'a minute or two missing');
+  assert.ok(Math.abs(read('usdt', us).closes.at(-1) - 1.0011) < 1e-9); assert.equal(read('usdt', us).closes.length, 48); assert.equal(read('usdt', us.slice(0, -2)), null); assert.equal(read('usdt', us.toSpliced(20, 1)), null, 'a hole');
+  const k = read('coinbase', cb).closes; assert.equal(k.length, 48); assert.ok(Math.abs(k.at(-1) - priceAt(T0) * 1.001) < 1e-6); const gone = read('coinbase', cb.toSpliced(1, 1)).closes; assert.equal(gone.at(-1), null); assert.equal(premiumMark(closed(T0), gone, read('usdt', us).closes), null, 'no old price of Coinbase against a new one of Binance');
+  const urls = (now) => SOURCES.coinbase.urls({ T: T0, now })[0]; assert.notEqual(urls(T0 + 4000), urls(T0 + 4001), 'every moment its own address: no old copy'); assert.match(urls(T0 + 4000), /start=2026-12-22T02:00:00\.000Z&end=2026-12-22T06:00:04\.000Z$/);
+});
+
+test('Coinbase\'s premium needs both prices: either source shut, no vote of it, and USDT\'s own stays', async () => {
+  for (const [shut, usdt] of [['coinbase', true], ['usdt', false]]) { const P = page({ say: (name, T) => { if (name === shut) throw new Error('shut'); return ANSWERS[name](1, T, 302); } }); await P.go(T0 + 5000); const v = P.feed.explain().votes; assert.equal(v[25].vote, null); assert.equal(v[34].vote !== null, usdt); }
+  const P = page(); await P.go(T0 + 5000); assert.equal(P.feed.explain().votes[25].vote, 1); assert.equal(P.feed.explain().votes[34].vote, -1, 'USDC dearer: USDT is the cheaper one');
 });
 
 test('ETH\'s kept closes and the new ones join: the same marks as when all is asked for at once', async () => {
@@ -90,8 +106,8 @@ test('ETH\'s kept closes and the new ones join: the same marks as when all is as
 
 test('a reload: the same count, nothing asked for again; what is kept is small', async () => {
   const P = page(); const a = await P.go(T0 + 5000), Q = page({ kept: P.saved, say: () => { throw new Error('asked again'); } }); assert.deepEqual(Q.look(T0 + 60_000), a); await settle(); assert.equal(Q.asked.length, 0); assert.deepEqual(Q.feed.explain(), P.feed.explain());
-  const R = page({ kept: P.saved }); await R.go(T0 + M5 + 5000); assert.deepEqual(R.names(), FAST); assert.ok(JSON.stringify(P.saved).length < 12_000, `${JSON.stringify(P.saved).length}`);
-  for (const bad of [{ v: 2, last: { T: T0 } }, 'x', 7, { v: 1 }, { v: 1, last: {} }]) assert.deepEqual(page({ kept: bad }).look(T0 + 1000), { buy: null, sell: null });
+  const R = page({ kept: P.saved }); await R.go(T0 + M5 + 5000); assert.deepEqual(R.names(), FAST); assert.equal(P.saved.v, KEPT_FORM); assert.ok(JSON.stringify(P.saved).length < 12_000, `${JSON.stringify(P.saved).length}`);
+  for (const bad of [{ v: 1, last: { T: T0, shown: { buy: 13, sell: 17 }, marks: {} }, kept: {} }, 'x', 7, { v: KEPT_FORM }, { v: KEPT_FORM, last: {} }]) assert.deepEqual(page({ kept: bad }).look(T0 + 1000), { buy: null, sell: null });
 });
 
 test('a source that is shut blocks nothing: its indicators have no vote and it is asked ever more seldom; back again, at once as before', async () => {
@@ -103,10 +119,10 @@ test('a source that is shut blocks nothing: its indicators have no vote and it i
   const without = page({ futures: null }); await without.go(T0 + 5000); assert.ok(!without.names().some((x) => ['accounts', 'traders'].includes(x)));
 });
 
-test('what is too old does not vote: a fast number of another candle, an hour\'s after three, a day\'s after days', async () => {
+test('what is too old does not vote: a fast number of another candle, an hour\'s after three', async () => {
   const P = page(); await P.go(T0 + 5000); P.say = () => { throw new Error('gone'); }; const known = async (T) => { await P.go(T + 5000); return P.feed.explain().votes.filter((v) => v.vote !== null).map((v) => v.no); };
-  const next = await known(T0 + M5); for (const no of [11, 12, 14, 15, 16, 20, 21, 22, 33]) assert.ok(!next.includes(no), LIST[no]); for (const no of [13, 17, 18, 19, 24, 26, 27, 28, 30, 31, 35, 36]) assert.ok(next.includes(no), LIST[no]);
-  const later = await known(T0 + 4 * H1); for (const no of [17, 19, 24]) assert.ok(!later.includes(no), LIST[no]); assert.ok(later.includes(18)); const week = await known(T0 + 8 * DAY); assert.deepEqual(week.filter((no) => [13, 18, 26, 27, 28, 30, 31, 35, 36].includes(no)), [13, 28]); assert.deepEqual((await known(T0 + 60 * DAY)).filter((no) => no > 10 && no !== 23), []);
+  const next = await known(T0 + M5); for (const no of [11, 12, 14, 15, 16, 18, 20, 21, 22, 26, 33, 35]) assert.ok(!next.includes(no), LIST[no]); for (const no of [17, 19, 24]) assert.ok(next.includes(no), LIST[no]);
+  const later = await known(T0 + 4 * H1); for (const no of [17, 19, 24]) assert.ok(!later.includes(no), LIST[no]); assert.deepEqual(later.filter((no) => no > 10 && no !== 23), []);
 });
 
 test('Gamma Exposure follows the price of every candle, against the level of the last hour', async () => {
@@ -134,6 +150,6 @@ test('the page: one feed, shown in both models; only these addresses, none with 
   const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), bare = (f) => file(f).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, ''), main = file('src/main.js'), sw = file('sw.js'), files = ['src/analyzers/midline.js', 'src/data/midlineFeed.js', 'src/ui/midlineDraw.js'];
   assert.equal(main.match(/new MidlineFeed\(/g).length, 1); assert.match(main, /new MidlineFeed\(\{ futures: FUTURES_REST, /); assert.equal(main.match(/midline: midlineNow\(e\)/g).length, 2, 'with a candle and without'); assert.doesNotMatch(main, /midlineNow[^\n]*sound|Sound[^\n]*midlineNow/i);
   for (const f of files) { assert.ok(sw.includes(`'./${f}'`)); assert.doesNotMatch(bare(f), /WebSocket|XMLHttp|indexedDB|Audio|Speaker|setInterval|Math\.random|Date\.now/, f); if (f !== 'src/data/midlineFeed.js') assert.doesNotMatch(bare(f), /fetch|https?:|localStorage|setTimeout/, f); for (const [, from] of file(f).matchAll(/from '([^']+)'/g)) assert.match(from, /^\.\.?\//); }
-  const all = Object.values(SOURCES).flatMap((S) => S.urls({ now: T0, T: T0, kept: null, futures: FUTURES })); assert.deepEqual([...new Set(all.map((u) => new URL(u).host))].sort(), ['api.alternative.me', 'api.binance.com', 'api.db.nomics.world', 'community-api.coinmetrics.io', 'data-api.binance.vision', 'etfs.llama.fi', 'futures.example', 'publicreporting.cftc.gov', 'www.deribit.com', 'www.okx.com']); for (const u of all) assert.doesNotMatch(u, /key=|token|secret/i);
-  assert.equal(MIDLINE.mvrv, 365);
+  const all = Object.values(SOURCES).flatMap((S) => S.urls({ now: T0, T: T0, kept: null, futures: FUTURES })); assert.deepEqual([...new Set(all.map((u) => new URL(u).host))].sort(), ['api.binance.com', 'api.exchange.coinbase.com', 'data-api.binance.vision', 'futures.example', 'www.deribit.com', 'www.okx.com']); for (const u of all) assert.doesNotMatch(u, /key=|token|secret/i);
+  assert.equal(MIDLINE.premium, 48);
 });

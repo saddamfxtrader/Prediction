@@ -124,7 +124,7 @@ const midlineNow = (e) => midlineFeed.value({ now: market.now(), live: isLive(e)
  * DIP or DON'T CHASE (src/data/dipFeed.js): for the running candle, null when there is nothing or the data is not live.
  * The five-minute call (src/data/fiveFeed.js): for the running minute, null when there is nothing or the data is not live.
  * The market score (src/data/marketScoreFeed.js): the three numbers on the top line, new once a minute, read last: it reads what the feeds above keep.
- * The Midline (src/data/midlineFeed.js): how many of 36 indicators say BUY and how many SELL, the two cards before the badge, new once an M5 candle.
+ * The Midline (src/data/midlineFeed.js): how many of its indicators say BUY and how many SELL, the two cards before the badge, new once an M5 candle.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {

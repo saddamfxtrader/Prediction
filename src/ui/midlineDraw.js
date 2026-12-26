@@ -1,10 +1,10 @@
-import { HOW_MANY } from '../analyzers/midline.js';
+import { VOTERS } from '../analyzers/midline.js';
 
 /*
- * The Midline engine's two cards on the chart's top line, right before the status badge, called from src/ui/pipDraw.js: how many of the 36 indicators say
+ * The Midline engine's two cards on the chart's top line, right before the status badge, called from src/ui/pipDraw.js: how many indicators say
  * BUY ▲ (green) and how many SELL ▼ (red). A count, never a percent.
  *  - Two cards of one size that never move, whatever the numbers and the badge say: a sign, the word, the number.
- *  - Under the number a rail as long as the 36: solid as far as they are known, dots for those without data. The yellow notch is the middle of the known ones: the side
+ *  - Under the number a rail as long as the indicators that can vote (VOTERS): solid as far as they are known, dots for those without data. The yellow notch is the middle of the known ones: the side
  *    whose fill has passed it has more than half of them, and its card is lit. Equal: none is.
  *  - Not known (no count yet, or the data is not live): two dashes and dots alone. As the badge, the cards keep their brightness when the picture is dimmed.
  *  - They stand in what the label and the badge leave free and never touch either: with less room everything gets a little smaller, then the words go and the
@@ -18,9 +18,9 @@ const SIDES = Object.freeze([{ key: 'buy', s: 1, word: 'BUY', tone: 'bull' }, { 
 /** In the top line's letters: both cards at their widest, the air beside them, between them and inside them; the number at its biggest and smallest, the word, the sign; the rail. `words`: how small the words may get before they go. */
 const G = Object.freeze({ most: 6.4, air: 0.28, gap: 0.14, h: 0.92, r: 0.2, pad: 0.15, size: 0.7, least: 0.36, word: 0.4, words: 0.86, sign: 0.36, by: 0.1, up: 0.385, side: 0.17, rail: 0.13, foot: 0.23, dots: 12, dot: 0.028 });
 
-/** The feed's value (src/data/midlineFeed.js) as it can be drawn: { buy, sell }; anything that is not a count of the 36, or none at all, is not known (both null). */
+/** The feed's value (src/data/midlineFeed.js) as it can be drawn: { buy, sell }; anything that is not a count of them, or none at all, is not known (both null). */
 export function midlineOf(x) {
-  const ok = [x?.buy, x?.sell].every((n) => Number.isInteger(n) && n >= 0) && x.buy + x.sell > 0 && x.buy + x.sell <= HOW_MANY;
+  const ok = [x?.buy, x?.sell].every((n) => Number.isInteger(n) && n >= 0) && x.buy + x.sell > 0 && x.buy + x.sell <= VOTERS;
   return ok ? { buy: x.buy, sell: x.sell } : { buy: null, sell: null };
 }
 
@@ -59,12 +59,12 @@ export function midlineCards(c, v, { x1, room, y, ls }, { text, measure, roundRe
     if (words) text(c, S.word, x + G.pad * ls + d + G.by * ls * k, ny + drop(c, measure, G.word * ls * k), G.word * ls * k, ink);
     text(c, known ? String(n) : NOT_KNOWN, x + w - G.pad * ls, ny + drop(c, measure, size), size, lit ? MIDLINE_COLORS.ink : known ? MIDLINE_COLORS.quiet : colors.muted, { align: 'right' });
     // the rail: a dot for every three without data, the known ones solid, and their middle
-    const rx = x + G.side * ls, rw = w - 2 * G.side * ls, rh = G.rail * ls, ry = top + h - G.foot * ls, solid = (rw * known) / HOW_MANY, step = rw / G.dots;
+    const rx = x + G.side * ls, rw = w - 2 * G.side * ls, rh = G.rail * ls, ry = top + h - G.foot * ls, solid = (rw * known) / VOTERS, step = rw / G.dots;
     for (let j = 0; j < G.dots; j++) if ((j + 0.5) * step > solid + 0.05 * ls) { c.beginPath(); c.arc(rx + (j + 0.5) * step, ry + rh / 2, G.dot * ls, 0, 2 * Math.PI); c.fillStyle = MIDLINE_COLORS.dots; c.fill(); }
     if (!known) return;
     c.save(); roundRect(c, rx, ry, solid, rh, Math.min(rh, solid) / 2); c.clip();
     c.fillStyle = lit ? MIDLINE_COLORS.litRail : MIDLINE_COLORS.rail; c.fillRect(rx, ry, solid, rh);
-    if (n > 0) { c.fillStyle = lit ? MIDLINE_COLORS.ink : tone; c.fillRect(rx, ry, (rw * n) / HOW_MANY, rh); }
+    if (n > 0) { c.fillStyle = lit ? MIDLINE_COLORS.ink : tone; c.fillRect(rx, ry, (rw * n) / VOTERS, rh); }
     c.restore();
     const middle = rx + solid / 2, over = 0.06 * ls;
     c.fillStyle = MIDLINE_COLORS.rim; c.fillRect(middle - 0.065 * ls, ry - over, 0.13 * ls, rh + 2 * over);
