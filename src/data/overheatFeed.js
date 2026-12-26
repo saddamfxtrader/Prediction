@@ -1,7 +1,7 @@
 import { overheat } from '../analyzers/overheat.js';
 import { M1_MS } from '../analyzers/levels.js';
 
-/** The M1 candle of a close comes 1 to 3 seconds after it: until then what was said the minute before stays (its fuse burnt down), at most so long. Then it is not known. */
+/** The M1 candle of a close comes 1 to 4 seconds after it: until then what was said the minute before stays (its fuse burnt down), at most so long. Then it is not known. */
 export const HEAT_LATE_MS = 5_000;
 
 /*
