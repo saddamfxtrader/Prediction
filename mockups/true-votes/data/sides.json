@@ -1,0 +1,106 @@
+{
+ "14, 2025": {
+  "against 1.0 (the app)": {
+   "BUY %": 67,
+   "on one side, hours on the average": 47.4,
+   "longest, days": 82.1,
+   "changes": 184
+  },
+  "against its own average of 1 h": {
+   "BUY %": 49,
+   "on one side, hours on the average": 0.9,
+   "longest, days": 0.5,
+   "changes": 9534
+  },
+  "against its own average of 2 h": {
+   "BUY %": 49,
+   "on one side, hours on the average": 1.5,
+   "longest, days": 0.8,
+   "changes": 5762
+  },
+  "against its own average of 4 h": {
+   "BUY %": 49,
+   "on one side, hours on the average": 2.5,
+   "longest, days": 1.1,
+   "changes": 3560
+  }
+ },
+ "33, 2025": {
+  "against 1.0 (the app)": {
+   "BUY %": 99,
+   "on one side, hours on the average": 1251.4,
+   "longest, days": 291.8,
+   "changes": 6
+  },
+  "against its own average of 1 h": {
+   "BUY %": 49,
+   "on one side, hours on the average": 0.7,
+   "longest, days": 0.4,
+   "changes": 12509
+  },
+  "against its own average of 2 h": {
+   "BUY %": 50,
+   "on one side, hours on the average": 1.1,
+   "longest, days": 0.6,
+   "changes": 8137
+  },
+  "against its own average of 4 h": {
+   "BUY %": 50,
+   "on one side, hours on the average": 1.7,
+   "longest, days": 0.9,
+   "changes": 5089
+  }
+ },
+ "14, 2026": {
+  "against 1.0 (the app)": {
+   "BUY %": 80,
+   "on one side, hours on the average": 119.4,
+   "longest, days": 59.4,
+   "changes": 38
+  },
+  "against its own average of 1 h": {
+   "BUY %": 50,
+   "on one side, hours on the average": 1,
+   "longest, days": 0.5,
+   "changes": 4856
+  },
+  "against its own average of 2 h": {
+   "BUY %": 50,
+   "on one side, hours on the average": 1.5,
+   "longest, days": 0.8,
+   "changes": 3050
+  },
+  "against its own average of 4 h": {
+   "BUY %": 51,
+   "on one side, hours on the average": 2.5,
+   "longest, days": 1.4,
+   "changes": 1884
+  }
+ },
+ "33, 2026": {
+  "against 1.0 (the app)": {
+   "BUY %": 73,
+   "on one side, hours on the average": 62.1,
+   "longest, days": 69.8,
+   "changes": 74
+  },
+  "against its own average of 1 h": {
+   "BUY %": 50,
+   "on one side, hours on the average": 0.7,
+   "longest, days": 0.3,
+   "changes": 6550
+  },
+  "against its own average of 2 h": {
+   "BUY %": 50,
+   "on one side, hours on the average": 1.1,
+   "longest, days": 0.4,
+   "changes": 4052
+  },
+  "against its own average of 4 h": {
+   "BUY %": 50,
+   "on one side, hours on the average": 1.8,
+   "longest, days": 0.7,
+   "changes": 2528
+  }
+ }
+}
