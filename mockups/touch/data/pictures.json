@@ -1,0 +1,150 @@
+{
+ "pictures without a design that differ from the app": 0,
+ "pictures not live or at the level with anything new": 0,
+ "rows": [
+  {
+   "id": "T1",
+   "size": "wide",
+   "candles where they were": true,
+   "label width against today %": 95,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.19
+  },
+  {
+   "id": "T1",
+   "size": "tall",
+   "candles where they were": true,
+   "label width against today %": 95,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.11
+  },
+  {
+   "id": "T1",
+   "size": "board",
+   "candles where they were": true,
+   "label width against today %": 95,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.14
+  },
+  {
+   "id": "T2",
+   "size": "wide",
+   "candles where they were": true,
+   "label width against today %": 100,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.66
+  },
+  {
+   "id": "T2",
+   "size": "tall",
+   "candles where they were": true,
+   "label width against today %": 100,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.38
+  },
+  {
+   "id": "T2",
+   "size": "board",
+   "candles where they were": true,
+   "label width against today %": 100,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.49
+  },
+  {
+   "id": "T3",
+   "size": "wide",
+   "candles where they were": true,
+   "label width against today %": 100,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.1
+  },
+  {
+   "id": "T3",
+   "size": "tall",
+   "candles where they were": true,
+   "label width against today %": 100,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.06
+  },
+  {
+   "id": "T3",
+   "size": "board",
+   "candles where they were": true,
+   "label width against today %": 100,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.07
+  },
+  {
+   "id": "T4",
+   "size": "wide",
+   "candles where they were": true,
+   "label width against today %": 144,
+   "label elsewhere, of 6": 4,
+   "picture changed %": 3.14
+  },
+  {
+   "id": "T4",
+   "size": "tall",
+   "candles where they were": true,
+   "label width against today %": 116,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.32
+  },
+  {
+   "id": "T4",
+   "size": "board",
+   "candles where they were": true,
+   "label width against today %": 116,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.41
+  },
+  {
+   "id": "T5",
+   "size": "wide",
+   "candles where they were": true,
+   "label width against today %": 100,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.26
+  },
+  {
+   "id": "T5",
+   "size": "tall",
+   "candles where they were": true,
+   "label width against today %": 100,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.15
+  },
+  {
+   "id": "T5",
+   "size": "board",
+   "candles where they were": true,
+   "label width against today %": 100,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.17
+  },
+  {
+   "id": "T6",
+   "size": "wide",
+   "candles where they were": true,
+   "label width against today %": 95,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.4
+  },
+  {
+   "id": "T6",
+   "size": "tall",
+   "candles where they were": true,
+   "label width against today %": 95,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.24
+  },
+  {
+   "id": "T6",
+   "size": "board",
+   "candles where they were": true,
+   "label width against today %": 95,
+   "label elsewhere, of 6": 0,
+   "picture changed %": 0.3
+  }
+ ]
+}

@@ -30,6 +30,7 @@
  *  - In a strip of its own left of the candles the Footprint (src/ui/footDraw.js; only with model.foot): one column of eight cells, who traded more at which price of the running M15 candle, and how much in %.
  *  - On the key level's line, behind the last three closed candles, the Level Absorption's wall (src/ui/absorbDraw.js; only with model.absorb): how much came at the level, and whether it held; and at the
  *    level's label a small row, the same on M1, M5 and M15.
+ *  - In the level's label, in the distance's place, the Touch Probability (src/ui/touchDraw.js; only with model.touch): the chance in % that price touches the level within 30 minutes, and a thin strip as long.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a room (src/ui/rangeDraw.js) as high as the box of its candle bodies (it never grows), from its first candle on,
  *    with a thick outline, its small volume profile from the left edge while its own candles are shown, and
@@ -127,6 +128,7 @@ import { midlineOf, midlineCards } from './midlineDraw.js';
 import { moveOf, moveBar, moveColumn } from './moveDraw.js';
 import { footOf, footColumn, footStrip } from './footDraw.js';
 import { absorbOf, absorbWall, absorbPlace, absorbRow } from './absorbDraw.js';
+import { touchOf, touchWidth, touchPart, touchStrip } from './touchDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -809,6 +811,7 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.move (moveOf's; null: not known; undefined: none, the chart as ever): the Expected Move's bar right of the candles; on the dashboard it stands in the scale's place, in a narrower column.
  * ex.foot (footOf's; null: not known, its strip is empty; undefined: none, the chart as ever): the Footprint's column left of the candles, whose box begins right of its strip.
  * ex.absorb (absorbOf's; null: nothing to draw; undefined: none, the chart as ever): the Level Absorption's wall on the key level's line, behind the candles, and its row of M1, M5 and M15 at the level's label.
+ * ex.touch (touchOf's; null or undefined: none, the label as ever): the Touch Probability in the key level's label.
  * Returns the view as drawn (undefined without one).
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
@@ -989,7 +992,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // the key level's label: on its line, clear of those rows; every other word keeps clear of it
   // (on the chart's own price scale, a line that is off the chart: its label at that edge, as for a level beyond the scale)
   const lvAt = lvP?.scale && own && !onChart(py(LV.price)) ? { ...lvP, scale: false, side: py(LV.price) < area.y ? 1 : -1 } : lvP;
-  const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken }) : null;
+  const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken, touch: ex.touch ?? null }) : null;
   const absorbAt = ex.absorb ? absorbPlace(c, ex.absorb, { tab, area, right, line, rows: taken }, measure) : null; // the level on M1, M5 and M15: a small row at its label
   const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what DIP's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
   if (tab) taken.push(tab);
@@ -1091,7 +1094,7 @@ export function chartView(view, n, width, slot0) {
  *    ranges' blue outlines, their POC and the green / red structure lines without the colour: with
  *    some kinds of colour vision violet and blue look alike). Behind the candles: it never hides one.
  *  - The label (levelTab) stands on the line at the chart's left, over the oldest candles: the names the level is made of,
- *    three dots for its importance (as many filled as it has), its state, its price and its distance in ATR. Its
+ *    three dots for its importance (as many filled as it has), its state, its price and its distance in ATR (or, when it is known, the chance to touch it: src/ui/touchDraw.js). Its
  *    letters are the smallest of the picture (0.3 line); too wide, the names after the first go, then the distance.
  *    It never lies on the rows at the top left: a line right under them has it at their edge, a line among them
  *    further right, or, with no room there, under them on a short stem. The newest quarter of the chart stays free of it.
@@ -1171,16 +1174,17 @@ const TAB_REACH = 0.75, TAB_WIDEST = 0.62;
 /**
  * Where the key level's label stands and what it says: { x0, x1, y0, y1, parts, arrow, stem }.
  * P: levelPlan's; y: the line's height; rows: the boxes of the rows at the chart's top left, which it never lies on.
+ * touch: the chance to touch the level, whole % (src/ui/touchDraw.js): it stands in the distance's place; null: the distance as ever.
  * arrow: ±1 off the scale (there is no line: the label stands at that edge); stem: the line's height when the label hangs under the rows.
  */
-function levelTab(c, lv, P, { y, area, right, line, rows }) {
+function levelTab(c, lv, P, { y, area, right, line, rows, touch }) {
   const size = TAB.size * line, h = TAB.height * line, pad = TAB.pad * line, gap = TAB.gap * line;
   const state = lv.st === 'REJECT' && lv.dev ? 'REJECT?' : lv.st, tone = lv.st === 'BROKEN' ? LEVEL_COLORS.dim : LEVEL_COLORS.line;
   const arrow = P.scale ? 0 : P.side, lead = arrow ? size + 0.5 * gap : 0;
   let parts, w;
   for (const [n, far] of [[3, true], [2, true], [1, true], [1, false]]) {
-    parts = [[lv.tags.slice(0, n).join('·'), LEVEL_COLORS.name], [null], [state, tone], [levelPrice(lv.price), LEVEL_COLORS.ink], ...(far ? [[`${Math.abs(lv.d).toFixed(1)} ATR`, COLORS.muted]] : [])]
-      .map(([s, color]) => ({ s, color, w: s === null ? 1.38 * size : measure(c, s, size) })); // (null: the dots)
+    parts = [[lv.tags.slice(0, n).join('·'), LEVEL_COLORS.name], [null], [state, tone], [levelPrice(lv.price), LEVEL_COLORS.ink], ...(touch !== null ? [[touch]] : far ? [[`${Math.abs(lv.d).toFixed(1)} ATR`, COLORS.muted]] : [])]
+      .map(([s, color]) => ({ s, color, w: s === null ? 1.38 * size : s === touch ? touchWidth(c, s, size, measure) : measure(c, s, size) })); // (null: the dots)
     w = 2 * pad + lead + parts.reduce((sum, q) => sum + q.w, 0) + gap * (parts.length - 1);
     if (w <= TAB_WIDEST * (right - area.x)) break;
   }
@@ -1194,7 +1198,7 @@ function levelTab(c, lv, P, { y, area, right, line, rows }) {
     if (x0 + w > area.x + TAB_REACH * (right - area.x)) { x0 = area.x; y0 = under; stem = y; }
   }
   y0 = Math.min(y0, lowest);
-  return { x0, x1: x0 + w, y0, y1: y0 + h, parts, arrow, stem, size, tone, lead };
+  return { x0, x1: x0 + w, y0, y1: y0 + h, parts, arrow, stem, size, tone, lead, touch };
 }
 
 /** Draws the label over the candles: a dark tab with a violet rim, so what is behind it does not disturb its letters. */
@@ -1203,12 +1207,14 @@ function tabFront(c, lv, tab, line) {
   if (tab.stem !== null) { c.fillStyle = tone; c.fillRect(x0 + measure(c, 'M15', TL_ROW.size * line) + 0.2 * TL_ROW.size * line - rim / 2, tab.stem, rim, y0 - tab.stem); } // (in the gap after the rows' M1 and M15)
   roundRect(c, x0, y0, x1 - x0, y1 - y0, 0.1 * line);
   c.fillStyle = LEVEL_COLORS.tab; c.fill();
+  if (tab.touch !== null) { touchStrip(c, tab, line, tab.touch, { roundRect }); roundRect(c, x0, y0, x1 - x0, y1 - y0, 0.1 * line); }
   c.strokeStyle = alpha(tone, 0.9); c.lineWidth = rim; c.stroke();
   let x = x0 + TAB.pad * line;
   if (tab.arrow) levelArrow(c, x + 0.5 * size, cy, 0.72 * size, tab.arrow > 0);
   x += tab.lead;
   for (const q of tab.parts) {
     if (q.s === null) levelDots(c, x, cy, size, lv.str);
+    else if (q.s === tab.touch) touchPart(c, x, cy, size, q.s, { text });
     else text(c, q.s, x, cy, size, q.color);
     x += q.w + TAB.gap * line;
   }
@@ -1748,6 +1754,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * foot (optional, src/data/footFeed.js; null: not known): at which prices of the running M15 candle buyers or sellers traded more, and how much in %, one column left of the candles (src/ui/footDraw.js); absorb
  * (optional, src/data/absorbFeed.js; null: nothing): how much came at the key level and whether it held, on M1, M5 and M15, a wall on its line and a small row at its label (src/ui/absorbDraw.js). Both only while the data is live; with the keys
  * missing the picture is drawn exactly as before.
+ * touch (optional, src/data/touchFeed.js; null: not known, or price is at the level): the chance in whole % that price touches the key level within 30 minutes, in the level's label where the distance stood
+ * (src/ui/touchDraw.js); null, with the key missing or while the data is not live the label is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * view (optional; only the dashboard's chart, src/ui/chartBoard.js, has one: the floating window is drawn
@@ -1798,6 +1806,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     move: model.move === undefined ? undefined : model.live ? moveOf(model.move) : null,
     foot: model.foot === undefined ? undefined : model.live ? footOf(model.foot) : null,
     absorb: model.absorb === undefined ? undefined : model.live ? absorbOf(model.absorb) : null,
+    touch: model.live ? touchOf(model.touch) : null,
   });
   const share = score ? shareSmc(L.smc, L.line) : null;
   smcLine(c, model.smc ?? smcOf(null), share?.six ?? L.smc, L.line);

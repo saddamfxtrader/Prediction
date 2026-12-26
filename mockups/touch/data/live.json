@@ -1,0 +1,48 @@
+{
+ "checks": {
+  "opened: as the exchange's own candles give it": true,
+  "and a minute later": true,
+  "minute 3": true,
+  "minute 4": true,
+  "after the M5 close": true,
+  "loaded again": true,
+  "the network gone: no chance shown": true,
+  "no error in the page": true
+ },
+ "close": [
+  {
+   "s": "22 @ 49293.39",
+   "at": -6
+  },
+  {
+   "s": "24 @ 49293.39",
+   "at": 3.1
+  }
+ ],
+ "opened": {
+  "live": true,
+  "open": 1798299000000,
+  "touch": 19,
+  "move": 82.23023062892935,
+  "level": {
+   "price": 49293.39,
+   "st": "REJECT",
+   "d": -2.4
+  },
+  "last": 1798299000000,
+  "now": 1798299097727.5
+ },
+ "after": {
+  "live": true,
+  "open": 1798299300000,
+  "touch": 24,
+  "move": 80.9812789118123,
+  "level": {
+   "price": 49293.39,
+   "st": "REJECT",
+   "d": -2
+  },
+  "last": 1798299240000,
+  "now": 1798299325042.5
+ }
+}

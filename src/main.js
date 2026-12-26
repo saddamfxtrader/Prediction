@@ -24,6 +24,7 @@ import { MidlineFeed } from './data/midlineFeed.js';
 import { MoveFeed } from './data/moveFeed.js';
 import { FootFeed } from './data/footFeed.js';
 import { AbsorbFeed } from './data/absorbFeed.js';
+import { TouchFeed } from './data/touchFeed.js';
 import { engulfReading } from './analyzers/engulfing.js';
 import { Speaker, BreakoutSound, ConfirmedSound, DipSound, FiveSound, chaseNow, CONFIRMED_SOUND } from './ui/sound.js';
 
@@ -111,6 +112,8 @@ const moveFeed = new MoveFeed();
 const footFeed = new FootFeed({ seconds: market.seconds, now: () => market.now() });
 /** The Level Absorption (how much came at the key level and whether it held, on M1, M5 and M15: the wall on its line and the row at its label): the finished candles of M1 and M15 above, asks for nothing. */
 const absorbFeed = new AbsorbFeed({ structures, now: () => market.now() });
+/** The Touch Probability (the chance that price touches the key level within 30 minutes, in the level's label): the same finished M1 candles, the Expected Move's size and the kept seconds, asks for nothing. */
+const touchFeed = new TouchFeed({ structures, seconds: market.seconds, now: () => market.now() });
 
 /**
  * The floating window's picture: the M5 chart with its running candle, the ranges of the trend
@@ -136,6 +139,7 @@ const absorbFeed = new AbsorbFeed({ structures, now: () => market.now() });
  * The Midline (src/data/midlineFeed.js): how many of its indicators say BUY and how many SELL, the two cards before the badge, new once an M5 candle.
  * The Expected Move (src/data/moveFeed.js): two distances from the last M5 close, new once an M5 candle; null while they are not known or the data is not live.
  * The Footprint (src/data/footFeed.js): of the running M15 candle, new once a second; the Level Absorption (src/data/absorbFeed.js): of the last three closed candles of M1, of M5 and of M15, each new once at its own close; null while they are not known or the data is not live.
+ * The Touch Probability (src/data/touchFeed.js): the chance in whole % that price touches the key level within 30 minutes, new once a minute; null while it is not known, price is at the level or the data is not live.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {
@@ -143,7 +147,7 @@ function pipModel() {
   const status = statusOf({ connection: e.status.connection, session: Boolean(ses), synced: e.synced, stale: e.isStale() });
   boardChart = null;
   const score = scoreFeed.value({ now: market.now(), m5: e.ctx?.closed ?? null });
-  if (!ses) return { live: false, status, rsi: null, flow: null, score, market: marketNow(e), midline: midlineNow(e), move: null, foot: null, absorb: null };
+  if (!ses) return { live: false, status, rsi: null, flow: null, score, market: marketNow(e), midline: midlineNow(e), move: null, foot: null, absorb: null, touch: null };
   const c = live ? e.price : ses.current;
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c };
   const fresh = e.ctx?.openTime === ses.openTime;
@@ -153,6 +157,7 @@ function pipModel() {
   const rsi = rsiFeed.value({ now: market.now(), m5: fresh ? { history: e.ctx.rsi, running } : null });
   const { rows, adx } = trends.value({ now: market.now(), m5: fresh ? { history: e.ctx.history, running } : null });
   const level = levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges });
+  const move = moveFeed.value({ live, ctx: fresh ? e.ctx : null, running });
   boardChart = { history: fresh ? e.ctx.history : [], running, ranges: ses.ranges, left, structure: ses.smc, adx };
   return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc), smc: smcOf({ ...structures.value(), M5: ses.smc }), score,
     trend: trendOf(rows, trends.card({ now: market.now(), m5: m5Candles(e) }).hint), adx: adx && { ...adx, rows: adx.rows.slice(-recent.length || -1) }, vol, rsi,
@@ -163,7 +168,7 @@ function pipModel() {
     doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }),
     patterns: patternFeed.value({ hs: fresh ? e.ctx.hs : null, flag: fresh ? e.ctx.flag : null, running, doubles: doubleFeed.prev }),
     engulfing: fresh ? engulfReading(e.ctx.eng) : null, dip: dipNow(e), five: fiveNow(e), market: marketNow(e), midline: midlineNow(e),
-    move: moveFeed.value({ live, ctx: fresh ? e.ctx : null, running }), foot: footFeed.value({ live, openTime: ses.openTime }), absorb: absorbFeed.value({ live, level }) };
+    move, foot: footFeed.value({ live, openTime: ses.openTime }), absorb: absorbFeed.value({ live, level }), touch: touchFeed.value({ live, level, move }) };
 }
 
 /** The dashboard chart's own candles (every finished one of the download, to scroll back), from the latest picture model. */
