@@ -1,0 +1,32 @@
+{
+ "checks": {
+  "every reading as the rule on the exchange's own candles": true,
+  "its own work, once a minute": true,
+  "loaded again": true,
+  "the network gone: nothing shown": true,
+  "no error in the page": true
+ },
+ "minutes": [
+  "21:05:00 heat -0.36, not hot, there 8.4 s after the close",
+  "21:06:00 heat -0.35, not hot, there 2.7 s after the close"
+ ],
+ "asked": {
+  "/api/v3/time": 1,
+  "/api/v3/klines 1m": 2,
+  "/api/v3/klines 15m": 1,
+  "/fapi/v1/klines 5m": 3,
+  "/fapi/v1/klines 15m": 3,
+  "/api/v3/klines 5m": 3,
+  "/api/v3/klines 1s": 2,
+  "/api/v3/depth": 1,
+  "/api/v3/ticker/24hr": 1,
+  "/api/v2/public/get_book_summary_by_instrument": 1,
+  "/api/v2/public/get_funding_chart_data": 1,
+  "/api/v2/public/get_volatility_index_data": 1,
+  "/products/BTC-USD/candles": 1,
+  "/api/v5/public/liquidation-orders": 1,
+  "/futures/data/globalLongShortAccountRatio": 1,
+  "/futures/data/topLongShortPositionRatio": 1,
+  "/api/v2/public/get_book_summary_by_currency": 1
+ }
+}
