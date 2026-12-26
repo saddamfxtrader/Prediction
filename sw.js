@@ -1,5 +1,5 @@
 // App shell only. Market data is never cached. Network first, cache as offline fallback.
-const CACHE = 'btc-candle-v104';
+const CACHE = 'btc-candle-v105';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
   './src/analyzers/absorption.js',
@@ -31,6 +31,7 @@ const SHELL = [
   './src/analyzers/trendlines.js',
   './src/analyzers/volatility.js',
   './src/analyzers/volume.js',
+  './src/analyzers/whale.js',
   './src/config.js',
   './src/core/utils.js',
   './src/data/absorbFeed.js',
@@ -94,6 +95,7 @@ const SHELL = [
   './src/ui/rangeRow.js',
   './src/ui/videoPip.js',
   './src/ui/touchDraw.js',
+  './src/ui/whaleDraw.js',
 ];
 
 self.addEventListener('install', (e) => {

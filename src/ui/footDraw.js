@@ -14,6 +14,8 @@ import { ROWS, FOOT } from '../analyzers/footprint.js';
 export const FOOT_COLORS = Object.freeze({ buy: '#22c58b', sell: '#ff5367', even: '#8a96ab', stuck: '#ffb02e', mark: '#ffffff', label: Object.freeze(['#5b9dff', '#ffdf4d', '#ff7a1a']) });
 /** In lines: the strip's width, the label's and a cell's height, that of the whole candle's part (its gap and bar, a number's row), and across the strip: the orange line, the cell, the arrow. */
 export const FOOT_SIZE = Object.freeze({ strip: 0.88, label: 0.29, cell: 0.42, gap: 0.09, bar: 0.07, total: 0.3, left: 0.05, stuck: 0.05, x: 0.12, wide: 0.62, arrow: 0.1 });
+/** Where the column ends, in lines under the candles' box's top, when it has all of its room (what stands under it begins there). */
+export const FOOT_END = FOOT_SIZE.label + ROWS * FOOT_SIZE.cell + FOOT_SIZE.gap + FOOT_SIZE.bar + 2 * FOOT_SIZE.total;
 /** A cell whose sides are nearer than this share of its volume is grey; the brightness of the least and of the busiest cell (white numbers are read on both). */
 const NEARLY = 0.1, DIM = 0.2, BRIGHT = 0.72;
 const WORDS = ['BUYERS', 'SELLERS', 'EVEN', 'TRAPPED'];
@@ -29,11 +31,17 @@ export function footOf(x) {
 /** How far the candles' box begins right of the picture's left edge, at least, for the column to stand there. */
 export const footStrip = (line) => FOOT_SIZE.strip * line;
 
-/** v: footOf's; area: the candles' box (the strip is left of it); line: a line's height. T: the picture's own { text, measure }. */
-export function footColumn(c, v, { area, line }, { text, measure }) {
-  if (!v) return;
-  const S = FOOT_SIZE, x = S.x * line, wide = S.wide * line, y = area.y + S.label * line, under = S.gap + S.bar + 2 * S.total, h = Math.min(ROWS * S.cell * line, area.h - (S.label + under) * line), step = h / ROWS, alpha = c.globalAlpha;
-  if (step < 8 || area.x < footStrip(line) - 1) return; // no room to stand in
+/** Where the column stands: its cells from y on, together h high, and the end of all of it (px); null: no room. area: the candles' box; line: a line's height; more: so many lines are kept free under it (the Whale Tracker's row). In a low box (the page on a wide screen) the cells are lower. */
+export function footPlace({ area, line }, more = 0) {
+  const S = FOOT_SIZE, y = area.y + S.label * line, under = S.gap + S.bar + 2 * S.total, h = Math.min(ROWS * S.cell * line, area.h - (S.label + under + more) * line);
+  return h / ROWS < 8 || area.x < footStrip(line) - 1 ? null : { y, h, end: y + h + under * line };
+}
+
+/** v: footOf's; area: the candles' box (the strip is left of it); line: a line's height; more: as in footPlace. T: the picture's own { text, measure }. */
+export function footColumn(c, v, { area, line, more = 0 }, { text, measure }) {
+  const at = v && footPlace({ area, line }, more);
+  if (!at) return;
+  const S = FOOT_SIZE, x = S.x * line, wide = S.wide * line, { y, h } = at, step = h / ROWS, alpha = c.globalAlpha;
   const top = (i) => y + (ROWS - 1 - i) * step, busiest = v.buy[v.poc] + v.sell[v.poc], mid = x + wide / 2;
   text(c, 'M15', mid, area.y + 0.5 * S.label * line, 0.27 * line, FOOT_COLORS.label[v.step], { align: 'center', maxW: wide });
   const size = Math.min(0.32 * line, 0.86 * step), sign = 0.66 * size;

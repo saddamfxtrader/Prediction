@@ -1,6 +1,6 @@
 # Whale Tracker: পরীক্ষা ও ছয়টি নকশা
 
-**এক কথায়:** বড় ট্রেডাররা এখন কিনছে না বেচছে, তা নতুন কোনো অনুরোধ ছাড়াই দেখানো যায়। কিন্তু তা দেখে দাম কোথায় যাবে তা বলা যায় না। **অ্যাপে কিছু বদলায়নি; যোগ না করার পরামর্শ দেওয়া হয়েছে।** সবচেয়ে ভালো নকশা WT6।
+**এক কথায়:** বড় ট্রেডাররা এখন কিনছে না বেচছে, তা নতুন কোনো অনুরোধ ছাড়াই দেখানো যায়। কিন্তু তা দেখে দাম কোথায় যাবে তা বলা যায় না। যোগ না করার পরামর্শ দেওয়া হয়েছিল; **মালিক WT6 বেছে নিয়েছেন, সেটি এখন অ্যাপে** (`src/analyzers/whale.js`, `src/ui/whaleDraw.js`), শুধু তথ্য হিসেবে।
 
 > ⚠️ এটি জেতার সম্ভাবনা নয়, ট্রেডের সংকেতও নয়।
 
@@ -39,6 +39,11 @@ Binance Spot BTCUSDT-এর প্রতিটি ট্রেড, ৬৫ কো
 
 ছবির মুহূর্তগুলো জুন ও জুলাই ২০২৬-এর আসল বাজার। NYSE-এর টাইলটি এক বছর পরের একই বার ও সময় থেকে আঁকা, কারণ অ্যাপের তালিকা তখনকার নয়।
 
+## অ্যাপে (WT6)
+- অ্যাপের ছবি আর এই নকশা পিক্সেলে পিক্সেলে এক, আর বড় কেউ না থাকলে ছবি আগের অ্যাপের সাথে এক: `tools/docs.mjs same` (৭টি মুহূর্ত, ৩টি মাপ)।
+- আসল অ্যাপ লাইভ ডেটায়: `tools/live.mjs`, ফল [data/live.json](data/live.json), ছবি [png/live.png](png/live.png)।
+- নকশায় ছিল না: চওড়া কম্পিউটার পর্দার পেজে চার্ট নিচু, সেখানে সারিটির জন্য Footprint-এর ঘরগুলো একটু খাটো হয়।
+
 ## আবার চালানো
 ```bash
 bash mockups/whale-tracker/tools/days.sh 2025-01-01 2026-07-13
@@ -48,4 +53,7 @@ cd mockups/whale-tracker && python3 -I tools/measure.py choose && python3 -I too
 ```
 ```bash
 node mockups/whale-tracker/tools/moments.mjs && node mockups/whale-tracker/tools/pictures.mjs && node mockups/whale-tracker/tools/pictures.mjs check
+```
+```bash
+node mockups/whale-tracker/tools/docs.mjs same && node mockups/whale-tracker/tools/docs.mjs && node mockups/whale-tracker/tools/live.mjs
 ```

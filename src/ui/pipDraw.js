@@ -32,6 +32,7 @@
  *    level's label a small row, the same on M1, M5 and M15.
  *  - In the level's label, in the distance's place, the Touch Probability (src/ui/touchDraw.js; only with model.touch): the chance in % that price touches the level within 30 minutes, and a thin strip as long.
  *  - At the price of a key level that broke, the Break Watch (src/ui/breakDraw.js; only with model.breaks): a bead at every M5 close beyond it, then FAKE (price came back) or HELD.
+ *  - Right under the Footprint's column, its third row, the Whale Tracker (src/ui/whaleDraw.js; only with model.whale): what part of that candle's trade was the big traders', and who of them was ahead, in %.
  *  - Under the Footprint's column, the Event Risk Clock (src/ui/eventDraw.js; only with model.event): a small tile while CPI, the jobs report, PPI, the FOMC or New York's opening is near.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a room (src/ui/rangeDraw.js) as high as the box of its candle bodies (it never grows), from its first candle on,
@@ -129,6 +130,7 @@ import { marketOf, marketPanel } from './marketScoreDraw.js';
 import { midlineOf, midlineCards } from './midlineDraw.js';
 import { moveOf, moveBar, moveColumn } from './moveDraw.js';
 import { footOf, footColumn, footStrip } from './footDraw.js';
+import { whaleRowOf, whalePlace, whaleRow, WHALE_SIZE } from './whaleDraw.js';
 import { absorbOf, absorbWall, absorbPlace, absorbRow } from './absorbDraw.js';
 import { touchOf, touchWidth, touchPart, touchStrip } from './touchDraw.js';
 import { breaksOf, breakBeads, breakWords } from './breakDraw.js';
@@ -817,6 +819,7 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.absorb (absorbOf's; null: nothing to draw; undefined: none, the chart as ever): the Level Absorption's wall on the key level's line, behind the candles, and its row of M1, M5 and M15 at the level's label.
  * ex.touch (touchOf's; null or undefined: none, the label as ever): the Touch Probability in the key level's label.
  * ex.breaks (breaksOf's; null or undefined: none, the chart as ever): the Break Watch, a line with beads at a broken key level's price and its word, over the candles.
+ * ex.whale (whaleRowOf's; null or undefined: none, the chart as ever; not without ex.foot): the Whale Tracker's row under that column; the event's tile then begins that much lower.
  * ex.event (eventOf's; null or undefined: none, the chart as ever): the Event Risk Clock's tile in the Footprint's strip.
  * Returns the view as drawn (undefined without one).
  */
@@ -995,7 +998,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (rowsEnd) taken.push({ x0: area.x, x1: rowsEnd.x1, y0: area.y, y1: rowsEnd.y1 });
   const rangesEnd = ex.rangeRows ? rangeRows(c, ex.rangeRows, { area, right, line, measure, text: rimmed, plain: text, colors: ADX_COLORS }) : null;
   if (rangesEnd) taken.push({ x0: area.x, x1: rangesEnd.x1, y0: area.y, y1: rangesEnd.y1 });
-  const eventAt = ex.event ? eventPlace(c, ex.event, { area, line, vol: ex.vol !== undefined ? { x1: taken[0].x1, y: vy } : null }, measure) : null; // the Event Risk Clock: in the Footprint's strip, no room of the chart
+  const whaleY = ex.foot && ex.whale ? whalePlace({ area, line }) : null, under = whaleY === null ? 0 : WHALE_SIZE.row; // the Whale Tracker: the row under the Footprint's column, and the lines it takes there
+  const eventAt = ex.event ? eventPlace(c, ex.event, { area, line, lower: under, vol: ex.vol !== undefined ? { x1: taken[0].x1, y: vy } : null }, measure) : null; // the Event Risk Clock: in the Footprint's strip, no room of the chart
   if (eventAt && !eventAt.tile) taken.push(eventAt); // (a chart too low for that: after the volatility's row, as one of the rows)
   // the key level's label: on its line, clear of those rows; every other word keeps clear of it
   // (on the chart's own price scale, a line that is off the chart: its label at that edge, as for a level beyond the scale)
@@ -1037,7 +1041,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
   else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
   if (ex.move) moveBar(c, ex.move, { box: { x0: right, x1: ex.width, y0: area.y, y1: area.y + area.h }, py, line }, { roundRect }); // the Expected Move, right of the candles
-  if (ex.foot) footColumn(c, ex.foot, { area, line }, { text, measure }); // the Footprint, left of the candles
+  if (ex.foot) footColumn(c, ex.foot, { area, line, more: under }, { text, measure }); // the Footprint, left of the candles
+  if (whaleY !== null) whaleRow(c, ex.whale, { end: whaleY, line }, { text, measure }); // the Whale Tracker, its third row
   if (eventAt) eventMark(c, ex.event, eventAt, line, { text, measure, roundRect }); // the Event Risk Clock, under it
   marketAt(c, ex.market, head, ls, labelW, leftW, badgeEnd); // the market score, on the top line, over everything of the chart
   midlineAt(c, ex.midline, head, ls, labelW, badgeEnd); // the Midline's two cards, on the badge's other side
@@ -1770,6 +1775,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * (src/ui/touchDraw.js); null, with the key missing or while the data is not live the label is drawn exactly as before.
  * breaks (optional, src/data/breakFeed.js; null: none, or not known): what became of the last breaks of the key level, beads and a word at the broken price (src/ui/breakDraw.js); null, with the key missing or
  * while the data is not live the picture is drawn exactly as before.
+ * whale (optional, src/data/footFeed.js; null: no big trader was there, or not known): whether the big traders bought or sold more in the running M15 candle, a row under the Footprint's column (src/ui/whaleDraw.js);
+ * null, with the key missing or while the data is not live the picture is drawn exactly as before.
  * event (optional, src/analyzers/eventClock.js; null: none is near): the event of known time that is near, a small tile under the Footprint's column (src/ui/eventDraw.js); null, with the key missing or while the
  * data is not live the picture is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
@@ -1821,6 +1828,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     midline: model.midline === undefined ? undefined : midlineOf(model.midline),
     move: model.move === undefined ? undefined : model.live ? moveOf(model.move) : null,
     foot: model.foot === undefined ? undefined : model.live ? footOf(model.foot) : null,
+    whale: model.live ? whaleRowOf(model.whale) : null,
     absorb: model.absorb === undefined ? undefined : model.live ? absorbOf(model.absorb) : null,
     touch: model.live ? touchOf(model.touch) : null,
     breaks: model.live ? breaksOf(model.breaks) : null,
