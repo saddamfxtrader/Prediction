@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drawPip, chartOf, smcOf } from '../src/ui/pipDraw.js';
-import { footOf, FOOT_COLORS } from '../src/ui/footDraw.js';
+import { footOf, footStrip, FOOT_COLORS } from '../src/ui/footDraw.js';
 import { absorbOf, ABSORB_COLORS, ABSORB_FULL } from '../src/ui/absorbDraw.js';
 import { pictureSize } from '../src/ui/videoPip.js';
 
 /*
  * The Footprint's column (src/ui/footDraw.js) and the Level Absorption's wall (src/ui/absorbDraw.js), both called from src/ui/pipDraw.js, on a fake 2D context that records every call, at every
- * picture shape and on the dashboard. Without the model's `foot` and `absorb` keys the picture is what it always was, call for call, and neither takes anything of the candles.
+ * picture shape and on the dashboard. Without the model's `foot` and `absorb` keys the picture is what it always was, call for call; the column has a narrow strip of its own, the wall takes no room.
  */
 const STATE = ['font', 'fillStyle', 'strokeStyle', 'lineWidth', 'globalAlpha', 'textAlign', 'textBaseline'];
 function recorder() {
@@ -28,27 +28,48 @@ function own(o, aspect, view, base = {}) {
 }
 const rects = (list) => list.filter((x) => x[0] === 'fillRect').map(([, x, y, w, h, color, alpha]) => ({ x, y, w, h, color, alpha }));
 
-test('without the keys, not known, broken or not live: the picture is what it always was, call for call', () => {
-  for (const a of SHAPES) { const was = draw(model(), a).calls; for (const x of [null, {}, 'x', 5]) assert.deepEqual(draw(model({ foot: x, absorb: x }), a).calls, was);
-    for (const bad of [{ hi: 60_000 }, { c: NaN }, { buy: [1, 2] }, { sell: null }, { buy: FOOT.buy.with(2, -1) }, { buy: FOOT.buy.with(2, NaN) }, { poc: 8 }, { poc: 1.5 }, { word: 'BUY' }, { side: 2 }]) assert.deepEqual(draw(model({ foot: { ...FOOT, ...bad } }), a).calls, was, JSON.stringify(bad));
+test('without the keys the picture is what it always was, call for call; not known, broken or not live: only the column\'s empty strip', () => {
+  for (const a of SHAPES) { const was = draw(model(), a).calls, strip = draw(model({ foot: null }), a).calls; for (const x of [null, {}, 'x', 5]) { assert.deepEqual(draw(model({ absorb: x }), a).calls, was); assert.deepEqual(draw(model({ foot: x }), a).calls, strip); }
+    for (const bad of [{ hi: 60_000 }, { c: NaN }, { buy: [1, 2] }, { sell: null }, { buy: FOOT.buy.with(2, -1) }, { buy: FOOT.buy.with(2, NaN) }, { poc: 8 }, { poc: 1.5 }, { word: 'BUY' }, { side: 2 }]) assert.deepEqual(draw(model({ foot: { ...FOOT, ...bad } }), a).calls, strip, JSON.stringify(bad));
     for (const bad of [{ t: null }, { price: 0 }, { side: 0 }, { force: 0 }, { force: NaN }, { word: 'BUYERS' }]) assert.deepEqual(draw(model({ absorb: { ...WALL, ...bad } }), a).calls, was, JSON.stringify(bad)); }
-  assert.deepEqual(draw(model({ foot: FOOT, absorb: WALL }, false)).calls, draw(model({}, false)).calls, 'not live'); assert.deepEqual(footOf({ ...FOOT, more: 1 }), FOOT); assert.deepEqual(absorbOf({ ...WALL, more: 1 }), WALL);
-  const c = recorder(); drawPip(c, { live: true, status: 'live', foot: FOOT, absorb: WALL }, { width: 1280, height: 720 }); assert.ok(!c.calls.some((x) => x.includes(ABSORB_COLORS.held) || x.includes(FOOT_COLORS.even)), 'no candles: neither');
+  assert.deepEqual(draw(model({ foot: FOOT, absorb: WALL }, false)).calls, draw(model({ foot: null }, false)).calls, 'not live'); assert.deepEqual(footOf({ ...FOOT, more: 1 }), FOOT); assert.deepEqual(absorbOf({ ...WALL, more: 1 }), WALL);
+  const c = recorder(); drawPip(c, { live: true, status: 'live', foot: FOOT, absorb: WALL }, { width: 1280, height: 720 }); assert.ok(!c.calls.some((x) => x.includes(ABSORB_COLORS.held) || x.includes(FOOT_COLORS.even) || x[1] === 'M15'), 'no candles: neither');
 });
 
-test('the column: in the margin left of the candles, inside the picture and clear of its round corners, at every shape and on the dashboard; the rest is drawn as before', () => {
-  for (const [a, view] of [...SHAPES.map((x) => [x]), [1, { offset: 0 }], [1, { offset: 40 }]]) for (const foot of [FOOT, { ...FOOT, side: -1 }, { ...FOOT, word: 'EVEN', side: 0, c: 60_080 }, { ...FOOT, word: 'BUYERS', c: 60_000 }]) {
-    const { added, L, width } = own({ foot }, a, view), edge = view ? L.view.x0 : L.chart.x, r = view ? 26 : 60, pts = [...rects(added).flatMap((q) => [[q.x, q.y], [q.x + q.w, q.y + q.h]]), ...added.filter((x) => x[0] === 'moveTo' || x[0] === 'lineTo').map((x) => [x[1], x[2]])]; assert.ok(rects(added).length >= 8, `${a}`);
-    for (const [x, y] of pts) { assert.ok(x > 0 && x < edge && x < width, `${a}: ${x} left of ${edge}`); assert.ok(y >= L.chart.y && y <= L.chart.y + L.chart.h, `${a}: ${y}`); const cy = Math.max(y, r); assert.ok(x >= r || Math.hypot(r - x, cy - y) <= r, `${a}: cut by the round corner`); }
+const VIEWS = [...SHAPES.map((x) => [x]), [1, { offset: 0 }], [1, { offset: 40 }]], NONE = { foot: null };
+/** The candles' bodies in a picture: [middle, width]. */
+const bodies = (calls) => calls.filter((x) => x[0] === 'rect' && x[3] > 5 && x[3] < 60 && x[4] < 3000).map((x) => [+(x[1] + x[3] / 2).toFixed(3), +x[3].toFixed(3)]);
+
+test('the strip: the candles stay as wide and where they were, at most two of the oldest make room; it does not change when the column comes', () => {
+  for (const [a, view] of VIEWS) { const was = draw(model(), a, view), has = draw(model(NONE), a, view), A = bodies(was.calls), B = bodies(has.calls), mids = (L) => [...new Set(L.map((x) => x[0]))].sort((p, q) => q - p); assert.deepEqual([...new Set(B.map((x) => x[1]))], [...new Set(A.map((x) => x[1]))]);
+    const [p, q] = [mids(A), mids(B)]; assert.ok(p.length - q.length >= 0 && p.length - q.length <= 2, `${a}: ${p.length} → ${q.length}`); assert.deepEqual(q, p.slice(0, q.length)); if (view) assert.equal(has.L.view.x1, was.L.view.x1); assert.ok(footStrip(has.L.line) < 0.09 * has.width, 'a narrow strip'); }
+});
+
+test('the column: in its strip left of the candles, inside the picture and clear of its round corners, at every shape and on the dashboard; the rest is drawn as before', () => {
+  for (const [a, view] of VIEWS) for (const foot of [FOOT, { ...FOOT, side: -1 }, { ...FOOT, word: 'EVEN', side: 0, c: 60_080 }, { ...FOOT, word: 'BUYERS', c: 60_000 }, { ...FOOT, sell: FOOT.sell.map(() => 0) }]) {
+    const { added, L, width } = own({ foot }, a, view, NONE), edge = footStrip(L.line), r = view ? 26 : 60, words = added.filter((x) => x[0] === 'fillText'); assert.ok(rects(added).length >= 8, `${a}`); assert.equal(words.length, 1 + 2 * 8 + 2 * 2); for (const w of words) assert.ok(w[3] > L.chart.y && w[3] < L.chart.y + L.chart.h, `${a}: ${w[1]}`); assert.ok(edge <= (view ? L.view.x0 : Math.max(L.chart.x, edge)) + 1e-6);
+    const pts = [...rects(added).flatMap((q) => [[q.x, q.y], [q.x + q.w, q.y + q.h]]), ...added.filter((x) => x[0] === 'moveTo' || x[0] === 'lineTo').map((x) => [x[1], x[2]])];
+    for (const [x, y] of pts) { assert.ok(x > 0 && x < edge && x < width, `${a}: ${x} left of ${edge}`); assert.ok(y >= L.chart.y && y <= L.chart.y + L.chart.h + 1e-6, `${a}: ${y}`); const cy = Math.max(y, r); assert.ok(x >= r || Math.hypot(r - x, cy - y) <= r, `${a}: cut by the round corner`); }
   }
 });
 
-test('the column\'s cells: high at the top, the colour of who traded more, brighter where more was traded; the frame on the busiest, the arrow at the close, orange at the stuck side\'s end', () => {
-  const { added } = own({ foot: FOOT }), all = rects(added), cells = all.slice(0, 8), { buy, sell, even, stuck } = FOOT_COLORS; assert.deepEqual(cells.map((q) => q.color), [sell, sell, even, even, even, buy, buy, buy]); // (the first is the lowest price)
+test('the column\'s cells: high at the top, the colour and the share in % of who traded more, brighter where more was traded; the frame on the busiest, the arrow at the price, orange at the stuck side\'s end', () => {
+  const { added, L } = own({ foot: FOOT }, 16 / 9, undefined, NONE), all = rects(added), cells = all.slice(0, 8), { buy, sell, even, stuck } = FOOT_COLORS; assert.deepEqual(cells.map((q) => q.color), [sell, sell, even, even, even, buy, buy, buy]); // (the first is the lowest price)
   for (let i = 1; i < 8; i++) { assert.ok(cells[i].y + cells[i].h < cells[i - 1].y + 0.01, 'one over the other'); assert.ok(Math.abs(cells[i].h - cells[0].h) < 1e-9 && cells[i].x === cells[0].x && cells[i].w === cells[0].w); }
-  assert.equal(cells[7].alpha, 1); const vol = FOOT.buy.map((v, i) => v + FOOT.sell[i]); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if (vol[i] < vol[j]) assert.ok(cells[i].alpha < cells[j].alpha); assert.ok(Math.min(...cells.map((q) => q.alpha)) > 0.28);
+  const words = added.filter((x) => x[0] === 'fillText'), numbers = words.filter((x) => /^\d+$/.test(x[1])).slice(0, 8); assert.equal(words[0][1], 'M15'); assert.ok(words[0][3] < cells[7].y, 'over the cells'); assert.deepEqual(numbers.map((x) => x[1]), ['90', '80', '50', '50', '50', '86', '88', '95']); // 9 of 10 sold, 8 of 10, …, 6 of 7, 7 of 8, 20 of 21 bought
+  assert.equal(words.filter((x) => x[1] === '%').length, 10); numbers.forEach((x, i) => { assert.ok(x[2] >= cells[i].x && x[2] < cells[i].x + cells[i].w / 2, 'inside its cell'); assert.ok(Math.abs(x[3] - cells[i].y - cells[i].h / 2) < 1); assert.equal(x.at(-1), 1, 'as bright in every cell'); });
+  const vol = FOOT.buy.map((v, i) => v + FOOT.sell[i]); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if (vol[i] < vol[j]) assert.ok(cells[i].alpha < cells[j].alpha); assert.ok(Math.min(...cells.map((q) => q.alpha)) > 0.2 && cells[7].alpha < 0.75);
   const frame = added.find((x) => x[0] === 'strokeRect'); assert.deepEqual(frame.slice(1, 5), [cells[7].x, cells[7].y, cells[7].w, cells[7].h]); const top = cells[7].y - 1, bottom = cells[0].y + cells[0].h + 1, tip = added.find((x) => x[0] === 'moveTo'); assert.ok(Math.abs(tip[2] - (top + (bottom - top) * 0.75)) < 1e-6, 'a quarter up from the low');
-  const line = (o) => rects(own({ foot: { ...FOOT, ...o } }).added).slice(8); assert.equal(line({ word: 'EVEN', side: 0 }).length, 0); assert.equal(line({ word: 'BUYERS' }).length, 0); const [up] = line({}), [down] = line({ side: -1 }); assert.equal(up.color, stuck); assert.ok(Math.abs(up.y - cells[7].y) < 0.01 && Math.abs(up.y + up.h - (cells[5].y + cells[5].h)) < 0.01); assert.ok(Math.abs(down.y - cells[2].y) < 0.01 && Math.abs(down.y + down.h - (cells[0].y + cells[0].h)) < 0.01);
+  const line = (o) => rects(own({ foot: { ...FOOT, ...o } }, 16 / 9, undefined, NONE).added).slice(10); assert.equal(line({ word: 'EVEN', side: 0 }).length, 0); assert.equal(line({ word: 'BUYERS' }).length, 0); const [up] = line({}), [down] = line({ side: -1 }); assert.equal(up.color, stuck); assert.ok(up.x + up.w < cells[0].x); assert.ok(Math.abs(up.y - cells[7].y) < 0.01 && Math.abs(up.y + up.h - (cells[5].y + cells[5].h)) < 0.01); assert.ok(Math.abs(down.y - cells[2].y) < 0.01 && Math.abs(down.y + down.h - (cells[0].y + cells[0].h)) < 0.01);
+  // a price nobody traded at: a dark cell without a number; one side alone: 100
+  const gap = own({ foot: { ...FOOT, buy: FOOT.buy.with(3, 0), sell: FOOT.sell.with(3, 0).with(7, 0) } }, 16 / 9, undefined, NONE).added, said = gap.filter((x) => x[0] === 'fillText' && /^\d+$/.test(x[1])).map((x) => x[1]); assert.deepEqual(said.slice(0, 7), ['90', '80', '50', '50', '86', '88', '100']); assert.ok(rects(gap)[3].alpha < Math.min(...rects(gap).slice(0, 8).filter((q, i) => i !== 3).map((q) => q.alpha))); assert.ok(L.line > 0);
+});
+
+test('under the cells the whole candle: the buyers\' and the sellers\' shares of all that was traded, together 100, and a bar parted the same way', () => {
+  const whole = (o, a = 16 / 9, view) => { const { added, L } = own({ foot: { ...FOOT, ...o } }, a, view, NONE), all = rects(added), low = all[0].y + all[0].h, words = added.filter((x) => x[0] === 'fillText' && x[3] > low), bar = all.slice(1).filter((q) => q.y > low); return { L, cell: all[0], words, bar }; };
+  for (const [a, view] of VIEWS) { const { cell, words, bar, L } = whole({}, a, view); assert.deepEqual(words.map((x) => x[1]), ['60', '%', '40', '%']); assert.deepEqual([words[0], words[2]].map((x) => x.at(-2)), [FOOT_COLORS.buy, FOOT_COLORS.sell]); assert.ok(words[0][3] < words[2][3]); // 48 bought and 32 sold
+    assert.deepEqual(bar.map((q) => q.color), [FOOT_COLORS.buy, FOOT_COLORS.sell]); assert.ok(Math.abs(bar[0].w - 0.6 * cell.w) < 1e-6 && Math.abs(bar[0].w + bar[1].w - cell.w) < 1e-6 && bar[0].x === cell.x && Math.abs(bar[1].x - bar[0].x - bar[0].w) < 1e-6); assert.ok(words[3][2] < footStrip(L.line)); }
+  for (const [buy, sell, says] of [[[0, 0, 0, 0, 0, 0, 0, 5], FOOT.sell.map(() => 0), ['100', '0']], [FOOT.buy.map(() => 0), FOOT.sell, ['0', '100']], [[1, 1, 1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1, 1.1], ['50', '50']], [FOOT.buy, FOOT.buy.map((v) => 2 * v), ['33', '67']]]) assert.deepEqual(whole({ buy, sell }).words.filter((x) => x[1] !== '%').map((x) => x[1]), says);
 });
 
 test('the wall: on the level\'s own line, as wide as the last three closed candles, behind them; under a level held from below, over one held from above; whole, in pieces or thin', () => {

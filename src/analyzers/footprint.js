@@ -1,14 +1,16 @@
 /*
- * Footprint: at which prices of a finished M5 candle the aggressive buyers bought more, and at which the aggressive sellers sold more. Pure.
+ * Footprint: at which prices of a candle (the app: the running M15 candle, src/data/footFeed.js) the aggressive buyers bought more, and at which the aggressive sellers sold more. Pure.
  *  - The candle from its low to its high is cut into ROWS equal steps. `buy`: what takers bought there (bv), `sell`: what takers sold there (v − bv).
- *  - It is made of the 1-second bars the app keeps anyway (src/store/secondStore.js), not of every trade: a second's volume is spread evenly from its low to its high. Against the real trades of six
- *    days of 2026 (1,728 candles) the busiest step was the same one or the next 90.3 % of the times, and who was ahead in a step was right for 89.4 % of the volume.
+ *  - It is made of the 1-second bars the app keeps (src/store/secondStore.js), not of every trade: a second's volume is spread evenly from its low to its high. Against the real trades of six days of
+ *    2026 (2,304 readings of running M15 candles, mockups/footprint/tools/true15.py) the busiest step was the same one or the next 93 % of the times, who was ahead in a step was right for 91 % of the
+ *    volume, and a step's % was off by 2.6 points in the middle (out of M1 candles it would be 6.5).
  *  - The word: 'BUYERS' / 'SELLERS' (one side is ahead by FOOT.side of all the volume), 'EVEN', or 'TRAPPED': one side was well ahead at its own end of the candle (buyers at the top, sellers at the
- *    bottom) and the candle closed far from there.
- * It says what has happened and nothing of what comes: after TRAPPED the next candle went against the stuck side 48.7 % of the times (5,659 candles; mockups/footprint/README.md). Not a chance to win.
+ *    bottom) and the candle's last price is far from there.
+ * It says what has happened and nothing of what comes: after an M15 candle that closed TRAPPED the next one went against the stuck side 48.0 % of the times (1,751 candles; mockups/footprint/README.md).
+ * Not a chance to win.
  */
 export const ROWS = 8;
-/** side: this share of the volume ahead is a side; top: so many steps are an end; stuck: a side's lead there, as a share of all the volume; back: the close is within this share of the far end. Set by how often each word is said. */
+/** side: this share of the volume ahead is a side; top: so many steps are an end; stuck: a side's lead there, as a share of all the volume; back: the last price is within this share of the far end. Set by how often each word is said. */
 export const FOOT = Object.freeze({ side: 0.12, top: 3, stuck: 0.06, back: 0.4 });
 
 /** Adds one bar's ({ h, l, v, bv }) buys and sells to steps of height `step` from the price `lo` up; what lies outside them goes to none. */

@@ -5,11 +5,12 @@ import { ABSORB, absorption } from '../src/analyzers/absorption.js';
 import { flowNormalAt } from '../src/analyzers/volume.js';
 import { SecondBarBuilder } from '../src/data/barBuilder.js';
 import { SecondStore } from '../src/store/secondStore.js';
-import { FootFeed } from '../src/data/footFeed.js';
+import { FootFeed, RETRY_MS, RETRY_MOST_MS } from '../src/data/footFeed.js';
 import { AbsorbFeed } from '../src/data/absorbFeed.js';
 
 /*
- * The Footprint (src/analyzers/footprint.js), the Level Absorption (src/analyzers/absorption.js) and their feeds: read once an M5 close from the seconds and candles the page keeps, with no request.
+ * The Footprint (src/analyzers/footprint.js) of the running M15 candle, the Level Absorption (src/analyzers/absorption.js) of the last closed M5 candles, and their feeds: what they read, when they ask for something (the
+ * Footprint: once, the seconds missing before the running M5 candle; the Absorption: never) and when they say nothing.
  */
 const S = 1000, M1 = 60_000, M5 = 300_000, M15 = 900_000, T = Date.UTC(2026, 0, 14, 15, 10);
 let seed = 7; const rnd = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
@@ -40,18 +41,42 @@ test('footprint: nothing is guessed. No seconds, no volume, one price alone or a
   for (const x of [null, undefined, [], [sec(0, 100, 0, 0), sec(1, 110, 0, 0)], [sec(0, 100, 1, 1), sec(1, 100, 2, 0)], [sec(0, 100, 1, 1), { ...sec(1, 110, 1, 1), bv: NaN }]]) assert.equal(footprint(x), null);
 });
 
-const store = (bars) => { const s = new SecondStore({}, () => { throw new Error('it asked'); }); for (const b of bars) s.bars.set(b.t, b); return s; };
-test('the footprint\'s feed: the last closed candle, once a candle; the same live, out of trades, and after a reload; a second missing or not live: nothing', () => {
-  const bars = seconds(), s = store(bars), feed = new FootFeed({ seconds: s }), a = feed.value({ live: true, openTime: T }); assert.deepEqual(a, footprint(bars)); assert.equal(feed.value({ live: true, openTime: T }), a, 'not worked out again');
-  s.bars.set(T, { ...sec(300, 99_999, 50, 0) }); assert.equal(feed.value({ live: true, openTime: T }), a, 'the running candle does not matter'); assert.deepEqual(new FootFeed({ seconds: store(bars) }).value({ live: true, openTime: T }), a, 'read again');
-  s.prune(T + 2 * M5 + 1); assert.equal(feed.value({ live: true, openTime: T }), a, 'known until the next close, whatever the store has dropped');
-  for (const gone of [T - M5, T - 150 * S, T - S]) { const h = store(bars), g = new FootFeed({ seconds: h }); h.bars.delete(gone); assert.equal(g.value({ live: true, openTime: T }), null); h.bars.set(gone, bars.find((b) => b.t === gone)); assert.deepEqual(g.value({ live: true, openTime: T }), a, 'there once the second is'); }
-  const e = store(bars); e.bars.set(T - 20 * S, { t: T - 20 * S, empty: true }); assert.ok(new FootFeed({ seconds: e }).value({ live: true, openTime: T }), 'a second known to be empty is known');
-  assert.equal(feed.value({ live: false, openTime: T }), null); for (const o of [undefined, {}, { live: true }, { live: true, openTime: null }, { live: true, openTime: NaN }]) assert.equal(feed.value(o), null); assert.equal(new FootFeed().value({ live: true, openTime: T }), null);
-  const next = seconds(T + M5); for (const b of next) s.bars.set(b.t, b); assert.deepEqual(feed.value({ live: true, openTime: T + M5 }), footprint(next));
-  // out of single trades, by the page's own builder
-  const made = [], builder = new SecondBarBuilder((b) => made.push(b)); let t = T - M5; builder.reset(t, 90_000); for (; t < T + 2 * S; t += 137 + Math.floor(500 * rnd())) builder.addTrade({ price: 90_000 + Math.round(4000 * rnd()) / 100, qty: rnd(), time: t, buyerIsMaker: rnd() < 0.5 });
-  const f = new FootFeed({ seconds: store(made) }).value({ live: true, openTime: T }), mine = made.filter((b) => b.t < T); near(sum(f.buy) + sum(f.sell), sum(mine.map((b) => b.v)));
+/** A store that holds these bars; ask(from, to): the exchange (unset: nothing may be asked). */
+const store = (bars, ask = () => { throw new Error('it asked'); }) => { const s = new SecondStore({}, ask); for (const b of bars) s.bars.set(b.t, b); return s; };
+const Q = Date.UTC(2026, 0, 14, 15, 0), M15_ALL = [0, 1, 2].flatMap((i) => seconds(Q + (i + 1) * M5)), upTo = (t) => M15_ALL.filter((b) => b.t < t), settle = async () => { for (let i = 0; i < 20; i++) await null; };
+/** The feed at `now` (moved by the test), as the page calls it. */
+function page(s, now) { const at = { now }, feed = new FootFeed({ seconds: s, now: () => at.now }); return { feed, at, read: (t = at.now, live = true) => { at.now = t; return feed.value({ live, openTime: Math.floor(t / M5) * M5 }); } }; }
+
+test('the footprint\'s feed: the running M15 candle, from its open to the last whole second, across its three M5 candles; from nothing at the next one', () => {
+  const s = store([]), p = page(s, Q); let n = 0;
+  for (const t of [Q + 30 * S, Q + 299 * S, Q + M5 + 1 * S, Q + 2 * M5 - S, Q + 2 * M5 + 100 * S, Q + 3 * M5 - S]) { for (; n < M15_ALL.length && M15_ALL[n].t < t; n++) s.bars.set(M15_ALL[n].t, M15_ALL[n]); const a = p.read(t + 400); assert.deepEqual(a, footprint(upTo(t)), new Date(t).toISOString()); assert.equal(p.read(t + 600), a, 'no second more: not worked out again'); near(sum(a.buy) + sum(a.sell), sum(upTo(t).map((b) => b.v))); assert.deepEqual(page(store(upTo(t)), t + 400).read(), a, 'the same after a reload'); }
+  for (const b of M15_ALL) s.bars.set(b.t, b); const next = seconds(Q + 4 * M5); assert.equal(p.read(Q + 3 * M5 + 200), null, 'just opened: nothing traded'); for (const b of next.slice(0, 40)) s.bars.set(b.t, b); assert.deepEqual(p.read(Q + 3 * M5 + 40 * S), footprint(next.slice(0, 40)), 'the candle before is gone');
+});
+
+test('the footprint\'s feed: not live, no store, nothing new for long: nothing; a quiet second is known, and what the store drops is kept', async () => {
+  const t = Q + M5 + 60 * S, s = store(upTo(t)), p = page(s, t), a = p.read(); assert.ok(a); assert.equal(p.read(t, false), null); assert.equal(p.read(t), a);
+  for (const o of [undefined, {}, { live: true }, { live: true, openTime: null }, { live: true, openTime: NaN }]) assert.equal(p.feed.value(o), null); assert.equal(new FootFeed().value({ live: true, openTime: T }), null);
+  assert.equal(p.read(t + 9 * S), a, 'no trade for some seconds: as it was'); assert.equal(p.read(t + 16 * S), null); await s.prune(t + 2 * M5); assert.equal(s.bars.size < 300, true); assert.equal(p.read(t), a);
+  const e = store(upTo(t)); e.bars.set(t - 20 * S, { t: t - 20 * S, empty: true }); assert.ok(page(e, t).read(), 'a second known to be empty is known');
+});
+
+test('the footprint\'s feed: opened inside the M15 candle, the seconds before the running M5 candle are asked for once, in one request; until then nothing', async () => {
+  const t = Q + 2 * M5 + 70 * S, asked = [], ask = async (from, to) => { asked.push([from, to]); return M15_ALL.filter((b) => b.t >= from && b.t < to); }, s = store(upTo(t).filter((b) => b.t >= Q + 2 * M5), ask), p = page(s, t);
+  assert.equal(p.read(), null); assert.equal(p.read(t + 50), null); await settle(); assert.deepEqual(asked, [[Q, Q + 2 * M5]]); assert.deepEqual(p.read(t + 100), footprint(upTo(t)), 'as on a page that was open all the time');
+  for (let i = 1; i < 60; i++) { for (const b of M15_ALL) if (b.t < t + i * S) s.bars.set(b.t, b); p.read(t + i * S); await settle(); } assert.equal(asked.length, 1);
+  // a hole: only its own seconds; the last second of an M5 candle that is not proved complete yet: no request
+  const h = store(upTo(t).filter((b) => b.t < Q + 100 * S || b.t >= Q + 130 * S), ask), g = page(h, t); asked.length = 0; assert.equal(g.read(), null); await settle(); assert.deepEqual(asked, [[Q + 100 * S, Q + 130 * S]]); assert.deepEqual(g.read(), footprint(upTo(t)));
+  const c = store(upTo(Q + M5 - S)), k = page(c, Q + M5 + 500); assert.deepEqual(k.read(), footprint(upTo(Q + M5 - S))); await settle();
+});
+
+test('the footprint\'s feed: the exchange does not answer: tried again after half a minute, then ever more seldom, and never two at once', async () => {
+  const t = Q + M5 + 20 * S, times = []; let at = 0; const s = store(upTo(t).filter((b) => b.t >= Q + M5), async () => { times.push(at); throw new Error('no'); }), p = page(s, t);
+  for (; at < 280; at++) { for (const b of M15_ALL) if (b.t >= Q + M5 && b.t < t + at * S) s.bars.set(b.t, b); assert.equal(p.read(t + at * S), null); p.read(); await settle(); } assert.deepEqual(times, [0, 30, 90, 210]); assert.deepEqual([RETRY_MS, RETRY_MOST_MS], [30_000, 300_000]);
+});
+
+test('the footprint out of single trades, by the page\'s own builder', () => {
+  const made = [], builder = new SecondBarBuilder((b) => made.push(b)); let t = Q; builder.reset(t, 90_000); for (; t < Q + 2 * M5; t += 137 + Math.floor(500 * rnd())) builder.addTrade({ price: 90_000 + Math.round(4000 * rnd()) / 100, qty: rnd(), time: t, buyerIsMaker: rnd() < 0.5 });
+  const f = page(store(made), Q + 2 * M5).read(); near(sum(f.buy) + sum(f.sell), sum(made.map((b) => b.v))); near(f.hi, Math.max(...made.map((b) => b.h)));
 });
 
 /** Finished M1 and M15 candles up to `end`, each M1 one of 10 (4 bought) between 89_990 and 90_010. */

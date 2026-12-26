@@ -27,7 +27,7 @@
  *    Nothing else stands at the chart's edges: the key level's one label is on its own line (levelTab), so the
  *    candles have the chart's whole height, and in the floating window its whole width.
  *  - In the narrow black margin right of the candles the Expected Move (src/ui/moveDraw.js; only with model.move): one upright bar on the chart's prices, how far price is likely to go in 15 minutes.
- *  - In the narrow black margin left of the candles the Footprint (src/ui/footDraw.js; only with model.foot): one column of eight cells, who traded more at which price of the last closed candle.
+ *  - In a strip of its own left of the candles the Footprint (src/ui/footDraw.js; only with model.foot): one column of eight cells, who traded more at which price of the running M15 candle, and how much in %.
  *  - On the key level's line, behind the last three closed candles, the Level Absorption's wall (src/ui/absorbDraw.js; only with model.absorb): how much came at the level, and whether it held.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a room (src/ui/rangeDraw.js) as high as the box of its candle bodies (it never grows), from its first candle on,
@@ -124,7 +124,7 @@ import { fiveOf, fiveFront } from './fiveDraw.js';
 import { marketOf, marketPanel } from './marketScoreDraw.js';
 import { midlineOf, midlineCards } from './midlineDraw.js';
 import { moveOf, moveBar, moveColumn } from './moveDraw.js';
-import { footOf, footColumn } from './footDraw.js';
+import { footOf, footColumn, footStrip } from './footDraw.js';
 import { absorbOf, absorbWall } from './absorbDraw.js';
 
 export const COLORS = {
@@ -806,13 +806,14 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.view (chartView's input; undefined: none, the chart as ever): scrolled back and zoomed (the dashboard), with
  * a price scale of round numbers in the column right of the candles (kept with a view even without a level engine).
  * ex.move (moveOf's; null: not known; undefined: none, the chart as ever): the Expected Move's bar right of the candles; on the dashboard it stands in the scale's place, in a narrower column.
- * ex.foot (footOf's; null: not known; undefined: none, the chart as ever): the Footprint's column in the margin left of the candles.
+ * ex.foot (footOf's; null: not known, its strip is empty; undefined: none, the chart as ever): the Footprint's column left of the candles, whose box begins right of its strip.
  * ex.absorb (absorbOf's; null: nothing to draw; undefined: none, the chart as ever): the Level Absorption's wall on the key level's line, behind the candles.
  * Returns the view as drawn (undefined without one).
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
   const ls = 0.7 * line, ps = 0.6 * line, slot0 = Math.max(5, 0.4 * line);
-  const area = { x: r.x, y: r.y, w: r.w, h: r.h }, hy = head.y + head.h / 2;
+  const strip = ex.foot === undefined ? 0 : Math.max(0, footStrip(line) - r.x); // the Footprint's: what the margin lacks
+  const area = { x: r.x + strip, y: r.y, w: r.w - strip, h: r.h }, hy = head.y + head.h / 2;
   const labelW = text(c, ch.label, head.x, hy, ls, COLORS.info, { maxW: head.w * 0.4 });
   const LV = ex.level; // undefined: no level engine (the chart as ever); null: none now; else the key level (levelOf)
   // the narrow column at the right: only on the dashboard, for its price scale, and only as wide as a price needs; with the Expected Move's bar in its place narrower still
@@ -1018,7 +1019,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
   else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
   if (ex.move) moveBar(c, ex.move, { box: { x0: right, x1: ex.width, y0: area.y, y1: area.y + area.h }, py, line }, { roundRect }); // the Expected Move, right of the candles
-  if (ex.foot) footColumn(c, ex.foot, { area, line }); // the Footprint, left of the candles
+  if (ex.foot) footColumn(c, ex.foot, { area, line }, { text, measure }); // the Footprint, left of the candles
   marketAt(c, ex.market, head, ls, labelW, leftW, badgeEnd); // the market score, on the top line, over everything of the chart
   midlineAt(c, ex.midline, head, ls, labelW, badgeEnd); // the Midline's two cards, on the badge's other side
   return seenView;
@@ -1740,7 +1741,7 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * before the badge (src/ui/midlineDraw.js); with the key missing the picture is drawn exactly as before.
  * move (optional, src/data/moveFeed.js; null: not known): how far price is likely to go in the next 15 minutes, one upright bar right of the candles (src/ui/moveDraw.js; nothing while the data is
  * not live); on the dashboard the scale of round numbers makes room for it. With the key missing the picture is drawn exactly as before.
- * foot (optional, src/data/footFeed.js; null: not known): at which prices of the last closed candle buyers or sellers traded more, one column left of the candles (src/ui/footDraw.js); absorb
+ * foot (optional, src/data/footFeed.js; null: not known): at which prices of the running M15 candle buyers or sellers traded more, and how much in %, one column left of the candles (src/ui/footDraw.js); absorb
  * (optional, src/data/absorbFeed.js; null: nothing): how much came at the key level and whether it held, a wall on its line (src/ui/absorbDraw.js). Both only while the data is live; with the keys
  * missing the picture is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the

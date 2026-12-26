@@ -2,6 +2,15 @@
 
 মালিক **F5 ও L1** বেছেছেন; দুটিই এখন অ্যাপে আছে (মূল [`README.md`](../../README.md)-এর "Footprint ও Level Absorption" অংশ)। বাকি নকশাগুলো শুধু এখানে।
 
+**পরে মালিকের কথায় F5 বদলেছে:** কলামটি এখন চলতি **M15** ক্যান্ডেলের, বড়, প্রতি ঘরে %, আর নিচে পুরো ক্যান্ডেলের মোট ক্রেতা ও বিক্রেতা %। নিচের লেখা ও মাপ প্রথম নকশার (শেষ বন্ধ M5 ক্যান্ডেল)। চলতি M15-এর % আসল ট্রেডের সাথে মেলানো ([`data/true15.json`](data/true15.json), ৬ দিন, ২,৩০৪ বার):
+
+| কী থেকে | % কত এদিক-ওদিক (মাঝামাঝি) | কে এগিয়ে ঠিক | ব্যস্ত ঘর একই বা পাশেরটি |
+|---|---|---|---|
+| **১ সেকেন্ডের bar (অ্যাপে এটিই)** | ২.৬ পয়েন্ট | ৯১.২% | ৯৩.০% |
+| M1 ক্যান্ডেল | ৬.৫ পয়েন্ট | ৮২.৫% | ৮০.৩% |
+
+তাই M15-এর মাঝখানে অ্যাপ খুললে আগের সেকেন্ডগুলো একটি ছোট অনুরোধে আনা হয়; M1 ক্যান্ডেল দিয়ে অনুরোধ ছাড়াই হতো, কিন্তু % ভুল হতো বেশি।
+
 | ছবি | কী আছে |
 |---|---|
 | [`png/footprint.png`](png/footprint.png) | Footprint-এর পাঁচ নকশা: F1 – F5 |
@@ -52,7 +61,10 @@ python3 -I tools/fetch.py && node tools/candles.mjs && node tools/levels.mjs   #
 python3 -I tools/true.py && node tools/words.mjs && node tools/words2.mjs      # শর্ত ১ ও বাছাইয়ের অংশ
 node tools/final.mjs                                                            # শর্ত ২ – ৪
 node tools/moments.mjs && node tools/pictures.mjs && node tools/pictures.mjs check
-node tools/docs.mjs same    # অ্যাপের আঁকা বনাম বাছাই করা নকশা: ৫৪ ছবিতে ০ পিক্সেল তফাত
+python3 -I tools/true15.py  # চলতি M15-এর Footprint বনাম আসল ট্রেড
+python3 -I tools/trap15.py all # কমলা দাগ চলতি M15 ক্যান্ডেলে কতক্ষণ থাকে, পরের ক্যান্ডেল কোন দিকে
+node tools/moments.mjs m15  # M15 ক্যান্ডেলের মাঝের আসল মুহূর্ত
+node tools/docs.mjs same    # অ্যাপের দেয়াল বনাম L1 নকশা: ১৫ ছবিতে ০ পিক্সেল তফাত
 node tools/docs.mjs         # docs/pip-foot.png
 node tools/live.mjs         # আসল অ্যাপ, আসল লাইভ ডেটায়, একটি M5 ক্লোজ পেরিয়ে → data/live.json
 ```
