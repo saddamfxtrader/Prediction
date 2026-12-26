@@ -27,6 +27,8 @@
  *    Nothing else stands at the chart's edges: the key level's one label is on its own line (levelTab), so the
  *    candles have the chart's whole height, and in the floating window its whole width.
  *  - Right under the time left the Close Odds (src/ui/oddsDraw.js; only with model.odds): a small tile, how often the running M5 candle closes on the side it is on now, in %.
+ *  - Left of that tile Draw on Liquidity (src/ui/liquidityDraw.js; only with model.liquidity): which of the two nearest untouched M15 swings price reaches first, BSL (above) or SSL (below), in %; and an arrow head
+ *    at each of their prices in the narrow margin right of the candles.
  *  - In the narrow black margin right of the candles the Expected Move (src/ui/moveDraw.js; only with model.move): one upright bar on the chart's prices, how far price is likely to go in 15 minutes.
  *  - In a strip of its own left of the candles the Footprint (src/ui/footDraw.js; only with model.foot): one column of eight cells, who traded more at which price of the running M15 candle, and how much in %.
  *  - On the key level's line, behind the last three closed candles, the Level Absorption's wall (src/ui/absorbDraw.js; only with model.absorb): how much came at the level, and whether it held; and at the
@@ -133,6 +135,7 @@ import { moveOf, moveBar, moveColumn } from './moveDraw.js';
 import { footOf, footColumn, footStrip } from './footDraw.js';
 import { whaleRowOf, whalePlace, whaleRow, WHALE_SIZE } from './whaleDraw.js';
 import { oddsOf, oddsPlace, oddsTile } from './oddsDraw.js';
+import { liquidityOf, liquidityPlace, liquidityTile, liquidityHeads } from './liquidityDraw.js';
 import { absorbOf, absorbWall, absorbPlace, absorbRow } from './absorbDraw.js';
 import { touchOf, touchWidth, touchPart, touchStrip } from './touchDraw.js';
 import { breaksOf, breakBeads, breakWords } from './breakDraw.js';
@@ -824,6 +827,7 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.whale (whaleRowOf's; null or undefined: none, the chart as ever; not without ex.foot): the Whale Tracker's row under that column; the event's tile then begins that much lower.
  * ex.event (eventOf's; null or undefined: none, the chart as ever): the Event Risk Clock's tile in the Footprint's strip.
  * ex.odds (oddsOf's; null: nothing to say just now, its place is kept; undefined: none, the chart as ever): the Close Odds' tile under the time left.
+ * ex.liquidity (liquidityOf's; null: nothing to say just now, its place is kept; undefined: none, the chart as ever; not without ex.odds): Draw on Liquidity's tile left of that one, and its arrow heads right of the candles.
  * Returns the view as drawn (undefined without one).
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
@@ -1007,10 +1011,12 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // the key level's label: on its line, clear of those rows; every other word keeps clear of it
   // (on the chart's own price scale, a line that is off the chart: its label at that edge, as for a level beyond the scale)
   const lvAt = lvP?.scale && own && !onChart(py(LV.price)) ? { ...lvP, scale: false, side: py(LV.price) < area.y ? 1 : -1 } : lvP;
-  const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken, touch: ex.touch ?? null }) : null;
-  // the Close Odds: right under the time left, over the candles; every word and plate but that label, which never comes so far, keeps clear of its place
   const oddsAt = ex.odds !== undefined && leftW ? oddsPlace(c, { right: Math.min(head.x + head.w, right - 0.02 * line), clock: measure(c, '0:00', ls), top: area.y, line }, measure) : null;
+  const poolAt = ex.liquidity !== undefined && oddsAt ? liquidityPlace(c, { odds: oddsAt, line }, measure) : null;
+  const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken, touch: ex.touch ?? null, clear: poolAt }) : null;
+  // the Close Odds right under the time left and Draw on Liquidity left of it, over the candles: every word and plate keeps clear of their places (that label never comes so far as the first, and turns under the rows before the second)
   if (oddsAt) taken.push(oddsAt);
+  if (poolAt) taken.push(poolAt);
   const absorbAt = ex.absorb ? absorbPlace(c, ex.absorb, { tab, area, right, line, rows: taken }, measure) : null; // the level on M1, M5 and M15: a small row at its label
   const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what DIP's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
   if (tab) taken.push(tab);
@@ -1042,15 +1048,15 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // the dashboard's price scale: round numbers in the column, clear of the key level's line
   // (hi and lo: the prices at the box's top and bottom)
   if (V && scaled) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area, gut, line, levelY: lvAt?.scale ? py(LV.price) : null, priceY: priceLine ? priceY : null });
-  if (BW) breakWords(c, ex.breaks, BW, { taken: [tab, absorbAt, oddsAt].filter(Boolean), text, measure, roundRect });
-  if (oddsAt && ex.odds) {
-    const bare = list.some((b, i) => { const m = midOf(i0 + i); return m + slot / 2 > oddsAt.x0 && m - slot / 2 < oddsAt.x1 && py(b.h) < oddsAt.y1 && py(b.l) > oddsAt.y0; });
-    oddsTile(c, ex.odds, oddsAt, line, bare, { text, rimmed, measure, roundRect });
-  }
+  if (BW) breakWords(c, ex.breaks, BW, { taken: [tab, absorbAt, oddsAt, poolAt].filter(Boolean), text, measure, roundRect });
+  const behind = (at) => list.some((b, i) => { const m = midOf(i0 + i); return m + slot / 2 > at.x0 && m - slot / 2 < at.x1 && py(b.h) < at.y1 && py(b.l) > at.y0; }); // a candle reaches up to a tile
+  if (oddsAt && ex.odds) oddsTile(c, ex.odds, oddsAt, line, behind(oddsAt), { text, rimmed, measure, roundRect });
+  if (poolAt && ex.liquidity) liquidityTile(c, ex.liquidity, poolAt, line, behind(poolAt), { text, rimmed, measure, roundRect });
   const plate = { area, right, line, words: topWords, text, measure, roundRect, alpha };
   if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
   else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
   if (ex.move) moveBar(c, ex.move, { box: { x0: right, x1: ex.width, y0: area.y, y1: area.y + area.h }, py, line }, { roundRect }); // the Expected Move, right of the candles
+  if (poolAt && ex.liquidity) liquidityHeads(c, ex.liquidity, { x: right, x1: ex.width, y0: area.y, y1: area.y + area.h, py, line }); // where the two pools are, there too
   if (ex.foot) footColumn(c, ex.foot, { area, line, more: under }, { text, measure }); // the Footprint, left of the candles
   if (whaleY !== null) whaleRow(c, ex.whale, { end: whaleY, line }, { text, measure }); // the Whale Tracker, its third row
   if (eventAt) eventMark(c, ex.event, eventAt, line, { text, measure, roundRect }); // the Event Risk Clock, under it
@@ -1202,9 +1208,10 @@ const TAB_REACH = 0.75, TAB_WIDEST = 0.62;
  * Where the key level's label stands and what it says: { x0, x1, y0, y1, parts, arrow, stem }.
  * P: levelPlan's; y: the line's height; rows: the boxes of the rows at the chart's top left, which it never lies on.
  * touch: the chance to touch the level, whole % (src/ui/touchDraw.js): it stands in the distance's place; null: the distance as ever.
+ * clear: a tile's box (src/ui/liquidityDraw.js), or null: beside the rows the label would lie on it: it hangs under them instead.
  * arrow: ±1 off the scale (there is no line: the label stands at that edge); stem: the line's height when the label hangs under the rows.
  */
-function levelTab(c, lv, P, { y, area, right, line, rows, touch }) {
+function levelTab(c, lv, P, { y, area, right, line, rows, touch, clear = null }) {
   const size = TAB.size * line, h = TAB.height * line, pad = TAB.pad * line, gap = TAB.gap * line;
   const state = lv.st === 'REJECT' && lv.dev ? 'REJECT?' : lv.st, tone = lv.st === 'BROKEN' ? LEVEL_COLORS.dim : LEVEL_COLORS.line;
   const arrow = P.scale ? 0 : P.side, lead = arrow ? size + 0.5 * gap : 0;
@@ -1222,7 +1229,7 @@ function levelTab(c, lv, P, { y, area, right, line, rows, touch }) {
   else if (y0 < under && rows.length) {
     const end = Math.max(...rows.filter((o) => o.y1 > y0).map((o) => o.x1), area.x) + 0.25 * line;
     x0 = area.x + Math.ceil((end - area.x) / line) * line; // (a whole line at a time: it does not creep with the rows' digits)
-    if (x0 + w > area.x + TAB_REACH * (right - area.x)) { x0 = area.x; y0 = under; stem = y; }
+    if (x0 + w > area.x + TAB_REACH * (right - area.x) || (clear && x0 + w > clear.x0 - 0.04 * line && x0 < clear.x1 && y0 < clear.y1 + 0.04 * line && y0 + h > clear.y0)) { x0 = area.x; y0 = under; stem = y; }
   }
   y0 = Math.min(y0, lowest);
   return { x0, x1: x0 + w, y0, y1: y0 + h, parts, arrow, stem, size, tone, lead, touch };
@@ -1789,6 +1796,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * null, with the key missing or while the data is not live the picture is drawn exactly as before.
  * odds (optional, src/analyzers/closeOdds.js; null: nothing to say just now, its place is kept): how often the running M5 candle closes on the side it is on now, a small tile under the time left
  * (src/ui/oddsDraw.js); with the key missing or while the data is not live the picture is drawn exactly as before.
+ * liquidity (optional, src/data/liquidityFeed.js; null: nothing to say just now, its place is kept): which of the two nearest pools price reaches first and where they are, a tile left of that one and two arrow heads
+ * right of the candles (src/ui/liquidityDraw.js); with the key missing, without odds or while the data is not live the picture is drawn exactly as before.
  * event (optional, src/analyzers/eventClock.js; null: none is near): the event of known time that is near, a small tile under the Footprint's column (src/ui/eventDraw.js); null, with the key missing or while the
  * data is not live the picture is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
@@ -1845,6 +1854,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     touch: model.live ? touchOf(model.touch) : null,
     breaks: model.live ? breaksOf(model.breaks) : null,
     odds: model.odds === undefined || !model.live ? undefined : oddsOf(model.odds),
+    liquidity: model.liquidity === undefined || !model.live ? undefined : liquidityOf(model.liquidity),
     event: model.live ? eventOf(model.event) : null,
   });
   const share = score ? shareSmc(L.smc, L.line) : null;
