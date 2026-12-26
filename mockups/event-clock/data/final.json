@@ -1,0 +1,144 @@
+{
+ "cpi": {
+  "events": 6,
+  "usual": 87,
+  "median R": 1.835,
+  "usual median": 0.914,
+  "times": 2.01,
+  "95%": [
+   1.52,
+   4.11
+  ],
+  "by year": [
+   2.01
+  ],
+  "beyond far %": [
+   66.7,
+   17.2
+  ],
+  "pass": true
+ },
+ "jobs": {
+  "events": 7,
+  "usual": 87,
+  "median R": 1.886,
+  "usual median": 0.914,
+  "times": 2.06,
+  "95%": [
+   1.39,
+   2.68
+  ],
+  "by year": [
+   2.06
+  ],
+  "beyond far %": [
+   71.4,
+   17.2
+  ],
+  "pass": true
+ },
+ "ppi": {
+  "events": 7,
+  "usual": 87,
+  "median R": 1.593,
+  "usual median": 0.914,
+  "times": 1.74,
+  "95%": [
+   0.84,
+   2.45
+  ],
+  "by year": [
+   1.74
+  ],
+  "beyond far %": [
+   57.1,
+   17.2
+  ],
+  "pass": true
+ },
+ "pce": {
+  "events": 7,
+  "usual": 347,
+  "median R": 1.028,
+  "usual median": 0.981,
+  "times": 1.05,
+  "95%": [
+   0.88,
+   3.91
+  ],
+  "by year": [
+   1.05
+  ],
+  "beyond far %": [
+   28.6,
+   22.5
+  ],
+  "pass": false
+ },
+ "fomc": {
+  "events": 4,
+  "usual": 130,
+  "median R": 4.547,
+  "usual median": 0.911,
+  "times": 4.99,
+  "95%": [
+   2.04,
+   8.39
+  ],
+  "by year": [
+   4.99
+  ],
+  "beyond far %": [
+   100.0,
+   14.6
+  ],
+  "pass": true
+ },
+ "talk": {
+  "events": 4,
+  "usual": 130,
+  "median R": 1.199,
+  "usual median": 0.864,
+  "times": 1.39,
+  "95%": [
+   0.89,
+   2.9
+  ],
+  "by year": [
+   1.39
+  ],
+  "beyond far %": [
+   25.0,
+   10.0
+  ],
+  "pass": true
+ },
+ "New York opens": {
+  "events": 82,
+  "usual": 164,
+  "median R": 1.489,
+  "usual median": 0.903,
+  "times": 1.65,
+  "95%": [
+   1.4,
+   1.97
+  ],
+  "by year": [
+   1.65
+  ],
+  "beyond far %": [
+   47.6,
+   19.5
+  ],
+  "pass": true
+ },
+ "together": {
+  "events": 117,
+  "times": 1.69,
+  "95%": [
+   1.52,
+   1.98
+  ],
+  "pass": true
+ }
+}

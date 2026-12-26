@@ -1,0 +1,132 @@
+{
+ "pictures without a design that differ from the app": 0,
+ "pictures not live or without an event with anything new": 0,
+ "rows": [
+  {
+   "id": "E1",
+   "size": "wide",
+   "candles where they were": true,
+   "picture changed %": 0.27,
+   "of the candles' box %": 0.27
+  },
+  {
+   "id": "E2",
+   "size": "wide",
+   "candles where they were": true,
+   "picture changed %": 0.23,
+   "of the candles' box %": 0.23
+  },
+  {
+   "id": "E3",
+   "size": "wide",
+   "candles where they were": true,
+   "picture changed %": 0.27,
+   "of the candles' box %": 0
+  },
+  {
+   "id": "E4",
+   "size": "wide",
+   "candles where they were": true,
+   "picture changed %": 0.2,
+   "of the candles' box %": 0
+  },
+  {
+   "id": "E5",
+   "size": "wide",
+   "candles where they were": true,
+   "picture changed %": 0.55,
+   "of the candles' box %": 0.55
+  },
+  {
+   "id": "E6",
+   "size": "wide",
+   "candles where they were": true,
+   "picture changed %": 0.24,
+   "of the candles' box %": 0
+  },
+  {
+   "id": "E1",
+   "size": "tall",
+   "candles where they were": true,
+   "picture changed %": 0.15,
+   "of the candles' box %": 0.15
+  },
+  {
+   "id": "E2",
+   "size": "tall",
+   "candles where they were": true,
+   "picture changed %": 0.14,
+   "of the candles' box %": 0.14
+  },
+  {
+   "id": "E3",
+   "size": "tall",
+   "candles where they were": true,
+   "picture changed %": 0.15,
+   "of the candles' box %": 0
+  },
+  {
+   "id": "E4",
+   "size": "tall",
+   "candles where they were": true,
+   "picture changed %": 0.11,
+   "of the candles' box %": 0
+  },
+  {
+   "id": "E5",
+   "size": "tall",
+   "candles where they were": true,
+   "picture changed %": 0.32,
+   "of the candles' box %": 0.32
+  },
+  {
+   "id": "E6",
+   "size": "tall",
+   "candles where they were": true,
+   "picture changed %": 0.13,
+   "of the candles' box %": 0
+  },
+  {
+   "id": "E1",
+   "size": "board",
+   "candles where they were": true,
+   "picture changed %": 0.2,
+   "of the candles' box %": 0.2
+  },
+  {
+   "id": "E2",
+   "size": "board",
+   "candles where they were": true,
+   "picture changed %": 0.18,
+   "of the candles' box %": 0.18
+  },
+  {
+   "id": "E3",
+   "size": "board",
+   "candles where they were": true,
+   "picture changed %": 0.2,
+   "of the candles' box %": 0
+  },
+  {
+   "id": "E4",
+   "size": "board",
+   "candles where they were": true,
+   "picture changed %": 0.15,
+   "of the candles' box %": 0
+  },
+  {
+   "id": "E5",
+   "size": "board",
+   "candles where they were": true,
+   "picture changed %": 0.43,
+   "of the candles' box %": 0.43
+  },
+  {
+   "id": "E6",
+   "size": "board",
+   "candles where they were": true,
+   "picture changed %": 0.18,
+   "of the candles' box %": 0
+  }
+ ]
+}
