@@ -31,6 +31,7 @@
  *  - On the key level's line, behind the last three closed candles, the Level Absorption's wall (src/ui/absorbDraw.js; only with model.absorb): how much came at the level, and whether it held; and at the
  *    level's label a small row, the same on M1, M5 and M15.
  *  - In the level's label, in the distance's place, the Touch Probability (src/ui/touchDraw.js; only with model.touch): the chance in % that price touches the level within 30 minutes, and a thin strip as long.
+ *  - At the price of a key level that broke, the Break Watch (src/ui/breakDraw.js; only with model.breaks): a bead at every M5 close beyond it, then FAKE (price came back) or HELD.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a room (src/ui/rangeDraw.js) as high as the box of its candle bodies (it never grows), from its first candle on,
  *    with a thick outline, its small volume profile from the left edge while its own candles are shown, and
@@ -129,6 +130,7 @@ import { moveOf, moveBar, moveColumn } from './moveDraw.js';
 import { footOf, footColumn, footStrip } from './footDraw.js';
 import { absorbOf, absorbWall, absorbPlace, absorbRow } from './absorbDraw.js';
 import { touchOf, touchWidth, touchPart, touchStrip } from './touchDraw.js';
+import { breaksOf, breakBeads, breakWords } from './breakDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -812,6 +814,7 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.foot (footOf's; null: not known, its strip is empty; undefined: none, the chart as ever): the Footprint's column left of the candles, whose box begins right of its strip.
  * ex.absorb (absorbOf's; null: nothing to draw; undefined: none, the chart as ever): the Level Absorption's wall on the key level's line, behind the candles, and its row of M1, M5 and M15 at the level's label.
  * ex.touch (touchOf's; null or undefined: none, the label as ever): the Touch Probability in the key level's label.
+ * ex.breaks (breaksOf's; null or undefined: none, the chart as ever): the Break Watch, a line with beads at a broken key level's price and its word, over the candles.
  * Returns the view as drawn (undefined without one).
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
@@ -1017,11 +1020,14 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     c.fillRect(area.x, py(ch.price) - price / 2, area.w, price);
     c.globalAlpha = was;
   }
+  const BW = ex.breaks ? { py, midOf, objs, area, right, slot, line } : null; // the Break Watch: its beads under the key level's label, its words clear of it
+  if (BW) { clipOn(); breakBeads(c, ex.breaks, BW); clipOff(); }
   if (tab) tabFront(c, LV, tab, line);
   if (absorbAt) absorbRow(c, ex.absorb, absorbAt, line, { text, roundRect, colors: { plate: LEVEL_COLORS.tab, rim: alpha(tab.tone, 0.45), name: COLORS.muted, line: LEVEL_COLORS.line } });
   // the dashboard's price scale: round numbers in the column, clear of the key level's line
   // (hi and lo: the prices at the box's top and bottom)
   if (V && scaled) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area, gut, line, levelY: lvAt?.scale ? py(LV.price) : null, priceY: priceLine ? priceY : null });
+  if (BW) breakWords(c, ex.breaks, BW, { taken: [tab, absorbAt].filter(Boolean), text, measure, roundRect });
   const plate = { area, right, line, words: topWords, text, measure, roundRect, alpha };
   if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
   else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
@@ -1756,6 +1762,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * missing the picture is drawn exactly as before.
  * touch (optional, src/data/touchFeed.js; null: not known, or price is at the level): the chance in whole % that price touches the key level within 30 minutes, in the level's label where the distance stood
  * (src/ui/touchDraw.js); null, with the key missing or while the data is not live the label is drawn exactly as before.
+ * breaks (optional, src/data/breakFeed.js; null: none, or not known): what became of the last breaks of the key level, beads and a word at the broken price (src/ui/breakDraw.js); null, with the key missing or
+ * while the data is not live the picture is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * view (optional; only the dashboard's chart, src/ui/chartBoard.js, has one: the floating window is drawn
@@ -1807,6 +1815,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     foot: model.foot === undefined ? undefined : model.live ? footOf(model.foot) : null,
     absorb: model.absorb === undefined ? undefined : model.live ? absorbOf(model.absorb) : null,
     touch: model.live ? touchOf(model.touch) : null,
+    breaks: model.live ? breaksOf(model.breaks) : null,
   });
   const share = score ? shareSmc(L.smc, L.line) : null;
   smcLine(c, model.smc ?? smcOf(null), share?.six ?? L.smc, L.line);

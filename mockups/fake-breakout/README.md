@@ -1,6 +1,6 @@
 # Fake Breakout Judge: পরীক্ষা ও মকআপ
 
-শুধু মকআপ ও মাপজোখ। **অ্যাপের কোনো ফাইল (`src/`) বদলানো হয়নি।** এটি জেতার সম্ভাবনা নয়।
+**W6 এখন অ্যাপে আছে** (`src/analyzers/breaks.js`, `src/data/breakFeed.js`, `src/ui/breakDraw.js`)। এই ফোল্ডারে পরীক্ষা, ছয়টি নকশা ও টুল। এটি জেতার সম্ভাবনা নয়।
 
 ## ফল: আগাম বলা যায় না
 
@@ -51,4 +51,10 @@ node tools/breaks.mjs 0 23
 python3 -I tools/choose.py && python3 -I tools/more.py stay6 && python3 -I tools/facts.py
 node tools/list.mjs && node tools/moments.mjs
 node tools/pictures.mjs check && node tools/pictures.mjs
+node tools/docs.mjs same && node tools/docs.mjs
+node tools/live.mjs
 ```
+
+`docs.mjs same`: অ্যাপের নিজের ভাঙন ও ছবি মকআপের সাথে মেলায়; `docs.mjs`: `docs/pip-breaks.png` আঁকে; `live.mjs`: আসল অ্যাপ লাইভ ডেটায়, Binance-এর নিজের ক্যান্ডেল থেকে করা হিসাবের সাথে।
+
+**মকআপ ও অ্যাপের তফাত:** অ্যাপ M5-এর চলতি Range-ও ধরে, চার্টের লেভেল যেমন ধরে; মকআপের পুরোনো লেভেলে তা ছিল না। তাই ছয়টি মুহূর্তের দুটিতে ভাঙন একটু আলাদা (`quick`, `none`)।

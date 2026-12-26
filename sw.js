@@ -1,8 +1,9 @@
 // App shell only. Market data is never cached. Network first, cache as offline fallback.
-const CACHE = 'btc-candle-v101';
+const CACHE = 'btc-candle-v102';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
   './src/analyzers/absorption.js',
+  './src/analyzers/breaks.js',
   './src/analyzers/dip.js',
   './src/analyzers/doubles.js',
   './src/analyzers/engulfing.js',
@@ -33,6 +34,7 @@ const SHELL = [
   './src/core/utils.js',
   './src/data/absorbFeed.js',
   './src/data/barBuilder.js',
+  './src/data/breakFeed.js',
   './src/data/dipFeed.js',
   './src/data/doubleFeed.js',
   './src/data/fiveFeed.js',
@@ -63,6 +65,7 @@ const SHELL = [
   './src/store/db.js',
   './src/store/secondStore.js',
   './src/ui/absorbDraw.js',
+  './src/ui/breakDraw.js',
   './src/ui/adxCard.js',
   './src/ui/adxDraw.js',
   './src/ui/chartBoard.js',
