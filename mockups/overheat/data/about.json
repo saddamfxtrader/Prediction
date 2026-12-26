@@ -1,0 +1,164 @@
+{
+ "BTC, 2025 to 13 July 2026": {
+  "by heat": {
+   "1 to 1.25": [
+    [
+     53.2,
+     52.3,
+     54.0
+    ],
+    19455
+   ],
+   "1.25 to 1.5": [
+    [
+     54.9,
+     53.8,
+     56.0
+    ],
+    9884
+   ],
+   "1.5 to 2": [
+    [
+     55.3,
+     54.1,
+     56.4
+    ],
+    8666
+   ],
+   "2 to 3": [
+    [
+     55.0,
+     53.2,
+     57.0
+    ],
+    4696
+   ],
+   "3 to 99": [
+    [
+     54.3,
+     50.9,
+     57.6
+    ],
+    1692
+   ]
+  },
+  "spells a day": 36.2,
+  "minutes a spell: quarter, half, three quarters, nine of ten": [
+   1.0,
+   1.0,
+   3.0,
+   5.0
+  ],
+  "hot, % of the time": 5.5
+ },
+ "six coins, 14 August to 20 December 2026": {
+  "by heat": {
+   "1 to 1.25": [
+    [
+     55.3,
+     54.0,
+     56.6
+    ],
+    22228
+   ],
+   "1.25 to 1.5": [
+    [
+     56.2,
+     54.6,
+     57.8
+    ],
+    10814
+   ],
+   "1.5 to 2": [
+    [
+     56.2,
+     54.1,
+     58.5
+    ],
+    9126
+   ],
+   "2 to 3": [
+    [
+     55.1,
+     51.9,
+     58.4
+    ],
+    5195
+   ],
+   "3 to 99": [
+    [
+     57.7,
+     53.1,
+     62.8
+    ],
+    2283
+   ]
+  },
+  "spells a day": 30.1,
+  "minutes a spell: quarter, half, three quarters, nine of ten": [
+   1.0,
+   1.0,
+   3.0,
+   4.0
+  ],
+  "hot, % of the time": 4.5
+ },
+ "BTC, January to June 2026, at every hot minute": {
+  "hot minutes": 14488,
+  "five-minute call to the same side": {
+   "% of the hot minutes": 15.3,
+   "minutes": 2211
+  },
+  "five-minute call to the other side": {
+   "% of the hot minutes": 0.0,
+   "minutes": 6
+  },
+  "no five-minute call": {
+   "% of the hot minutes": 84.7,
+   "went back": [
+    55.2,
+    53.9,
+    56.4
+   ],
+   "minutes": 12271
+  },
+  "DIP to the same side": {
+   "% of the hot minutes": 1.8,
+   "went back": [
+    63.2,
+    55.8,
+    71.0
+   ],
+   "minutes": 261
+  },
+  "DIP to the other side": {
+   "% of the hot minutes": 0.1,
+   "went back": [
+    20.0,
+    0.0,
+    38.5
+   ],
+   "minutes": 15
+  },
+  "DON'T CHASE": {
+   "% of the hot minutes": 15.8,
+   "went back": [
+    56.9,
+    54.0,
+    60.0
+   ],
+   "minutes": 2296
+  },
+  "neither DIP nor DON'T CHASE nor a call": {
+   "% of the hot minutes": 68.6,
+   "went back": [
+    54.8,
+    53.5,
+    56.2
+   ],
+   "minutes": 9941
+  },
+  "of the five-minute calls, % at a hot minute": 18.4,
+  "of the DIP minutes, % hot": 4.8
+ }
+}

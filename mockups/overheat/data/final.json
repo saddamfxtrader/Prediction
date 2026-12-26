@@ -1,0 +1,75 @@
+{
+ "at M5 closes": {
+  "went back": [
+   55.7,
+   53.9,
+   57.5
+  ],
+  "times": 4450,
+  "a day": 11.5
+ },
+ "at every minute": {
+  "went back": [
+   54.9,
+   53.4,
+   56.4
+  ],
+  "times": 24431,
+  "a day": 63.1
+ },
+ "30 seconds late": {
+  "went back": [
+   54.3,
+   52.8,
+   55.7
+  ],
+  "times": 24344,
+  "a day": 62.9
+ },
+ "after a run up": [
+  55.0,
+  53.2,
+  56.9
+ ],
+ "after a run down": [
+  54.8,
+  52.8,
+  56.8
+ ],
+ "each": {
+  "BNBUSDT": {
+   "went back": [
+    53.5,
+    51.8,
+    55.1
+   ],
+   "times": 9302,
+   "a day": 72.1
+  },
+  "DOGEUSDT": {
+   "went back": [
+    56.1,
+    54.3,
+    57.9
+   ],
+   "times": 8246,
+   "a day": 63.9
+  },
+  "ADAUSDT": {
+   "went back": [
+    55.4,
+    53.8,
+    57.1
+   ],
+   "times": 6883,
+   "a day": 53.4
+  }
+ },
+ "pass": {
+  "1 M5 closes": true,
+  "2 every minute": true,
+  "3 30 s late": true,
+  "4 up and down": true,
+  "5 each coin": true
+ }
+}
