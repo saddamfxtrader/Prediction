@@ -1,0 +1,132 @@
+{
+ "pictures without a design that differ from the app": 0,
+ "pictures not live with anything new": 0,
+ "rows": [
+  {
+   "size": "wide",
+   "design": "DL1",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.59,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "DL2",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.25,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "DL3",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.13,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "DL4",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.47,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "DL5",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "DL6",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.63,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "DL1",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.26,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "DL2",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.11,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "DL3",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.05,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "DL4",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.19,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "DL5",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "DL6",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.23,
+   "without its plate": 1
+  },
+  {
+   "size": "board",
+   "design": "DL1",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.3,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "DL2",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.15,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "DL3",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.06,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "DL4",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.26,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "DL5",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "DL6",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.33,
+   "without its plate": 2
+  }
+ ]
+}

@@ -28,16 +28,19 @@ export function oddsPlace(c, { right, clock, top, line }, measure) {
   return { x0: right - w, x1: right, y0, y1: y0 + ODDS_SIZE.height * line };
 }
 
+/** A tile's ground: dark, the part of it that says how sure in the tone, from ODDS_LOOK.sure on all of it; and its rim. v: { side, pct }; at: its place. */
+export function tileGround(c, v, at, line, { roundRect }) {
+  const C = ODDS_COLORS, up = v.side > 0, sure = v.pct >= ODDS_LOOK.sure, tone = v.pct < ODDS_LOOK.even ? C.even : up ? C.up : C.down, w = at.x1 - at.x0, h = at.y1 - at.y0, r = ODDS_SIZE.corner * line, part = (v.pct - 50) / 50;
+  roundRect(c, at.x0, at.y0, w, h, r); c.fillStyle = sure ? (up ? C.upDeep : C.downDeep) : C.plate; c.fill();
+  if (!sure && part > 0) { const was = c.globalAlpha; c.save(); roundRect(c, at.x0, at.y0, w, h, r); c.clip(); c.globalAlpha = was * ODDS_LOOK.fill; c.fillStyle = tone; c.fillRect(at.x0, at.y0, w * part, h); c.restore(); }
+  const b = Math.max(1.2, 0.024 * line); c.lineWidth = b; c.strokeStyle = sure ? tone : C.rim; roundRect(c, at.x0 + b / 2, at.y0 + b / 2, w - b, h - b, r); c.stroke();
+}
+
 /** v: oddsOf's; at: oddsPlace's; bare: a candle is there. T: the picture's own { text, rimmed, measure, roundRect }. */
 export function oddsTile(c, v, at, line, bare, { text, rimmed, measure, roundRect }) {
   const C = ODDS_COLORS, up = v.side > 0, even = v.pct < ODDS_LOOK.even, sure = v.pct >= ODDS_LOOK.sure && !bare, tone = even ? C.even : up ? C.up : C.down, ink = bare ? (even ? C.white : tone) : even ? C.even : C.white;
-  const w = at.x1 - at.x0, h = at.y1 - at.y0, r = ODDS_SIZE.corner * line, p = parts(c, v.pct, line, measure), x = at.x0 + (w - p.w) / 2, y = (at.y0 + at.y1) / 2 + 0.005 * line;
-  if (!bare) {
-    roundRect(c, at.x0, at.y0, w, h, r); c.fillStyle = sure ? (up ? C.upDeep : C.downDeep) : C.plate; c.fill();
-    const part = (v.pct - 50) / 50;
-    if (!sure && part > 0) { const was = c.globalAlpha; c.save(); roundRect(c, at.x0, at.y0, w, h, r); c.clip(); c.globalAlpha = was * ODDS_LOOK.fill; c.fillStyle = tone; c.fillRect(at.x0, at.y0, w * part, h); c.restore(); }
-    const b = Math.max(1.2, 0.024 * line); c.lineWidth = b; c.strokeStyle = sure ? tone : C.rim; roundRect(c, at.x0 + b / 2, at.y0 + b / 2, w - b, h - b, r); c.stroke();
-  }
+  const p = parts(c, v.pct, line, measure), x = at.x0 + (at.x1 - at.x0 - p.w) / 2, y = (at.y0 + at.y1) / 2 + 0.005 * line;
+  if (!bare) tileGround(c, v, at, line, { roundRect });
   const tri = () => { c.beginPath(); c.moveTo(x, y + v.side * 0.42 * p.mark); c.lineTo(x + p.mark, y + v.side * 0.42 * p.mark); c.lineTo(x + p.mark / 2, y - v.side * 0.42 * p.mark); c.closePath(); };
   if (bare) { c.lineJoin = 'round'; c.lineWidth = 0.2 * p.size; c.strokeStyle = C.dark; tri(); c.stroke(); }
   tri(); c.fillStyle = sure ? C.white : bare ? ink : tone; c.fill();
