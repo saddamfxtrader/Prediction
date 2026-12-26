@@ -1,0 +1,149 @@
+{
+ "2025": {
+  "all": {
+   "went back": [
+    51.9,
+    49.8,
+    53.9
+   ],
+   "pushes": 2215,
+   "a day and coin": 6.1
+  },
+  "in the middle of a candle": {
+   "went back": [
+    50.6,
+    48.9,
+    52.2
+   ],
+   "pushes": 3507
+  },
+  "the close less the middle": [
+   1.3,
+   -1.4,
+   4.0
+  ],
+  "how much oftener at the close than in the middle": 0.63,
+  "the push turned the colour": {
+   "went back": [
+    48.1,
+    42.4,
+    53.9
+   ],
+   "pushes": 322
+  },
+  "it did not": {
+   "went back": [
+    52.5,
+    50.1,
+    54.9
+   ],
+   "pushes": 1893
+  },
+  "an M15 close too": {
+   "went back": [
+    54.4,
+    50.5,
+    58.3
+   ],
+   "pushes": 641
+  }
+ },
+ "1 January to 11 February 2026": {
+  "all": {
+   "went back": [
+    53.9,
+    47.9,
+    60.4
+   ],
+   "pushes": 304,
+   "a day and coin": 7.2
+  },
+  "in the middle of a candle": {
+   "went back": [
+    53.6,
+    48.9,
+    58.2
+   ],
+   "pushes": 427
+  },
+  "the close less the middle": [
+   0.3,
+   -7.1,
+   8.2
+  ],
+  "how much oftener at the close than in the middle": 0.71,
+  "the push turned the colour": {
+   "went back": [
+    43.4,
+    32.3,
+    55.2
+   ],
+   "pushes": 53
+  },
+  "it did not": {
+   "went back": [
+    56.2,
+    50.0,
+    62.6
+   ],
+   "pushes": 251
+  },
+  "an M15 close too": {
+   "went back": [
+    60.2,
+    52.0,
+    68.4
+   ],
+   "pushes": 118
+  }
+ },
+ "12 February to 13 July 2026": {
+  "all": {
+   "went back": [
+    57.1,
+    54.8,
+    59.4
+   ],
+   "pushes": 2423,
+   "a day and coin": 15.9
+  },
+  "in the middle of a candle": {
+   "went back": [
+    54.9,
+    52.1,
+    57.5
+   ],
+   "pushes": 1440
+  },
+  "the close less the middle": [
+   2.2,
+   -0.9,
+   5.3
+  ],
+  "how much oftener at the close than in the middle": 1.68,
+  "the push turned the colour": {
+   "went back": [
+    59.5,
+    56.3,
+    62.7
+   ],
+   "pushes": 1385
+  },
+  "it did not": {
+   "went back": [
+    53.9,
+    50.9,
+    56.8
+   ],
+   "pushes": 1038
+  },
+  "an M15 close too": {
+   "went back": [
+    61.0,
+    57.7,
+    64.3
+   ],
+   "pushes": 844
+  }
+ }
+}
