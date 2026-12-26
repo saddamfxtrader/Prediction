@@ -1,6 +1,6 @@
 /*
  * The Footprint on the picture (src/analyzers/footprint.js), called from src/ui/pipDraw.js: one upright column in a strip of its own LEFT of the candles, always at the same place and height.
- *  - Over it "M15": it is the RUNNING M15 candle's, not one of the chart's. Eight cells, that candle's high so far at the top and its low at the bottom.
+ *  - Over it "M15": it is the RUNNING M15 candle's, not one of the chart's. Its colour says how far that candle is: blue in its first five minutes, yellow in the next five, deep orange in its last five. Eight cells, that candle's high so far at the top and its low at the bottom.
  *  - In each cell the share of the side that traded more there, in %; the colour says which one: green the buyers, red the sellers, grey: nearly the same. The brighter, the more was traded; a cell
  *    without a trade is dark and has no number.
  *  - The white frame: the busiest cell; the small white arrow: the price now.
@@ -11,7 +11,7 @@
  */
 import { ROWS, FOOT } from '../analyzers/footprint.js';
 
-export const FOOT_COLORS = Object.freeze({ buy: '#22c58b', sell: '#ff5367', even: '#8a96ab', stuck: '#ffb02e', mark: '#ffffff', label: '#aab4c6' });
+export const FOOT_COLORS = Object.freeze({ buy: '#22c58b', sell: '#ff5367', even: '#8a96ab', stuck: '#ffb02e', mark: '#ffffff', label: Object.freeze(['#5b9dff', '#ffdf4d', '#ff7a1a']) });
 /** In lines: the strip's width, the label's and a cell's height, that of the whole candle's part (its gap and bar, a number's row), and across the strip: the orange line, the cell, the arrow. */
 export const FOOT_SIZE = Object.freeze({ strip: 0.88, label: 0.29, cell: 0.42, gap: 0.09, bar: 0.07, total: 0.3, left: 0.05, stuck: 0.05, x: 0.12, wide: 0.62, arrow: 0.1 });
 /** A cell whose sides are nearer than this share of its volume is grey; the brightness of the least and of the busiest cell (white numbers are read on both). */
@@ -22,8 +22,8 @@ const WORDS = ['BUYERS', 'SELLERS', 'EVEN', 'TRAPPED'];
 export function footOf(x) {
   const row = (a) => Array.isArray(a) && a.length === ROWS && a.every((v) => v >= 0 && Number.isFinite(v));
   const ok = x && [x.lo, x.hi, x.c].every(Number.isFinite) && x.hi > x.lo && row(x.buy) && row(x.sell) && Number.isInteger(x.poc) && x.buy[x.poc] + x.sell[x.poc] > 0
-    && WORDS.includes(x.word) && [1, 0, -1].includes(x.side);
-  return ok ? { lo: x.lo, hi: x.hi, c: x.c, buy: x.buy, sell: x.sell, poc: x.poc, word: x.word, side: x.side } : null;
+    && WORDS.includes(x.word) && [1, 0, -1].includes(x.side) && [0, 1, 2].includes(x.step);
+  return ok ? { lo: x.lo, hi: x.hi, c: x.c, buy: x.buy, sell: x.sell, poc: x.poc, word: x.word, side: x.side, step: x.step } : null;
 }
 
 /** How far the candles' box begins right of the picture's left edge, at least, for the column to stand there. */
@@ -35,7 +35,7 @@ export function footColumn(c, v, { area, line }, { text, measure }) {
   const S = FOOT_SIZE, x = S.x * line, wide = S.wide * line, y = area.y + S.label * line, under = S.gap + S.bar + 2 * S.total, h = Math.min(ROWS * S.cell * line, area.h - (S.label + under) * line), step = h / ROWS, alpha = c.globalAlpha;
   if (step < 8 || area.x < footStrip(line) - 1) return; // no room to stand in
   const top = (i) => y + (ROWS - 1 - i) * step, busiest = v.buy[v.poc] + v.sell[v.poc], mid = x + wide / 2;
-  text(c, 'M15', mid, area.y + 0.5 * S.label * line, 0.23 * line, FOOT_COLORS.label, { align: 'center', maxW: wide });
+  text(c, 'M15', mid, area.y + 0.5 * S.label * line, 0.27 * line, FOOT_COLORS.label[v.step], { align: 'center', maxW: wide });
   const size = Math.min(0.32 * line, 0.86 * step), sign = 0.66 * size;
   for (let i = 0; i < ROWS; i++) {
     const all = v.buy[i] + v.sell[i], d = (v.buy[i] - v.sell[i]) / (all || 1), cy = top(i) + step / 2;

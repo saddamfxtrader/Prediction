@@ -6,10 +6,11 @@ import { flowNormalAt } from '../src/analyzers/volume.js';
 import { SecondBarBuilder } from '../src/data/barBuilder.js';
 import { SecondStore } from '../src/store/secondStore.js';
 import { FootFeed, RETRY_MS, RETRY_MOST_MS } from '../src/data/footFeed.js';
-import { AbsorbFeed } from '../src/data/absorbFeed.js';
+import { AbsorbFeed, ABSORB_TIMEFRAMES, LATE_MS } from '../src/data/absorbFeed.js';
+import { atrSeries } from '../src/analyzers/range.js';
 
 /*
- * The Footprint (src/analyzers/footprint.js) of the running M15 candle, the Level Absorption (src/analyzers/absorption.js) of the last closed M5 candles, and their feeds: what they read, when they ask for something (the
+ * The Footprint (src/analyzers/footprint.js) of the running M15 candle, the Level Absorption (src/analyzers/absorption.js) of the last closed M1, M5 and M15 candles, and their feeds: what they read, when they ask for something (the
  * Footprint: once, the seconds missing before the running M5 candle; the Absorption: never) and when they say nothing.
  */
 const S = 1000, M1 = 60_000, M5 = 300_000, M15 = 900_000, T = Date.UTC(2026, 0, 14, 15, 10);
@@ -49,8 +50,8 @@ function page(s, now) { const at = { now }, feed = new FootFeed({ seconds: s, no
 
 test('the footprint\'s feed: the running M15 candle, from its open to the last whole second, across its three M5 candles; from nothing at the next one', () => {
   const s = store([]), p = page(s, Q); let n = 0;
-  for (const t of [Q + 30 * S, Q + 299 * S, Q + M5 + 1 * S, Q + 2 * M5 - S, Q + 2 * M5 + 100 * S, Q + 3 * M5 - S]) { for (; n < M15_ALL.length && M15_ALL[n].t < t; n++) s.bars.set(M15_ALL[n].t, M15_ALL[n]); const a = p.read(t + 400); assert.deepEqual(a, footprint(upTo(t)), new Date(t).toISOString()); assert.equal(p.read(t + 600), a, 'no second more: not worked out again'); near(sum(a.buy) + sum(a.sell), sum(upTo(t).map((b) => b.v))); assert.deepEqual(page(store(upTo(t)), t + 400).read(), a, 'the same after a reload'); }
-  for (const b of M15_ALL) s.bars.set(b.t, b); const next = seconds(Q + 4 * M5); assert.equal(p.read(Q + 3 * M5 + 200), null, 'just opened: nothing traded'); for (const b of next.slice(0, 40)) s.bars.set(b.t, b); assert.deepEqual(p.read(Q + 3 * M5 + 40 * S), footprint(next.slice(0, 40)), 'the candle before is gone');
+  for (const t of [Q + 30 * S, Q + 299 * S, Q + M5 + 1 * S, Q + 2 * M5 - S, Q + 2 * M5 + 100 * S, Q + 3 * M5 - S]) { for (; n < M15_ALL.length && M15_ALL[n].t < t; n++) s.bars.set(M15_ALL[n].t, M15_ALL[n]); const a = p.read(t + 400); assert.deepEqual(a, { ...footprint(upTo(t)), step: Math.floor(t / M5) - Q / M5 }, new Date(t).toISOString()); assert.equal(p.read(t + 600), a, 'no second more: not worked out again'); near(sum(a.buy) + sum(a.sell), sum(upTo(t).map((b) => b.v))); assert.deepEqual(page(store(upTo(t)), t + 400).read(), a, 'the same after a reload'); }
+  for (const b of M15_ALL) s.bars.set(b.t, b); const next = seconds(Q + 4 * M5); assert.equal(p.read(Q + 3 * M5 + 200), null, 'just opened: nothing traded'); for (const b of next.slice(0, 40)) s.bars.set(b.t, b); assert.deepEqual(p.read(Q + 3 * M5 + 40 * S), { ...footprint(next.slice(0, 40)), step: 0 }, 'the candle before is gone');
 });
 
 test('the footprint\'s feed: not live, no store, nothing new for long: nothing; a quiet second is known, and what the store drops is kept', async () => {
@@ -62,11 +63,11 @@ test('the footprint\'s feed: not live, no store, nothing new for long: nothing; 
 
 test('the footprint\'s feed: opened inside the M15 candle, the seconds before the running M5 candle are asked for once, in one request; until then nothing', async () => {
   const t = Q + 2 * M5 + 70 * S, asked = [], ask = async (from, to) => { asked.push([from, to]); return M15_ALL.filter((b) => b.t >= from && b.t < to); }, s = store(upTo(t).filter((b) => b.t >= Q + 2 * M5), ask), p = page(s, t);
-  assert.equal(p.read(), null); assert.equal(p.read(t + 50), null); await settle(); assert.deepEqual(asked, [[Q, Q + 2 * M5]]); assert.deepEqual(p.read(t + 100), footprint(upTo(t)), 'as on a page that was open all the time');
+  assert.equal(p.read(), null); assert.equal(p.read(t + 50), null); await settle(); assert.deepEqual(asked, [[Q, Q + 2 * M5]]); assert.deepEqual(p.read(t + 100), { ...footprint(upTo(t)), step: 2 }, 'as on a page that was open all the time');
   for (let i = 1; i < 60; i++) { for (const b of M15_ALL) if (b.t < t + i * S) s.bars.set(b.t, b); p.read(t + i * S); await settle(); } assert.equal(asked.length, 1);
   // a hole: only its own seconds; the last second of an M5 candle that is not proved complete yet: no request
-  const h = store(upTo(t).filter((b) => b.t < Q + 100 * S || b.t >= Q + 130 * S), ask), g = page(h, t); asked.length = 0; assert.equal(g.read(), null); await settle(); assert.deepEqual(asked, [[Q + 100 * S, Q + 130 * S]]); assert.deepEqual(g.read(), footprint(upTo(t)));
-  const c = store(upTo(Q + M5 - S)), k = page(c, Q + M5 + 500); assert.deepEqual(k.read(), footprint(upTo(Q + M5 - S))); await settle();
+  const h = store(upTo(t).filter((b) => b.t < Q + 100 * S || b.t >= Q + 130 * S), ask), g = page(h, t); asked.length = 0; assert.equal(g.read(), null); await settle(); assert.deepEqual(asked, [[Q + 100 * S, Q + 130 * S]]); assert.deepEqual(g.read(), { ...footprint(upTo(t)), step: 2 });
+  const c = store(upTo(Q + M5 - S)), k = page(c, Q + M5 + 500); assert.deepEqual(k.read(), { ...footprint(upTo(Q + M5 - S)), step: 1 }); await settle();
 });
 
 test('the footprint\'s feed: the exchange does not answer: tried again after half a minute, then ever more seldom, and never two at once', async () => {
@@ -102,10 +103,30 @@ test('absorption: nothing is guessed: a minute missing, an old or broken one, to
   for (const x of [{ m1: m1.slice(-15) }, { m1: m1.toSpliced(-4, 1) }, { m1: m1.slice(0, -1) }, { m1: [] }, { m1: null }, { m1: m1.with(-3, { ...m1.at(-3), bv: NaN }) }, { m15: quarters(700) }, { m15: m15.slice(0, -1) }, { m15: null }, { level: null }, { level: { price: 89_990, a: 0 } }, { level: { price: NaN, a: 4 } }, { T: NaN }, { T: T + M5 }]) assert.equal(absorption({ ...ok, ...x }), null, JSON.stringify(Object.keys(x)));
 });
 
-test('the absorption\'s feed: once a close and a level, the same after a reload; not live, no level, no candles: nothing; it never asks for anything', () => {
-  const m1 = minutes(), m15 = quarters(), state = { M1: { candles: m1, last: m1.at(-1).t }, M15: { candles: m15, last: m15.at(-1).t } }, feed = new AbsorbFeed({ structures: { state } }), was = globalThis.fetch; let asked = 0; globalThis.fetch = () => { asked++; throw new Error('no'); };
-  try { const a = feed.value({ live: true, level: { ...LEVEL, d: 0.3 } }); assert.deepEqual(a, absorption({ m1, m15, T, level: LEVEL })); assert.equal(feed.value({ live: true, level: { ...LEVEL, d: 0.7, st: 'TESTING' } }), a, 'the distance to the price now changes nothing'); assert.deepEqual(new AbsorbFeed({ structures: { state } }).value({ live: true, level: LEVEL }), a);
-    const more = [...m1, { ...m1.at(-1), t: T, v: 9e6 }]; state.M1 = { candles: more, last: T }; assert.equal(feed.value({ live: true, level: LEVEL }), a, 'the same until five minutes more are closed'); assert.equal(feed.value({ live: true, level: { price: 90_010, a: 40 } }).side, -1, 'another level: read again');
-    for (const o of [undefined, {}, { live: false, level: LEVEL }, { live: true, level: null }]) assert.equal(feed.value(o), null); assert.equal(new AbsorbFeed().value({ live: true, level: LEVEL }), null); assert.equal(new AbsorbFeed({ structures: { state: { M1: {}, M15: {} } } }).value({ live: true, level: LEVEL }), null); assert.equal(asked, 0);
+/** What the structure feed holds at `now`: finished M1 and M15 candles, each a little different (so the ATR moves). */
+const held = (end = T, n = 400) => { const m1 = minutes(end, n).map((b) => { const x = 3 * Math.sin(b.t / 170_000); return { ...b, h: b.h + x, l: b.l - x }; }), q = quarters(999, end), done = end % M15 === 0 ? [...q, { ...q.at(-1), t: end - M15 }] : q, m15 = done.map((b) => ({ ...b, o: 90_000, c: 90_000, h: 90_030 + 9 * Math.sin(b.t / 2_700_000), l: 89_970 })); return { M1: { candles: m1, last: m1.at(-1).t }, M15: { candles: m15, last: m15.at(-1).t } }; };
+const asker = (state, now) => { const at = { now }, feed = new AbsorbFeed({ structures: { state }, now: () => at.now }); return { at, feed, read: (level = LEVEL, live = true) => feed.value({ live, level }) }; };
+
+test('absorption: the same rule on M1 and M15: their own last three candles, their own ATR, the usual volume of a candle as long as theirs', () => {
+  const m1 = minutes(T, 60).map((x) => ({ ...x, v: 30, bv: 12 })), m15 = quarters(), M5s = absorption({ m1, m15, T, level: LEVEL }); assert.deepEqual(absorption({ m1, m15, T, level: LEVEL, ms: M5 }), M5s);
+  const one = absorption({ m1, m15, T, level: LEVEL, ms: M1 }); near(one.force, (3 * 18 * 0.5) / 10, 1e-6); assert.equal(one.t, T); // 3 minutes; a side's usual M1 candle: 10
+  const Q15 = Date.UTC(2026, 0, 14, 15, 0), q1 = minutes(Q15, 60).map((x) => ({ ...x, v: 30, bv: 12 })), q = quarters(999, Q15), long = absorption({ m1: q1, m15: q, T: Q15, level: LEVEL, ms: M15 }); near(long.force, (45 * 18 * 0.5) / 150, 1e-6); // 45 minutes; 150
+  assert.ok(absorption({ m1: q1.slice(-46), m15: q, T: Q15, level: LEVEL, ms: M15 })); assert.equal(absorption({ m1: q1.slice(-45), m15: q, T: Q15, level: LEVEL, ms: M15 }), null); assert.ok(absorption({ m1: m1.slice(-4), m15, T, level: LEVEL, ms: M1 })); assert.equal(absorption({ m1: m1.slice(-3), m15, T, level: LEVEL, ms: M1 }), null);
+});
+
+test('the absorption\'s feed: each timeframe once at its own close, the same after a reload; not live, no level, no candles: nothing; it never asks for anything', () => {
+  const state = held(), was = globalThis.fetch, p = asker(state, T + 3 * S); let asked = 0; globalThis.fetch = () => { asked++; throw new Error('no'); };
+  try { const a = p.read({ ...LEVEL, d: 0.3 }), { M1: { candles: m1 }, M15: { candles: m15 } } = state, q = Math.floor(T / M15) * M15; assert.deepEqual(Object.keys(a), Object.keys(ABSORB_TIMEFRAMES));
+    assert.deepEqual(a, { M1: absorption({ m1, m15, T, level: { ...LEVEL, a: atrSeries(m1).at(-1) }, ms: M1 }), M5: absorption({ m1, m15, T, level: LEVEL }), M15: absorption({ m1, m15, T: q, level: { ...LEVEL, a: atrSeries(m15).at(-1) }, ms: M15 }) }); assert.ok(a.M1 && a.M5 && a.M15); assert.equal(p.read({ ...LEVEL, d: 0.7, st: 'TESTING' }), a, 'the distance to the price now changes nothing'); assert.deepEqual(asker(state, T + 40 * S).read(), a);
+    // a minute more: M1 alone is read again
+    state.M1 = { candles: [...m1, { ...m1.at(-1), t: T, v: 9e6 }], last: T }; p.at.now = T + M1 + 2 * S; const b = p.read(); assert.notEqual(b.M1, a.M1); assert.equal(b.M1.t, T + M1); assert.equal(b.M5, a.M5); assert.equal(b.M15, a.M15); assert.equal(p.read({ price: 90_010, a: 40 }).M5.side, -1, 'another level: read again');
+    for (const o of [undefined, {}, { live: false, level: LEVEL }, { live: true, level: null }, { live: true, level: { price: 80_000, a: 40 } }]) assert.equal(p.feed.value(o), null); assert.equal(new AbsorbFeed().value({ live: true, level: LEVEL }), null); assert.equal(asker({ M1: {}, M15: {} }, T).read(), null); assert.equal(asked, 0);
   } finally { globalThis.fetch = was; }
+});
+
+test('the absorption\'s feed: at an M15 close the reading before stays the few seconds until the new candles are there; a close that does not come: after a minute not known', () => {
+  const end = Date.UTC(2026, 0, 14, 15, 15), before = held(end - M1), after = held(end), state = { ...before }, p = asker(state, end - 5 * S), a = p.read(); assert.equal(a.M15.t, end - M15); p.at.now = end + S; assert.equal(p.read(), a);
+  state.M1 = after.M1; const mid = p.read(); assert.deepEqual([mid.M1.t, mid.M5.t, mid.M15.t], [end, end, end - M15], 'the minute is there, the quarter not yet'); state.M15 = after.M15; const b = p.read(); assert.deepEqual([b.M1.t, b.M5.t, b.M15.t], [end, end, end]); assert.deepEqual(asker({ ...after }, end + 9 * S).read(), b, 'the same after a reload');
+  const other = asker({ M1: before.M1, M15: after.M15 }, end + S).read(); assert.equal(other.M15.t, end - M15); assert.deepEqual(other.M15, a.M15, 'the quarter is there first: the same reading');
+  const late = asker({ ...after }, end); for (const [now, has] of [[end + M1 + LATE_MS - 1, [1, 1, 1]], [end + M1 + LATE_MS, [0, 1, 1]], [end + M5 + LATE_MS, [0, 0, 1]]]) { late.at.now = now; assert.deepEqual(Object.values(late.read()).map((x) => +!!x), has); } late.at.now = end + M15 + LATE_MS; assert.equal(late.read(), null);
 });

@@ -2,63 +2,82 @@
  "checks": {
   "at most two requests for seconds: the running M5 candle's own and one for what was before it": true,
   "opened inside the candle: the exchange's own seconds'": true,
-  "the wall is as the exchange's own candles give it": true,
+  "the level on M1, M5 and M15 is as the exchange's own candles give it": true,
+  "and a minute later": true,
   "after the next M5 close": true,
   "no request for seconds since the page was opened": true,
-  "the wall after the close": true,
+  "the level after the close": true,
   "loaded again: the exchange's own seconds' too": true,
+  "loaded again: the level": true,
   "loaded again: at most two requests": true,
   "the network gone: neither is shown": true,
   "no error in the page": true
  },
- "at": "2026-12-26T14:10:20.191Z",
+ "at": "2026-12-26T15:00:20.144Z",
  "foot": {
-  "lo": 49428.49,
-  "hi": 49554.99,
-  "c": 49428.49,
+  "lo": 49333.39,
+  "hi": 49342.27,
+  "c": 49342.26,
   "buy": [
-   1.9156693049562474,
-   1.6537350479585515,
-   5.181111763436948,
-   12.956095521253383,
-   13.459027355365738,
-   17.622833988995396,
-   4.177721797103652,
-   1.8506052209300876
+   0.15291369137676866,
+   0.15278369137676867,
+   0.15278369137676867,
+   0.15278369137676867,
+   0.15278369137576717,
+   0.14900047645031259,
+   0.03105040000001628,
+   0.0451306666668295
   ],
   "sell": [
-   3.6693974966106757,
-   2.955128417453383,
-   3.753703016131429,
-   12.99062507285543,
-   12.635514916944672,
-   16.689885041913456,
-   7.984810620745383,
-   6.404505417345561
+   0.04819074130105913,
+   0.000320741301059136,
+   0.000320741301059136,
+   0.000320741301059136,
+   0.0003207413010570335,
+   0.0003062934947063899,
+   0,
+   0.38014
   ],
-  "poc": 5,
-  "word": "EVEN",
-  "side": 0
+  "poc": 7,
+  "word": "BUYERS",
+  "side": 1,
+  "step": 0
  },
  "absorb": {
-  "t": 1798294200000,
-  "price": 49468,
-  "side": -1,
-  "force": 0.8751860664327421,
-  "word": "LIGHT"
+  "M1": {
+   "t": 1798297200000,
+   "price": 49333,
+   "side": -1,
+   "force": 0.2509972483065128,
+   "word": "UNSURE"
+  },
+  "M5": {
+   "t": 1798297200000,
+   "price": 49333,
+   "side": 1,
+   "force": 0.2758547988178662,
+   "word": "LIGHT"
+  },
+  "M15": {
+   "t": 1798297200000,
+   "price": 49333,
+   "side": 1,
+   "force": 0.28242309695147044,
+   "word": "LIGHT"
+  }
  },
  "level": {
-  "price": 49468,
-  "role": "RES",
+  "price": 49333,
+  "role": "SUP",
   "tags": [
-   "S60",
    "S5",
-   "S15"
+   "FVG",
+   "VWP"
   ],
   "str": 1,
-  "st": "SWEPT",
-  "dev": false,
-  "d": 0.5,
-  "a": 83.5
+  "st": "RETEST",
+  "dev": true,
+  "d": -0.2,
+  "a": 67.4
  }
 }
