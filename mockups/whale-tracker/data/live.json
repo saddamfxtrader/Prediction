@@ -1,0 +1,57 @@
+{
+ "checks": {
+  "the Footprint is known": true,
+  "every reading as the rule on the exchange's own seconds": true,
+  "the work of a second": true,
+  "asked for seconds no more than once or twice": true,
+  "loaded again: the same rule on the same seconds": true,
+  "the network gone: nothing shown": true,
+  "no error in the page": true
+ },
+ "seen": [
+  {
+   "at": "18:12:55",
+   "says": "W ▲78% of 71.9% of the trade"
+  },
+  {
+   "at": "18:13:00",
+   "says": "W ▲78% of 71.8% of the trade"
+  },
+  {
+   "at": "18:13:05",
+   "says": "W ▲78% of 71.8% of the trade"
+  },
+  {
+   "at": "18:13:10",
+   "says": "W ▲78% of 71.7% of the trade"
+  },
+  {
+   "at": "18:13:15",
+   "says": "W ▲78% of 71.6% of the trade"
+  },
+  {
+   "at": "18:13:20",
+   "says": "W ▲78% of 71.6% of the trade"
+  },
+  {
+   "at": "18:13:25",
+   "says": "W ▲78% of 71.6% of the trade"
+  }
+ ],
+ "asked": {
+  "data-api.binance.vision/api/v3/time": 1,
+  "data-api.binance.vision/api/v3/klines": 6,
+  "fapi.binance.com/fapi/v1/klines": 6,
+  "1-second candles": 2,
+  "data-api.binance.vision/api/v3/depth": 1,
+  "data-api.binance.vision/api/v3/ticker/24hr": 1,
+  "www.deribit.com/api/v2/public/get_book_summary_by_instrument": 1,
+  "www.deribit.com/api/v2/public/get_funding_chart_data": 1,
+  "www.deribit.com/api/v2/public/get_volatility_index_data": 1,
+  "api.exchange.coinbase.com/products/BTC-USD/candles": 1,
+  "www.okx.com/api/v5/public/liquidation-orders": 1,
+  "fapi.binance.com/futures/data/globalLongShortAccountRatio": 1,
+  "fapi.binance.com/futures/data/topLongShortPositionRatio": 1,
+  "www.deribit.com/api/v2/public/get_book_summary_by_currency": 1
+ }
+}

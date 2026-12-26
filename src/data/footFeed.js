@@ -1,4 +1,5 @@
 import { footprint } from '../analyzers/footprint.js';
+import { whaleOf } from '../analyzers/whale.js';
 import { M5_MS, M15_MS } from '../analyzers/levels.js';
 
 /** Another try at missing seconds comes this long after the first one, then twice as long each time, at most RETRY_MOST_MS. */
@@ -7,7 +8,7 @@ export const RETRY_MS = 30_000, RETRY_MOST_MS = 300_000;
 const LATE_MS = 10_000, STALE_MS = 15_000;
 
 /*
- * The data of the Footprint (src/analyzers/footprint.js): the RUNNING M15 candle's 1-second bars, from its open on, out of the store the page keeps (src/store/secondStore.js); worked out again when
+ * The data of the Footprint (src/analyzers/footprint.js) and, of the very same seconds, of the Whale Tracker (src/analyzers/whale.js): the RUNNING M15 candle's 1-second bars, from its open on, out of the store the page keeps (src/store/secondStore.js); worked out again when
  * a second more is there, from nothing at the next M15 open. No connection, no timer.
  * The store always has the running M5 candle whole. When the M15 candle began before it and those seconds are not there (the page has just been opened, or slept), they are asked for once, in one
  * request of the exchange's own 1-second candles; until they are there nothing is known. So it is the same on every device and after a reload.
@@ -16,7 +17,7 @@ export class FootFeed {
   /** seconds: the store of 1-second bars; now(): exchange time. */
   constructor({ seconds = null, now = Date.now } = {}) { Object.assign(this, { seconds, now, busy: false }); this.#open(null); }
 
-  #open(T) { Object.assign(this, { T, bars: [], end: T, read: null, out: null, step: 0, due: 0, wait: RETRY_MS }); }
+  #open(T) { Object.assign(this, { T, bars: [], end: T, read: null, out: null, big: null, step: 0, due: 0, wait: RETRY_MS }); }
 
   /** live: the data is live; openTime: the running M5 candle's, or null. → footprint's value and step: which third of the M15 candle is running (0: its first five minutes, 1, 2: its last), or null: not known. */
   value({ live = false, openTime = null } = {}) {
@@ -31,10 +32,13 @@ export class FootFeed {
     const step = (openTime - T) / M5_MS;
     if (this.read !== end || this.step !== step) {
       const out = footprint(this.bars);
-      Object.assign(this, { read: end, step, out: out && { ...out, step } });
+      Object.assign(this, { read: end, step, out: out && { ...out, step }, big: out && whaleOf(this.bars) });
     }
     return this.out;
   }
+
+  /** After value(): the same candle's whaleOf. foot: what value() said (null: not known, so this neither). */
+  whales(foot) { return foot && foot === this.out ? this.big : null; }
 
   /** The seconds missing before the running M5 candle (its own ones the page fills itself). */
   async #ask(to, now) {
