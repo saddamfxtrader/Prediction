@@ -1,0 +1,84 @@
+{
+ "readings": 628992,
+ "left out: at the open now, or closed there": 7382,
+ "dollars": {
+  "brier": 0.11979,
+  "worst_and_mean": [
+   19.03,
+   0.8
+  ],
+  "numbers": 7
+ },
+ "dollars+": {
+  "brier": 0.11965,
+  "worst_and_mean": [
+   6.58,
+   0.62
+  ],
+  "numbers": 10
+ },
+ "A": {
+  "brier": 0.11622,
+  "worst_and_mean": [
+   12.58,
+   0.45
+  ],
+  "numbers": 7
+ },
+ "A+": {
+  "brier": 0.11619,
+  "worst_and_mean": [
+   4.62,
+   0.48
+  ],
+  "numbers": 10
+ },
+ "A++": {
+  "brier": 0.11616,
+  "worst_and_mean": [
+   2.44,
+   0.43
+  ],
+  "numbers": 14
+ },
+ "B": {
+  "brier": 0.11579,
+  "worst_and_mean": [
+   3.63,
+   0.4
+  ],
+  "numbers": 10
+ },
+ "B+": {
+  "brier": 0.11576,
+  "worst_and_mean": [
+   2.12,
+   0.35
+  ],
+  "numbers": 13
+ },
+ "B++": {
+  "brier": 0.11575,
+  "worst_and_mean": [
+   2.78,
+   0.36
+  ],
+  "numbers": 17
+ },
+ "C+": {
+  "brier": 0.11574,
+  "worst_and_mean": [
+   1.93,
+   0.35
+  ],
+  "numbers": 15
+ },
+ "the side holds, whatever the distance": {
+  "240": 66.0,
+  "180": 73.8,
+  "120": 80.7,
+  "60": 88.0,
+  "30": 93.0,
+  "10": 97.0
+ }
+}

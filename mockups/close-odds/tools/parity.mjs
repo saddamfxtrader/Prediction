@@ -1,0 +1,2 @@
+/* node tools/parity.mjs : lib/odds.mjs says what tools/measure.py says (python3 -I tools/measure.py moments first) */
+import fs from 'node:fs'; import { closeOdds } from '../lib/odds.mjs'; const S = JSON.parse(fs.readFileSync(new URL('../.data/said.json', import.meta.url))); let bad = 0; for (const [, left, open, price, size, pct, side] of S) { const o = closeOdds({ open, price, left, size }); if (o?.pct !== pct || o.side !== side) bad++; } console.log(S.length, 'readings,', bad, 'differ'); process.exit(bad ? 1 : 0);
