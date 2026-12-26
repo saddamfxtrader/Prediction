@@ -3,6 +3,8 @@ import fs from 'node:fs'; import http from 'node:http'; import path from 'node:p
 const REPO = new URL('../../../', import.meta.url).pathname, TYPES = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2' };
 function hooked() {
   let s = fs.readFileSync(`${REPO}src/ui/pipDraw.js`, 'utf8'); const put = (a, b) => { if (s.split(a).length !== 2) throw new Error(`pipDraw.js has changed: ${a}`); s = s.replace(a, () => b); };
+  put('const gut = ex.view ? scaleGutter(c, ch, LV, line, area.w) : 0;', 'const gut = ex.view ? ex.em?.slim?.(line) ?? scaleGutter(c, ch, LV, line, area.w) : 0;');
+  put('if (V) priceScale(c,', 'if (V && !ex.em?.slim) priceScale(c,');
   put('const right = area.x + area.w - gut;', 'const right = area.x + area.w - gut - (ex.em?.room?.(line) ?? 0);');
   put('Math.floor((area.w - gut) / slot + 1e-9)', 'Math.floor((right - area.x) / slot + 1e-9)');
   put('const wordArea = gut ? { ...area, w: area.w - gut } : area;', 'const wordArea = right < area.x + area.w ? { ...area, w: right - area.x } : area;');
