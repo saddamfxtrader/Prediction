@@ -75,7 +75,7 @@ globalThis.document = {
 };
 
 const { drawPip, pipLayout, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_REASONS, RSI_COLORS, engineExtra, flowOf, FLOW_WORDS, FLOW_SOURCES, FLOW_OTHER } = await import('../src/ui/pipDraw.js');
-const { RANGE_COLORS, rangeEdge, rangePoc } = await import('../src/ui/rangeDraw.js');
+const { RANGE_COLORS, rangeEdge, rangePoc, rangeJump, lastBroken } = await import('../src/ui/rangeDraw.js');
 const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
 const { VideoPip, pictureSize, pictureFrame, baseAspect, windowCssWidth } = await import('../src/ui/videoPip.js');
 
@@ -894,7 +894,9 @@ function rangeOf(i0 = 48, n = 6, extra = {}) {
 }
 const outAt = (i, dir) => ({ out: { t: CHART[i].t, dir } });
 // the E / I line is left out here (no rows, nothing drawn): these tests count the chart's own paths and fills
-const withRanges = (ranges, extra = {}) => model({ chart: chartOf(CHART, running, 'M5', ranges, LEFT), smc: [], ...extra });
+// (at an odd second of the time left: every outline in its place; the last broken one's jump has tests of its own)
+const STILL = LEFT - 1, JUMP = LEFT;
+const withRanges = (ranges, extra = {}, left = STILL) => model({ chart: chartOf(CHART, running, 'M5', ranges, left), smc: [], ...extra });
 /** The chart's candle area, as candleChart lays it out. */
 /** The candles' area (as pipDraw): the whole chart. */
 const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h });
@@ -1049,6 +1051,61 @@ test('range breakout: the room turns quiet, its fill green upwards and red downw
   const A = areaOf(L), slot = 0.4 * L.line, [line] = pocsOf(next, false);
   assert.ok(near(line.x1, midOf(A, slot, 54)) && near(outlinesOf(next, false)[0].x1, midOf(A, slot, 54)));
   assert.equal(next.shapes.filter((s) => s.kind === 'fill' && s.at > line.at && s.color === COLORS.bull).length, 1);
+});
+
+test('the last broken range: the one whose breakout is the newest, whatever its place in the list; none without a breakout', () => {
+  const a = rangeOf(30, 4, outAt(35, 1)), b = rangeOf(38, 2, outAt(42, -1)), runs = rangeOf(54, 5);
+  assert.equal(lastBroken([a, b, runs]), b);
+  assert.equal(lastBroken([b, runs, a]), b);
+  assert.equal(lastBroken([a, { ...b, out: null }, runs]), a, 'a breakout that failed is none');
+  for (const none of [undefined, null, [], [runs]]) assert.equal(lastBroken(none), null);
+});
+
+/** The outlines that have jumped, as outlinesOf reads them. */
+const jumpsOf = (c) => outlinesOf({ shapes: c.shapes.map((s) => (s.color === RANGE_COLORS.out.jump ? { ...s, color: RANGE_COLORS.out.edge } : { ...s, color: null })) }, false);
+
+test('the last broken range\'s outline jumps, a second out and a second back; the older ones and the one that runs stay; another one breaks: that one alone', () => {
+  const older = rangeOf(30, 4, outAt(35, 1)), last = rangeOf(38, 4, outAt(44, -1)), runs = rangeOf(50, 5);
+  const draw = (rs, left, size = { width: 1280, height: 720 }) => { const c = painter(); return { c, L: drawPip(c, withRanges(rs, {}, left), size) }; };
+  const still = draw([older, last, runs], STILL), jump = draw([older, last, runs], JUMP), { line } = jump.L, J = rangeJump(line);
+  assert.equal(jumpsOf(still.c).length, 0);
+  assert.deepEqual([outlinesOf(still.c, false).length, outlinesOf(jump.c, false).length, jumpsOf(jump.c).length], [2, 1, 1]);
+  // out of its place on every side it has, thicker; its right end stays at the breakout candle
+  const [o0, at] = outlinesOf(still.c, false), [o1] = outlinesOf(jump.c, false), [up] = jumpsOf(jump.c);
+  assert.ok(near(at.top - up.top, J.out) && near(up.bottom - at.bottom, J.out) && near(at.x0 - up.x0, J.out) && near(up.x1, at.x1), 'out on every side');
+  assert.ok(near(up.w, J.w) && up.w > 1.5 * at.w && J.out > 2 * at.w && up.closed && !up.dashed, `plain to see: ${J.out} px out, ${up.w} px thick`);
+  // everything else of the ranges as it was: the older one, the one that runs, the rooms, the bars, the POCs, the candles
+  const rest = (o) => ({ ...o, at: 0 });
+  assert.deepEqual(rest(o1), rest(o0), 'the older one stays');
+  assert.deepEqual(outlinesOf(jump.c).map(rest), outlinesOf(still.c).map(rest), 'the one that runs too');
+  for (const of of [roomsOf, pocsOf, barsOf]) for (const kind of [true, false]) assert.deepEqual(of(jump.c, kind).map((s) => ({ ...s, at: 0 })), of(still.c, kind).map((s) => ({ ...s, at: 0 })));
+  const rects = (c) => c.calls.filter(([n]) => n === 'rect');
+  assert.deepEqual(rects(jump.c), rects(still.c), 'no candle moves: the same scale');
+  // second by second: out, back, out, back
+  assert.deepEqual([10, 9, 8, 7, 1, 0].map((s) => jumpsOf(draw([older, last, runs], s).c).length), [1, 0, 1, 0, 0, 1]);
+  assert.equal(jumpsOf(draw([older, last, runs], null).c).length, 0, 'no clock: still');
+  // the one that ran breaks: it alone jumps from then on; that breakout fails: the one before again
+  const broke = draw([older, last, { ...runs, ...outAt(57, 1) }], JUMP), [now] = jumpsOf(broke.c), A = areaOf(broke.L), slot = 0.4 * line;
+  assert.equal(jumpsOf(broke.c).length, 1);
+  assert.ok(near(now.x1, midOf(A, slot, 57)) && near(now.x0 - at.w / 2 + J.out, slotOf(A, slot, 50)[0]), 'the new one');
+  assert.equal(outlinesOf(broke.c, false).length, 2, 'the old one is still again');
+  assert.ok(near(jumpsOf(draw([older, last, { ...runs, failed: [{ t: CHART[57].t, dir: 1, back: CHART[58].t }] }], JUMP).c)[0].x1, at.x1));
+  // the last broken one off the chart's left: no other one jumps in its place
+  assert.equal(jumpsOf(draw([{ ...older, start: CHART[2].t, end: CHART[5].t, ...outAt(6, 1) }, runs], JUMP).c).length, 0);
+});
+
+test('the jump stays inside the chart at every shape, also of a range at its very top, bottom or left', () => {
+  const hi = Math.max(...CHART.map((b) => b.h)), lo = Math.min(...CHART.map((b) => b.l)), tall = { ...rangeOf(40, 8, outAt(50, 1)), hi: hi + 300, lo: lo - 300, poc: (hi + lo) / 2 };
+  /** A range that begins on the very first candle shown: its left side is the chart's. */
+  const atLeft = (aspect) => { const L = drawPip(painter(), withRanges([]), pictureSize(aspect)), first = Math.max(0, 61 - Math.floor(L.chart.w / (0.4 * L.line) + 1e-9)); return { ...rangeOf(first, 4, outAt(50, 1)) }; };
+  for (const aspect of SHAPES) for (const r of [tall, { ...tall, start: CHART[0].t }, rangeOf(40, 8, outAt(50, -1)), atLeft(aspect)]) {
+    checkDrawing(withRanges([r], {}, JUMP), aspect, 80, `the jump @ ${aspect.toFixed(2)}`);
+    const { width, height } = pictureSize(aspect), c = painter(), s = painter(), L = drawPip(c, withRanges([r], {}, JUMP), { width, height }), A = areaOf(L), [o] = jumpsOf(c);
+    drawPip(s, withRanges([r], {}, STILL), { width, height });
+    const [at] = outlinesOf(s, false);
+    assert.ok(o.top - o.w / 2 >= A.y - 1e-6 && o.bottom + o.w / 2 <= A.y + A.h + 1e-6 && o.x0 - (o.closed ? o.w / 2 : 0) >= A.x - 1e-6 && o.x1 <= A.x + A.w + 1e-6, `inside @ ${aspect.toFixed(2)}`);
+    assert.ok(o.top <= at.top + 1e-6 && o.bottom >= at.bottom - 1e-6 && o.x0 <= at.x0 + 1e-6 && o.w > at.w, 'never inwards');
+  }
 });
 
 test('a failed breakout: a hollow grey △ / ▽ on its candle (not filled), the same range running on', () => {
