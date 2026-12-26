@@ -1,0 +1,110 @@
+{
+ "same": 0,
+ "rows": [
+  {
+   "id": "A",
+   "size": "wide",
+   "number px": 6.3,
+   "chart changed %": 1.81,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "A",
+   "size": "tall",
+   "number px": 5.6,
+   "chart changed %": 0.36,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "A",
+   "size": "board",
+   "number px": 10.1,
+   "chart changed %": 0.46,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "B",
+   "size": "wide",
+   "number px": 5.4,
+   "chart changed %": 32.06,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "B",
+   "size": "tall",
+   "number px": 4.8,
+   "chart changed %": 32.1,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "B",
+   "size": "board",
+   "number px": 8.6,
+   "chart changed %": 31.09,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "C",
+   "size": "wide",
+   "number px": 5,
+   "chart changed %": 1.37,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "C",
+   "size": "tall",
+   "number px": 4.4,
+   "chart changed %": 0.99,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "C",
+   "size": "board",
+   "number px": 8,
+   "chart changed %": 1.02,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "D",
+   "size": "wide",
+   "number px": 5.6,
+   "chart changed %": 2.72,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "D",
+   "size": "tall",
+   "number px": 4.9,
+   "chart changed %": 0.96,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "D",
+   "size": "board",
+   "number px": 8.9,
+   "chart changed %": 1.54,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "E",
+   "size": "wide",
+   "number px": 6.2,
+   "chart changed %": 0,
+   "lines under it changed px": 0
+  },
+  {
+   "id": "E",
+   "size": "tall",
+   "number px": 4.4,
+   "chart changed %": 27.17,
+   "lines under it changed px": 594801
+  },
+  {
+   "id": "E",
+   "size": "board",
+   "number px": 8.6,
+   "chart changed %": 0,
+   "lines under it changed px": 0
+  }
+ ]
+}

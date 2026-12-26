@@ -28,9 +28,10 @@ import { drawPip, lineOf, chartView, priceView, pipLayout, SMC_H, TREND_H, VIEW_
  *    picture filled the space left under the session card (that space at least the floating window's widest
  *    shape, at most its tallest), and the lines under it at their own size right under it: the picture ends
  *    above the window's bottom, so the page needs no scrolling on a phone.
- *  - A price scale of round numbers in the column right of the candles (pipDraw draws it with a view only),
- *    the column only as wide as a price needs (narrower than the floating window's).
- *  - One finger dragged up on the price scale stretches it (the candles and everything on them taller: fewer prices
+ *  - No round numbers beside the candles any more: the Expected Move's bar (src/ui/moveDraw.js) stands at their right in a column
+ *    under a quarter as wide, the rest of it is the candles'. (Without that engine pipDraw draws its scale of round numbers there.)
+ *  - The price scale is stretched where it always was: at the chart's right edge, as wide as the round numbers were (pipDraw's `grip`),
+ *    now over the newest candles too. One finger dragged up there stretches it (the candles and everything on them taller: fewer prices
  *    on the scale), down squeezes it (shorter: more prices), around the middle of the chart, as on a trading
  *    chart; the candles' times and the zoom stay. A double tap on the scale fits it to the candles again.
  *    The top line, the floating VOL / key-level line at the chart's bottom and the lines under it stay put.
@@ -148,9 +149,9 @@ export class ChartBoard {
     if (!el) return;
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('role', 'img');
-    this.canvas.setAttribute('aria-label', 'M5 chart: drag to move it, pinch or wheel to zoom, drag the price scale to stretch it');
+    this.canvas.setAttribute('aria-label', 'M5 chart: drag to move it, pinch or wheel to zoom, drag up or down at its right edge to stretch it');
     this.ctx = this.canvas.getContext('2d');
-    // the touch layers: over the candles (the chart moved, zoomed) and over the price scale (stretched, squeezed)
+    // the touch layers: over the candles (the chart moved, zoomed) and over the chart's right edge (the price scale stretched, squeezed)
     this.touch = document.createElement('div');
     this.touch.className = 'board-touch';
     this.scale = document.createElement('div');
@@ -220,16 +221,16 @@ export class ChartBoard {
     try { L = drawPip(this.ctx, this.model, { width, height, radius: RADIUS_CSS * this.dpr, base: height, view }); } catch { return; }
     this.info = L.view ?? null;
     if (!this.info) return;
-    // the touch layers exactly over the chart's box: the candles, and the price scale's column right of them
+    // the touch layers exactly over the chart's box: the candles, and the price scale's place at the right edge
     const k = 1 / this.dpr, I = this.info, place = (el, x0, x1) => {
       const s = el.style;
       s.left = `${x0 * k}px`; s.top = `${L.chart.y * k}px`; s.width = `${(x1 - x0) * k}px`; s.height = `${L.chart.h * k}px`;
     };
-    place(this.touch, L.chart.x, I.x1);
-    place(this.scale, I.x1, L.chart.x + L.chart.w);
-    // the button: by the price scale, at the chart's bottom; shown while scrolled back or on the chart's own scale
+    place(this.touch, L.chart.x, I.grip);
+    place(this.scale, I.grip, L.chart.x + L.chart.w);
+    // the button: by the price scale's place, at the chart's bottom; shown while scrolled back or on the chart's own scale
     const b = this.live.style;
-    b.left = `${I.x1 * k - LIVE_GAP - LIVE_SIZE}px`; b.top = `${I.y1 * k - LIVE_GAP - LIVE_SIZE}px`;
+    b.left = `${I.grip * k - LIVE_GAP - LIVE_SIZE}px`; b.top = `${I.y1 * k - LIVE_GAP - LIVE_SIZE}px`;
     const show = I.offset > LIVE_SHOW || I.price != null;
     if (show !== ('show' in this.live.dataset)) {
       if (show) this.live.dataset.show = ''; else delete this.live.dataset.show;

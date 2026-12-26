@@ -1,0 +1,114 @@
+{
+ "rows": [
+  {
+   "id": "F",
+   "size": "wide",
+   "px changed outside the margin": 0,
+   "candles' room": "the same",
+   "number px": 5.6
+  },
+  {
+   "id": "F",
+   "size": "tall",
+   "px changed outside the margin": 0,
+   "candles' room": "the same",
+   "number px": 4.9
+  },
+  {
+   "id": "F",
+   "size": "board",
+   "px changed outside the margin": "-",
+   "candles' room": "+8.4% (29.2 → 31.6 candles)",
+   "number px": 8.9
+  },
+  {
+   "id": "G",
+   "size": "wide",
+   "px changed outside the margin": 0,
+   "candles' room": "the same",
+   "number px": 5.1
+  },
+  {
+   "id": "G",
+   "size": "tall",
+   "px changed outside the margin": 0,
+   "candles' room": "the same",
+   "number px": 4.6
+  },
+  {
+   "id": "G",
+   "size": "board",
+   "px changed outside the margin": "-",
+   "candles' room": "+8.4% (29.2 → 31.6 candles)",
+   "number px": 8.3
+  },
+  {
+   "id": "H",
+   "size": "wide",
+   "px changed outside the margin": 0,
+   "candles' room": "the same",
+   "number px": "none"
+  },
+  {
+   "id": "H",
+   "size": "tall",
+   "px changed outside the margin": 0,
+   "candles' room": "the same",
+   "number px": "none"
+  },
+  {
+   "id": "H",
+   "size": "board",
+   "px changed outside the margin": "-",
+   "candles' room": "+8.4% (29.2 → 31.6 candles)",
+   "number px": "none"
+  },
+  {
+   "id": "I",
+   "size": "wide",
+   "px changed outside the margin": 0,
+   "candles' room": "the same",
+   "number px": 5.1
+  },
+  {
+   "id": "I",
+   "size": "tall",
+   "px changed outside the margin": 0,
+   "candles' room": "the same",
+   "number px": 4.9
+  },
+  {
+   "id": "I",
+   "size": "board",
+   "px changed outside the margin": "-",
+   "candles' room": "+8.4% (29.2 → 31.6 candles)",
+   "number px": 8.6
+  },
+  {
+   "id": "J",
+   "size": "wide",
+   "px changed outside the margin": 0,
+   "candles' room": "the same",
+   "number px": 4.2
+  },
+  {
+   "id": "J",
+   "size": "tall",
+   "px changed outside the margin": 0,
+   "candles' room": "the same",
+   "number px": 4.4
+  },
+  {
+   "id": "J",
+   "size": "board",
+   "px changed outside the margin": "-",
+   "candles' room": "+8.4% (29.2 → 31.6 candles)",
+   "number px": 7.1
+  }
+ ],
+ "more blocks as big as J": {
+  "wide": 5,
+  "tall": 19,
+  "board": 11
+ }
+}

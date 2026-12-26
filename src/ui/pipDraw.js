@@ -26,6 +26,7 @@
  *    (src/ui/trendlineRow.js), and under those the rows of their ranges (src/ui/rangeRow.js).
  *    Nothing else stands at the chart's edges: the key level's one label is on its own line (levelTab), so the
  *    candles have the chart's whole height, and in the floating window its whole width.
+ *  - In the narrow black margin right of the candles the Expected Move (src/ui/moveDraw.js; only with model.move): one upright bar on the chart's prices, how far price is likely to go in 15 minutes.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a room (src/ui/rangeDraw.js) as high as the box of its candle bodies (it never grows), from its first candle on,
  *    with a thick outline, its small volume profile from the left edge while its own candles are shown, and
@@ -120,6 +121,7 @@ import { dipOf, dipBack, dipFront } from './dipDraw.js';
 import { fiveOf, fiveFront } from './fiveDraw.js';
 import { marketOf, marketPanel } from './marketScoreDraw.js';
 import { midlineOf, midlineCards } from './midlineDraw.js';
+import { moveOf, moveBar, moveColumn } from './moveDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -799,6 +801,7 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.zoom (undefined: none, the chart as ever): the candles' width as a share of the usual one (the floating window: more candles).
  * ex.view (chartView's input; undefined: none, the chart as ever): scrolled back and zoomed (the dashboard), with
  * a price scale of round numbers in the column right of the candles (kept with a view even without a level engine).
+ * ex.move (moveOf's; null: not known; undefined: none, the chart as ever): the Expected Move's bar right of the candles; on the dashboard it stands in the scale's place, in a narrower column.
  * Returns the view as drawn (undefined without one).
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
@@ -806,8 +809,9 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const area = { x: r.x, y: r.y, w: r.w, h: r.h }, hy = head.y + head.h / 2;
   const labelW = text(c, ch.label, head.x, hy, ls, COLORS.info, { maxW: head.w * 0.4 });
   const LV = ex.level; // undefined: no level engine (the chart as ever); null: none now; else the key level (levelOf)
-  // the narrow column at the right: only on the dashboard, for its price scale, and only as wide as a price needs
-  const gut = ex.view ? scaleGutter(c, ch, LV, line, area.w) : 0;
+  // the narrow column at the right: only on the dashboard, for its price scale, and only as wide as a price needs; with the Expected Move's bar in its place narrower still
+  const scaleW = ex.view ? scaleGutter(c, ch, LV, line, area.w) : 0, scaled = ex.move === undefined;
+  const gut = !ex.view || scaled ? scaleW : Math.min(scaleW, moveColumn(line));
   const TL = ex.trendlines; // undefined or null: no trendlines (the chart as ever)
   const DB = ex.doubles; // undefined: no double tops / bottoms (the chart as ever)
   const CP = ex.patterns; // undefined: no head & shoulders / flag (the chart as ever)
@@ -833,7 +837,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   }
   // (y0 .. y1: the candles' box; fit: the prices at its top and
   // bottom were the scale fitted to what is in the window, price: those of its own scale as drawn, null when it fits)
-  const seenView = V ? { ...V, n: all.length, slot0, x0: area.x, x1: right, y0: area.y, y1: area.y + area.h, fit: null } : undefined;
+  // (grip: from here to the chart's right edge a finger stretches the price scale: as wide as the scale of round numbers, also when it is not drawn)
+  const seenView = V ? { ...V, n: all.length, slot0, x0: area.x, x1: right, y0: area.y, y1: area.y + area.h, grip: area.x + area.w - scaleW, fit: null } : undefined;
   if (!list.length || !(area.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
     const badgeEnd = statusAt(c, ch, head, ls, labelW, 0, ex.status);
@@ -1001,10 +1006,11 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (tab) tabFront(c, LV, tab, line);
   // the dashboard's price scale: round numbers in the column, clear of the key level's line
   // (hi and lo: the prices at the box's top and bottom)
-  if (V) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area, gut, line, levelY: lvAt?.scale ? py(LV.price) : null, priceY: priceLine ? priceY : null });
+  if (V && scaled) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area, gut, line, levelY: lvAt?.scale ? py(LV.price) : null, priceY: priceLine ? priceY : null });
   const plate = { area, right, line, words: topWords, text, measure, roundRect, alpha };
   if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
   else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
+  if (ex.move) moveBar(c, ex.move, { box: { x0: right, x1: ex.width, y0: area.y, y1: area.y + area.h }, py, line }, { roundRect }); // the Expected Move, right of the candles
   marketAt(c, ex.market, head, ls, labelW, leftW, badgeEnd); // the market score, on the top line, over everything of the chart
   midlineAt(c, ex.midline, head, ls, labelW, badgeEnd); // the Midline's two cards, on the badge's other side
   return seenView;
@@ -1724,6 +1730,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * left (src/ui/marketScoreDraw.js); with the key missing the picture is drawn exactly as before.
  * midline (optional, src/data/midlineFeed.js; not known: dashes): how many of its indicators say BUY and how many SELL, two cards on the chart's top line, right
  * before the badge (src/ui/midlineDraw.js); with the key missing the picture is drawn exactly as before.
+ * move (optional, src/data/moveFeed.js; null: not known): how far price is likely to go in the next 15 minutes, one upright bar right of the candles (src/ui/moveDraw.js; nothing while the data is
+ * not live); on the dashboard the scale of round numbers makes room for it. With the key missing the picture is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * view (optional; only the dashboard's chart, src/ui/chartBoard.js, has one: the floating window is drawn
@@ -1733,7 +1741,7 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * zoom (optional; the floating window's, src/ui/videoPip.js): the candles' width as a share of their usual one, so more of them are seen;
  * never so narrow that the candles there are leave a part of the chart empty. Left out: the usual width.
  * Returns the layout used; with a view also L.view: the view as drawn (chartView's, with n the candles, slot0
- * the default slot, x0 / x1 the left and right edge of the candles, fit the prices at the chart's top and bottom
+ * the default slot, x0 / x1 the left and right edge of the candles, grip where the price scale's touch begins, fit the prices at the chart's top and bottom
  * on the scale that fits, price those on its own scale as drawn (priceView) or null).
  */
 export function drawPip(c, model, { width, height, radius = 0, base = height, view, zoom } = {}) {
@@ -1756,7 +1764,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
   c.fillRect(0, 0, width, height);
   c.globalAlpha = model.live ? 1 : FROZEN;
   const seen = candleChart(c, model.chart ?? { label: 'M5', candles: [] }, L.chart, L.head, L.line, {
-    view, zoom,
+    view, zoom, width,
     adx: adxOf(trend?.M5, model.adx) ?? undefined,
     status: model.status,
     vol: model.vol === undefined ? undefined : model.live ? volOf(model.vol) : null,
@@ -1771,6 +1779,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     five: model.five == null ? undefined : fiveOf(model.five),
     market: model.market === undefined ? undefined : marketOf(model.market),
     midline: model.midline === undefined ? undefined : midlineOf(model.midline),
+    move: model.move === undefined ? undefined : model.live ? moveOf(model.move) : null,
   });
   const share = score ? shareSmc(L.smc, L.line) : null;
   smcLine(c, model.smc ?? smcOf(null), share?.six ?? L.smc, L.line);
