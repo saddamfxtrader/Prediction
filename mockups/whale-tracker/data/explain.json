@@ -1,0 +1,204 @@
+{
+ "price goes on, 5 min": {
+  "moved 0.5 to 1 ATR": {
+   "with the big": {
+    "n": 6314,
+    "%": 48.3,
+    "95%": [
+     47.2,
+     49.6
+    ]
+   },
+   "no big order at all": {
+    "n": 11281,
+    "%": 49.3,
+    "95%": [
+     48.4,
+     50.1
+    ]
+   }
+  },
+  "moved 1 to 2 ATR": {
+   "with the big": {
+    "n": 4325,
+    "%": 47.8,
+    "95%": [
+     46.3,
+     49.3
+    ]
+   },
+   "no big order at all": {
+    "n": 4306,
+    "%": 48.7,
+    "95%": [
+     47.2,
+     50.1
+    ]
+   }
+  },
+  "moved 2 to 99 ATR": {
+   "with the big": {
+    "n": 857,
+    "%": 42.2,
+    "95%": [
+     38.7,
+     45.8
+    ]
+   },
+   "no big order at all": {
+    "n": 330,
+    "%": 44.5,
+    "95%": [
+     39.7,
+     49.5
+    ]
+   }
+  }
+ },
+ "price goes on, 15 min": {
+  "moved 0.5 to 1 ATR": {
+   "with the big": {
+    "n": 10297,
+    "%": 49.5,
+    "95%": [
+     48.5,
+     50.5
+    ]
+   },
+   "no big order at all": {
+    "n": 3137,
+    "%": 49.0,
+    "95%": [
+     47.2,
+     50.6
+    ]
+   }
+  },
+  "moved 1 to 2 ATR": {
+   "with the big": {
+    "n": 13818,
+    "%": 47.0,
+    "95%": [
+     46.1,
+     48.0
+    ]
+   },
+   "no big order at all": {
+    "n": 3001,
+    "%": 50.7,
+    "95%": [
+     48.6,
+     52.9
+    ]
+   }
+  },
+  "moved 2 to 99 ATR": {
+   "with the big": {
+    "n": 6483,
+    "%": 45.8,
+    "95%": [
+     44.3,
+     47.2
+    ]
+   },
+   "no big order at all": {
+    "n": 887,
+    "%": 47.5,
+    "95%": [
+     43.8,
+     50.7
+    ]
+   }
+  }
+ },
+ "seconds of 100k, 5 min": {
+  "the rest tells the small": {
+   "n": 54544,
+   "%": 81.6,
+   "95%": [
+    81.0,
+    82.3
+   ]
+  },
+  "when the small have a side, the rest has one %": 72.9,
+  "big seconds have a side %": 84.1,
+  "big against the rest, % of closes": 24.0,
+  "then the real orders (100k) are against the small too, or without a side %": 87.6,
+  "really against %": 32.2
+ },
+ "seconds of 100k, 15 min": {
+  "the rest tells the small": {
+   "n": 42055,
+   "%": 81.9,
+   "95%": [
+    80.8,
+    82.9
+   ]
+  },
+  "when the small have a side, the rest has one %": 64.3,
+  "big seconds have a side %": 78.6,
+  "big against the rest, % of closes": 18.4,
+  "then the real orders (100k) are against the small too, or without a side %": 86.6,
+  "really against %": 44.6
+ },
+ "seconds of 250k, 5 min": {
+  "the rest tells the small": {
+   "n": 54845,
+   "%": 79.1,
+   "95%": [
+    78.4,
+    79.8
+   ]
+  },
+  "when the small have a side, the rest has one %": 73.3,
+  "big seconds have a side %": 75.6,
+  "big against the rest, % of closes": 21.8,
+  "then the real orders (100k) are against the small too, or without a side %": 85.6,
+  "really against %": 34.3
+ },
+ "seconds of 250k, 15 min": {
+  "the rest tells the small": {
+   "n": 41729,
+   "%": 77.9,
+   "95%": [
+    76.7,
+    79.1
+   ]
+  },
+  "when the small have a side, the rest has one %": 63.8,
+  "big seconds have a side %": 83.2,
+  "big against the rest, % of closes": 19.5,
+  "then the real orders (100k) are against the small too, or without a side %": 86.3,
+  "really against %": 40.8
+ },
+ "seconds of 500k, 5 min": {
+  "the rest tells the small": {
+   "n": 55938,
+   "%": 77.3,
+   "95%": [
+    76.6,
+    78.0
+   ]
+  },
+  "when the small have a side, the rest has one %": 74.7,
+  "big seconds have a side %": 53.9,
+  "big against the rest, % of closes": 14.8,
+  "then the real orders (100k) are against the small too, or without a side %": 83.5,
+  "really against %": 37.6
+ },
+ "seconds of 500k, 15 min": {
+  "the rest tells the small": {
+   "n": 42616,
+   "%": 75.1,
+   "95%": [
+    73.8,
+    76.2
+   ]
+  },
+  "when the small have a side, the rest has one %": 65.2,
+  "big seconds have a side %": 75.5,
+  "big against the rest, % of closes": 17.3,
+  "then the real orders (100k) are against the small too, or without a side %": 85.7,
+  "really against %": 38.5
+ }
+}

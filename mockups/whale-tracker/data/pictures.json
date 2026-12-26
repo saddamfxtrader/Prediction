@@ -1,0 +1,133 @@
+{
+ "pictures without a design that differ from the app": 0,
+ "pictures not live or without a whale with anything new": 0,
+ "where the event tile finds no room under WT6": [],
+ "rows": [
+  {
+   "design": "WT1",
+   "size": "wide",
+   "candles where they were": true,
+   "all in the strip left of the chart": true,
+   "of the picture %": 0.13
+  },
+  {
+   "design": "WT2",
+   "size": "wide",
+   "candles where they were": true,
+   "all in the strip left of the chart": false,
+   "of the picture %": 1.22
+  },
+  {
+   "design": "WT3",
+   "size": "wide",
+   "candles where they were": true,
+   "all in the strip left of the chart": false,
+   "of the picture %": 0.17
+  },
+  {
+   "design": "WT4",
+   "size": "wide",
+   "candles where they were": true,
+   "all in the strip left of the chart": false,
+   "of the picture %": 0.52
+  },
+  {
+   "design": "WT5",
+   "size": "wide",
+   "candles where they were": true,
+   "all in the strip left of the chart": true,
+   "of the picture %": 0.15
+  },
+  {
+   "design": "WT6",
+   "size": "wide",
+   "candles where they were": true,
+   "all in the strip left of the chart": true,
+   "of the picture %": 0.21
+  },
+  {
+   "design": "WT1",
+   "size": "tall",
+   "candles where they were": true,
+   "all in the strip left of the chart": true,
+   "of the picture %": 0.08
+  },
+  {
+   "design": "WT2",
+   "size": "tall",
+   "candles where they were": true,
+   "all in the strip left of the chart": false,
+   "of the picture %": 0.88
+  },
+  {
+   "design": "WT3",
+   "size": "tall",
+   "candles where they were": true,
+   "all in the strip left of the chart": false,
+   "of the picture %": 0.11
+  },
+  {
+   "design": "WT4",
+   "size": "tall",
+   "candles where they were": true,
+   "all in the strip left of the chart": false,
+   "of the picture %": 0.29
+  },
+  {
+   "design": "WT5",
+   "size": "tall",
+   "candles where they were": true,
+   "all in the strip left of the chart": true,
+   "of the picture %": 0.09
+  },
+  {
+   "design": "WT6",
+   "size": "tall",
+   "candles where they were": true,
+   "all in the strip left of the chart": true,
+   "of the picture %": 0.12
+  },
+  {
+   "design": "WT1",
+   "size": "board",
+   "candles where they were": true,
+   "all in the strip left of the chart": true,
+   "of the picture %": 0.09
+  },
+  {
+   "design": "WT2",
+   "size": "board",
+   "candles where they were": true,
+   "all in the strip left of the chart": false,
+   "of the picture %": 0.99
+  },
+  {
+   "design": "WT3",
+   "size": "board",
+   "candles where they were": true,
+   "all in the strip left of the chart": false,
+   "of the picture %": 0.13
+  },
+  {
+   "design": "WT4",
+   "size": "board",
+   "candles where they were": true,
+   "all in the strip left of the chart": false,
+   "of the picture %": 0.35
+  },
+  {
+   "design": "WT5",
+   "size": "board",
+   "candles where they were": true,
+   "all in the strip left of the chart": true,
+   "of the picture %": 0.11
+  },
+  {
+   "design": "WT6",
+   "size": "board",
+   "candles where they were": true,
+   "all in the strip left of the chart": true,
+   "of the picture %": 0.16
+  }
+ ]
+}

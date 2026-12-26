@@ -1,0 +1,856 @@
+{
+ "days": 365,
+ "closes": 105102,
+ "chosen": {
+  "big against small": "250k,5",
+  "big against price": "250k,15"
+ },
+ "rows": {
+  "50k,5": {
+   "direction, 15 minutes on": {
+    "big against small": {
+     "n": 25467,
+     "%": 49.8,
+     "95%": [
+      49.1,
+      50.5
+     ],
+     "share of closes %": 24.2
+    },
+    "big against price": {
+     "n": 9471,
+     "%": 50.4,
+     "95%": [
+      49.5,
+      51.4
+     ],
+     "share of closes %": 9.0
+    },
+    "big with price": {
+     "n": 31904,
+     "%": 47.8,
+     "95%": [
+      47.3,
+      48.3
+     ],
+     "share of closes %": 30.4
+    },
+    "big, whatever the others do": {
+     "n": 85155,
+     "%": 48.8,
+     "95%": [
+      48.5,
+      49.2
+     ],
+     "share of closes %": 81.1
+    }
+   },
+   "lasts": {
+    "n": 70413,
+    "%": 59.0,
+    "95%": [
+     58.6,
+     59.5
+    ]
+   },
+   "seconds tell it": {
+    "100k": {
+     "n": 75694,
+     "%": 94.6,
+     "95%": [
+      94.4,
+      94.9
+     ],
+     "has a side when the orders have %": 88.9
+    },
+    "250k": {
+     "n": 69930,
+     "%": 91.5,
+     "95%": [
+      91.2,
+      91.8
+     ],
+     "has a side when the orders have %": 82.1
+    },
+    "500k": {
+     "n": 50352,
+     "%": 91.1,
+     "95%": [
+      90.7,
+      91.4
+     ],
+     "has a side when the orders have %": 59.1
+    },
+    "1M": {
+     "n": 26210,
+     "%": 91.7,
+     "95%": [
+      91.3,
+      92.1
+     ],
+     "has a side when the orders have %": 30.8
+    }
+   },
+   "usual": {
+    "orders in the window: median, 10 %, 90 %": [
+     13.0,
+     3.0,
+     49.0
+    ],
+    "share of all dollars %": 46.3
+   }
+  },
+  "50k,15": {
+   "direction, 15 minutes on": {
+    "big against small": {
+     "n": 25129,
+     "%": 50.0,
+     "95%": [
+      49.2,
+      50.8
+     ],
+     "share of closes %": 23.9
+    },
+    "big against price": {
+     "n": 14518,
+     "%": 50.9,
+     "95%": [
+      49.9,
+      51.8
+     ],
+     "share of closes %": 13.8
+    },
+    "big with price": {
+     "n": 45848,
+     "%": 47.3,
+     "95%": [
+      46.8,
+      47.9
+     ],
+     "share of closes %": 43.6
+    },
+    "big, whatever the others do": {
+     "n": 86575,
+     "%": 48.6,
+     "95%": [
+      48.2,
+      49.0
+     ],
+     "share of closes %": 82.4
+    }
+   },
+   "lasts": {
+    "n": 71568,
+    "%": 59.9,
+    "95%": [
+     59.2,
+     60.5
+    ]
+   },
+   "seconds tell it": {
+    "100k": {
+     "n": 74509,
+     "%": 96.9,
+     "95%": [
+      96.6,
+      97.2
+     ],
+     "has a side when the orders have %": 86.0
+    },
+    "250k": {
+     "n": 75933,
+     "%": 92.9,
+     "95%": [
+      92.5,
+      93.2
+     ],
+     "has a side when the orders have %": 87.7
+    },
+    "500k": {
+     "n": 67355,
+     "%": 89.5,
+     "95%": [
+      89.1,
+      89.9
+     ],
+     "has a side when the orders have %": 77.8
+    },
+    "1M": {
+     "n": 45514,
+     "%": 87.9,
+     "95%": [
+      87.4,
+      88.3
+     ],
+     "has a side when the orders have %": 52.5
+    }
+   },
+   "usual": {
+    "orders in the window: median, 10 %, 90 %": [
+     41.0,
+     13.0,
+     145.0
+    ],
+    "share of all dollars %": 46.3
+   }
+  },
+  "50k,30": {
+   "direction, 15 minutes on": {
+    "big against small": {
+     "n": 23170,
+     "%": 49.3,
+     "95%": [
+      48.4,
+      50.1
+     ],
+     "share of closes %": 22.1
+    },
+    "big against price": {
+     "n": 15315,
+     "%": 50.4,
+     "95%": [
+      49.5,
+      51.4
+     ],
+     "share of closes %": 14.6
+    },
+    "big with price": {
+     "n": 49620,
+     "%": 47.4,
+     "95%": [
+      46.9,
+      48.0
+     ],
+     "share of closes %": 47.2
+    },
+    "big, whatever the others do": {
+     "n": 82569,
+     "%": 48.4,
+     "95%": [
+      47.9,
+      48.8
+     ],
+     "share of closes %": 78.6
+    }
+   },
+   "lasts": {
+    "n": 65135,
+    "%": 60.8,
+    "95%": [
+     60.0,
+     61.6
+    ]
+   },
+   "seconds tell it": {
+    "100k": {
+     "n": 69210,
+     "%": 98.1,
+     "95%": [
+      97.8,
+      98.3
+     ],
+     "has a side when the orders have %": 83.8
+    },
+    "250k": {
+     "n": 72074,
+     "%": 94.4,
+     "95%": [
+      93.9,
+      94.9
+     ],
+     "has a side when the orders have %": 87.2
+    },
+    "500k": {
+     "n": 70194,
+     "%": 89.7,
+     "95%": [
+      89.2,
+      90.2
+     ],
+     "has a side when the orders have %": 85.0
+    },
+    "1M": {
+     "n": 56137,
+     "%": 86.0,
+     "95%": [
+      85.4,
+      86.6
+     ],
+     "has a side when the orders have %": 68.0
+    }
+   },
+   "usual": {
+    "orders in the window: median, 10 %, 90 %": [
+     87.0,
+     29.0,
+     288.0
+    ],
+    "share of all dollars %": 46.3
+   }
+  },
+  "100k,5": {
+   "direction, 15 minutes on": {
+    "big against small": {
+     "n": 20883,
+     "%": 49.7,
+     "95%": [
+      49.0,
+      50.5
+     ],
+     "share of closes %": 19.9
+    },
+    "big against price": {
+     "n": 8183,
+     "%": 50.8,
+     "95%": [
+      49.8,
+      51.9
+     ],
+     "share of closes %": 7.8
+    },
+    "big with price": {
+     "n": 25274,
+     "%": 47.8,
+     "95%": [
+      47.2,
+      48.3
+     ],
+     "share of closes %": 24.1
+    },
+    "big, whatever the others do": {
+     "n": 66458,
+     "%": 48.9,
+     "95%": [
+      48.6,
+      49.3
+     ],
+     "share of closes %": 63.3
+    }
+   },
+   "lasts": {
+    "n": 47942,
+    "%": 59.3,
+    "95%": [
+     58.7,
+     59.8
+    ]
+   },
+   "seconds tell it": {
+    "100k": {
+     "n": 57767,
+     "%": 94.0,
+     "95%": [
+      93.8,
+      94.3
+     ],
+     "has a side when the orders have %": 86.9
+    },
+    "250k": {
+     "n": 58567,
+     "%": 90.6,
+     "95%": [
+      90.3,
+      90.9
+     ],
+     "has a side when the orders have %": 88.1
+    },
+    "500k": {
+     "n": 47168,
+     "%": 89.5,
+     "95%": [
+      89.1,
+      89.9
+     ],
+     "has a side when the orders have %": 71.0
+    },
+    "1M": {
+     "n": 25781,
+     "%": 90.4,
+     "95%": [
+      89.9,
+      90.8
+     ],
+     "has a side when the orders have %": 38.8
+    }
+   },
+   "usual": {
+    "orders in the window: median, 10 %, 90 %": [
+     5.0,
+     1.0,
+     21.0
+    ],
+    "share of all dollars %": 33.0
+   }
+  },
+  "100k,15": {
+   "direction, 15 minutes on": {
+    "big against small": {
+     "n": 26116,
+     "%": 50.2,
+     "95%": [
+      49.4,
+      51.0
+     ],
+     "share of closes %": 24.9
+    },
+    "big against price": {
+     "n": 16145,
+     "%": 51.1,
+     "95%": [
+      50.2,
+      52.0
+     ],
+     "share of closes %": 15.4
+    },
+    "big with price": {
+     "n": 44028,
+     "%": 47.4,
+     "95%": [
+      46.8,
+      47.9
+     ],
+     "share of closes %": 41.9
+    },
+    "big, whatever the others do": {
+     "n": 86684,
+     "%": 48.8,
+     "95%": [
+      48.4,
+      49.2
+     ],
+     "share of closes %": 82.5
+    }
+   },
+   "lasts": {
+    "n": 72193,
+    "%": 58.4,
+    "95%": [
+     57.8,
+     59.0
+    ]
+   },
+   "seconds tell it": {
+    "100k": {
+     "n": 72091,
+     "%": 95.2,
+     "95%": [
+      95.0,
+      95.5
+     ],
+     "has a side when the orders have %": 83.1
+    },
+    "250k": {
+     "n": 75766,
+     "%": 91.9,
+     "95%": [
+      91.5,
+      92.2
+     ],
+     "has a side when the orders have %": 87.4
+    },
+    "500k": {
+     "n": 69149,
+     "%": 88.7,
+     "95%": [
+      88.2,
+      89.0
+     ],
+     "has a side when the orders have %": 79.7
+    },
+    "1M": {
+     "n": 46999,
+     "%": 87.2,
+     "95%": [
+      86.8,
+      87.6
+     ],
+     "has a side when the orders have %": 54.2
+    }
+   },
+   "usual": {
+    "orders in the window: median, 10 %, 90 %": [
+     16.0,
+     4.0,
+     59.0
+    ],
+    "share of all dollars %": 33.0
+   }
+  },
+  "100k,30": {
+   "direction, 15 minutes on": {
+    "big against small": {
+     "n": 24961,
+     "%": 49.5,
+     "95%": [
+      48.6,
+      50.3
+     ],
+     "share of closes %": 23.8
+    },
+    "big against price": {
+     "n": 17766,
+     "%": 50.6,
+     "95%": [
+      49.7,
+      51.5
+     ],
+     "share of closes %": 16.9
+    },
+    "big with price": {
+     "n": 49864,
+     "%": 47.6,
+     "95%": [
+      47.0,
+      48.2
+     ],
+     "share of closes %": 47.5
+    },
+    "big, whatever the others do": {
+     "n": 86491,
+     "%": 48.6,
+     "95%": [
+      48.2,
+      49.0
+     ],
+     "share of closes %": 82.3
+    }
+   },
+   "lasts": {
+    "n": 71445,
+    "%": 58.8,
+    "95%": [
+     58.0,
+     59.6
+    ]
+   },
+   "seconds tell it": {
+    "100k": {
+     "n": 69355,
+     "%": 96.6,
+     "95%": [
+      96.3,
+      96.9
+     ],
+     "has a side when the orders have %": 80.1
+    },
+    "250k": {
+     "n": 74114,
+     "%": 93.6,
+     "95%": [
+      93.2,
+      94.0
+     ],
+     "has a side when the orders have %": 85.6
+    },
+    "500k": {
+     "n": 73166,
+     "%": 89.3,
+     "95%": [
+      88.8,
+      89.8
+     ],
+     "has a side when the orders have %": 84.6
+    },
+    "1M": {
+     "n": 58659,
+     "%": 85.8,
+     "95%": [
+      85.2,
+      86.3
+     ],
+     "has a side when the orders have %": 67.8
+    }
+   },
+   "usual": {
+    "orders in the window: median, 10 %, 90 %": [
+     34.0,
+     11.0,
+     115.0
+    ],
+    "share of all dollars %": 33.0
+   }
+  },
+  "250k,5": {
+   "direction, 15 minutes on": {
+    "big against small": {
+     "n": 9512,
+     "%": 48.6,
+     "95%": [
+      47.5,
+      49.7
+     ],
+     "share of closes %": 9.1
+    },
+    "big against price": {
+     "n": 3704,
+     "%": 50.1,
+     "95%": [
+      48.5,
+      51.8
+     ],
+     "share of closes %": 3.5
+    },
+    "big with price": {
+     "n": 11496,
+     "%": 47.7,
+     "95%": [
+      46.8,
+      48.6
+     ],
+     "share of closes %": 10.9
+    },
+    "big, whatever the others do": {
+     "n": 27867,
+     "%": 48.4,
+     "95%": [
+      47.8,
+      49.0
+     ],
+     "share of closes %": 26.5
+    }
+   },
+   "lasts": {
+    "n": 13413,
+    "%": 63.6,
+    "95%": [
+     62.5,
+     64.7
+    ]
+   },
+   "seconds tell it": {
+    "100k": {
+     "n": 23895,
+     "%": 92.9,
+     "95%": [
+      92.4,
+      93.3
+     ],
+     "has a side when the orders have %": 85.7
+    },
+    "250k": {
+     "n": 24996,
+     "%": 93.5,
+     "95%": [
+      93.2,
+      93.9
+     ],
+     "has a side when the orders have %": 89.7
+    },
+    "500k": {
+     "n": 24415,
+     "%": 89.5,
+     "95%": [
+      89.1,
+      90.0
+     ],
+     "has a side when the orders have %": 87.6
+    },
+    "1M": {
+     "n": 17855,
+     "%": 87.4,
+     "95%": [
+      86.8,
+      88.0
+     ],
+     "has a side when the orders have %": 64.1
+    }
+   },
+   "usual": {
+    "orders in the window: median, 10 %, 90 %": [
+     1.0,
+     0.0,
+     6.0
+    ],
+    "share of all dollars %": 19.7
+   }
+  },
+  "250k,15": {
+   "direction, 15 minutes on": {
+    "big against small": {
+     "n": 19490,
+     "%": 49.8,
+     "95%": [
+      48.9,
+      50.7
+     ],
+     "share of closes %": 18.6
+    },
+    "big against price": {
+     "n": 12581,
+     "%": 51.5,
+     "95%": [
+      50.4,
+      52.5
+     ],
+     "share of closes %": 12.0
+    },
+    "big with price": {
+     "n": 30598,
+     "%": 47.6,
+     "95%": [
+      46.9,
+      48.3
+     ],
+     "share of closes %": 29.1
+    },
+    "big, whatever the others do": {
+     "n": 61583,
+     "%": 49.1,
+     "95%": [
+      48.6,
+      49.5
+     ],
+     "share of closes %": 58.6
+    }
+   },
+   "lasts": {
+    "n": 42254,
+    "%": 58.6,
+    "95%": [
+     57.8,
+     59.4
+    ]
+   },
+   "seconds tell it": {
+    "100k": {
+     "n": 49316,
+     "%": 91.6,
+     "95%": [
+      91.2,
+      92.0
+     ],
+     "has a side when the orders have %": 80.1
+    },
+    "250k": {
+     "n": 52978,
+     "%": 92.5,
+     "95%": [
+      92.2,
+      92.8
+     ],
+     "has a side when the orders have %": 86.0
+    },
+    "500k": {
+     "n": 53613,
+     "%": 88.2,
+     "95%": [
+      87.8,
+      88.6
+     ],
+     "has a side when the orders have %": 87.0
+    },
+    "1M": {
+     "n": 42529,
+     "%": 85.1,
+     "95%": [
+      84.6,
+      85.6
+     ],
+     "has a side when the orders have %": 69.0
+    }
+   },
+   "usual": {
+    "orders in the window: median, 10 %, 90 %": [
+     4.0,
+     0.0,
+     17.0
+    ],
+    "share of all dollars %": 19.7
+   }
+  },
+  "250k,30": {
+   "direction, 15 minutes on": {
+    "big against small": {
+     "n": 23459,
+     "%": 49.4,
+     "95%": [
+      48.6,
+      50.3
+     ],
+     "share of closes %": 22.3
+    },
+    "big against price": {
+     "n": 18625,
+     "%": 50.9,
+     "95%": [
+      50.0,
+      51.9
+     ],
+     "share of closes %": 17.7
+    },
+    "big with price": {
+     "n": 43422,
+     "%": 47.5,
+     "95%": [
+      46.8,
+      48.1
+     ],
+     "share of closes %": 41.3
+    },
+    "big, whatever the others do": {
+     "n": 79511,
+     "%": 48.7,
+     "95%": [
+      48.2,
+      49.1
+     ],
+     "share of closes %": 75.7
+    }
+   },
+   "lasts": {
+    "n": 62610,
+    "%": 56.9,
+    "95%": [
+     56.1,
+     57.7
+    ]
+   },
+   "seconds tell it": {
+    "100k": {
+     "n": 60351,
+     "%": 91.8,
+     "95%": [
+      91.3,
+      92.3
+     ],
+     "has a side when the orders have %": 75.9
+    },
+    "250k": {
+     "n": 66142,
+     "%": 92.7,
+     "95%": [
+      92.3,
+      93.1
+     ],
+     "has a side when the orders have %": 83.2
+    },
+    "500k": {
+     "n": 68426,
+     "%": 88.4,
+     "95%": [
+      87.9,
+      88.9
+     ],
+     "has a side when the orders have %": 86.0
+    },
+    "1M": {
+     "n": 58933,
+     "%": 84.1,
+     "95%": [
+      83.5,
+      84.6
+     ],
+     "has a side when the orders have %": 74.1
+    }
+   },
+   "usual": {
+    "orders in the window: median, 10 %, 90 %": [
+     9.0,
+     2.0,
+     33.0
+    ],
+    "share of all dollars %": 19.7
+   }
+  }
+ }
+}
