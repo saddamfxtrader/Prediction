@@ -5,14 +5,15 @@
  *    without a trade is dark and has no number.
  *  - The white frame: the busiest cell; the small white arrow: the price now.
  *  - An orange line beside its upper (lower) three cells: TRAPPED, the buyers (sellers) of that end are stuck, as it stands now.
+ *  - Under the cells the whole candle: a thin bar, parted as the buyers' and the sellers' shares of all that was traded, and the two in %: ▲ the buyers', ▼ the sellers' (together 100).
  *  - Not known, or the data is not live: an empty strip.
  * The strip (footStrip) is the black margin that was there and a little more: the candles are as wide as ever, the oldest one or two shown make room for it.
  */
 import { ROWS, FOOT } from '../analyzers/footprint.js';
 
 export const FOOT_COLORS = Object.freeze({ buy: '#22c58b', sell: '#ff5367', even: '#8a96ab', stuck: '#ffb02e', mark: '#ffffff', label: '#aab4c6' });
-/** In lines: the strip's width, the label's and a cell's height, and across the strip: the orange line, the cell, the arrow. */
-export const FOOT_SIZE = Object.freeze({ strip: 0.88, label: 0.29, cell: 0.42, left: 0.05, stuck: 0.05, x: 0.12, wide: 0.62, arrow: 0.1 });
+/** In lines: the strip's width, the label's and a cell's height, that of the whole candle's part (its gap and bar, a number's row), and across the strip: the orange line, the cell, the arrow. */
+export const FOOT_SIZE = Object.freeze({ strip: 0.88, label: 0.29, cell: 0.42, gap: 0.09, bar: 0.07, total: 0.3, left: 0.05, stuck: 0.05, x: 0.12, wide: 0.62, arrow: 0.1 });
 /** A cell whose sides are nearer than this share of its volume is grey; the brightness of the least and of the busiest cell (white numbers are read on both). */
 const NEARLY = 0.1, DIM = 0.2, BRIGHT = 0.72;
 const WORDS = ['BUYERS', 'SELLERS', 'EVEN', 'TRAPPED'];
@@ -31,7 +32,7 @@ export const footStrip = (line) => FOOT_SIZE.strip * line;
 /** v: footOf's; area: the candles' box (the strip is left of it); line: a line's height. T: the picture's own { text, measure }. */
 export function footColumn(c, v, { area, line }, { text, measure }) {
   if (!v) return;
-  const S = FOOT_SIZE, x = S.x * line, wide = S.wide * line, y = area.y + S.label * line, h = Math.min(ROWS * S.cell * line, area.h - S.label * line), step = h / ROWS, alpha = c.globalAlpha;
+  const S = FOOT_SIZE, x = S.x * line, wide = S.wide * line, y = area.y + S.label * line, under = S.gap + S.bar + 2 * S.total, h = Math.min(ROWS * S.cell * line, area.h - (S.label + under) * line), step = h / ROWS, alpha = c.globalAlpha;
   if (step < 8 || area.x < footStrip(line) - 1) return; // no room to stand in
   const top = (i) => y + (ROWS - 1 - i) * step, busiest = v.buy[v.poc] + v.sell[v.poc], mid = x + wide / 2;
   text(c, 'M15', mid, area.y + 0.5 * S.label * line, 0.23 * line, FOOT_COLORS.label, { align: 'center', maxW: wide });
@@ -52,7 +53,21 @@ export function footColumn(c, v, { area, line }, { text, measure }) {
   const ax = x + wide + 0.02 * line, s = S.arrow * line, ay = Math.min(y + h - 0.6 * s, Math.max(y + 0.6 * s, y + (h * (v.hi - v.c)) / (v.hi - v.lo)));
   c.fillStyle = FOOT_COLORS.mark;
   c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax + s, ay - 0.6 * s); c.lineTo(ax + s, ay + 0.6 * s); c.closePath(); c.fill();
+  whole(c, v, { x, wide, y: y + h + S.gap * line, line }, { text, measure });
   if (v.word !== 'TRAPPED') return;
   c.fillStyle = FOOT_COLORS.stuck;
   c.fillRect(S.left * line, v.side > 0 ? y + 1 : y + h - FOOT.top * step + 1, S.stuck * line, FOOT.top * step - 2);
+}
+
+/** The whole candle under the cells: the bar and the two shares, the buyers' first. */
+function whole(c, v, { x, wide, y, line }, { text, measure }) {
+  const S = FOOT_SIZE, sum = (a) => a.reduce((p, q) => p + q, 0), bought = sum(v.buy), share = bought / (bought + sum(v.sell)), pct = Math.round(100 * share), size = 0.27 * line, sign = 0.66 * size, m = 0.15 * line;
+  for (const [part, from, color] of [[share, x, FOOT_COLORS.buy], [1 - share, x + share * wide, FOOT_COLORS.sell]]) if (part > 0) { c.fillStyle = color; c.fillRect(from, y, part * wide, S.bar * line); }
+  [[1, pct, FOOT_COLORS.buy], [-1, 100 - pct, FOOT_COLORS.sell]].forEach(([up, n, color], i) => {
+    const cy = y + (S.bar + (i + 0.55) * S.total) * line, num = String(n), nw = measure(c, num, size), sw = measure(c, '%', sign), all = m + 0.04 * line + nw + sw, k = Math.min(1, (S.strip * line - x) / all), x0 = Math.max(x, x + (wide - k * all) / 2), t = k * m;
+    c.fillStyle = color;
+    c.beginPath(); c.moveTo(x0, cy + up * 0.42 * t); c.lineTo(x0 + t, cy + up * 0.42 * t); c.lineTo(x0 + t / 2, cy - up * 0.42 * t); c.closePath(); c.fill();
+    text(c, num, x0 + t + 0.04 * k * line, cy, k * size, color);
+    text(c, '%', x0 + t + 0.04 * k * line + k * nw, cy + 0.12 * k * size, k * sign, color);
+  });
 }
