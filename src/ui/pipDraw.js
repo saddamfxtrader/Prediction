@@ -26,6 +26,7 @@
  *    (src/ui/trendlineRow.js), and under those the rows of their ranges (src/ui/rangeRow.js).
  *    Nothing else stands at the chart's edges: the key level's one label is on its own line (levelTab), so the
  *    candles have the chart's whole height, and in the floating window its whole width.
+ *  - Right under the time left the Close Odds (src/ui/oddsDraw.js; only with model.odds): a small tile, how often the running M5 candle closes on the side it is on now, in %.
  *  - In the narrow black margin right of the candles the Expected Move (src/ui/moveDraw.js; only with model.move): one upright bar on the chart's prices, how far price is likely to go in 15 minutes.
  *  - In a strip of its own left of the candles the Footprint (src/ui/footDraw.js; only with model.foot): one column of eight cells, who traded more at which price of the running M15 candle, and how much in %.
  *  - On the key level's line, behind the last three closed candles, the Level Absorption's wall (src/ui/absorbDraw.js; only with model.absorb): how much came at the level, and whether it held; and at the
@@ -131,6 +132,7 @@ import { midlineOf, midlineCards } from './midlineDraw.js';
 import { moveOf, moveBar, moveColumn } from './moveDraw.js';
 import { footOf, footColumn, footStrip } from './footDraw.js';
 import { whaleRowOf, whalePlace, whaleRow, WHALE_SIZE } from './whaleDraw.js';
+import { oddsOf, oddsPlace, oddsTile } from './oddsDraw.js';
 import { absorbOf, absorbWall, absorbPlace, absorbRow } from './absorbDraw.js';
 import { touchOf, touchWidth, touchPart, touchStrip } from './touchDraw.js';
 import { breaksOf, breakBeads, breakWords } from './breakDraw.js';
@@ -821,6 +823,7 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.breaks (breaksOf's; null or undefined: none, the chart as ever): the Break Watch, a line with beads at a broken key level's price and its word, over the candles.
  * ex.whale (whaleRowOf's; null or undefined: none, the chart as ever; not without ex.foot): the Whale Tracker's row under that column; the event's tile then begins that much lower.
  * ex.event (eventOf's; null or undefined: none, the chart as ever): the Event Risk Clock's tile in the Footprint's strip.
+ * ex.odds (oddsOf's; null: nothing to say just now, its place is kept; undefined: none, the chart as ever): the Close Odds' tile under the time left.
  * Returns the view as drawn (undefined without one).
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
@@ -1005,6 +1008,9 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // (on the chart's own price scale, a line that is off the chart: its label at that edge, as for a level beyond the scale)
   const lvAt = lvP?.scale && own && !onChart(py(LV.price)) ? { ...lvP, scale: false, side: py(LV.price) < area.y ? 1 : -1 } : lvP;
   const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken, touch: ex.touch ?? null }) : null;
+  // the Close Odds: right under the time left, over the candles; every word and plate but that label, which never comes so far, keeps clear of its place
+  const oddsAt = ex.odds !== undefined && leftW ? oddsPlace(c, { right: Math.min(head.x + head.w, right - 0.02 * line), clock: measure(c, '0:00', ls), top: area.y, line }, measure) : null;
+  if (oddsAt) taken.push(oddsAt);
   const absorbAt = ex.absorb ? absorbPlace(c, ex.absorb, { tab, area, right, line, rows: taken }, measure) : null; // the level on M1, M5 and M15: a small row at its label
   const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what DIP's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
   if (tab) taken.push(tab);
@@ -1036,7 +1042,11 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // the dashboard's price scale: round numbers in the column, clear of the key level's line
   // (hi and lo: the prices at the box's top and bottom)
   if (V && scaled) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area, gut, line, levelY: lvAt?.scale ? py(LV.price) : null, priceY: priceLine ? priceY : null });
-  if (BW) breakWords(c, ex.breaks, BW, { taken: [tab, absorbAt].filter(Boolean), text, measure, roundRect });
+  if (BW) breakWords(c, ex.breaks, BW, { taken: [tab, absorbAt, oddsAt].filter(Boolean), text, measure, roundRect });
+  if (oddsAt && ex.odds) {
+    const bare = list.some((b, i) => { const m = midOf(i0 + i); return m + slot / 2 > oddsAt.x0 && m - slot / 2 < oddsAt.x1 && py(b.h) < oddsAt.y1 && py(b.l) > oddsAt.y0; });
+    oddsTile(c, ex.odds, oddsAt, line, bare, { text, rimmed, measure, roundRect });
+  }
   const plate = { area, right, line, words: topWords, text, measure, roundRect, alpha };
   if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
   else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
@@ -1777,6 +1787,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * while the data is not live the picture is drawn exactly as before.
  * whale (optional, src/data/footFeed.js; null: no big trader was there, or not known): whether the big traders bought or sold more in the running M15 candle, a row under the Footprint's column (src/ui/whaleDraw.js);
  * null, with the key missing or while the data is not live the picture is drawn exactly as before.
+ * odds (optional, src/analyzers/closeOdds.js; null: nothing to say just now, its place is kept): how often the running M5 candle closes on the side it is on now, a small tile under the time left
+ * (src/ui/oddsDraw.js); with the key missing or while the data is not live the picture is drawn exactly as before.
  * event (optional, src/analyzers/eventClock.js; null: none is near): the event of known time that is near, a small tile under the Footprint's column (src/ui/eventDraw.js); null, with the key missing or while the
  * data is not live the picture is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
@@ -1832,6 +1844,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     absorb: model.absorb === undefined ? undefined : model.live ? absorbOf(model.absorb) : null,
     touch: model.live ? touchOf(model.touch) : null,
     breaks: model.live ? breaksOf(model.breaks) : null,
+    odds: model.odds === undefined || !model.live ? undefined : oddsOf(model.odds),
     event: model.live ? eventOf(model.event) : null,
   });
   const share = score ? shareSmc(L.smc, L.line) : null;
