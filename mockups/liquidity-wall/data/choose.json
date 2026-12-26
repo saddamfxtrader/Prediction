@@ -1,0 +1,494 @@
+{
+ "rows": {
+  "30,1": {
+   "days": 61,
+   "looks": 16235,
+   "a wall is shown %": 94.76,
+   "stands": {
+    "touched": 16140,
+    "%": 56.75,
+    "95%": [
+     53.64,
+     59.75
+    ]
+   },
+   "holds": {
+    "walls": 6002,
+    "wall %": 43.49,
+    "others": 5867,
+    "other %": 44.91,
+    "difference": -1.43,
+    "95%": [
+     -3.06,
+     0.29
+    ]
+   },
+   "reached": {
+    "walls": 11232,
+    "wall %": 53.52,
+    "others": 11232,
+    "other %": 52.3,
+    "difference": 1.22,
+    "95%": [
+     -0.48,
+     2.96
+    ]
+   },
+   "away from the larger": {
+    "n": 15380,
+    "%": 49.08,
+    "95%": [
+     48.25,
+     49.89
+    ]
+   },
+   "BTC in a wall, 5 50 95 %": [
+    3.79,
+    7.08,
+    17.11
+   ],
+   "passes": {
+    "stands": false,
+    "holds": false,
+    "pulls or pushes": false,
+    "direction": false
+   }
+  },
+  "30,10": {
+   "days": 61,
+   "looks": 16235,
+   "a wall is shown %": 60.95,
+   "stands": {
+    "touched": 6387,
+    "%": 71.96,
+    "95%": [
+     69.04,
+     75.17
+    ]
+   },
+   "holds": {
+    "walls": 2253,
+    "wall %": 42.7,
+    "others": 2132,
+    "other %": 45.22,
+    "difference": -2.52,
+    "95%": [
+     -6.19,
+     1.24
+    ]
+   },
+   "reached": {
+    "walls": 6222,
+    "wall %": 36.26,
+    "others": 6222,
+    "other %": 34.31,
+    "difference": 1.94,
+    "95%": [
+     0.02,
+     4.01
+    ]
+   },
+   "away from the larger": {
+    "n": 9891,
+    "%": 49.27,
+    "95%": [
+     48.39,
+     50.09
+    ]
+   },
+   "BTC in a wall, 5 50 95 %": [
+    3.87,
+    7.39,
+    26.43
+   ],
+   "passes": {
+    "stands": true,
+    "holds": false,
+    "pulls or pushes": false,
+    "direction": false
+   }
+  },
+  "30,30": {
+   "days": 61,
+   "looks": 16235,
+   "a wall is shown %": 33.43,
+   "stands": {
+    "touched": 2384,
+    "%": 80.49,
+    "95%": [
+     75.86,
+     85.24
+    ]
+   },
+   "holds": {
+    "walls": 985,
+    "wall %": 41.12,
+    "others": 1019,
+    "other %": 45.63,
+    "difference": -4.52,
+    "95%": [
+     -10.53,
+     1.59
+    ]
+   },
+   "reached": {
+    "walls": 3273,
+    "wall %": 30.13,
+    "others": 3273,
+    "other %": 31.13,
+    "difference": -1.01,
+    "95%": [
+     -4.27,
+     2.33
+    ]
+   },
+   "away from the larger": {
+    "n": 5424,
+    "%": 52.78,
+    "95%": [
+     51.47,
+     54.21
+    ]
+   },
+   "BTC in a wall, 5 50 95 %": [
+    4.03,
+    8.54,
+    30.15
+   ],
+   "passes": {
+    "stands": true,
+    "holds": false,
+    "pulls or pushes": false,
+    "direction": false
+   }
+  },
+  "60,1": {
+   "days": 61,
+   "looks": 16235,
+   "a wall is shown %": 70.21,
+   "stands": {
+    "touched": 7664,
+    "%": 43.05,
+    "95%": [
+     40.37,
+     45.39
+    ]
+   },
+   "holds": {
+    "walls": 5002,
+    "wall %": 43.42,
+    "others": 4897,
+    "other %": 44.29,
+    "difference": -0.87,
+    "95%": [
+     -3.12,
+     1.31
+    ]
+   },
+   "reached": {
+    "walls": 10945,
+    "wall %": 45.72,
+    "others": 10945,
+    "other %": 44.79,
+    "difference": 0.93,
+    "95%": [
+     -0.74,
+     2.53
+    ]
+   },
+   "away from the larger": {
+    "n": 11393,
+    "%": 49.54,
+    "95%": [
+     48.62,
+     50.47
+    ]
+   },
+   "BTC in a wall, 5 50 95 %": [
+    6.49,
+    11.23,
+    26.69
+   ],
+   "passes": {
+    "stands": false,
+    "holds": false,
+    "pulls or pushes": false,
+    "direction": false
+   }
+  },
+  "60,10": {
+   "days": 61,
+   "looks": 16235,
+   "a wall is shown %": 28.34,
+   "stands": {
+    "touched": 2092,
+    "%": 71.46,
+    "95%": [
+     66.21,
+     77.09
+    ]
+   },
+   "holds": {
+    "walls": 1235,
+    "wall %": 42.35,
+    "others": 1182,
+    "other %": 43.65,
+    "difference": -1.31,
+    "95%": [
+     -6.64,
+     4.02
+    ]
+   },
+   "reached": {
+    "walls": 3645,
+    "wall %": 33.88,
+    "others": 3645,
+    "other %": 32.51,
+    "difference": 1.37,
+    "95%": [
+     -1.4,
+     4.21
+    ]
+   },
+   "away from the larger": {
+    "n": 4598,
+    "%": 49.33,
+    "95%": [
+     48.07,
+     50.6
+    ]
+   },
+   "BTC in a wall, 5 50 95 %": [
+    6.68,
+    12.31,
+    40.37
+   ],
+   "passes": {
+    "stands": true,
+    "holds": false,
+    "pulls or pushes": false,
+    "direction": false
+   }
+  },
+  "60,30": {
+   "days": 61,
+   "looks": 16235,
+   "a wall is shown %": 13.98,
+   "stands": {
+    "touched": 848,
+    "%": 82.43,
+    "95%": [
+     75.57,
+     89.02
+    ]
+   },
+   "holds": {
+    "walls": 577,
+    "wall %": 44.02,
+    "others": 561,
+    "other %": 42.96,
+    "difference": 1.06,
+    "95%": [
+     -6.83,
+     8.93
+    ]
+   },
+   "reached": {
+    "walls": 1804,
+    "wall %": 31.98,
+    "others": 1804,
+    "other %": 31.1,
+    "difference": 0.89,
+    "95%": [
+     -3.35,
+     5.42
+    ]
+   },
+   "away from the larger": {
+    "n": 2268,
+    "%": 50.35,
+    "95%": [
+     48.17,
+     52.55
+    ]
+   },
+   "BTC in a wall, 5 50 95 %": [
+    7.25,
+    14.51,
+    45.99
+   ],
+   "passes": {
+    "stands": true,
+    "holds": false,
+    "pulls or pushes": false,
+    "direction": false
+   }
+  },
+  "120,1": {
+   "days": 61,
+   "looks": 16235,
+   "a wall is shown %": 17.36,
+   "stands": {
+    "touched": 1141,
+    "%": 43.47,
+    "95%": [
+     36.57,
+     50.17
+    ]
+   },
+   "holds": {
+    "walls": 1019,
+    "wall %": 43.96,
+    "others": 994,
+    "other %": 48.49,
+    "difference": -4.53,
+    "95%": [
+     -9.79,
+     0.85
+    ]
+   },
+   "reached": {
+    "walls": 2689,
+    "wall %": 37.9,
+    "others": 2689,
+    "other %": 37.11,
+    "difference": 0.78,
+    "95%": [
+     -2.59,
+     4.5
+    ]
+   },
+   "away from the larger": {
+    "n": 2819,
+    "%": 49.45,
+    "95%": [
+     47.45,
+     51.29
+    ]
+   },
+   "BTC in a wall, 5 50 95 %": [
+    11.37,
+    17.28,
+    56.36
+   ],
+   "passes": {
+    "stands": false,
+    "holds": false,
+    "pulls or pushes": false,
+    "direction": false
+   }
+  },
+  "120,10": {
+   "days": 61,
+   "looks": 16235,
+   "a wall is shown %": 7.29,
+   "stands": {
+    "touched": 378,
+    "%": 87.57,
+    "95%": [
+     81.88,
+     92.18
+    ]
+   },
+   "holds": {
+    "walls": 350,
+    "wall %": 48.0,
+    "others": 348,
+    "other %": 49.14,
+    "difference": -1.14,
+    "95%": [
+     -12.69,
+     10.15
+    ]
+   },
+   "reached": {
+    "walls": 1144,
+    "wall %": 30.59,
+    "others": 1144,
+    "other %": 30.59,
+    "difference": 0.0,
+    "95%": [
+     -4.5,
+     4.56
+    ]
+   },
+   "away from the larger": {
+    "n": 1183,
+    "%": 51.73,
+    "95%": [
+     48.15,
+     55.01
+    ]
+   },
+   "BTC in a wall, 5 50 95 %": [
+    11.94,
+    23.11,
+    70.54
+   ],
+   "passes": {
+    "stands": true,
+    "holds": false,
+    "pulls or pushes": false,
+    "direction": false
+   }
+  },
+  "120,30": {
+   "days": 61,
+   "looks": 16235,
+   "a wall is shown %": 4.29,
+   "stands": {
+    "touched": 216,
+    "%": 93.98,
+    "95%": [
+     89.28,
+     97.74
+    ]
+   },
+   "holds": {
+    "walls": 196,
+    "wall %": 47.45,
+    "others": 193,
+    "other %": 49.22,
+    "difference": -1.77,
+    "95%": [
+     -16.67,
+     13.2
+    ]
+   },
+   "reached": {
+    "walls": 659,
+    "wall %": 29.74,
+    "others": 659,
+    "other %": 29.29,
+    "difference": 0.46,
+    "95%": [
+     -5.92,
+     7.08
+    ]
+   },
+   "away from the larger": {
+    "n": 697,
+    "%": 51.94,
+    "95%": [
+     47.61,
+     56.01
+    ]
+   },
+   "BTC in a wall, 5 50 95 %": [
+    12.74,
+    24.64,
+    97.06
+   ],
+   "passes": {
+    "stands": true,
+    "holds": false,
+    "pulls or pushes": false,
+    "direction": false
+   }
+  }
+ },
+ "chosen": [
+  60,
+  30
+ ]
+}
