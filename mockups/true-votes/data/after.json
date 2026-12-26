@@ -1,0 +1,42 @@
+{
+ "2025": {
+  "14": {
+   "BUY %": 49,
+   "on one side, hours on the average": 1.5,
+   "no data %": 0.16,
+   "on the middle %": 0.01
+  },
+  "33": {
+   "BUY %": 50,
+   "on one side, hours on the average": 1.1,
+   "no data %": 0.13,
+   "on the middle %": 0.02
+  },
+  "cards": {
+   "BUY less SELL on the average, before": 1.43,
+   "after": 0.08,
+   "another card leads %": 1.6,
+   "the same or equal %": 98.4
+  }
+ },
+ "2026": {
+  "14": {
+   "BUY %": 50,
+   "on one side, hours on the average": 1.5,
+   "no data %": 0,
+   "on the middle %": 0.02
+  },
+  "33": {
+   "BUY %": 50,
+   "on one side, hours on the average": 1.1,
+   "no data %": 0,
+   "on the middle %": 0.02
+  },
+  "cards": {
+   "BUY less SELL on the average, before": 0.98,
+   "after": -0.07,
+   "another card leads %": 2.3,
+   "the same or equal %": 97.7
+  }
+ }
+}

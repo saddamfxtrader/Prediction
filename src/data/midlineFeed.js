@@ -21,7 +21,7 @@ export const ASK_MS = 10_000;
 export const LONGEST_MS = 6 * H1;
 export const KEPT_KEY = 'btc-midline';
 /** What is kept has this form; an older app's is not read (its count was of other indicators). */
-export const KEPT_FORM = 2;
+export const KEPT_FORM = 3;
 const NOTHING = Object.freeze({ buy: null, sell: null });
 
 const DERIBIT = 'https://www.deribit.com/api/v2/public/';
@@ -64,17 +64,17 @@ export const SOURCES = Object.freeze({
   liquidations: { nos: [16], every: M5, urls: () => ['https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&uly=BTC-USDT&state=filled&limit=100'],
     read: (x, { now, T }) => ({ at: T, marks: { 16: liquidationMark(x.data.flatMap((d) => d.details), now) } }) },
   // Binance's futures (their address is handed in by src/main.js); they do not answer everywhere
-  accounts: { nos: [14], every: M5, urls: ({ futures }) => futures && [`${futures}/futures/data/globalLongShortAccountRatio?symbol=${CONFIG.symbol}&period=5m&limit=1`], read: (x, { T, now }) => ratioOf(x, 14, T, now) },
-  traders: { nos: [33], every: M5, urls: ({ futures }) => futures && [`${futures}/futures/data/topLongShortPositionRatio?symbol=${CONFIG.symbol}&period=5m&limit=1`], read: (x, { T, now }) => ratioOf(x, 33, T, now) },
+  accounts: { nos: [14], every: M5, urls: ({ futures }) => futures && [`${futures}/futures/data/globalLongShortAccountRatio?symbol=${CONFIG.symbol}&period=5m&limit=${MIDLINE.accounts}`], read: (x, { T, now }) => ratioOf(x, 14, T, now) },
+  traders: { nos: [33], every: M5, urls: ({ futures }) => futures && [`${futures}/futures/data/topLongShortPositionRatio?symbol=${CONFIG.symbol}&period=5m&limit=${MIDLINE.accounts}`], read: (x, { T, now }) => ratioOf(x, 33, T, now) },
   options: { nos: [17, 19, 24], every: H1, old: 3 * H1, urls: () => [`${DERIBIT}get_book_summary_by_currency?currency=BTC&kind=option`],
     read: (x, { now }) => { const o = optionsRead(x.result, now); return o && { at: now, flip: o.flip, marks: { 17: mark(o.pcr ?? NaN, 1), 19: o.flip ? null : mark(o.gamma ?? NaN, 0), 24: mark(o.skew ?? NaN, 0) } }; } },
 });
 /** The funding's marks: the list of its last M5 closes, the newest last. */
 const fundingOf = (list, T) => ({ at: T, list, marks: { 15: ownAverage(list, MIDLINE.funding) } });
-/** Binance's long / short ratio, 1 its middle: the newest one, of the last quarter of an hour. */
+/** Binance's long / short ratio against its own average of two hours: the newest number, of the last quarter of an hour, and none missing before it. */
 function ratioOf(list, no, T, now) {
-  const x = list.at(-1);
-  return x && num(x.timestamp) > now - 3 * M5 ? { at: T, marks: { [no]: mark(num(x.longShortRatio), 1) } } : null;
+  const n = MIDLINE.accounts, L = list.map((x) => [num(x.timestamp), num(x.longShortRatio)]).sort((a, b) => a[0] - b[0]).slice(-n), last = L.at(-1)?.[0];
+  return last > now - 3 * M5 ? { at: T, marks: { [no]: L[0][0] > last - n * M5 ? ownAverage(L.map((x) => x[1]), n) : null } } : null;
 }
 
 /** One answer as JSON: the addresses in their order until one gives it, `ms` for all together. A rate limit is not carried to the next host. */

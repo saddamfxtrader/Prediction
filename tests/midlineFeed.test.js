@@ -12,6 +12,7 @@ const closed = (T) => Array.from({ length: 1000 }, (_, i) => bar(T - (1000 - i) 
 
 /** What each address answers; s: +1 over the Middle Level, −1 under it, 0 on it (of the number itself: 17, 18 and 35 are then turned over). */
 const M1 = 60_000, minutes = (T, n, f) => Array.from({ length: n }, (_, i) => f(T - (n - 1 - i) * M1, i === n - 1)); // (the last one at T)
+const ratios = (T, f, n = MIDLINE.accounts) => Array.from({ length: n }, (_, i) => ({ symbol: 'BTCUSDT', longShortRatio: f(n - 1 - i).toFixed(4), timestamp: T - (n - 1 - i) * M5 })); // (f: of how many candles before the newest)
 const ANSWERS = {
   book: (s) => ({ bids: [['49999', String(2 + s)], ['49900', '1']], asks: [['50001', '2'], ['50100', '1']] }),
   coins: (s) => COINS.map((_, i) => ({ openPrice: '10', lastPrice: i < 10 + 5 * s ? '11' : '9' })),
@@ -21,7 +22,7 @@ const ANSWERS = {
   usdt: (s, T, n = 50) => Array.from({ length: n + 1 }, (_, i) => { const t = T - (n - i) * M5; return [t, '1', '1', '1', String(t === T - M5 ? 1.001 + 0.0001 * s : t === T ? 9 : 1.001)]; }),
   coinbase: (s, T) => Array.from({ length: 49 }, (_, i) => { const t = T - i * M5; return [t / 1000, 1, 2, 1, i ? priceAt(t + M5) * (i === 1 ? 1 + 0.001 * s : 1) : 7, 3]; }),
   liquidations: (s, T) => ({ data: [{ details: [{ posSide: 'short', sz: String(2 + s), ts: String(T - H1) }, { posSide: 'long', sz: '2', ts: String(T - H1) }] }] }),
-  accounts: (s, T) => [{ longShortRatio: String(1 + 0.2 * s), timestamp: T - M5 }], traders: (s, T) => [{ longShortRatio: String(1 + 0.2 * s), timestamp: T - M5 }],
+  accounts: (s, T) => ratios(T, (i) => (i ? 2 : 2 + 0.2 * s)), traders: (s, T) => ratios(T, (i) => (i ? 0.5 : 0.5 + 0.1 * s)),
   options: (s) => ({ result: ['C', 'P'].flatMap((kind) => [45_000, 50_000, 55_000].map((k) => ({ instrument_name: `BTC-29JAN27-${k}-${kind}`, mark_iv: kind === 'C' ? 50 + s : 50, open_interest: kind === 'C' ? (s > 0 ? 9 : s ? 0 : 5) : s > 0 ? 0 : s ? 9 : 5, volume: kind === 'P' ? 2 + s : 2, underlying_price: 50_000, estimated_delivery_price: 50_000 }))) }),
   dvol: (s, T) => ({ result: { data: minutes(T, 51, (t, end) => [t, 0, 0, 0, end ? 999 : t === T - M1 ? 50 + s : 50]) } }),
 };
@@ -51,7 +52,18 @@ test('every indicator from outside, from its source\'s own answer: over its Midd
   const perp = (oi, last, kept) => voteOf(12, SOURCES.perpetual.read({ result: [{ open_interest: oi, last }] }, { T: T0, kept }).marks[12]), was = { at: T0 - M5, now: { oi: 100, price: 10 } }; assert.deepEqual([perp(110, 11, was), perp(110, 9, was), perp(100, 11, was)], [1, -1, 0]); assert.equal(perp(110, 11, null), null); assert.equal(perp(110, 11, { ...was, at: T0 - 2 * M5 }), null, 'only against the candle before');
   const empty = { book: {}, coins: [], eth: [], perpetual: { result: [{}] }, liquidations: { data: [] }, accounts: [], traders: [], options: { result: [] }, dvol: { result: { data: [[T0, 0, 0, 0, 50]] } }, funding: { result: { data: [] } }, usdt: [], coinbase: [] };
   for (const [name, x] of Object.entries(empty)) for (const no of SOURCES[name].nos) assert.equal(voteOf(no, SOURCES[name].read(x, { now: T0, T: T0, C, kept: null })?.marks[no]), null, LIST[no]);
-  assert.equal(SOURCES.accounts.read([{ longShortRatio: '2', timestamp: T0 - H1 }], { T: T0, now: T0 }), null, 'an old ratio');
+  assert.equal(SOURCES.accounts.read(ANSWERS.accounts(1, T0 - H1), { T: T0, now: T0 }), null, 'an old ratio');
+});
+
+test('the two long / short ratios of Binance\'s futures: against their own average of two hours, not against 1; two whole hours of them, or no vote', () => {
+  for (const [name, no, what] of [['accounts', 14, 'globalLongShortAccountRatio'], ['traders', 33, 'topLongShortPositionRatio']]) {
+    const read = (x, now = T0 + 4000) => SOURCES[name].read(x, { T: T0, now }), vote = (x) => voteOf(no, read(x).marks[no]);
+    assert.deepEqual(SOURCES[name].urls({ futures: FUTURES }), [`${FUTURES}/futures/data/${what}?symbol=BTCUSDT&period=5m&limit=24`], 'one request for all of it'); assert.equal(SOURCES[name].urls({ futures: null }), null);
+    assert.equal(vote(ratios(T0, (i) => 1.5 + 0.01 * i)), -1, 'more longs than shorts, but ever fewer'); assert.equal(vote(ratios(T0, (i) => 0.7 - 0.01 * i)), 1, 'more shorts, but ever fewer'); assert.equal(vote(ratios(T0, () => 1.2345)), 0, 'it stands still');
+    const x = ratios(T0, (i) => (i === 3 ? 3 : 1)), [value, middle] = read(x).marks[no]; assert.equal(value, 1); assert.ok(Math.abs(middle - 26 / 24) < 1e-12); assert.deepEqual(read([...x].reverse()), read(x), 'whatever their order'); assert.deepEqual(read([...ratios(T0, () => 9, 40).slice(0, 16), ...x]), read(x), 'only the last two hours');
+    assert.equal(vote(x.slice(1)), null, 'one short of two hours'); assert.equal(vote([{ ...x[0], timestamp: T0 - 24 * M5 }, ...x.slice(1).toSpliced(5, 1), x[5]].slice(0, 24)), null, 'a hole'); assert.equal(vote([{ ...x[0], timestamp: T0 - 24 * M5 }, ...x.slice(1)]), null, 'a hole after the first'); assert.equal(vote(x.with(7, { ...x[7], longShortRatio: null })), null, 'a number missing');
+    assert.notEqual(read(ratios(T0 - 2 * M5, () => 1)), null, 'the exchange may be a candle or two behind'); assert.equal(read(ratios(T0 - 3 * M5, () => 1)), null); assert.equal(read([]), null); assert.throws(() => read(null));
+  }
 });
 
 test('a count is made once a closed candle, a moment after the close, and stays until the next one is there', async () => {
@@ -107,6 +119,7 @@ test('ETH\'s kept closes and the new ones join: the same marks as when all is as
 test('a reload: the same count, nothing asked for again; what is kept is small', async () => {
   const P = page(); const a = await P.go(T0 + 5000), Q = page({ kept: P.saved, say: () => { throw new Error('asked again'); } }); assert.deepEqual(Q.look(T0 + 60_000), a); await settle(); assert.equal(Q.asked.length, 0); assert.deepEqual(Q.feed.explain(), P.feed.explain());
   const R = page({ kept: P.saved }); await R.go(T0 + M5 + 5000); assert.deepEqual(R.names(), FAST); assert.equal(P.saved.v, KEPT_FORM); assert.ok(JSON.stringify(P.saved).length < 12_000, `${JSON.stringify(P.saved).length}`);
+  assert.deepEqual(page({ kept: { ...P.saved, v: 2 } }).look(T0 + M5 + 6000), { buy: null, sell: null }, 'what the app before kept, with these two against 1, is not shown');
   for (const bad of [{ v: 1, last: { T: T0, shown: { buy: 13, sell: 17 }, marks: {} }, kept: {} }, 'x', 7, { v: KEPT_FORM }, { v: KEPT_FORM, last: {} }]) assert.deepEqual(page({ kept: bad }).look(T0 + 1000), { buy: null, sell: null });
 });
 

@@ -10,11 +10,12 @@ import { candleStart } from '../core/utils.js';
  *  - Of the BTC candles only M5's finished ones are read.
  *  - Ten of the 36 are not counted. Four have no free source (NO_SOURCE). Six come once a day or a week and stay on one side for days or months whatever M5 does
  *    (TOO_SLOW): their votes only leaned on one card, and a number that comes once a day cannot be cut smaller than a day. So 26 can vote (VOTERS).
- *  - Four that were as slow are measured with what the market says every minute, against their own average of the last hours (DVOL, funding, and two live
- *    substitutes: Coinbase's premium for the ETF flows, the demand for USDT for the liquidity). They say where it is going now, not where it stands.
+ *  - Six that were as slow are measured with what the market says every minute or candle, against their own average of the last hours (DVOL, funding, Binance's
+ *    two long / short ratios, and two live substitutes: Coinbase's premium for the ETF flows, the demand for USDT for the liquidity). They say where it is
+ *    going now, not where it stands.
  *  - INVERSE: a bigger number is the sellers' there; it is turned over, so the one rule holds for all.
  *  - An indicator without a side of its own (ADX, ATR, Volume, Open Interest, Correlation) is measured together with the price's.
- *    What was measured for all of this: mockups/midline/README.md.
+ *    What was measured for all of this: mockups/midline/README.md, and how many of the votes are opinions of their own: mockups/true-votes/README.md.
  * A mark is [value, Middle Level] or null (not known). Pure functions: the data comes from src/data/midlineFeed.js, the two cards are src/ui/midlineDraw.js.
  * How many indicators stand on a side now is not a chance to win, and was never tested as one.
  */
@@ -25,6 +26,7 @@ export const MIDLINE = Object.freeze({
   ema: 50, dmi: 14, rsi: 14, superLen: 10, superAtr: 3, volume: 20, profile: 288, profileStep: 0.5, zigzagLen: 14, zigzagAtr: 3, sameHour: 3,
   ratio: 300, ratioEma: 50, corr: 50, near: 0.005, coins: 15, liqMs: DAY, delta: 0.25, skewMs: 30 * DAY,
   dvol: 9, funding: 24, usdt: 20, premium: 48, premiumLeast: 40, // (M5 candles of the own average: 45 minutes, 2 hours, 1 h 40, 4 hours; long enough to cross in well under 40 minutes on the average)
+  accounts: 24, // (the two long / short ratios: 2 hours, as the funding; they cross after an hour or an hour and a half on the average, against 1 it was after days)
 });
 
 /** The 36, in the owner's order. A substitute's own name is in brackets. Those of NO_SOURCE have no free source a web page may read, those of TOO_SLOW change their side after days or months: they never vote. */

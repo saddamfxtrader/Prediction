@@ -101,5 +101,5 @@ test('Coinbase\'s premium: dearer there than its own average BUY, cheaper SELL, 
 });
 
 test('the settings are the usual ones and cannot be changed by the way', () => {
-  assert.deepEqual([MIDLINE.ema, MIDLINE.dmi, MIDLINE.rsi, MIDLINE.superLen, MIDLINE.superAtr, MIDLINE.volume, MIDLINE.corr], [50, 14, 14, 10, 3, 20, 50]); assert.deepEqual([MIDLINE.dvol, MIDLINE.funding, MIDLINE.usdt, MIDLINE.premium], [9, 24, 20, 48]); assert.ok([MIDLINE, LIST, INVERSE, NO_SOURCE, TOO_SLOW].every(Object.isFrozen));
+  assert.deepEqual([MIDLINE.ema, MIDLINE.dmi, MIDLINE.rsi, MIDLINE.superLen, MIDLINE.superAtr, MIDLINE.volume, MIDLINE.corr], [50, 14, 14, 10, 3, 20, 50]); assert.deepEqual([MIDLINE.dvol, MIDLINE.funding, MIDLINE.usdt, MIDLINE.premium, MIDLINE.accounts], [9, 24, 20, 48, 24]); assert.ok([MIDLINE, LIST, INVERSE, NO_SOURCE, TOO_SLOW].every(Object.isFrozen));
 });
