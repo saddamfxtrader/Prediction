@@ -1,18 +1,20 @@
 /*
- * The Footprint on the picture (src/analyzers/footprint.js), called from src/ui/pipDraw.js: one narrow upright column in the black margin LEFT of the candles, always at the same place and height.
- *  - Eight cells, the last finished M5 candle's high at the top and its low at the bottom. The colour: who traded more there (green the buyers, red the sellers, grey: nearly the same); the brighter,
- *    the more was traded. The white frame: the busiest cell; the small white arrow: where the candle closed.
- *  - An orange line beside its upper (lower) three cells: TRAPPED, the buyers (sellers) of that end are stuck.
- *  - Not known, or the data is not live: nothing.
- * It takes no room of the candles: nothing else is drawn in that margin. On the dashboard the margin is narrower, and so is the column.
+ * The Footprint on the picture (src/analyzers/footprint.js), called from src/ui/pipDraw.js: one upright column in a strip of its own LEFT of the candles, always at the same place and height.
+ *  - Over it "M15": it is the RUNNING M15 candle's, not one of the chart's. Eight cells, that candle's high so far at the top and its low at the bottom.
+ *  - In each cell the share of the side that traded more there, in %; the colour says which one: green the buyers, red the sellers, grey: nearly the same. The brighter, the more was traded; a cell
+ *    without a trade is dark and has no number.
+ *  - The white frame: the busiest cell; the small white arrow: the price now.
+ *  - An orange line beside its upper (lower) three cells: TRAPPED, the buyers (sellers) of that end are stuck, as it stands now.
+ *  - Not known, or the data is not live: an empty strip.
+ * The strip (footStrip) is the black margin that was there and a little more: the candles are as wide as ever, the oldest one or two shown make room for it.
  */
 import { ROWS, FOOT } from '../analyzers/footprint.js';
 
-export const FOOT_COLORS = Object.freeze({ buy: '#22c58b', sell: '#ff5367', even: '#c9d2e3', stuck: '#ffb02e', mark: '#ffffff' });
-/** The column's height, in lines. */
-export const FOOT_H = 1.75;
-/** A cell whose sides are nearer than this share of its volume is grey; the least brightness of a cell. */
-const NEARLY = 0.1, DIM = 0.28;
+export const FOOT_COLORS = Object.freeze({ buy: '#22c58b', sell: '#ff5367', even: '#8a96ab', stuck: '#ffb02e', mark: '#ffffff', label: '#aab4c6' });
+/** In lines: the strip's width, the label's and a cell's height, and across the strip: the orange line, the cell, the arrow. */
+export const FOOT_SIZE = Object.freeze({ strip: 0.88, label: 0.29, cell: 0.42, left: 0.05, stuck: 0.05, x: 0.12, wide: 0.62, arrow: 0.1 });
+/** A cell whose sides are nearer than this share of its volume is grey; the brightness of the least and of the busiest cell (white numbers are read on both). */
+const NEARLY = 0.1, DIM = 0.2, BRIGHT = 0.72;
 const WORDS = ['BUYERS', 'SELLERS', 'EVEN', 'TRAPPED'];
 
 /** The feed's value (src/data/footFeed.js) as it can be drawn, or null: not known. */
@@ -23,26 +25,34 @@ export function footOf(x) {
   return ok ? { lo: x.lo, hi: x.hi, c: x.c, buy: x.buy, sell: x.sell, poc: x.poc, word: x.word, side: x.side } : null;
 }
 
-/** v: footOf's; area: the candles' box (the margin is left of it); line: a line's height. */
-export function footColumn(c, v, { area, line }) {
+/** How far the candles' box begins right of the picture's left edge, at least, for the column to stand there. */
+export const footStrip = (line) => FOOT_SIZE.strip * line;
+
+/** v: footOf's; area: the candles' box (the strip is left of it); line: a line's height. T: the picture's own { text, measure }. */
+export function footColumn(c, v, { area, line }, { text, measure }) {
   if (!v) return;
-  const thin = area.x < 0.3 * line; // the dashboard's margin: all of it (no round corner to keep clear of)
-  const x0 = thin ? 1 : 0.05 * line, w = area.x - (thin ? 1.5 : 0.04 * line) - x0, y = area.y + 0.24 * line, h = Math.min(FOOT_H * line, area.h - 0.32 * line);
-  if (w < 4 || h < 4 * ROWS) return; // no margin to stand in
-  const x = x0 + 0.17 * w, wide = 0.62 * w, step = h / ROWS, top = (i) => y + (ROWS - 1 - i) * step, busiest = v.buy[v.poc] + v.sell[v.poc], alpha = c.globalAlpha;
+  const S = FOOT_SIZE, x = S.x * line, wide = S.wide * line, y = area.y + S.label * line, h = Math.min(ROWS * S.cell * line, area.h - S.label * line), step = h / ROWS, alpha = c.globalAlpha;
+  if (step < 8 || area.x < footStrip(line) - 1) return; // no room to stand in
+  const top = (i) => y + (ROWS - 1 - i) * step, busiest = v.buy[v.poc] + v.sell[v.poc], mid = x + wide / 2;
+  text(c, 'M15', mid, area.y + 0.5 * S.label * line, 0.23 * line, FOOT_COLORS.label, { align: 'center', maxW: wide });
+  const size = Math.min(0.32 * line, 0.86 * step), sign = 0.66 * size;
   for (let i = 0; i < ROWS; i++) {
-    const all = v.buy[i] + v.sell[i], d = (v.buy[i] - v.sell[i]) / (all || 1);
-    c.globalAlpha = alpha * (DIM + (1 - DIM) * Math.sqrt(all / busiest));
+    const all = v.buy[i] + v.sell[i], d = (v.buy[i] - v.sell[i]) / (all || 1), cy = top(i) + step / 2;
+    c.globalAlpha = alpha * (all > 0 ? DIM + (BRIGHT - DIM) * Math.sqrt(all / busiest) : DIM / 2);
     c.fillStyle = Math.abs(d) < NEARLY ? FOOT_COLORS.even : d > 0 ? FOOT_COLORS.buy : FOOT_COLORS.sell;
     c.fillRect(x, top(i) + 1, wide, step - 2);
+    c.globalAlpha = alpha;
+    if (!(all > 0)) continue;
+    const share = String(Math.round(50 * (1 + Math.abs(d)))), nw = measure(c, share, size), sw = measure(c, '%', sign), k = Math.min(1, (0.94 * wide) / (nw + sw)), x0 = mid - (k * (nw + sw)) / 2;
+    text(c, share, x0, cy, k * size, FOOT_COLORS.mark);
+    text(c, '%', x0 + k * nw, cy + 0.12 * k * size, k * sign, FOOT_COLORS.mark);
   }
-  c.globalAlpha = alpha;
-  c.strokeStyle = FOOT_COLORS.mark; c.lineWidth = 2;
+  c.strokeStyle = FOOT_COLORS.mark; c.lineWidth = Math.max(2, 0.03 * line);
   c.strokeRect(x, top(v.poc) + 1, wide, step - 2);
-  const ax = x + wide + 0.03 * w, s = 0.25 * w, ay = Math.min(y + h - 3, Math.max(y + 3, y + (h * (v.hi - v.c)) / (v.hi - v.lo)));
+  const ax = x + wide + 0.02 * line, s = S.arrow * line, ay = Math.min(y + h - 0.6 * s, Math.max(y + 0.6 * s, y + (h * (v.hi - v.c)) / (v.hi - v.lo)));
   c.fillStyle = FOOT_COLORS.mark;
-  c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax + 0.8 * s, ay - s / 2); c.lineTo(ax + 0.8 * s, ay + s / 2); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(ax, ay); c.lineTo(ax + s, ay - 0.6 * s); c.lineTo(ax + s, ay + 0.6 * s); c.closePath(); c.fill();
   if (v.word !== 'TRAPPED') return;
   c.fillStyle = FOOT_COLORS.stuck;
-  c.fillRect(x0, v.side > 0 ? y + 1 : y + h - FOOT.top * step + 1, 0.13 * w, FOOT.top * step - 2);
+  c.fillRect(S.left * line, v.side > 0 ? y + 1 : y + h - FOOT.top * step + 1, S.stuck * line, FOOT.top * step - 2);
 }

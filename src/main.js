@@ -107,8 +107,8 @@ const midlineFeed = new MidlineFeed({ futures: FUTURES_REST, onChange: () => loo
 const midlineNow = (e) => midlineFeed.value({ now: market.now(), live: isLive(e), ctx: e.ctx?.openTime === e.session?.openTime ? e.ctx : null });
 /** The Expected Move (how far price is likely to go in 15 minutes, the bar right of the candles): the M5 engine's finished candles, asks for nothing. */
 const moveFeed = new MoveFeed();
-/** The Footprint (who bought or sold more at which price of the last closed M5 candle, the column left of the candles): the kept seconds, asks for nothing. */
-const footFeed = new FootFeed({ seconds: market.seconds });
+/** The Footprint (who bought or sold more at which price of the running M15 candle, the column left of the candles): the kept seconds; asks once for those before the running M5 candle when they are not there. */
+const footFeed = new FootFeed({ seconds: market.seconds, now: () => market.now() });
 /** The Level Absorption (how much came at the key level and whether it held, the wall on its line): the finished candles of M1 and M15 above, asks for nothing. */
 const absorbFeed = new AbsorbFeed({ structures });
 
@@ -135,7 +135,7 @@ const absorbFeed = new AbsorbFeed({ structures });
  * The market score (src/data/marketScoreFeed.js): the three numbers on the top line, new once a minute, read last: it reads what the feeds above keep.
  * The Midline (src/data/midlineFeed.js): how many of its indicators say BUY and how many SELL, the two cards before the badge, new once an M5 candle.
  * The Expected Move (src/data/moveFeed.js): two distances from the last M5 close, new once an M5 candle; null while they are not known or the data is not live.
- * The Footprint (src/data/footFeed.js) and the Level Absorption (src/data/absorbFeed.js): of the last closed M5 candle and the last three, new once an M5 candle; null while they are not known or the data is not live.
+ * The Footprint (src/data/footFeed.js): of the running M15 candle, new once a second; the Level Absorption (src/data/absorbFeed.js): of the last three closed M5 candles, new once an M5 candle; null while they are not known or the data is not live.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {
