@@ -100,7 +100,7 @@ const rangeOf = (i0, n, out = null) => {
 /** The dashboard's model: the whole history on the chart; objects only when asked (level: null = the engine runs, no level now). */
 const model = ({ ranges = [], structure = null, trendlines, level, candles = ALL, run = running } = {}) => {
   const m = { live: true, status: statusOf({ connection: 'live', session: true, synced: true, stale: false }),
-    chart: chartOf(candles, run, 'M5', ranges, 221, structure) /* (an odd second: every range's outline in its place) */, smc: smcOf(null), vol: volOf(null) };
+    chart: chartOf(candles, run, 'M5', ranges, 222, structure), smc: smcOf(null), vol: volOf(null) };
   if (trendlines !== undefined) m.trendlines = trendlines;
   if (level !== undefined) m.level = level;
   return m;
@@ -328,7 +328,7 @@ test('every object on the candles moves and scales with them: the ranges, the st
       rangeAt(RANGE_COLORS.run, runX0, edge, 'the running range');
       // the broken range: to its breakout candle's middle
       const brX0 = clamp(x(all.findIndex((b) => b.t === broken.start)) - V.slot / 2), brX1 = x(idx(14));
-      if (brX1 > brX0) rangeAt({ ...RANGE_COLORS.out, fill: RANGE_COLORS.out.up }, brX0, brX1, 'the broken range');
+      if (brX1 > brX0) rangeAt({ ...RANGE_COLORS.out, fill: RANGE_COLORS.out.up, edge: RANGE_COLORS.last.white }, brX0, brX1, 'the broken range');
       // the structure lines: from the swing's candle to the breaking candle
       for (const [from, to] of [[idx(51), idx(63)], [idx(45), idx(57)]]) {
         const x0 = x(from), x1 = x(to);

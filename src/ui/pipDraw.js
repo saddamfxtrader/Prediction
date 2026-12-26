@@ -33,7 +33,7 @@
  *    adds its volume, so the POC moves to where it traded the most. Once a body closes beyond,
  *    it ends at the middle of that breakout candle, its outline a quiet grey blue, its fill a light green upwards and a light red
  *    downwards, and the POC stays where it was; a small ▲ / ▼ in green / red marks the breakout candle.
- *    The outline of the one that broke last jumps, on the seconds of the time left, until another one breaks. A failed
+ *    The outline of the one that broke last turns green (red) and white, second by second, until another one breaks. A failed
  *    breakout (price closed back before it went far) is a hollow grey △ / ▽ on its candle, the
  *    same range running on (one place, one range: no second box). When E CH
  *    turns, those of the old trend are gone (the ones since the I CHoCH that began the new
@@ -114,7 +114,7 @@ import { lineSpan, structureLine, structureWords } from './structureDraw.js';
 import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxSegments } from './adxDraw.js';
 import { trendOf, trendRow, TREND_ROW, TREND_H } from './adxCard.js';
 import { scoreOf, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
-import { rangeBack, rangeFront, rangeEdge, rangeEdges, rangeScale, profileWidth, lastBroken } from './rangeDraw.js';
+import { rangeBack, rangeFront, rangeEdge, rangeEdges, rangeScale, profileWidth, lastBroken, lastEdge } from './rangeDraw.js';
 import { dipOf, dipBack, dipFront } from './dipDraw.js';
 import { fiveOf, fiveFront } from './fiveDraw.js';
 import { marketOf, marketPanel } from './marketScoreDraw.js';
@@ -826,15 +826,15 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const midOf = (i) => right - (objs.length - 1 - i) * slot - slot / 2 + shift;
   // the ranges seen: from their first candle shown (x0; own candles up to x1; began: that is where the range began) on to
   // the right edge while they run, to the breakout candle's middle once broken (xEnd)
-  // (jump: the one that broke last, every other second of the time left: the picture is painted anew then as it is)
-  const latest = Number.isFinite(ch.left) && ch.left % 2 === 0 ? lastBroken(ch.ranges) : null;
+  // (edge: the outline's own colour, of the one that broke last)
+  const latest = lastBroken(ch.ranges);
   const drawn = (ch.ranges ?? []).map((r) => {
     const span = rangeSpan(objs, r);
     if (!span) return null;
     const x0 = Math.max(area.x, span.i0 < 0 ? area.x : midOf(span.i0) - slot / 2);
     const x1 = span.i1 < 0 ? area.x : midOf(span.i1) + slot / 2;
     const xEnd = span.iOut >= 0 ? midOf(span.iOut) : span.out ? x1 : edge;
-    return xEnd > x0 ? { r, span, runs: !span.out, jump: r === latest, x0, x1, xEnd, began: span.i0 >= 0 && midOf(span.i0) - slot / 2 >= area.x - 1e-6 } : null;
+    return xEnd > x0 ? { r, span, runs: !span.out, edge: span.out && r === latest ? lastEdge(r, ch.left) : null, x0, x1, xEnd, began: span.i0 >= 0 && midOf(span.i0) - slot / 2 >= area.x - 1e-6 } : null;
   }).filter(Boolean);
   // the latest CHoCH and BOS lines whose breaking candle is shown (of the M5 card's, also those further back: `early`, at the left edge)
   const marks = (ch.lines ?? []).map((b) => ({ b, span: lineSpan(objs, b, midOf, area) })).filter((m) => m.span);
@@ -870,7 +870,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const clipOn = () => { if (!V) return; c.save(); c.beginPath(); c.rect(area.x, area.y, right - area.x, area.h); c.clip(); };
   const clipOff = () => { if (V) c.restore(); };
   clipOn();
-  const rangeG = { py, line, slot, area: { ...area, w: right - area.x }, levelY: lvP?.scale ? py(LV.price) : null };
+  const rangeG = { py, line, slot, levelY: lvP?.scale ? py(LV.price) : null };
   for (const d of drawn) rangeBack(c, d, rangeG);
   clipOff();
   if (lvP?.scale) { // behind the candles (with a view, clipped to the chart's box: it may be moved off it)

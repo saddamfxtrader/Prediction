@@ -75,7 +75,7 @@ globalThis.document = {
 };
 
 const { drawPip, pipLayout, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_REASONS, RSI_COLORS, engineExtra, flowOf, FLOW_WORDS, FLOW_SOURCES, FLOW_OTHER } = await import('../src/ui/pipDraw.js');
-const { RANGE_COLORS, rangeEdge, rangePoc, rangeJump, lastBroken } = await import('../src/ui/rangeDraw.js');
+const { RANGE_COLORS, rangeEdge, rangePoc, lastBroken } = await import('../src/ui/rangeDraw.js');
 const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
 const { VideoPip, pictureSize, pictureFrame, baseAspect, windowCssWidth } = await import('../src/ui/videoPip.js');
 
@@ -894,9 +894,7 @@ function rangeOf(i0 = 48, n = 6, extra = {}) {
 }
 const outAt = (i, dir) => ({ out: { t: CHART[i].t, dir } });
 // the E / I line is left out here (no rows, nothing drawn): these tests count the chart's own paths and fills
-// (at an odd second of the time left: every outline in its place; the last broken one's jump has tests of its own)
-const STILL = LEFT - 1, JUMP = LEFT;
-const withRanges = (ranges, extra = {}, left = STILL) => model({ chart: chartOf(CHART, running, 'M5', ranges, left), smc: [], ...extra });
+const withRanges = (ranges, extra = {}, left = LEFT) => model({ chart: chartOf(CHART, running, 'M5', ranges, left), smc: [], ...extra });
 /** The chart's candle area, as candleChart lays it out. */
 /** The candles' area (as pipDraw): the whole chart. */
 const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h });
@@ -909,13 +907,14 @@ const barsOf = (c, runs = true) => c.bars.filter((b) => [KIND(runs).bar, KIND(ru
 const KIND = (runs) => (runs ? RANGE_COLORS.run : RANGE_COLORS.out);
 /** The rooms, the outlines ({ x0, x1, top, bottom: the middles of its two edges, w: their thickness, closed: at the left }) and the POC lines, as drawn. */
 const roomsOf = (c, runs = true) => c.shapes.filter((s) => s.kind === 'fill' && (runs ? [RANGE_COLORS.run.fill] : [RANGE_COLORS.out.up, RANGE_COLORS.out.down]).includes(s.color));
-const outlinesOf = (c, runs = true) => c.shapes.filter((s) => s.kind === 'stroke' && s.color === KIND(runs).edge).map((s) => {
+const EDGES = (runs) => (runs ? [RANGE_COLORS.run.edge] : [RANGE_COLORS.out.edge, ...Object.values(RANGE_COLORS.last)]); // (the last broken one's has colours of its own)
+const outlinesOf = (c, runs = true) => c.shapes.filter((s) => s.kind === 'stroke' && s.pts.length > 3 && EDGES(runs).includes(s.color)).map((s) => {
   const xs = s.pts.map(([x]) => x), ys = s.pts.map(([, y]) => y);
-  return { x0: Math.min(...xs), x1: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys), w: s.lineWidth, dashed: s.dashed, at: s.at, closed: s.pts.length > 4, pts: s.pts };
+  return { color: s.color, x0: Math.min(...xs), x1: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys), w: s.lineWidth, dashed: s.dashed, at: s.at, closed: s.pts.length > 4, pts: s.pts };
 });
 const pocsOf = (c, runs = true) => c.shapes.filter((s) => s.kind === 'stroke' && s.color === KIND(runs).poc).map((s) => ({ x0: s.pts[0][0], x1: s.pts[1][0], y: s.pts[0][1], flat: s.pts[0][1] === s.pts[1][1], w: s.lineWidth, dashed: s.dashed, at: s.at }));
 /** Every colour a range is drawn in. */
-const RANGE_INKS = [...Object.values(RANGE_COLORS.run), ...Object.values(RANGE_COLORS.out)];
+const RANGE_INKS = [...Object.values(RANGE_COLORS.run), ...Object.values(RANGE_COLORS.out), RANGE_COLORS.last.white];
 const near = (a, b, d = 1e-6) => Math.abs(a - b) < d;
 /** The middle of CHART candle j. */
 const midOf = (A, slot, j) => slotOf(A, slot, j)[0] + slot / 2;
@@ -1018,11 +1017,14 @@ test('a range\'s colours: blue, but for the fill of a broken one: a light green 
     assert.ok(opacity(f) >= 0.15 && opacity(f) < opacity(RANGE_COLORS.run.fill), `light, but seen: ${f}`);
     for (const body of [COLORS.bull, COLORS.bear]) assert.ok((lum(rgb(body)) + 0.05) / (lum(shown(f)) + 0.05) > 4.5, `${body} on ${f}`);
   }
+  // the outline of the one that broke last: the candles' green and red, and a white the running one's ice blue is not taken for
+  assert.deepEqual([RANGE_COLORS.last.up, RANGE_COLORS.last.down], [COLORS.bull, COLORS.bear]);
+  assert.ok(Math.min(...rgb(RANGE_COLORS.last.white)) > 225 && Math.min(...rgb(RANGE_COLORS.run.edge)) < 150);
   assert.ok(rangeEdge(79, true) > rangeEdge(79, false) && rangeEdge(79, false) > rangePoc(79), 'and the thicker');
   assert.ok(rangeEdge(1, true) >= 2 && rangePoc(1) >= 1.5, 'never a hair');
 });
 
-test('range breakout: the room turns quiet, its fill green upwards and red downwards, neither edge green nor red, it ends at the breakout candle\'s middle, a ▲ / ▼ on it', () => {
+test('range breakout: the room turns quiet, its fill green upwards and red downwards, it ends at the breakout candle\'s middle, a ▲ / ▼ on it', () => {
   for (const [dir, tone] of [[1, COLORS.bull], [-1, COLORS.bear]]) {
     const c = painter();
     const L = drawPip(c, withRanges([rangeOf(48, 6, outAt(58, dir))]), { width: 1280, height: 720 });
@@ -1061,50 +1063,29 @@ test('the last broken range: the one whose breakout is the newest, whatever its 
   for (const none of [undefined, null, [], [runs]]) assert.equal(lastBroken(none), null);
 });
 
-/** The outlines that have jumped, as outlinesOf reads them. */
-const jumpsOf = (c) => outlinesOf({ shapes: c.shapes.map((s) => (s.color === RANGE_COLORS.out.jump ? { ...s, color: RANGE_COLORS.out.edge } : { ...s, color: null })) }, false);
-
-test('the last broken range\'s outline jumps, a second out and a second back; the older ones and the one that runs stay; another one breaks: that one alone', () => {
+test('the last broken range\'s outline: green (red) and white, second by second, and nothing but its colour; another one breaks: that one alone', () => {
+  const { up, down, white } = RANGE_COLORS.last, quiet = RANGE_COLORS.out.edge;
   const older = rangeOf(30, 4, outAt(35, 1)), last = rangeOf(38, 4, outAt(44, -1)), runs = rangeOf(50, 5);
-  const draw = (rs, left, size = { width: 1280, height: 720 }) => { const c = painter(); return { c, L: drawPip(c, withRanges(rs, {}, left), size) }; };
-  const still = draw([older, last, runs], STILL), jump = draw([older, last, runs], JUMP), { line } = jump.L, J = rangeJump(line);
-  assert.equal(jumpsOf(still.c).length, 0);
-  assert.deepEqual([outlinesOf(still.c, false).length, outlinesOf(jump.c, false).length, jumpsOf(jump.c).length], [2, 1, 1]);
-  // out of its place on every side it has, thicker; its right end stays at the breakout candle
-  const [o0, at] = outlinesOf(still.c, false), [o1] = outlinesOf(jump.c, false), [up] = jumpsOf(jump.c);
-  assert.ok(near(at.top - up.top, J.out) && near(up.bottom - at.bottom, J.out) && near(at.x0 - up.x0, J.out) && near(up.x1, at.x1), 'out on every side');
-  assert.ok(near(up.w, J.w) && up.w > 1.5 * at.w && J.out > 2 * at.w && up.closed && !up.dashed, `plain to see: ${J.out} px out, ${up.w} px thick`);
-  // everything else of the ranges as it was: the older one, the one that runs, the rooms, the bars, the POCs, the candles
-  const rest = (o) => ({ ...o, at: 0 });
-  assert.deepEqual(rest(o1), rest(o0), 'the older one stays');
-  assert.deepEqual(outlinesOf(jump.c).map(rest), outlinesOf(still.c).map(rest), 'the one that runs too');
-  for (const of of [roomsOf, pocsOf, barsOf]) for (const kind of [true, false]) assert.deepEqual(of(jump.c, kind).map((s) => ({ ...s, at: 0 })), of(still.c, kind).map((s) => ({ ...s, at: 0 })));
-  const rects = (c) => c.calls.filter(([n]) => n === 'rect');
-  assert.deepEqual(rects(jump.c), rects(still.c), 'no candle moves: the same scale');
-  // second by second: out, back, out, back
-  assert.deepEqual([10, 9, 8, 7, 1, 0].map((s) => jumpsOf(draw([older, last, runs], s).c).length), [1, 0, 1, 0, 0, 1]);
-  assert.equal(jumpsOf(draw([older, last, runs], null).c).length, 0, 'no clock: still');
-  // the one that ran breaks: it alone jumps from then on; that breakout fails: the one before again
-  const broke = draw([older, last, { ...runs, ...outAt(57, 1) }], JUMP), [now] = jumpsOf(broke.c), A = areaOf(broke.L), slot = 0.4 * line;
-  assert.equal(jumpsOf(broke.c).length, 1);
-  assert.ok(near(now.x1, midOf(A, slot, 57)) && near(now.x0 - at.w / 2 + J.out, slotOf(A, slot, 50)[0]), 'the new one');
-  assert.equal(outlinesOf(broke.c, false).length, 2, 'the old one is still again');
-  assert.ok(near(jumpsOf(draw([older, last, { ...runs, failed: [{ t: CHART[57].t, dir: 1, back: CHART[58].t }] }], JUMP).c)[0].x1, at.x1));
-  // the last broken one off the chart's left: no other one jumps in its place
-  assert.equal(jumpsOf(draw([{ ...older, start: CHART[2].t, end: CHART[5].t, ...outAt(6, 1) }, runs], JUMP).c).length, 0);
-});
-
-test('the jump stays inside the chart at every shape, also of a range at its very top, bottom or left', () => {
-  const hi = Math.max(...CHART.map((b) => b.h)), lo = Math.min(...CHART.map((b) => b.l)), tall = { ...rangeOf(40, 8, outAt(50, 1)), hi: hi + 300, lo: lo - 300, poc: (hi + lo) / 2 };
-  /** A range that begins on the very first candle shown: its left side is the chart's. */
-  const atLeft = (aspect) => { const L = drawPip(painter(), withRanges([]), pictureSize(aspect)), first = Math.max(0, 61 - Math.floor(L.chart.w / (0.4 * L.line) + 1e-9)); return { ...rangeOf(first, 4, outAt(50, 1)) }; };
-  for (const aspect of SHAPES) for (const r of [tall, { ...tall, start: CHART[0].t }, rangeOf(40, 8, outAt(50, -1)), atLeft(aspect)]) {
-    checkDrawing(withRanges([r], {}, JUMP), aspect, 80, `the jump @ ${aspect.toFixed(2)}`);
-    const { width, height } = pictureSize(aspect), c = painter(), s = painter(), L = drawPip(c, withRanges([r], {}, JUMP), { width, height }), A = areaOf(L), [o] = jumpsOf(c);
-    drawPip(s, withRanges([r], {}, STILL), { width, height });
-    const [at] = outlinesOf(s, false);
-    assert.ok(o.top - o.w / 2 >= A.y - 1e-6 && o.bottom + o.w / 2 <= A.y + A.h + 1e-6 && o.x0 - (o.closed ? o.w / 2 : 0) >= A.x - 1e-6 && o.x1 <= A.x + A.w + 1e-6, `inside @ ${aspect.toFixed(2)}`);
-    assert.ok(o.top <= at.top + 1e-6 && o.bottom >= at.bottom - 1e-6 && o.x0 <= at.x0 + 1e-6 && o.w > at.w, 'never inwards');
+  const draw = (rs, left, size = { width: 1280, height: 720 }) => { const c = painter(); drawPip(c, withRanges(rs, {}, left), size); return c; };
+  const edges = (rs, left) => outlinesOf(draw(rs, left), false).map((o) => o.color);
+  // second by second, the older one quiet all the while; up: green, down: red
+  assert.deepEqual([10, 9, 8, 7, 1, 0].map((s) => edges([older, last, runs], s)), [white, down, white, down, down, white].map((x) => [quiet, x]));
+  assert.deepEqual([10, 9].map((s) => edges([older, runs], s)), [[white], [up]]);
+  assert.deepEqual(edges([older, last, runs], null), [quiet, down], 'no clock: its side\'s colour');
+  // the one that runs breaks: it alone from then on; that breakout fails: the one before again
+  const broke = { ...runs, ...outAt(57, 1) }, failed = { ...runs, failed: [{ t: CHART[57].t, dir: 1, back: CHART[58].t }] };
+  assert.deepEqual([10, 9].map((s) => edges([older, last, broke], s)), [[quiet, quiet, white], [quiet, quiet, up]]);
+  assert.deepEqual([10, 9].map((s) => edges([older, last, failed], s)), [[quiet, white], [quiet, down]]);
+  // the last broken one off the chart's left: no other one takes its place
+  assert.deepEqual(edges([{ ...older, start: CHART[2].t, end: CHART[5].t, ...outAt(6, 1) }, runs], 10), []);
+  // from one second to the next nothing moves and nothing gets thicker, at every shape: every shape on the chart is the same but for that one colour
+  const plain = (c) => c.shapes.filter((s) => s.kind === 'stroke' && s.pts.length > 3).map((s) => [s.pts, s.lineWidth, s.dashed]);
+  for (const aspect of SHAPES) for (const r of [last, { ...last, start: CHART[0].t }, broke]) {
+    const [a, b] = [10, 9].map((s) => draw([older, r], s, pictureSize(aspect))), [oa, ob] = [a, b].map((c) => outlinesOf(c, false).find((o) => o.color !== quiet));
+    assert.deepEqual(plain(a), plain(b), `@ ${aspect.toFixed(2)}`);
+    assert.deepEqual({ ...oa, color: 0 }, { ...ob, color: 0 });
+    assert.ok(near(oa.w, outlinesOf(a, false)[0].w), 'as thick as any broken one\'s');
+    assert.deepEqual(a.calls.filter(([n]) => n === 'rect'), b.calls.filter(([n]) => n === 'rect'), 'no candle moves');
   }
 });
 
