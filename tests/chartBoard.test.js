@@ -328,7 +328,7 @@ test('every object on the candles moves and scales with them: the ranges, the st
       rangeAt(RANGE_COLORS.run, runX0, edge, 'the running range');
       // the broken range: to its breakout candle's middle
       const brX0 = clamp(x(all.findIndex((b) => b.t === broken.start)) - V.slot / 2), brX1 = x(idx(14));
-      if (brX1 > brX0) rangeAt(RANGE_COLORS.out, brX0, brX1, 'the broken range');
+      if (brX1 > brX0) rangeAt({ ...RANGE_COLORS.out, fill: RANGE_COLORS.out.up }, brX0, brX1, 'the broken range');
       // the structure lines: from the swing's candle to the breaking candle
       for (const [from, to] of [[idx(51), idx(63)], [idx(45), idx(57)]]) {
         const x0 = x(from), x1 = x(to);
