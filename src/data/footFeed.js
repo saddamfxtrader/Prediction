@@ -1,5 +1,5 @@
 import { footprint } from '../analyzers/footprint.js';
-import { M15_MS } from '../analyzers/levels.js';
+import { M5_MS, M15_MS } from '../analyzers/levels.js';
 
 /** Another try at missing seconds comes this long after the first one, then twice as long each time, at most RETRY_MOST_MS. */
 export const RETRY_MS = 30_000, RETRY_MOST_MS = 300_000;
@@ -16,9 +16,9 @@ export class FootFeed {
   /** seconds: the store of 1-second bars; now(): exchange time. */
   constructor({ seconds = null, now = Date.now } = {}) { Object.assign(this, { seconds, now, busy: false }); this.#open(null); }
 
-  #open(T) { Object.assign(this, { T, bars: [], end: T, read: null, out: null, due: 0, wait: RETRY_MS }); }
+  #open(T) { Object.assign(this, { T, bars: [], end: T, read: null, out: null, step: 0, due: 0, wait: RETRY_MS }); }
 
-  /** live: the data is live; openTime: the running M5 candle's, or null. → footprint's value, or null: not known. */
+  /** live: the data is live; openTime: the running M5 candle's, or null. → footprint's value and step: which third of the M15 candle is running (0: its first five minutes, 1, 2: its last), or null: not known. */
   value({ live = false, openTime = null } = {}) {
     if (!live || !this.seconds || !Number.isFinite(openTime)) return null;
     const T = Math.floor(openTime / M15_MS) * M15_MS, now = this.now();
@@ -28,7 +28,11 @@ export class FootFeed {
     this.end = end;
     if (end < openTime && end < now - LATE_MS) this.#ask(openTime, now);
     if (end < now - STALE_MS) return null;
-    if (this.read !== end) { this.read = end; this.out = footprint(this.bars); }
+    const step = (openTime - T) / M5_MS;
+    if (this.read !== end || this.step !== step) {
+      const out = footprint(this.bars);
+      Object.assign(this, { read: end, step, out: out && { ...out, step } });
+    }
     return this.out;
   }
 

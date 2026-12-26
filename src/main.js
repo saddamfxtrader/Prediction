@@ -109,8 +109,8 @@ const midlineNow = (e) => midlineFeed.value({ now: market.now(), live: isLive(e)
 const moveFeed = new MoveFeed();
 /** The Footprint (who bought or sold more at which price of the running M15 candle, the column left of the candles): the kept seconds; asks once for those before the running M5 candle when they are not there. */
 const footFeed = new FootFeed({ seconds: market.seconds, now: () => market.now() });
-/** The Level Absorption (how much came at the key level and whether it held, the wall on its line): the finished candles of M1 and M15 above, asks for nothing. */
-const absorbFeed = new AbsorbFeed({ structures });
+/** The Level Absorption (how much came at the key level and whether it held, on M1, M5 and M15: the wall on its line and the row at its label): the finished candles of M1 and M15 above, asks for nothing. */
+const absorbFeed = new AbsorbFeed({ structures, now: () => market.now() });
 
 /**
  * The floating window's picture: the M5 chart with its running candle, the ranges of the trend
@@ -135,7 +135,7 @@ const absorbFeed = new AbsorbFeed({ structures });
  * The market score (src/data/marketScoreFeed.js): the three numbers on the top line, new once a minute, read last: it reads what the feeds above keep.
  * The Midline (src/data/midlineFeed.js): how many of its indicators say BUY and how many SELL, the two cards before the badge, new once an M5 candle.
  * The Expected Move (src/data/moveFeed.js): two distances from the last M5 close, new once an M5 candle; null while they are not known or the data is not live.
- * The Footprint (src/data/footFeed.js): of the running M15 candle, new once a second; the Level Absorption (src/data/absorbFeed.js): of the last three closed M5 candles, new once an M5 candle; null while they are not known or the data is not live.
+ * The Footprint (src/data/footFeed.js): of the running M15 candle, new once a second; the Level Absorption (src/data/absorbFeed.js): of the last three closed candles of M1, of M5 and of M15, each new once at its own close; null while they are not known or the data is not live.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {

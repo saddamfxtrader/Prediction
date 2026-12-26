@@ -28,7 +28,8 @@
  *    candles have the chart's whole height, and in the floating window its whole width.
  *  - In the narrow black margin right of the candles the Expected Move (src/ui/moveDraw.js; only with model.move): one upright bar on the chart's prices, how far price is likely to go in 15 minutes.
  *  - In a strip of its own left of the candles the Footprint (src/ui/footDraw.js; only with model.foot): one column of eight cells, who traded more at which price of the running M15 candle, and how much in %.
- *  - On the key level's line, behind the last three closed candles, the Level Absorption's wall (src/ui/absorbDraw.js; only with model.absorb): how much came at the level, and whether it held.
+ *  - On the key level's line, behind the last three closed candles, the Level Absorption's wall (src/ui/absorbDraw.js; only with model.absorb): how much came at the level, and whether it held; and at the
+ *    level's label a small row, the same on M1, M5 and M15.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a room (src/ui/rangeDraw.js) as high as the box of its candle bodies (it never grows), from its first candle on,
  *    with a thick outline, its small volume profile from the left edge while its own candles are shown, and
@@ -125,7 +126,7 @@ import { marketOf, marketPanel } from './marketScoreDraw.js';
 import { midlineOf, midlineCards } from './midlineDraw.js';
 import { moveOf, moveBar, moveColumn } from './moveDraw.js';
 import { footOf, footColumn, footStrip } from './footDraw.js';
-import { absorbOf, absorbWall } from './absorbDraw.js';
+import { absorbOf, absorbWall, absorbPlace, absorbRow } from './absorbDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -807,7 +808,7 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * a price scale of round numbers in the column right of the candles (kept with a view even without a level engine).
  * ex.move (moveOf's; null: not known; undefined: none, the chart as ever): the Expected Move's bar right of the candles; on the dashboard it stands in the scale's place, in a narrower column.
  * ex.foot (footOf's; null: not known, its strip is empty; undefined: none, the chart as ever): the Footprint's column left of the candles, whose box begins right of its strip.
- * ex.absorb (absorbOf's; null: nothing to draw; undefined: none, the chart as ever): the Level Absorption's wall on the key level's line, behind the candles.
+ * ex.absorb (absorbOf's; null: nothing to draw; undefined: none, the chart as ever): the Level Absorption's wall on the key level's line, behind the candles, and its row of M1, M5 and M15 at the level's label.
  * Returns the view as drawn (undefined without one).
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
@@ -934,7 +935,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (cpG) patternBack(c, CP, cpG); // the head & shoulders or flag, behind the trendlines and the candles
   const tlG = TL ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line, left: ch.left } : null;
   if (tlG) trendBack(c, TL, tlG); // the micro trendlines, behind the candles
-  if (ex.absorb && lvP?.scale) absorbWall(c, ex.absorb, { y: py(LV.price), objs, midOf, slot, area, line }); // what came at the key level: a wall on its line, right behind the candles
+  if (ex.absorb && lvP?.scale) absorbWall(c, ex.absorb.M5, { y: py(LV.price), objs, midOf, slot, area, line }); // what came at the key level: a wall on its line, right behind the candles
   // the candles: one path and one fill per colour
   const body = Math.max(1, slot * CANDLE_BODY), wick = Math.max(1, Math.max(1, slot * WICK_BODY) / 4);
   const bars = { bull: [], bear: [], na: [] };
@@ -989,8 +990,10 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // (on the chart's own price scale, a line that is off the chart: its label at that edge, as for a level beyond the scale)
   const lvAt = lvP?.scale && own && !onChart(py(LV.price)) ? { ...lvP, scale: false, side: py(LV.price) < area.y ? 1 : -1 } : lvP;
   const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken }) : null;
+  const absorbAt = ex.absorb ? absorbPlace(c, ex.absorb, { tab, area, right, line, rows: taken }, measure) : null; // the level on M1, M5 and M15: a small row at its label
   const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what DIP's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
   if (tab) taken.push(tab);
+  if (absorbAt) { taken.push(absorbAt); if (absorbAt.y0 < area.y + 2 * line) topWords.push(absorbAt); }
   const wordArea = gut ? { ...area, w: area.w - gut } : area; // the words stay out of the price column
   // (with a view: a word only for a line in the window, centred on its part there)
   const worded = !V ? marks : marks.filter(({ b, span }) => span.early || (inView(span.x0, span.x1) && onChart(py(b.price))))
@@ -1012,6 +1015,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     c.globalAlpha = was;
   }
   if (tab) tabFront(c, LV, tab, line);
+  if (absorbAt) absorbRow(c, ex.absorb, absorbAt, line, { text, roundRect, colors: { plate: LEVEL_COLORS.tab, rim: alpha(tab.tone, 0.45), name: COLORS.muted, line: LEVEL_COLORS.line } });
   // the dashboard's price scale: round numbers in the column, clear of the key level's line
   // (hi and lo: the prices at the box's top and bottom)
   if (V && scaled) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area, gut, line, levelY: lvAt?.scale ? py(LV.price) : null, priceY: priceLine ? priceY : null });
@@ -1742,7 +1746,7 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * move (optional, src/data/moveFeed.js; null: not known): how far price is likely to go in the next 15 minutes, one upright bar right of the candles (src/ui/moveDraw.js; nothing while the data is
  * not live); on the dashboard the scale of round numbers makes room for it. With the key missing the picture is drawn exactly as before.
  * foot (optional, src/data/footFeed.js; null: not known): at which prices of the running M15 candle buyers or sellers traded more, and how much in %, one column left of the candles (src/ui/footDraw.js); absorb
- * (optional, src/data/absorbFeed.js; null: nothing): how much came at the key level and whether it held, a wall on its line (src/ui/absorbDraw.js). Both only while the data is live; with the keys
+ * (optional, src/data/absorbFeed.js; null: nothing): how much came at the key level and whether it held, on M1, M5 and M15, a wall on its line and a small row at its label (src/ui/absorbDraw.js). Both only while the data is live; with the keys
  * missing the picture is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).

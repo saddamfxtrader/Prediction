@@ -1,0 +1,20 @@
+/*
+ * node mockups/footprint/tools/times.mjs : the Level Absorption by the same rule on M1, M5 and M15 (own candles, own ATR, own normal volume; the app's own src/analyzers/absorption.js) at the app's key level, at
+ * every close of the timeframe from 1 April to 13 July 2026: how often each word is said, whether the kept M1 candles give the seconds' answer, and how often the level gives way within the next six candles.
+ * → data/times.json
+ */
+import fs from 'node:fs'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import { DIR, packed, barsOf } from '../lib/data.mjs'; import { absorption, ABSORB } from '../../../src/analyzers/absorption.js'; import { spreadOver } from '../../../src/analyzers/footprint.js'; import { atrSeries } from '../../../src/analyzers/range.js';
+const M1 = 6e4, M5 = 3e5, M15 = 9e5, DAY = 864e5, FROM = Date.UTC(2026, 3, 1), TO = Date.UTC(2026, 6, 14), KEPT = 999;
+if (isMainThread) {
+  const N = 4, days = (TO - FROM) / DAY, cut = (i) => FROM + Math.round((i * days) / N) * DAY, all = (await Promise.all(Array.from({ length: N }, (_, i) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: [cut(i), cut(i + 1)] }); w.on('message', ok); w.on('error', no); })))).flat(), pc = (a, b) => +((100 * a) / b).toFixed(1), out = {};
+  for (const tf of ['M1', 'M5', 'M15']) { const R = all.filter((r) => r.tf === tf), near = R.filter((r) => r.word), n = {}; for (const r of near) n[r.word] = (n[r.word] ?? 0) + 1; const broke = (w) => { const L = near.filter((r) => r.word === w && r.broke !== null); return { n: L.length, percent: pc(L.filter((r) => r.broke).length, L.length) }; }, S = near.filter((r) => r.sec !== undefined);
+    out[tf] = { closes: R.length, someone_came: pc(near.length, R.length), words: Object.fromEntries(Object.entries(n).map(([k, v]) => [k, pc(v, near.length)])), same_word_from_seconds: pc(S.filter((r) => r.sec === r.word).length, S.length), broken_in_six_candles: { ABSORBED: broke('ABSORBED'), LIGHT: broke('LIGHT') } }; }
+  fs.writeFileSync(new URL('../data/times.json', import.meta.url), JSON.stringify(out, null, 1)); for (const [k, v] of Object.entries(out)) console.log(k, JSON.stringify(v));
+} else {
+  const bar = ([t, o, h, l, c, v, bv]) => ({ t, o, h, l, c, v, bv }), read = (n) => JSON.parse(fs.readFileSync(`${DIR}${n}.json`)), C = read('candles'), K = { M1: C.M1.map(bar), M5: C.M5.map(bar), M15: C.M15.map(bar) }, t0 = K.M1[0].t, L = new Map(read('levels').map((x) => [x[0], x[1]])), [a, b] = workerData, out = []; let day = null, P = null;
+  const secs = (x, y) => { const l = []; for (let t = x; t < y; t += M1) { const d = new Date(t).toISOString().slice(0, 10); if (d !== day) { day = d; P = packed(d); } l.push(...barsOf(P, Date.parse(d), (t - Date.parse(d)) / 1000, 60)); } return l; };
+  for (const [tf, ms] of [['M1', M1], ['M5', M5], ['M15', M15]]) { const own = K[tf], atr = atrSeries(own); for (let T = a; T < b; T += ms) { const price = L.get(Math.floor(T / M5) * M5); if (price == null) continue; const i = (T - t0) / ms, A = atr[i - 1], w = own.slice(i - ABSORB.candles, i), r = { tf }; out.push(r); if (!w.some((x) => x.l <= price + 0.25 * A && x.h >= price - 0.25 * A)) continue;
+    const j = (T - t0) / M1, q = Math.floor((T - 1 - t0) / M15), m15 = K.M15.slice(Math.max(0, q - KEPT), q), v = absorption({ m1: K.M1.slice(j - ABSORB.candles * (ms / M1) - 1, j), m15, T, level: { price, a: A }, ms }); if (!v) continue; r.word = v.word; const next = own.slice(i, i + 6); r.broke = next.length < 6 ? null : next.some((x) => (v.side * (price - x.c)) / A >= ABSORB.through);
+    if (tf !== 'M1' || i % 5 === 0) { const S = (l) => { const buy = [0], sell = [0]; for (const x of l) spreadOver(x, price - 0.25 * A, 0.5 * A, buy, sell); return v.side > 0 ? sell[0] : buy[0]; }, f = (v.force * S(secs(T - ABSORB.candles * ms, T))) / S(K.M1.slice(j - ABSORB.candles * (ms / M1), j)), beyond = (v.side * (price - w.at(-1).c)) / A; r.sec = !(f >= ABSORB.light) ? 'NOBODY' : beyond >= ABSORB.through ? 'THROUGH' : beyond > 0 ? 'UNSURE' : f >= ABSORB.hit ? 'ABSORBED' : 'LIGHT'; } } }
+  parentPort.postMessage(out);
+}
