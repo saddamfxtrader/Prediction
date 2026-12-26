@@ -1,0 +1,114 @@
+{
+ "pictures without a design that differ from the app": 0,
+ "pictures not live or without a wall with anything new": 0,
+ "rows": [
+  {
+   "id": "D1",
+   "size": "wide",
+   "candles where they were": true,
+   "picture changed %": 0.03
+  },
+  {
+   "id": "D2",
+   "size": "wide",
+   "candles where they were": true,
+   "picture changed %": 0.95
+  },
+  {
+   "id": "D3",
+   "size": "wide",
+   "candles where they were": true,
+   "picture changed %": 9.17
+  },
+  {
+   "id": "D4",
+   "size": "wide",
+   "candles where they were": true,
+   "picture changed %": 1.42
+  },
+  {
+   "id": "D5",
+   "size": "wide",
+   "candles where they were": true,
+   "picture changed %": 0.22
+  },
+  {
+   "id": "D6",
+   "size": "wide",
+   "candles where they were": true,
+   "picture changed %": 0.12
+  },
+  {
+   "id": "D1",
+   "size": "tall",
+   "candles where they were": true,
+   "picture changed %": 0.05
+  },
+  {
+   "id": "D2",
+   "size": "tall",
+   "candles where they were": true,
+   "picture changed %": 0.52
+  },
+  {
+   "id": "D3",
+   "size": "tall",
+   "candles where they were": true,
+   "picture changed %": 14.77
+  },
+  {
+   "id": "D4",
+   "size": "tall",
+   "candles where they were": true,
+   "picture changed %": 2.79
+  },
+  {
+   "id": "D5",
+   "size": "tall",
+   "candles where they were": true,
+   "picture changed %": 0.12
+  },
+  {
+   "id": "D6",
+   "size": "tall",
+   "candles where they were": true,
+   "picture changed %": 0.11
+  },
+  {
+   "id": "D1",
+   "size": "board",
+   "candles where they were": true,
+   "picture changed %": 0.04
+  },
+  {
+   "id": "D2",
+   "size": "board",
+   "candles where they were": true,
+   "picture changed %": 0.72
+  },
+  {
+   "id": "D3",
+   "size": "board",
+   "candles where they were": true,
+   "picture changed %": 13.9
+  },
+  {
+   "id": "D4",
+   "size": "board",
+   "candles where they were": true,
+   "picture changed %": 2.59
+  },
+  {
+   "id": "D5",
+   "size": "board",
+   "candles where they were": true,
+   "picture changed %": 0.16
+  },
+  {
+   "id": "D6",
+   "size": "board",
+   "candles where they were": true,
+   "picture changed %": 0.12
+  }
+ ]
+}

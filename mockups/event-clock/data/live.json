@@ -1,0 +1,32 @@
+{
+ "checks": {
+  "as it is: what the rule says at the exchange's time": true,
+  "CPI 1, then NOW at the minute, then +1": true,
+  "loaded again, 45 minutes after: CPI, not hot": true,
+  "100 minutes after CPI: the opening": true,
+  "then nothing": true,
+  "the network gone: nothing shown": true,
+  "no error in the page": true
+ },
+ "seen": [
+  {
+   "s": "CPI 1 hot",
+   "at": -11.6
+  },
+  {
+   "s": "CPI 0 hot",
+   "at": 0
+  },
+  {
+   "s": "CPI -1 hot",
+   "at": 60.1
+  }
+ ],
+ "hosts": [
+  "api.exchange.coinbase.com",
+  "data-api.binance.vision",
+  "fapi.binance.com",
+  "www.deribit.com",
+  "www.okx.com"
+ ]
+}
