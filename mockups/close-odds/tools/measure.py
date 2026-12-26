@@ -12,9 +12,9 @@ def load(a, b):
     a, b = dt.date.fromisoformat(a), dt.date.fromisoformat(b); days = [str(a + dt.timedelta(i)) for i in range((b - a).days + 1)]
     return int(dt.datetime(a.year, a.month, a.day, tzinfo=dt.timezone.utc).timestamp()), np.concatenate([np.load(os.path.join(HERE, '.data/days', d + '.npy')) for d in days]).astype(float) / 100
 def tail(x, w): s = np.concatenate([[0], np.cumsum(x)]); out = np.full(len(x), np.nan); out[w - 1:] = (s[w:] - s[:-w]) / w; return out
-def features(a, b):
+def features(a, b, shift=0):
     """One row for each candle and each time left: what is known then, and what came."""
-    t0, B = load(a, b); n = len(B) // 60; C = B.reshape(n, 60, 4); o, hi, lo, c = C[:, 0, 0], C[:, :, 1].max(1), C[:, :, 2].min(1), C[:, 59, 3]; T = t0 + M5 * np.arange(n)
+    t0, B = load(a, b); B = B[shift // 5:]; B = B[:len(B) // 60 * 60]; t0 += shift; n = len(B) // 60; C = B.reshape(n, 60, 4); o, hi, lo, c = C[:, 0, 0], C[:, :, 1].max(1), C[:, :, 2].min(1), C[:, 59, 3]; T = t0 + M5 * np.arange(n)
     ny = ZoneInfo('America/New_York'); hours = {h: dt.datetime.fromtimestamp(h * 3600, ny) for h in np.unique(T // 3600)}; clock = np.array([CLOCK[(q := hours[h]).hour + (24 if q.weekday() > 4 else 0)] for h in T // 3600])
     park = np.log(hi / lo) ** 2 / (4 * np.log(2)); size = clock + sum(g * np.log(np.sqrt(tail(park, w)) + FLOOR) for w, g in zip(W, G)); size = np.exp(np.concatenate([[np.nan], size[:-1] - clock[:-1] + clock[1:]])) # at the last close, for this candle's hour
     m1 = B.reshape(-1, 12, 4); mp = np.log(m1[:, :, 1].max(1) / m1[:, :, 2].min(1)) ** 2 / (4 * np.log(2)); last5 = tail(mp, 5)
@@ -88,3 +88,6 @@ if __name__ == '__main__':
         out['pass'] = {'1 true %': bool(worst <= 3 and mean < 1.5), '2 better than dollars': bool(out['better by, 95 %'][1] > 0), '3 calm and wild': bool(max(map(abs, out['calm, usual, wild'])) <= 2), '4 months, up, down': bool(max(map(abs, [*out['months'].values(), *out['up, down']])) <= 2)}
         json.dump(out, open(os.path.join(HERE, 'data/final.json'), 'w'), indent=1); print(json.dumps({k: v for k, v in out.items() if k != 'table'}, indent=1))
         for L in LEFT: print(L, *(f"{x['said'][0]}-{x['said'][1]}: {x['mean']:.1f}->{x['held']:.1f} ({x['n']})" for x in t if x['left'] == L), sep='  ')
+    if sys.argv[1] == 'moments': # every 5 seconds of December 2025 and January 2026: what the engine says, for the pictures (tools/moments.mjs) and for tools/parity.mjs
+        w = np.array(json.load(open(os.path.join(HERE, 'data/model.json')))['A++']); GRID = np.arange(290, 9, -10); R = usable(features('2025-12-05', '2026-01-31')); p = shown(chance(R, 'A++', w)); up = R[:, N['now']] > R[:, N['open']]
+        json.dump([[int(r[2] + M5 - r[1]), int(r[1]), r[3], r[4], r[6], int(q), 1 if u else -1] for r, q, u in zip(R, p, up)][::23], open(os.path.join(HERE, '.data/said.json'), 'w'))

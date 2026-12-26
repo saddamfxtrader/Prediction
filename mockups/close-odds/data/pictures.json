@@ -1,0 +1,132 @@
+{
+ "pictures without a design that differ from the app": 0,
+ "pictures not live with anything new": 0,
+ "rows": [
+  {
+   "size": "wide",
+   "design": "CO1",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.34,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "CO2",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.09,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "CO3",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.29,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "CO4",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.2,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "CO5",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "CO6",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.63,
+   "without its plate": 1
+  },
+  {
+   "size": "tall",
+   "design": "CO1",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.13,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "CO2",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.03,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "CO3",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.12,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "CO4",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.08,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "CO5",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "CO6",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.25,
+   "without its plate": 1
+  },
+  {
+   "size": "board",
+   "design": "CO1",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.19,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "CO2",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.04,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "CO3",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.17,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "CO4",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.11,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "CO5",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "CO6",
+   "shown in": "7 of 7",
+   "% of the chart touched": 0.41,
+   "without its plate": 0
+  }
+ ]
+}
