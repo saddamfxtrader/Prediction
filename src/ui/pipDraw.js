@@ -31,6 +31,8 @@
  *    at each of their prices in the narrow margin right of the candles.
  *  - Left of those two Overheat (src/ui/overheatDraw.js; only with model.heat, and only while it is hot): a small tile with a flame and the way price is said to go back in the next five minutes, and a glow behind
  *    the candles of the run that heated it.
+ *  - Left of all of those Pattern Score (src/ui/patternScoreDraw.js; only with model.patternScore, only when it is sure enough, and only in the first two minutes of an M5 candle): a small tile, how that candle is said to
+ *    close by the shapes of the last finished candles of M1, M5 and M15, in %.
  *  - In the narrow black margin right of the candles the Expected Move (src/ui/moveDraw.js; only with model.move): one upright bar on the chart's prices, how far price is likely to go in 15 minutes.
  *  - In a strip of its own left of the candles the Footprint (src/ui/footDraw.js; only with model.foot): one column of eight cells, who traded more at which price of the running M15 candle, and how much in %.
  *  - On the key level's line, behind the last three closed candles, the Level Absorption's wall (src/ui/absorbDraw.js; only with model.absorb): how much came at the level, and whether it held; and at the
@@ -139,6 +141,7 @@ import { whaleRowOf, whalePlace, whaleRow, WHALE_SIZE } from './whaleDraw.js';
 import { oddsOf, oddsPlace, oddsTile } from './oddsDraw.js';
 import { liquidityOf, liquidityPlace, liquidityTile, liquidityHeads } from './liquidityDraw.js';
 import { overheatOf, overheatPlace, overheatGlow, overheatTile, fuseOf } from './overheatDraw.js';
+import { patternScoreOf, patternPlace, patternTile, patternFuse } from './patternScoreDraw.js';
 import { absorbOf, absorbWall, absorbPlace, absorbRow } from './absorbDraw.js';
 import { touchOf, touchWidth, touchPart, touchStrip } from './touchDraw.js';
 import { breaksOf, breakBeads, breakWords } from './breakDraw.js';
@@ -832,6 +835,7 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.odds (oddsOf's; null: nothing to say just now, its place is kept; undefined: none, the chart as ever): the Close Odds' tile under the time left.
  * ex.liquidity (liquidityOf's; null: nothing to say just now, its place is kept; undefined: none, the chart as ever; not without ex.odds): Draw on Liquidity's tile left of that one, and its arrow heads right of the candles.
  * ex.heat (overheatOf's; null or undefined: none, the chart as ever; not without ex.odds): Overheat's tile left of those two, and the glow behind the run's candles.
+ * ex.patternScore (patternScoreOf's; null or undefined: none, the chart as ever; not without ex.odds): Pattern Score's tile left of all of those, for the first two minutes of the running candle.
  * Returns the view as drawn (undefined without one).
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
@@ -1020,11 +1024,15 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const oddsAt = ex.odds !== undefined && leftW ? oddsPlace(c, { right: Math.min(head.x + head.w, right - 0.02 * line), clock: measure(c, '0:00', ls), top: area.y, line }, measure) : null;
   const poolAt = ex.liquidity !== undefined && oddsAt ? liquidityPlace(c, { odds: oddsAt, line }, measure) : null;
   const fireAt = HT && oddsAt ? overheatPlace({ beside: poolAt ?? oddsAt, line }) : null; // Overheat: only while it is hot
-  const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken, touch: ex.touch ?? null, clear: fireAt ? { ...fireAt, x1: (poolAt ?? fireAt).x1 } : poolAt }) : null;
-  // the Close Odds right under the time left, Draw on Liquidity left of it and Overheat left of both, over the candles: every word and plate keeps clear of their places (that label never comes so far as the first, and turns under the rows before the others)
+  const PS = ex.patternScore ?? null, scoreFuse = PS && oddsAt ? patternFuse(PS, objs.at(-1), ch.left) : 0; // Pattern Score: only in the first two minutes of the candle it speaks of
+  const firstRow = [ex.vol !== undefined ? taken[0] : null, eventAt && !eventAt.tile ? eventAt : null].filter(Boolean); // what stands as high as those tiles at the left (the letters of the trendlines' rows begin under them)
+  const scoreAt = scoreFuse > 0 ? patternPlace(c, { beside: fireAt ?? poolAt ?? oddsAt, line, rows: firstRow }, measure) : null, firstAt = scoreAt ?? fireAt; // (firstAt: the row's first tile, but for the pool's)
+  const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken, touch: ex.touch ?? null, clear: firstAt ? { ...firstAt, x1: (poolAt ?? fireAt ?? firstAt).x1 } : poolAt }) : null;
+  // the Close Odds right under the time left, Draw on Liquidity left of it, Overheat left of both and Pattern Score left of all, over the candles: every word and plate keeps clear of their places (that label never comes so far as the first, and turns under the rows before the others)
   if (oddsAt) taken.push(oddsAt);
   if (poolAt) taken.push(poolAt);
   if (fireAt) taken.push(fireAt);
+  if (scoreAt) taken.push(scoreAt);
   const absorbAt = ex.absorb ? absorbPlace(c, ex.absorb, { tab, area, right, line, rows: taken }, measure) : null; // the level on M1, M5 and M15: a small row at its label
   const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what DIP's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
   if (tab) taken.push(tab);
@@ -1056,11 +1064,12 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // the dashboard's price scale: round numbers in the column, clear of the key level's line
   // (hi and lo: the prices at the box's top and bottom)
   if (V && scaled) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area, gut, line, levelY: lvAt?.scale ? py(LV.price) : null, priceY: priceLine ? priceY : null });
-  if (BW) breakWords(c, ex.breaks, BW, { taken: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), text, measure, roundRect });
+  if (BW) breakWords(c, ex.breaks, BW, { taken: [tab, absorbAt, oddsAt, poolAt, fireAt, scoreAt].filter(Boolean), text, measure, roundRect });
   const behind = (at) => list.some((b, i) => { const m = midOf(i0 + i); return m + slot / 2 > at.x0 && m - slot / 2 < at.x1 && py(b.h) < at.y1 && py(b.l) > at.y0; }); // a candle reaches up to a tile
   if (oddsAt && ex.odds) oddsTile(c, ex.odds, oddsAt, line, behind(oddsAt), { text, rimmed, measure, roundRect });
   if (poolAt && ex.liquidity) liquidityTile(c, ex.liquidity, poolAt, line, behind(poolAt), { text, rimmed, measure, roundRect });
   if (fireAt) overheatTile(c, HT, fireAt, line, behind(fireAt), fuseOf(HT, objs.at(-1), ch.left), { roundRect });
+  if (scoreAt) patternTile(c, PS, scoreAt, line, behind(scoreAt), scoreFuse, { text, rimmed, measure, roundRect });
   const plate = { area, right, line, words: topWords, text, measure, roundRect, alpha };
   if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
   else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
@@ -1809,6 +1818,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * right of the candles (src/ui/liquidityDraw.js); with the key missing, without odds or while the data is not live the picture is drawn exactly as before.
  * heat (optional, src/data/overheatFeed.js; null: not hot, or not known): the way price is said to go back after a run on M1 that made it hot, a tile with a flame left of those two and a glow behind the run's candles
  * (src/ui/overheatDraw.js); null, with the key missing, without odds or while the data is not live the picture is drawn exactly as before.
+ * patternScore (optional, src/data/patternScoreFeed.js; null: not sure enough, or not known): how the running M5 candle was said to close when it began, by the shapes of the candles before it, a tile left of all of those
+ * for its first two minutes (src/ui/patternScoreDraw.js); null, with the key missing, without odds, later in the candle or while the data is not live the picture is drawn exactly as before.
  * event (optional, src/analyzers/eventClock.js; null: none is near): the event of known time that is near, a small tile under the Footprint's column (src/ui/eventDraw.js); null, with the key missing or while the
  * data is not live the picture is drawn exactly as before.
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
@@ -1867,6 +1878,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     odds: model.odds === undefined || !model.live ? undefined : oddsOf(model.odds),
     liquidity: model.liquidity === undefined || !model.live ? undefined : liquidityOf(model.liquidity),
     heat: model.live ? overheatOf(model.heat) : null,
+    patternScore: model.live ? patternScoreOf(model.patternScore) : null,
     event: model.live ? eventOf(model.event) : null,
   });
   const share = score ? shareSmc(L.smc, L.line) : null;

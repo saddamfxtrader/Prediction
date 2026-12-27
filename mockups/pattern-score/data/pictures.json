@@ -1,0 +1,150 @@
+{
+ "pictures without a design that differ from the app": 0,
+ "pictures not live with anything new": 0,
+ "rows": [
+  {
+   "size": "wide",
+   "design": "PS1",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0.52,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "wide",
+   "design": "PS2",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0.21,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "wide",
+   "design": "PS3",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0.88,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "wide",
+   "design": "PS4",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "wide",
+   "design": "PS5",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0.39,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "wide",
+   "design": "PS6",
+   "shown in": "8 of 10",
+   "% of the chart touched": 0.43,
+   "without its plate": 1,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "tall",
+   "design": "PS1",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0.23,
+   "without its plate": 0,
+   "its place over a word or a row": 1
+  },
+  {
+   "size": "tall",
+   "design": "PS2",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0.16,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "tall",
+   "design": "PS3",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0.34,
+   "without its plate": 0,
+   "its place over a word or a row": 2
+  },
+  {
+   "size": "tall",
+   "design": "PS4",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "tall",
+   "design": "PS5",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0.37,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "tall",
+   "design": "PS6",
+   "shown in": "8 of 10",
+   "% of the chart touched": 0.18,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "board",
+   "design": "PS1",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0.33,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "board",
+   "design": "PS2",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0.19,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "board",
+   "design": "PS3",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0.52,
+   "without its plate": 0,
+   "its place over a word or a row": 2
+  },
+  {
+   "size": "board",
+   "design": "PS4",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "board",
+   "design": "PS5",
+   "shown in": "9 of 10",
+   "% of the chart touched": 0.38,
+   "without its plate": 0,
+   "its place over a word or a row": 0
+  },
+  {
+   "size": "board",
+   "design": "PS6",
+   "shown in": "8 of 10",
+   "% of the chart touched": 0.25,
+   "without its plate": 1,
+   "its place over a word or a row": 0
+  }
+ ]
+}

@@ -28,6 +28,7 @@ import { AbsorbFeed } from './data/absorbFeed.js';
 import { TouchFeed } from './data/touchFeed.js';
 import { LiquidityFeed } from './data/liquidityFeed.js';
 import { OverheatFeed } from './data/overheatFeed.js';
+import { PatternScoreFeed } from './data/patternScoreFeed.js';
 import { BreakFeed } from './data/breakFeed.js';
 import { EventClock } from './analyzers/eventClock.js';
 import { engulfReading } from './analyzers/engulfing.js';
@@ -125,6 +126,8 @@ const breakFeed = new BreakFeed({ structures, now: () => market.now() });
 const liquidityFeed = new LiquidityFeed({ structures, now: () => market.now() });
 /** Overheat (price has run one way on M1 until it is hot, and is said to go back in the next five minutes: the tile with the flame left of the other two, and the glow behind the run's candles): the same finished M1 candles, asks for nothing. */
 const overheatFeed = new OverheatFeed({ structures, now: () => market.now() });
+/** Pattern Score (how the M5 candle that has just begun is said to close, by the shapes of the last finished candles of M1, M5 and M15: the tile left of the others at the top right, in its first two minutes): the same finished M1 and M15 candles and the M5 engine's, asks for nothing. */
+const patternScoreFeed = new PatternScoreFeed({ structures });
 /** The Event Risk Clock (an event of known time that is near, the small tile under the Footprint's column): the exchange's time and its own list of days, asks for nothing. */
 const eventClock = new EventClock({ now: () => market.now() });
 
@@ -159,6 +162,7 @@ const eventClock = new EventClock({ now: () => market.now() });
  * The Close Odds (src/analyzers/closeOdds.js): the chance in whole % that the running M5 candle closes on the side it is on now, out of its opening, the price, the seconds left and the Expected Move's size: no feed, request or timer of its own; null at its opening, in its last 10 seconds, while it is not known or the data is not live.
  * Draw on Liquidity (src/data/liquidityFeed.js): the two pools, new once an M5 candle or when price reaches one, and the chance in whole % which of them comes first, by the price; null while there is a pool on one side only, it is not known or the data is not live.
  * Overheat (src/data/overheatFeed.js): the way price is said to go back and the close it was read at, new once a minute; null while it is not hot, it is not known or the data is not live.
+ * Pattern Score (src/data/patternScoreFeed.js): how the running M5 candle is said to close and how likely, new once an M5 candle and the same all through it; null while it is not sure enough, it is not known or the data is not live.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {
@@ -166,7 +170,7 @@ function pipModel() {
   const status = statusOf({ connection: e.status.connection, session: Boolean(ses), synced: e.synced, stale: e.isStale() });
   boardChart = null;
   const score = scoreFeed.value({ now: market.now(), m5: e.ctx?.closed ?? null });
-  if (!ses) return { live: false, status, rsi: null, flow: null, score, market: marketNow(e), midline: midlineNow(e), move: null, foot: null, whale: null, absorb: null, touch: null, breaks: null, heat: null, liquidity: null, event: null, odds: null };
+  if (!ses) return { live: false, status, rsi: null, flow: null, score, market: marketNow(e), midline: midlineNow(e), move: null, foot: null, whale: null, absorb: null, touch: null, patternScore: null, breaks: null, heat: null, liquidity: null, event: null, odds: null };
   const c = live ? e.price : ses.current;
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c };
   const fresh = e.ctx?.openTime === ses.openTime;
@@ -187,7 +191,7 @@ function pipModel() {
     doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }),
     patterns: patternFeed.value({ hs: fresh ? e.ctx.hs : null, flag: fresh ? e.ctx.flag : null, running, doubles: doubleFeed.prev }),
     engulfing: fresh ? engulfReading(e.ctx.eng) : null, dip: dipNow(e), five: fiveNow(e), market: marketNow(e), midline: midlineNow(e),
-    move, foot, whale: footFeed.whales(foot), absorb: absorbFeed.value({ live, level }), touch: touchFeed.value({ live, level, move }), breaks: breakFeed.value({ live, ctx: fresh ? e.ctx : null }), event: eventClock.value({ live }), odds: oddsNow({ live, move, running, left }), liquidity: liquidityFeed.value({ live, ctx: fresh ? e.ctx : null, running }), heat: overheatFeed.value({ live }) };
+    move, foot, whale: footFeed.whales(foot), absorb: absorbFeed.value({ live, level }), touch: touchFeed.value({ live, level, move }), breaks: breakFeed.value({ live, ctx: fresh ? e.ctx : null }), event: eventClock.value({ live }), odds: oddsNow({ live, move, running, left }), liquidity: liquidityFeed.value({ live, ctx: fresh ? e.ctx : null, running }), heat: overheatFeed.value({ live }), patternScore: patternScoreFeed.value({ live, ctx: fresh ? e.ctx : null }) };
 }
 
 /** The dashboard chart's own candles (every finished one of the download, to scroll back), from the latest picture model. */

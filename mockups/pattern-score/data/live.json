@@ -1,0 +1,42 @@
+{
+ "checks": {
+  "every reading as the rule on the exchange's own candles": true,
+  "the same all through a candle": true,
+  "worked out again within the candle, as after a reload: the same": true,
+  "its own work, once an M5 candle": true,
+  "loaded again": true,
+  "and the very same as before it": true,
+  "the network gone: nothing shown": true,
+  "no error in the page": true
+ },
+ "candles": [
+  "05:35:00 score -0.017, nothing said, there 169.6 s after the close",
+  "05:40:00 score -0.033, nothing said, there 3.4 s after the close",
+  "05:45:00 score -0.010, nothing said, there 4.0 s after the close",
+  "05:50:00 score -0.020, nothing said, there 3.6 s after the close",
+  "05:55:00 score -0.020, nothing said, there 4.0 s after the close",
+  "06:00:00 score -0.031, nothing said, there 4.3 s after the close",
+  "06:05:00 score -0.002, nothing said, there 3.8 s after the close",
+  "06:10:00 score 0.007, nothing said, there 4.2 s after the close",
+  "06:15:00 score -0.030, nothing said, there 4.6 s after the close"
+ ],
+ "asked": {
+  "/api/v3/time": 4,
+  "/api/v3/klines 1m": 39,
+  "/api/v3/klines 15m": 4,
+  "/fapi/v1/klines 5m": 9,
+  "/fapi/v1/klines 15m": 9,
+  "/api/v3/klines 5m": 27,
+  "/api/v3/klines 1s": 3,
+  "/api/v3/depth": 9,
+  "/api/v3/ticker/24hr": 9,
+  "/api/v2/public/get_book_summary_by_instrument": 9,
+  "/api/v2/public/get_funding_chart_data": 1,
+  "/api/v2/public/get_volatility_index_data": 9,
+  "/products/BTC-USD/candles": 9,
+  "/api/v5/public/liquidation-orders": 9,
+  "/futures/data/globalLongShortAccountRatio": 4,
+  "/futures/data/topLongShortPositionRatio": 4,
+  "/api/v2/public/get_book_summary_by_currency": 1
+ }
+}
