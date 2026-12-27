@@ -6,7 +6,7 @@ import { dipFront } from './dipDraw.js';
 /*
  * SMC Confluence on the M5 chart (src/analyzers/smcConfluence.js, src/data/smcFeed.js), called from src/ui/pipDraw.js. Only canvas calls: no DOM.
  * Its words stand outside the candles' box, so that without a signal nothing at all lies on the chart but thin lines:
- *  - Left of the candles, under the Footprint's column: which way M1, M5 and M15 go (three arrow heads in this order, without letters, in the strip's middle as the bar) and where price stands between the range's top (premium: red) and bottom (discount: green), a thin needle on a bar; under it SMC, how many of the layers are full (6/10) and the % of the
+ *  - Left of the candles, under the Footprint's column: which way M1, M5 and M15 go (three arrow heads in this order, without letters) and where price stands between the range's top (premium: red) and bottom (discount: green), a thin needle on an upright bar, under the arrows or, in little room, beside them, in the strip's middle; under it SMC, how many of the layers are full (6/10) and the % of the
  *    side that is ahead, with its arrow head (it may be the other way than the setup, whose way the layers' colour tells; a new signal: both sides'). A wide window has room for one of the two there: then the first, and the count and the % stand in the gap.
  *  - In the gap right under the candles: the layers, always in the same order. Full, half full, empty, a dot: not known. Their colour is pale until M5 has turned (the layer SHIFT), and strong from then on. Before them what the setup waits for (WAITS M1), or what became of the last signal.
  *  - On the chart only what belongs to a price: the zone's thin bracket with its name, a small hook where the stops were taken and, with a signal, two thin lines: where it is wrong (a cross) and where it is to go (a ring).
@@ -18,9 +18,14 @@ import { dipFront } from './dipDraw.js';
  */
 export const SMC_COLORS = Object.freeze({ up: '#22c58b', down: '#ff5367', text: '#eef1f7', dim: '#8a93a6', dark: '#05070b', plate: 'rgba(5,7,11,0.88)', track: 'rgba(138,147,166,0.3)', rim: 'rgba(138,147,166,0.55)', dear: 'rgba(255,83,103,0.8)', cheap: 'rgba(34,197,139,0.8)' });
 const C = SMC_COLORS, M5 = 300_000;
-/** Sizes in lines (the picture's line height). small: the smallest letters; gap: the room under the candles; story, brief: how high the timeframes' ways with the range's bar stand, and in little room (least: at the least); way: how wide an arrow head of these is. */
-export const SMC_SIZE = Object.freeze({ small: 0.3, plate: 0.42, tight: 0.38, gap: 0.2, row: 0.32, strip: 0.86, way: 0.26, story: 2.55, brief: 1.09, least: 0.95 });
+/** Sizes in lines (the picture's line height). small: the smallest letters; gap: the room under the candles; row: one of the three rows left of the candles; strip: how wide they are. */
+export const SMC_SIZE = Object.freeze({ small: 0.3, plate: 0.42, tight: 0.38, gap: 0.2, row: 0.32, strip: 0.86 });
 const S = SMC_SIZE;
+/**
+ * The timeframes' three arrow heads and the range's upright bar, in lines. over: the arrows over the bar, where there is room (a tall window, the page), all of it smaller together down to `small` of this size; beside: in less room (a wide window) the bar right of the arrows, as high as they are.
+ * h: how high at most; way: an arrow head's width; step: from one to the next; bar: the bar's width; air: between the two. least: how high at the least; rows: with the three rows under them.
+ */
+export const SMC_TALE = Object.freeze({ over: Object.freeze({ h: 3.7, way: 0.44, step: 0.46, bar: 0.22, air: 0.12, small: 0.75 }), beside: Object.freeze({ h: 1.6, way: 0.36, bar: 0.2, air: 0.13 }), least: 0.95, rows: 1.09 });
 /** The most of the candles' box its plates and words may cover, in %, by the stage; thin lines and brackets apart. What would go over it is made smaller, then left to the gap, then left out. */
 export const SMC_MOST = Object.freeze({ NEW: 2.5, WATCH: 1, ARMED: 1, other: 0.5 });
 /** How strong the layers' colour is while M5 has not turned yet (stage WATCH), over the empty cell's grey. */
@@ -67,10 +72,10 @@ function ring(c, x, y, s, color, w) {
   for (const [k, ink] of [[2.4, C.dark], [1, color]]) { c.beginPath(); c.arc(x, y, s, 0, 7); c.lineWidth = k * w; c.strokeStyle = ink; c.stroke(); }
   c.beginPath(); c.arc(x, y, 0.36 * s, 0, 7); c.fillStyle = color; c.fill();
 }
-/** Price's place in the range: a thin needle across its bar (x, y, w, h; lying or upright), at k of its length from the bottom's end: exactly there, whole also at the ends. No dark edge: that would hide how far it is from the middle. */
+/** Price's place in the range: a thin needle across its upright bar (x, y, w, h), at k of its height from the bottom: exactly there, whole also at the ends. No dark edge: that would hide how far it is from the middle. */
 function needle(c, x, y, w, h, k, line) {
-  const n = 0.045 * line, o = 0.06 * line, at = Math.max(0, Math.min(1, k)), box = w > h ? [x + (w - n) * at, y - o, n, h + 2 * o] : [x - o, y + (h - n) * (1 - at), w + 2 * o, n];
-  c.fillStyle = C.text; c.fillRect(...box);
+  const n = 0.045 * line, o = 0.06 * line, at = Math.max(0, Math.min(1, k));
+  c.fillStyle = C.text; c.fillRect(x - o, y + (h - n) * (1 - at), w + 2 * o, n);
 }
 /** One layer: full, its left half full, empty, or dots: not known. k: how strong the colour is, over the empty cell. */
 function cell(c, x, y, w, h, state, color, edge, k = 1) {
@@ -217,16 +222,16 @@ export function smcPicture(a, now = true) {
   let zone = null, name = null, named = '', left = 0, tale = null, hook = null, rails = null, plate = null, size = null, aside = null, frame = false, told = false, list = null, says = null;
 
   /**
-   * What stands left of the candles, down at the end: `aside` its three rows (SMC, the count, the %), `tale` over them the timeframes' ways and price's place in the range (story; brief: in little room). Where there is room for one of
+   * What stands left of the candles, down at the end: `aside` its three rows (SMC, the count, the %), `tale` over them the timeframes' ways and price's place in the range (long: these under each other, else side by side; h: how high, in lines). Where there is room for one of
    * the two only (a wide window) it is the tale, and the count and the % go to the gap (but in the one minute of another engine's frame, which would lie on the arrow heads, it is the rows); where there is none for either (an event's tile
    * stands there, a very low chart) both are null.
    */
   const stripOf = (G) => {
     const { area, line } = G, from = G.event?.tile ? G.event.y1 + 0.05 * line : (G.foot ? footPlace({ area, line }, G.lower)?.end ?? area.y : area.y) + G.lower * line, bottom = area.y + area.h + 0.08 * line, free = (bottom - from) / line, rows = 3 * S.row, known = ['M1', 'M5', 'M15'].some((f) => a.tf[f] !== undefined);
     aside = tale = null; if (!(area.x > 0.8 * line)) return;
-    const long = free > 4.2, both = known && free >= rows + 0.08 + S.brief, alone = known && !both && !frame && free >= S.least;
+    const long = free - rows - 0.3 >= SMC_TALE.over.small * SMC_TALE.over.h, air = long ? 0.2 : 0.08, both = known && free >= rows + air + SMC_TALE.rows, alone = known && !both && !frame && free >= SMC_TALE.least;
     if (free >= rows && !alone) aside = { y: bottom - rows * line };
-    if (both) tale = { h: long ? null : S.brief, y: aside.y - (long ? S.story : S.brief + 0.08) * line }; else if (alone) { const h = Math.min(S.brief, free); tale = { h, y: bottom - h * line }; }
+    if (both) { const h = Math.min(SMC_TALE[long ? 'over' : 'beside'].h, free - rows - air - (long ? 0.1 : 0.04)); tale = { long, h, y: aside.y - (h + air) * line }; } else if (alone) { const h = Math.min(SMC_TALE.beside.h, free - 0.04); tale = { long: false, h, y: bottom - h * line }; }
   };
   /** The layers with their names from x to end: whole names (0), short ones (1), or only those of the layers that are not full (2); null: no room. */
   const namesAt = (c, G, x, end, kinds) => {
@@ -296,7 +301,7 @@ export function smcPicture(a, now = true) {
     },
 
     strip(c, G) {
-      if (tale) (tale.h ? brief : story)(c, G, tale.y, tale.h);
+      if (tale) (tale.long ? stacked : beside)(c, G, tale.y, tale.h);
       if (!aside) return;
       const { line, text, measure, roundRect } = G, u = S.small * line, mid = (S.strip / 2) * line, wide = S.strip * line, rowY = (i) => aside.y + (i + 0.5) * S.row * line, full = a.full && (lit(a) || runs(a));
       const share = (i, side, p) => { const t = 0.12 * line, str = pctText(p), w = Math.min(measure(c, str, u), 0.725 * line), x = Math.max(0.01 * line, mid - (t + 0.02 * line + w) / 2); if (side) head(c, x + t / 2, rowY(i), t, side, tone(side)); else dash(c, x + t / 2, rowY(i), t, line); text(c, str, x + t + 0.02 * line, rowY(i), u, tone(side), { maxW: w }); };
@@ -306,18 +311,18 @@ export function smcPicture(a, now = true) {
     },
   };
 
-  /** Which way M1, M5 and M15 go, one under the other in this order, in the middle between the picture's edge and the candles (mid); no letters beside them. y: the middle of the first; not known, or no side: a dash. */
-  function ways(c, line, mid, y, step) { const w = Math.min(S.way * line, 0.85 * step); ['M1', 'M5', 'M15'].forEach((f, i) => { const d = a.tf[f]; if (d) head(c, mid, y + i * step, w, d, tone(d)); else dash(c, mid, y + i * step, 0.94 * w, line); }); }
-  /** The same in little room (a wide window): the rows closer together, the range lying under them, its bottom at the left. */
-  function brief(c, { line, area }, y0, h0) {
-    const step = Math.min(0.285, (h0 - 0.2) / 3) * line, mid = area.x / 2; ways(c, line, mid, y0 + step / 2, step); if (a.place === null) return;
-    const y = y0 + 3 * step + 0.05 * line, [w, h] = [0.8, 0.14].map((k) => k * line), x = mid - w / 2;
-    c.fillStyle = C.cheap; c.fillRect(x, y, w / 2, h); c.fillStyle = C.dear; c.fillRect(x + w / 2, y, w / 2, h); needle(c, x, y, w, h, a.place, line);
+  /** Which way M1, M5 and M15 go, one under the other in this order, w wide, their middle at x; no letters beside them. y: where the first one's row begins; not known, or no side: a dash. */
+  function ways(c, line, x, y, step, w) { ['M1', 'M5', 'M15'].forEach((f, i) => { const d = a.tf[f], at = y + (i + 0.5) * step; if (d) head(c, x, at, w, d, tone(d)); else dash(c, x, at, 0.94 * w, line); }); }
+  /** Where price stands between the range's top (premium, red) and bottom (discount, green). */
+  function range(c, line, x, y, w, h) { c.fillStyle = C.dear; c.fillRect(x, y, w, h / 2); c.fillStyle = C.cheap; c.fillRect(x, y + h / 2, w, h / 2); needle(c, x, y, w, h, a.place, line); }
+  /** The arrows over the bar, both in the middle between the picture's edge and the candles. */
+  function stacked(c, { line, area }, y, h) {
+    const u = (h / SMC_TALE.over.h) * line, mid = area.x / 2, top = 3 * SMC_TALE.over.step + SMC_TALE.over.air; ways(c, line, mid, y, SMC_TALE.over.step * u, SMC_TALE.over.way * u);
+    if (a.place !== null) range(c, line, mid - (SMC_TALE.over.bar / 2) * u, y + top * u, SMC_TALE.over.bar * u, (SMC_TALE.over.h - top) * u);
   }
-  /** Where there is room (a tall window, the page): which way each timeframe goes, and where price stands between the range's top (premium, red) and bottom (discount, green). */
-  function story(c, { line, area }, y0) {
-    const step = 0.31 * line, mid = area.x / 2; ways(c, line, mid, y0, step); if (a.place === null) return;
-    const top = y0 + 3 * step + 0.02 * line, [w, h] = [0.14, 1.3].map((k) => k * line), x = mid - w / 2;
-    c.fillStyle = C.dear; c.fillRect(x, top, w, h / 2); c.fillStyle = C.cheap; c.fillRect(x, top + h / 2, w, h / 2); needle(c, x, top, w, h, a.place, line);
+  /** The bar beside the arrows, as much room left of the arrows as right of the bar; no bar (price's place not known): the arrows in the middle. */
+  function beside(c, { line, area }, y, h) {
+    const step = (h / 3) * line, w = Math.min(SMC_TALE.beside.way * line, 0.95 * step), bar = SMC_TALE.beside.bar * line, all = a.place === null ? w : w + SMC_TALE.beside.air * line + bar, x = (area.x - all) / 2;
+    ways(c, line, x + w / 2, y, step, w); if (a.place !== null) range(c, line, x + all - bar, y, bar, h * line);
   }
 }
