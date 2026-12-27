@@ -10,6 +10,7 @@
    "at most ms apart": 80,
    "sounds of this engine": 2,
    "what it said": [
+    null,
     "ARMED NO TRADE",
     "NEW BUY",
     "NEW STRONG BUY"
@@ -29,6 +30,7 @@
    "at most ms apart": 80,
    "sounds of this engine": 1,
    "what it said": [
+    null,
     "ARMED NO TRADE",
     "NEW STRONG BUY",
     "RUNNING STRONG BUY"
@@ -48,6 +50,7 @@
    "at most ms apart": 80,
    "sounds of this engine": 1,
    "what it said": [
+    null,
     "ARMED NO TRADE",
     "NEW STRONG SELL"
    ],
@@ -66,6 +69,7 @@
    "at most ms apart": 80,
    "sounds of this engine": 1,
    "what it said": [
+    null,
     "ARMED NO TRADE",
     "NEW STRONG SELL"
    ],
