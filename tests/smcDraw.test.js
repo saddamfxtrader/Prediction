@@ -1,0 +1,113 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { smcSignalOf, SMC_COLORS, SMC_SIZE } from '../src/ui/smcDraw.js';
+import { LAYERS } from '../src/analyzers/smcConfluence.js';
+import { trendOf } from '../src/ui/adxCard.js';
+import { drawPip, chartOf, smcOf } from '../src/ui/pipDraw.js';
+import { pictureFrame, baseAspect, PIP_ZOOM } from '../src/ui/videoPip.js';
+
+/*
+ * SMC Confluence on the picture (src/ui/smcDraw.js, called from src/ui/pipDraw.js), on a fake 2D context that records every call: instructions sections 12 and 16 (test 10).
+ * Without the key, not whole, or while the data is not live, the picture is what it always was, call for call. (In a real browser, on real moments, pixel by pixel: mockups/smc-confluence/tools/app.mjs.)
+ */
+const M5 = 300_000, STATE = ['font', 'fillStyle', 'strokeStyle', 'lineWidth', 'globalAlpha', 'textAlign', 'textBaseline', 'lineCap', 'lineJoin'];
+function recorder() {
+  const calls = [], stack = [], marks = []; let path = [];
+  const c = { font: '10px sans-serif', fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1, textAlign: 'left', textBaseline: 'alphabetic', lineCap: 'butt', lineJoin: 'miter', calls, stack, marks, size() { return parseFloat(/([\d.]+)px/.exec(this.font)[1]); }, measureText(s) { return { width: String(s).length * 0.6 * this.size() }; } };
+  const box = () => ({ x0: Math.min(...path.map((p) => p[0])), x1: Math.max(...path.map((p) => p[0])), y0: Math.min(...path.map((p) => p[1])), y1: Math.max(...path.map((p) => p[1])) });
+  c.save = () => { stack.push(STATE.map((k) => c[k])); calls.push(['save']); }; c.restore = () => { stack.pop().forEach((v, i) => { c[STATE[i]] = v; }); calls.push(['restore']); };
+  const mark = (m, call) => { calls.push(call); marks.push({ ...m, key: JSON.stringify(call), alpha: c.globalAlpha }); };
+  c.fillRect = (x, y, w, h) => mark({ kind: 'rect', x0: x, x1: x + w, y0: y, y1: y + h, color: c.fillStyle }, ['fillRect', x, y, w, h, c.fillStyle]);
+  c.fill = () => mark({ kind: 'fill', ...box(), pts: path.slice(), color: c.fillStyle }, ['fill', path.flat().join(), c.fillStyle]);
+  for (const n of ['stroke', 'strokeRect']) c[n] = (...a) => mark({ kind: n, ...(n === 'stroke' ? box() : { x0: a[0], x1: a[0] + a[2], y0: a[1], y1: a[1] + a[3] }), pts: path.slice(), color: c.strokeStyle, width: c.lineWidth }, [n, ...a, path.flat().join(), c.strokeStyle]);
+  c.strokeText = (...a) => { calls.push(['strokeText', ...a, c.strokeStyle]); };
+  c.fillText = (s, x, y) => { const size = c.size(), w = String(s).length * 0.6 * size, x0 = c.textAlign === 'center' ? x - w / 2 : c.textAlign === 'right' ? x - w : x; mark({ kind: 'text', str: String(s), size, x0, x1: x0 + w, y0: y - 0.42 * size, y1: y + 0.42 * size, color: c.fillStyle }, ['fillText', String(s), x, y, c.fillStyle, size]); };
+  c.beginPath = () => { path = []; calls.push(['beginPath']); }; for (const n of ['moveTo', 'lineTo']) c[n] = (x, y) => { path.push([x, y]); calls.push([n, x, y]); };
+  c.arcTo = (...a) => { path.push([a[0], a[1]], [a[2], a[3]]); calls.push(['arcTo', ...a]); }; c.arc = (x, y, r, ...a) => { path.push([x - r, y - r], [x + r, y + r]); calls.push(['arc', x, y, r, ...a]); }; c.rect = (x, y, w, h) => { path.push([x, y], [x + w, y + h]); calls.push(['rect', x, y, w, h]); };
+  c.quadraticCurveTo = (...a) => { path.push([a[2], a[3]]); calls.push(['quadraticCurveTo', ...a]); }; for (const n of ['closePath', 'clip', 'setTransform', 'setLineDash', 'clearRect']) c[n] = (...a) => { calls.push([n, ...a]); }; c.createLinearGradient = () => ({ addColorStop() {} });
+  return c;
+}
+const wave = Array.from({ length: 130 }, (_, i) => { const y = (k) => 60_000 + 200 * Math.cos((k - 101) / 9), o = y(i), c = y(i + 1); return { t: i * M5, o, h: Math.max(o, c) + 5, l: Math.min(o, c) - 5, c }; }), END = 129 * M5, SHAPES = [16 / 9, 2.39, 1.48, 1.2, 0.96, 0.75, 9 / 16, 1 / 2.39];
+const ALL = [...SHAPES.map((a) => [a, null]), [1, [1040, 1383]], [1, [862, 470]], [1, [1200, 644]], [1, [1810, 980]]];
+const model = (o = {}, live = true) => ({ live, status: live ? 'live' : 'offline', chart: chartOf(wave.slice(0, -1), wave.at(-1), 'M5', [], 150, null), smc: smcOf(null), vol: { level: 2, trend: 0, spike: false }, trend: trendOf({ M1: null, M5: null, M15: null }), rsi: null, flow: null, level: { price: 60_150, role: 'RES', tags: ['PDL', 'R500', 'S5'], str: 2, st: 'APPROACH', dev: false, d: 0.8, a: 60 }, midline: null, market: null, move: { p: 60_000, near: 60, far: 95, passed: false }, foot: null, absorb: null, odds: { side: 1, pct: 78 }, ...o });
+const draw = (m, aspect = 16 / 9, page = null, offset = 0) => {
+  const f = page ? { width: page[0], height: page[1], base: page[1], view: { offset } } : { ...pictureFrame(baseAspect(aspect, 2), 2), zoom: PIP_ZOOM }, c = recorder(), L = drawPip(c, m, { ...f, radius: page ? 26 : 60 }); assert.equal(c.stack.length, 0); assert.equal(c.globalAlpha, 1);
+  for (const [n, ...a] of c.calls) for (const x of a) if (typeof x === 'number') assert.ok(Number.isFinite(x), n); return { calls: c.calls, marks: c.marks, L, width: f.width, height: f.height };
+};
+/** What a picture has that another has not. */
+const own = (a, b) => { const left = new Map(); for (const m of b.marks) left.set(m.key, (left.get(m.key) ?? 0) + 1); return a.marks.filter((m) => { const n = left.get(m.key) ?? 0; if (n) left.set(m.key, n - 1); return !n; }); };
+
+const NAMES = LAYERS.map((l) => l.name), layers = (n) => NAMES.map((name, i) => ({ name, state: i < n ? 'PASS' : ['FAIL', 'PART', 'UNKNOWN'][i % 3] })), P = wave.at(-1).c;
+const BASE = { signal: 'NO TRADE', full: false, stage: 'NONE', late: false, end: null, born: null, side: 1, model: null, bull: 61, bear: 39, passed: 4, matched: 11, total: 28, waits: null, veto: null, price: null, invalid: null, target: null, t1: null, tf: { M1: 1, M5: 1, M15: 1, H1: 0, H4: -1 }, layers: layers(4), poi: null, sweep: null, place: 38 };
+const POI = (side) => ({ kind: 'OB+FVG', tf: 'M15', side, lo: P - 30, hi: P - 10, state: 'TAPPED', born: END - 14 * M5 }), on = (side, o = {}) => ({ ...BASE, side, signal: side > 0 ? 'BUY' : 'SELL', stage: 'NEW', bull: side > 0 ? 72 : 28, bear: side > 0 ? 28 : 72, passed: 7, layers: layers(7), price: P, invalid: P - side * 60, target: P + side * 180, born: END, poi: POI(side), sweep: { t: END - 9 * M5, side }, ...o });
+const NONE = BASE, WATCH = { ...BASE, stage: 'WATCH', waits: 'WAITS ZONE', poi: POI(1) }, ARMED = { ...BASE, side: -1, stage: 'ARMED', waits: 'WAITS M1', passed: 7, layers: layers(7), bull: 29, bear: 71, poi: POI(-1), sweep: { t: END - 9 * M5, side: -1 } };
+const BUY = on(1), SELL = on(-1), SBUY = on(1, { signal: 'STRONG BUY', passed: 9, layers: layers(9) }), SSELL = on(-1, { signal: 'STRONG SELL', passed: 9, layers: layers(9) }), TEN = on(1, { signal: 'STRONG BUY', full: true, passed: 10, layers: layers(10), bull: 91, bear: 9 }), TENS = on(-1, { signal: 'STRONG SELL', full: true, passed: 10, layers: layers(10), bull: 9, bear: 91 });
+const RUN = on(1, { stage: 'RUNNING' }), REACHED = { ...BUY, signal: 'NO TRADE', stage: 'REACHED' }, INVALID = { ...SELL, signal: 'NO TRADE', stage: 'INVALID' }, UNKNOWN = { ...BASE, bull: null, bear: null, passed: 0, layers: layers(0).map((l) => ({ ...l, state: 'UNKNOWN' })), side: 0 };
+const EVERY = { NONE, WATCH, ARMED, BUY, SELL, SBUY, SSELL, TEN, TENS, RUN, REACHED, INVALID, UNKNOWN };
+const pair = (v, o = {}, a = 16 / 9, page = null, offset = 0) => { const was = draw(model(o), a, page, offset), r = draw(model({ smcSignal: v, ...o }), a, page, offset); return { was, r, own: own(r, was) }; };
+const words = (list) => list.filter((m) => m.kind === 'text'), said = (list) => words(list).map((m) => m.str).join(' '), on2 = (a, b) => a.x1 > b.x0 + 0.5 && a.x0 < b.x1 - 0.5 && a.y1 > b.y0 + 0.5 && a.y0 < b.y1 - 0.5;
+/** The candles' box of a picture. */
+const candles = (L) => { const B = L.chart; return { x0: L.view?.x0 ?? B.x + SMC_SIZE.strip * L.line, x1: L.view?.x1 ?? B.x + B.w, y0: B.y, y1: L.view?.y1 ?? B.y + B.h }; };
+/** Arrow heads: three points, the third the tip. up: 1, down: −1. */
+const heads = (list) => list.filter((m) => m.kind === 'fill' && m.pts.length === 3 && m.pts[0][1] === m.pts[1][1]).map((m) => ({ ...m, way: m.pts[2][1] < m.pts[0][1] ? 1 : -1 }));
+
+test('without the key, not whole, or not live: the picture is what it was, call for call', () => {
+  const bad = [undefined, null, 5, 'BUY', {}, [], { ...BUY, signal: 'HOLD' }, { ...BUY, stage: 'SOON' }, { ...BUY, side: 2 }, { ...BUY, side: 0 }, { ...BUY, layers: [] }, { ...BUY, layers: null }, { ...BUY, layers: [{ name: 'HTF', state: 'YES' }] }, { ...BUY, passed: '7' }, { ...BUY, passed: undefined }, { ...BUY, bull: 72.5 }, { ...BUY, bull: null }, { ...BUY, bear: 101 }, { ...BUY, price: NaN }, { ...BUY, invalid: null }, { ...BUY, target: undefined }, { ...BUY, born: null }, { ...BUY, stage: 'ARMED' }, { ...NONE, stage: 'NEW' }];
+  for (const [a, page] of ALL) { const was = draw(model(), a, page).calls; for (const smcSignal of bad) assert.deepEqual(draw(model({ smcSignal }), a, page).calls, was, JSON.stringify(smcSignal)); for (const v of Object.values(EVERY)) assert.deepEqual(draw(model({ smcSignal: v }, false), a, page).calls, draw(model({}, false), a, page).calls, 'not live'); }
+  for (const v of bad) assert.equal(smcSignalOf(v), null); for (const v of Object.values(EVERY)) assert.equal(smcSignalOf(v).signal, v.signal);
+  assert.equal(smcSignalOf({ ...BUY, poi: { ...BUY.poi, lo: NaN } }).poi, null, 'a zone that is not whole is left out, the rest stays'); assert.equal(smcSignalOf({ ...BUY, sweep: { t: 1 } }).sweep, null);
+});
+
+test('every state says SMC, how many layers are full, and the % of the side ahead; the way by the arrow head\'s shape too', () => {
+  for (const [a, page] of ALL) for (const [name, v] of Object.entries(EVERY)) {
+    const { own: list } = pair(v, {}, a, page), text = said(list), where = `${name} ${a} ${page}`; assert.match(text, /SMC/, where); assert.ok(text.includes(`${v.passed}/${NAMES.length}`), where); assert.ok(text.includes(v.bull === null ? '--' : `${v.side < 0 ? v.bear : v.bull}%`), where);
+    if (v.stage === 'NEW') { assert.ok(words(list).some((m) => m.str === v.signal), where); const big = heads(list).sort((p, q) => (q.x1 - q.x0) - (p.x1 - p.x0))[0]; assert.equal(big.way, v.side, `${where}: the plate's head`); assert.ok(text.includes(`${v.bull}%`) && text.includes(`${v.bear}%`), `${where}: both sides`); }
+    if (v.stage === 'RUNNING') assert.ok(text.includes(`SMC ${v.signal}`), where); if (v.waits) assert.ok(text.includes(v.waits), where); if (v.stage === 'REACHED' || v.stage === 'INVALID') assert.ok(text.includes(`SMC ${v.side > 0 ? 'BUY' : 'SELL'} ${v.stage}`), where);
+    if (v.signal === 'NO TRADE' && v.stage !== 'REACHED' && v.stage !== 'INVALID') assert.doesNotMatch(text, /BUY|SELL/, where);
+  }
+});
+
+test('plain, STRONG and all layers full look different: a rim, a filled plate, the count on white with a white frame', () => {
+  const C = SMC_COLORS; for (const side of [1, -1]) { const k = side > 0 ? C.up : C.down, plate = (v) => { const { own: list } = pair(v), i = list.findIndex((m) => m.kind === 'text' && m.str === v.signal), before = list.slice(0, i), ground = before.findLast((m) => m.kind === 'fill' && m.pts.length > 3), rim = before.findLast((m) => m.kind === 'stroke' && m.pts.length > 3); return { ground: ground.color, rim: rim.color, word: list[i].color, white: list.slice(i).some((m) => m.kind === 'fill' && m.pts.length > 3 && m.color === C.text) }; };
+    assert.deepEqual(plate(side > 0 ? BUY : SELL), { ground: C.plate, rim: k, word: k, white: false }); assert.deepEqual(plate(side > 0 ? SBUY : SSELL), { ground: k, rim: k, word: C.dark, white: false }); assert.deepEqual(plate(side > 0 ? TEN : TENS), { ground: k, rim: C.text, word: C.dark, white: true }); }
+});
+
+test('no letter smaller than 0.3 of the line, everything inside the picture, no word of it on another word or on another of its own', () => {
+  const V = { side: 1, kind: 'dip', strong: true, late: false }, others = [{}, { dip: V }, { dip: { ...V, kind: 'chase', strong: false } }, { five: { side: -1, grade: 2, late: false, dip: false } }];
+  for (const [a, page] of ALL) for (const o of others) for (const [name, v] of Object.entries(EVERY)) {
+    const { r, own: list } = pair(v, o, a, page), line = r.L.line, mine = words(list), rest = words(r.marks).filter((m) => !mine.includes(m)), where = `${name} ${a} ${page} ${Object.keys(o)}`;
+    for (const m of mine) { assert.ok(m.size >= SMC_SIZE.small * line - 1e-6 || m.x1 - m.x0 >= 0.7 * line, `${where}: ${m.str} ${m.size / line}`); assert.ok(m.x0 >= -0.5 && m.x1 <= r.width + 0.5 && m.y0 >= 0 && m.y1 <= r.height, `${where}: ${m.str} inside`); }
+    for (const [i, m] of mine.entries()) { for (const q of rest) assert.ok(!on2(m, q), `${where}: ${m.str} on ${q.str}`); for (const q of mine.slice(i + 1)) assert.ok(!on2(m, q), `${where}: ${m.str} on its own ${q.str}`); }
+  }
+});
+
+test('how much of the chart it covers: nothing without a setup, little before a signal, the new signal at most 2.5 %', () => {
+  // the words' boxes and the filled shapes on the candles' box, thin lines apart (thinner than 0.1 of the line)
+  const V = { side: 1, kind: 'dip', strong: true, late: false }, frames = [{}, { dip: V }, { five: { side: -1, grade: 2, late: false, dip: false } }]; // (in the other engines' frames too)
+  for (const [a, page] of ALL) for (const o of frames) for (const [name, v] of Object.entries(EVERY)) {
+    const { r, own: list } = pair(v, o, a, page), line = r.L.line, box = candles(r.L), cut = (m) => Math.max(0, Math.min(m.x1, box.x1) - Math.max(m.x0, box.x0)) * Math.max(0, Math.min(m.y1, box.y1) - Math.max(m.y0, box.y0));
+    const shapes = list.filter((m) => ['text', 'fill', 'rect'].includes(m.kind) && m.y1 - m.y0 > 0.1 * line && m.x1 - m.x0 > 0.1 * line), plate = shapes.find((m) => m.kind === 'fill' && m.pts.length > 3), sum = shapes.filter((m) => m === plate || !plate || !on2(m, plate)).reduce((n, m) => n + cut(m), 0), share = (100 * sum) / ((box.x1 - box.x0) * (box.y1 - box.y0));
+    const most = v.stage === 'NEW' ? 2.6 : v.stage === 'WATCH' || v.stage === 'ARMED' ? 1.05 : 0.5; assert.ok(share <= most, `${name} ${a} ${page} ${Object.keys(o)}: ${share.toFixed(2)} %`); // (whole boxes, the plate's rim and the small marks too: a little over the limits themselves, 2.5, 1 and 0.5; the real letters' pixels: tools/app.mjs)
+  }
+});
+
+test('nothing on the chart while it is scrolled back: only the words beside and under it', () => {
+  for (const page of [[1040, 1383], [1200, 644]]) for (const v of Object.values(EVERY)) { const { r, own: list } = pair(v, {}, 1, page, 30), { y1, x0 } = candles(r.L); assert.ok(list.length); for (const m of list) assert.ok(m.x0 < x0 || m.y1 > y1 - 0.02 * r.L.line, `${v.stage}: ${m.kind} ${m.str ?? ''}`); }
+});
+
+test('one mark of each: a zone, a sweep, two prices; the zone as a bracket, not a filled box; off the chart a small head at the edge', () => {
+  for (const [a, page] of ALL) { const { r, own: list } = pair(ARMED, {}, a, page), line = r.L.line, box = candles(r.L); assert.ok(words(list).filter((m) => m.str.startsWith('M15 OB+FVG')).length <= 1); for (const m of list.filter((q) => q.kind === 'fill' || q.kind === 'rect')) if (m.x0 > box.x0 && m.y1 < box.y1 - 0.01) assert.ok(m.y1 - m.y0 < 0.4 * line || m.x1 - m.x0 < 0.4 * line, 'no filled box');
+    const far = pair({ ...WATCH, poi: { ...POI(1), lo: P - 9000, hi: P - 8900 } }, {}, a, page).own, edge = heads(far).filter((h) => h.x0 > box.x1 - 0.7 * line && h.y1 < box.y1 + 1); assert.equal(edge.length, 1, `${a} ${page}`); assert.equal(edge[0].way, -1); }
+});
+
+test('its words beside another engine\'s frame: smaller, clear of that engine\'s own plate', () => {
+  const V = { side: 1, kind: 'dip', strong: true, late: false }; for (const [a, page] of ALL) for (const v of [BUY, SSELL, TEN]) { const { r, own: list } = pair(v, { dip: V }, a, page), plate = list.find((m) => m.kind === 'fill' && m.pts.length > 3), dip = words(r.marks).find((m) => m.str.includes('DIP')); assert.ok(dip && plate); assert.ok(!on2(plate, dip), `${a} ${page}`); assert.ok(plate.y1 - plate.y0 < 0.5 * r.L.line); }
+});
+
+test('it only draws: no request, timer, storage or clock of its own, no feed; its files are in the offline shell', () => {
+  const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), bare = (f) => file(f).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, ''), sw = file('sw.js');
+  for (const f of ['src/ui/smcDraw.js', 'src/ui/smcCard.js', 'src/data/smcFeed.js', 'src/analyzers/smcConfluence.js', 'src/analyzers/smcContext.js', 'src/analyzers/smcZones.js', 'src/analyzers/smcLiquidity.js', 'src/analyzers/smcStory.js']) assert.ok(sw.includes(`'./${f}'`), f);
+  for (const f of ['src/ui/smcDraw.js', 'src/ui/smcCard.js', 'src/analyzers/smcConfluence.js', 'src/analyzers/smcContext.js', 'src/analyzers/smcZones.js', 'src/analyzers/smcLiquidity.js', 'src/analyzers/smcStory.js']) assert.doesNotMatch(bare(f), /fetch\(|https?:|WebSocket|XMLHttp|localStorage|indexedDB|AudioContext|setInterval|setTimeout|Date\.now|Math\.random/, f);
+  assert.doesNotMatch(bare('src/ui/smcDraw.js'), /document|window\./);
+});

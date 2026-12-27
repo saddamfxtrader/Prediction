@@ -146,6 +146,7 @@ import { absorbOf, absorbWall, absorbPlace, absorbRow } from './absorbDraw.js';
 import { touchOf, touchWidth, touchPart, touchStrip } from './touchDraw.js';
 import { breaksOf, breakBeads, breakWords } from './breakDraw.js';
 import { eventOf, eventPlace, eventMark } from './eventDraw.js';
+import { smcSignalOf, smcPicture } from './smcDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -836,6 +837,7 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.liquidity (liquidityOf's; null: nothing to say just now, its place is kept; undefined: none, the chart as ever; not without ex.odds): Draw on Liquidity's tile left of that one, and its arrow heads right of the candles.
  * ex.heat (overheatOf's; null or undefined: none, the chart as ever; not without ex.odds): Overheat's tile left of those two, and the glow behind the run's candles.
  * ex.patternScore (patternScoreOf's; null or undefined: none, the chart as ever; not without ex.odds): Pattern Score's tile left of all of those.
+ * ex.smcSignal (smcSignalOf's; null or undefined: none, the chart as ever): SMC Confluence, words left of the candles and in the gap under them, on the chart its zone and a new signal's plate.
  * Returns the view as drawn (undefined without one).
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
@@ -964,6 +966,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (tlG) trendBack(c, TL, tlG); // the micro trendlines, behind the candles
   const HT = ex.heat && ex.odds !== undefined ? ex.heat : null;
   if (HT) overheatGlow(c, HT, { objs, midOf, slot, py, area, right, line, spill: !shift }); // Overheat: the run's candles glow, behind them
+  const SM = ex.smcSignal ? smcPicture(ex.smcSignal, !V || V.offset < 1) : null, smG = SM ? { py, midOf, objs, list, area, right, slot, line, text, measure, roundRect, alpha } : null; // SMC Confluence (its chart parts are of now too)
+  if (SM) SM.back(c, smG); // its zone, behind the candles
   if (ex.absorb && lvP?.scale) absorbWall(c, ex.absorb.M5, { y: py(LV.price), objs, midOf, slot, area, line }); // what came at the key level: a wall on its line, right behind the candles
   // the candles: one path and one fill per colour
   const body = Math.max(1, slot * CANDLE_BODY), wick = Math.max(1, Math.max(1, slot * WICK_BODY) / 4);
@@ -1037,6 +1041,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what DIP's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
   if (tab) taken.push(tab);
   if (absorbAt) { taken.push(absorbAt); if (absorbAt.y0 < area.y + 2 * line) topWords.push(absorbAt); }
+  if (SM) taken.push(...SM.place(c, Object.assign(smG, { rimmed, taken: [...taken], topWords, tiles: [tab, absorbAt, oddsAt, poolAt, fireAt, scoreAt].filter(Boolean), foot: ex.foot, event: eventAt, lower: under, five: FV, dip: DP, breaks: ex.breaks }))); // what SMC Confluence takes on the chart, clear of all of that: the CHoCH / BOS words keep clear of it
   const wordArea = gut ? { ...area, w: area.w - gut } : area; // the words stay out of the price column
   // (with a view: a word only for a line in the window, centred on its part there)
   const worded = !V ? marks : marks.filter(({ b, span }) => span.early || (inView(span.x0, span.x1) && onChart(py(b.price))))
@@ -1070,12 +1075,14 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (poolAt && ex.liquidity) liquidityTile(c, ex.liquidity, poolAt, line, behind(poolAt), { text, rimmed, measure, roundRect });
   if (fireAt) overheatTile(c, HT, fireAt, line, behind(fireAt), fuseOf(HT, objs.at(-1), ch.left), { roundRect });
   if (scoreAt) patternTile(c, PS, scoreAt, line, behind(scoreAt), scoreFuse, { text, rimmed, measure, roundRect });
+  if (SM) SM.front(c, smG); // its marks and its plate over the candles, its layers in the gap under them
   const plate = { area, right, line, words: topWords, text, measure, roundRect, alpha };
   if (FV) fiveFront(c, FV, plate); // the five-minute call: its plate, over the candles, in DIP's place for its minute
   else if (DP) dipFront(c, DP, plate); // DIP or DON'T CHASE: its plate, over the candles
   if (ex.move) moveBar(c, ex.move, { box: { x0: right, x1: ex.width, y0: area.y, y1: area.y + area.h }, py, line }, { roundRect }); // the Expected Move, right of the candles
   if (poolAt && ex.liquidity) liquidityHeads(c, ex.liquidity, { x: right, x1: ex.width, y0: area.y, y1: area.y + area.h, py, line }); // where the two pools are, there too
   if (ex.foot) footColumn(c, ex.foot, { area, line, more: under }, { text, measure }); // the Footprint, left of the candles
+  if (SM) SM.strip(c, smG); // SMC Confluence's count and %, left of the candles at the bottom
   if (whaleY !== null) whaleRow(c, ex.whale, { end: whaleY, line }, { text, measure }); // the Whale Tracker, its third row
   if (eventAt) eventMark(c, ex.event, eventAt, line, { text, measure, roundRect }); // the Event Risk Clock, under it
   marketAt(c, ex.market, head, ls, labelW, leftW, badgeEnd); // the market score, on the top line, over everything of the chart
@@ -1822,6 +1829,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * (src/ui/patternScoreDraw.js); null, with the key missing, without odds or while the data is not live the picture is drawn exactly as before.
  * event (optional, src/analyzers/eventClock.js; null: none is near): the event of known time that is near, a small tile under the Footprint's column (src/ui/eventDraw.js); null, with the key missing or while the
  * data is not live the picture is drawn exactly as before.
+ * smcSignal (optional, src/data/smcFeed.js; null: not known): SMC Confluence's answer, its layers and its zone (src/ui/smcDraw.js); null, with the key missing or while the data is not live the picture is drawn
+ * exactly as before. (smc above is the E / I line.)
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
  * height the lines and the chart are sized for: a picture made taller for the engines keeps them).
  * view (optional; only the dashboard's chart, src/ui/chartBoard.js, has one: the floating window is drawn
@@ -1880,6 +1889,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     heat: model.live ? overheatOf(model.heat) : null,
     patternScore: model.live ? patternScoreOf(model.patternScore) : null,
     event: model.live ? eventOf(model.event) : null,
+    smcSignal: model.live ? smcSignalOf(model.smcSignal) : null,
   });
   const share = score ? shareSmc(L.smc, L.line) : null;
   smcLine(c, model.smc ?? smcOf(null), share?.six ?? L.smc, L.line);

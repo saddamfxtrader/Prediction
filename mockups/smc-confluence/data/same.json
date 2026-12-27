@@ -1,0 +1,92 @@
+{
+ "commit": "ddb2f36",
+ "stretches": [
+  {
+   "from": "2026-05-05T05:58",
+   "moments": 390,
+   "other": {},
+   "old sounds": 1,
+   "the same notes": true,
+   "at most ms apart": 80,
+   "sounds of this engine": 2,
+   "what it said": [
+    null,
+    "ARMED NO TRADE",
+    "NEW BUY",
+    "NEW STRONG BUY"
+   ],
+   "requests more": {
+    "data-api.binance.vision/api/v3/klines ETHUSDT 5m": "6 → 12",
+    "data-api.binance.vision/api/v3/klines BTCUSDT 1d": "0 → 1"
+   },
+   "errors": []
+  },
+  {
+   "from": "2026-04-01T07:59",
+   "moments": 390,
+   "other": {},
+   "old sounds": 3,
+   "the same notes": true,
+   "at most ms apart": 80,
+   "sounds of this engine": 1,
+   "what it said": [
+    null,
+    "ARMED NO TRADE",
+    "NEW STRONG BUY",
+    "RUNNING STRONG BUY"
+   ],
+   "requests more": {
+    "data-api.binance.vision/api/v3/klines ETHUSDT 5m": "7 → 14",
+    "data-api.binance.vision/api/v3/klines BTCUSDT 1d": "0 → 1"
+   },
+   "errors": []
+  },
+  {
+   "from": "2026-03-24T12:58",
+   "moments": 390,
+   "other": {},
+   "old sounds": 3,
+   "the same notes": true,
+   "at most ms apart": 80,
+   "sounds of this engine": 1,
+   "what it said": [
+    null,
+    "ARMED NO TRADE",
+    "NEW STRONG SELL"
+   ],
+   "requests more": {
+    "data-api.binance.vision/api/v3/klines ETHUSDT 5m": "6 → 12",
+    "data-api.binance.vision/api/v3/klines BTCUSDT 1d": "0 → 1"
+   },
+   "errors": []
+  },
+  {
+   "from": "2026-06-10T23:50",
+   "moments": 390,
+   "other": {},
+   "old sounds": 2,
+   "the same notes": true,
+   "at most ms apart": 80,
+   "sounds of this engine": 1,
+   "what it said": [
+    null,
+    "ARMED NO TRADE",
+    "NEW STRONG SELL"
+   ],
+   "requests more": {
+    "data-api.binance.vision/api/v3/klines ETHUSDT 5m": "6 → 12",
+    "data-api.binance.vision/api/v3/klines BTCUSDT 1d": "0 → 2"
+   },
+   "errors": []
+  }
+ ],
+ "moments": 1560,
+ "live moments": 1560,
+ "moments where a key is not the same": 0,
+ "keys": 33,
+ "keys never null": 31,
+ "keys that said nothing in all of it": [
+  "whale",
+  "event"
+ ]
+}

@@ -3,6 +3,7 @@ import { FloatingWindow } from './ui/floatingWindow.js';
 import { RenderLoop } from './ui/renderLoop.js';
 import { SessionBar } from './ui/sessionBar.js';
 import { ChartBoard } from './ui/chartBoard.js';
+import { SmcCard } from './ui/smcCard.js';
 import { chartOf, smcOf, trendOf, statusOf, volOf } from './ui/pipDraw.js';
 import { volatilityNow, elapsedShare } from './analyzers/volatility.js';
 import { TrendFeed } from './data/trendFeed.js';
@@ -30,9 +31,11 @@ import { LiquidityFeed } from './data/liquidityFeed.js';
 import { OverheatFeed } from './data/overheatFeed.js';
 import { PatternScoreFeed } from './data/patternScoreFeed.js';
 import { BreakFeed } from './data/breakFeed.js';
+import { SmcFeed } from './data/smcFeed.js';
 import { EventClock } from './analyzers/eventClock.js';
 import { engulfReading } from './analyzers/engulfing.js';
 import { Speaker, BreakoutSound, ConfirmedSound, DipSound, FiveSound, chaseNow, CONFIRMED_SOUND } from './ui/sound.js';
+import { SmcSound } from './ui/sound.js';
 
 /*
  * One window: the trading sessions, under them the floating window's picture as the dashboard's chart
@@ -54,6 +57,7 @@ let floating = null;
 const speaker = new Speaker(), breakoutSound = new BreakoutSound({ speaker }), confirmedSound = new ConfirmedSound({ speaker });
 const dipSound = new DipSound({ speaker });
 const fiveSound = new FiveSound({ speaker });
+const smcSound = new SmcSound({ speaker });
 
 // Draw about twice a second: on live messages when the last drawing is 500 ms old, and
 // within 400 ms of any other change (the timer is the backup). The floating window follows.
@@ -66,6 +70,7 @@ const loop = new RenderLoop(() => {
   fiveSound.check(fiveNow(m5));
   board.refresh(boardModel);
   floating?.refreshPip();
+  smcSound.check(smcNow(m5) && smcFeed.news(), market.now()); // after the pictures: the feeds it reads have then kept what is of the same candles
 });
 
 const market = new MarketDataManager({ onChange: () => loop.change(), onData: () => loop.data() });
@@ -128,6 +133,12 @@ const liquidityFeed = new LiquidityFeed({ structures, now: () => market.now() })
 const overheatFeed = new OverheatFeed({ structures, now: () => market.now() });
 /** Pattern Score (how the M5 candle that has just begun is said to close, by the shapes of the last finished candles of M1, M5 and M15: the tile left of the others at the top right): the same finished M1 and M15 candles and the M5 engine's, asks for nothing. */
 const patternScoreFeed = new PatternScoreFeed({ structures });
+/** SMC Confluence (the order of events by the rules of Smart Money Concepts, ten layers of it, and one answer: the strip left of the candles, the gap under them and, while a signal is new, the plate): the same finished candles and what the feeds above keep of them; asks for ETH's M5 candles once an M5 candle and for BTC's daily ones once a day. */
+const smcFeed = new SmcFeed({ structures, scores: scoreFeed, levels: levelFeed, liquidity: liquidityFeed, now: () => market.now(), onChange: () => loop.change() });
+/** What it says now, for its sound; nothing while the data is not live. */
+const smcNow = (e) => smcFeed.value({ live: isLive(e), ctx: e.ctx?.openTime === e.session?.openTime ? e.ctx : null });
+/** Its whole list, opened by a touch on its part of the dashboard's chart: read from what the feed keeps, only while it is open. */
+board.smc = new SmcCard(board, { answer: () => smcFeed.explain(), features: () => smcFeed.features() });
 /** The Event Risk Clock (an event of known time that is near, the small tile under the Footprint's column): the exchange's time and its own list of days, asks for nothing. */
 const eventClock = new EventClock({ now: () => market.now() });
 
@@ -163,6 +174,7 @@ const eventClock = new EventClock({ now: () => market.now() });
  * Draw on Liquidity (src/data/liquidityFeed.js): the two pools, new once an M5 candle or when price reaches one, and the chance in whole % which of them comes first, by the price; null while there is a pool on one side only, it is not known or the data is not live.
  * Overheat (src/data/overheatFeed.js): the way price is said to go back and the close it was read at, new once a minute; null while it is not hot, it is not known or the data is not live.
  * Pattern Score (src/data/patternScoreFeed.js): how the running M5 candle is said to close and how likely, new once an M5 candle and the same all through it, also when it is not sure enough (then it says so); { wait: true } while it is not known yet; null while the data is not live.
+ * SMC Confluence (src/data/smcFeed.js): the answer, the ten layers, the two sides' % and the zone, new once an M5 candle (at an M1 close too while price is in a setup's zone); null while it is not known or the data is not live.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {
@@ -191,7 +203,7 @@ function pipModel() {
     doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }),
     patterns: patternFeed.value({ hs: fresh ? e.ctx.hs : null, flag: fresh ? e.ctx.flag : null, running, doubles: doubleFeed.prev }),
     engulfing: fresh ? engulfReading(e.ctx.eng) : null, dip: dipNow(e), five: fiveNow(e), market: marketNow(e), midline: midlineNow(e),
-    move, foot, whale: footFeed.whales(foot), absorb: absorbFeed.value({ live, level }), touch: touchFeed.value({ live, level, move }), breaks: breakFeed.value({ live, ctx: fresh ? e.ctx : null }), event: eventClock.value({ live }), odds: oddsNow({ live, move, running, left }), liquidity: liquidityFeed.value({ live, ctx: fresh ? e.ctx : null, running }), heat: overheatFeed.value({ live }), patternScore: patternScoreFeed.value({ live, ctx: fresh ? e.ctx : null }) };
+    move, foot, whale: footFeed.whales(foot), absorb: absorbFeed.value({ live, level }), touch: touchFeed.value({ live, level, move }), breaks: breakFeed.value({ live, ctx: fresh ? e.ctx : null }), event: eventClock.value({ live }), odds: oddsNow({ live, move, running, left }), liquidity: liquidityFeed.value({ live, ctx: fresh ? e.ctx : null, running }), heat: overheatFeed.value({ live }), patternScore: patternScoreFeed.value({ live, ctx: fresh ? e.ctx : null }), smcSignal: smcFeed.value({ live, ctx: fresh ? e.ctx : null }) };
 }
 
 /** The dashboard chart's own candles (every finished one of the download, to scroll back), from the latest picture model. */

@@ -1,0 +1,134 @@
+{
+ "the most of any moment, % of the chart": [
+  {
+   "size": "wide",
+   "NO TRADE (≤ 0.5)": 0,
+   "WATCH, ARMED (≤ 1)": 0.9,
+   "NEW (≤ 2.5)": 2.14,
+   "RUNNING (≤ 0.5)": 0,
+   "lines (most)": 1.2,
+   "smallest": 0.3,
+   "css px at 256": 4.74
+  },
+  {
+   "size": "tall",
+   "NO TRADE (≤ 0.5)": 0,
+   "WATCH, ARMED (≤ 1)": 0.32,
+   "NEW (≤ 2.5)": 1.36,
+   "RUNNING (≤ 0.5)": 0,
+   "lines (most)": 0.8,
+   "smallest": 0.3,
+   "css px at 256": 5.76
+  },
+  {
+   "size": "board",
+   "NO TRADE (≤ 0.5)": 0,
+   "WATCH, ARMED (≤ 1)": 0.5,
+   "NEW (≤ 2.5)": 2.19,
+   "RUNNING (≤ 0.5)": 0,
+   "lines (most)": 1.07,
+   "smallest": 0.3,
+   "css px at 256": 5.76
+  }
+ ],
+ "the boxes alone, in windows of every shape, with STRONG and 10/10 too": [
+  {
+   "size": "2.39",
+   "NEW": 1.89,
+   "NONE": 0,
+   "ARMED": 0.65,
+   "INVALID": 0.01,
+   "RUNNING": 0.02,
+   "WATCH": 0.36
+  },
+  {
+   "size": "1.78",
+   "NEW": 2.18,
+   "NONE": 0,
+   "ARMED": 0.89,
+   "INVALID": 0.02,
+   "RUNNING": 0.03,
+   "WATCH": 0.5
+  },
+  {
+   "size": "1.48",
+   "NEW": 2.34,
+   "NONE": 0,
+   "ARMED": 0.77,
+   "INVALID": 0.02,
+   "RUNNING": 0.03,
+   "WATCH": 0.61
+  },
+  {
+   "size": "1.20",
+   "NEW": 2.06,
+   "NONE": 0,
+   "ARMED": 0.83,
+   "INVALID": 0.01,
+   "RUNNING": 0.03,
+   "WATCH": 0.46
+  },
+  {
+   "size": "0.96",
+   "NEW": 2.23,
+   "NONE": 0,
+   "ARMED": 0.84,
+   "INVALID": 0.01,
+   "RUNNING": 0.02,
+   "WATCH": 0.35
+  },
+  {
+   "size": "0.75",
+   "NEW": 1.89,
+   "NONE": 0,
+   "ARMED": 0.73,
+   "INVALID": 0.35,
+   "RUNNING": 0.36,
+   "WATCH": 0.25
+  },
+  {
+   "size": "0.56",
+   "NEW": 1.36,
+   "NONE": 0,
+   "ARMED": 0.52,
+   "INVALID": 0.25,
+   "RUNNING": 0.26,
+   "WATCH": 0.18
+  },
+  {
+   "size": "0.42",
+   "NEW": 1.05,
+   "NONE": 0,
+   "ARMED": 0.41,
+   "INVALID": 0.2,
+   "RUNNING": 0.2,
+   "WATCH": 0.14
+  },
+  {
+   "size": "board",
+   "NEW": 2.21,
+   "NONE": 0,
+   "ARMED": 0.85,
+   "INVALID": 0.01,
+   "RUNNING": 0.02,
+   "WATCH": 0.29
+  },
+  {
+   "size": "desk",
+   "NEW": 2.39,
+   "NONE": 0.02,
+   "ARMED": 0.88,
+   "INVALID": 0.04,
+   "RUNNING": 0.06,
+   "WATCH": 0.03
+  }
+ ],
+ "without an answer, not as before": 0,
+ "not live, not as before": 0,
+ "every answer on every picture": {
+  "pictures": 1815,
+  "words": 18534,
+  "a zone without room for its name": 103,
+  "its own moment, a zone without a name": 3
+ }
+}

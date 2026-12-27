@@ -1,5 +1,5 @@
 // App shell only. Market data is never cached. Network first, cache as offline fallback.
-const CACHE = 'btc-candle-v110';
+const CACHE = 'btc-candle-v111';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
   './src/analyzers/absorption.js',
@@ -25,6 +25,11 @@ const SHELL = [
   './src/analyzers/patternScoreTable.js',
   './src/analyzers/range.js',
   './src/analyzers/rsi.js',
+  './src/analyzers/smcConfluence.js',
+  './src/analyzers/smcContext.js',
+  './src/analyzers/smcLiquidity.js',
+  './src/analyzers/smcStory.js',
+  './src/analyzers/smcZones.js',
   './src/analyzers/structure.js',
   './src/analyzers/structureScore.js',
   './src/analyzers/touch.js',
@@ -59,6 +64,7 @@ const SHELL = [
   './src/data/rest.js',
   './src/data/rsiFeed.js',
   './src/data/scoreFeed.js',
+  './src/data/smcFeed.js',
   './src/data/socket.js',
   './src/data/structureFeed.js',
   './src/data/timeframeEngine.js',
@@ -96,6 +102,8 @@ const SHELL = [
   './src/ui/renderLoop.js',
   './src/ui/scoreDraw.js',
   './src/ui/sessionBar.js',
+  './src/ui/smcCard.js',
+  './src/ui/smcDraw.js',
   './src/ui/sound.js',
   './src/ui/structureDraw.js',
   './src/ui/trendDraw.js',

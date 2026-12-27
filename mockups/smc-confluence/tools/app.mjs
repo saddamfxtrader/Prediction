@@ -1,0 +1,47 @@
+/*
+ * node tools/app.mjs : the app's own drawing of SMC Confluence (src/ui/smcDraw.js in src/ui/pipDraw.js), measured in the browser on the real moments in three sizes → data/app.json.
+ *  - How much of the candles' box it covers, as tools/measure.mjs counts it for the six designs: `box` all of the rectangles round its plates and words, `lines` thin lines and brackets, apart. The instructions' limits: NO TRADE 0.5, WATCH and ARMED 1, NEW 2.5, RUNNING 0.5.
+ *  - Without the key, with it empty, and with it while the data is not live: the picture is the one of before, pixel for pixel.
+ *  - Every moment's answer on every other moment's picture (its prices and times moved there), in every size, with an event's tile and with DIP and the five-minute call too: does a word or the plate lie on a word of the app or on one of its own, does anything leave its place?
+ */
+import { writeFileSync } from 'node:fs'; import { page } from './server.mjs';
+const { pg, close } = await page(`<!doctype html><script type="module">import * as S from '/mockups/smc-confluence/lib/scene.js'; await S.start(); window.S = S; window.ready = true;</script>`, { deviceScaleFactor: 1 });
+const r = await pg.evaluate(() => {
+  const cv = () => document.createElement('canvas'), data = (c) => c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data, same = (P, Q) => P.length === Q.length && !P.some((v, i) => v !== Q[i]), ids = S.ids(), sizes = ['wide', 'tall', 'board'], out = [], bad = { 'without an answer, not as before': 0, 'not live, not as before': 0 };
+  for (const size of sizes) for (const id of [...ids, 'off']) {
+    const a = cv(), b = cv(); S.paint(a, id, null, size, { app: true }); const P = data(a); for (const v of [null, {}, { ...S.moment(id === 'off' ? 'ten' : id).wide.smcSignal, layers: [] }]) { S.paint(b, id, 'APP', size, { change: (m) => ({ ...m, smcSignal: v }) }); if (!same(P, data(b))) bad['without an answer, not as before']++; }
+    if (id === 'off') for (const q of ids) { S.paint(b, id, 'APP', size, { change: (m) => ({ ...m, smcSignal: S.moment(q).wide.smcSignal }) }); if (!same(P, data(b))) bad['not live, not as before']++; }
+  }
+  for (const size of sizes) for (const id of ids) {
+    const a = cv(), b = cv(); S.paint(a, id, 'APP', size, { ghost: true }); const { f, seen } = S.paint(b, id, 'APP', size), G = seen.G, P = data(a), Q = data(b), w = b.width, X0 = Math.ceil(G.area.x), X1 = Math.floor(G.right), Y0 = Math.ceil(G.area.y), Y1 = Math.floor(G.area.y + G.area.h), all = (X1 - X0) * (Y1 - Y0); let box = 0, lines = 0;
+    for (let y = Y0; y < Y1; y++) { const now = seen.boxes.filter((q) => y >= q.y0 && y < q.y1); for (let x = X0; x < X1; x++) { const i = 4 * (y * w + x), on = now.some((q) => x >= q.x0 && x < q.x1); if (on) box++; else if (P[i] !== Q[i] || P[i + 1] !== Q[i + 1] || P[i + 2] !== Q[i + 2]) lines++; } }
+    out.push({ size, moment: id, stage: S.moment(id).smc.stage, box: (100 * box) / all, lines: (100 * lines) / all, smallest: Math.min(...seen.sizes) / G.line, css256: (Math.min(...seen.sizes) * 256) / f.width });
+  }
+  const five = S.moment('crowd').wide.five, dip = S.moment('crowd').wide.dip;
+  // the same boxes in windows of every shape, in the frames of DIP and the five-minute call as well,, with the widest words too (a STRONG one, one with all layers full)
+  const shapes = [], most = (l) => { const xs = [...new Set(l.flatMap((q) => [q.x0, q.x1]))].sort((p, q) => p - q); let sum = 0; for (let i = 1; i < xs.length; i++) { let y = -Infinity; for (const q of l.filter((k) => k.x0 < xs[i] && k.x1 > xs[i - 1]).sort((p, k) => p.y0 - k.y0)) { sum += (xs[i] - xs[i - 1]) * Math.max(0, q.y1 - Math.max(q.y0, y)); y = Math.max(y, q.y1); } } return sum; };
+  for (const size of [2.39, 16 / 9, 1.48, 1.2, 0.96, 0.75, 9 / 16, 1 / 2.39, 'board', 'desk']) { const o = { size: Number.isFinite(size) ? size.toFixed(2) : size };
+    for (const id of ids) for (const high of S.moment(id).smc.stage === 'NEW' ? [0, 2, 3] : [0]) for (const extra of [{}, { dip }, { five }]) {
+      const { seen } = S.paint(cv(), id, 'APP', size, { change: (n) => { const m = { ...n, ...extra }; return high ? { ...m, smcSignal: { ...m.smcSignal, signal: `STRONG ${m.smcSignal.side > 0 ? 'BUY' : 'SELL'}`, full: high === 3, passed: high === 3 ? 10 : 9, layers: m.smcSignal.layers.map((l, i) => ({ ...l, state: i < (high === 3 ? 10 : 9) ? 'PASS' : 'FAIL' })) } } : m; } }), G = seen.G, end = G.area.y + G.area.h;
+      const inside = seen.boxes.map((q) => ({ x0: Math.max(q.x0, G.area.x), x1: Math.min(q.x1, G.right), y0: Math.max(q.y0, G.area.y), y1: Math.min(q.y1, end) })).filter((q) => q.x1 > q.x0 && q.y1 > q.y0), k = S.moment(id).smc.stage; o[k] = Math.max(o[k] ?? 0, Math.round((10000 * most(inside)) / ((G.right - G.area.x) * G.area.h)) / 100);
+    }
+    shapes.push(o);
+  }
+  // every answer on every picture: what the app writes is caught at the canvas itself, what SMC Confluence puts down by tools/server.mjs
+  const proto = CanvasRenderingContext2D.prototype, own = proto.fillText; let theirs = []; proto.fillText = function (str, x, y, ...z) { if (globalThis.SMC_TEST && !globalThis.SMC_TEST.mine && String(str).trim()) { const w = this.measureText(str).width, s = parseFloat(/([\d.]+)px/.exec(this.font)[1]), x0 = this.textAlign === 'center' ? x - w / 2 : this.textAlign === 'right' ? x - w : x; theirs.push({ str: String(str), x0, x1: x0 + w, y0: y - 0.37 * s, y1: y + 0.37 * s }); } return own.call(this, str, x, y, ...z); };
+  const hit = (p, q) => p.x1 - 1 > q.x0 && p.x0 + 1 < q.x1 && p.y1 - 1 > q.y0 && p.y0 + 1 < q.y1, faults = {}, note = (k, x) => { (faults[k] ??= []).push(x); }; let pictures = 0, words = 0;
+  const extras = { plain: {}, event: { event: { name: 'CPI', m: 12, hot: true, left: 0.4 } }, five: { five }, dip: { dip }, chase: { dip: { side: 1, kind: 'chase' } } };
+  for (const size of sizes) for (const id of ids) for (const from of ids) for (const [kind, extra] of Object.entries(extras)) {
+    const change = (m) => { const s = S.moment(from).wide.smcSignal, C = m.chart.candles, B = S.moment(from).wide.chart.candles, dp = C.at(-1).c - B.at(-1).c, dt = C.at(-1).t - B.at(-1).t, k = (p) => (p === null ? null : p + dp), at = (t) => (t === null ? null : t + dt);
+      return { ...m, ...extra, smcSignal: { ...s, born: at(s.born), price: k(s.price), invalid: k(s.invalid), target: k(s.target), poi: s.poi && { ...s.poi, lo: k(s.poi.lo), hi: k(s.poi.hi), born: at(s.poi.born) }, sweep: s.sweep && { ...s.sweep, t: at(s.sweep.t) } } }; };
+    theirs = []; let m2 = null; const { seen, f } = S.paint(cv(), id, 'APP', size, { change: (m) => (m2 = change(m)) }), G = seen.G, name = `${size} ${id}←${from} ${kind}`, texts = seen.boxes.filter((q) => q.str), plates = seen.boxes.filter((q) => q.plate); pictures++; words += texts.length;
+    for (const q of [...texts, ...plates]) { const t = theirs.find((o) => hit(q, o)); if (t) note('on a word of the app', `${name}: ${q.str ?? 'plate'} on ${t.str}`); if (q.x0 < -0.5 || q.x1 > f.width + 0.5 || q.y1 > G.area.y + G.area.h + 0.3 * G.line) note('outside', `${name}: ${q.str ?? 'plate'}`); }
+    for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) if (hit(texts[i], texts[j])) note('on its own word', `${name}: ${texts[i].str} on ${texts[j].str}`);
+    const s = m2.smcSignal; if (['WATCH', 'ARMED', 'NEW'].includes(s.stage) && s.poi && G.py(s.poi.hi) < G.area.y + G.area.h && G.py(s.poi.lo) > G.area.y && !(s.stage === 'NEW' && ['five', 'dip'].includes(kind)) && !texts.some((q) => q.str.startsWith(`${s.poi.tf} ${s.poi.kind}`))) note(id === from && kind === 'plain' ? 'its own moment, a zone without a name' : 'a zone without room for its name', name);
+  }
+  proto.fillText = own; return { bad, out, shapes, pictures, words, faults };
+}); await close();
+const max = (l, k) => Math.max(0, ...l.map((x) => x[k])), r2 = (x) => Math.round(100 * x) / 100, STATES = { 'NO TRADE': [['NONE', 'INVALID', 'EXPIRED', 'REACHED'], 0.5], 'WATCH, ARMED': [['WATCH', 'ARMED'], 1], NEW: [['NEW'], 2.5], RUNNING: [['RUNNING'], 0.5] }, table = [];
+for (const size of ['wide', 'tall', 'board']) { const l = r.out.filter((x) => x.size === size), o = { size }; for (const [s, [stages, limit]] of Object.entries(STATES)) { const v = r2(max(l.filter((x) => stages.includes(x.stage)), 'box')); o[`${s} (≤ ${limit})`] = v; if (v > limit) r.bad[`${size} ${s}`] = v; } o['lines (most)'] = r2(max(l, 'lines')); o.smallest = r2(Math.min(...l.map((x) => x.smallest))); o['css px at 256'] = r2(Math.min(...l.map((x) => x.css256))); table.push(o); }
+console.table(table); console.table(r.shapes); for (const o of r.shapes) for (const [k, v] of Object.entries(o)) { const limit = Object.values(STATES).find(([stages]) => stages.includes(k))?.[1]; if (limit && v > limit) r.bad[`${o.size} ${k}`] = v; } console.log(r.bad, r.pictures, 'pictures', r.words, 'words'); for (const [k, l] of Object.entries(r.faults)) console.log(k, l.length, l.slice(0, 12));
+writeFileSync(new URL('../data/app.json', import.meta.url), `${JSON.stringify({ 'the most of any moment, % of the chart': table, 'the boxes alone, in windows of every shape, with STRONG and 10/10 too': r.shapes, ...r.bad, 'every answer on every picture': { pictures: r.pictures, words: r.words, ...Object.fromEntries(Object.entries(r.faults).map(([k, l]) => [k, l.length])) } }, null, 1)}\n`); process.exit(Object.values(r.bad).some(Boolean) ? 1 : 0);

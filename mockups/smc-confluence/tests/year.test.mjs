@@ -1,0 +1,21 @@
+/* §16, test 19 (and the check of 11 and 15) on what tools/year.mjs counted: each feature of §5 happened at least once in the year, no condition is always the same or never heard, no rule alone stops nearly everything. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const Y = JSON.parse(readFileSync(new URL('../data/year.json', import.meta.url))), F = Y.features;
+
+/** Each row of §5 → what proves it. (The tests by hand are in definitions, rules and ideal.) */
+export const FEATURES = {
+  'H4, H1 bias': ['BIAS H4 1', 'BIAS H4 -1', 'BIAS H1 1', 'BIAS H1 -1'], 'HH HL LH LL, failure swing': ['28 HH HL', '28 LH LL', '28 FAILURE SWING'], 'Internal and external structure, BOS, CHoCH, swings': ['BREAK'], 'Life of a break': ['FAILED BREAK'], MSS: ['MSS'], 'Protected, strong and weak high / low': ['POOL RANGE'],
+  'BSL / SSL': ['POOL BSL', 'POOL SSL'], 'EQH / EQL, M5 and M15': ['POOL EQH', 'POOL EQL', 'POOL iEQH', 'POOL iEQL'], 'PDH / PDL and their sweep': ['POOL PDH', 'POOL PDL'], 'Session high / low; Asia, London, New York': ['8 ASH TAKEN', '8 ASL TAKEN', '8 LOH TAKEN', '8 LOL TAKEN', '8 NYH TAKEN', '8 NYL TAKEN'], 'Sweep, grab, break': ['SWEEP', 'GRAB', 'BREAK OF A POOL'], Inducement: ['IDM NONE', 'IDM WAITING', 'IDM TAKEN'], 'Internal and external liquidity': ['POOL iBSL', 'POOL iSSL'],
+  CRT: ['24 H'], 'Power of Three, midnight open': ['23 DISTRIBUTION'], 'Killzones, Silver Bullet': ['CLOCK LONDON', 'CLOCK NEW YORK', 'CLOCK SILVER BULLET'], 'PWH PWL PMH PML': ['POOL PWH', 'POOL PWL', 'POOL PMH', 'POOL PML'], 'Trendline liquidity': ['20 ITS STOPS TAKEN'], SMT: ['25 ETH DISAGREES'], 'Draw on liquidity, HRLR / LRLR': ['9 ROOM ▲ CLEAN', '9 ROOM ▼ CLEAN', '9 ROOM ▲ HARD', '9 ROOM ▼ HARD'],
+  'Order block': ['OB'], Breaker: ['BRK'], Mitigation: ['MIT'], Rejection: ['REJ', '12 WICK'], 'Reclaimed, propulsion, extreme, decisional': ['RECLAIMED', 'PROPULSION', 'EXTREME', 'DECISIONAL'], Delta: ['26 BUYERS', '26 SELLERS'], CISD: ['27 CISD'],
+  FVG: ['FVG'], IFVG: ['IFVG'], 'Implied FVG': ['IMPL'], BPR: ['BPR'], 'Volume imbalance (M1 only)': ['VOLUME IMBALANCE M1'], Void: ['VOID'], Displacement: ['DISPLACEMENT'],
+  'Premium, discount': ['16 PREMIUM', '16 DISCOUNT'], OTE: ['17 OTE'], 'Supply, demand': ['SUP', 'DEM'], 'Major S/R': ['19 SUP REJECT', '19 RES REJECT'], 'Role reversal': ['19 SUP RETEST', '19 RES RETEST'], 'Dynamic S/R': ['20 ACTIVE', '20 STRONG', '20 RETEST'], 'Standard deviation projection': ['T2'],
+};
+test('test 19: every feature happened in the year', () => { for (const [name, keys] of Object.entries(FEATURES)) for (const k of keys) assert.ok(F[k] > 0, `${name}: ${k} never`); });
+test('volume imbalances do not happen on M5 and M15 of BTC, as the instructions say', () => { assert.equal(F['VOLUME IMBALANCE M5'], 0); assert.equal(F['VOLUME IMBALANCE M15'], 0); });
+test('test 11: no condition is always the same or never heard; both sides are heard about as often', () => { for (const c of Y.conditions) { const [b, s, inside] = [+c.bull, +c.bear, +c.inSetup]; if ([5, 26, 27].includes(c.id)) { assert.equal(b + s, 0, 'only in a zone'); assert.ok(inside > 0 && inside < 100, c.name); } else { assert.ok(b > 0 && s > 0 && b < 80 && s < 80, c.name); assert.ok(b / s > 0.6 && b / s < 1.6, `${c.name}: ${b} against ${s}`); } } });
+test('test 11: every stage and every strength happened; signals about as often as the instructions guessed', () => { const s = Y.signals; for (const k of ['plain', 'strong', 'full', 'REVERSAL', 'CONTINUATION', 'pathB', 'buy', 'sell', 'atM1']) assert.ok(s[k] > 0, k); for (const k of ['WATCH', 'ARMED', 'NEW', 'RUNNING']) assert.ok(+Y.stage[k] > 0, k); for (const k of ['REACHED', 'INVALID', 'EXPIRED', 'LATE', 'OPPOSITE MSS', 'OPPOSITE SWEEP', 'LEVEL BROKEN']) assert.ok(Y.endings.includes(k), k); assert.ok(s.all > 244 / 3 && s.all < 244 * 3); });
+test('test 15: no layer or veto alone stops 80 % of the setups that came to a zone', () => { for (const [k, v] of Object.entries(Y.blocked)) assert.ok(v.any / Y.touched < 0.8, k); for (const l of Y.layers) assert.ok(+l.all > 20, l.name); });
+test('no result is kept: what price did after a signal is nowhere in the file', () => { assert.ok(Y.list.every((x) => !('stage' in x) && !('end' in x) && !('late' in x) && !('best' in x))); assert.ok(!('ends' in Y)); });

@@ -1,0 +1,32 @@
+{
+ "from": "2026-12-27T11:54:39.140Z",
+ "minutes": 36,
+ "closes answered": 10,
+ "at M5 closes": 10,
+ "at M1 closes": 0,
+ "answers other than from the exchange's own candles": [],
+ "kept candles other than the exchange's": [],
+ "seconds after the close": {
+  "median": 4.5,
+  "most": 5.7
+ },
+ "ms at an M5 close": {
+  "median": 13,
+  "most": 33
+ },
+ "ms at an M1 close": null,
+ "loaded anew": {
+  "close": "2026-12-27T12:10:00.000Z",
+  "same": true
+ },
+ "stages": {
+  "WATCH": 10
+ },
+ "sounds": 0,
+ "requests of these two kinds (the midline feed, older, asks for ETHUSDT 5m once a close too)": {
+  "ETHUSDT 5m limit 1000": 2,
+  "BTCUSDT 1d limit 63": 2,
+  "ETHUSDT 5m limit 4": 16
+ },
+ "page errors": []
+}
