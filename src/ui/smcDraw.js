@@ -8,7 +8,7 @@ import { dipFront } from './dipDraw.js';
  * Its words stand outside the candles' box, so that without a signal nothing at all lies on the chart but thin lines:
  *  - Left of the candles, under the Footprint's column: which way M1, M5 and M15 go and where price stands between the range's top (P, premium: red) and bottom (D, discount: green; the letters only on the page, the floating window has a bigger bar with a thin needle instead); under it SMC, how many of the layers are full (6/10) and the % of the
  *    side that is ahead, with its arrow head (it may be the other way than the setup, whose way the layers' colour tells; a new signal: both sides'). A wide window has room for one of the two there: then the first, and the count and the % stand in the gap.
- *  - In the gap right under the candles: the layers, always in the same order. Full, half full, empty, a dot: not known. Before them what the setup waits for (WAITS M1), or what became of the last signal.
+ *  - In the gap right under the candles: the layers, always in the same order. Full, half full, empty, a dot: not known. Their colour is pale until M5 has turned (the layer SHIFT), and strong from then on. Before them what the setup waits for (WAITS M1), or what became of the last signal.
  *  - On the chart only what belongs to a price: the zone's thin bracket with its name, a small hook where the stops were taken and, with a signal, two thin lines: where it is wrong (a cross) and where it is to go (a ring).
  *  - A NEW signal: its plate at the lower left, the layers' names beside their cells, both sides' %. STRONG is filled, a plain one dark with a rim, all layers full has its count on white and a white frame.
  *    Later (RUNNING) the plate is gone, its words stand quietly in the gap.
@@ -23,6 +23,8 @@ export const SMC_SIZE = Object.freeze({ small: 0.3, plate: 0.42, tight: 0.38, ga
 const S = SMC_SIZE;
 /** The most of the candles' box its plates and words may cover, in %, by the stage; thin lines and brackets apart. What would go over it is made smaller, then left to the gap, then left out. */
 export const SMC_MOST = Object.freeze({ NEW: 2.5, WATCH: 1, ARMED: 1, other: 0.5 });
+/** How strong the layers' colour is while M5 has not turned yet (stage WATCH), over the empty cell's grey. */
+export const SMC_PALE = 0.4;
 /** The layers' names where whole ones have no room. */
 export const SMC_SHORT = Object.freeze({ HTF: 'HTF', STRUCT: 'STR', LIQ: 'LIQ', SHIFT: 'SHF', POI: 'POI', LOC: 'LOC', TIME: 'TIM', M1: 'M1', PROOF: 'PRF', TARGET: 'TGT' });
 
@@ -72,18 +74,20 @@ function needle(c, x, y, w, h, k, line) {
   const n = 0.045 * line, o = 0.06 * line, at = Math.max(0, Math.min(1, k)), box = w > h ? [x + (w - n) * at, y - o, n, h + 2 * o] : [x - o, y + (h - n) * (1 - at), w + 2 * o, n];
   c.fillStyle = C.text; c.fillRect(...box);
 }
-/** One layer: full, its left half full, empty, or dots: not known. */
-function cell(c, x, y, w, h, state, color, edge) {
+/** One layer: full, its left half full, empty, or dots: not known. k: how strong the colour is, over the empty cell. */
+function cell(c, x, y, w, h, state, color, edge, k = 1) {
   const long = w > 3 * h;
   if (state === 'UNKNOWN') { c.fillStyle = C.dim; for (const k of long ? [0.3, 0.5, 0.7] : [0.5]) { c.beginPath(); c.arc(x + k * w, y + h / 2, 0.2 * h, 0, 7); c.fill(); } return; }
-  if (state !== 'PASS') {
+  if (state !== 'PASS' || k < 1) {
     c.fillStyle = long ? C.track : C.dark; c.fillRect(x, y, w, h);
     if (!long) { c.lineWidth = edge; c.strokeStyle = state === 'PART' ? color : C.rim; c.strokeRect(x + edge / 2, y + edge / 2, w - edge, h - edge); }
   }
-  if (state !== 'FAIL') { c.fillStyle = color; c.fillRect(x, y, state === 'PART' ? w / 2 : w, h); }
+  if (state !== 'FAIL') fade(c, k, () => { c.fillStyle = color; c.fillRect(x, y, state === 'PART' ? w / 2 : w, h); });
 }
+/** Whether M5 has turned the setup's way. Until then it is only watched for, and its layers are pale. */
+const turned = (a) => a.layers.some((l) => l.name === 'SHIFT' && l.state === 'PASS');
 /** All of them in a row, without names. */
-function cells(c, a, x, y, w, h, gap, color) { const n = a.layers.length, k = (w - gap * (n - 1)) / n; a.layers.forEach((l, i) => cell(c, x + i * (k + gap), y, k, h, l.state, color, 1)); }
+function cells(c, a, x, y, w, h, gap, color) { const n = a.layers.length, k = (w - gap * (n - 1)) / n, ink = waits(a) && !turned(a) ? SMC_PALE : 1; a.layers.forEach((l, i) => cell(c, x + i * (k + gap), y, k, h, l.state, color, 1, ink)); }
 
 /** The side more of the conditions' weight is on, whichever way the setup goes: { side (0: even, or not known), p: its % }. */
 const ahead = (a) => (a.bull === null || a.bull === a.bear ? { side: 0, p: a.bull } : a.bull > a.bear ? { side: 1, p: a.bull } : { side: -1, p: a.bear }), pctText = (p) => (p === null ? '--' : `${p}%`), countOf = (a) => `${a.passed}/${a.layers.length}`;
@@ -269,7 +273,7 @@ export function smcPicture(a, now = true) {
     },
 
     front(c, G) {
-      const { line, area, right, text, rimmed, measure } = G, u = S.small * line, top = area.y + area.h, mid = top + (S.gap / 2) * line, y = frame ? top - 0.16 * line : mid, soft = a.stage === 'NONE' || done ? 0.55 : waits(a) || plated ? 1 : 0.65, tint = done ? C.dim : color;
+      const { line, area, right, text, rimmed, measure } = G, u = S.small * line, top = area.y + area.h, mid = top + (S.gap / 2) * line, y = frame ? top - 0.16 * line : mid, soft = a.stage === 'NONE' || done ? 0.55 : 1, tint = done ? C.dim : color;
       if (hook) hookDraw(c, G, hook);
       if (rails) railsDraw(c, G, a, rails);
       if (name) rimmed(c, named, name.x0 + 0.04 * line, (name.y0 + name.y1) / 2 + 0.006 * line, u, tone(zone.side));

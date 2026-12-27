@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { smcSignalOf, SMC_COLORS, SMC_SIZE } from '../src/ui/smcDraw.js';
+import { smcSignalOf, SMC_COLORS, SMC_SIZE, SMC_PALE } from '../src/ui/smcDraw.js';
 import { LAYERS } from '../src/analyzers/smcConfluence.js';
 import { trendOf } from '../src/ui/adxCard.js';
 import { drawPip, chartOf, smcOf } from '../src/ui/pipDraw.js';
@@ -140,6 +140,21 @@ test('price\'s mark on the range\'s bar: in the green half below the middle, in 
     assert.equal(heads(pair({ ...NONE, tf: { M1: 1 } }, COLUMN, a).own).filter((h) => h.color === SMC_COLORS.up).length, 2, 'M1\'s and the one of the %'); const bare = pair({ ...NONE, tf: {} }, COLUMN, a), x0 = candles(bare.r.L).x0, texts = words(bare.own).filter((m) => m.x1 <= x0 + 1).map((m) => m.str); assert.deepEqual(texts, ['SMC', '4/10', '61%'], `${a}`);
   }
   const { r, own: list } = pair(NONE, COLUMN, 1, [1040, 1383]), strip = list.filter((m) => m.x1 <= candles(r.L).x0 + 1), bar = barOf(strip); assert.deepEqual(words(strip).map((m) => m.str).filter((s) => /^[PD]$/.test(s)).sort(), ['D', 'P']); assert.deepEqual(bar.map((m) => m.color), [SMC_COLORS.discount, SMC_COLORS.premium]); assert.ok(bar[0].x1 - bar[0].x0 < 0.06 * r.L.line);
+});
+
+test('the layers are pale until M5 has turned (the layer SHIFT full), and strong from then on, whatever is drawn beside them', () => {
+  // the ten cells right under the candles: [colour, how strong], of a full one, and how many lie under a coloured one
+  const C = SMC_COLORS, tiles = (v, a, page, o = {}) => { const { r, own: list } = pair(v, o, a, page), y1 = candles(r.L).y1, line = r.L.line; return list.filter((m) => m.kind === 'rect' && m.y0 > y1 - 0.02 * line && m.y1 < y1 + SMC_SIZE.gap * line && m.x0 >= candles(r.L).x0 - 1 && m.y1 - m.y0 < 0.1 * line); };
+  const as = (states) => NAMES.map((name) => ({ name, state: states[name] ?? 'FAIL' })), few = { STRUCT: 'PART', LIQ: 'PASS', LOC: 'PASS', PROOF: 'PASS' }; assert.ok(SMC_PALE > 0.2 && SMC_PALE < 0.6);
+  for (const [a, page] of ALL) for (const o of page ? [{}] : [{}, COLUMN]) for (const side of [1, -1]) {
+    const k = side > 0 ? C.up : C.down, v = { ...WATCH, side, waits: 'WAITS SHIFT', passed: 3, poi: null }, where = `${a} ${page} ${side} ${Object.keys(o)}`, coloured = (x) => tiles(x, a, page, o).filter((m) => m.color === k), before = coloured({ ...v, layers: as(few) });
+    assert.deepEqual(before.map((m) => m.alpha), Array(4).fill(SMC_PALE), where); assert.equal(tiles({ ...v, layers: as(few) }, a, page, o).filter((m) => m.color === C.track).length, 10, `${where}: over the empty cell, so that a pale one is not taken for an empty one`);
+    assert.deepEqual(coloured({ ...v, layers: as({ ...few, SHIFT: 'PART' }) }).map((m) => m.alpha), Array(5).fill(SMC_PALE), `${where}: a break without force is no shift`);
+    for (const x of [{ ...v, waits: 'WAITS SWEEP' }, { ...v, stage: 'ARMED', waits: 'WAITS ZONE' }]) assert.deepEqual(coloured({ ...x, layers: as({ ...few, SHIFT: 'PASS' }) }).map((m) => m.alpha), Array(5).fill(1), `${where} ${x.stage}: it has turned`);
+  }
+  for (const [a, page] of ALL) { const run = tiles(RUN, a, page).filter((m) => m.color === C.up); assert.equal(run.length, 7 + layers(7).filter((l) => l.state === 'PART').length); assert.ok(run.every((m) => m.alpha === 1), 'a signal that runs on'); }
+  // nothing but the cells' colour differs
+  const p = pair({ ...WATCH, layers: as(few) }).own, q = pair({ ...WATCH, layers: as({ ...few, SHIFT: 'PASS' }) }).own; assert.deepEqual(words(p).map((m) => m.key), words(q).map((m) => m.key));
 });
 
 test('it only draws: no request, timer, storage or clock of its own, no feed; its files are in the offline shell', () => {
