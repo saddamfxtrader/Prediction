@@ -67,10 +67,10 @@ SMC মানে অনেক ফিচারের তালিকা নয়
 
 ## 4. বিদ্যমান প্রজেক্ট: যাচাই করা তথ্য
 
-`main`-এর commit `b27322c` থেকে নেওয়া। কাজ শুরুর আগে নিজে আবার মিলিয়ে নেবে।
+`main`-এর commit `ddb2f36` থেকে নেওয়া। কাজ শুরুর আগে নিজে আবার মিলিয়ে নেবে।
 
 **প্রযুক্তি**
-- Vanilla JavaScript ES Modules, কোনো server বা build step নেই। Test: `npm test`, এখন **৮৩৩টি**, সব পাস।
+- Vanilla JavaScript ES Modules, কোনো server বা build step নেই। Test: `npm test`, এখন **৮৩৪টি**, সব পাস।
 - ভাগ: `src/analyzers/` (শুধু হিসাব, Pure), `src/data/*Feed.js` (কখন কোন ক্যান্ডেলে হিসাব হবে), `src/ui/*Draw.js` (Canvas), `src/main.js` (সব জোড়া লাগায়)।
 - প্রতিটি ইঞ্জিনের সব সংখ্যা একটি `Object.freeze` করা ধ্রুবকে থাকে (`SCORE`, `MARKET`, `LIQUIDITY`, `HEAT`)।
 
@@ -95,7 +95,7 @@ SMC মানে অনেক ফিচারের তালিকা নয়
 **চার্টে এখনই যা আছে** (জায়গা খুব কম):
 - ওপরের সারি: `M5`, Midline-এর `BUY` / `SELL` কার্ড, LIVE ব্যাজ, Market Score, সময়।
 - বাঁয়ে: Footprint কলাম, Whale, Event টাইল; `VOL`, M1 ও M15-এর Trendline আর Range-এর সারি।
-- ডানে ওপরে: Pattern Score, Overheat, Draw on Liquidity (`BSL` / `SSL`), Close Odds টাইল। ডান কিনারায় Expected Move-এর দাগ ও Liquidity-র তির।
+- ডানে ওপরে: Pattern Score (এখন সবসময় থাকে), Overheat, Draw on Liquidity (`BSL` / `SSL`), Close Odds টাইল। চারটি একসাথে থাকলে ওই সারিতে আর জায়গা প্রায় নেই। ডান কিনারায় Expected Move-এর দাগ ও Liquidity-র তির।
 - ক্যান্ডেলের ওপর: Range-এর ঘর, E/I CHoCH ও BOS-এর লাইন, ADX-এর তিন লাইন, Key Level-এর বেগুনি লাইন, Trendline, Pattern, Engulfing, Break Watch, DIP ও ৫ মিনিটের সংকেতের ফলক।
 - চার্টের নিচে চার সারি: FLOW, RSI, Trend, E/I।
 
@@ -402,6 +402,7 @@ NONE → WATCH → ARMED → BUY → STRONG BUY
 - `WATCH`: Context ও Liquidity হয়েছে। `ARMED`: Shift ও POI তৈরি, শুধু ফেরা বা Trigger বাকি।
 - চার্টে `WATCH` ও `ARMED` দুটোই **`NO TRADE`**, তবে সাথে বলে দেবে কী বাকি: `WAITS RETURN`, `WAITS M1 SHIFT`।
 - **বাতিলের দাম:** Sweep-এর Low আর POI-র দূরের কিনারার মধ্যে যেটি নিচে, তার ০.১ ATR নিচে। ওই দামের ওপারে M5 Close হলে `INVALID`।
+- **Signal চলাকালে উল্টো প্রমাণ:** 10.2-এর প্রথম দুটি বাধার কোনোটি নতুন করে এলে, বাতিলের দাম না ভাঙলেও Signal `INVALID` হবে, কারণসহ (যেমন `OPPOSITE MSS`)।
 - **মেয়াদ:** Signal-এর পর ৬টি M5 ক্যান্ডেল। তারপর `EXPIRED`।
 - **Setup-এর পরিচয়:** `মডেল : দিক : Sweep-এর root : Shift-এর সময়`। এক Setup থেকে একটিই Signal; পরে শুধু BUY থেকে STRONG BUY হতে পারে, উল্টোটা নয়।
 - একবার দেওয়া Signal ইতিহাস থেকে মোছা যাবে না। ভুল হলে `INVALID` লেখা থাকবে।
@@ -475,7 +476,7 @@ NONE → WATCH → ARMED → BUY → STRONG BUY
 | | ধারণা | মূল কথা |
 |---|---|---|
 | **SM1 · Signal Line** | চার্টের নিচে RSI ও FLOW-এর মতো একটি নতুন সারি | বাঁয়ে Signal, মাঝে দুই %, ডানে ২০ ঘর। ক্যান্ডেলের জায়গা অক্ষত, ছবি এক সারি লম্বা |
-| **SM2 · Corner Tile** | ডানে ওপরে একটি ছোট টাইল | সবচেয়ে কম জায়গা। চার্টে শুধু সক্রিয় POI |
+| **SM2 · Corner Tile** | চার্টের এক কোণে একটি ছোট টাইল | সবচেয়ে কম জায়গা, চার্টে শুধু সক্রিয় POI। ডানে ওপরের সারি প্রায় ভরা, তাই কোন কোণে সত্যিই জায়গা আছে তা মেপে বাছবে |
 | **SM3 · Condition Strip** | চার্টের তলায় ২০ ঘরের সরু ফিতা, দুই প্রান্তে % | সব ফিচার একসাথে দেখা যায় |
 | **SM4 · Story Path** | ছয় ধাপের পথ: CONTEXT → LIQUIDITY → SHIFT → RETURN → TRIGGER → TARGET | কোন ধাপ হয়েছে, কোনটি বাকি, এক নজরে |
 | **SM5 · Zone First** | তথ্য POI-র গায়ে লেখা | চোখ ক্যান্ডেল থেকে সরে না |
@@ -570,7 +571,7 @@ NONE → WATCH → ARMED → BUY → STRONG BUY
 10. **ছবি:** নতুন key ছাড়া হুবহু আগের ছবি; সব মাপে কোনো কিছুর ওপর না পড়া।
 11. **আচরণ গোনা:** ৬ সপ্তাহের ক্যান্ডেলে প্রতিটি Condition কত % সময় Bullish, Bearish, Neutral; দিনে কয়টি `WATCH`, `ARMED`, `BUY`, `STRONG`; Buy ও Sell-এর অনুপাত। কোনো Condition সবসময় একই কথা বললে বা কখনো না বললে কারণ বের করবে।
 12. **আসল অ্যাপে:** লাইভ ডেটায় অন্তত ৩০ মিনিট, এক্সচেঞ্জের নিজের ক্যান্ডেলের সাথে মিলিয়ে।
-13. পুরোনো ৮৩৩টি টেস্ট পাস। কোনো টেস্ট মুছে, skip করে বা দুর্বল করে নয়।
+13. পুরোনো ৮৩৪টি টেস্ট পাস। কোনো টেস্ট মুছে, skip করে বা দুর্বল করে নয়।
 
 ---
 
