@@ -120,6 +120,15 @@ test('which way M1, M5 and M15 go and where price stands between P and D: left o
   assert.deepEqual(left(16 / 9, { dip: V }), ['SMC', '4/10', '61%']); assert.deepEqual(left(16 / 9, {}), ['M1', 'M5', 'M15', 'D', 'P']); assert.deepEqual(left(9 / 16, { dip: V }), left(9 / 16, {})); assert.deepEqual(left(16 / 9, EVENT), [], 'an event\'s tile stands there');
 });
 
+test('the % is the stronger side\'s with its own arrow and colour, also when the setup goes the other way; a new signal: both sides\'; even: a dash', () => {
+  const C = SMC_COLORS, beside = (list, w) => heads(list).filter((h) => h.x1 <= w.x0 + 1 && h.x1 > w.x0 - 0.12 * w.size / SMC_SIZE.small && h.y0 < (w.y0 + w.y1) / 2 && h.y1 > (w.y0 + w.y1) / 2).map((h) => [h.way, h.color]), pcts = (v, a, page, o) => { const { own: list } = pair(v, o, a, page); return words(list).filter((m) => /%$/.test(m.str)).map((m) => [m.str, m.color, beside(list, m)]); };
+  for (const [a, page] of ALL) for (const o of page ? [{}] : [{}, COLUMN]) for (const base of [WATCH, NONE, RUN, REACHED]) { // (in the strip, and in a wide window's gap)
+    const where = `${base.stage} ${a} ${page} ${Object.keys(o)}`; assert.deepEqual(pcts({ ...base, side: 1, bull: 46, bear: 54 }, a, page, o), [['54%', C.down, [[-1, C.down]]]], where); assert.deepEqual(pcts({ ...base, side: 1, bull: 54, bear: 46 }, a, page, o), [['54%', C.up, [[1, C.up]]]], where); assert.deepEqual(pcts({ ...base, side: 1, bull: 50, bear: 50 }, a, page, o), [['50%', C.dim, []]], where);
+  }
+  for (const o of [{}, COLUMN]) { const both = pcts({ ...SELL, bull: 40, bear: 60 }, 16 / 9, null, o).sort(); assert.deepEqual(both, [['40%', C.up, [[1, C.up]]], ['60%', C.down, [[-1, C.down]]]]); }
+  const { own: list } = pair({ ...WATCH, bull: 46, bear: 54 }, COLUMN), wait = words(list).find((m) => m.str === 'WAITS ZONE'); assert.deepEqual(beside(list, wait), [[1, C.up]], 'what it waits for keeps the setup\'s own way');
+});
+
 test('price\'s mark between P and D: at its end when it is there, never on a letter; not known: no P and no D; a timeframe not known: a dash, none known: the count and the % as ever', () => {
   const ball = (place, a) => { const { r, own: list } = pair({ ...NONE, place }, COLUMN, a), box = candles(r.L), inside = (m) => m.x1 <= box.x0 + 1, letters = words(list).filter((m) => inside(m) && /^[PD]$/.test(m.str)), dots = list.filter((m) => m.kind === 'fill' && m.color === SMC_COLORS.text && m.pts.length === 2 && inside(m)); return { letters, dots }; };
   for (const a of SHAPES) {

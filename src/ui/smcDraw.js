@@ -7,7 +7,7 @@ import { dipFront } from './dipDraw.js';
  * SMC Confluence on the M5 chart (src/analyzers/smcConfluence.js, src/data/smcFeed.js), called from src/ui/pipDraw.js. Only canvas calls: no DOM.
  * Its words stand outside the candles' box, so that without a signal nothing at all lies on the chart but thin lines:
  *  - Left of the candles, under the Footprint's column: which way M1, M5 and M15 go and where price stands between the range's top (P, premium) and bottom (D, discount); under it SMC, how many of the layers are full (6/10) and the % of the
- *    side that is ahead, with its arrow head. A wide window has room for one of the two there: then the first, and the count and the % stand in the gap.
+ *    side that is ahead, with its arrow head (it may be the other way than the setup, whose way the layers' colour tells; a new signal: both sides'). A wide window has room for one of the two there: then the first, and the count and the % stand in the gap.
  *  - In the gap right under the candles: the layers, always in the same order. Full, half full, empty, a dot: not known. Before them what the setup waits for (WAITS M1), or what became of the last signal.
  *  - On the chart only what belongs to a price: the zone's thin bracket with its name, a small hook where the stops were taken and, with a signal, two thin lines: where it is wrong (a cross) and where it is to go (a ring).
  *  - A NEW signal: its plate at the lower left, the layers' names beside their cells, both sides' %. STRONG is filled, a plain one dark with a rim, all layers full has its count on white and a white frame.
@@ -78,7 +78,8 @@ function cell(c, x, y, w, h, state, color, edge) {
 /** All of them in a row, without names. */
 function cells(c, a, x, y, w, h, gap, color) { const n = a.layers.length, k = (w - gap * (n - 1)) / n; a.layers.forEach((l, i) => cell(c, x + i * (k + gap), y, k, h, l.state, color, 1)); }
 
-const ahead = (a) => (a.side > 0 ? a.bull : a.side < 0 ? a.bear : a.bull === null ? null : Math.max(a.bull, a.bear)), pctText = (p) => (p === null ? '--' : `${p}%`), countOf = (a) => `${a.passed}/${a.layers.length}`;
+/** The side more of the conditions' weight is on, whichever way the setup goes: { side (0: even, or not known), p: its % }. */
+const ahead = (a) => (a.bull === null || a.bull === a.bear ? { side: 0, p: a.bull } : a.bull > a.bear ? { side: 1, p: a.bull } : { side: -1, p: a.bear }), pctText = (p) => (p === null ? '--' : `${p}%`), countOf = (a) => `${a.passed}/${a.layers.length}`;
 /** What it says, always beside the letters SMC. */
 const wordOf = (a) => (lit(a) || runs(a) ? a.signal : over(a) ? `${a.side > 0 ? 'BUY' : 'SELL'} ${a.stage}` : a.waits ?? 'WAITS');
 const hits = (r, list) => list.some((q) => q.x1 > r.x0 && q.x0 < r.x1 && q.y1 > r.y0 && q.y0 < r.y1);
@@ -226,7 +227,7 @@ export function smcPicture(a, now = true) {
   };
   const pricesW = (c, G) => [a.invalid, a.target].reduce((n, p) => n + 0.2 * G.line + G.measure(c, num(p), S.small * G.line), 0.12 * G.line);
   /** The words in the gap without a plate: how much is met (when the strip has no room), then what it waits for or what became of the signal, an arrow head or a cross before it. */
-  const wordsOf = () => [...(aside ? [] : [`SMC ${countOf(a)}`, pctText(ahead(a))]), ...(a.stage === 'NONE' ? [] : [waits(a) ? wordOf(a) : `SMC ${wordOf(a)}`])];
+  const wordsOf = () => [...(aside ? [] : [`SMC ${countOf(a)}`, pctText(ahead(a).p)]), ...(a.stage === 'NONE' ? [] : [waits(a) ? wordOf(a) : `SMC ${wordOf(a)}`])];
   const sharesW = (c, G) => 0.84 * G.line + G.measure(c, `${pctText(a.bull)}${pctText(a.bear)}`, S.small * G.line);
 
   return {
@@ -271,7 +272,7 @@ export function smcPicture(a, now = true) {
       const prices = (k) => { for (const [bad, p] of [[true, a.invalid], [false, a.target]]) { fade(c, k, () => (bad ? cross(c, x + 0.08 * line, y, 0.065 * line, C.text, 0.035 * line) : ring(c, x + 0.08 * line, y, 0.08 * line, color, 0.03 * line))); x += 0.2 * line; say(num(p), bad ? C.text : color, k); x -= 0.06 * line; } };
       if (!plated && (!frame || says)) {
         const words = wordsOf(), last = words.at(-1);
-        if (!aside) { say(words[0], C.text, 0.85); x -= 0.08 * line; fade(c, 0.85, () => (a.side ? head(c, x + 0.07 * line, y, 0.13 * line, a.side, color) : dash(c, x + 0.07 * line, y, 0.12 * line, line))); x += 0.15 * line; say(words[1], color, 0.85); } // (no room in the strip: here instead)
+        if (!aside) { const to = ahead(a).side; say(words[0], C.text, 0.85); x -= 0.08 * line; fade(c, 0.85, () => (to ? head(c, x + 0.07 * line, y, 0.13 * line, to, tone(to)) : dash(c, x + 0.07 * line, y, 0.12 * line, line))); x += 0.15 * line; say(words[1], tone(to), 0.85); } // (no room in the strip: here instead)
         if (a.stage !== 'NONE') {
           if (done) cross(c, x + 0.1 * line, y, 0.07 * line, C.dim, 0.035 * line); else fade(c, waits(a) ? 1 : 0.75, () => head(c, x + 0.11 * line, y, 0.2 * line, a.side, color));
           x += 0.26 * line; say(last, done ? C.dim : waits(a) ? C.text : color, waits(a) || done ? 1 : 0.75);
@@ -292,7 +293,7 @@ export function smcPicture(a, now = true) {
       const share = (i, side, p) => { const t = 0.12 * line, str = pctText(p), w = Math.min(measure(c, str, u), 0.725 * line), x = Math.max(0.01 * line, mid - (t + 0.02 * line + w) / 2); if (side) head(c, x + t / 2, rowY(i), t, side, tone(side)); else dash(c, x + t / 2, rowY(i), t, line); text(c, str, x + t + 0.02 * line, rowY(i), u, tone(side), { maxW: w }); };
       if (plated) fade(c, 0.75, () => share(0, -a.side, a.side > 0 ? a.bear : a.bull)); else text(c, 'SMC', mid, rowY(0), u, C.dim, { align: 'center', maxW: wide }); // (a new signal: both sides' %, the plate beside it says SMC)
       if (full) { roundRect(c, 0.01 * line, rowY(1) - 0.15 * line, 0.84 * line, 0.3 * line, 0.06 * line); c.fillStyle = C.text; c.fill(); }
-      fade(c, a.stage === 'NONE' || done ? 0.7 : 1, () => { text(c, countOf(a), mid, rowY(1), u, full ? C.dark : C.text, { align: 'center', maxW: wide }); share(2, a.side, ahead(a)); });
+      fade(c, a.stage === 'NONE' || done ? 0.7 : 1, () => { text(c, countOf(a), mid, rowY(1), u, full ? C.dark : C.text, { align: 'center', maxW: wide }); const to = plated ? { side: a.side, p: a.side > 0 ? a.bull : a.bear } : ahead(a); share(2, to.side, to.p); });
     },
   };
 
