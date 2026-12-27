@@ -7,7 +7,7 @@ import { sessionInstances } from '../session/tradingSessions.js';
 import { scoreHistory } from './structureScore.js';
 import { poolsOf } from './liquidity.js';
 import { SMC, MS, indexAt, displacementAt, gapsOf, breaksOf, rangesOf, rangeAt, placeIn, fade, sameLeg, volumeGapsOf, voidsOf, filledOf } from './smcContext.js';
-import { poolsKnown, sessionsOf, sweepsOf, inducementAt } from './smcLiquidity.js';
+import { poolsKnown, poolsOfQuarters, sessionsOf, sweepsOf, inducementAt } from './smcLiquidity.js';
 import { zonesOf, touches, stateAt, touchedLately, strengthAt, knownAt, balanced, BLOCKS, GAPS } from './smcZones.js';
 import { hoursOf, biasAt, crtAt, clockAt, earlyIn, threeAt, midnightAt, smtOf, deltaAt, minuteAt } from './smcStory.js';
 
@@ -27,7 +27,8 @@ export function quartersOf(m15, H = null) {
   const P = partsOf(H ?? scoreHistory(m15, 'M15')), both = [...P.breaks.I, ...P.breaks.E], zones = zonesOf(P.X, 'M15', { disp: P.disp, gaps: P.gaps, breaks: both }), start = new Map(m15.map((b, i) => [b.t, i]));
   for (const b of both) if (b.shiftAt < Infinity) failOf(P.X, b, P.gaps, zones);
   const last = m15.length ? m15.at(-1).t + MS.M15 : 0, clock = m15.length ? sessionInstances(m15[0].t, last + MS.D1) : [];
-  return { list: m15, ...P, zones, range: rangesOf(P.X, P.breaks.E), clock, sessions: sessionsOf(m15, clock.filter((s) => s.start < last)), hours: { H1: hoursOf(m15, 'H1'), H4: hoursOf(m15, 'H4') }, at: (t) => m15[start.get(t)] ?? null };
+  const range = rangesOf(P.X, P.breaks.E), sessions = sessionsOf(m15, clock.filter((s) => s.start < last));
+  return { list: m15, ...P, zones, range, clock, sessions, pools: poolsOfQuarters({ m15, X15: P.X, range15: range, sessions }), hours: { H1: hoursOf(m15, 'H1'), H4: hoursOf(m15, 'H4') }, at: (t) => m15[start.get(t)] ?? null };
 }
 
 /**
@@ -38,11 +39,11 @@ export function quartersOf(m15, H = null) {
 export function world({ m1, m5, m15, eth = null, days = null, histories = {}, minutes = null, quarters = null, level = null, lines = null, news = null, pools = null }) {
   const M1 = minutes?.list === m1 ? minutes : minutesOf(m1, histories.M1), Q = quarters?.list === m15 ? quarters : quartersOf(m15, histories.M15), M5 = partsOf(histories.M5 ?? scoreHistory(m5, 'M5')), tfs = { M1, M5, M15: Q }, each = (key) => Object.fromEntries(Object.entries(tfs).map(([tf, P]) => [tf, P[key]]));
   const W = { m1, m5, m15, level, lines, news, poolsAt: pools, H: each('H'), X: each('X'), disp: each('disp'), gaps: each('gaps'), breaks: each('breaks'), R5: rangesOf(M5.X, M5.breaks.E), R15: Q.range, clock: Q.clock, sessions: Q.sessions, hours: Q.hours, m15At: Q.at }, X5 = M5.X, both = [...M5.breaks.I, ...M5.breaks.E];
-  W.pools = poolsKnown({ m5, m15, X5, X15: Q.X, range15: W.R15, sessions: W.sessions, days });
+  W.pools = poolsKnown({ m5, m15, X5, X15: Q.X, range15: W.R15, sessions: W.sessions, days, quarters: Q.pools });
   Object.assign(W, sweepsOf(X5, W.pools, both));
   W.zones = { M5: touches(zonesOf(X5, 'M5', { disp: M5.disp, gaps: M5.gaps, breaks: both, sweeps: W.sweeps }), X5), M15: touches(Q.zones.map((z) => ({ ...z })), X5) };
   for (const b of both) if (b.shiftAt < Infinity) failOf(X5, b, M5.gaps, W.zones.M5);
-  W.eth = eth?.length ? columnsOf(eth) : null;
+  withEth(W, eth);
   W.shifts = shiftsOf(both);
   W.outside = W.sweeps.filter((w) => w.external); W.inside = W.sweeps.filter((w) => !w.external); W.ofSession = W.sweeps.filter((w) => w.sessions.length); W.rejections = W.zones.M5.filter((z) => z.kind === 'REJ');
   return W;
@@ -57,6 +58,8 @@ export function shiftsOf(breaks) {
   }
   return out;
 }
+/** ETH's M5 candles put to a world (null: not known): they come by themselves, and only the SMT divergence reads them. */
+export const withEth = (W, eth) => Object.assign(W, { eth: eth?.length ? columnsOf(eth) : null });
 /** The same world a minute later: only M1's candles are others. */
 export const withMinutes = (W, M1) => ({ ...W, m1: M1.list, H: { ...W.H, M1: M1.H }, X: { ...W.X, M1: M1.X }, disp: { ...W.disp, M1: M1.disp }, gaps: { ...W.gaps, M1: M1.gaps }, breaks: { ...W.breaks, M1: M1.breaks } });
 /** Columns of candles without a structure (ETH's). */

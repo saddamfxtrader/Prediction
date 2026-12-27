@@ -53,18 +53,25 @@ function farthest(list, ms, end) {
   return (p) => { let a = 0, b = n; while (a < b) { const m = (a + b) >> 1; if (list[m].t < p.born) a = m + 1; else b = m; } return p.side > 0 ? hi[a] > p.price : lo[a] < p.price; };
 }
 
-/** Every pool of the candles, by when it is known: { side: +1 above (BSL), −1 below (SSL), price, born, life, kind, w, external }. range15: rangesOf M15's external structure. */
-export function poolsKnown({ m5, m15, X5, X15, range15, sessions, days }) {
-  const P = [], W = SMC.weight, L = SMC.pool, add = (side, price, born, life, kind, w, external, more) => P.push({ side, price, born, life, kind, w, external, ...more });
+const W = SMC.weight, L = SMC.pool, pool = (P) => (side, price, born, life, kind, w, external, more) => P.push({ side, price, born, life, kind, w, external, ...more });
+/** The pools that only M15 candles make, the same until the next of them has closed: { first: the days' and sessions', then: the swings' and equal ones', last: the range's }. */
+export function poolsOfQuarters({ m15, X15, range15, sessions }) {
+  const first = [], then = [], last = []; let add = pool(first);
   for (const d of groupCandles(m15, MS.M15, DAY)) { add(1, d.h, d.t + DAY, L.DAY, 'PDH', W.PDH, true); add(-1, d.l, d.t + DAY, L.DAY, 'PDL', W.PDL, true); }
   for (const s of sessions) { add(1, s.hi, s.end, L.DAY, HIGH[s.id], W.SESSION, true, { session: s }); add(-1, s.lo, s.end, L.DAY, LOW[s.id], W.SESSION, true, { session: s }); }
-  P.push(...longPools(days));
-  const s15 = swingsOf(m15, 2, MS.M15), s5 = swingsOf(m5, 2, MS.M5);
+  const s15 = swingsOf(m15, 2, MS.M15); add = pool(then);
   for (const s of s15) add(s.high ? 1 : -1, s.price, s.born, L.S15 - (s.born - s.t), s.high ? 'BSL' : 'SSL', W.S15, true);
   for (const e of equals(s15, X15.atr)) add(e.side, e.price, e.born, L.EQ15, e.side > 0 ? 'EQH' : 'EQL', W.EQ15, true);
+  add = pool(last);
+  for (let i = 1; i < X15.n; i++) if (range15.dir[i] && (range15.held[i] !== range15.held[i - 1] || range15.dir[i] !== range15.dir[i - 1])) add(-range15.dir[i], range15.held[i], X15.t[i] + MS.M15, L.S15, 'RANGE', W.RANGE, true);
+  return { first, then, last };
+}
+/** Every pool of the candles, by when it is known: { side: +1 above (BSL), −1 below (SSL), price, born, life, kind, w, external }. range15: rangesOf M15's external structure; quarters: poolsOfQuarters' of these very M15 candles, where they are kept. */
+export function poolsKnown({ m5, m15, X5, X15, range15, sessions, days, quarters = null }) {
+  const Q = quarters ?? poolsOfQuarters({ m15, X15, range15, sessions }), P = [...Q.first, ...longPools(days), ...Q.then], add = pool(P), s5 = swingsOf(m5, 2, MS.M5);
   for (const s of s5) add(s.high ? 1 : -1, s.price, s.born, L.S5, s.high ? 'iBSL' : 'iSSL', W.S5, false);
   for (const e of equals(s5, X5.atr)) add(e.side, e.price, e.born, L.S5, e.side > 0 ? 'iEQH' : 'iEQL', W.EQ5, false);
-  for (let i = 1; i < X15.n; i++) if (range15.dir[i] && (range15.held[i] !== range15.held[i - 1] || range15.dir[i] !== range15.dir[i - 1])) add(-range15.dir[i], range15.held[i], X15.t[i] + MS.M15, L.S15, 'RANGE', W.RANGE, true);
+  P.push(...Q.last);
   // a pool older than the M5 candles kept: whether price has traded beyond it since is asked of the M15 (or the daily) candles, or it would come back to life
   const t5 = X5.n ? X5.t[0] : 0, t15 = m15[0]?.t ?? t5, past = farthest(m15, MS.M15, t5), pastDay = farthest(days ?? [], DAY, t15 + DAY);
   return P.filter((p) => p.born >= t5 || p.born + p.life <= t5 || !(past(p) || (p.born < t15 && pastDay(p)))).sort((a, b) => a.born - b.born);

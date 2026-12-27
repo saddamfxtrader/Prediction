@@ -1,4 +1,4 @@
-import { world, withMinutes, minutesOf, quartersOf, smcRun, smcAt, minuteMatters, featuresOf } from '../analyzers/smcConfluence.js';
+import { world, withEth, withMinutes, minutesOf, quartersOf, smcRun, smcAt, minuteMatters, featuresOf } from '../analyzers/smcConfluence.js';
 import { MS } from '../analyzers/smcContext.js';
 import { boardsOf, holdLevel, readLevel } from '../analyzers/levels.js';
 import { trendlineHistory, trendlineReading } from '../analyzers/trendlines.js';
@@ -14,7 +14,7 @@ import { CONFIG } from '../config.js';
  *  - The finished M1 and M15 candles the E / I structure feed keeps, and the M5 engine's finished ones (its context), only read. The newest M5 candle is put together from the exchange's five M1 candles, as in
  *    src/data/patternScoreFeed.js: the M5 engine's own is built from live trades and may open a cent away until it is downloaded.
  *  - Worked out once an M5 candle, when the candles that closed with the last one have all come (some seconds after the close), and once more at an M1 close only while price is in a setup's zone. Between those the last answer
- *    is read. Only the new close is gone through; after a reload the last 16 hours are, once, and the answer is the same.
+ *    is read. A close is worked out in two or three short steps, half a second apart, not in one long one. Only the new close is gone through; after a reload the last 16 hours are, once, and the answer is the same.
  *  - What another feed has worked out of the very same candles is read, not worked out again (the breaks, the key level, the trendlines, the untouched pools): only its kept result. No other feed's value() is called.
  *  - Two requests of its own, both the exchange's public candles, without a key: ETHUSDT's M5 candles (SMT divergence), once an M5 candle, and BTCUSDT's daily ones (last week's and last month's high and low), when the page
  *    opens and once a day. What does not come is not known (MISSING), and the rest goes on without it.
@@ -25,7 +25,7 @@ export const SMC_LATE_MS = 60_000;
 export const SMC_ASK_MS = 10_000;
 /** After a failure a source is asked again at the next candle, then ever more seldom, at least so often. */
 export const SMC_LONGEST_MS = 3_600_000;
-/** The two steps of a close are so far apart at least: never in one turn of the app's loop, which asks twice in it (for the picture and for the sound). */
+/** The steps of a close are so far apart at least: never in one turn of the app's loop, which asks twice in it (for the picture and for the sound). */
 export const SMC_STEP_MS = 100;
 const HALF = MS.M5 / 2;
 
@@ -86,7 +86,7 @@ export class SmcFeed {
     Object.assign(this, { structures, scores, levels, liquidity, now });
     this.eth = new CandleSource({ symbol: 'ETHUSDT', interval: '5m', ms: MS.M5, keep: STRUCTURE_KEPT, ask, onChange });
     this.days = new CandleSource({ symbol: CONFIG.symbol, interval: '1d', ms: MS.D1, keep: 62, ask, onChange });
-    this.done = new Map(); this.quarters = null; this.stepAt = -Infinity; this.run = null; this.last = null; this.broken = null;
+    this.done = new Map(); this.quarters = null; this.stepAt = -Infinity; this.half = null; this.run = null; this.last = null; this.broken = null;
   }
 
   /** live: the data is live; ctx: the M5 engine's context of its running candle, or null. → what the picture shows (shownOf), or null: not known, or not live. */
@@ -94,7 +94,7 @@ export class SmcFeed {
     const now = this.now(), T5 = ctx?.openTime; if (!live || !Number.isFinite(T5)) return null;
     const eth = this.eth.settled(T5, now), days = this.days.settled(T5, now);
     if (this.broken !== T5) {
-      try { if (this.last?.T5 !== T5) this.#five(T5, ctx, eth && days, now); else this.#one(T5); } catch (e) { this.broken = T5; this.run = this.last = null; console.error('SMC Confluence', e); }
+      try { if (this.last?.T5 !== T5) this.#five(T5, ctx, { eth, days, now }); else this.#one(T5); } catch (e) { this.broken = T5; this.run = this.last = this.half = null; console.error('SMC Confluence', e); }
     }
     return this.last && now < this.#until() ? this.last.shown : null;
   }
@@ -110,25 +110,32 @@ export class SmcFeed {
     return { m1, m15, m5: ['o', 'h', 'l', 'c'].every((k) => whole[k] === mine[k]) && Math.abs(whole.v - mine.v) <= 1e-6 * whole.v ? own : [...own.slice(0, -1), whole] };
   }
 
-  /** What the other feeds keep of these very candles. */
+  /** What the other feeds keep of these very candles, looked up when it is asked for. */
   #kept(T5, ctx, { m1, m5, m15 }) {
-    const history = (tf, list) => (this.scores?.histories?.[tf]?.list === list ? this.scores.histories[tf].history : undefined), L = this.liquidity?.last, K = this.levels?.cache;
+    const history = (tf, list) => (this.scores?.histories?.[tf]?.list === list ? this.scores.histories[tf].history : undefined);
     return {
       histories: { M1: history('M1', m1), M5: history('M5', m5), M15: history('M15', m15) },
-      pools: (T) => (T === T5 && L?.open === T5 && L.m15 === m15 && L.m5 === m5 ? L.pools : undefined),
-      level: (T) => (T !== T5 || K?.closeT !== T5 || !K.key.startsWith(`${T5}|${m15.at(-1).t}|`) ? undefined : K.held ? readLevel(K.held.level, K.held.board, null, null) : null),
+      pools: (T) => { const L = this.liquidity?.last; return T === T5 && L?.open === T5 && L.m15 === m15 && L.m5 === m5 ? L.pools : undefined; },
+      level: (T) => { const K = this.levels?.cache; return T !== T5 || K?.closeT !== T5 || !K.key.startsWith(`${T5}|${m15.at(-1).t}|`) ? undefined : K.held ? readLevel(K.held.level, K.held.board, null, null) : null; },
       lines: (T) => (T === T5 && ctx.tl && m5 === ctx.closed ? trendlineReading(ctx.tl, null) : undefined),
     };
   }
 
-  /** The M5 close T5. settled: nothing more is to come of the two requests. What only the M15 candles say is worked out by itself, in an earlier turn (often while the requests are still on their way): two short steps, not one long one. */
-  #five(T5, ctx, settled, now) {
-    const lists = this.#at(T5, ctx); if (!lists) return;
-    const { histories, pools, ...kept } = this.#kept(T5, ctx, lists);
-    if (this.quarters?.list !== lists.m15) { if (settled || histories.M15 || !this.scores) { this.quarters = quartersOf(lists.m15, histories.M15); this.stepAt = now; } return; } // (not before the score feed has gone through them, while there is time)
-    if (!settled || Math.abs(now - this.stepAt) < SMC_STEP_MS) return; this.done = new Map([...this.done].filter(([key]) => +key.split(':')[1] > T5 - MS.D1));
-    const W = world({ ...lists, eth: this.eth.list.length ? this.eth.list : null, days: this.days.list.length ? this.days.list : null, histories, quarters: this.quarters, pools, ...enginesOf(lists, { kept, done: this.done }) });
-    this.#say(W, T5, T5); this.#one(T5); // (a page opened in the middle of the candle: the M1 closes since)
+  /**
+   * The M5 close T5, in short steps, one in a turn of the app's loop: what only the M15 candles say (after an M15 close), everything the candles hold, and then the answer. The first two are mostly done while ETH's candle is on its way.
+   * eth, days: nothing more is to come of that request.
+   */
+  #five(T5, ctx, { eth, days, now }) {
+    if (Math.abs(now - this.stepAt) < SMC_STEP_MS) return;
+    if (this.half?.T5 !== T5) {
+      const lists = this.#at(T5, ctx); if (!lists || !days) return;
+      const { histories, pools, ...kept } = this.#kept(T5, ctx, lists); this.stepAt = now;
+      if (this.quarters?.list !== lists.m15) { this.quarters = quartersOf(lists.m15, histories.M15); return; }
+      this.done = new Map([...this.done].filter(([key]) => +key.split(':')[1] > T5 - MS.D1));
+      this.half = { T5, W: world({ ...lists, days: this.days.list.length ? this.days.list : null, histories, quarters: this.quarters, pools, ...enginesOf(lists, { kept, done: this.done }) }) }; return;
+    }
+    if (!eth) return;
+    const { W } = this.half; this.half = null; this.#say(withEth(W, this.eth.list), T5, T5); this.#one(T5); // (a page opened in the middle of the candle: the M1 closes since)
   }
 
   /** The M1 closes since the last answer, while they can change it. */
