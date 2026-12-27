@@ -6,7 +6,8 @@ import { dipFront } from './dipDraw.js';
 /*
  * SMC Confluence on the M5 chart (src/analyzers/smcConfluence.js, src/data/smcFeed.js), called from src/ui/pipDraw.js. Only canvas calls: no DOM.
  * Its words stand outside the candles' box, so that without a signal nothing at all lies on the chart but thin lines:
- *  - Left of the candles, under the Footprint's column: SMC, how many of the layers are full (6/10) and the % of the side that is ahead, with its arrow head.
+ *  - Left of the candles, under the Footprint's column: which way M1, M5 and M15 go and where price stands between the range's top (P, premium) and bottom (D, discount); under it SMC, how many of the layers are full (6/10) and the % of the
+ *    side that is ahead, with its arrow head. A wide window has room for one of the two there: then the first, and the count and the % stand in the gap.
  *  - In the gap right under the candles: the layers, always in the same order. Full, half full, empty, a dot: not known. Before them what the setup waits for (WAITS M1), or what became of the last signal.
  *  - On the chart only what belongs to a price: the zone's thin bracket with its name, a small hook where the stops were taken and, with a signal, two thin lines: where it is wrong (a cross) and where it is to go (a ring).
  *  - A NEW signal: its plate at the lower left, the layers' names beside their cells, both sides' %. STRONG is filled, a plain one dark with a rim, all layers full has its count on white and a white frame.
@@ -17,8 +18,8 @@ import { dipFront } from './dipDraw.js';
  */
 export const SMC_COLORS = Object.freeze({ up: '#22c58b', down: '#ff5367', text: '#eef1f7', dim: '#8a93a6', dark: '#05070b', plate: 'rgba(5,7,11,0.88)', track: 'rgba(138,147,166,0.3)', rim: 'rgba(138,147,166,0.55)', premium: 'rgba(255,83,103,0.55)', discount: 'rgba(34,197,139,0.55)' });
 const C = SMC_COLORS, M5 = 300_000;
-/** Sizes in lines (the picture's line height). small: the smallest letters; gap: the room under the candles. */
-export const SMC_SIZE = Object.freeze({ small: 0.3, plate: 0.42, tight: 0.38, gap: 0.2, row: 0.32, strip: 0.86 });
+/** Sizes in lines (the picture's line height). small: the smallest letters; gap: the room under the candles; story, brief: how high the timeframes' ways with P and D stand, and in little room (least: at the least). */
+export const SMC_SIZE = Object.freeze({ small: 0.3, plate: 0.42, tight: 0.38, gap: 0.2, row: 0.32, strip: 0.86, story: 2.55, brief: 1.09, least: 0.95 });
 const S = SMC_SIZE;
 /** The most of the candles' box its plates and words may cover, in %, by the stage; thin lines and brackets apart. What would go over it is made smaller, then left to the gap, then to the list on the page (src/ui/smcCard.js). */
 export const SMC_MOST = Object.freeze({ NEW: 2.5, WATCH: 1, ARMED: 1, other: 0.5 });
@@ -203,12 +204,19 @@ function plateDraw(c, G, a, at, { u, pad, t, s, w1, w2, n }) {
  */
 export function smcPicture(a, now = true) {
   const color = tone(a.side), done = over(a), plated = lit(a) && now;
-  let zone = null, name = null, named = '', left = 0, hook = null, rails = null, plate = null, size = null, aside = null, frame = false, told = false, list = null, says = null;
+  let zone = null, name = null, named = '', left = 0, tale = null, hook = null, rails = null, plate = null, size = null, aside = null, frame = false, told = false, list = null, says = null;
 
-  /** Its three rows left of the candles, down at the end, or null: an event's tile stands there and leaves no room. */
-  const asideOf = (G) => {
-    const { area, line } = G, from = G.event?.tile ? G.event.y1 + 0.05 * line : (G.foot ? footPlace({ area, line }, G.lower)?.end ?? area.y : area.y) + G.lower * line, bottom = area.y + area.h + 0.08 * line, need = 3 * S.row * line;
-    return bottom - from >= need && area.x > 0.8 * line ? { y: bottom - need, free: bottom - from } : null;
+  /**
+   * What stands left of the candles, down at the end: `aside` its three rows (SMC, the count, the %), `tale` over them the timeframes' ways and price's place between P and D (story; brief: in little room). Where there is room for one of
+   * the two only (a wide window) it is the tale, and the count and the % go to the gap (but in the one minute of another engine's frame, which would lie on the arrow heads, it is the rows); where there is none for either (an event's tile
+   * stands there, a very low chart) both are null.
+   */
+  const stripOf = (G) => {
+    const { area, line } = G, from = G.event?.tile ? G.event.y1 + 0.05 * line : (G.foot ? footPlace({ area, line }, G.lower)?.end ?? area.y : area.y) + G.lower * line, bottom = area.y + area.h + 0.08 * line, free = (bottom - from) / line, rows = 3 * S.row, known = ['M1', 'M5', 'M15'].some((f) => a.tf[f] !== undefined);
+    aside = tale = null; if (!(area.x > 0.8 * line)) return;
+    const long = free > 4.2, both = known && free >= rows + 0.08 + S.brief, alone = known && !both && !frame && free >= S.least;
+    if (free >= rows && !alone) aside = { y: bottom - rows * line };
+    if (both) tale = { h: long ? null : S.brief, y: aside.y - (long ? S.story : S.brief + 0.08) * line }; else if (alone) { const h = Math.min(S.brief, free); tale = { h, y: bottom - h * line }; }
   };
   /** The layers with their names from x to end: whole names (0), short ones (1), or only those of the layers that are not full (2); null: no room. */
   const namesAt = (c, G, x, end, kinds) => {
@@ -218,14 +226,14 @@ export function smcPicture(a, now = true) {
   };
   const pricesW = (c, G) => [a.invalid, a.target].reduce((n, p) => n + 0.2 * G.line + G.measure(c, num(p), S.small * G.line), 0.12 * G.line);
   /** The words in the gap without a plate: how much is met (when the strip has no room), then what it waits for or what became of the signal, an arrow head or a cross before it. */
-  const wordsOf = () => [...(aside ? [] : [`SMC ${countOf(a)} ${pctText(ahead(a))}`]), ...(a.stage === 'NONE' ? [] : [waits(a) ? wordOf(a) : `SMC ${wordOf(a)}`])];
+  const wordsOf = () => [...(aside ? [] : [`SMC ${countOf(a)}`, pctText(ahead(a))]), ...(a.stage === 'NONE' ? [] : [waits(a) ? wordOf(a) : `SMC ${wordOf(a)}`])];
   const sharesW = (c, G) => 0.84 * G.line + G.measure(c, `${pctText(a.bull)}${pctText(a.bear)}`, S.small * G.line);
 
   return {
     back(c, G) { zone = now ? zoneAt(G, a) : null; if (zone) zoneDraw(c, G, a, zone); },
 
     place(c, G) {
-      const { line, area, right, measure } = G, top = area.y + area.h, others = othersOf(c, G), mine = []; aside = asideOf(G); frame = others.frame;
+      const { line, area, right, measure } = G, top = area.y + area.h, others = othersOf(c, G), mine = []; frame = others.frame; stripOf(G);
       left = ((SMC_MOST[a.stage] ?? SMC_MOST.other) / 100) * (right - area.x) * area.h; // (what may still be covered)
       const cost = (r) => Math.max(0, Math.min(r.x1, right) - Math.max(r.x0, area.x)) * Math.max(0, Math.min(r.y1, top) - Math.max(r.y0, area.y)), take = (r) => { left -= cost(r); mine.push(r); };
       const small = S.small * line, numbersCost = 2 * (measure(c, '000,000', small) + 0.24 * line) * 0.8 * small, nameCost = zone && !zone.off && !frame ? (measure(c, zoneNames(a).at(-1), small) + 0.08 * line) * 0.84 * small : 0;
@@ -242,7 +250,7 @@ export function smcPicture(a, now = true) {
       } else if (runs(a)) told = !frame;
       if (!now) return [];
       if (frame && !plated) { // (inside their frame, on the chart: clear of what is there)
-        const y = top - 0.16 * line, str = wordsOf(), w = str.reduce((n, x) => n + measure(c, x, small) + 0.18 * line, a.stage === 'NONE' ? 0 : 0.26 * line), r = str.length ? clear({ ...G, taken: [...G.taken, ...others.list] }, { x0: area.x, x1: area.x + w, y0: y - 0.42 * small, y1: y + 0.42 * small }) : null;
+        const y = top - 0.16 * line, str = wordsOf(), w = str.reduce((n, x) => n + measure(c, x, small) + 0.18 * line, (a.stage === 'NONE' ? 0 : 0.26 * line) + (aside ? 0 : 0.07 * line)), r = str.length ? clear({ ...G, taken: [...G.taken, ...others.list] }, { x0: area.x, x1: area.x + w, y0: y - 0.42 * small, y1: y + 0.42 * small }) : null;
         if (r && cost(r) <= left) take((says = r));
       }
       const keep = [...G.taken, ...others.list, ...mine]; hook = hookAt(G, a); if (hook) { mine.push(hook.r); keep.push(hook.r); }
@@ -262,7 +270,8 @@ export function smcPicture(a, now = true) {
       const say = (str, ink, k = 1) => { fade(c, k, () => rimmed(c, str, x, y + 0.02 * u, u, ink)); x += measure(c, str, u) + 0.18 * line; };
       const prices = (k) => { for (const [bad, p] of [[true, a.invalid], [false, a.target]]) { fade(c, k, () => (bad ? cross(c, x + 0.08 * line, y, 0.065 * line, C.text, 0.035 * line) : ring(c, x + 0.08 * line, y, 0.08 * line, color, 0.03 * line))); x += 0.2 * line; say(num(p), bad ? C.text : color, k); x -= 0.06 * line; } };
       if (!plated && (!frame || says)) {
-        const [last, count] = wordsOf().reverse(); if (!aside) say(a.stage === 'NONE' ? last : count, C.text, 0.85); // (no room in the strip: here instead)
+        const words = wordsOf(), last = words.at(-1);
+        if (!aside) { say(words[0], C.text, 0.85); x -= 0.08 * line; fade(c, 0.85, () => (a.side ? head(c, x + 0.07 * line, y, 0.13 * line, a.side, color) : dash(c, x + 0.07 * line, y, 0.12 * line, line))); x += 0.15 * line; say(words[1], color, 0.85); } // (no room in the strip: here instead)
         if (a.stage !== 'NONE') {
           if (done) cross(c, x + 0.1 * line, y, 0.07 * line, C.dim, 0.035 * line); else fade(c, waits(a) ? 1 : 0.75, () => head(c, x + 0.11 * line, y, 0.2 * line, a.side, color));
           x += 0.26 * line; say(last, done ? C.dim : waits(a) ? C.text : color, waits(a) || done ? 1 : 0.75);
@@ -277,16 +286,25 @@ export function smcPicture(a, now = true) {
     },
 
     strip(c, G) {
+      if (tale) (tale.h ? brief : story)(c, G, tale.y, tale.h);
       if (!aside) return;
       const { line, text, measure, roundRect } = G, u = S.small * line, mid = (S.strip / 2) * line, wide = S.strip * line, rowY = (i) => aside.y + (i + 0.5) * S.row * line, full = a.full && (lit(a) || runs(a));
       const share = (i, side, p) => { const t = 0.12 * line, str = pctText(p), w = Math.min(measure(c, str, u), 0.725 * line), x = Math.max(0.01 * line, mid - (t + 0.02 * line + w) / 2); if (side) head(c, x + t / 2, rowY(i), t, side, tone(side)); else dash(c, x + t / 2, rowY(i), t, line); text(c, str, x + t + 0.02 * line, rowY(i), u, tone(side), { maxW: w }); };
       if (plated) fade(c, 0.75, () => share(0, -a.side, a.side > 0 ? a.bear : a.bull)); else text(c, 'SMC', mid, rowY(0), u, C.dim, { align: 'center', maxW: wide }); // (a new signal: both sides' %, the plate beside it says SMC)
       if (full) { roundRect(c, 0.01 * line, rowY(1) - 0.15 * line, 0.84 * line, 0.3 * line, 0.06 * line); c.fillStyle = C.text; c.fill(); }
       fade(c, a.stage === 'NONE' || done ? 0.7 : 1, () => { text(c, countOf(a), mid, rowY(1), u, full ? C.dark : C.text, { align: 'center', maxW: wide }); share(2, a.side, ahead(a)); });
-      if (aside.free > 4.2 * line && !done && a.stage !== 'NONE') story(c, G, aside.y - 2.55 * line);
     },
   };
 
+  /** The same in little room (a wide window): the rows closer together, P and D beside each other under them. */
+  function brief(c, { line, text }, y0, h0) {
+    const u = S.small * line, step = Math.min(0.285, (h0 - 0.2) / 3) * line; ['M1', 'M5', 'M15'].forEach((f, i) => { const d = a.tf[f], y = y0 + (i + 0.5) * step; text(c, f, 0.04 * line, y, u, C.dim); if (d) head(c, 0.755 * line, y, 0.16 * line, d, tone(d)); else dash(c, 0.755 * line, y, 0.15 * line, line); });
+    if (a.place === null) return;
+    const y = y0 + 3 * step + 0.12 * line, x = 0.265 * line, w = 0.375 * line, h = 0.07 * line, r = 0.08 * line;
+    c.fillStyle = C.discount; c.fillRect(x, y - h / 2, w / 2, h); c.fillStyle = C.premium; c.fillRect(x + w / 2, y - h / 2, w / 2, h);
+    text(c, 'D', 0.13 * line, y, u, C.dim, { align: 'center' }); text(c, 'P', 0.765 * line, y, u, C.dim, { align: 'center' });
+    c.beginPath(); c.arc(x + 0.8 * r + (w - 1.6 * r) * Math.max(0, Math.min(1, a.place)), y, r, 0, 7); c.fillStyle = C.text; c.fill(); c.lineWidth = 0.03 * line; c.strokeStyle = C.dark; c.stroke();
+  }
   /** Where there is room (a tall window, the page): which way each timeframe goes, and where price stands between the range's top (P, premium) and bottom (D, discount). */
   function story(c, { line, text }, y0) {
     const u = S.small * line; let y = y0;
