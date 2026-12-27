@@ -6,7 +6,7 @@
    "WATCH, ARMED (≤ 1)": 0.9,
    "NEW (≤ 2.5)": 2.14,
    "RUNNING (≤ 0.5)": 0,
-   "lines (most)": 1.2,
+   "lines (most)": 1.27,
    "smallest": 0.3,
    "css px at 256": 4.74
   },
@@ -35,28 +35,28 @@
   {
    "size": "2.39",
    "NEW": 1.89,
-   "NONE": 0,
-   "ARMED": 0.65,
-   "INVALID": 0.01,
-   "RUNNING": 0.02,
+   "NONE": 0.01,
+   "ARMED": 0.66,
+   "INVALID": 0.02,
+   "RUNNING": 0.03,
    "WATCH": 0.36
   },
   {
    "size": "1.78",
    "NEW": 2.18,
-   "NONE": 0,
-   "ARMED": 0.89,
-   "INVALID": 0.02,
-   "RUNNING": 0.03,
+   "NONE": 0.01,
+   "ARMED": 0.9,
+   "INVALID": 0.03,
+   "RUNNING": 0.04,
    "WATCH": 0.5
   },
   {
    "size": "1.48",
-   "NEW": 2.34,
-   "NONE": 0,
-   "ARMED": 0.77,
-   "INVALID": 0.02,
-   "RUNNING": 0.03,
+   "NEW": 2.48,
+   "NONE": 0.01,
+   "ARMED": 0.79,
+   "INVALID": 0.03,
+   "RUNNING": 0.05,
    "WATCH": 0.61
   },
   {
@@ -127,7 +127,7 @@
  "not live, not as before": 0,
  "every answer on every picture": {
   "pictures": 1815,
-  "words": 18534,
+  "words": 20514,
   "a zone without room for its name": 103,
   "its own moment, a zone without a name": 3
  }

@@ -45,6 +45,8 @@ const NONE = BASE, WATCH = { ...BASE, stage: 'WATCH', waits: 'WAITS ZONE', poi: 
 const BUY = on(1), SELL = on(-1), SBUY = on(1, { signal: 'STRONG BUY', passed: 9, layers: layers(9) }), SSELL = on(-1, { signal: 'STRONG SELL', passed: 9, layers: layers(9) }), TEN = on(1, { signal: 'STRONG BUY', full: true, passed: 10, layers: layers(10), bull: 91, bear: 9 }), TENS = on(-1, { signal: 'STRONG SELL', full: true, passed: 10, layers: layers(10), bull: 9, bear: 91 });
 const RUN = on(1, { stage: 'RUNNING' }), REACHED = { ...BUY, signal: 'NO TRADE', stage: 'REACHED' }, INVALID = { ...SELL, signal: 'NO TRADE', stage: 'INVALID' }, UNKNOWN = { ...BASE, bull: null, bear: null, passed: 0, layers: layers(0).map((l) => ({ ...l, state: 'UNKNOWN' })), side: 0 };
 const EVERY = { NONE, WATCH, ARMED, BUY, SELL, SBUY, SSELL, TEN, TENS, RUN, REACHED, INVALID, UNKNOWN };
+/** What stands over it in the strip left of the candles: the Footprint's column and the Whale Tracker's row, as they always do in the app; and an event's tile under them. */
+const COLUMN = { foot: { lo: 60_000, hi: 60_080, c: 60_020, buy: [1, 2, 3, 4, 5, 6, 7, 20], sell: [9, 8, 3, 4, 5, 1, 1, 1], poc: 7, word: 'EVEN', side: 0, step: 0 }, whale: { side: 1, share: 71, buy: 0.2, sell: 0.08 } }, EVENT = { ...COLUMN, event: { name: 'CPI', m: 12, hot: true, left: 0.4 } };
 const pair = (v, o = {}, a = 16 / 9, page = null, offset = 0) => { const was = draw(model(o), a, page, offset), r = draw(model({ smcSignal: v, ...o }), a, page, offset); return { was, r, own: own(r, was) }; };
 const words = (list) => list.filter((m) => m.kind === 'text'), said = (list) => words(list).map((m) => m.str).join(' '), on2 = (a, b) => a.x1 > b.x0 + 0.5 && a.x0 < b.x1 - 0.5 && a.y1 > b.y0 + 0.5 && a.y0 < b.y1 - 0.5;
 /** The candles' box of a picture. */
@@ -74,7 +76,7 @@ test('plain, STRONG and all layers full look different: a rim, a filled plate, t
 });
 
 test('no letter smaller than 0.3 of the line, everything inside the picture, no word of it on another word or on another of its own', () => {
-  const V = { side: 1, kind: 'dip', strong: true, late: false }, others = [{}, { dip: V }, { dip: { ...V, kind: 'chase', strong: false } }, { five: { side: -1, grade: 2, late: false, dip: false } }];
+  const V = { side: 1, kind: 'dip', strong: true, late: false }, others = [{}, COLUMN, EVENT, { dip: V }, { ...COLUMN, dip: V }, { dip: { ...V, kind: 'chase', strong: false } }, { five: { side: -1, grade: 2, late: false, dip: false } }];
   for (const [a, page] of ALL) for (const o of others) for (const [name, v] of Object.entries(EVERY)) {
     const { r, own: list } = pair(v, o, a, page), line = r.L.line, mine = words(list), rest = words(r.marks).filter((m) => !mine.includes(m)), where = `${name} ${a} ${page} ${Object.keys(o)}`;
     for (const m of mine) { assert.ok(m.size >= SMC_SIZE.small * line - 1e-6 || m.x1 - m.x0 >= 0.7 * line, `${where}: ${m.str} ${m.size / line}`); assert.ok(m.x0 >= -0.5 && m.x1 <= r.width + 0.5 && m.y0 >= 0 && m.y1 <= r.height, `${where}: ${m.str} inside`); }
@@ -84,7 +86,7 @@ test('no letter smaller than 0.3 of the line, everything inside the picture, no 
 
 test('how much of the chart it covers: nothing without a setup, little before a signal, the new signal at most 2.5 %', () => {
   // the words' boxes and the filled shapes on the candles' box, thin lines apart (thinner than 0.1 of the line)
-  const V = { side: 1, kind: 'dip', strong: true, late: false }, frames = [{}, { dip: V }, { five: { side: -1, grade: 2, late: false, dip: false } }]; // (in the other engines' frames too)
+  const V = { side: 1, kind: 'dip', strong: true, late: false }, frames = [{}, COLUMN, { dip: V }, { ...COLUMN, dip: V }, { five: { side: -1, grade: 2, late: false, dip: false } }]; // (in the other engines' frames too)
   for (const [a, page] of ALL) for (const o of frames) for (const [name, v] of Object.entries(EVERY)) {
     const { r, own: list } = pair(v, o, a, page), line = r.L.line, box = candles(r.L), cut = (m) => Math.max(0, Math.min(m.x1, box.x1) - Math.max(m.x0, box.x0)) * Math.max(0, Math.min(m.y1, box.y1) - Math.max(m.y0, box.y0));
     const shapes = list.filter((m) => ['text', 'fill', 'rect'].includes(m.kind) && m.y1 - m.y0 > 0.1 * line && m.x1 - m.x0 > 0.1 * line), plate = shapes.find((m) => m.kind === 'fill' && m.pts.length > 3), sum = shapes.filter((m) => m === plate || !plate || !on2(m, plate)).reduce((n, m) => n + cut(m), 0), share = (100 * sum) / ((box.x1 - box.x0) * (box.y1 - box.y0));
@@ -103,6 +105,28 @@ test('one mark of each: a zone, a sweep, two prices; the zone as a bracket, not 
 
 test('its words beside another engine\'s frame: smaller, clear of that engine\'s own plate', () => {
   const V = { side: 1, kind: 'dip', strong: true, late: false }; for (const [a, page] of ALL) for (const v of [BUY, SSELL, TEN]) { const { r, own: list } = pair(v, { dip: V }, a, page), plate = list.find((m) => m.kind === 'fill' && m.pts.length > 3), dip = words(r.marks).find((m) => m.str.includes('DIP')); assert.ok(dip && plate); assert.ok(!on2(plate, dip), `${a} ${page}`); assert.ok(plate.y1 - plate.y0 < 0.5 * r.L.line); }
+});
+
+test('which way M1, M5 and M15 go and where price stands between P and D: left of the candles in every floating window, at every stage, under the Footprint and the Whale Tracker', () => {
+  const tf = { M1: 1, M5: -1, M15: 0, H1: 0, H4: -1 }, C = SMC_COLORS;
+  for (const a of SHAPES) for (const [name, v] of Object.entries(EVERY)) {
+    const { r, own: list } = pair({ ...v, tf }, COLUMN, a), line = r.L.line, box = candles(r.L), strip = list.filter((m) => m.x1 <= box.x0 + 0.01 * line), where = `${name} ${a}`, row = (str) => { const l = words(strip).filter((m) => m.str === str); assert.equal(l.length, 1, `${where}: ${str}`); return l[0]; }, beside = (w) => strip.filter((m) => m.kind !== 'text' && m.y0 < (w.y0 + w.y1) / 2 && m.y1 > (w.y0 + w.y1) / 2 && m.x0 >= w.x1 - 0.01 * line);
+    const [M1, M5w, M15] = ['M1', 'M5', 'M15'].map(row); assert.ok(M1.y1 <= M5w.y0 && M5w.y1 <= M15.y0, `${where}: one under the other`); assert.ok(M1.y0 > words(r.marks).find((m) => m.str === 'W').y1, `${where}: under the Whale Tracker`);
+    assert.deepEqual([M1, M5w].map((w) => heads(beside(w)).map((h) => [h.way, h.color])), [[[1, C.up]], [[-1, C.down]]], where); assert.deepEqual([heads(beside(M15)).length, beside(M15).filter((m) => m.kind === 'rect').length], [0, 1], `${where}: no side, a dash`);
+    row('P'); row('D'); const text = said(list); const counts = text.split(`${v.passed}/${NAMES.length}`).length - 1; assert.ok(counts === 1 || (v.full && counts === 2), `${where}: the count once, there or in the gap (all layers full: on the plate too)`); assert.match(text, /SMC/);
+  }
+  // the one minute of another engine's frame, which lies on that side of the strip: the count and the % where there is room for one of the two only
+  const V = { side: 1, kind: 'dip', strong: true, late: false }, left = (a, o) => { const { r, own: list } = pair({ ...WATCH, tf }, { ...COLUMN, ...o }, a), x0 = candles(r.L).x0; return words(list).filter((m) => m.x1 <= x0 + 1).map((m) => m.str); };
+  assert.deepEqual(left(16 / 9, { dip: V }), ['SMC', '4/10', '61%']); assert.deepEqual(left(16 / 9, {}), ['M1', 'M5', 'M15', 'D', 'P']); assert.deepEqual(left(9 / 16, { dip: V }), left(9 / 16, {})); assert.deepEqual(left(16 / 9, EVENT), [], 'an event\'s tile stands there');
+});
+
+test('price\'s mark between P and D: at its end when it is there, never on a letter; not known: no P and no D; a timeframe not known: a dash, none known: the count and the % as ever', () => {
+  const ball = (place, a) => { const { r, own: list } = pair({ ...NONE, place }, COLUMN, a), box = candles(r.L), inside = (m) => m.x1 <= box.x0 + 1, letters = words(list).filter((m) => inside(m) && /^[PD]$/.test(m.str)), dots = list.filter((m) => m.kind === 'fill' && m.color === SMC_COLORS.text && m.pts.length === 2 && inside(m)); return { letters, dots }; };
+  for (const a of SHAPES) {
+    const at = [0, 25, 50, 100].map((place) => { const { letters, dots } = ball(place, a); assert.equal(letters.length, 2); assert.equal(dots.length, 1); assert.ok(letters.every((m) => !on2(m, dots[0])), `${a} ${place}: on a letter`); const P2 = letters.find((m) => m.str === 'P'), D = letters.find((m) => m.str === 'D'), mid = (m) => [(m.x0 + m.x1) / 2, (m.y0 + m.y1) / 2], d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]); return d(mid(dots[0]), mid(D)) - d(mid(dots[0]), mid(P2)); });
+    assert.ok(at.every((x, i) => !i || x > at[i - 1]), `${a}: from D to P`); assert.ok(at[0] < 0 && at[3] > 0); const none = ball(null, a); assert.equal(none.letters.length + none.dots.length, 0);
+    assert.equal(heads(pair({ ...NONE, tf: { M1: 1 } }, COLUMN, a).own).filter((h) => h.color === SMC_COLORS.up).length, 2, 'M1\'s and the one of the %'); const bare = pair({ ...NONE, tf: {} }, COLUMN, a), x0 = candles(bare.r.L).x0, texts = words(bare.own).filter((m) => m.x1 <= x0 + 1).map((m) => m.str); assert.deepEqual(texts, ['SMC', '4/10', '61%'], `${a}`);
+  }
 });
 
 test('it only draws: no request, timer, storage or clock of its own, no feed; its files are in the offline shell', () => {
