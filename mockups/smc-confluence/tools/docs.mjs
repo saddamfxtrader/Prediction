@@ -12,7 +12,7 @@ const fig = (t, draw) => { const f = el('figure', '<figcaption>' + t + '</figcap
 new SmcCard({ el: el('div'), touch: el('div') }); // (brings its styles)
 window.docs = () => { const { a, features } = ${JSON.stringify(list)}, panel = el('div', '', 'list'), card = el('section', '', 'smc-card'); card.append(...smcList(a, features)); panel.append(card);
   s.append(grid('1fr 1fr', 'start', fig('<b>ভাসমান উইন্ডো, 10/10:</b> ফলক চার্টের বাঁয়ে নিচে, বাকি সব তার নিচের ফাঁকে ও বাঁয়ের ফিতায়', (c) => S.paint(c, 'ten', 'APP')), fig('<b>সাধারণ সময় (NO TRADE):</b> চার্টে কিছু নেই; বাঁয়ে তিন টাইমফ্রেমের দিক, নিচে 2/10 ও 51%', (c) => S.paint(c, 'none', 'APP'))),
-    grid('1fr 1fr', 'start', fig('<b>নতুন সংকেত:</b> বাঁয়ে M1 M5 M15 আর D–P; ফলকে 9/10, পাশে দুই %', near('ssell', [0, 0.594], 9.4, 2)), fig('<b>একই সারির ডান মাথা:</b> ✕ বাতিলের দাম, ◎ লক্ষ্যের দাম; ওপরে Zone-এর বন্ধনী', near('ssell', [1, 0.594], 9.4, 2)),
+    grid('1fr 1fr', 'start', fig('<b>নতুন সংকেত:</b> বাঁয়ে M1 M5 M15 আর দাম Range-এর কোথায়; ফলকে 9/10, পাশে দুই %', near('ssell', [0, 0.594], 9.4, 2)), fig('<b>একই সারির ডান মাথা:</b> ✕ বাতিলের দাম, ◎ লক্ষ্যের দাম; ওপরে Zone-এর বন্ধনী', near('ssell', [1, 0.594], 9.4, 2)),
       fig('<b>ARMED:</b> 7 স্তর হয়েছে, M1 ঘোরার অপেক্ষা', near('armed', [0, 0.594], 9.4, 2)), fig('<b>RUNNING:</b> সংকেত চলছে, ফলক নেই; ম্লান লেখা ফাঁকে', near('run', [0, 0.594], 9.4, 2))),
     grid('390px 1fr', 'start', fig('<b>পেজের চার্ট:</b> জায়গা বেশি, তাই দশ স্তরের নামই থাকে', (c) => S.paint(c, 'sbuy', 'APP', 'board')), (() => { const f = el('figure', '<figcaption><b>পেজের চার্টে SMC-র অংশে টোকা দিলে</b> (10/10-এর মুহূর্ত; নিচে আরও আছে ৫৩টি ফিচার)</figcaption>'); panel.style.height = '588px'; f.append(panel); return f; })())); };
 window.ready = true;</script>`;
