@@ -12,7 +12,7 @@ import { pictureFrame, baseAspect, PIP_ZOOM } from '../src/ui/videoPip.js';
 
 /*
  * Pattern Score: the engine (src/analyzers/patternScore.js), its data (src/data/patternScoreFeed.js) and the tile (src/ui/patternScoreDraw.js, called from src/ui/pipDraw.js), on a fake 2D context that records every call.
- * Not sure enough, without the key, after its two minutes, or while the data is not live, the picture is what it always was, call for call.
+ * Without the key, or while the data is not live, the picture is what it always was, call for call.
  * (That the engine says the same as the measured rule on real candles: mockups/pattern-score/tools/app.mjs.)
  */
 const M1 = 60_000, M5 = 300_000, M15 = 900_000, file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
@@ -68,17 +68,17 @@ test('nothing is guessed: too few candles, a hole among them, one that is not wh
   for (const x of [null, undefined, {}]) assert.equal(patternScore(x), null);
 });
 
-test('the feed: read at the M5 close, when all its candles are there, and the same until the next one; the same after a reload; later candles are not read; not live: nothing', () => {
+test('the feed: read at the M5 close, when all its candles are there (until then it waits), sure enough or not, and the same until the next one; the same after a reload; later candles are not read; not live: nothing', () => {
   let said = 0, quiet = 0;
   for (let seed = 1; seed <= 60; seed++) {
     const T = T0 + (seed % 3) * M5, C = at(T, seed), ctx = { openTime: T, closed: C.M5 }, state = { M1: { candles: C.M1 }, M15: { candles: C.M15 } }, feed = () => new PatternScoreFeed({ structures: { state } }), f = feed(), x = patternScore(C), r = f.value({ live: true, ctx }); if (x.speaks) said++; else quiet++;
-    assert.deepEqual(r, x.speaks ? { side: x.side, pct: x.pct, strong: x.strong, parts: x.parts, t: T } : null); assert.equal(f.value({ live: false, ctx }), null); assert.equal(f.value({ live: true, ctx: null }), null);
-    const next = walk(4, M1, seed + 90, T); state.M1 = { candles: [...C.M1, ...next].slice(-399) }; state.M15 = { candles: [...C.M15, { ...C.M15.at(-1), t: Math.floor(T / M15) * M15 }] }; assert.equal(f.value({ live: true, ctx }), r, 'the very same one'); const again = feed().value({ live: true, ctx }); if (r) { assert.equal(again.side, r.side); assert.equal(again.pct, r.pct); assert.equal(again.strong, r.strong); for (const k of ['M1', 'M5', 'M15']) assert.ok(Math.abs(again.parts[k] - r.parts[k]) < 1e-9, 'loaded again, four minutes on'); } else assert.equal(again, null);
-    state.M1 = { candles: C.M1.slice(0, -1) }; const g = feed(); assert.equal(g.value({ live: true, ctx }), null, 'the last M1 candle is on its way'); state.M1 = { candles: C.M1 }; state.M15 = { candles: C.M15.slice(0, -1) }; assert.equal(g.value({ live: true, ctx }), null, 'the last M15 one'); state.M15 = { candles: C.M15 }; assert.equal(g.value({ live: true, ctx: { openTime: T, closed: C.M5.slice(0, -1) } }), null, 'the last M5 one'); assert.deepEqual(g.value({ live: true, ctx }), r, 'all there');
+    const waits = { wait: true, t: T }; assert.deepEqual(r, { side: x.side, pct: x.pct, speaks: x.speaks, strong: x.strong, parts: x.parts, t: T }); assert.equal(f.value({ live: false, ctx }), null); assert.equal(f.value({ live: true, ctx: null }), null);
+    const next = walk(4, M1, seed + 90, T); state.M1 = { candles: [...C.M1, ...next].slice(-399) }; state.M15 = { candles: [...C.M15, { ...C.M15.at(-1), t: Math.floor(T / M15) * M15 }] }; assert.equal(f.value({ live: true, ctx }), r, 'the very same one'); const again = feed().value({ live: true, ctx }); for (const k of ['side', 'pct', 'speaks', 'strong', 't']) assert.equal(again[k], r[k]); for (const k of ['M1', 'M5', 'M15']) assert.ok(Math.abs(again.parts[k] - r.parts[k]) < 1e-9, 'loaded again, four minutes on');
+    state.M1 = { candles: C.M1.slice(0, -1) }; const g = feed(); assert.deepEqual(g.value({ live: true, ctx }), waits, 'the last M1 candle is on its way'); state.M1 = { candles: C.M1 }; state.M15 = { candles: C.M15.slice(0, -1) }; assert.deepEqual(g.value({ live: true, ctx }), waits, 'the last M15 one'); state.M15 = { candles: C.M15 }; assert.deepEqual(g.value({ live: true, ctx: { openTime: T, closed: C.M5.slice(0, -1) } }), waits, 'the last M5 one'); assert.equal(g.value({ live: false, ctx }), null, 'waiting, but not live'); assert.deepEqual(g.value({ live: true, ctx }), r, 'all there');
     assert.deepEqual(feed().value({ live: true, ctx: { openTime: T, closed: C.M5.map((b, i) => (i === 399 ? { ...b, o: b.o + 0.01, c: b.c - 3 } : b)) } }), r, 'the engine\'s own newest candle, a little off the exchange\'s, is not read');
-    assert.equal(f.value({ live: true, ctx: { openTime: T + M5, closed: C.M5 } }), null, 'the next candle: not the old answer');
+    assert.deepEqual(f.value({ live: true, ctx: { openTime: T + M5, closed: C.M5 } }), { wait: true, t: T + M5 }, 'the next candle: not the old answer');
   }
-  assert.ok(said > 8 && quiet > 8, `${said} ${quiet}`); assert.equal(new PatternScoreFeed().value({ live: true, ctx: { openTime: T0, closed: [] } }), null); assert.equal(new PatternScoreFeed().value(), null);
+  assert.ok(said > 8 && quiet > 8, `${said} ${quiet}`); assert.deepEqual(new PatternScoreFeed().value({ live: true, ctx: { openTime: T0, closed: [] } }), { wait: true, t: T0 }); assert.equal(new PatternScoreFeed().value(), null);
 });
 
 // ---- the picture
@@ -92,7 +92,7 @@ function recorder() {
 /** wave: the newest candles are the lowest; high: they reach the chart's top. */
 const wave = (from) => Array.from({ length: 130 }, (_, i) => { const y = (k) => 60_000 + 200 * Math.cos((k - from) / 9), o = y(i), c = y(i + 1); return { t: i * M5, o, h: Math.max(o, c) + 5, l: Math.min(o, c) - 5, c }; }), LOWER = wave(129 - 9 * Math.PI), HIGH = wave(120), SHAPES = [16 / 9, 2.39, 1.48, 1.2, 0.96, 0.75, 9 / 16, 1 / 2.39];
 const OPEN = LOWER.at(-1).t, LEFT = 270, ODDS = { side: 1, pct: 78 }, POOLS = { side: 1, pct: 67, up: 60_150, down: 59_700 }; // (30 seconds into the candle)
-const UP = { side: 1, pct: 54, strong: false, parts: { M1: 0.08, M5: 0.05, M15: -0.02 }, t: OPEN }, DOWN = { side: -1, pct: 56, strong: true, parts: { M1: -0.07, M5: -0.02, M15: -0.16 }, t: OPEN }, HOT = { side: 1, from: OPEN - 7 * M1, t: OPEN };
+const UP = { side: 1, pct: 54, speaks: true, strong: false, parts: { M1: 0.08, M5: 0.05, M15: -0.02 }, t: OPEN }, DOWN = { side: -1, pct: 56, speaks: true, strong: true, parts: { M1: -0.07, M5: -0.02, M15: -0.16 }, t: OPEN }, HOT = { side: 1, from: OPEN - 7 * M1, t: OPEN }, WEAK = { side: 1, pct: 51, speaks: false, strong: false, parts: { M1: 0.05, M5: -0.03, M15: 0.02 }, t: OPEN }, WAIT = { wait: true, t: OPEN };
 const model = (o = {}, live = true, list = LOWER, left = LEFT) => ({ live, status: live ? 'live' : 'offline', chart: chartOf(list.slice(0, -1), list.at(-1), 'M5', [], left, null), smc: smcOf(null), vol: { level: 2, trend: 0, spike: false }, trend: trendOf({ M1: null, M5: null, M15: null }), rsi: null, flow: null, level: { price: 60_150, role: 'RES', tags: ['PDL', 'R500', 'S5'], str: 2, st: 'APPROACH', dev: false, d: 0.8, a: 60 }, midline: null, market: null, move: { p: 60_000, near: 60, far: 95, passed: false }, foot: null, absorb: null, odds: ODDS, liquidity: POOLS, ...o });
 const draw = (m, aspect = 16 / 9, page = null, view = { offset: 0 }) => { const f = page ? { width: page[0], height: page[1], base: page[1], view } : { ...pictureFrame(baseAspect(aspect, 2), 2), zoom: PIP_ZOOM }, c = recorder(), L = drawPip(c, m, { ...f, radius: page ? 26 : 60 }); assert.equal(c.stack.length, 0); assert.equal(c.globalAlpha, 1); for (const [n, ...a] of c.calls) for (const x of a) if (typeof x === 'number') assert.ok(Number.isFinite(x), n); return { calls: c.calls, L, width: f.width }; };
 const ALL = [...SHAPES.map((a) => [a, null]), [1, [1040, 1383]], [1, [862, 470]], [1, [1200, 644]], [1, [1810, 980]]];
@@ -104,13 +104,13 @@ const boxOf = (own) => { const k = own.filter((q) => q[0] === 'arcTo'), X = k.ma
 const tileOf = (a, page, o) => boxOf(more(draw(model(o), a, page).calls, draw(model({ ...o, liquidity: undefined }), a, page).calls)); // Draw on Liquidity's
 const triOf = (own) => { const i = own.findIndex((k, j) => k[0] === 'moveTo' && own[j + 1][0] === 'lineTo' && own[j + 2][0] === 'lineTo' && own[j + 3]?.[0] === 'closePath'); return { foot: own[i][2], tip: own[i + 2][2], color: own.slice(i).find((k) => k[0] === 'fill')[1] }; };
 
-test('not sure enough, without the key, not whole, without the Close Odds, or not live: the picture is what it was, call for call', () => {
+test('without the key, not whole, without the Close Odds, or not live: the picture is what it was, call for call', () => {
   for (const [a, page] of ALL) { const was = draw(model(), a, page).calls; for (const x of [undefined, null, 5, 'up', {}, [], { side: 1 }, { ...UP, side: 0 }, { ...UP, pct: 54.2 }, { ...UP, pct: NaN }, { ...UP, pct: 49 }, { ...UP, pct: 100 }, { ...UP, t: undefined }, { ...UP, parts: null }, { ...UP, parts: { M1: 1, M5: 1 } }, { ...UP, parts: { M1: 1, M5: NaN, M15: 1 } }]) assert.deepEqual(draw(model({ patternScore: x }), a, page).calls, was, JSON.stringify(x));
-    assert.deepEqual(draw(model({ patternScore: UP }, false), a, page).calls, draw(model({}, false), a, page).calls); const bare = { odds: undefined, liquidity: undefined }; assert.deepEqual(draw(model({ ...bare, patternScore: UP }), a, page).calls, draw(model(bare), a, page).calls); }
-  assert.deepEqual(patternScoreOf({ ...DOWN, more: 1 }), { side: -1, pct: 56, strong: true, parts: [-0.07, -0.02, -0.16], t: OPEN });
+    for (const x of [UP, WEAK, WAIT]) assert.deepEqual(draw(model({ patternScore: x }, false), a, page).calls, draw(model({}, false), a, page).calls); const bare = { odds: undefined, liquidity: undefined }; assert.deepEqual(draw(model({ ...bare, patternScore: UP }), a, page).calls, draw(model(bare), a, page).calls); }
+  assert.deepEqual(patternScoreOf({ ...DOWN, more: 1 }), { side: -1, pct: 56, speaks: true, strong: true, parts: [-0.07, -0.02, -0.16], t: OPEN }); assert.deepEqual(patternScoreOf(WAIT), { wait: true }); const old = { ...DOWN }; delete old.speaks; assert.equal(patternScoreOf(old).strong, false, 'not said to be sure enough: grey');
 });
 
-test('the tile: left of the others at the top right, as high; three small candles, its side and the %; the rest of the picture is as it was', () => {
+test('sure enough and new, the whole tile: left of the others at the top right, as high; three small candles, its side and the %; the rest of the picture is as it was', () => {
   for (const [a, page] of ALL) for (const v of [UP, DOWN]) {
     const { r, own } = pair(v, {}, a, page), b = boxOf(own), L = tileOf(a, page), line = r.L.line, where = `${a} ${page} ${v.side}`, up = v.side > 0, tone = up ? ODDS_COLORS.up : ODDS_COLORS.down; assert.deepEqual(words(own).map((k) => k[1]).sort(), ['%', String(v.pct)], where); assert.ok(words(own).every((k) => k[4] === ODDS_COLORS.white && k[2] > b.x0 && k[2] < b.x1));
     assert.ok(Math.abs(b.y0 - L.y0) < 0.01 && Math.abs(b.y1 - L.y1) < 0.01, `${where}: as high`); assert.ok(b.x1 < L.x0 && b.x1 > L.x0 - 0.12 * line, `${where}: beside it`); assert.ok(b.x1 - b.x0 < 1.6 * line, `${where}: small`);
@@ -124,8 +124,8 @@ test('its neighbours: left of Overheat when it is hot, of the Close Odds without
   for (const [a, page] of ALL) { const line = draw(model(), a, page).L.line, wide = (b) => (b.x1 - b.x0) / line, first = boxOf(pair(UP, {}, a, page).own), hot = pair(UP, { heat: HOT }, a, page), fire = boxOf(more(draw(model({ heat: HOT }), a, page).calls, draw(model(), a, page).calls).slice(-60)), b = boxOf(hot.own); assert.ok(b.x1 < fire.x0 && b.x1 > fire.x0 - 0.12 * line, `${a} ${page}`); assert.ok(Math.abs(wide(b) - wide(first)) < 0.01 || a < 0.5, `${a} ${page}`); const alone = boxOf(pair(UP, { liquidity: undefined }, a, page).own); assert.ok(alone.x1 > first.x1 + 0.8 * line); }
   // as wide for every number, and place itself
   const one = [52, 54, 58, 61].map((pct) => boxOf(pair({ ...UP, pct }).own)); for (const b of one) assert.deepEqual(b, one[0]);
-  const c = recorder(), measure = (q, s, size) => String(s).length * 0.6 * size, beside = { x0: 900, x1: 1000, y0: 10, y1: 30 }, place = (x1, y = [10, 30]) => patternPlace(c, { beside, line: 40, rows: [{ x0: 0, x1, y0: y[0], y1: y[1] }] }, measure), p = place(0); assert.ok(p.trio); assert.deepEqual([p.x1, p.y0, p.y1], [900 - PATTERN_SIZE.apart * 40, 10, 30]);
-  const less = place(p.x0); assert.equal(less.trio, false, 'no room for the small candles: the score alone'); assert.ok(less.x0 > p.x0 + 0.3 * 40); assert.equal(place(less.x0), null, 'no room at all: nothing'); assert.deepEqual(place(890, [30, 50]), p, 'a row under it is not in its way');
+  const c = recorder(), measure = (q, s, size) => String(s).length * 0.6 * size, beside = { x0: 900, x1: 1000, y0: 10, y1: 30 }, place = (x1, y = [10, 30], whole = true) => patternPlace(c, { whole, beside, line: 40, rows: [{ x0: 0, x1, y0: y[0], y1: y[1] }] }, measure), p = place(0); assert.ok(p.trio); assert.deepEqual([p.x1, p.y0, p.y1], [900 - PATTERN_SIZE.apart * 40, 10, 30]);
+  const less = place(p.x0); assert.equal(less.trio, false, 'no room for the small candles: the score alone'); assert.ok(less.x0 > p.x0 + 0.3 * 40); assert.equal(place(less.x0), null, 'no room at all: nothing'); assert.deepEqual(place(890, [30, 50]), p, 'a row under it is not in its way'); assert.deepEqual(place(0, [10, 30], false), less, 'the slim one: as wide as the score alone, its right end where it was');
 });
 
 test('no room: the small candles go first, then the tile; it is never on the volatility\'s row or the event beside it', () => {
@@ -136,14 +136,26 @@ test('no room: the small candles go first, then the tile; it is never on the vol
   assert.ok(bare + none < 12, `${bare} ${none}`);
 });
 
-test('the fuse burns down in the candle\'s first two minutes, then the tile is gone; a later candle does not show the old one', () => {
-  const v = patternScoreOf(UP), run = { t: OPEN }; assert.equal(PATTERN_LIFE_MS, 120_000); assert.deepEqual([300, 270, 240, 180, 100].map((left) => patternFuse(v, run, left)), [1, 0.75, 0.5, 0, 0]); for (const x of [null, undefined, NaN]) assert.equal(patternFuse(v, run, x), 0); assert.equal(patternFuse(v, undefined, 270), 0); assert.equal(patternFuse(v, { t: OPEN + M5 }, 300), 0);
+test('the fuse burns down in the candle\'s first two minutes, then the tile is slim and grey, its arrow in a dim colour, until the candle closes', () => {
+  const v = patternScoreOf(UP), run = { t: OPEN }; assert.equal(PATTERN_LIFE_MS, 120_000); assert.deepEqual([300, 270, 240, 180, 100].map((left) => patternFuse(v, run, left)), [1, 0.75, 0.5, 0, 0]); for (const x of [null, undefined, NaN]) assert.equal(patternFuse(v, run, x), 0); assert.equal(patternFuse(v, undefined, 270), 0); for (const x of [WEAK, WAIT]) assert.equal(patternFuse(patternScoreOf(x), run, 290), 0);
   for (const [left, share] of [[300, 1], [285, 0.875], [240, 0.5], [181, 1 / 120]]) { const { own } = pair(UP, {}, 16 / 9, null, LOWER, left), b = boxOf(own), k = own.find((q) => q[0] === 'fillRect'); assert.ok(Math.abs(k[3] / (b.x1 - b.x0) - share) < 0.005, `${left}`); assert.equal(k[1], b.x0); assert.ok(Math.abs(k[2] + k[4] - b.y1) < 0.01, 'along its foot'); assert.equal(k[5], ODDS_COLORS.up); }
-  for (const [a, page] of ALL) for (const left of [180, 120, 5, 0]) assert.deepEqual(draw(model({ patternScore: UP }, true, LOWER, left), a, page).calls, draw(model({}, true, LOWER, left), a, page).calls, `${a} ${left}`); const old = { ...UP, t: OPEN - M5 }; assert.deepEqual(draw(model({ patternScore: old })).calls, draw(model()).calls);
+  for (const [a, page] of ALL) for (const v of [UP, DOWN]) { const whole = boxOf(pair(v, {}, a, page).own); for (const left of [180, 120, 5, 0]) { const { r, own } = pair(v, {}, a, page, LOWER, left), b = boxOf(own), where = `${a} ${page} ${v.side} ${left}`; slimIs(own, v, r.L.line, where); assert.equal(triOf(own).color, v.side > 0 ? ODDS_COLORS.up : ODDS_COLORS.down, where); assert.ok(Math.abs(b.x1 - whole.x1) < 0.01 && Math.abs(b.y0 - whole.y0) < 0.01, `${where}: its right end stays`); assert.ok(b.x0 > whole.x0 + 0.3 * r.L.line, `${where}: slimmer`); } }
+});
+
+/** The slim tile: a dark ground with a grey rim, no small candles, no fuse, a grey number. */
+function slimIs(own, v, line, where) {
+  assert.deepEqual(words(own).map((k) => [k[1], k[4]]).sort(), [['%', PATTERN_COLORS.ink], [String(v.pct), PATTERN_COLORS.ink]], where); assert.equal(own.filter((k) => k[0] === 'fillRect').length, 0, `${where}: no small candles, no fuse`); assert.equal(own.find((k) => k[0] === 'fill')[1], ODDS_COLORS.plate, where); assert.deepEqual(own.filter((k) => k[0] === 'stroke').map((k) => k[1]), [ODDS_COLORS.rim], where); const b = boxOf(own); assert.ok(b.x1 - b.x0 < 1.15 * line, `${where}: small`);
+}
+
+test('not sure enough: slim and grey from the first second to the last; 50 %: a dash, no side; its candles on their way: three dots', () => {
+  for (const [a, page] of ALL) for (const v of [WEAK, { ...WEAK, side: -1, pct: 52 }]) { let first = null; for (const left of [299, 270, 181, 100, 3]) { const { r, own } = pair(v, {}, a, page, LOWER, left), where = `${a} ${page} ${v.side} ${left}`, t = triOf(own); slimIs(own, v, r.L.line, where); assert.equal(t.color, PATTERN_COLORS.mark, where); assert.ok(v.side > 0 ? t.tip < t.foot : t.tip > t.foot, `${where}: its way`); first ??= boxOf(own); assert.deepEqual(boxOf(own), first, 'where it was'); } }
+  for (const side of [1, -1]) { const even = pair({ ...WEAK, side, pct: 50 }).own; assert.equal(even.filter((k) => k[0] === 'moveTo').length, pair(WEAK).own.filter((k) => k[0] === 'moveTo').length - 1, 'no arrow'); assert.equal(even.filter((k) => k[0] === 'rect').length, 1); assert.deepEqual(even, pair({ ...WEAK, pct: 50 }).own, 'the same for both sides'); }
+  for (const [a, page] of ALL) { const { own } = pair(WAIT, {}, a, page, LOWER, 298), dots = own.filter((k) => k[0] === 'arc'); assert.equal(words(own).length, 0, 'no number'); assert.equal(dots.length, 3); const b = boxOf(own); assert.ok(dots.every((k) => k[1] > b.x0 && k[1] < b.x1 && k[2] > b.y0 && k[2] < b.y1)); assert.deepEqual(b, boxOf(pair(WEAK, {}, a, page).own), 'the slim tile\'s place'); }
 });
 
 test('a candle up there: no ground, the small candles, the arrow and the number alone with a dark rim, in the side\'s colours', () => {
   for (const v of [UP, DOWN]) { const { own } = pair(v, {}, 16 / 9, null, HIGH), tone = v.side > 0 ? ODDS_COLORS.up : ODDS_COLORS.down; assert.equal(own.filter((k) => ['arcTo', 'clip'].includes(k[0])).length, 0, 'no ground'); assert.equal(triOf(own).color, tone); assert.deepEqual(own.filter((k) => k[0] === 'fillRect').map((k) => k[5]), Object.values(v.parts).flatMap((q) => Array(2).fill(q > 0 ? ODDS_COLORS.up : ODDS_COLORS.down))); assert.equal(own.filter((k) => k[0] === 'strokeRect' && k[5] === ODDS_COLORS.dark).length, 3); assert.equal(own.filter((k) => k[0] === 'strokeText').length, 2); }
+  for (const v of [WEAK, { ...WEAK, pct: 50 }]) { const { own } = pair(v, {}, 16 / 9, null, HIGH); assert.equal(own.filter((k) => ['arcTo', 'clip', 'fillRect'].includes(k[0])).length, 0, 'the slim one: no ground'); assert.deepEqual(own.filter((k) => k[0] === 'stroke').map((k) => k[1]), [ODDS_COLORS.dark]); assert.equal(own.filter((k) => k[0] === 'strokeText').length, 2); }
 });
 
 test('the plates at the top right stand where they did; the level\'s label and the words at the chart\'s top never lie on the tile', () => {
