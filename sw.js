@@ -1,5 +1,5 @@
 // App shell only. Market data is never cached. Network first, cache as offline fallback.
-const CACHE = 'btc-candle-v117';
+const CACHE = 'btc-candle-v118';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
   './src/analyzers/absorption.js',
@@ -24,6 +24,7 @@ const SHELL = [
   './src/analyzers/patternScore.js',
   './src/analyzers/patternScoreTable.js',
   './src/analyzers/range.js',
+  './src/analyzers/rowLean.js',
   './src/analyzers/rsi.js',
   './src/analyzers/smcConfluence.js',
   './src/analyzers/smcContext.js',
@@ -73,6 +74,7 @@ const SHELL = [
   './src/data/trendlineFeed.js',
   './src/data/trendlineRowFeed.js',
   './src/data/rangeRowFeed.js',
+  './src/data/rowLeanFeed.js',
   './src/data/volumeFeed.js',
   './src/main.js',
   './src/session/candleSession.js',
@@ -108,6 +110,7 @@ const SHELL = [
   './src/ui/trendDraw.js',
   './src/ui/trendlineRow.js',
   './src/ui/rangeRow.js',
+  './src/ui/rowLeanDraw.js',
   './src/ui/videoPip.js',
   './src/ui/touchDraw.js',
   './src/ui/whaleDraw.js',
