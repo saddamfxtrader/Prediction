@@ -966,7 +966,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (tlG) trendBack(c, TL, tlG); // the micro trendlines, behind the candles
   const HT = ex.heat && ex.odds !== undefined ? ex.heat : null;
   if (HT) overheatGlow(c, HT, { objs, midOf, slot, py, area, right, line, spill: !shift }); // Overheat: the run's candles glow, behind them
-  const SM = ex.smcSignal ? smcPicture(ex.smcSignal, !V || V.offset < 1) : null, smG = SM ? { py, midOf, objs, list, area, right, slot, line, text, measure, roundRect, alpha } : null; // SMC Confluence (its chart parts are of now too)
+  const SM = ex.smcSignal ? smcPicture(ex.smcSignal, !V || V.offset < 1) : null, smG = SM ? { py, midOf, objs, list, area, right, slot, line, text, measure, roundRect, alpha, page: Boolean(V) } : null; // SMC Confluence (its chart parts are of now too)
   if (SM) SM.back(c, smG); // its zone, behind the candles
   if (ex.absorb && lvP?.scale) absorbWall(c, ex.absorb.M5, { y: py(LV.price), objs, midOf, slot, area, line }); // what came at the key level: a wall on its line, right behind the candles
   // the candles: one path and one fill per colour
