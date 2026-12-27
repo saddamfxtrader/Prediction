@@ -7,7 +7,8 @@ import { poolsOf } from '../src/analyzers/liquidity.js';
 import { trendlineHistory } from '../src/analyzers/trendlines.js';
 import { world, smcAt } from '../src/analyzers/smcConfluence.js';
 import { MS } from '../src/analyzers/smcContext.js';
-import { market, windowOf, WAY_A, simulate, worldOf } from './smcMoves.js';
+import { SmcSound } from '../src/ui/sound.js';
+import { market, windowOf, WAY_A, WAY_B, REVERSAL, simulate, worldOf } from './smcMoves.js';
 
 const raw = (list) => list.map((b) => [b.t, b.o, b.h, b.l, b.c, b.v, 0, 0, 0, b.bv]), wait = () => new Promise((r) => setTimeout(r)), none = async () => { throw new Error('offline'); };
 /** The app round the feed: candles of a market as they have come by `now`. ask: the network; fakes: the other feeds. */
@@ -75,4 +76,17 @@ test('news(): the new signal with the close it was given or raised at, until it 
   const W = { ...WAY_A() }, A = app(W, { ask: none }), end = W.m1.at(-1).t + MS.M1, seen = []; assert.equal(A.feed.news(), null);
   for (let T = end - 30 * MS.M1; T <= end; T += MS.M1) { const r = await A.at(T), n = A.feed.news(); assert.equal(Boolean(n), r?.stage === 'NEW'); if (n && !seen.some((x) => x.t === n.t && x.grade === n.grade)) { assert.equal(n.t, T, 'told at the very close it was born at'); seen.push(n); } }
   assert.ok(seen.length >= 2); assert.ok(seen.every((n, i) => n.side === 1 && n.setup === seen[0].setup && (!i || n.grade > seen[i - 1].grade))); assert.equal(seen.at(-1).grade, 3);
+});
+
+test('its sound: a signal and each rise once, at the close they come with, while the data is live; nothing else of its life sounds', async () => {
+  for (const make of [WAY_A, REVERSAL, WAY_B]) {
+    const W = make(), A = app(W, { ask: none }), end = W.m1.at(-1).t + MS.M1, heard = [], kept = new Map(), storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) }, speaker = { play(notes) { heard.push(notes); } }, played = [], stages = new Set();
+    let sound = new SmcSound({ speaker, storage });
+    for (let T = end - 40 * MS.M1; T <= end; T += MS.M1) { await A.at(T); for (const [dt, live] of [[4000, false], [9000, true], [31_000, true], [50_000, true]]) { A.now = T + dt; const r = A.say(live), n = sound.check(r && A.feed.news(), A.now); if (r) stages.add(r.stage); if (n) played.push([n, A.feed.news().t === T, dt]); if (dt === 31_000) sound = new SmcSound({ speaker, storage }); } } // (the page loaded anew every minute)
+    assert.ok(stages.has('NEW')); assert.equal(heard.length, played.length); const heights = played.map(([n]) => n); assert.deepEqual(heights, [...new Set(heights)].sort((a, b) => a - b), 'BUY, then only higher'); assert.ok(heights.length >= 1 && heights.length <= 3); for (const [, own, dt] of played) assert.ok(own && dt === 9000);
+  }
+});
+
+test('features(): worked out once an answer, only when asked for', async () => {
+  const A = app(S); assert.equal(A.feed.features(), null); await A.at(T0); const f = A.feed.features(); assert.equal(f.length, 53); assert.equal(A.feed.features(), f); await A.at(T0 + MS.M5); assert.notEqual(A.feed.features(), f);
 });

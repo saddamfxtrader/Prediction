@@ -3,6 +3,7 @@ import { FloatingWindow } from './ui/floatingWindow.js';
 import { RenderLoop } from './ui/renderLoop.js';
 import { SessionBar } from './ui/sessionBar.js';
 import { ChartBoard } from './ui/chartBoard.js';
+import { SmcCard } from './ui/smcCard.js';
 import { chartOf, smcOf, trendOf, statusOf, volOf } from './ui/pipDraw.js';
 import { volatilityNow, elapsedShare } from './analyzers/volatility.js';
 import { TrendFeed } from './data/trendFeed.js';
@@ -34,6 +35,7 @@ import { SmcFeed } from './data/smcFeed.js';
 import { EventClock } from './analyzers/eventClock.js';
 import { engulfReading } from './analyzers/engulfing.js';
 import { Speaker, BreakoutSound, ConfirmedSound, DipSound, FiveSound, chaseNow, CONFIRMED_SOUND } from './ui/sound.js';
+import { SmcSound } from './ui/sound.js';
 
 /*
  * One window: the trading sessions, under them the floating window's picture as the dashboard's chart
@@ -55,6 +57,7 @@ let floating = null;
 const speaker = new Speaker(), breakoutSound = new BreakoutSound({ speaker }), confirmedSound = new ConfirmedSound({ speaker });
 const dipSound = new DipSound({ speaker });
 const fiveSound = new FiveSound({ speaker });
+const smcSound = new SmcSound({ speaker });
 
 // Draw about twice a second: on live messages when the last drawing is 500 ms old, and
 // within 400 ms of any other change (the timer is the backup). The floating window follows.
@@ -67,6 +70,7 @@ const loop = new RenderLoop(() => {
   fiveSound.check(fiveNow(m5));
   board.refresh(boardModel);
   floating?.refreshPip();
+  smcSound.check(smcNow(m5) && smcFeed.news(), market.now()); // after the pictures: the feeds it reads have then kept what is of the same candles
 });
 
 const market = new MarketDataManager({ onChange: () => loop.change(), onData: () => loop.data() });
@@ -131,6 +135,10 @@ const overheatFeed = new OverheatFeed({ structures, now: () => market.now() });
 const patternScoreFeed = new PatternScoreFeed({ structures });
 /** SMC Confluence (the order of events by the rules of Smart Money Concepts, ten layers of it, and one answer: the strip left of the candles, the gap under them and, while a signal is new, the plate): the same finished candles and what the feeds above keep of them; asks for ETH's M5 candles once an M5 candle and for BTC's daily ones once a day. */
 const smcFeed = new SmcFeed({ structures, scores: scoreFeed, levels: levelFeed, liquidity: liquidityFeed, now: () => market.now(), onChange: () => loop.change() });
+/** What it says now, for its sound; nothing while the data is not live. */
+const smcNow = (e) => smcFeed.value({ live: isLive(e), ctx: e.ctx?.openTime === e.session?.openTime ? e.ctx : null });
+/** Its whole list, opened by a touch on its part of the dashboard's chart: read from what the feed keeps, only while it is open. */
+board.smc = new SmcCard(board, { answer: () => smcFeed.explain(), features: () => smcFeed.features() });
 /** The Event Risk Clock (an event of known time that is near, the small tile under the Footprint's column): the exchange's time and its own list of days, asks for nothing. */
 const eventClock = new EventClock({ now: () => market.now() });
 

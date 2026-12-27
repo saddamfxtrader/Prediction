@@ -16,9 +16,21 @@ function hooked() {
   put('  if (flow) flowRow(c, flow, flowAt, ff, k);', '  if (flow) flowRow(c, flow, flowAt, ff, k);\n  EM?.rows?.(c, { L, line: L.line, k, text, measure, roundRect, alpha, width, height });');
   return s;
 }
+/** The app's own drawing (src/ui/smcDraw.js), word for word, with one thing more: while globalThis.SMC_TEST is there it is told what is put down, and a `ghost` keeps its places but draws nothing. */
+function watched() {
+  const s = fs.readFileSync(`${REPO}src/ui/smcDraw.js`, 'utf8'), a = 'export function smcPicture('; if (s.split(a).length !== 2) throw new Error('smcDraw.js has changed');
+  return `${s.replace(a, 'function smcPictureOwn(')}
+export function smcPicture(a, now) {
+  const P = smcPictureOwn(a, now), T = globalThis.SMC_TEST; if (!T) return P; const { seen, ghost } = T, sizes = (seen.sizes = new Set()), none = new Proxy({}, { get: (_, k) => (k === 'globalAlpha' ? 1 : k === 'measureText' ? (q) => cv.measureText(q) : () => {}), set: (_, k, v) => { if (k === 'font') cv.font = v; return true; } });
+  const told = (G, fn) => (c, str, x, y, size, color, o = {}) => { const w = G.measure(cv, str, size), k = o.maxW && w > o.maxW ? o.maxW / w : 1, x0 = o.align === 'center' ? x - (k * w) / 2 : o.align === 'right' ? x - k * w : x; sizes.add(Math.round(100 * k * size) / 100); seen.boxes.push({ str, x0, x1: x0 + k * w, y0: y - 0.37 * size, y1: y + 0.37 * size }); return ghost ? k * w : fn(c, str, x, y, size, color, o); }; let cv = null;
+  const G2 = (G) => ({ ...G, text: told(G, G.text), rimmed: G.rimmed && told(G, G.rimmed), roundRect: (c, x, y, w, h, r) => { seen.boxes.push({ x0: x, x1: x + w, y0: y, y1: y + h, plate: true }); return ghost ? undefined : G.roundRect(c, x, y, w, h, r); } });
+  const mine = (f) => { T.mine = true; try { return f(); } finally { T.mine = false; } };
+  return { back: (c, G) => { cv = c; mine(() => P.back(ghost ? none : c, G2(G))); }, place: (c, G) => { seen.G = G; return (seen.places = mine(() => P.place(c, G))); }, front: (c, G) => mine(() => P.front(ghost ? none : c, G2(G))), strip: (c, G) => mine(() => P.strip(ghost ? none : c, G2(G))) };
+}`;
+}
 export async function page(html, opts = {}) {
-  const js = hooked(), server = http.createServer((q, r) => {
-    const p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p === '/') { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html); return; } if (p === '/src/ui/pipDraw.em.js') { r.writeHead(200, { 'content-type': 'text/javascript' }).end(js); return; }
+  const js = hooked(), own = watched(), server = http.createServer((q, r) => {
+    const p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p === '/') { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html); return; } if (p === '/src/ui/smcDraw.js') { r.writeHead(200, { 'content-type': 'text/javascript' }).end(own); return; } if (p === '/src/ui/pipDraw.em.js') { r.writeHead(200, { 'content-type': 'text/javascript' }).end(js); return; }
     const f = path.join(REPO, p); if (!f.startsWith(REPO) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404).end(); return; } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] ?? 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
   await new Promise((k) => server.listen(0, '127.0.0.1', k)); const browser = await createRequire(import.meta.url)('playwright').chromium.launch(), pg = await browser.newPage({ viewport: { width: 1400, height: 900 }, deviceScaleFactor: 2, ...opts });
   pg.on('pageerror', (e) => { console.error(e.message); process.exitCode = 1; }); pg.on('console', (m) => { if (m.type() === 'error' && !/404/.test(m.text())) console.error(m.text()); });

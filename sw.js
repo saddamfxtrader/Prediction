@@ -102,6 +102,8 @@ const SHELL = [
   './src/ui/renderLoop.js',
   './src/ui/scoreDraw.js',
   './src/ui/sessionBar.js',
+  './src/ui/smcCard.js',
+  './src/ui/smcDraw.js',
   './src/ui/sound.js',
   './src/ui/structureDraw.js',
   './src/ui/trendDraw.js',

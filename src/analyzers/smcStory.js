@@ -45,13 +45,18 @@ export const earlyIn = (T, all = null) => justIn(T, all).some((s) => s.id !== 'a
 /** The sessions the candle that closed at T was in. */
 const justIn = (T, all) => (all ? all.filter((s) => s.start < T && s.end >= T) : sessionInstances(T - 1, T));
 
+/** Midnight in New York, the beginning of the day T is in. */
+const midnightOf = (T) => { const p = zonedParts(T - 1, NY); return zonedTime(p.y, p.m, p.d, 0, 0, NY); };
+/** The M15 candle that opened that day (its open: the midnight open), or null. */
+export const midnightAt = (T, m15At) => m15At(midnightOf(T)) ?? null;
+
 /**
  * Power of Three on the New York day of T: Asia's range, one side of it swept by London or New York (MANIPULATION), then an M5 close on the other side of the midnight open (DISTRIBUTION).
  * → { state, side, sweep } ; side 0 until the distribution.
  */
 export function threeAt(T, { X5, sweeps, m15At, all = null }) {
-  const p = zonedParts(T - 1, NY), none = { state: 'NONE', side: 0, sweep: null }; if (p.wd === 0 || p.wd === 6) return none;
-  const start = zonedTime(p.y, p.m, p.d, 0, 0, NY), open = m15At(start); if (!open) return none;
+  const none = { state: 'NONE', side: 0, sweep: null }; if ([0, 6].includes(zonedParts(T - 1, NY).wd)) return none;
+  const start = midnightOf(T), open = m15At(start); if (!open) return none;
   let state = none, at = Infinity; // (of two sides swept, the one whose distribution came first)
   for (const w of sweeps) {
     if (w.t <= start || w.t > T) continue;

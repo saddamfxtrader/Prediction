@@ -1,4 +1,4 @@
-import { world, withMinutes, minutesOf, quartersOf, smcRun, smcAt, minuteMatters } from '../analyzers/smcConfluence.js';
+import { world, withMinutes, minutesOf, quartersOf, smcRun, smcAt, minuteMatters, featuresOf } from '../analyzers/smcConfluence.js';
 import { MS } from '../analyzers/smcContext.js';
 import { boardsOf, holdLevel, readLevel } from '../analyzers/levels.js';
 import { trendlineHistory, trendlineReading } from '../analyzers/trendlines.js';
@@ -72,10 +72,10 @@ export function enginesOf({ m1, m5, m15 }, { kept = {}, done = new Map() } = {})
 }
 
 /** What the picture shows of an answer: rounded and few, the same object until a close changes it. */
-function shownOf(a) {
-  const { signal, full, stage, late, end, side, model, bull, bear, passed, matched, total, waits, veto, price, invalid, target, t1, tf } = a, whole = (p) => (p === null ? null : Math.round(100 * p) / 100);
-  return Object.freeze({ signal, full, stage, late, end, side, model, bull, bear, passed, matched, total, waits, veto, tf, price: whole(price), invalid: whole(invalid), target: whole(target), t1: whole(t1), layers: a.layers.map(({ name, state }) => ({ name, state })),
-    poi: a.poi && { kind: a.poi.kind, tf: a.poi.tf, side: a.poi.side, lo: whole(a.poi.lo), hi: whole(a.poi.hi), state: a.poi.state }, place: Number.isFinite(a.place) ? Math.round(100 * a.place) : null });
+export function shownOf(a) {
+  const { signal, full, stage, late, end, born, side, model, bull, bear, passed, matched, total, waits, veto, price, invalid, target, t1, tf } = a, whole = (p) => (p === null ? null : Math.round(100 * p) / 100);
+  return Object.freeze({ signal, full, stage, late, end, born, side, model, bull, bear, passed, matched, total, waits, veto, tf, price: whole(price), invalid: whole(invalid), target: whole(target), t1: whole(t1), layers: a.layers.map(({ name, state }) => ({ name, state })),
+    poi: a.poi && { kind: a.poi.kind, tf: a.poi.tf, side: a.poi.side, lo: whole(a.poi.lo), hi: whole(a.poi.hi), state: a.poi.state, born: a.poi.born }, sweep: a.sweep && { t: a.sweep.t, side: a.sweep.side }, place: Number.isFinite(a.place) ? Math.round(100 * a.place) : null });
 }
 
 export class SmcFeed {
@@ -144,4 +144,7 @@ export class SmcFeed {
 
   /** The latest answer whole, with every condition and layer: why it says what it says. null before the first. */
   explain() { return this.last?.answer ?? null; }
+
+  /** Every feature of Smart Money Concepts at the last M5 close (smcConfluence.js FEATURES), for the list on the page: worked out when it is asked for, once an answer. null: nothing is known. */
+  features() { const L = this.last; if (!L?.answer) return null; return (L.features ??= featuresOf(L.W, L.T5, L.answer)); }
 }

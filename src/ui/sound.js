@@ -11,6 +11,7 @@
  *    trend down, softer in kind than the other two (a triangle wave); a STRONG DIP says its last note twice. DON'T CHASE has no sound;
  *  - the five-minute call (src/data/fiveFeed.js), only with the trend and only when it is new (not said by one of the five minutes before): two very
  *    short high notes, rising for UP, falling for DOWN; STRONG says the pair twice.
+ * A fifth, SMC Confluence (src/data/smcFeed.js news), with the M1 or M5 candle its BUY or SELL is given at: SmcSound below. It comes after those four.
  * Never for an older candle read from history, and not again after a reload or a reconnect (the last one
  * played is remembered). More than one at once: one after the other, the breakout first, then the card, the DIP, the five-minute call.
  *
@@ -45,10 +46,23 @@ export const FIVE_TONES = Object.freeze({
   2: [[880, 0, 0.07], [1174.7, 0.09, 0.14], [880, 0.32, 0.07], [1174.7, 0.41, 0.2]],
   '-2': [[587.3, 0, 0.07], [440, 0.09, 0.14], [587.3, 0.32, 0.07], [440, 0.41, 0.2]],
 });
+/**
+ * SMC Confluence, by side: 1 BUY, 2 STRONG BUY, 3 all ten layers full; minus: SELL. Its own shape, unlike the others: one held note, then a quick run of three away from it, in a reedy square wave.
+ * Up: G4, then C5 D5 G5; down: G4, then E♭4 C4 G3. STRONG runs twice; 10/10 ends on a held chord, G major up, C minor down.
+ */
+export const SMC_TONES = Object.freeze({
+  1: [[392, 0, 0.24], [523.3, 0.27, 0.07], [587.3, 0.35, 0.07], [784, 0.43, 0.3]],
+  '-1': [[392, 0, 0.24], [311.1, 0.27, 0.07], [261.6, 0.35, 0.07], [196, 0.43, 0.36]],
+  2: [[392, 0, 0.24], [523.3, 0.27, 0.07], [587.3, 0.35, 0.07], [784, 0.43, 0.16], [523.3, 0.63, 0.07], [587.3, 0.71, 0.07], [784, 0.79, 0.34]],
+  '-2': [[392, 0, 0.24], [311.1, 0.27, 0.07], [261.6, 0.35, 0.07], [196, 0.43, 0.16], [311.1, 0.63, 0.07], [261.6, 0.71, 0.07], [196, 0.79, 0.4]],
+  3: [[392, 0, 0.24], [523.3, 0.27, 0.07], [587.3, 0.35, 0.07], [784, 0.43, 0.16], [392, 0.66, 0.7], [493.9, 0.66, 0.7], [587.3, 0.66, 0.7]],
+  '-3': [[392, 0, 0.24], [311.1, 0.27, 0.07], [261.6, 0.35, 0.07], [196, 0.43, 0.16], [261.6, 0.66, 0.76], [311.1, 0.66, 0.76], [392, 0.66, 0.76]],
+});
 const VOLUME = 0.22;
 /** The silence between two sounds that come together (s). */
 const BETWEEN = 0.25;
 const KEY = 'btc-range-breakout-v1', CONFIRMED_KEY = 'btc-trend-confirmed-v1', DIP_KEY = 'btc-dip-v1', FIVE_KEY = 'btc-five-v1';
+const SMC_KEY = 'btc-smc-v1', M1 = 60_000, SMC_SETUPS = 6;
 
 /**
  * The breakout of the candle that closed just before the one opening at openTime (candles of
@@ -174,4 +188,21 @@ export class FiveSound extends Sound {
 
   /** Plays a new five-minute call with the trend, once, in its own minute. five: src/data/fiveFeed.js value() (null, late, not fresh: nothing). */
   check(five) { return five?.fresh && !five.late ? this.once({ t: five.t, dir: five.side * (five.grade === 2 ? 2 : 1) }) : 0; }
+}
+
+export class SmcSound extends Sound {
+  constructor(options) { super(SMC_TONES, SMC_KEY, options, 'square'); }
+
+  /**
+   * Plays a new BUY or SELL of SMC Confluence in the first minute after the close it was given at, and once more when the same setup rises (STRONG, then 10/10): never the same height twice, and never a lower one after a higher.
+   * news: src/data/smcFeed.js news() ({ setup, side, grade 1 | 2 | 3, t: that close }) or null; now: the market's clock. The highest one played is kept for each of the last setups, so a reload does not say it again.
+   */
+  check(news, now) {
+    if (!news || !(now >= news.t && now < news.t + M1)) return 0;
+    const said = new Map((this.last ?? '').split(' ').filter(Boolean).map((x) => { const [grade, ...setup] = x.split('|'); return [setup.join('|'), +grade]; }));
+    if (news.grade <= (said.get(news.setup) ?? 0)) return 0;
+    said.delete(news.setup); said.set(news.setup, news.grade); this.last = [...said].slice(-SMC_SETUPS).map(([setup, grade]) => `${grade}|${setup}`).join(' ');
+    try { this.storage?.setItem(this.key, this.last); } catch { /* storage unavailable */ }
+    this.play(news.side * news.grade); return news.side * news.grade;
+  }
 }
