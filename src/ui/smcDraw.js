@@ -21,7 +21,7 @@ const C = SMC_COLORS, M5 = 300_000;
 /** Sizes in lines (the picture's line height). small: the smallest letters; gap: the room under the candles; story, brief: how high the timeframes' ways with P and D stand, and in little room (least: at the least). */
 export const SMC_SIZE = Object.freeze({ small: 0.3, plate: 0.42, tight: 0.38, gap: 0.2, row: 0.32, strip: 0.86, story: 2.55, brief: 1.09, least: 0.95 });
 const S = SMC_SIZE;
-/** The most of the candles' box its plates and words may cover, in %, by the stage; thin lines and brackets apart. What would go over it is made smaller, then left to the gap, then to the list on the page (src/ui/smcCard.js). */
+/** The most of the candles' box its plates and words may cover, in %, by the stage; thin lines and brackets apart. What would go over it is made smaller, then left to the gap, then left out. */
 export const SMC_MOST = Object.freeze({ NEW: 2.5, WATCH: 1, ARMED: 1, other: 0.5 });
 /** The layers' names where whole ones have no room. */
 export const SMC_SHORT = Object.freeze({ HTF: 'HTF', STRUCT: 'STR', LIQ: 'LIQ', SHIFT: 'SHF', POI: 'POI', LOC: 'LOC', TIME: 'TIM', M1: 'M1', PROOF: 'PRF', TARGET: 'TGT' });

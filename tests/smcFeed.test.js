@@ -95,7 +95,3 @@ test('its sound: a signal and each rise once, at the close they come with, while
     assert.ok(stages.has('NEW')); assert.equal(heard.length, played.length); const heights = played.map(([n]) => n); assert.deepEqual(heights, [...new Set(heights)].sort((a, b) => a - b), 'BUY, then only higher'); assert.ok(heights.length >= 1 && heights.length <= 3); for (const [, own, dt] of played) assert.ok(own && dt === 9000);
   }
 });
-
-test('features(): worked out once an answer, only when asked for', async () => {
-  const A = app(S); assert.equal(A.feed.features(), null); await A.at(T0); const f = A.feed.features(); assert.equal(f.length, 53); assert.equal(A.feed.features(), f); await A.at(T0 + MS.M5); assert.notEqual(A.feed.features(), f);
-});

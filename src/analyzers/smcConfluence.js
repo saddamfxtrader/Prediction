@@ -517,7 +517,7 @@ export const FEATURES = Object.freeze([
   { group: 'LOCATION, SUPPLY–DEMAND, S/R', name: 'Standard Deviation Projection', into: [], read: (c) => (Number.isFinite(c.a.t2) ? some(c.a.side, `T2 ${money(c.a.t2)}`) : none('ONLY WITH A SIGNAL')) },
 ].map(Object.freeze));
 
-/** Every feature's state at the M5 close T, of the same world and answer (smcAt's): [{ group, name, into, d, why, state: SAYS | NONE | MISSING }]. Read only when somebody opens the list. */
+/** Every feature's state at the M5 close T, of the same world and answer (smcAt's): [{ group, name, into, d, why, state: SAYS | NONE | MISSING }]. The app does not ask for it: it is what tests/smcFeatures.test.js holds the engine to. */
 export function featuresOf(W, T, a) {
   const c = contextOf(W, T, null); c.a = a;
   return FEATURES.map(({ group, name, into, read }) => { const x = read(c); return { group, name, into, d: x.d, why: x.why, state: x.missing ? 'MISSING' : x.r ? 'SAYS' : 'NONE' }; });

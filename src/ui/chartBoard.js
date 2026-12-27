@@ -235,7 +235,6 @@ export class ChartBoard {
     if (show !== ('show' in this.live.dataset)) {
       if (show) this.live.dataset.show = ''; else delete this.live.dataset.show;
     }
-    this.smc?.place(L, I, k, this.model.live ? this.model.smcSignal ?? null : null); // SMC Confluence's own touch places and its list (src/ui/smcCard.js; main.js puts it here)
   }
 
   /** Draws at the next frame (gestures: many moves, one drawing a frame). */
