@@ -1,0 +1,101 @@
+{
+ "pictures not live that differ from the app": 0,
+ "rows": [
+  {
+   "size": "wide",
+   "design": "PS7",
+   "shown in": "19 of 19",
+   "% of the chart touched": 0.52,
+   "over a word, a row or a tile": 0,
+   "words that find no room any more": 0
+  },
+  {
+   "size": "wide",
+   "design": "PS8",
+   "shown in": "19 of 19",
+   "% of the chart touched": 0.32,
+   "over a word, a row or a tile": 0,
+   "words that find no room any more": 0
+  },
+  {
+   "size": "wide",
+   "design": "PS9",
+   "shown in": "19 of 19",
+   "% of the chart touched": 0.41,
+   "over a word, a row or a tile": 0,
+   "words that find no room any more": 0
+  },
+  {
+   "size": "wide",
+   "design": "PS10",
+   "shown in": "19 of 19",
+   "% of the chart touched": 0.47,
+   "over a word, a row or a tile": 0,
+   "words that find no room any more": 0
+  },
+  {
+   "size": "tall",
+   "design": "PS7",
+   "shown in": "19 of 19",
+   "% of the chart touched": 0.22,
+   "over a word, a row or a tile": 0,
+   "words that find no room any more": 0
+  },
+  {
+   "size": "tall",
+   "design": "PS8",
+   "shown in": "19 of 19",
+   "% of the chart touched": 0.14,
+   "over a word, a row or a tile": 0,
+   "words that find no room any more": 0
+  },
+  {
+   "size": "tall",
+   "design": "PS9",
+   "shown in": "19 of 19",
+   "% of the chart touched": 0.17,
+   "over a word, a row or a tile": 0,
+   "words that find no room any more": 0
+  },
+  {
+   "size": "tall",
+   "design": "PS10",
+   "shown in": "19 of 19",
+   "% of the chart touched": 0.19,
+   "over a word, a row or a tile": 0,
+   "words that find no room any more": 0
+  },
+  {
+   "size": "board",
+   "design": "PS7",
+   "shown in": "19 of 19",
+   "% of the chart touched": 0.33,
+   "over a word, a row or a tile": 0,
+   "words that find no room any more": 0
+  },
+  {
+   "size": "board",
+   "design": "PS8",
+   "shown in": "19 of 19",
+   "% of the chart touched": 0.19,
+   "over a word, a row or a tile": 0,
+   "words that find no room any more": 0
+  },
+  {
+   "size": "board",
+   "design": "PS9",
+   "shown in": "19 of 19",
+   "% of the chart touched": 0.25,
+   "over a word, a row or a tile": 0,
+   "words that find no room any more": 0
+  },
+  {
+   "size": "board",
+   "design": "PS10",
+   "shown in": "19 of 19",
+   "% of the chart touched": 0.28,
+   "over a word, a row or a tile": 0,
+   "words that find no room any more": 0
+  }
+ ]
+}
