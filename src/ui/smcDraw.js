@@ -6,7 +6,7 @@ import { dipFront } from './dipDraw.js';
 /*
  * SMC Confluence on the M5 chart (src/analyzers/smcConfluence.js, src/data/smcFeed.js), called from src/ui/pipDraw.js. Only canvas calls: no DOM.
  * Its words stand outside the candles' box, so that without a signal nothing at all lies on the chart but thin lines:
- *  - Left of the candles, under the Footprint's column: which way M1, M5 and M15 go and where price stands between the range's top (P, premium: red) and bottom (D, discount: green; the letters only on the page, the floating window has a bigger bar with a thin needle instead); under it SMC, how many of the layers are full (6/10) and the % of the
+ *  - Left of the candles, under the Footprint's column: which way M1, M5 and M15 go (three arrow heads in this order, without letters) and where price stands between the range's top (premium: red) and bottom (discount: green), a thin needle on a bar; under it SMC, how many of the layers are full (6/10) and the % of the
  *    side that is ahead, with its arrow head (it may be the other way than the setup, whose way the layers' colour tells; a new signal: both sides'). A wide window has room for one of the two there: then the first, and the count and the % stand in the gap.
  *  - In the gap right under the candles: the layers, always in the same order. Full, half full, empty, a dot: not known. Their colour is pale until M5 has turned (the layer SHIFT), and strong from then on. Before them what the setup waits for (WAITS M1), or what became of the last signal.
  *  - On the chart only what belongs to a price: the zone's thin bracket with its name, a small hook where the stops were taken and, with a signal, two thin lines: where it is wrong (a cross) and where it is to go (a ring).
@@ -16,10 +16,10 @@ import { dipFront } from './dipDraw.js';
  * The way is told by the arrow heads' shape too, not by colour alone. Takes no room from the candles and never changes the price scale.
  * The % is how much of SMC's conditions is met, not a chance to win.
  */
-export const SMC_COLORS = Object.freeze({ up: '#22c58b', down: '#ff5367', text: '#eef1f7', dim: '#8a93a6', dark: '#05070b', plate: 'rgba(5,7,11,0.88)', track: 'rgba(138,147,166,0.3)', rim: 'rgba(138,147,166,0.55)', premium: 'rgba(255,83,103,0.55)', discount: 'rgba(34,197,139,0.55)', dear: 'rgba(255,83,103,0.8)', cheap: 'rgba(34,197,139,0.8)' });
+export const SMC_COLORS = Object.freeze({ up: '#22c58b', down: '#ff5367', text: '#eef1f7', dim: '#8a93a6', dark: '#05070b', plate: 'rgba(5,7,11,0.88)', track: 'rgba(138,147,166,0.3)', rim: 'rgba(138,147,166,0.55)', dear: 'rgba(255,83,103,0.8)', cheap: 'rgba(34,197,139,0.8)' });
 const C = SMC_COLORS, M5 = 300_000;
-/** Sizes in lines (the picture's line height). small: the smallest letters; gap: the room under the candles; story, brief: how high the timeframes' ways with P and D stand, and in little room (least: at the least). */
-export const SMC_SIZE = Object.freeze({ small: 0.3, plate: 0.42, tight: 0.38, gap: 0.2, row: 0.32, strip: 0.86, story: 2.55, brief: 1.09, least: 0.95 });
+/** Sizes in lines (the picture's line height). small: the smallest letters; gap: the room under the candles; story, brief: how high the timeframes' ways with the range's bar stand, and in little room (least: at the least); way: how wide an arrow head of these is. */
+export const SMC_SIZE = Object.freeze({ small: 0.3, plate: 0.42, tight: 0.38, gap: 0.2, row: 0.32, strip: 0.86, way: 0.26, story: 2.55, brief: 1.09, least: 0.95 });
 const S = SMC_SIZE;
 /** The most of the candles' box its plates and words may cover, in %, by the stage; thin lines and brackets apart. What would go over it is made smaller, then left to the gap, then left out. */
 export const SMC_MOST = Object.freeze({ NEW: 2.5, WATCH: 1, ARMED: 1, other: 0.5 });
@@ -67,9 +67,7 @@ function ring(c, x, y, s, color, w) {
   for (const [k, ink] of [[2.4, C.dark], [1, color]]) { c.beginPath(); c.arc(x, y, s, 0, 7); c.lineWidth = k * w; c.strokeStyle = ink; c.stroke(); }
   c.beginPath(); c.arc(x, y, 0.36 * s, 0, 7); c.fillStyle = color; c.fill();
 }
-/** Price's place in the range, on its bar. */
-function dot(c, x, y, r, line) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = C.text; c.fill(); c.lineWidth = 0.03 * line; c.strokeStyle = C.dark; c.stroke(); }
-/** The same as a thin needle across the bar (x, y, w, h; lying or upright), at k of its length from the bottom's end: exactly there, whole also at the ends. No dark edge: that would hide how far it is from the middle. */
+/** Price's place in the range: a thin needle across its bar (x, y, w, h; lying or upright), at k of its length from the bottom's end: exactly there, whole also at the ends. No dark edge: that would hide how far it is from the middle. */
 function needle(c, x, y, w, h, k, line) {
   const n = 0.045 * line, o = 0.06 * line, at = Math.max(0, Math.min(1, k)), box = w > h ? [x + (w - n) * at, y - o, n, h + 2 * o] : [x - o, y + (h - n) * (1 - at), w + 2 * o, n];
   c.fillStyle = C.text; c.fillRect(...box);
@@ -211,7 +209,7 @@ function plateDraw(c, G, a, at, { u, pad, t, s, w1, w2, n }) {
  *  place(c, G) → the boxes it takes on the chart, for every word after it to keep clear of.
  *  front(c, G) over the candles, and the gap under them.
  *  strip(c, G) left of the candles.
- * G: the chart as pipDraw has it: { py, midOf, objs, list, area, right, slot, line, text, rimmed, measure, roundRect, alpha, page (the dashboard's chart, not the floating window) }; from place on also { taken, topWords, tiles, foot, event, lower, five, dip, breaks }: the boxes taken so far,
+ * G: the chart as pipDraw has it: { py, midOf, objs, list, area, right, slot, line, text, rimmed, measure, roundRect, alpha }; from place on also { taken, topWords, tiles, foot, event, lower, five, dip, breaks }: the boxes taken so far,
  * those the plates at the top right keep under, those the Break Watch's words keep clear of, the Footprint, the event's place, the lines the Whale Tracker takes under it, and the engines that draw later.
  */
 export function smcPicture(a, now = true) {
@@ -219,7 +217,7 @@ export function smcPicture(a, now = true) {
   let zone = null, name = null, named = '', left = 0, tale = null, hook = null, rails = null, plate = null, size = null, aside = null, frame = false, told = false, list = null, says = null;
 
   /**
-   * What stands left of the candles, down at the end: `aside` its three rows (SMC, the count, the %), `tale` over them the timeframes' ways and price's place between P and D (story; brief: in little room). Where there is room for one of
+   * What stands left of the candles, down at the end: `aside` its three rows (SMC, the count, the %), `tale` over them the timeframes' ways and price's place in the range (story; brief: in little room). Where there is room for one of
    * the two only (a wide window) it is the tale, and the count and the % go to the gap (but in the one minute of another engine's frame, which would lie on the arrow heads, it is the rows); where there is none for either (an event's tile
    * stands there, a very low chart) both are null.
    */
@@ -308,23 +306,18 @@ export function smcPicture(a, now = true) {
     },
   };
 
+  /** Which way M1, M5 and M15 go, one under the other in this order, at the left; no letters beside them. y: the middle of the first; not known, or no side: a dash. */
+  function ways(c, line, y, step) { const w = Math.min(S.way * line, 0.85 * step), x = 0.04 * line + w / 2; ['M1', 'M5', 'M15'].forEach((f, i) => { const d = a.tf[f]; if (d) head(c, x, y + i * step, w, d, tone(d)); else dash(c, x, y + i * step, 0.94 * w, line); }); }
   /** The same in little room (a wide window): the rows closer together, the range lying under them, its bottom at the left. */
-  function brief(c, { line, text, page }, y0, h0) {
-    const u = S.small * line, step = Math.min(0.285, (h0 - 0.2) / 3) * line; ['M1', 'M5', 'M15'].forEach((f, i) => { const d = a.tf[f], y = y0 + (i + 0.5) * step; text(c, f, 0.04 * line, y, u, C.dim); if (d) head(c, 0.755 * line, y, 0.16 * line, d, tone(d)); else dash(c, 0.755 * line, y, 0.15 * line, line); });
-    if (a.place === null) return;
-    const y = y0 + 3 * step + 0.12 * line, [x, w, h] = (page ? [0.265, 0.375, 0.07] : [0.04, 0.8, 0.14]).map((k) => k * line), r = 0.08 * line; // (the floating window: no letters, the bar in their room too)
-    c.fillStyle = page ? C.discount : C.cheap; c.fillRect(x, y - h / 2, w / 2, h); c.fillStyle = page ? C.premium : C.dear; c.fillRect(x + w / 2, y - h / 2, w / 2, h);
-    if (page) { text(c, 'D', 0.13 * line, y, u, C.dim, { align: 'center' }); text(c, 'P', 0.765 * line, y, u, C.dim, { align: 'center' }); }
-    if (page) dot(c, x + 0.8 * r + (w - 1.6 * r) * Math.max(0, Math.min(1, a.place)), y, r, line); else needle(c, x, y - h / 2, w, h, a.place, line);
+  function brief(c, { line }, y0, h0) {
+    const step = Math.min(0.285, (h0 - 0.2) / 3) * line; ways(c, line, y0 + step / 2, step); if (a.place === null) return;
+    const y = y0 + 3 * step + 0.05 * line, [x, w, h] = [0.04, 0.8, 0.14].map((k) => k * line);
+    c.fillStyle = C.cheap; c.fillRect(x, y, w / 2, h); c.fillStyle = C.dear; c.fillRect(x + w / 2, y, w / 2, h); needle(c, x, y, w, h, a.place, line);
   }
-  /** Where there is room (a tall window, the page): which way each timeframe goes, and where price stands between the range's top (P, premium) and bottom (D, discount). */
-  function story(c, { line, text, page }, y0) {
-    const u = S.small * line; let y = y0;
-    for (const f of ['M1', 'M5', 'M15']) { const d = a.tf[f]; text(c, f, 0.04 * line, y, u, C.dim); if (d) head(c, 0.755 * line, y, 0.16 * line, d, tone(d)); else dash(c, 0.755 * line, y, 0.15 * line, line); y += 0.31 * line; }
-    if (a.place === null) return;
-    const top = y + 0.02 * line, [x, w, h] = (page ? [0.56, 0.05, 1.1] : [0.36, 0.14, 1.3]).map((k) => k * line); // (the floating window: no letters, a bigger bar in the middle)
-    c.fillStyle = page ? C.premium : C.dear; c.fillRect(x, top, w, h / 2); c.fillStyle = page ? C.discount : C.cheap; c.fillRect(x, top + h / 2, w, h / 2);
-    if (page) { text(c, 'P', 0.24 * line, top + 0.14 * line, u, C.dim, { align: 'center' }); text(c, 'D', 0.24 * line, top + h - 0.14 * line, u, C.dim, { align: 'center' }); }
-    if (page) dot(c, x + w / 2, top + h * (1 - Math.max(0, Math.min(1, a.place))), 0.09 * line, line); else needle(c, x, top, w, h, a.place, line);
+  /** Where there is room (a tall window, the page): which way each timeframe goes, and where price stands between the range's top (premium, red) and bottom (discount, green). */
+  function story(c, { line }, y0) {
+    const step = 0.31 * line; ways(c, line, y0, step); if (a.place === null) return;
+    const top = y0 + 3 * step + 0.02 * line, [x, w, h] = [0.36, 0.14, 1.3].map((k) => k * line);
+    c.fillStyle = C.dear; c.fillRect(x, top, w, h / 2); c.fillStyle = C.cheap; c.fillRect(x, top + h / 2, w, h / 2); needle(c, x, top, w, h, a.place, line);
   }
 }
