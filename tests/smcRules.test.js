@@ -1,10 +1,9 @@
 /* §16, test 5 (one move is not five proofs), and what each condition, layer and veto says: those that test 1's hand-made candles do not reach. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { worldOf } from '../lib/data.mjs';
-import { CONDITIONS, LAYERS, scoreOf, smcAt, judge, simulate, waitsOf, signalWord, explain } from '../lib/smcConfluence.mjs';
-import { SMC, MS, sameLeg } from '../lib/smcContext.mjs';
-import { REVERSAL, WAY_A, WAY_B, build } from './ideal.mjs';
+import { CONDITIONS, LAYERS, scoreOf, gradeOf, shiftsOf, smcRun, smcAt, judge, waitsOf, signalWord, explain } from '../src/analyzers/smcConfluence.js';
+import { SMC, MS, sameLeg } from '../src/analyzers/smcContext.js';
+import { REVERSAL, WAY_A, WAY_B, build, worldOf, simulate } from './smcMoves.js';
 
 const read = (id, c) => CONDITIONS.find((x) => x.id === id).read(c), raw = (set) => CONDITIONS.map((k) => ({ ...k, x: set[k.id] ?? { d: 0, r: 0, why: '' } })), leg = (side, t0, t1) => ({ side, t0, t1 });
 
@@ -64,4 +63,36 @@ test('a signal\'s life: it may go up while NEW and never down, NEW ends, and wha
 });
 test('a reversal\'s words, and explain() adds up', () => {
   assert.equal(signalWord(1, 3), 'STRONG BUY'); assert.equal(signalWord(-1, 1), 'SELL'); assert.equal(signalWord(1, 0), 'NO TRADE'); const a = full(REVERSAL()), E = explain(a); assert.equal(E.length, 28); assert.ok(E.every((x) => x.part === x.d * x.w * x.u * x.r)); assert.ok(a.t1 === null || a.t1 > a.price);
+});
+
+/** §16, test 6. The rule of §10.1 in a table: what each layer alone, and each other demand alone, takes away. */
+const plan = (more = {}, out = {}) => ({ layers: LAYERS.map((l) => ({ name: l.name, state: out[l.name] ?? 'PASS' })), pct: 70, known: 98, risk: 1.5, veto: null, against: [], ...more });
+test('test 6: each layer alone taken away', () => {
+  assert.equal(gradeOf(plan()), 3); for (const state of ['PART', 'FAIL', 'UNKNOWN']) for (const { name } of LAYERS) assert.equal(gradeOf(plan({}, { [name]: state })), { LIQ: 0, SHIFT: 0, POI: 0, STRUCT: 1 }[name] ?? 2, `${name} ${state}`);
+  const less = (names) => gradeOf(plan({}, Object.fromEntries(names.map((n) => [n, 'FAIL'])))); assert.equal(less(['HTF', 'TIME']), 1, 'eight: plain'); assert.equal(less(['HTF', 'TIME', 'LOC']), 1, 'seven: still plain'); assert.equal(less(['HTF', 'TIME', 'LOC', 'PROOF']), 0, 'six: none'); assert.equal(less(['STRUCT', 'TIME', 'LOC']), 1);
+});
+test('test 6: each other demand alone not met', () => {
+  for (const [what, more, grade] of [['its own percent under 55', { pct: 54.9 }, 0], ['55 is enough', { pct: 55 }, 3], ['under 80 known', { known: 79 }, 0], ['80 is enough', { known: 80 }, 3], ['the stop nearer than half an ATR', { risk: 0.49 }, 0], ['no stop at all', { risk: undefined }, 0], ['any veto', { veto: 'NEWS' }, 0], ['one weighty condition against: never STRONG', { against: [6] }, 1], ['two: nothing', { against: [6, 16] }, 0]]) assert.equal(gradeOf(plan(more)), grade, what);
+});
+test('test 6: each veto alone, on the perfect sequence at its 10/10', () => {
+  for (const make of [REVERSAL, WAY_A, WAY_B]) {
+    const S = make(), end = S.m1.at(-1).t + MS.M1, first = smcRun(worldOf(S), end).signals.at(-1).steps.find((x) => x.grade === 3).t, cut = (l, ms) => l.filter((b) => b.t + ms <= first), W = worldOf({ ...S, m1: cut(S.m1, MS.M1), m5: cut(S.m5, MS.M5), m15: cut(S.m15, MS.M15) }), R = smcRun(W, first), T = R.t, own = R.active.S, X = W.X.M5, ask = (set = {}, setup = {}) => judge({ ...W, ...set }, T, { ...own, ...setup }, { Tm: first });
+    const whole = ask(), { price } = whole, stop = Math.abs(price - whole.goal.stop); assert.equal(whole.grade, 3); assert.equal(whole.veto, null);
+    const foe = { side: -1, choch: true, shiftAt: T, i: R.q }, zone = (lo, hi, more = {}) => ({ M5: W.zones.M5, M15: [...W.zones.M15, { kind: 'OB', side: -1, tags: [], lo, hi, i: 1, born: T, tapI: -1, tapAt: Infinity, midAt: Infinity, badAt: Infinity, end: Infinity, leg: leg(-1, 0, 1), ...more }] }), slots = (tf, run) => ({ ...W.H[tf], slots: { ...W.H[tf].slots, E: { ...W.H[tf].slots.E, run: W.H[tf].slots.E.run.map(() => run) } } });
+    const cases = [
+      ['OPPOSITE MSS', { shifts: [...W.shifts, foe] }], [null, { shifts: [...W.shifts, { ...foe, choch: false }] }, 'a BOS the other way is no MSS'], [null, { shifts: [...W.shifts, { ...foe, side: 1 }] }, 'a shift our way'],
+      ['OPPOSITE SWEEP', { outside: [...W.outside, { side: -1, t: T, i: R.q, w: 0.2, names: ['x'], sessions: [], external: true }] }],
+      ['M15 ZONE IN THE WAY', { zones: zone(price + 0.5 * stop, price + 0.8 * stop) }], [null, { zones: zone(price + 1.2 * stop, price + 1.5 * stop) }, 'farther than the stop'], [null, { zones: zone(price + 0.5 * stop, price + 0.8 * stop, { tapAt: T }) }, 'touched already'],
+      ['TARGET TAKEN', {}, 'price went there', { target: Math.max(...X.h.slice(own.shift.i, R.q + 1)), targetI: own.shift.i - 1 }],
+      ['WHIPSAW', { H: { ...W.H, M5: slots('M5', 2), M15: slots('M15', 2) } }], [null, { H: { ...W.H, M5: slots('M5', 2) } }, 'on M5 alone'],
+      ['NEWS', { news: () => true }],
+    ];
+    for (const [veto, set, what = '', setup] of cases) { const J = ask(set, setup); assert.equal(J.veto, veto, `${own.id} ${veto} ${what}`); if (veto) assert.equal(J.grade, 0); }
+  }
+});
+
+test('two structures breaking on one candle are one shift, and what is known of it never changes later', () => {
+  const b = (type, shiftAt, i = 5, side = 1) => ({ type, side, i, shiftAt }), at = (list, T) => shiftsOf(list.filter((x) => x.shiftAt <= T)).map(({ choch, shiftAt }) => [choch, shiftAt]);
+  assert.deepEqual(at([b('choch', 10), b('bos', 10)], 99), [[true, 10]]); assert.deepEqual(at([b('bos', 10), b('choch', 10)], 99), [[true, 10]]); assert.deepEqual(at([b('choch', 10), b('bos', 12)], 99), [[true, 10]], 'the later one adds nothing');
+  const late = [b('bos', 10), b('choch', 12)]; assert.deepEqual(at(late, 11), [[false, 10]]); assert.deepEqual(at(late, 99), [[false, 10], [true, 12]], 'what was said at 10 still stands at 12'); assert.equal(shiftsOf([b('choch', Infinity), b('choch', 10, 6), b('choch', 10, 6, -1)]).length, 2);
 });

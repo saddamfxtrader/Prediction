@@ -1,10 +1,9 @@
 /* §16, test 14: the three perfect sequences give STRONG BUY 10/10, upside down STRONG SELL 10/10, and that without ETH and without daily candles. Were one of them not to, the rules would block each other. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { worldOf } from '../lib/data.mjs';
-import { smcAt, simulate, explain } from '../lib/smcConfluence.mjs';
-import { MS } from '../lib/smcContext.mjs';
-import { REVERSAL, WAY_A, WAY_B, daily, mirrored } from './ideal.mjs';
+import { smcAt, explain } from '../src/analyzers/smcConfluence.js';
+import { MS } from '../src/analyzers/smcContext.js';
+import { REVERSAL, WAY_A, WAY_B, daily, mirrored, worldOf, simulate } from './smcMoves.js';
 
 const run = (S) => { const W = worldOf(S), T = S.m1.at(-1).t + MS.M1; let full = null, first = null; for (let t = T - 100 * MS.M1; t <= T; t += MS.M1) { const a = smcAt(W, t); if (a.signal !== 'NO TRADE') first ??= a; if (a.full) { full = a; break; } } return { W, T, full, first }; };
 for (const [name, make, model, path] of [['REVERSAL', REVERSAL, 'REVERSAL', 'A'], ['CONTINUATION, way A', WAY_A, 'CONTINUATION', 'A'], ['CONTINUATION, way B', WAY_B, 'CONTINUATION', 'B']]) for (const [how, of] of [['alone', (S) => S], ['with daily candles', daily]]) for (const [word, turn, s] of [['STRONG BUY', (S) => S, 1], ['STRONG SELL', mirrored, -1]]) {

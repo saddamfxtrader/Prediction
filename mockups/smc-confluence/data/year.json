@@ -1,7 +1,7 @@
 {
  "days": 365,
  "closes": 4205,
- "seconds": 13,
+ "seconds": 14,
  "conditions": [
   {
    "id": 1,
@@ -122,7 +122,7 @@
    "shared": "11.1",
    "neutral": "56.6",
    "missing": "0.0",
-   "inSetup": "43"
+   "inSetup": "44"
   },
   {
    "id": 12,
@@ -144,7 +144,7 @@
    "shared": "14.7",
    "neutral": "44.5",
    "missing": "0.0",
-   "inSetup": "23"
+   "inSetup": "22"
   },
   {
    "id": 14,
@@ -188,7 +188,7 @@
    "shared": "0.0",
    "neutral": "92.2",
    "missing": "0.0",
-   "inSetup": "22"
+   "inSetup": "23"
   },
   {
    "id": 18,
@@ -243,7 +243,7 @@
    "shared": "37.6",
    "neutral": "0.0",
    "missing": "0.0",
-   "inSetup": "35"
+   "inSetup": "34"
   },
   {
    "id": 23,
@@ -271,12 +271,12 @@
    "id": 25,
    "name": "SMT Divergence",
    "w": 2,
-   "bull": "4.3",
-   "bear": "4.6",
+   "bull": "4.4",
+   "bear": "4.5",
    "shared": "0.0",
-   "neutral": "91.1",
+   "neutral": "91.2",
    "missing": "0.0",
-   "inSetup": "16"
+   "inSetup": "15"
   },
   {
    "id": 26,
@@ -287,7 +287,7 @@
    "shared": "0.0",
    "neutral": "100.0",
    "missing": "0.0",
-   "inSetup": "27"
+   "inSetup": "26"
   },
   {
    "id": 27,
@@ -309,41 +309,41 @@
    "shared": "22.5",
    "neutral": "33.1",
    "missing": "0.0",
-   "inSetup": "10"
+   "inSetup": "9"
   }
  ],
  "signals": {
-  "all": 200,
-  "aDay": "0.55",
-  "plain": 172,
-  "strong": 24,
+  "all": 198,
+  "aDay": "0.54",
+  "plain": 169,
+  "strong": 25,
   "full": 4,
   "REVERSAL": 56,
-  "CONTINUATION": 144,
-  "pathB": 65,
-  "buy": 85,
+  "CONTINUATION": 142,
+  "pathB": 64,
+  "buy": 83,
   "sell": 115,
   "atM1": 27,
-  "daysWith": 145
+  "daysWith": 144
  },
  "setups": {
-  "CONTINUATION NO TRIGGER IN TIME": 213,
-  "CONTINUATION NEVER CAME BACK": 683,
-  "CONTINUATION LEVEL BROKEN": 129,
-  "CONTINUATION NO INDUCEMENT BEFORE THE ZONE": 360,
-  "CONTINUATION NO ZONE LEFT": 87,
+  "CONTINUATION NO TRIGGER IN TIME": 216,
+  "CONTINUATION NEVER CAME BACK": 699,
+  "CONTINUATION LEVEL BROKEN": 126,
+  "CONTINUATION NO INDUCEMENT BEFORE THE ZONE": 348,
+  "CONTINUATION NO ZONE LEFT": 89,
   "REVERSAL SIGNAL": 56,
   "REVERSAL NEVER CAME BACK": 114,
   "REVERSAL NO TRIGGER IN TIME": 70,
-  "CONTINUATION SIGNAL": 144,
+  "CONTINUATION SIGNAL": 142,
   "REVERSAL NO ZONE LEFT": 41,
   "CONTINUATION CAME BACK TOO LATE": 1,
   "CONTINUATION TREND TURNED": 5,
   "REVERSAL LEVEL BROKEN": 23
  },
  "stage": {
-  "WATCH": "8.9",
-  "ARMED": "14.8",
+  "WATCH": "9.0",
+  "ARMED": "15.0",
   "NEW": "0.8",
   "RUNNING": "1.8"
  },
@@ -361,10 +361,10 @@
   {
    "id": 1,
    "name": "HTF",
-   "all": "55",
+   "all": "56",
    "REVERSAL": "38",
    "CONTINUATION": "62",
-   "atTouch": "55",
+   "atTouch": "56",
    "onlyThis": 11
   },
   {
@@ -409,7 +409,7 @@
    "all": "79",
    "REVERSAL": "91",
    "CONTINUATION": "74",
-   "atTouch": "71",
+   "atTouch": "70",
    "onlyThis": 0
   },
   {
@@ -419,7 +419,7 @@
    "REVERSAL": "35",
    "CONTINUATION": "30",
    "atTouch": "30",
-   "onlyThis": 23
+   "onlyThis": 24
   },
   {
    "id": 8,
@@ -428,24 +428,24 @@
    "REVERSAL": "39",
    "CONTINUATION": "39",
    "atTouch": "2",
-   "onlyThis": 26
+   "onlyThis": 25
   },
   {
    "id": 9,
    "name": "PROOF",
-   "all": "65",
+   "all": "64",
    "REVERSAL": "81",
    "CONTINUATION": "59",
    "atTouch": "48",
-   "onlyThis": 3
+   "onlyThis": 4
   },
   {
    "id": 10,
    "name": "TARGET",
    "all": "76",
    "REVERSAL": "77",
-   "CONTINUATION": "75",
-   "atTouch": "66",
+   "CONTINUATION": "76",
+   "atTouch": "67",
    "onlyThis": 2
   }
  ],
@@ -456,41 +456,37 @@
   "2": 0,
   "3": 1,
   "4": 4,
-  "5": 31,
+  "5": 30,
   "6": 114,
-  "7": 222,
-  "8": 201,
-  "9": 70,
+  "7": 220,
+  "8": 203,
+  "9": 71,
   "10": 10
  },
  "blocked": {
   "LAYER 5": {
-   "any": 56,
+   "any": 57,
    "alone": 12
   },
   "FEWER THAN 7": {
-   "any": 150,
+   "any": 149,
    "alone": 42
   },
   "SCORE UNDER 55": {
-   "any": 138,
+   "any": 140,
    "alone": 13
   },
   "VETO OPPOSITE SWEEP": {
-   "any": 214,
+   "any": 213,
    "alone": 97
   },
   "VETO OPPOSITE MSS": {
-   "any": 78,
-   "alone": 54
+   "any": 81,
+   "alone": 55
   },
   "VETO WHIPSAW": {
    "any": 40,
    "alone": 21
-  },
-  "STOP TOO NEAR": {
-   "any": 10,
-   "alone": 1
   },
   "VETO M15 ZONE IN THE WAY": {
    "any": 26,
@@ -501,57 +497,61 @@
    "alone": 1
   },
   "AGAINST 2+": {
-   "any": 43,
+   "any": 44,
    "alone": 1
   },
   "AGAINST 3+": {
-   "any": 8,
+   "any": 7,
    "alone": 0
+  },
+  "STOP TOO NEAR": {
+   "any": 9,
+   "alone": 1
   }
  },
  "features": {
-  "12 WICK": 2990,
+  "12 WICK": 3013,
   "16 DISCOUNT -": 35,
-  "16 DISCOUNT": 3010,
-  "16 PREMIUM": 3200,
-  "17 OTE": 1140,
-  "19 BSL REJECT": 302,
-  "19 BSL TESTING": 72,
-  "19 RES REJECT": 145,
-  "19 RES RETEST": 242,
-  "19 RES SWEPT": 639,
-  "19 RES TESTING": 232,
-  "19 SSL REJECT": 136,
+  "16 DISCOUNT": 3013,
+  "16 PREMIUM": 3212,
+  "17 OTE": 1150,
+  "19 BSL REJECT": 304,
+  "19 BSL TESTING": 73,
+  "19 RES REJECT": 144,
+  "19 RES RETEST": 241,
+  "19 RES SWEPT": 645,
+  "19 RES TESTING": 234,
+  "19 SSL REJECT": 135,
   "19 SSL TESTING": 32,
   "19 SUP REJECT": 104,
-  "19 SUP RETEST": 258,
-  "19 SUP SWEPT": 442,
-  "19 SUP TESTING": 248,
-  "20 ACTIVE": 731,
+  "19 SUP RETEST": 257,
+  "19 SUP SWEPT": 438,
+  "19 SUP TESTING": 249,
+  "20 ACTIVE": 737,
   "20 ITS STOPS TAKEN": 104,
-  "20 RETEST": 403,
-  "20 STRONG": 755,
-  "23 DISTRIBUTION": 1016,
-  "24 H": 4365,
-  "25 ETH DISAGREES": 944,
-  "26 BUYERS": 1453,
-  "26 SELLERS": 1505,
-  "27 CISD": 1476,
+  "20 RETEST": 407,
+  "20 STRONG": 758,
+  "23 DISTRIBUTION": 1024,
+  "24 H": 4378,
+  "25 ETH DISAGREES": 931,
+  "26 BUYERS": 1467,
+  "26 SELLERS": 1507,
+  "27 CISD": 1483,
   "28 FAILURE SWING": 873,
   "28 HH HL": 2157,
-  "28 LH LL": 2133,
+  "28 LH LL": 2130,
   "8 ASH TAKEN": 176,
   "8 ASL TAKEN": 198,
   "8 LOH TAKEN": 119,
   "8 LOL TAKEN": 85,
   "8 NYH TAKEN": 84,
   "8 NYL TAKEN": 106,
-  "9 ROOM ▲ CLEAN": 523,
-  "9 ROOM ▲ HARD": 954,
-  "9 ROOM ▲ ONE ZONE": 376,
-  "9 ROOM ▼ CLEAN": 517,
-  "9 ROOM ▼ HARD": 1129,
-  "9 ROOM ▼ ONE ZONE": 424,
+  "9 ROOM ▲ CLEAN": 525,
+  "9 ROOM ▲ HARD": 951,
+  "9 ROOM ▲ ONE ZONE": 377,
+  "9 ROOM ▼ CLEAN": 518,
+  "9 ROOM ▼ HARD": 1126,
+  "9 ROOM ▼ ONE ZONE": 427,
   "BIAS H1 -1": 2237,
   "BIAS H1 1": 1968,
   "BIAS H4 -1": 2337,
@@ -570,8 +570,8 @@
   "FAILED BREAK": 26021,
   "FVG": 11801,
   "GRAB": 7387,
-  "IDM NONE": 2001,
-  "IDM TAKEN": 1601,
+  "IDM NONE": 1979,
+  "IDM TAKEN": 1638,
   "IDM WAITING": 8,
   "IFVG": 10365,
   "IMPL": 397,
@@ -604,8 +604,8 @@
   "REJ": 3713,
   "SUP": 3193,
   "SWEEP": 5765,
-  "T1": 126,
-  "T2": 201,
+  "T1": 125,
+  "T2": 199,
   "VOID": 64770,
   "VOLUME IMBALANCE M1": 41,
   "VOLUME IMBALANCE M15": 0,
@@ -965,6 +965,17 @@
    "setup": "CONTINUATION:-1:1755201900000"
   },
   {
+   "t": 1755330000000,
+   "model": "CONTINUATION",
+   "path": "B",
+   "side": -1,
+   "grade": 1,
+   "word": "SELL",
+   "passed": 7,
+   "poi": "M5+M15 IFVG+IFVG",
+   "setup": "CONTINUATION:-1:1755326400000"
+  },
+  {
    "t": 1755649800000,
    "model": "REVERSAL",
    "path": "A",
@@ -1149,7 +1160,7 @@
    "word": "BUY",
    "passed": 7,
    "poi": "M5 OB",
-   "setup": "REVERSAL:1:1757201400000"
+   "setup": "REVERSAL:1:1757201100000"
   },
   {
    "t": 1757421900000,
@@ -1204,7 +1215,7 @@
    "word": "STRONG BUY",
    "passed": 9,
    "poi": "M5+M15 OB+OB",
-   "setup": "CONTINUATION:1:1758201300000"
+   "setup": "CONTINUATION:1:1758201000000"
   },
   {
    "t": 1758402000000,
@@ -1216,17 +1227,6 @@
    "passed": 7,
    "poi": "M5+M15 OB+IFVG",
    "setup": "CONTINUATION:1:1758400500000"
-  },
-  {
-   "t": 1758405000000,
-   "model": "CONTINUATION",
-   "path": "A",
-   "side": 1,
-   "grade": 1,
-   "word": "BUY",
-   "passed": 7,
-   "poi": "M5+M15 IFVG+IFVG",
-   "setup": "CONTINUATION:1:1758403200000"
   },
   {
    "t": 1758546000000,
@@ -1581,15 +1581,15 @@
    "setup": "CONTINUATION:1:1764343500000"
   },
   {
-   "t": 1765010700000,
+   "t": 1765012500000,
    "model": "CONTINUATION",
    "path": "A",
    "side": -1,
    "grade": 1,
    "word": "SELL",
    "passed": 7,
-   "poi": "M5+M15 IFVG+IFVG",
-   "setup": "CONTINUATION:-1:1765009800000"
+   "poi": "M5+M15 OB+OB",
+   "setup": "CONTINUATION:-1:1765009500000"
   },
   {
    "t": 1765135800000,
@@ -2021,17 +2021,6 @@
    "setup": "CONTINUATION:-1:1770790500000"
   },
   {
-   "t": 1771144200000,
-   "model": "CONTINUATION",
-   "path": "B",
-   "side": 1,
-   "grade": 1,
-   "word": "BUY",
-   "passed": 8,
-   "poi": "M5+M15 FVG+FVG",
-   "setup": "CONTINUATION:1:1771140300000"
-  },
-  {
    "t": 1771309800000,
    "model": "CONTINUATION",
    "path": "A",
@@ -2285,17 +2274,6 @@
    "setup": "REVERSAL:-1:1775292000000"
   },
   {
-   "t": 1775398200000,
-   "model": "CONTINUATION",
-   "path": "B",
-   "side": -1,
-   "grade": 1,
-   "word": "SELL",
-   "passed": 7,
-   "poi": "M5+M15 IFVG+FVG",
-   "setup": "CONTINUATION:-1:1775391000000"
-  },
-  {
    "t": 1775445600000,
    "model": "CONTINUATION",
    "path": "B",
@@ -2428,18 +2406,18 @@
    "setup": "CONTINUATION:1:1777693200000"
   },
   {
-   "t": 1777960800000,
+   "t": 1777961400000,
    "model": "CONTINUATION",
    "path": "A",
    "side": 1,
-   "grade": 1,
-   "word": "BUY",
-   "passed": 7,
-   "poi": "M5 OB",
-   "setup": "CONTINUATION:1:1777959000000"
+   "grade": 2,
+   "word": "STRONG BUY",
+   "passed": 9,
+   "poi": "M5 OB+FVG",
+   "setup": "CONTINUATION:1:1777958700000"
   },
   {
-   "t": 1777962600000,
+   "t": 1777963200000,
    "model": "CONTINUATION",
    "path": "A",
    "side": 1,

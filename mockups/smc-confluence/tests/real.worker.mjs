@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { candles, windowAt, worldOf, YEAR } from '../lib/data.mjs';
 import { smcAt } from '../lib/smcConfluence.mjs';
 import { MS } from '../lib/smcContext.mjs';
-import { MIRROR, mirrored } from './ideal.mjs';
+import { MIRROR, mirrored } from '../../../tests/smcMoves.js';
 
 const { part, parts, count } = workerData, cents = (l) => l.map((b) => ({ ...b, o: Math.round(b.o * 100), h: Math.round(b.h * 100), l: Math.round(b.l * 100), c: Math.round(b.c * 100) }));
 // half of the moments about a signal of the year (so that every stage is among them), half spread evenly; every fifth minute and between two too

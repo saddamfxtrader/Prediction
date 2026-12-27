@@ -1,6 +1,6 @@
-/* Hand-made candles for the draft's tests. Every one before the pattern has a range of 10, so ATR is 10 and every limit reads easily. */
-import { scoreHistory } from '../../../src/analyzers/structureScore.js';
-import { MS, displacementAt, gapsOf } from '../lib/smcContext.mjs';
+/* Hand-made candles for the tests of SMC Confluence (tests/smc*.test.js). Every one before the pattern has a range of 10, so ATR is 10 and every limit reads easily. */
+import { scoreHistory } from '../src/analyzers/structureScore.js';
+import { MS, displacementAt, gapsOf } from '../src/analyzers/smcContext.js';
 
 export const T0 = Date.UTC(2026, 2, 2); // a Monday
 /** A candle of [o, h, l, c, share the buyers took, volume]. */

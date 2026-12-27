@@ -1,8 +1,9 @@
 /* node tools/density.mjs : how often each building block is born per day, 20 May – 30 June 2026, against Appendix B's table: the check that the definitions were read rightly. No price after an event is looked at. */
 import { candles, lightWorld } from '../lib/data.mjs';
-import { MS, volumeGapsOf, voidsOf } from '../lib/smcContext.mjs';
+import { MS, breaksOf, volumeGapsOf, voidsOf } from '../lib/smcContext.mjs';
 const A = Date.UTC(2026, 4, 20), B = Date.UTC(2026, 6, 1), D = (B - A) / MS.D1;
 const W = lightWorld(candles(Date.UTC(2026, 3, 20), B)), out = {}, tfs = ['M1', 'M5', 'M15'];
+W.breaks.M1.E = breaksOf(W.H.M1, 'E', W.disp.M1, W.gaps.M1); // (the engine asks only for M1's internal ones)
 const n = (list, t) => list.filter((x) => t(x) >= A && t(x) < B).length / D, f = (x) => x.toFixed(x < 10 ? 1 : 0), row = (name, get) => (out[name] = Object.fromEntries(tfs.map((tf) => [tf, get(tf)])));
 row('Displacement (1 candle)', (tf) => f(n(W.disp[tf].filter((d) => d && d.i0 === d.i1), (d) => W.X[tf].t[d.i1])));
 row('Displacement (all)', (tf) => f(n(W.disp[tf].filter(Boolean), (d) => W.X[tf].t[d.i1])));

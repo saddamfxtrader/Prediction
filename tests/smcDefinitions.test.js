@@ -1,11 +1,11 @@
 /* §16, test 1: each of SMC's ideas on hand-made candles: a valid one, one that only just is not, and every change of its state. Everything is asked upside down too. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SMC, MS, indexAt, displacementAt, gapsOf, volumeGapsOf, voidsOf, filledOf, breaksOf, rangesOf, rangeAt, placeIn, fade, sameLeg } from '../lib/smcContext.mjs';
-import { sweepsOf, inducementAt, longPools, sessionsOf, poolsKnown } from '../lib/smcLiquidity.mjs';
-import { zonesOf, touches, stateAt, strengthAt, balanced } from '../lib/smcZones.mjs';
-import { hoursOf, biasAt, crtAt, clockAt, earlyIn, threeAt, smtOf, deltaAt, minuteAt } from '../lib/smcStory.mjs';
-import { quiet, list, flip, columns, brk, T0 } from './hand.mjs';
+import { SMC, MS, indexAt, displacementAt, gapsOf, volumeGapsOf, voidsOf, filledOf, breaksOf, rangesOf, rangeAt, placeIn, fade, sameLeg } from '../src/analyzers/smcContext.js';
+import { sweepsOf, inducementAt, longPools, sessionsOf, poolsKnown } from '../src/analyzers/smcLiquidity.js';
+import { zonesOf, touches, stateAt, strengthAt, balanced } from '../src/analyzers/smcZones.js';
+import { hoursOf, biasAt, crtAt, clockAt, earlyIn, threeAt, smtOf, deltaAt, minuteAt } from '../src/analyzers/smcStory.js';
+import { quiet, list, flip, columns, brk, T0 } from './smcHand.js';
 
 /** Both ways up: f(rows' candles, side). */
 const both = (rows, f, tf) => { f(columns(rows, tf), 1); f(columns(flip(rows), tf), -1); };

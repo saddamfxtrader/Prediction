@@ -6,7 +6,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'node:worker_thread
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { candles, worldOf, YEAR } from '../lib/data.mjs';
-import { MS, indexAt, volumeGapsOf, voidsOf } from '../lib/smcContext.mjs';
+import { MS, indexAt, breaksOf, volumeGapsOf, voidsOf } from '../lib/smcContext.mjs';
 import { balanced, knownAt } from '../lib/smcZones.mjs';
 import { clockAt, biasAt } from '../lib/smcStory.mjs';
 import { simulate, judge, signalWord, CONDITIONS, LAYERS } from '../lib/smcConfluence.mjs';
@@ -32,6 +32,7 @@ if (isMainThread) {
   writeFileSync(new URL('../data/year.json', import.meta.url), `${JSON.stringify({ ...out, list: all }, null, 1)}\n`);
 } else {
   const k = workerData, from = PARTS[k], to = PARTS[k + 1], W = worldOf(candles(from - 45 * MS.D1, to)), keep = new URL(`../.data/levels-${k}.json`, import.meta.url), old = existsSync(keep) ? new Map(JSON.parse(readFileSync(keep))) : new Map(), ask = W.level, X = W.X.M5, a = indexAt(X, from - 2 * MS.D1) + 1, b = X.n - 1;
+  W.breaks.M1.E = breaksOf(W.H.M1, 'E', W.disp.M1, W.gaps.M1); // (the engine asks only for M1's internal ones)
   W.level = (T) => { if (!old.has(T)) old.set(T, ask(T) ?? null); return old.get(T); }; // the app's own level costs the most by far, and is the same every time: kept between two runs
   const states = CONDITIONS.map(() => ({ BULL: 0, BEAR: 0, SHARED: 0, NEUTRAL: 0, MISSING: 0 })), told = CONDITIONS.map(() => 0), touched = new Map(), stage = { WATCH: 0, ARMED: 0, NEW: 0, RUNNING: 0 }; let closes = 0, all = 0, judged = 0;
   // what each condition said, its numbers left out: SUP REJECT, OTE, HH HL …
