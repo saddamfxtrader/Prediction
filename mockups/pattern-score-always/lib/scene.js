@@ -1,12 +1,12 @@
-/* In the page: a real moment as the app draws it now (design null), or with the tile that stays (PS7 … PS10): the app's own pipDraw.js with lib/draw.js in the place of its patternScoreDraw.js. */
-import { drawPip as plain } from '/src/ui/pipDraw.js'; import { frameOf } from '/mockups/footprint/lib/scene.js'; import { setDesign } from './draw.js';
+/* In the page: a real moment as the app drew it with PS6 (commit b27322c; design null), or with the tile that stays (PS7 … PS10): the app's own pipDraw.js with lib/draw.js in the place of its patternScoreDraw.js. */
+import { drawPip as plain } from '/at/b27322c/src/ui/pipDraw.js'; import { frameOf } from '/mockups/footprint/lib/scene.js'; import { setDesign } from './draw.js';
 let all = null, drawn = null; export const moment = (id) => all[id === 'off' ? 'up1' : id];
 export async function start() {
   const J = async (f) => (await fetch(f)).json(); all = { ...await J('/mockups/pattern-score/.data/moments.json'), ...await J('/mockups/pattern-score-always/.data/moments.json') };
-  let js = await (await fetch('/src/ui/pipDraw.js')).text(); const put = (a, b) => { if (js.split(a).length !== 2) throw new Error('pipDraw.js has changed: ' + a); js = js.replace(a, () => b); };
+  let js = await (await fetch('/at/b27322c/src/ui/pipDraw.js')).text(); const put = (a, b) => { if (js.split(a).length !== 2) throw new Error('pipDraw.js has changed: ' + a); js = js.replace(a, () => b); };
   put("from './patternScoreDraw.js'", "from '/mockups/pattern-score-always/lib/draw.js'"); put('scoreFuse > 0 ? patternPlace(c, {', 'PS && oddsAt ? patternPlace(c, { v: PS, fuse: scoreFuse,');
   put('  const plate = { area, right, line, words: topWords,', '  globalThis.SEEN = { area, right, line, oddsAt, poolAt, fireAt, scoreAt, tab, py, objs, all: taken };\n  const plate = { area, right, line, words: topWords,');
-  js = js.replace(/from '\.\.\/|from '\.\/|from '\/mockups/g, (x) => `from '${location.origin}${x.endsWith('/mockups') ? '/mockups' : x.endsWith('../') ? '/src/' : '/src/ui/'}`); drawn = (await import(URL.createObjectURL(new Blob([js], { type: 'text/javascript' })))).drawPip;
+  js = js.replace(/from '\.\.\/|from '\.\/|from '\/mockups/g, (x) => `from '${location.origin}${x.endsWith('/mockups') ? '/mockups' : x.endsWith('../') ? '/at/b27322c/src/' : '/at/b27322c/src/ui/'}`); drawn = (await import(URL.createObjectURL(new Blob([js], { type: 'text/javascript' })))).drawPip;
   await document.fonts.load('800 24px system-ui'); for (const w of [400, 600, 700]) { await document.fonts.load(`${w} 15px NB`, 'ক'); await document.fonts.load(`${w} 15px IN`, 'a'); } await document.fonts.ready;
 }
 /** What Pattern Score says at the moment: what the app's feed gives now (only when it speaks), or, for the tile that stays, always. */

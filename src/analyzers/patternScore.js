@@ -7,7 +7,7 @@ import { PATTERN_WEIGHTS } from './patternScoreTable.js';
  *  1. A candle is one of 12 kinds, in its own timeframe's ATR (Wilder's, 14: src/analyzers/range.js): its side, its body (small, middle or big), and whether it has a long wick at the end it was going to.
  *  2. The candle before the last and the last make one of 12 x 12 = 144 patterns a timeframe: exactly one at a time, so nothing is counted twice.
  *  3. Each pattern has a weight of its own (./patternScoreTable.js), learnt from what came after it, not from a book: the sides the books give were right 48.8 % of the times. So have the sizes of the last three candles.
- *  4. The three timeframes' weights together are the log-odds that the next M5 candle closes up. From PATTERN_SCORE.bar on (52.5 %) it is said, from .strong on (54 %) strongly; under it nothing.
+ *  4. The three timeframes' weights together are the log-odds that the next M5 candle closes up. From PATTERN_SCORE.bar on (52.5 %) it speaks, from .strong on (54 %) strongly; under it it is as good as a coin (51.0 % right), and shown so.
  *
  * Measured once on five coins never looked at before (README, mockups/pattern-score/): 53.1 % of the times right, 54.3 % when strong. Not a chance to win.
  */

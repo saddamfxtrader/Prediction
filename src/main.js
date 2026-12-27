@@ -126,7 +126,7 @@ const breakFeed = new BreakFeed({ structures, now: () => market.now() });
 const liquidityFeed = new LiquidityFeed({ structures, now: () => market.now() });
 /** Overheat (price has run one way on M1 until it is hot, and is said to go back in the next five minutes: the tile with the flame left of the other two, and the glow behind the run's candles): the same finished M1 candles, asks for nothing. */
 const overheatFeed = new OverheatFeed({ structures, now: () => market.now() });
-/** Pattern Score (how the M5 candle that has just begun is said to close, by the shapes of the last finished candles of M1, M5 and M15: the tile left of the others at the top right, in its first two minutes): the same finished M1 and M15 candles and the M5 engine's, asks for nothing. */
+/** Pattern Score (how the M5 candle that has just begun is said to close, by the shapes of the last finished candles of M1, M5 and M15: the tile left of the others at the top right): the same finished M1 and M15 candles and the M5 engine's, asks for nothing. */
 const patternScoreFeed = new PatternScoreFeed({ structures });
 /** The Event Risk Clock (an event of known time that is near, the small tile under the Footprint's column): the exchange's time and its own list of days, asks for nothing. */
 const eventClock = new EventClock({ now: () => market.now() });
@@ -162,7 +162,7 @@ const eventClock = new EventClock({ now: () => market.now() });
  * The Close Odds (src/analyzers/closeOdds.js): the chance in whole % that the running M5 candle closes on the side it is on now, out of its opening, the price, the seconds left and the Expected Move's size: no feed, request or timer of its own; null at its opening, in its last 10 seconds, while it is not known or the data is not live.
  * Draw on Liquidity (src/data/liquidityFeed.js): the two pools, new once an M5 candle or when price reaches one, and the chance in whole % which of them comes first, by the price; null while there is a pool on one side only, it is not known or the data is not live.
  * Overheat (src/data/overheatFeed.js): the way price is said to go back and the close it was read at, new once a minute; null while it is not hot, it is not known or the data is not live.
- * Pattern Score (src/data/patternScoreFeed.js): how the running M5 candle is said to close and how likely, new once an M5 candle and the same all through it; null while it is not sure enough, it is not known or the data is not live.
+ * Pattern Score (src/data/patternScoreFeed.js): how the running M5 candle is said to close and how likely, new once an M5 candle and the same all through it, also when it is not sure enough (then it says so); { wait: true } while it is not known yet; null while the data is not live.
  * Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {

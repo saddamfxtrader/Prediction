@@ -1,9 +1,9 @@
 /*
- * Pattern Score that stays: four designs. The same functions as the app's src/ui/patternScoreDraw.js, in whose place they stand (lib/scene.js); setDesign says which one.
+ * Pattern Score that stays: four designs. The same functions as the app's src/ui/patternScoreDraw.js, in whose place they stand (lib/scene.js), as it was then (commit b27322c, with PS6); setDesign says which one.
  * A call is ON when it is sure enough (52.5 % or more) and its two minutes are not over: then the approved PS6, in all but PS9. At every other moment of a live chart the tile is QUIET: it stays, grey and small.
  */
-import { ODDS_COLORS as C, ODDS_SIZE } from '/src/ui/oddsDraw.js';
-import { PATTERN_SIZE as S, PATTERN_COLORS, PATTERN_LIFE_MS, patternFuse as fuseOf, patternTile as ps6 } from '/src/ui/patternScoreDraw.js';
+import { ODDS_COLORS as C, ODDS_SIZE } from '/at/b27322c/src/ui/oddsDraw.js';
+import { PATTERN_SIZE as S, PATTERN_COLORS, PATTERN_LIFE_MS, patternFuse as fuseOf, patternTile as ps6 } from '/at/b27322c/src/ui/patternScoreDraw.js';
 
 export const QUIET = Object.freeze({ ink: '#9aa5b8', mark: '#7f8aa0', late: 0.7, trio: 0.5, most: 8 });
 let design = 'PS10'; export const setDesign = (id) => { design = id; };
