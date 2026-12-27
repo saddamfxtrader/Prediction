@@ -23,7 +23,9 @@ function walk(n, ms, seed = 1, from = 0, end = 1) {
   return out;
 }
 /** The three timeframes' finished candles at the M5 close T, each a walk of its own. */
-const at = (T, seed = 1, n = 400) => Object.fromEntries(Object.entries(PATTERN_FRAMES).map(([f, ms], i) => { const end = Math.floor(T / ms) * ms; return [f, walk(n, ms, seed * 7 + i, end - n * ms, 1 + (seed % 5))]; }));
+const at = (T, seed = 1, n = 400) => { const C = Object.fromEntries(Object.entries(PATTERN_FRAMES).map(([f, ms], i) => { const end = Math.floor(T / ms) * ms; return [f, walk(n, ms, seed * 7 + i, end - n * ms, 1 + (seed % 5))]; })); C.M5[n - 1] = fiveOf(C.M1.slice(-5)); return C; };
+/** The M5 candle that five M1 ones make. */
+const fiveOf = (L) => ({ t: L[0].t, o: L[0].o, h: Math.max(...L.map((b) => b.h)), l: Math.min(...L.map((b) => b.l)), c: L[4].c });
 /** The rule told once more, the long way. */
 function slow(C) {
   let sum = PATTERN_WEIGHTS.base; const parts = {};
@@ -73,6 +75,7 @@ test('the feed: read at the M5 close, when all its candles are there, and the sa
     assert.deepEqual(r, x.speaks ? { side: x.side, pct: x.pct, strong: x.strong, parts: x.parts, t: T } : null); assert.equal(f.value({ live: false, ctx }), null); assert.equal(f.value({ live: true, ctx: null }), null);
     const next = walk(4, M1, seed + 90, T); state.M1 = { candles: [...C.M1, ...next].slice(-399) }; state.M15 = { candles: [...C.M15, { ...C.M15.at(-1), t: Math.floor(T / M15) * M15 }] }; assert.equal(f.value({ live: true, ctx }), r, 'the very same one'); const again = feed().value({ live: true, ctx }); if (r) { assert.equal(again.side, r.side); assert.equal(again.pct, r.pct); assert.equal(again.strong, r.strong); for (const k of ['M1', 'M5', 'M15']) assert.ok(Math.abs(again.parts[k] - r.parts[k]) < 1e-9, 'loaded again, four minutes on'); } else assert.equal(again, null);
     state.M1 = { candles: C.M1.slice(0, -1) }; const g = feed(); assert.equal(g.value({ live: true, ctx }), null, 'the last M1 candle is on its way'); state.M1 = { candles: C.M1 }; state.M15 = { candles: C.M15.slice(0, -1) }; assert.equal(g.value({ live: true, ctx }), null, 'the last M15 one'); state.M15 = { candles: C.M15 }; assert.equal(g.value({ live: true, ctx: { openTime: T, closed: C.M5.slice(0, -1) } }), null, 'the last M5 one'); assert.deepEqual(g.value({ live: true, ctx }), r, 'all there');
+    assert.deepEqual(feed().value({ live: true, ctx: { openTime: T, closed: C.M5.map((b, i) => (i === 399 ? { ...b, o: b.o + 0.01, c: b.c - 3 } : b)) } }), r, 'the engine\'s own newest candle, a little off the exchange\'s, is not read');
     assert.equal(f.value({ live: true, ctx: { openTime: T + M5, closed: C.M5 } }), null, 'the next candle: not the old answer');
   }
   assert.ok(said > 8 && quiet > 8, `${said} ${quiet}`); assert.equal(new PatternScoreFeed().value({ live: true, ctx: { openTime: T0, closed: [] } }), null); assert.equal(new PatternScoreFeed().value(), null);

@@ -3,6 +3,7 @@ import { patternScore, PATTERN_FRAMES } from '../analyzers/patternScore.js';
 /*
  * The data of Pattern Score (src/analyzers/patternScore.js): the finished M1 and M15 candles the E / I structure feed keeps (src/data/structureFeed.js) and the M5 engine's finished ones (its context), only read.
  * Worked out once an M5 candle, when the candles that closed with the last one have all come (some seconds after the close: until then nothing), and the same until the next close: a later M1 candle is not read.
+ * The M5 engine builds its newest candle from live trades, and it can open a cent away from the exchange's own (when its first second had no trade), until it is downloaded: here it is put together from the exchange's five M1 candles.
  * No request, no connection, no timer; after a reload the same candles give the same answer.
  */
 export class PatternScoreFeed {
@@ -31,6 +32,9 @@ export class PatternScoreFeed {
       if (!n || list[n - 1].t !== due) return null;
       out[frame] = n === list.length ? list : list.slice(0, n);
     }
+    const five = out.M1.slice(-5), t = T - PATTERN_FRAMES.M5;
+    if (five.length < 5 || five[0].t !== t) return null;
+    out.M5 = [...out.M5.slice(0, -1), { t, o: five[0].o, h: Math.max(...five.map((b) => b.h)), l: Math.min(...five.map((b) => b.l)), c: five[4].c }];
     return out;
   }
 }
