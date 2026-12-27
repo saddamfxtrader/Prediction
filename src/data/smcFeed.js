@@ -25,6 +25,8 @@ export const SMC_LATE_MS = 60_000;
 export const SMC_ASK_MS = 10_000;
 /** After a failure a source is asked again at the next candle, then ever more seldom, at least so often. */
 export const SMC_LONGEST_MS = 3_600_000;
+/** The two steps of a close are so far apart at least: never in one turn of the app's loop, which asks twice in it (for the picture and for the sound). */
+export const SMC_STEP_MS = 100;
 const HALF = MS.M5 / 2;
 
 /** Finished candles of one symbol and timeframe, asked for when one has closed: the whole of `keep` once, then only the new ones. */
@@ -84,7 +86,7 @@ export class SmcFeed {
     Object.assign(this, { structures, scores, levels, liquidity, now });
     this.eth = new CandleSource({ symbol: 'ETHUSDT', interval: '5m', ms: MS.M5, keep: STRUCTURE_KEPT, ask, onChange });
     this.days = new CandleSource({ symbol: CONFIG.symbol, interval: '1d', ms: MS.D1, keep: 62, ask, onChange });
-    this.done = new Map(); this.quarters = null; this.run = null; this.last = null; this.broken = null;
+    this.done = new Map(); this.quarters = null; this.stepAt = -Infinity; this.run = null; this.last = null; this.broken = null;
   }
 
   /** live: the data is live; ctx: the M5 engine's context of its running candle, or null. → what the picture shows (shownOf), or null: not known, or not live. */
@@ -92,7 +94,7 @@ export class SmcFeed {
     const now = this.now(), T5 = ctx?.openTime; if (!live || !Number.isFinite(T5)) return null;
     const eth = this.eth.settled(T5, now), days = this.days.settled(T5, now);
     if (this.broken !== T5) {
-      try { if (this.last?.T5 !== T5) this.#five(T5, ctx, eth && days); else this.#one(T5); } catch (e) { this.broken = T5; this.run = this.last = null; console.error('SMC Confluence', e); }
+      try { if (this.last?.T5 !== T5) this.#five(T5, ctx, eth && days, now); else this.#one(T5); } catch (e) { this.broken = T5; this.run = this.last = null; console.error('SMC Confluence', e); }
     }
     return this.last && now < this.#until() ? this.last.shown : null;
   }
@@ -119,12 +121,12 @@ export class SmcFeed {
     };
   }
 
-  /** The M5 close T5. settled: nothing more is to come of the two requests. What only the M15 candles say is worked out by itself, at the call before (often while the requests are still on their way): two short steps, not one long one. */
-  #five(T5, ctx, settled) {
+  /** The M5 close T5. settled: nothing more is to come of the two requests. What only the M15 candles say is worked out by itself, in an earlier turn (often while the requests are still on their way): two short steps, not one long one. */
+  #five(T5, ctx, settled, now) {
     const lists = this.#at(T5, ctx); if (!lists) return;
     const { histories, pools, ...kept } = this.#kept(T5, ctx, lists);
-    if (this.quarters?.list !== lists.m15) { if (settled || histories.M15 || !this.scores) this.quarters = quartersOf(lists.m15, histories.M15); return; } // (not before the score feed has gone through them, while there is time)
-    if (!settled) return; this.done = new Map([...this.done].filter(([key]) => +key.split(':')[1] > T5 - MS.D1));
+    if (this.quarters?.list !== lists.m15) { if (settled || histories.M15 || !this.scores) { this.quarters = quartersOf(lists.m15, histories.M15); this.stepAt = now; } return; } // (not before the score feed has gone through them, while there is time)
+    if (!settled || Math.abs(now - this.stepAt) < SMC_STEP_MS) return; this.done = new Map([...this.done].filter(([key]) => +key.split(':')[1] > T5 - MS.D1));
     const W = world({ ...lists, eth: this.eth.list.length ? this.eth.list : null, days: this.days.list.length ? this.days.list : null, histories, quarters: this.quarters, pools, ...enginesOf(lists, { kept, done: this.done }) });
     this.#say(W, T5, T5); this.#one(T5); // (a page opened in the middle of the candle: the M1 closes since)
   }
