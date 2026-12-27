@@ -1,0 +1,52 @@
+{
+ "about": "BTC; the hits are of 1 January to 13 July 2026: %, its 95 % range by days, times",
+ "patterns in the book": 61,
+ "M1": {
+  "never came": 9,
+  "Engulfing": [
+   49.4,
+   48.5,
+   50.4,
+   10361
+  ],
+  "every pattern, 2025 against 2026, correlation of how far from 50 %": 0.34
+ },
+ "M5": {
+  "never came": 13,
+  "Engulfing": [
+   49.0,
+   48.1,
+   50.0,
+   10775
+  ],
+  "every pattern, 2025 against 2026, correlation of how far from 50 %": 0.07
+ },
+ "M15": {
+  "never came": 14,
+  "Engulfing": [
+   48.0,
+   47.1,
+   48.9,
+   10773
+  ],
+  "every pattern, 2025 against 2026, correlation of how far from 50 %": 0.63
+ },
+ "equal votes to the book's sides": [
+  48.8,
+  48.4,
+  49.2,
+  50644
+ ],
+ "weights of their own": [
+  51.0,
+  50.6,
+  51.4,
+  55769
+ ],
+ "weights of their own, the strongest fifth": [
+  51.7,
+  50.7,
+  52.7,
+  10860
+ ]
+}

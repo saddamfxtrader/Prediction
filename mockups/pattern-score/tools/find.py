@@ -1,0 +1,9 @@
+"""python3 -I tools/find.py FOLDER: what tools/shapes.py and the weights say at the M5 closes of BTC, December 2025 and January 2026 (Binance's months of M1 candles in FOLDER) -> .data/said.json for tools/parity.mjs, and moments for the pictures. Nothing is learnt or measured on them."""
+import sys, os, io, json, zipfile, datetime as dt, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from measure import *
+K = []
+for m in ('2025-12', '2026-01'): z = zipfile.ZipFile(f'{sys.argv[1]}/BTCUSDT-1m-{m}.zip'); K.append(np.loadtxt(io.BytesIO(z.read(z.namelist()[0])), delimiter=',', usecols=(0, 1, 2, 3, 4)))
+K = np.concatenate(K); u = np.where(K[:, 0] > 1e14, K[:, 0] / 1000, K[:, 0]); m1 = tuple(K[:, q] for q in range(1, 5)); i, C, Z = read(m1, 1000); s = score(C, Z); H = np.nan_to_num(heat(m1[3])[(i + 1) * 5 - 1]); at = lambda q: dt.datetime.fromtimestamp(u[0] / 1000 + 300 * (i[q] + 1), dt.timezone.utc).strftime('%Y-%m-%dT%H:%M')
+json.dump({'t0': u[0], 'k': K[:, 1:].tolist(), 'said': [[int(i[q]), float(s[q]), C[q].tolist()] for q in range(3600, len(i), 11)]}, open(f'{HERE}/.data/said.json', 'w'))
+hour = np.array([int(at(q)[11:13]) for q in range(len(i))]); late = (np.arange(len(i)) > 3000)
+for name, g in (('strong up', s > .2), ('strong down', s < -.2), ('up', (s > .1) & (s < .15)), ('down', (s < -.1) & (s > -.15)), ('up and heat says up', (s > .12) & (H < -1.1)), ('down and heat says down', (s < -.12) & (H > 1.1)), ('up, heat down', (s > .1) & (H > 1)), ('down, heat up', (s < -.1) & (H < -1)), ('silent', np.abs(s) < .03)):
+    q = np.where(g & late & (hour > 11) & (hour < 22))[0]; q = np.random.default_rng(5).choice(q, min(7, len(q)), replace=False) if len(q) else q; print(name.ljust(26), *[f'{at(x)} ({s[x]:+.2f}, heat {H[x]:+.1f})' for x in sorted(q)])
