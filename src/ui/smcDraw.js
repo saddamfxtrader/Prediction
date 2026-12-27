@@ -6,7 +6,7 @@ import { dipFront } from './dipDraw.js';
 /*
  * SMC Confluence on the M5 chart (src/analyzers/smcConfluence.js, src/data/smcFeed.js), called from src/ui/pipDraw.js. Only canvas calls: no DOM.
  * Its words stand outside the candles' box, so that without a signal nothing at all lies on the chart but thin lines:
- *  - Left of the candles, under the Footprint's column: which way M1, M5 and M15 go (three arrow heads in this order, without letters) and where price stands between the range's top (premium: red) and bottom (discount: green), a thin needle on a bar; under it SMC, how many of the layers are full (6/10) and the % of the
+ *  - Left of the candles, under the Footprint's column: which way M1, M5 and M15 go (three arrow heads in this order, without letters, in the strip's middle as the bar) and where price stands between the range's top (premium: red) and bottom (discount: green), a thin needle on a bar; under it SMC, how many of the layers are full (6/10) and the % of the
  *    side that is ahead, with its arrow head (it may be the other way than the setup, whose way the layers' colour tells; a new signal: both sides'). A wide window has room for one of the two there: then the first, and the count and the % stand in the gap.
  *  - In the gap right under the candles: the layers, always in the same order. Full, half full, empty, a dot: not known. Their colour is pale until M5 has turned (the layer SHIFT), and strong from then on. Before them what the setup waits for (WAITS M1), or what became of the last signal.
  *  - On the chart only what belongs to a price: the zone's thin bracket with its name, a small hook where the stops were taken and, with a signal, two thin lines: where it is wrong (a cross) and where it is to go (a ring).
@@ -306,18 +306,18 @@ export function smcPicture(a, now = true) {
     },
   };
 
-  /** Which way M1, M5 and M15 go, one under the other in this order, at the left; no letters beside them. y: the middle of the first; not known, or no side: a dash. */
-  function ways(c, line, y, step) { const w = Math.min(S.way * line, 0.85 * step), x = 0.04 * line + w / 2; ['M1', 'M5', 'M15'].forEach((f, i) => { const d = a.tf[f]; if (d) head(c, x, y + i * step, w, d, tone(d)); else dash(c, x, y + i * step, 0.94 * w, line); }); }
+  /** Which way M1, M5 and M15 go, one under the other in this order, in the middle between the picture's edge and the candles (mid); no letters beside them. y: the middle of the first; not known, or no side: a dash. */
+  function ways(c, line, mid, y, step) { const w = Math.min(S.way * line, 0.85 * step); ['M1', 'M5', 'M15'].forEach((f, i) => { const d = a.tf[f]; if (d) head(c, mid, y + i * step, w, d, tone(d)); else dash(c, mid, y + i * step, 0.94 * w, line); }); }
   /** The same in little room (a wide window): the rows closer together, the range lying under them, its bottom at the left. */
-  function brief(c, { line }, y0, h0) {
-    const step = Math.min(0.285, (h0 - 0.2) / 3) * line; ways(c, line, y0 + step / 2, step); if (a.place === null) return;
-    const y = y0 + 3 * step + 0.05 * line, [x, w, h] = [0.04, 0.8, 0.14].map((k) => k * line);
+  function brief(c, { line, area }, y0, h0) {
+    const step = Math.min(0.285, (h0 - 0.2) / 3) * line, mid = area.x / 2; ways(c, line, mid, y0 + step / 2, step); if (a.place === null) return;
+    const y = y0 + 3 * step + 0.05 * line, [w, h] = [0.8, 0.14].map((k) => k * line), x = mid - w / 2;
     c.fillStyle = C.cheap; c.fillRect(x, y, w / 2, h); c.fillStyle = C.dear; c.fillRect(x + w / 2, y, w / 2, h); needle(c, x, y, w, h, a.place, line);
   }
   /** Where there is room (a tall window, the page): which way each timeframe goes, and where price stands between the range's top (premium, red) and bottom (discount, green). */
-  function story(c, { line }, y0) {
-    const step = 0.31 * line; ways(c, line, y0, step); if (a.place === null) return;
-    const top = y0 + 3 * step + 0.02 * line, [x, w, h] = [0.36, 0.14, 1.3].map((k) => k * line);
+  function story(c, { line, area }, y0) {
+    const step = 0.31 * line, mid = area.x / 2; ways(c, line, mid, y0, step); if (a.place === null) return;
+    const top = y0 + 3 * step + 0.02 * line, [w, h] = [0.14, 1.3].map((k) => k * line), x = mid - w / 2;
     c.fillStyle = C.dear; c.fillRect(x, top, w, h / 2); c.fillStyle = C.cheap; c.fillRect(x, top + h / 2, w, h / 2); needle(c, x, top, w, h, a.place, line);
   }
 }
