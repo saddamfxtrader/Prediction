@@ -6,7 +6,7 @@ import { dipFront } from './dipDraw.js';
 /*
  * SMC Confluence on the M5 chart (src/analyzers/smcConfluence.js, src/data/smcFeed.js), called from src/ui/pipDraw.js. Only canvas calls: no DOM.
  * Its words stand outside the candles' box, so that without a signal nothing at all lies on the chart but thin lines:
- *  - Left of the candles, under the Footprint's column: which way M1, M5 and M15 go and where price stands between the range's top (P, premium: red) and bottom (D, discount: green; the letters only on the page, the floating window has a bigger bar instead); under it SMC, how many of the layers are full (6/10) and the % of the
+ *  - Left of the candles, under the Footprint's column: which way M1, M5 and M15 go and where price stands between the range's top (P, premium: red) and bottom (D, discount: green; the letters only on the page, the floating window has a bigger bar with a thin needle instead); under it SMC, how many of the layers are full (6/10) and the % of the
  *    side that is ahead, with its arrow head (it may be the other way than the setup, whose way the layers' colour tells; a new signal: both sides'). A wide window has room for one of the two there: then the first, and the count and the % stand in the gap.
  *  - In the gap right under the candles: the layers, always in the same order. Full, half full, empty, a dot: not known. Before them what the setup waits for (WAITS M1), or what became of the last signal.
  *  - On the chart only what belongs to a price: the zone's thin bracket with its name, a small hook where the stops were taken and, with a signal, two thin lines: where it is wrong (a cross) and where it is to go (a ring).
@@ -67,6 +67,11 @@ function ring(c, x, y, s, color, w) {
 }
 /** Price's place in the range, on its bar. */
 function dot(c, x, y, r, line) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = C.text; c.fill(); c.lineWidth = 0.03 * line; c.strokeStyle = C.dark; c.stroke(); }
+/** The same as a thin needle across the bar (x, y, w, h; lying or upright), at k of its length from the bottom's end: exactly there, whole also at the ends. No dark edge: that would hide how far it is from the middle. */
+function needle(c, x, y, w, h, k, line) {
+  const n = 0.045 * line, o = 0.06 * line, at = Math.max(0, Math.min(1, k)), box = w > h ? [x + (w - n) * at, y - o, n, h + 2 * o] : [x - o, y + (h - n) * (1 - at), w + 2 * o, n];
+  c.fillStyle = C.text; c.fillRect(...box);
+}
 /** One layer: full, its left half full, empty, or dots: not known. */
 function cell(c, x, y, w, h, state, color, edge) {
   const long = w > 3 * h;
@@ -303,19 +308,19 @@ export function smcPicture(a, now = true) {
   function brief(c, { line, text, page }, y0, h0) {
     const u = S.small * line, step = Math.min(0.285, (h0 - 0.2) / 3) * line; ['M1', 'M5', 'M15'].forEach((f, i) => { const d = a.tf[f], y = y0 + (i + 0.5) * step; text(c, f, 0.04 * line, y, u, C.dim); if (d) head(c, 0.755 * line, y, 0.16 * line, d, tone(d)); else dash(c, 0.755 * line, y, 0.15 * line, line); });
     if (a.place === null) return;
-    const y = y0 + 3 * step + 0.12 * line, [x, w, h, r] = (page ? [0.265, 0.375, 0.07, 0.08] : [0.04, 0.8, 0.14, 0.1]).map((k) => k * line); // (the floating window: no letters, the bar in their room too)
+    const y = y0 + 3 * step + 0.12 * line, [x, w, h] = (page ? [0.265, 0.375, 0.07] : [0.04, 0.8, 0.14]).map((k) => k * line), r = 0.08 * line; // (the floating window: no letters, the bar in their room too)
     c.fillStyle = page ? C.discount : C.cheap; c.fillRect(x, y - h / 2, w / 2, h); c.fillStyle = page ? C.premium : C.dear; c.fillRect(x + w / 2, y - h / 2, w / 2, h);
     if (page) { text(c, 'D', 0.13 * line, y, u, C.dim, { align: 'center' }); text(c, 'P', 0.765 * line, y, u, C.dim, { align: 'center' }); }
-    dot(c, x + 0.8 * r + (w - 1.6 * r) * Math.max(0, Math.min(1, a.place)), y, r, line);
+    if (page) dot(c, x + 0.8 * r + (w - 1.6 * r) * Math.max(0, Math.min(1, a.place)), y, r, line); else needle(c, x, y - h / 2, w, h, a.place, line);
   }
   /** Where there is room (a tall window, the page): which way each timeframe goes, and where price stands between the range's top (P, premium) and bottom (D, discount). */
   function story(c, { line, text, page }, y0) {
     const u = S.small * line; let y = y0;
     for (const f of ['M1', 'M5', 'M15']) { const d = a.tf[f]; text(c, f, 0.04 * line, y, u, C.dim); if (d) head(c, 0.755 * line, y, 0.16 * line, d, tone(d)); else dash(c, 0.755 * line, y, 0.15 * line, line); y += 0.31 * line; }
     if (a.place === null) return;
-    const top = y + 0.02 * line, [x, w, h, r] = (page ? [0.56, 0.05, 1.1, 0.09] : [0.36, 0.14, 1.3, 0.12]).map((k) => k * line); // (the floating window: no letters, a bigger bar in the middle)
+    const top = y + 0.02 * line, [x, w, h] = (page ? [0.56, 0.05, 1.1] : [0.36, 0.14, 1.3]).map((k) => k * line); // (the floating window: no letters, a bigger bar in the middle)
     c.fillStyle = page ? C.premium : C.dear; c.fillRect(x, top, w, h / 2); c.fillStyle = page ? C.discount : C.cheap; c.fillRect(x, top + h / 2, w, h / 2);
     if (page) { text(c, 'P', 0.24 * line, top + 0.14 * line, u, C.dim, { align: 'center' }); text(c, 'D', 0.24 * line, top + h - 0.14 * line, u, C.dim, { align: 'center' }); }
-    dot(c, x + w / 2, top + h * (1 - Math.max(0, Math.min(1, a.place))), r, line);
+    if (page) dot(c, x + w / 2, top + h * (1 - Math.max(0, Math.min(1, a.place))), 0.09 * line, line); else needle(c, x, top, w, h, a.place, line);
   }
 }
