@@ -92,7 +92,7 @@ export class SmcFeed {
     const now = this.now(), T5 = ctx?.openTime; if (!live || !Number.isFinite(T5)) return null;
     const eth = this.eth.settled(T5, now), days = this.days.settled(T5, now);
     if (this.broken !== T5) {
-      try { if (this.last?.T5 !== T5) { if (eth && days) this.#five(T5, ctx); } else this.#one(T5); } catch (e) { this.broken = T5; this.run = this.last = null; console.error('SMC Confluence', e); }
+      try { if (this.last?.T5 !== T5) this.#five(T5, ctx, eth && days); else this.#one(T5); } catch (e) { this.broken = T5; this.run = this.last = null; console.error('SMC Confluence', e); }
     }
     return this.last && now < this.#until() ? this.last.shown : null;
   }
@@ -119,11 +119,12 @@ export class SmcFeed {
     };
   }
 
-  /** The M5 close T5. */
-  #five(T5, ctx) {
+  /** The M5 close T5. settled: nothing more is to come of the two requests. What only the M15 candles say is worked out by itself, at the call before (often while the requests are still on their way): two short steps, not one long one. */
+  #five(T5, ctx, settled) {
     const lists = this.#at(T5, ctx); if (!lists) return;
-    const { histories, pools, ...kept } = this.#kept(T5, ctx, lists); this.done = new Map([...this.done].filter(([key]) => +key.split(':')[1] > T5 - MS.D1));
-    if (this.quarters?.list !== lists.m15) this.quarters = quartersOf(lists.m15, histories.M15);
+    const { histories, pools, ...kept } = this.#kept(T5, ctx, lists);
+    if (this.quarters?.list !== lists.m15) { if (settled || histories.M15 || !this.scores) this.quarters = quartersOf(lists.m15, histories.M15); return; } // (not before the score feed has gone through them, while there is time)
+    if (!settled) return; this.done = new Map([...this.done].filter(([key]) => +key.split(':')[1] > T5 - MS.D1));
     const W = world({ ...lists, eth: this.eth.list.length ? this.eth.list : null, days: this.days.list.length ? this.days.list : null, histories, quarters: this.quarters, pools, ...enginesOf(lists, { kept, done: this.done }) });
     this.#say(W, T5, T5); this.#one(T5); // (a page opened in the middle of the candle: the M1 closes since)
   }

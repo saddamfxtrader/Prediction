@@ -46,6 +46,13 @@ export function longPools(days) {
   return all;
 }
 
+/** Whether the candles closed by `end` went beyond a pool since it is known: read off the highest high and the lowest low from each candle on, gone through once for all pools. */
+function farthest(list, ms, end) {
+  let n = list.length; while (n && list[n - 1].t + ms > end) n--;
+  const hi = new Float64Array(n + 1).fill(-Infinity), lo = new Float64Array(n + 1).fill(Infinity); for (let i = n - 1; i >= 0; i--) { hi[i] = Math.max(hi[i + 1], list[i].h); lo[i] = Math.min(lo[i + 1], list[i].l); }
+  return (p) => { let a = 0, b = n; while (a < b) { const m = (a + b) >> 1; if (list[m].t < p.born) a = m + 1; else b = m; } return p.side > 0 ? hi[a] > p.price : lo[a] < p.price; };
+}
+
 /** Every pool of the candles, by when it is known: { side: +1 above (BSL), −1 below (SSL), price, born, life, kind, w, external }. range15: rangesOf M15's external structure. */
 export function poolsKnown({ m5, m15, X5, X15, range15, sessions, days }) {
   const P = [], W = SMC.weight, L = SMC.pool, add = (side, price, born, life, kind, w, external, more) => P.push({ side, price, born, life, kind, w, external, ...more });
@@ -59,8 +66,8 @@ export function poolsKnown({ m5, m15, X5, X15, range15, sessions, days }) {
   for (const e of equals(s5, X5.atr)) add(e.side, e.price, e.born, L.S5, e.side > 0 ? 'iEQH' : 'iEQL', W.EQ5, false);
   for (let i = 1; i < X15.n; i++) if (range15.dir[i] && (range15.held[i] !== range15.held[i - 1] || range15.dir[i] !== range15.dir[i - 1])) add(-range15.dir[i], range15.held[i], X15.t[i] + MS.M15, L.S15, 'RANGE', W.RANGE, true);
   // a pool older than the M5 candles kept: whether price has traded beyond it since is asked of the M15 (or the daily) candles, or it would come back to life
-  const t5 = X5.n ? X5.t[0] : 0, t15 = m15[0]?.t ?? t5, past = (list, ms, a, b, p) => list.some((x) => x.t >= a && x.t + ms <= b && p.side * ((p.side > 0 ? x.h : x.l) - p.price) > 0);
-  return P.filter((p) => p.born >= t5 || p.born + p.life <= t5 || !(past(m15, MS.M15, p.born, t5, p) || (p.born < t15 && past(days ?? [], DAY, p.born, t15 + DAY, p)))).sort((a, b) => a.born - b.born);
+  const t5 = X5.n ? X5.t[0] : 0, t15 = m15[0]?.t ?? t5, past = farthest(m15, MS.M15, t5), pastDay = farthest(days ?? [], DAY, t15 + DAY);
+  return P.filter((p) => p.born >= t5 || p.born + p.life <= t5 || !(past(p) || (p.born < t15 && pastDay(p)))).sort((a, b) => a.born - b.born);
 }
 
 /**
@@ -69,6 +76,7 @@ export function poolsKnown({ m5, m15, X5, X15, range15, sessions, days }) {
  */
 export function sweepsOf(X, pools, breaks) {
   const live = { 1: [], [-1]: [] }, found = new Map(), broken = []; let k = 0;
+  const near = { 1: Infinity, [-1]: Infinity }, due = { 1: Infinity, [-1]: Infinity }, open = { 1: false, [-1]: false }; // of a side's pools: the nearest, the first to grow too old, and whether price is beyond one: most candles have nothing to do with any of them
   const say = (i, side, kind, i0, p) => {
     const id = `${side}:${i}`, e = found.get(id), names = p.kind;
     let price = side > 0 ? Infinity : -Infinity, at = i; for (let q = i0; q <= i; q++) { const x = side > 0 ? X.l[q] : X.h[q]; if (side * (price - x) >= 0) { price = x; at = q; } }
@@ -79,19 +87,19 @@ export function sweepsOf(X, pools, breaks) {
   const failing = new Map(); for (const b of breaks) if (b.failAt < Infinity) { const i = b.i + Math.round((b.failAt - b.close) / X.ms); (failing.get(i) ?? failing.set(i, []).get(i)).push(b); }
   for (let i = 1; i < X.n; i++) {
     const A = X.atr[i - 1], t = X.t[i];
-    for (; k < pools.length && pools[k].born <= t; k++) live[pools[k].side].push({ ...pools[k], run: 0, from: -1 });
+    for (; k < pools.length && pools[k].born <= t; k++) { const p = pools[k], s = p.side, end = p.born + p.life; live[s].push({ ...p, run: 0, from: -1, key: s * p.price, end }); near[s] = Math.min(near[s], s * p.price); due[s] = Math.min(due[s], end); }
     if (!(A > 0)) continue;
     for (const s of [1, -1]) { // s: +1 pools above
-      const edge = s > 0 ? X.h[i] : X.l[i], c = X.c[i]; let keep = 0;
-      for (const p of live[s]) {
-        if (t >= p.born + p.life && !p.run) continue;
+      const edge = s > 0 ? X.h[i] : X.l[i], c = X.c[i], far = s * edge; if (!open[s] && far < near[s] && t < due[s]) continue;
+      const list = live[s]; let keep = 0;
+      for (const p of list) {
+        if (!p.run) { if (t >= p.end) continue; if (far < p.key) { list[keep++] = p; continue; } }
         const pen = (s * (edge - p.price)) / A, cb = (s * (c - p.price)) / A;
-        if (pen < 0 && cb <= 0 && !p.run) { live[s][keep++] = p; continue; }
         if (cb >= BREAK_MARGIN || (cb > 0 && p.run + 1 >= BREAK_CLOSES)) { broken.push({ i, side: s, price: p.price, external: p.external, w: p.w, kind: p.kind, session: p.session }); continue; }
-        if (cb > 0) { if (!p.run) p.from = i; p.run++; live[s][keep++] = p; continue; }
-        if (p.run) say(i, -s, 'SWEEP', p.from, p); else if (pen >= SWEEP_ATR) say(i, -s, 'GRAB', i, p); else live[s][keep++] = p; // (a touch of less: nothing was taken)
+        if (cb > 0) { if (!p.run) p.from = i; p.run++; list[keep++] = p; continue; }
+        if (p.run) say(i, -s, 'SWEEP', p.from, p); else if (pen >= SWEEP_ATR) say(i, -s, 'GRAB', i, p); else list[keep++] = p; // (a touch of less: nothing was taken)
       }
-      live[s].length = keep;
+      list.length = keep; let n = Infinity, d = Infinity, o = false; for (const p of list) { if (p.key < n) n = p.key; if (p.end < d) d = p.end; if (p.run) o = true; } near[s] = n; due[s] = d; open[s] = o;
     }
     for (const b of failing.get(i) ?? []) { // a break that failed: its swing's stops were taken, however far it had closed beyond
       let was = null; for (let q = broken.length - 1; q >= 0 && broken[q].i >= b.i && !was; q--) if (broken[q].side === b.side && broken[q].price === b.L) was = broken[q];

@@ -56,9 +56,15 @@ test('the newest M5 candle is the exchange\'s, made of its five M1 candles, howe
 
 test('§16, test 18: what the other feeds keep of the very same candles is read, not worked out again, and says the same', async () => {
   const L = windowOf(S, T0), H = { M1: scoreHistory(L.m1, 'M1'), M5: scoreHistory(L.m5, 'M5'), M15: scoreHistory(L.m15, 'M15') }, tl = trendlineHistory(L.m5), pools = poolsOf(L.m15, L.m5.filter((b) => b.t >= L.m15.at(-1).t + MS.M15)), scores = { histories: {} }, liquidity = { last: null }, A = app(S, { scores, liquidity });
-  A.come(T0); const { M1, M15 } = A.structures.state; for (const [tf, list] of [['M1', M1.candles], ['M5', A.ctx.closed], ['M15', M15.candles]]) scores.histories[tf] = { list, history: H[tf] }; A.ctx.tl = tl; liquidity.last = { m15: M15.candles, m5: A.ctx.closed, open: T0, pools }; await wait(); A.say();
+  A.come(T0); const { M1, M15 } = A.structures.state; for (const [tf, list] of [['M1', M1.candles], ['M5', A.ctx.closed], ['M15', M15.candles]]) scores.histories[tf] = { list, history: H[tf] }; A.ctx.tl = tl; liquidity.last = { m15: M15.candles, m5: A.ctx.closed, open: T0, pools }; await wait(); assert.equal(A.say(), null, 'first what only M15 says, by itself'); assert.ok(A.say());
   const W = A.feed.last.W; for (const tf of ['M1', 'M5', 'M15']) assert.equal(W.H[tf], H[tf], `${tf}: the very object`); assert.equal(W.poolsAt(T0), pools); assert.equal(W.poolsAt(T0 - MS.M5), undefined, 'an older close: its own'); assert.equal(JSON.stringify(A.feed.explain()), JSON.stringify(engine(T0)));
-  const B = app(S, { scores: { histories: Object.fromEntries(Object.entries(scores.histories).map(([tf, x]) => [tf, { list: [...x.list], history: { ...x.history, wrong: true } }])) }, liquidity: { last: { ...liquidity.last, open: T0 - MS.M5, pools: null } } }); await B.at(T0); assert.ok(['M1', 'M5', 'M15'].every((tf) => !B.feed.last.W.H[tf].wrong), 'another list\'s results are left alone'); assert.equal(JSON.stringify(B.feed.explain()), JSON.stringify(engine(T0)));
+  const B = app(S, { scores: { histories: Object.fromEntries(Object.entries(scores.histories).map(([tf, x]) => [tf, { list: [...x.list], history: { ...x.history, wrong: true } }])) }, liquidity: { last: { ...liquidity.last, open: T0 - MS.M5, pools: null } } }); await B.at(T0); B.say(); assert.ok(['M1', 'M5', 'M15'].every((tf) => !B.feed.last.W.H[tf].wrong), 'another list\'s results are left alone'); assert.equal(JSON.stringify(B.feed.explain()), JSON.stringify(engine(T0)));
+});
+
+test('an M15 close is worked out in two steps, a call each; an M5 close in between in one; the last answer stays meanwhile', async () => {
+  const quarter = Math.ceil(T0 / MS.M15) * MS.M15, A = app(S, { ask: none }); await A.at(quarter - MS.M5); const was = A.say(); assert.ok(was);
+  A.come(quarter); await wait(); const kept = A.feed.quarters; assert.equal(kept.list, A.structures.state.M15.candles, 'M15 is done while the requests are on their way'); assert.equal(A.feed.last.T5, quarter - MS.M5); assert.ok(A.say()); assert.equal(A.feed.last.T5, quarter); assert.equal(A.feed.quarters, kept);
+  A.come(quarter + MS.M5); await wait(); A.say(); assert.equal(A.feed.last.T5, quarter + MS.M5); assert.equal(A.feed.quarters, kept, 'the same until the next M15 close'); assert.equal(JSON.stringify(A.feed.explain()), JSON.stringify(engine(quarter + MS.M5, { eth: null, days: null })));
 });
 
 test('a page opened anew says what the one that has run says, at M5 closes and M1 closes', async () => {

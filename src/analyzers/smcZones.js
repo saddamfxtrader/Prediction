@@ -12,12 +12,11 @@ const near = (z) => (z.side > 0 ? z.hi : z.lo), far = (z) => (z.side > 0 ? z.lo 
 
 /** The closes that ended a zone's freshness: first beyond its middle, first beyond its far edge; from candle a on, until it is too old. */
 function live(z, X, a) {
-  const mid = (z.lo + z.hi) / 2, edge = far(z), s = z.side; z.midAt = Infinity; z.badAt = Infinity; z.badI = -1;
-  for (let i = a; i < X.n && X.t[i] + X.ms <= z.end; i++) {
-    const c = X.c[i];
-    if (z.midAt === Infinity && s * (c - mid) < 0) z.midAt = X.t[i] + X.ms;
-    if (s * (c - edge) < 0) { z.badAt = X.t[i] + X.ms; z.badI = i; break; }
-  }
+  const c = X.c, s = z.side, mid = s * ((z.lo + z.hi) / 2), edge = s * far(z), last = indexAt(X, z.end); let i = a; z.midAt = Infinity; z.badAt = Infinity; z.badI = -1;
+  while (i <= last && s * c[i] >= mid) i++; // (the middle comes before the far edge)
+  if (i > last) return z; z.midAt = X.t[i] + X.ms;
+  while (i <= last && s * c[i] >= edge) i++;
+  if (i <= last) { z.badAt = X.t[i] + X.ms; z.badI = i; }
   return z;
 }
 /** The move that ended at candle i one way: from the farthest price the other way of the 12 candles before. */
@@ -90,9 +89,12 @@ export function zonesOf(X, tf, { disp, gaps, breaks, sweeps = [] }) {
 
 /** The first M5 candle after a zone was known that reached it (its close; Infinity: none), for all zones. */
 export function touches(zones, X5) {
+  const { t, h, l, n } = X5;
   for (const z of zones) {
-    let i = indexAt(X5, z.born) + 1; z.tapAt = Infinity; const stop = Math.min(z.end, z.badAt === Infinity ? Infinity : z.badAt);
-    for (; i < X5.n && X5.t[i] < stop; i++) if (X5.t[i] >= z.born && X5.l[i] <= z.hi && X5.h[i] >= z.lo) { z.tapAt = X5.t[i] + MS.M5; break; }
+    const { lo, hi, born } = z, stop = Math.min(z.end, z.badAt); let i = indexAt(X5, born) + 1; z.tapAt = Infinity;
+    while (i < n && t[i] < born) i++;
+    while (i < n && (l[i] > hi || h[i] < lo) && t[i] < stop) i++;
+    if (i < n && t[i] < stop) z.tapAt = t[i] + MS.M5;
   }
   return zones;
 }
