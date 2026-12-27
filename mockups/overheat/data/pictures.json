@@ -1,0 +1,132 @@
+{
+ "pictures without a design that differ from the app": 0,
+ "pictures not live with anything new": 0,
+ "rows": [
+  {
+   "size": "wide",
+   "design": "OH1",
+   "shown in": "8 of 10",
+   "% of the chart touched": 0.43,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "OH2",
+   "shown in": "8 of 10",
+   "% of the chart touched": 1.07,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "OH3",
+   "shown in": "8 of 10",
+   "% of the chart touched": 0.09,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "OH4",
+   "shown in": "8 of 10",
+   "% of the chart touched": 0,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "OH5",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.27,
+   "without its plate": 0
+  },
+  {
+   "size": "wide",
+   "design": "OH6",
+   "shown in": "8 of 10",
+   "% of the chart touched": 1.24,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "OH1",
+   "shown in": "8 of 10",
+   "% of the chart touched": 0.17,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "OH2",
+   "shown in": "8 of 10",
+   "% of the chart touched": 1.36,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "OH3",
+   "shown in": "8 of 10",
+   "% of the chart touched": 0.04,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "OH4",
+   "shown in": "8 of 10",
+   "% of the chart touched": 0,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "OH5",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.11,
+   "without its plate": 0
+  },
+  {
+   "size": "tall",
+   "design": "OH6",
+   "shown in": "8 of 10",
+   "% of the chart touched": 1.42,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "OH1",
+   "shown in": "8 of 10",
+   "% of the chart touched": 0.23,
+   "without its plate": 1
+  },
+  {
+   "size": "board",
+   "design": "OH2",
+   "shown in": "8 of 10",
+   "% of the chart touched": 1.27,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "OH3",
+   "shown in": "8 of 10",
+   "% of the chart touched": 0.05,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "OH4",
+   "shown in": "8 of 10",
+   "% of the chart touched": 0,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "OH5",
+   "shown in": "10 of 10",
+   "% of the chart touched": 0.2,
+   "without its plate": 0
+  },
+  {
+   "size": "board",
+   "design": "OH6",
+   "shown in": "8 of 10",
+   "% of the chart touched": 1.36,
+   "without its plate": 1
+  }
+ ]
+}
