@@ -123,6 +123,7 @@ import { ROLES as LEVEL_ROLES, STATES as LEVEL_STATES } from '../analyzers/level
 import { trendlinesOf, trendBack, trendFront, trendSegments } from './trendDraw.js';
 import { trendlineRowsOf, trendlineRows, TL_ROW } from './trendlineRow.js';
 import { rangeRowsOf, rangeRows } from './rangeRow.js';
+import { rowLeanOf, rowLean, leanRoom } from './rowLeanDraw.js';
 import { doublesOf, doubleBack, doubleFront } from './doubleDraw.js';
 import { patternsOf, patternBack, patternFront } from './patternDraw.js';
 import { engulfOf, engulfBack } from './engulfDraw.js';
@@ -1015,10 +1016,13 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // at the chart's top left the volatility's row, under it the M1 and M15 trendlines in two rows of words, under them their ranges in two (undefined: none, the chart as ever)
   const taken = [], vs = VOL_SIZE * line, vy = area.y + TL_ROW.y * line;
   if (ex.vol !== undefined) taken.push({ x0: area.x, x1: area.x + volLine(c, ex.vol, area.x, vy, vs, right - area.x, rimmed), y0: area.y, y1: vy + vs / 2 });
-  const rowsEnd = ex.trendlineRows ? trendlineRows(c, ex.trendlineRows, { area, right, line, measure, text: rimmed, colors: ADX_COLORS }) : null;
+  // (right before their M1 / M15 which way each leans: the rows begin that much further right; undefined: at the edge, as ever)
+  const beside = ex.rowLean ? { ...area, x: area.x + leanRoom(c, { line, measure }) } : area;
+  const rowsEnd = ex.trendlineRows ? trendlineRows(c, ex.trendlineRows, { area: beside, right, line, measure, text: rimmed, colors: ADX_COLORS }) : null;
   if (rowsEnd) taken.push({ x0: area.x, x1: rowsEnd.x1, y0: area.y, y1: rowsEnd.y1 });
-  const rangesEnd = ex.rangeRows ? rangeRows(c, ex.rangeRows, { area, right, line, measure, text: rimmed, plain: text, colors: ADX_COLORS }) : null;
+  const rangesEnd = ex.rangeRows ? rangeRows(c, ex.rangeRows, { area: beside, right, line, measure, text: rimmed, plain: text, colors: ADX_COLORS }) : null;
   if (rangesEnd) taken.push({ x0: area.x, x1: rangesEnd.x1, y0: area.y, y1: rangesEnd.y1 });
+  if (ex.rowLean) rowLean(c, ex.rowLean, [rowsEnd && 'trendline', rangesEnd && 'range'], { area, line, measure, text: rimmed, colors: ADX_COLORS });
   const whaleY = ex.foot && ex.whale ? whalePlace({ area, line }) : null, under = whaleY === null ? 0 : WHALE_SIZE.row; // the Whale Tracker: the row under the Footprint's column, and the lines it takes there
   const eventAt = ex.event ? eventPlace(c, ex.event, { area, line, lower: under, vol: ex.vol !== undefined ? { x1: taken[0].x1, y: vy } : null }, measure) : null; // the Event Risk Clock: in the Footprint's strip, no room of the chart
   if (eventAt && !eventAt.tile) taken.push(eventAt); // (a chart too low for that: after the volatility's row, as one of the rows)
@@ -1032,6 +1036,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const firstRow = [ex.vol !== undefined ? taken[0] : null, eventAt && !eventAt.tile ? eventAt : null].filter(Boolean); // what stands as high as those tiles at the left (the letters of the trendlines' rows begin under them)
   const scoreAt = PS && oddsAt ? patternPlace(c, { whole: scoreFuse > 0, beside: fireAt ?? poolAt ?? oddsAt, line, rows: firstRow }, measure) : null, firstAt = scoreAt ?? fireAt; // (firstAt: the row's first tile, but for the pool's)
   const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken, touch: ex.touch ?? null, clear: firstAt ? { ...firstAt, x1: (poolAt ?? fireAt ?? firstAt).x1 } : poolAt }) : null;
+  if (tab) tab.stemBy = beside.x - area.x; // (its stem stays in the gap after the rows' M1 and M15, which stand that much further right)
   // the Close Odds right under the time left, Draw on Liquidity left of it, Overheat left of both and Pattern Score left of all, over the candles: every word and plate keeps clear of their places (that label never comes so far as the first, and turns under the rows before the others)
   if (oddsAt) taken.push(oddsAt);
   if (poolAt) taken.push(poolAt);
@@ -1263,7 +1268,7 @@ function levelTab(c, lv, P, { y, area, right, line, rows, touch, clear = null })
 /** Draws the label over the candles: a dark tab with a violet rim, so what is behind it does not disturb its letters. */
 function tabFront(c, lv, tab, line) {
   const { x0, x1, y0, y1, size, tone } = tab, cy = (y0 + y1) / 2, rim = Math.max(1.5, 0.024 * line);
-  if (tab.stem !== null) { c.fillStyle = tone; c.fillRect(x0 + measure(c, 'M15', TL_ROW.size * line) + 0.2 * TL_ROW.size * line - rim / 2, tab.stem, rim, y0 - tab.stem); } // (in the gap after the rows' M1 and M15)
+  if (tab.stem !== null) { c.fillStyle = tone; c.fillRect(x0 + tab.stemBy + measure(c, 'M15', TL_ROW.size * line) + 0.2 * TL_ROW.size * line - rim / 2, tab.stem, rim, y0 - tab.stem); } // (in the gap after the rows' M1 and M15)
   roundRect(c, x0, y0, x1 - x0, y1 - y0, 0.1 * line);
   c.fillStyle = LEVEL_COLORS.tab; c.fill();
   if (tab.touch !== null) { touchStrip(c, tab, line, tab.touch, { roundRect }); roundRect(c, x0, y0, x1 - x0, y1 - y0, 0.1 * line); }
@@ -1871,6 +1876,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     trendlines: model.trendlines == null ? undefined : trendlinesOf(model.trendlines),
     trendlineRows: model.trendlineRows == null ? undefined : trendlineRowsOf(model.trendlineRows),
     rangeRows: model.rangeRows == null ? undefined : rangeRowsOf(model.rangeRows),
+    rowLean: model.rowLean == null ? undefined : rowLeanOf(model.rowLean) ?? undefined,
     doubles: model.doubles == null ? undefined : doublesOf(model.doubles),
     patterns: model.patterns == null ? undefined : patternsOf(model.patterns),
     engulfing: model.engulfing == null ? undefined : engulfOf(model.engulfing),

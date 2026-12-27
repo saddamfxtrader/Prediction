@@ -17,6 +17,7 @@ import { FiveFeed } from './data/fiveFeed.js';
 import { TrendlineFeed } from './data/trendlineFeed.js';
 import { TrendlineRowFeed } from './data/trendlineRowFeed.js';
 import { RangeRowFeed } from './data/rangeRowFeed.js';
+import { RowLeanFeed } from './data/rowLeanFeed.js';
 import { DoubleFeed } from './data/doubleFeed.js';
 import { PatternFeed } from './data/patternFeed.js';
 import { MarketScoreFeed } from './data/marketScoreFeed.js';
@@ -104,6 +105,8 @@ const trendlineFeed = new TrendlineFeed();
 const trendlineRowFeed = new TrendlineRowFeed({ structures, seconds: market.seconds });
 /** The ranges of M1 and M15 for the two rows under those, by the M5 ranges' own engine: the same candles and the kept seconds, asks for nothing. */
 const rangeRowFeed = new RangeRowFeed({ structures, seconds: market.seconds });
+/** Which way each of those four rows leans (the arrow and the % right before its M1 / M15): read from the rows themselves, asks for nothing. */
+const rowLeanFeed = new RowLeanFeed({ structures, ranges: rangeRowFeed });
 /** The double top / bottom engine: the M5 engine's finished candles (its context) and the running candle, asks for nothing. */
 const doubleFeed = new DoubleFeed();
 /** The head & shoulders and flag engines: the same finished candles and the running candle, asks for nothing; a double top / bottom goes first. */
@@ -213,6 +216,7 @@ let shared = { at: -Infinity, model: null };
 function sharedModel() {
   const t = performance.now();
   if (!shared.model || t - shared.at > 150) shared = { at: t, model: pipModel() };
+  shared.model.rowLean ??= rowLeanFeed.value(shared.model); // (of the rows of this very model)
   return shared.model;
 }
 /** The dashboard's picture: the floating window's model, its chart with every finished candle (chartBoard scrolls it). */
