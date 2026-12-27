@@ -1,0 +1,20 @@
+{
+ "one line (270 x 28 px)": {
+  "top left": "40 %",
+  "top middle": "25 %",
+  "top right": "35 %",
+  "bottom left": "42 %",
+  "bottom middle": "25 %",
+  "bottom right": "33 %",
+  "closes": 1084
+ },
+ "a tile (270 x 79 px)": {
+  "top left": "50 %",
+  "top middle": "43 %",
+  "top right": "48 %",
+  "bottom left": "50 %",
+  "bottom middle": "40 %",
+  "bottom right": "44 %",
+  "closes": 1084
+ }
+}
