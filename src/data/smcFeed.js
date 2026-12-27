@@ -1,4 +1,4 @@
-import { world, withEth, withMinutes, minutesOf, quartersOf, smcRun, smcAt, minuteMatters, featuresOf } from '../analyzers/smcConfluence.js';
+import { world, withEth, withMinutes, minutesOf, quartersOf, smcRun, smcAt, minuteMatters } from '../analyzers/smcConfluence.js';
 import { MS } from '../analyzers/smcContext.js';
 import { boardsOf, holdLevel, readLevel } from '../analyzers/levels.js';
 import { trendlineHistory, trendlineReading } from '../analyzers/trendlines.js';
@@ -154,7 +154,4 @@ export class SmcFeed {
 
   /** The latest answer whole, with every condition and layer: why it says what it says. null before the first. */
   explain() { return this.last?.answer ?? null; }
-
-  /** Every feature of Smart Money Concepts at the last M5 close (smcConfluence.js FEATURES), for the list on the page: worked out when it is asked for, once an answer. null: nothing is known. */
-  features() { const L = this.last; if (!L?.answer) return null; return (L.features ??= featuresOf(L.W, L.T5, L.answer)); }
 }

@@ -1832,7 +1832,7 @@ CPI-এর পরের ১৫ মিনিটে দাম Expected Move-এর
 ## SMC Confluence (চার্টের নিচের দশ ঘর ও `SMC` ফলক) কীভাবে পড়া হয়
 **Smart Money Concepts-এর পুরো ক্রমটি একসাথে মেলে কি না দেখে:** কোথাও Stop নেওয়া হয়েছে (Liquidity), তারপর M5 জোরে ঘুরেছে, দাম সেই চালের Zone-এ ফিরেছে, সেখানে M1 ঘুরেছে। M1, M5, M15, H1 ও H4 দেখে; ১০টি স্তর, ভেতরে ২৮টি শর্ত। উত্তর পাঁচটি: `STRONG BUY` · `BUY` · `STRONG SELL` · `SELL` · `NO TRADE`।
 
-![SMC Confluence: 10/10-এর মুহূর্ত, সাধারণ সময়, সংকেতের কাছ থেকে দেখা, ARMED ও RUNNING, পেজের চার্ট আর টোকা দিলে যে তালিকা খোলে](docs/pip-smc-confluence.png)
+![SMC Confluence: 10/10-এর মুহূর্ত, সাধারণ সময়, সংকেতের কাছ থেকে দেখা, ARMED ও RUNNING, পেজের চার্ট আর লম্বা ভাসমান উইন্ডো](docs/pip-smc-confluence.png)
 
 > ⚠️ **% জেতার সম্ভাবনা নয়।** `▼ 66%` মানে SMC-র শর্তগুলোর ওজনের কতটা SELL-এর পক্ষে। এই সংকেতের পরে দাম কোথায় যায় তা **মাপা হয়নি** (মালিকের সিদ্ধান্ত), তাই এটি লাভজনক কি না কেউ জানে না। `10/10`-ও নিশ্চয়তা নয়।
 
@@ -1855,7 +1855,7 @@ CPI-এর পরের ১৫ মিনিটে দাম Expected Move-এর
 | **কিছু নেই** | ডেটা LIVE নয়, বা কোনো টাইমফ্রেমের ক্যান্ডেল আসেনি |
 
 - **বেশির ভাগ সময় (প্রায় ৭৪%) কোনো Setup-ই থাকে না**, তখন চার্টে কিছু পড়ে না, শুধু বাঁয়ে দিক, আর গোনা ও দশ ঘর।
-- **পেজের চার্টে টোকা:** বাঁয়ের ফিতার নিচের অংশে, দশ ঘরের ওপর বা ফলকে টোকা দিলে পুরো তালিকা খোলে: প্রতিটি স্তর ও কারণ, ২৮টি শর্ত (দিক, কারণ, ওজন, পক্ষে না বিপক্ষে), আর ৫৩টি SMC ফিচার এখন কী বলছে। ✕ বা Escape-এ বন্ধ। ভাসমান উইন্ডোয় তালিকা নেই, কারণ সেখানে ছোঁয়া ফোনের নিজের।
+- **ছুঁলে কিছু খোলে না:** SMC-র সবটুকু চার্টেই। আগে পেজের চার্টে টোকা দিলে একটি তালিকা খুলত; মালিকের কথায় সেটি সরানো হয়েছে।
 - **শব্দ:** নতুন সংকেতে একবার: একটি টানা সুর, তারপর দ্রুত তিনটি; BUY-তে ওঠে, SELL-এ নামে। STRONG-এ দৌড়টি দুবার, `10/10`-এ শেষে একসাথে তিন সুর। একই Setup পরে STRONG হলে আরেকবার। প্রথম মিনিটেই বাজে, রিলোডে আবার নয়।
 - **অন্য চিহ্নের সাথে গোলাবেন না:** ওপরের `BUY` ও `SELL` কার্ড Midline-এর, `STRONG UP` ৫ মিনিটের সংকেতের, নিচের E/I লাইনের কার্ডও আলাদা। এই ইঞ্জিনের সংকেতে সব সময় `SMC` শব্দটি থাকে।
 
@@ -1947,9 +1947,9 @@ CPI-এর পরের ১৫ মিনিটে দাম Expected Move-এর
 - **সংজ্ঞাগুলো এই প্রজেক্টের নিজের।** SMC-র সবার মানা কোনো মাপ নেই; অন্য টুলের Order Block বা CHoCH আলাদা জায়গায় হতে পারে।
 - **Liquidity দাম দেখে আন্দাজ করা।** আসল Stop কোথায় আছে তা কেউ দেখতে পায় না।
 - শুধু Binance Spot-এর ডেটা।
-- **ছোট বা চারকোনা উইন্ডোয় ফলক ছোট হয়,** আর DIP বা ৫ মিনিটের ফলকের মিনিটটিতে Zone-এর নাম বা কিছু শব্দ না-ও থাকতে পারে (চার্টের ২.৫%-এর বেশি না ঢাকার সীমা)। সবটুকু পেজের তালিকায় থাকে।
+- **ছোট বা চারকোনা উইন্ডোয় ফলক ছোট হয়,** আর DIP বা ৫ মিনিটের ফলকের মিনিটটিতে Zone-এর নাম বা কিছু শব্দ না-ও থাকতে পারে (চার্টের ২.৫%-এর বেশি না ঢাকার সীমা)।
 
-**টেস্ট** (১০৫টি): `tests/smcDefinitions.test.js` (প্রতিটি সংজ্ঞা হাতে বানানো ক্যান্ডেলে, দুই দিকেই), `smcRules.test.js` (শর্ত, স্তর, বাধা; একই ঘটনা দুবার না গোনা), `smcIdeal.test.js` (আদর্শ ক্রমে 10/10, উল্টো দামে উল্টো 10/10), `smcAhead.test.js` (পরের ক্যান্ডেল না দেখা; এগিয়ে চলা আর শুরু থেকে চালানো একই), `smcAgain.test.js` (FVG, Order Block ও Sweep আলাদা করে লেখা দ্বিতীয় কোডে হুবহু মিল), `smcFeatures.test.js` (৫৩টি ফিচারের প্রতিটি), `smcFeed.test.js` (রিলোডে একই, ডেটা না এলে কী হয়, দুটির বেশি অনুরোধ নেই), `smcDraw.test.js`, `smcCard.test.js` ও `smcSound.test.js` (LIVE না হলে ছবি হুবহু আগের মতো, জায়গার সীমা, তালিকা, শব্দ একবারই)। সংজ্ঞা, গোনা, মাপ ও টুল: `mockups/smc-confluence/README.md`।
+**টেস্ট** (৯৯টি): `tests/smcDefinitions.test.js` (প্রতিটি সংজ্ঞা হাতে বানানো ক্যান্ডেলে, দুই দিকেই), `smcRules.test.js` (শর্ত, স্তর, বাধা; একই ঘটনা দুবার না গোনা), `smcIdeal.test.js` (আদর্শ ক্রমে 10/10, উল্টো দামে উল্টো 10/10), `smcAhead.test.js` (পরের ক্যান্ডেল না দেখা; এগিয়ে চলা আর শুরু থেকে চালানো একই), `smcAgain.test.js` (FVG, Order Block ও Sweep আলাদা করে লেখা দ্বিতীয় কোডে হুবহু মিল), `smcFeatures.test.js` (৫৩টি ফিচারের প্রতিটি), `smcFeed.test.js` (রিলোডে একই, ডেটা না এলে কী হয়, দুটির বেশি অনুরোধ নেই), `smcDraw.test.js` ও `smcSound.test.js` (LIVE না হলে ছবি হুবহু আগের মতো, জায়গার সীমা, শব্দ একবারই)। সংজ্ঞা, গোনা, মাপ ও টুল: `mockups/smc-confluence/README.md`।
 
 ## ডেটা
 - Binance-এর public market-data (key ছাড়া): একটি WebSocket (শুধু aggTrade), আর REST। এর বাইরে শুধু Volume ইঞ্জিনের Futures আর Midline-এর উৎসগুলো (নিচে)।
@@ -1995,7 +1995,7 @@ npm start
 npm test
 ```
 
-এখন ৯৩৯টি টেস্ট, সবই পাস।
+এখন ৯৩৩টি টেস্ট, সবই পাস।
 
 ## ফাইল
 - `index.html`, `styles.css`: পেজ (সেশন, তার নিচে চার্ট, Pop out)।
@@ -2018,7 +2018,7 @@ npm test
 - `src/analyzers/liquidity.js`: Draw on Liquidity (কাছের দুই না-ছোঁয়া Liquidity-র কোনটি আগে); সংখ্যা `LIQUIDITY`-এ। `src/data/liquidityFeed.js`: তার ডেটা, অন্য ফিড থেকে শুধু পড়ে। `src/ui/liquidityDraw.js`: Close Odds-এর বাঁয়ে টাইল ও ডান কিনারার তির; মাপ `LIQUIDITY_SIZE`-এ।
 - `src/analyzers/overheat.js`: Overheat (M1-এ টানা দৌড়ে গরম হলে ফেরার দিক); সব সংখ্যা `HEAT`-এ। `src/data/overheatFeed.js`: তার ডেটা, অন্য ফিড থেকে শুধু পড়ে। `src/ui/overheatDraw.js`: আগুনের টাইল ও ক্যান্ডেলের আভা; মাপ `HEAT_SIZE`-এ।
 - `src/analyzers/patternScore.js`: Pattern Score (তিন টাইমফ্রেমের ক্যান্ডেলের গড়ন থেকে পরের M5 ক্যান্ডেলের দিক); সীমার সংখ্যা `PATTERN_SCORE`-এ। `src/analyzers/patternScoreTable.js`: শেখা ওজন, তালাবদ্ধ। `src/data/patternScoreFeed.js`: তার ডেটা, অন্য ফিড থেকে শুধু পড়ে। `src/ui/patternScoreDraw.js`: তার টাইল, চিকন ও পুরো; মাপ `PATTERN_SIZE`-এ।
-- `src/analyzers/smcContext.js`, `smcZones.js`, `smcLiquidity.js`, `smcStory.js`, `smcConfluence.js`: SMC Confluence (চাল ও Range; Zone; Liquidity ও Sweep; H1/H4, সেশন, SMT; ২৮ শর্ত, ১০ স্তর ও সংকেত); সব সংখ্যা `SMC`-এ, ওজন `CONDITIONS`-এ। `src/data/smcFeed.js`: তার ডেটা। `src/ui/smcDraw.js`: চার্টের ছবি; মাপ `SMC_SIZE` ও `SMC_MOST`-এ। `src/ui/smcCard.js`: পেজের চার্টে টোকা দিলে যে তালিকা খোলে।
+- `src/analyzers/smcContext.js`, `smcZones.js`, `smcLiquidity.js`, `smcStory.js`, `smcConfluence.js`: SMC Confluence (চাল ও Range; Zone; Liquidity ও Sweep; H1/H4, সেশন, SMT; ২৮ শর্ত, ১০ স্তর ও সংকেত); সব সংখ্যা `SMC`-এ, ওজন `CONDITIONS`-এ। `src/data/smcFeed.js`: তার ডেটা। `src/ui/smcDraw.js`: চার্টের ছবি; মাপ `SMC_SIZE` ও `SMC_MOST`-এ।
 - `src/analyzers/absorption.js`: Level Absorption (Key Level-এ আঘাত, টিকেছে না ভেঙেছে); সীমার সংখ্যা `ABSORB`-এ। `src/data/absorbFeed.js`: তার ডেটা, অন্য ফিড থেকে শুধু পড়ে। `src/ui/absorbDraw.js`: লেভেলের দাগে তার দেয়াল, আর লেবেলের গায়ে M1 · M5 · M15-এর সারি (মাপ `ABSORB_ROW`-এ)।
 - `src/analyzers/touch.js`: Touch Probability (৩০ মিনিটে Key Level ছোঁয়ার সম্ভাবনা); সব সংখ্যা `TOUCH`-এ। `src/data/touchFeed.js`: তার ডেটা, অন্য ফিড থেকে শুধু পড়ে। `src/ui/touchDraw.js`: লেভেলের লেবেলে % ও তলার সরু দাগ।
 - `src/analyzers/breaks.js`: Break Watch (Key Level ভাঙার পর কটি M5 ক্লোজ টিকল, FAKE না HELD); সব সংখ্যা `BREAKS`-এ। `src/data/breakFeed.js`: আগের প্রতিটি ক্যান্ডেলে চার্টে কোন লেভেল ছিল, রাখা ক্যান্ডেল থেকে লেভেলের নিজের নিয়মেই আবার বের করে। `src/ui/breakDraw.js`: ভাঙা দামে রেখা, পুঁতি ও শব্দ।

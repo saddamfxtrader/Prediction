@@ -144,7 +144,7 @@ test('price\'s mark on the range\'s bar: in the green half below the middle, in 
 
 test('it only draws: no request, timer, storage or clock of its own, no feed; its files are in the offline shell', () => {
   const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), bare = (f) => file(f).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, ''), sw = file('sw.js');
-  for (const f of ['src/ui/smcDraw.js', 'src/ui/smcCard.js', 'src/data/smcFeed.js', 'src/analyzers/smcConfluence.js', 'src/analyzers/smcContext.js', 'src/analyzers/smcZones.js', 'src/analyzers/smcLiquidity.js', 'src/analyzers/smcStory.js']) assert.ok(sw.includes(`'./${f}'`), f);
-  for (const f of ['src/ui/smcDraw.js', 'src/ui/smcCard.js', 'src/analyzers/smcConfluence.js', 'src/analyzers/smcContext.js', 'src/analyzers/smcZones.js', 'src/analyzers/smcLiquidity.js', 'src/analyzers/smcStory.js']) assert.doesNotMatch(bare(f), /fetch\(|https?:|WebSocket|XMLHttp|localStorage|indexedDB|AudioContext|setInterval|setTimeout|Date\.now|Math\.random/, f);
+  for (const f of ['src/ui/smcDraw.js', 'src/data/smcFeed.js', 'src/analyzers/smcConfluence.js', 'src/analyzers/smcContext.js', 'src/analyzers/smcZones.js', 'src/analyzers/smcLiquidity.js', 'src/analyzers/smcStory.js']) assert.ok(sw.includes(`'./${f}'`), f);
+  for (const f of ['src/ui/smcDraw.js', 'src/analyzers/smcConfluence.js', 'src/analyzers/smcContext.js', 'src/analyzers/smcZones.js', 'src/analyzers/smcLiquidity.js', 'src/analyzers/smcStory.js']) assert.doesNotMatch(bare(f), /fetch\(|https?:|WebSocket|XMLHttp|localStorage|indexedDB|AudioContext|setInterval|setTimeout|Date\.now|Math\.random/, f);
   assert.doesNotMatch(bare('src/ui/smcDraw.js'), /document|window\./);
 });

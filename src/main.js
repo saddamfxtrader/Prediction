@@ -3,7 +3,6 @@ import { FloatingWindow } from './ui/floatingWindow.js';
 import { RenderLoop } from './ui/renderLoop.js';
 import { SessionBar } from './ui/sessionBar.js';
 import { ChartBoard } from './ui/chartBoard.js';
-import { SmcCard } from './ui/smcCard.js';
 import { chartOf, smcOf, trendOf, statusOf, volOf } from './ui/pipDraw.js';
 import { volatilityNow, elapsedShare } from './analyzers/volatility.js';
 import { TrendFeed } from './data/trendFeed.js';
@@ -137,8 +136,6 @@ const patternScoreFeed = new PatternScoreFeed({ structures });
 const smcFeed = new SmcFeed({ structures, scores: scoreFeed, levels: levelFeed, liquidity: liquidityFeed, now: () => market.now(), onChange: () => loop.change() });
 /** What it says now, for its sound; nothing while the data is not live. */
 const smcNow = (e) => smcFeed.value({ live: isLive(e), ctx: e.ctx?.openTime === e.session?.openTime ? e.ctx : null });
-/** Its whole list, opened by a touch on its part of the dashboard's chart: read from what the feed keeps, only while it is open. */
-board.smc = new SmcCard(board, { answer: () => smcFeed.explain(), features: () => smcFeed.features() });
 /** The Event Risk Clock (an event of known time that is near, the small tile under the Footprint's column): the exchange's time and its own list of days, asks for nothing. */
 const eventClock = new EventClock({ now: () => market.now() });
 
