@@ -6,6 +6,7 @@ import { LAYERS } from '../src/analyzers/smcConfluence.js';
 import { trendOf } from '../src/ui/adxCard.js';
 import { drawPip, chartOf, smcOf } from '../src/ui/pipDraw.js';
 import { pictureFrame, baseAspect, PIP_ZOOM } from '../src/ui/videoPip.js';
+import { FOOT_SIZE } from '../src/ui/footDraw.js';
 
 /*
  * SMC Confluence on the picture (src/ui/smcDraw.js, called from src/ui/pipDraw.js), on a fake 2D context that records every call: instructions sections 12 and 16 (test 10).
@@ -114,12 +115,14 @@ const waysOf = (strip) => { const y1 = Math.min(...barOf(strip).map((m) => m.y0)
 /** Every floating window, and the page's chart on a phone. */
 const LEFT = [...SHAPES.map((a) => [a, null]), [1, [1040, 1383]]];
 
-test('which way M1, M5 and M15 go and where price stands in the range: left of the candles in every floating window and on the page, at every stage, under the Footprint and the Whale Tracker; arrow heads at the left, without letters', () => {
+test('which way M1, M5 and M15 go and where price stands in the range: left of the candles in every floating window and on the page, at every stage, under the Footprint and the Whale Tracker; the arrow heads and the bar in the middle of the strip, without letters', () => {
   const tf = { M1: 1, M5: -1, M15: 0, H1: 0, H4: -1 }, C = SMC_COLORS;
   for (const [a, page] of LEFT) for (const [name, v] of Object.entries(EVERY)) {
     const { r, own: list } = pair({ ...v, tf }, COLUMN, a, page), line = r.L.line, box = candles(r.L), strip = list.filter((m) => m.x1 <= box.x0 + 0.01 * line), where = `${name} ${a} ${page}`, ways = waysOf(strip);
     assert.deepEqual(ways.map((m) => [m.way, m.color]), [[1, C.up], [-1, C.down], [0, C.dim]], `${where}: M1, M5, M15 one under the other; no side, a dash`); assert.ok(ways.every((m, i) => !i || m.y0 >= ways[i - 1].y1), `${where}: apart`); assert.ok(ways[0].y0 > words(r.marks).find((m) => m.str === 'W').y1, `${where}: under the Whale Tracker`);
-    for (const m of ways) { assert.ok(m.x0 > 0.02 * line && m.x0 < 0.06 * line && m.x1 < 0.4 * line, `${where}: at the picture's left edge`); assert.ok(m.x1 - m.x0 > 0.19 * line, `${where}: bigger than the 0.16 they had beside their letters`); }
+    const wide = r.L.view?.x0 ?? FOOT_SIZE.strip * line, bar = barOf(strip), even = (x0, x1) => Math.abs(x0 - (wide - x1)) < 1e-6; // (from the picture's edge to the candles)
+    assert.ok(even(Math.min(...bar.map((m) => m.x0)), Math.max(...bar.map((m) => m.x1))), `${where}: the bar, as much room at its left as at its right`);
+    for (const m of ways) { assert.ok(even(m.x0, m.x1), `${where}: each arrow head and dash, as much room at its left as at its right`); assert.ok(m.x1 - m.x0 > 0.19 * line, `${where}: bigger than the 0.16 they had beside their letters`); }
     assert.deepEqual(words(strip).filter((m) => /^([PD]|M\d+)$/.test(m.str)), [], `${where}: no letters beside the arrows and the bar`); assert.deepEqual(barOf(strip).map((m) => m.color), [C.cheap, C.dear], where); const text = said(list); const counts = text.split(`${v.passed}/${NAMES.length}`).length - 1; assert.ok(counts === 1 || (v.full && counts === 2), `${where}: the count once, there or in the gap (all layers full: on the plate too)`); assert.match(text, /SMC/);
   }
   // the one minute of another engine's frame, which lies on that side of the strip: the count and the % where there is room for one of the two only
