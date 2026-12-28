@@ -187,7 +187,7 @@ export class VideoPip {
 
   /** Paints the picture, unless it would be exactly the last one (nothing on it changed) and not forced. */
   #draw(model, force = false) {
-    this.lines = (model.rsi !== undefined ? 1 : 0) + (model.flow !== undefined ? 1 : 0);
+    this.lines = (model.rsi !== undefined ? 1 : 0) + (model.flow !== undefined ? 1 : 0) + (model.patternScore !== undefined ? 1 : 0);
     const { width, height, base } = pictureFrame(this.aspect, this.lines);
     const opts = { width, height, radius: (CORNER_CSS * width) / (this.winW || ASSUMED_CSS_W), base, zoom: PIP_ZOOM };
     const sig = JSON.stringify([model, opts]);

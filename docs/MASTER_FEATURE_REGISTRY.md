@@ -2,9 +2,9 @@
 
 পুরো প্রজেক্টের প্রতিটি Engine, Module ও Feature-এর তালিকা। প্রতিটি নাম ও কাজ Source Code থেকে নেওয়া এবং README-র সাথে মেলানো।
 
-- মোট: **৪১টি Engine**, **৮২টি Module**, **৩৮৭টি Feature**
+- মোট: **৪১টি Engine**, **৮৪টি Module**, **৩৯৬টি Feature**
 - যাচাই: প্রতিটি File Path ও ফাংশনের নাম এই সংস্করণের কোডে আছে কি না, script দিয়ে মেলানো হয়েছে
-- টেস্ট: `npm test`-এ ১,০১৬টির সবগুলো পাস (২৮ ডিসেম্বর ২০২৬)
+- টেস্ট: `npm test`-এ ১,০২৫টির সবগুলো পাস (২৮ ডিসেম্বর ২০২৬)
 
 ## কীভাবে ব্যবহার করবেন
 
@@ -24,14 +24,15 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 
 ### Status-এর মানে
 
-- ✅ Active (অ্যাপে চালু): ৩০৫টি
+- ✅ Active (অ্যাপে চালু): ৩০৯টি
 - ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই): ২০টি
 - 🟡 Active, কিন্তু পর্দায় দেখানো হয় না (Internal): ৭টি
 - ⏸️ Implemented, কিন্তু বন্ধ রাখা (Switched off): ১টি
 - ⚪ Legacy (কোডে আছে, অ্যাপ ব্যবহার করে না): ৫টি
 - ⛔ Listed only (তালিকায় নাম আছে, হিসাব হয় না): ১০টি
 - ❌ Tested, অ্যাপে যোগ হয়নি বা শর্তে পাস করেনি: ৬টি
-- 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়): ৩৩টি
+- 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়): ৩৪টি
+- 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না): ৪টি
 
 ### 🔒 Frozen ফাইল: বদলানোর আগে পড়ুন
 
@@ -87,7 +88,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 29. `ODD` Close Odds Engine: ২টি Feature
 30. `LIQ` Draw on Liquidity Engine: ৩টি Feature
 31. `OVH` Overheat Engine: ৩টি Feature
-32. `PSC` Pattern Score Engine: ৪টি Feature
+32. `PSC` Pattern Score Engine: ১২টি Feature
 33. `EVT` Event Risk Clock Engine: ৩টি Feature
 34. `SMC` SMC Confluence Engine: ৩০টি Feature
 35. `SND` Sound Alert Engine: ৮টি Feature
@@ -95,7 +96,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 37. `BRD` Dashboard Chart Board Engine: ৬টি Feature
 38. `WIN` Floating Window Engine: ৬টি Feature
 39. `RES` Offline Research & Paper-Test Toolkit: ১০টি Feature
-40. `LAB` Design Mockup & Experiment Labs: ২৯টি Feature
+40. `LAB` Design Mockup & Experiment Labs: ৩০টি Feature
 41. `QAD` Quality, Tooling & Documentation: ৯টি Feature
 
 ---
@@ -183,7 +184,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
    - কাজ: অ্যাপের কোড-ফাইল ব্রাউজারে জমা রাখে (আগে নেটওয়ার্ক, না পেলে জমা কপি), তাই নেট দুর্বল হলেও অ্যাপ খোলে। বাজারের ডেটা কখনো জমা রাখে না। নতুন সংস্করণে পুরোনো জমা মুছে দেয়।
    - Status: ✅ Active (অ্যাপে চালু)
    - Depends on: নেই
-   - Note: src-এ নতুন ফাইল যোগ হলে SHELL তালিকায় নাম যোগ ও CACHE সংস্করণ (এখন btc-candle-v126) বাড়াতে হয়।
+   - Note: src-এ নতুন ফাইল যোগ হলে SHELL তালিকায় নাম যোগ ও CACHE সংস্করণ (এখন btc-candle-v127) বাড়াতে হয়।
 
 9. **Installable PWA Manifest**
    - Feature ID: `APP-008`
@@ -370,7 +371,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: প্রতি M5 ক্যান্ডেলে একবার ১০০০টি বন্ধ ক্যান্ডেল থেকে ভারী হিসাবগুলো করে রাখে: Structure, Range, Volatility, RSI, Trendline ও সব Pattern। ক্যান্ডেল চলাকালে এগুলো বদলায় না।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-002` Historical Kline Downloader, `STR-001` Fractal Swing High/Low Detector, `RNG-001` Consolidation Range Detector, `VLT-001` Six-Level Volatility Classifier, `RSI-001` RSI 3 · 7 · 14 Calculator, `TLN-001` Micro-Trendline Finder, `PAT-001` Double Top Pattern, `PAT-003` Triple Top Pattern, `PAT-005` Head & Shoulders Top Pattern, `PAT-007` Bull Flag Pattern, `PAT-009` Bull Pennant Pattern, `PAT-011` Ascending Triangle Pattern, `CDL-001` Bullish Engulfing Candle, `CDL-003` Hammer Pin Bar
-    - Used by: `MDT-012`, `MDT-014`, `STR-006`, `SCR-008`, `TLN-005`, `DIV-005`, `TRD-001`, `TRD-012`, `VLT-003`, `RSI-011`, `LVL-001`, `LVL-015`, `PAT-020`, `PAT-021`, `CDL-009`, `DIP-004`, `FIV-001`, `MID-004`, `EXM-001`, `PSC-003`, `SMC-025`
+    - Used by: `MDT-012`, `MDT-014`, `STR-006`, `SCR-008`, `TLN-005`, `DIV-005`, `TRD-001`, `TRD-012`, `VLT-003`, `RSI-011`, `LVL-001`, `LVL-015`, `PAT-020`, `PAT-021`, `CDL-009`, `DIP-004`, `FIV-001`, `MID-004`, `EXM-001`, `PSC-011`, `SMC-025`
 
 ### Module: Secondary Candle Feeds Module
 
@@ -381,7 +382,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: M1 ও M15-এর শেষ ৯৯৯টি বন্ধ ক্যান্ডেল রাখে; প্রতিটি ক্লোজের ১.৫ সেকেন্ড পরে শুধু নতুনগুলো আনে। প্রায় সব ইঞ্জিন M1/M15 এখান থেকেই পড়ে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-002` Historical Kline Downloader, `STR-001` Fractal Swing High/Low Detector
-    - Used by: `APP-002`, `STR-006`, `SCR-008`, `RGR-001`, `TLR-001`, `TLR-002`, `DIV-005`, `TRD-001`, `TRD-012`, `RSI-011`, `FLW-001`, `FLW-008`, `LVL-001`, `LVL-003`, `LVL-005`, `LVL-007`, `LVL-015`, `DIP-001`, `DIP-004`, `FIV-001`, `FIV-004`, `MSC-005`, `ABS-002`, `TCH-001`, `BRK-002`, `LIQ-001`, `OVH-001`, `PSC-003`, `SMC-005`, `SMC-012`, `SMC-018`, `SMC-025`
+    - Used by: `APP-002`, `STR-006`, `SCR-008`, `RGR-001`, `TLR-001`, `TLR-002`, `DIV-005`, `TRD-001`, `TRD-012`, `RSI-011`, `FLW-001`, `FLW-008`, `LVL-001`, `LVL-003`, `LVL-005`, `LVL-007`, `LVL-015`, `DIP-001`, `DIP-004`, `FIV-001`, `FIV-004`, `MSC-005`, `ABS-002`, `TCH-001`, `BRK-002`, `LIQ-001`, `OVH-001`, `PSC-011`, `SMC-005`, `SMC-012`, `SMC-018`, `SMC-025`
 
 28. **Binance USD-M Futures Volume Feed**
     - Feature ID: `MDT-017`
@@ -728,7 +729,7 @@ M5-এর sideways জায়গা (Range) খোঁজে, তার POC ব
     - কাজ: ATR(14) হিসাব করে। প্রায় সব ইঞ্জিন দূরত্ব মাপতে এই একই ATR ব্যবহার করে, তাই শান্ত ও অস্থির বাজারে নিয়ম একই থাকে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: নেই
-    - Used by: `STR-005`, `RNG-001`, `RNG-004`, `TLN-001`, `DIV-002`, `TRD-001`, `VLT-001`, `RSI-003`, `LVL-007`, `PAT-001`, `PAT-002`, `PAT-003`, `PAT-004`, `PAT-005`, `PAT-006`, `PAT-007`, `PAT-008`, `PAT-009`, `PAT-010`, `PAT-011`, `PAT-012`, `PAT-013`, `PAT-014`, `PAT-015`, `CDL-001`, `CDL-002`, `CDL-003`, `CDL-004`, `CDL-005`, `CDL-006`, `CDL-007`, `MID-004`, `PSC-001`, `SMC-001`
+    - Used by: `STR-005`, `RNG-001`, `RNG-004`, `TLN-001`, `DIV-002`, `TRD-001`, `VLT-001`, `RSI-003`, `LVL-007`, `PAT-001`, `PAT-002`, `PAT-003`, `PAT-004`, `PAT-005`, `PAT-006`, `PAT-007`, `PAT-008`, `PAT-009`, `PAT-010`, `PAT-011`, `PAT-012`, `PAT-013`, `PAT-014`, `PAT-015`, `CDL-001`, `CDL-002`, `CDL-003`, `CDL-004`, `CDL-005`, `CDL-006`, `CDL-007`, `MID-004`, `PSC-006`, `PSC-009`, `SMC-001`
     - Note: এটি বদলালে প্রায় সব ইঞ্জিনের ফল বদলে যাবে।
     - 🔒 Frozen: `src/analyzers/range.js`
 
@@ -1745,7 +1746,7 @@ M5 চার্টের ক্লাসিক প্যাটার্ন ন�
      - কাজ: প্রায় সমান দুটি চূড়া (M আকৃতি), মাঝে অন্তত ১ ATR নামা; দুই চূড়া ৬ থেকে ৩০ ক্যান্ডেল দূরে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `STR-001` Fractal Swing High/Low Detector, `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `PAT-003`, `PAT-016`, `PAT-019`, `PAT-020`, `MSC-001`, `LAB-011`
+     - Used by: `MDT-015`, `PAT-003`, `PAT-016`, `PAT-019`, `PAT-020`, `MSC-001`, `LAB-011`, `PSC-005`
 
 149. **Double Bottom Pattern**
      - Feature ID: `PAT-002`
@@ -1763,7 +1764,7 @@ M5 চার্টের ক্লাসিক প্যাটার্ন ন�
      - কাজ: প্রায় সমান তিনটি চূড়া। Neckline ভাঙার আগে তৃতীয় চূড়া এলে Double Top এটি হয়ে যায়।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `PAT-001` Double Top Pattern, `STR-001` Fractal Swing High/Low Detector, `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`
+     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`, `PSC-005`
 
 151. **Triple Bottom Pattern**
      - Feature ID: `PAT-004`
@@ -1782,7 +1783,7 @@ M5 চার্টের ক্লাসিক প্যাটার্ন ন�
      - কাজ: বাঁ কাঁধ, উঁচু মাথা ও ডান কাঁধ; সাধারণত ওপরের দিকের শেষে দেখা যায়।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `STR-001` Fractal Swing High/Low Detector, `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`, `MSC-001`, `LAB-012`
+     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`, `MSC-001`, `LAB-012`, `PSC-005`
 
 153. **Inverse Head & Shoulders Pattern**
      - Feature ID: `PAT-006`
@@ -1801,7 +1802,7 @@ M5 চার্টের ক্লাসিক প্যাটার্ন ন�
      - কাজ: জোরে ওঠা (Pole: ৩–১০ ক্যান্ডেলে অন্তত ২.৫ ATR), তারপর নিচের দিকে হেলানো ছোট চ্যানেল।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `STR-001` Fractal Swing High/Low Detector, `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`, `MSC-001`, `LAB-012`
+     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`, `MSC-001`, `LAB-012`, `PSC-005`
 
 155. **Bear Flag Pattern**
      - Feature ID: `PAT-008`
@@ -1818,7 +1819,7 @@ M5 চার্টের ক্লাসিক প্যাটার্ন ন�
      - কাজ: জোরে ওঠার পরে ছোট ত্রিভুজ, যার দুই কিনারা কাছাকাছি আসে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `STR-001` Fractal Swing High/Low Detector, `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`
+     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`, `PSC-005`
 
 157. **Bear Pennant Pattern**
      - Feature ID: `PAT-010`
@@ -1837,7 +1838,7 @@ M5 চার্টের ক্লাসিক প্যাটার্ন ন�
      - কাজ: ওপরের কিনারা সমান, নিচের কিনারা উঠছে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `STR-001` Fractal Swing High/Low Detector, `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`, `LAB-012`
+     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`, `LAB-012`, `PSC-005`
 
 159. **Descending Triangle Pattern**
      - Feature ID: `PAT-012`
@@ -1999,7 +2000,7 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - কাজ: অন্তত ২ ATR পড়ার শেষে একটি বড় সবুজ বডি আগের লাল বডিকে পুরো গিলে ফেলে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `CDL-008`, `CDL-009`, `MSC-001`, `LAB-012`
+     - Used by: `MDT-015`, `CDL-008`, `CDL-009`, `MSC-001`, `LAB-012`, `PSC-005`
 
 173. **Bearish Engulfing Candle**
      - Feature ID: `CDL-002`
@@ -2016,7 +2017,7 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - কাজ: পড়ার শেষে লম্বা নিচের উইক ও ছোট বডির ক্যান্ডেল।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `CDL-008`, `CDL-009`, `LAB-012`
+     - Used by: `MDT-015`, `CDL-008`, `CDL-009`, `LAB-012`, `PSC-005`
 
 175. **Shooting Star Pin Bar**
      - Feature ID: `CDL-004`
@@ -2982,7 +2983,7 @@ Key Level ভাঙার পরে ভাঙনটি টিকল (HELD) ন�
      - কাজ: কাউন্টডাউনের নিচে `▲78%` টাইল; যত নিশ্চিত তত ভরাট, ৬০-এর নিচে ধূসর, ৯০ থেকে পুরো রঙিন।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `ODD-001` M5 Candle Close Odds %
-     - Used by: `LIQ-003`, `OVH-002`, `PSC-004`, `PIC-001`, `LAB-020`
+     - Used by: `LIQ-003`, `OVH-002`, `PIC-001`, `LAB-020`
 
 ---
 
@@ -3070,54 +3071,122 @@ M1-এ দাম একদিকে টানা দৌড়ে গরম হ�
 
 ## Engine 32: Pattern Score Engine (`PSC`)
 
-M1, M5 ও M15-এর শেষ ক্যান্ডেলগুলোর গড়ন দেখে বলে সদ্য শুরু হওয়া M5 ক্যান্ডেল ওপরে না নিচে বন্ধ হওয়ার ঝোঁক।
+H4 থেকে M1 পর্যন্ত ছয় টাইমফ্রেমের প্যাটার্ন পড়ে M5 স্ক্যাল্পিংয়ের জন্য এক লাইনের একটি কার্ড: দিক, স্কোর (০–১০০, জেতার সম্ভাবনা নয়), টাইমফ্রেমের মিল বা দ্বন্দ্ব, Trigger ও বাতিলের দাম। কখনো হাইড হয় না।
 
-- README-র অংশ: "Pattern Score (ওপরের সারির সবচেয়ে বাঁয়ের %) কীভাবে পড়া হয়"
-- Tests: `tests/patternScore.test.js`
+- README-র অংশ: "Pattern Engine (চার্টের নিচের এক লাইনের কার্ড) কীভাবে পড়া হয়"
+- Tests: `tests/patternScore.test.js`, `tests/patternScoreCard.test.js`
 
 ### Module: Pattern Score Module
+
+আগের ইঞ্জিন (পরের M5 ক্যান্ডেলের দিকের %)। ২৮ ডিসেম্বর ২০২৬-এ নতুনটি এর জায়গা নিয়েছে; শেষ দেখা যায় `fbe2cf1` সংস্করণে।
 
 272. **12-Kind Candle Classifier**
      - Feature ID: `PSC-001`
      - Engine › Module: Pattern Score Engine › Pattern Score Module
-     - File: `src/analyzers/patternScore.js` (`kindOf`, `PATTERN_SCORE`)
-     - কাজ: প্রতিটি ক্যান্ডেলকে দিক, বডির আকার ও লম্বা উইক দেখে ১২ ধরনের একটিতে ফেলে; পরপর দুটি মিলে ১৪৪টি প্যাটার্ন।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `PSC-002`
+     - কাজ: প্রতিটি ক্যান্ডেলকে দিক, বডির আকার ও লম্বা উইক দেখে ১২ ধরনের একটিতে ফেলত।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
+     - Note: এর জায়গায় `PSC-009` Single Timeframe Pattern Reading। পরীক্ষা ও নকশা `LAB-023`-এ।
 
 273. **Learned Pattern Weight Table**
      - Feature ID: `PSC-002`
      - Engine › Module: Pattern Score Engine › Pattern Score Module
-     - Files:
-       - `src/analyzers/patternScoreTable.js`
-       - `src/analyzers/patternScore.js` (`leanOf`)
      - কাজ: প্রতিটি প্যাটার্নের পরে আগে কী হয়েছে তা থেকে শেখা ওজন।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `PSC-001` 12-Kind Candle Classifier
-     - Used by: `PSC-003`
-     - Note: শেখা টেবিল, হাতে বদলানোর নয়।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
+     - Note: এর জায়গায় `PSC-010` Multi-Timeframe Pattern Score & Conflict। পরীক্ষা ও নকশা `LAB-023`-এ।
 
 274. **Next M5 Candle Direction %**
      - Feature ID: `PSC-003`
      - Engine › Module: Pattern Score Engine › Pattern Score Module
-     - Files:
-       - `src/analyzers/patternScore.js` (`patternScore`, `PATTERN_SCORE`)
-       - `src/data/patternScoreFeed.js` (`PatternScoreFeed`)
-     - কাজ: তিন টাইমফ্রেমের ওজন যোগ করে % দেয়; ৫২.৫% থেকে কথা বলে, ৫৪% থেকে জোরালো। ক্যান্ডেলের শুরুতে একবার হিসাব, পরে বদলায় না।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `PSC-002` Learned Pattern Weight Table, `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed
-     - Used by: `PSC-004`, `LAB-023`
-     - Note: আগে লেখা পাঁচটি শর্তেই পাস করেছে; ঠিক ৫৩.১% বার।
+     - কাজ: তিন টাইমফ্রেমের শেখা ওজন যোগ করে পরের M5 ক্যান্ডেলের দিকের %।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
+     - Note: এর জায়গায় `PSC-010` Multi-Timeframe Pattern Score & Conflict। পরীক্ষা ও নকশা `LAB-023`-এ।
 
 275. **Pattern Score Tile**
      - Feature ID: `PSC-004`
      - Engine › Module: Pattern Score Engine › Pattern Score Module
-     - File: `src/ui/patternScoreDraw.js` (`patternScoreOf`, `patternTile`, `patternFuse`, `patternPlace`)
-     - কাজ: যথেষ্ট নিশ্চিত হলে প্রথম দুই মিনিট পুরো টাইল (তিন ছোট ক্যান্ডেল, তীর ও %), বাকি সময় সরু ধূসর টাইল।
+     - কাজ: ওপরের সারির বাঁয়ে ছোট টাইল: % আর তিন ছোট ক্যান্ডেল।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
+     - Note: এর জায়গায় `PSC-012` One-Line Pattern Card। পরীক্ষা ও নকশা `LAB-023`-এ।
+
+### Module: Pattern Detection Module
+
+276. **Classic Patterns on Any Timeframe**
+     - Feature ID: `PSC-005`
+     - Engine › Module: Pattern Score Engine › Pattern Detection Module
+     - File: `src/analyzers/patternShapes.js` (`classicShapes`, `historiesOf`, `CODES`)
+     - কাজ: অ্যাপের পুরোনো Detector-গুলো না বদলে যেকোনো টাইমফ্রেমের ক্যান্ডেলে চালায় এবং ১১টি প্যাটার্নকে (Double, Triple, H&S, Flag, Pennant, Triangle, Wedge, Pin Bar, Engulfing, Star, Inside Bar) এক রকম রেকর্ডে আনে: পক্ষ, Trigger, বাতিলের দাম, গড়ন কতটা নিখুঁত।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `PSC-003` Next M5 Candle Direction %, `ODD-002` Close Odds Tile
-     - Used by: `PIC-001`, `LAB-023`
+     - Depends on: `PAT-001` Double Top Pattern, `PAT-003` Triple Top Pattern, `PAT-005` Head & Shoulders Top Pattern, `PAT-007` Bull Flag Pattern, `PAT-009` Bull Pennant Pattern, `PAT-011` Ascending Triangle Pattern, `CDL-001` Bullish Engulfing Candle, `CDL-003` Hammer Pin Bar
+     - Used by: `PSC-007`, `PSC-009`
+     - Note: ওই Detector-গুলোর নিয়ম বা সীমা বদলালে এর ফলও বদলাবে।
+
+277. **Squeeze, Breakout, Failed Breakout & Liquidity Sweep**
+     - Feature ID: `PSC-006`
+     - Engine › Module: Pattern Score Engine › Pattern Detection Module
+     - File: `src/analyzers/patternMoves.js` (`moveShapes`, `pivots`, `MOVES`)
+     - কাজ: নিজের চারটি Detector: ছোট বাক্সে আটকে থাকা দাম, দুই বা বেশি ছোঁয়ার স্তর ভাঙা, ভেঙে ৪ ক্যান্ডেলের মধ্যে ফিরে আসা, আর পুরোনো Low/High-এর ওপারে উইক দিয়ে ফিরে আসা।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `RNG-002` Wilder ATR Series (Shared Yardstick)
+     - Used by: `PSC-007`, `PSC-009`
+
+278. **Pattern Life Cycle (No Repaint)**
+     - Feature ID: `PSC-007`
+     - Engine › Module: Pattern Score Engine › Pattern Detection Module
+     - File: `src/analyzers/patternScore.js` (`lifeOf`, `strengthOf`, `LIFE`, `HALF`, `BASE`)
+     - কাজ: প্রতিটি প্যাটার্ন: প্রস্তুত, নিশ্চিত, ব্যর্থ বা মেয়াদ শেষ। শুধু বন্ধ ক্যান্ডেল থেকে, তাই পরে বদলায় না। জোর টাইমফ্রেমের নিজের ক্যান্ডেল গুনে ধীরে কমে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `PSC-005` Classic Patterns on Any Timeframe, `PSC-006` Squeeze, Breakout, Failed Breakout & Liquidity Sweep
+     - Used by: `PSC-009`
+
+279. **Forming Pattern Hint**
+     - Feature ID: `PSC-008`
+     - Engine › Module: Pattern Score Engine › Pattern Detection Module
+     - Files:
+       - `src/analyzers/patternShapes.js` (`hintOf`)
+       - `src/data/patternScoreFeed.js` (`HINT_MS`)
+     - কাজ: চলতি ক্যান্ডেলে কোনো চার্ট প্যাটার্ন তৈরি হচ্ছে কি না, সেকেন্ডে একবারের বেশি নয়। দাগকাটা চিহ্নে দেখানো হয়, স্কোরে ধরা হয় না।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `PSC-005` Classic Patterns on Any Timeframe, `PSC-011` Pattern Engine Candle Feed (M30, H1, H4)
+     - Used by: `PSC-012`
+
+### Module: Pattern Answer Module
+
+280. **Single Timeframe Pattern Reading**
+     - Feature ID: `PSC-009`
+     - Engine › Module: Pattern Score Engine › Pattern Answer Module
+     - File: `src/analyzers/patternScore.js` (`readFrame`, `READ`, `FEWEST`)
+     - কাজ: এক টাইমফ্রেমের শেষ ৪০০টি বন্ধ ক্যান্ডেল থেকে সবচেয়ে জোরালো প্যাটার্ন, তার প্রেক্ষাপট (আগের চাল, জায়গা, Volume) ও সামনের Swing। প্যাটার্ন না থাকলে দাম কোন দিকে যাচ্ছে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `PSC-005` Classic Patterns on Any Timeframe, `PSC-006` Squeeze, Breakout, Failed Breakout & Liquidity Sweep, `PSC-007` Pattern Life Cycle (No Repaint), `RNG-002` Wilder ATR Series (Shared Yardstick)
+     - Used by: `PSC-010`, `PSC-011`
+
+281. **Multi-Timeframe Pattern Score & Conflict**
+     - Feature ID: `PSC-010`
+     - Engine › Module: Pattern Score Engine › Pattern Answer Module
+     - File: `src/analyzers/patternScore.js` (`patternAnswer`, `shareOf`, `WEIGHT`, `RULE`)
+     - কাজ: স্কোর ০–১০০: M5 প্যাটার্ন ৪০, প্রেক্ষাপট ২৫, অন্য টাইমফ্রেম ৩৫। একই চাল দুবার গোনে না। M15 বা বড়গুলো মিলে স্পষ্ট উল্টো হলে দিক না দিয়ে CONFLICT, সর্বোচ্চ ৪৯।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `PSC-009` Single Timeframe Pattern Reading
+     - Used by: `PSC-011`, `PSC-012`
+     - Note: জেতার সম্ভাবনা নয়। ওজন যুক্তি দিয়ে ঠিক করা, ব্যাকটেস্ট করা হয়নি।
+
+282. **Pattern Engine Candle Feed (M30, H1, H4)**
+     - Feature ID: `PSC-011`
+     - Engine › Module: Pattern Score Engine › Pattern Answer Module
+     - File: `src/data/patternScoreFeed.js` (`PatternScoreFeed`, `ASKED`, `LATE_MS`, `RETRY_MS`)
+     - কাজ: M30, H1 ও H4 ক্যান্ডেল শুরুতে একবার, পরে শুধু ক্লোজের পরে আনে (key ছাড়া); M1, M5 ও M15 রাখা ক্যান্ডেল থেকে শুধু পড়ে। LIVE না থাকলে শেষ ফল ও তার বয়স দেয়।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed, `PSC-009` Single Timeframe Pattern Reading, `PSC-010` Multi-Timeframe Pattern Score & Conflict
+     - Used by: `PSC-008`, `PSC-012`
+
+283. **One-Line Pattern Card**
+     - Feature ID: `PSC-012`
+     - Engine › Module: Pattern Score Engine › Pattern Answer Module
+     - File: `src/ui/patternScoreDraw.js` (`patternCard`, `patternCardOf`, `patternSign`, `STEPS`)
+     - কাজ: চার্টের ঠিক নিচে নিজের সারিতে: বাঁয়ে সারকথা, তারপর H4, H1, M30, M15, বড় M5 ও M1-এর ঘর। PiP ও পেজ দুটোতেই, সব অবস্থায়; জায়গা কমলে ধাপে ধাপে ছোট হয়।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `PSC-010` Multi-Timeframe Pattern Score & Conflict, `PSC-011` Pattern Engine Candle Feed (M30, H1, H4), `PSC-008` Forming Pattern Hint
+     - Used by: `PIC-001`, `LAB-026`
 
 ---
 
@@ -3130,7 +3199,7 @@ M1, M5 ও M15-এর শেষ ক্যান্ডেলগুলোর গ�
 
 ### Module: Event Clock Module
 
-276. **Economic Event Calendar (CPI, JOBS, PPI, FOMC, NYSE)**
+284. **Economic Event Calendar (CPI, JOBS, PPI, FOMC, NYSE)**
      - Feature ID: `EVT-001`
      - Engine › Module: Event Risk Clock Engine › Event Clock Module
      - File: `src/analyzers/eventClock.js` (`EVENT_DAYS`, `EVENT_KINDS`, `eventsOf`)
@@ -3140,7 +3209,7 @@ M1, M5 ও M15-এর শেষ ক্যান্ডেলগুলোর গ�
      - Used by: `EVT-002`, `LAB-019`
      - Note: তারিখ ৩১ ডিসেম্বর ২০২৭ পর্যন্ত লেখা। বছরে একবার EVENT_DAYS হালনাগাদ করতে হবে।
 
-277. **Event Proximity & Hot Window**
+285. **Event Proximity & Hot Window**
      - Feature ID: `EVT-002`
      - Engine › Module: Event Risk Clock Engine › Event Clock Module
      - File: `src/analyzers/eventClock.js` (`eventAt`, `EventClock`, `EVENT`)
@@ -3149,7 +3218,7 @@ M1, M5 ও M15-এর শেষ ক্যান্ডেলগুলোর গ�
      - Depends on: `EVT-001` Economic Event Calendar (CPI, JOBS, PPI, FOMC, NYSE)
      - Used by: `EVT-003`, `SMC-023`
 
-278. **Event Countdown Tile**
+286. **Event Countdown Tile**
      - Feature ID: `EVT-003`
      - Engine › Module: Event Risk Clock Engine › Event Clock Module
      - File: `src/ui/eventDraw.js` (`eventOf`, `eventPlace`, `eventMark`)
@@ -3169,7 +3238,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Structure & Displacement Module
 
-279. **Displacement Detector**
+287. **Displacement Detector**
      - Feature ID: `SMC-001`
      - Engine › Module: SMC Confluence Engine › Structure & Displacement Module
      - File: `src/analyzers/smcContext.js` (`displacementAt`, `SMC`)
@@ -3178,7 +3247,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `RNG-002` Wilder ATR Series (Shared Yardstick)
      - Used by: `SMC-002`, `SMC-008`, `SMC-009`, `SMC-010`
 
-280. **Market Structure Shift (MSS) Reader**
+288. **Market Structure Shift (MSS) Reader**
      - Feature ID: `SMC-002`
      - Engine › Module: SMC Confluence Engine › Structure & Displacement Module
      - Files:
@@ -3189,7 +3258,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-001` Displacement Detector, `SCR-001` Structure Break Weight Table (W × ρ), `STR-002` CHoCH Detector (Change of Character), `STR-003` BOS Detector (Break of Structure)
      - Used by: `SMC-003`, `SMC-009`, `SMC-019`, `SMC-021`
 
-281. **Dealing Range & Premium/Discount**
+289. **Dealing Range & Premium/Discount**
      - Feature ID: `SMC-003`
      - Engine › Module: SMC Confluence Engine › Structure & Displacement Module
      - File: `src/analyzers/smcContext.js` (`rangesOf`, `rangeAt`, `placeIn`)
@@ -3198,7 +3267,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-002` Market Structure Shift (MSS) Reader
      - Used by: `SMC-004`, `SMC-019`, `SMC-024`
 
-282. **OTE / Fibonacci Retracement (62–79%)**
+290. **OTE / Fibonacci Retracement (62–79%)**
      - Feature ID: `SMC-004`
      - Engine › Module: SMC Confluence Engine › Structure & Displacement Module
      - Files:
@@ -3211,7 +3280,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: SMC Liquidity Module
 
-283. **SMC Liquidity Pool Map**
+291. **SMC Liquidity Pool Map**
      - Feature ID: `SMC-005`
      - Engine › Module: SMC Confluence Engine › SMC Liquidity Module
      - File: `src/analyzers/smcLiquidity.js` (`poolsKnown`, `longPools`, `poolsOfQuarters`, `sessionsOf`)
@@ -3220,7 +3289,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SES-003` Session Instance Calculator, `MDT-016` M1 & M15 Candle Feed, `SMC-017` ETHUSDT & BTC Daily Candle Source, `LVL-001` Multi-Timeframe Swing Levels (S5, S15, S60, S240), `LVL-002` Equal Highs / Equal Lows (EQH, EQL)
      - Used by: `SMC-006`, `SMC-007`
 
-284. **Sweep / Grab / Break Classifier**
+292. **Sweep / Grab / Break Classifier**
      - Feature ID: `SMC-006`
      - Engine › Module: SMC Confluence Engine › SMC Liquidity Module
      - File: `src/analyzers/smcLiquidity.js` (`sweepsOf`)
@@ -3229,7 +3298,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-005` SMC Liquidity Pool Map, `RNG-004` Range Breakout Confirmation, `LVL-013` Level State Tracker
      - Used by: `SMC-010`, `SMC-015`, `SMC-019`, `SMC-021`
 
-285. **Inducement (IDM) Detector**
+293. **Inducement (IDM) Detector**
      - Feature ID: `SMC-007`
      - Engine › Module: SMC Confluence Engine › SMC Liquidity Module
      - File: `src/analyzers/smcLiquidity.js` (`inducementAt`)
@@ -3240,7 +3309,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: SMC Zones Module
 
-286. **Fair Value Gap Zones (FVG, IFVG, Implied FVG)**
+294. **Fair Value Gap Zones (FVG, IFVG, Implied FVG)**
      - Feature ID: `SMC-008`
      - Engine › Module: SMC Confluence Engine › SMC Zones Module
      - Files:
@@ -3251,7 +3320,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-001` Displacement Detector
      - Used by: `SMC-009`, `SMC-011`
 
-287. **Order Block, Breaker & Mitigation Zones**
+295. **Order Block, Breaker & Mitigation Zones**
      - Feature ID: `SMC-009`
      - Engine › Module: SMC Confluence Engine › SMC Zones Module
      - File: `src/analyzers/smcZones.js` (`zonesOf`, `BLOCKS`)
@@ -3260,7 +3329,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-001` Displacement Detector, `SMC-002` Market Structure Shift (MSS) Reader, `SMC-008` Fair Value Gap Zones (FVG, IFVG, Implied FVG)
      - Used by: `SMC-011`
 
-288. **Rejection Block & Supply/Demand Zones**
+296. **Rejection Block & Supply/Demand Zones**
      - Feature ID: `SMC-010`
      - Engine › Module: SMC Confluence Engine › SMC Zones Module
      - File: `src/analyzers/smcZones.js` (`zonesOf`, `strengthAt`)
@@ -3269,7 +3338,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-001` Displacement Detector, `SMC-006` Sweep / Grab / Break Classifier
      - Used by: `SMC-011`
 
-289. **Zone Life-Cycle Tracker**
+297. **Zone Life-Cycle Tracker**
      - Feature ID: `SMC-011`
      - Engine › Module: SMC Confluence Engine › SMC Zones Module
      - File: `src/analyzers/smcZones.js` (`stateAt`, `touches`, `touchedLately`, `knownAt`)
@@ -3280,7 +3349,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: SMC Context Story Module
 
-290. **H1 & H4 Bias Reader**
+298. **H1 & H4 Bias Reader**
      - Feature ID: `SMC-012`
      - Engine › Module: SMC Confluence Engine › SMC Context Story Module
      - File: `src/analyzers/smcStory.js` (`hoursOf`, `biasAt`)
@@ -3289,7 +3358,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `MDT-016` M1 & M15 Candle Feed, `LVL-001` Multi-Timeframe Swing Levels (S5, S15, S60, S240)
      - Used by: `SMC-013`, `SMC-019`
 
-291. **Candle Range Theory (CRT) Detector**
+299. **Candle Range Theory (CRT) Detector**
      - Feature ID: `SMC-013`
      - Engine › Module: SMC Confluence Engine › SMC Context Story Module
      - File: `src/analyzers/smcStory.js` (`crtAt`)
@@ -3298,7 +3367,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-012` H1 & H4 Bias Reader
      - Used by: `SMC-019`
 
-292. **Killzone & Silver Bullet Clock**
+300. **Killzone & Silver Bullet Clock**
      - Feature ID: `SMC-014`
      - Engine › Module: SMC Confluence Engine › SMC Context Story Module
      - File: `src/analyzers/smcStory.js` (`clockAt`, `earlyIn`)
@@ -3307,7 +3376,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SES-002` Daylight-Saving-Aware Time Conversion, `SES-003` Session Instance Calculator
      - Used by: `SMC-020`
 
-293. **Power of Three (Judas Swing) Reader**
+301. **Power of Three (Judas Swing) Reader**
      - Feature ID: `SMC-015`
      - Engine › Module: SMC Confluence Engine › SMC Context Story Module
      - File: `src/analyzers/smcStory.js` (`threeAt`, `midnightAt`)
@@ -3316,7 +3385,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-006` Sweep / Grab / Break Classifier, `SES-003` Session Instance Calculator
      - Used by: `SMC-019`
 
-294. **SMT Divergence (BTC vs ETH)**
+302. **SMT Divergence (BTC vs ETH)**
      - Feature ID: `SMC-016`
      - Engine › Module: SMC Confluence Engine › SMC Context Story Module
      - File: `src/analyzers/smcStory.js` (`smtOf`)
@@ -3326,7 +3395,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Used by: `SMC-019`
      - Note: ETHUSDT ডেটা না এলে এই শর্ত "জানা নেই" থাকে, বাকি হিসাব চলে।
 
-295. **ETHUSDT & BTC Daily Candle Source**
+303. **ETHUSDT & BTC Daily Candle Source**
      - Feature ID: `SMC-017`
      - Engine › Module: SMC Confluence Engine › SMC Context Story Module
      - File: `src/data/smcFeed.js` (`CandleSource`, `SMC_ASK_MS`)
@@ -3335,7 +3404,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `MDT-005` Exchange Server Clock Synchronizer, `MID-005` Multi-Exchange Source Fetcher
      - Used by: `SMC-005`, `SMC-016`, `SMC-025`
 
-296. **Zone Delta & CISD Reader**
+304. **Zone Delta & CISD Reader**
      - Feature ID: `SMC-018`
      - Engine › Module: SMC Confluence Engine › SMC Context Story Module
      - File: `src/analyzers/smcStory.js` (`deltaAt`, `minuteAt`)
@@ -3346,7 +3415,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Scoring & Signal Module
 
-297. **28 Weighted SMC Conditions & Bull/Bear %**
+305. **28 Weighted SMC Conditions & Bull/Bear %**
      - Feature ID: `SMC-019`
      - Engine › Module: SMC Confluence Engine › Scoring & Signal Module
      - File: `src/analyzers/smcConfluence.js` (`CONDITIONS`, `scoreOf`)
@@ -3356,7 +3425,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Used by: `SMC-020`, `SMC-022`, `SMC-029`, `SMC-030`, `LAB-024`
      - Note: % হলো SMC-র শর্ত কতটা মিলেছে, জেতার সম্ভাবনা নয়।
 
-298. **Ten-Layer Confluence Checklist**
+306. **Ten-Layer Confluence Checklist**
      - Feature ID: `SMC-020`
      - Engine › Module: SMC Confluence Engine › Scoring & Signal Module
      - File: `src/analyzers/smcConfluence.js` (`LAYERS`)
@@ -3365,7 +3434,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-019` 28 Weighted SMC Conditions & Bull/Bear %, `SMC-014` Killzone & Silver Bullet Clock
      - Used by: `SMC-022`, `SMC-027`
 
-299. **SMC Setup Sequencer (Reversal / Continuation)**
+307. **SMC Setup Sequencer (Reversal / Continuation)**
      - Feature ID: `SMC-021`
      - Engine › Module: SMC Confluence Engine › Scoring & Signal Module
      - File: `src/analyzers/smcConfluence.js` (`smcRun`, `runTo`, `poisAt`, `atEdge`)
@@ -3374,7 +3443,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-002` Market Structure Shift (MSS) Reader, `SMC-006` Sweep / Grab / Break Classifier, `SMC-007` Inducement (IDM) Detector, `SMC-011` Zone Life-Cycle Tracker
      - Used by: `SMC-022`, `SMC-024`
 
-300. **SMC Signal Grading (BUY / STRONG / 10 of 10)**
+308. **SMC Signal Grading (BUY / STRONG / 10 of 10)**
      - Feature ID: `SMC-022`
      - Engine › Module: SMC Confluence Engine › Scoring & Signal Module
      - File: `src/analyzers/smcConfluence.js` (`gradeOf`, `signalWord`, `judge`, `SMC`)
@@ -3383,7 +3452,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-019` 28 Weighted SMC Conditions & Bull/Bear %, `SMC-020` Ten-Layer Confluence Checklist, `SMC-021` SMC Setup Sequencer (Reversal / Continuation)
      - Used by: `SMC-023`, `SMC-025`, `SMC-028`, `LAB-024`
 
-301. **SMC Signal Veto Rules**
+309. **SMC Signal Veto Rules**
      - Feature ID: `SMC-023`
      - Engine › Module: SMC Confluence Engine › Scoring & Signal Module
      - File: `src/analyzers/smcConfluence.js` (`vetoOf`, `gradeOf`)
@@ -3392,7 +3461,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-022` SMC Signal Grading (BUY / STRONG / 10 of 10), `EVT-002` Event Proximity & Hot Window
      - Used by: `SMC-025`
 
-302. **SMC Target & Invalidation Levels**
+310. **SMC Target & Invalidation Levels**
      - Feature ID: `SMC-024`
      - Engine › Module: SMC Confluence Engine › Scoring & Signal Module
      - File: `src/analyzers/smcConfluence.js` (`goalOf`, `linesOf`, `finish`)
@@ -3403,7 +3472,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: SMC Feed & Display Module
 
-303. **SMC Confluence Feed**
+311. **SMC Confluence Feed**
      - Feature ID: `SMC-025`
      - Engine › Module: SMC Confluence Engine › SMC Feed & Display Module
      - File: `src/data/smcFeed.js` (`SmcFeed`, `enginesOf`, `shownOf`)
@@ -3412,7 +3481,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed, `SCR-008` Bullish % / Bearish % Calculator, `LVL-015` Key Level Feed, `LIQ-002` First-Reached Pool Probability, `TLN-001` Micro-Trendline Finder, `SMC-017` ETHUSDT & BTC Daily Candle Source, `SMC-022` SMC Signal Grading (BUY / STRONG / 10 of 10), `SMC-023` SMC Signal Veto Rules, `SMC-024` SMC Target & Invalidation Levels
      - Used by: `SMC-026`, `SMC-027`, `SMC-028`, `SND-007`
 
-304. **SMC Count, % & Direction Strip**
+312. **SMC Count, % & Direction Strip**
      - Feature ID: `SMC-026`
      - Engine › Module: SMC Confluence Engine › SMC Feed & Display Module
      - File: `src/ui/smcDraw.js` (`smcSignalOf`, `smcPicture`, `SMC_TALE`)
@@ -3421,7 +3490,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-025` SMC Confluence Feed, `FTP-004` Footprint Column Display
      - Used by: `PIC-001`
 
-305. **SMC Ten-Layer Cells Row**
+313. **SMC Ten-Layer Cells Row**
      - Feature ID: `SMC-027`
      - Engine › Module: SMC Confluence Engine › SMC Feed & Display Module
      - File: `src/ui/smcDraw.js` (`cells`, `SMC_SHORT`, `SMC_PALE`)
@@ -3430,7 +3499,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-020` Ten-Layer Confluence Checklist, `SMC-025` SMC Confluence Feed
      - Used by: `PIC-001`
 
-306. **SMC Signal Plate & Chart Marks**
+314. **SMC Signal Plate & Chart Marks**
      - Feature ID: `SMC-028`
      - Engine › Module: SMC Confluence Engine › SMC Feed & Display Module
      - File: `src/ui/smcDraw.js` (`plateDraw`, `railsDraw`, `zoneDraw`, `hookDraw`)
@@ -3439,7 +3508,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-022` SMC Signal Grading (BUY / STRONG / 10 of 10), `SMC-024` SMC Target & Invalidation Levels, `SMC-025` SMC Confluence Feed, `BRK-003` Break Beads & Verdict Display, `FIV-005` Five-Minute Call Chart Plate, `DIP-005` DIP / DON'T CHASE Chart Plate
      - Used by: `PIC-001`, `LAB-024`
 
-307. **SMC Condition Ledger (Debug)**
+315. **SMC Condition Ledger (Debug)**
      - Feature ID: `SMC-029`
      - Engine › Module: SMC Confluence Engine › SMC Feed & Display Module
      - Files:
@@ -3449,7 +3518,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🟡 Active, কিন্তু পর্দায় দেখানো হয় না (Internal)
      - Depends on: `SMC-019` 28 Weighted SMC Conditions & Bull/Bear %
 
-308. **SMC Concept Status List (Touch List Data)**
+316. **SMC Concept Status List (Touch List Data)**
      - Feature ID: `SMC-030`
      - Engine › Module: SMC Confluence Engine › SMC Feed & Display Module
      - Files:
@@ -3471,7 +3540,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Sound Module
 
-309. **Web Audio Speaker & Unlock**
+317. **Web Audio Speaker & Unlock**
      - Feature ID: `SND-001`
      - Engine › Module: Sound Alert Engine › Sound Module
      - File: `src/ui/sound.js` (`Speaker`)
@@ -3480,7 +3549,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: নেই
      - Used by: `SND-002`, `SND-004`, `SND-005`, `SND-006`, `SND-007`
 
-310. **Range Breakout Sound**
+318. **Range Breakout Sound**
      - Feature ID: `SND-002`
      - Engine › Module: Sound Alert Engine › Sound Module
      - File: `src/ui/sound.js` (`BreakoutSound`, `BREAKOUT_TONES`, `freshBreakout`)
@@ -3489,7 +3558,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `RNG-004` Range Breakout Confirmation, `SND-001` Web Audio Speaker & Unlock, `SND-003` Don't-Chase Breakout Mute
      - Used by: `SND-008`
 
-311. **Don't-Chase Breakout Mute**
+319. **Don't-Chase Breakout Mute**
      - Feature ID: `SND-003`
      - Engine › Module: Sound Alert Engine › Sound Module
      - File: `src/ui/sound.js` (`chaseNow`)
@@ -3498,7 +3567,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `DIP-003` DON'T CHASE Warning
      - Used by: `SND-002`
 
-312. **Trend CONFIRMED Sound**
+320. **Trend CONFIRMED Sound**
      - Feature ID: `SND-004`
      - Engine › Module: Sound Alert Engine › Sound Module
      - Files:
@@ -3509,7 +3578,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `TRD-011` 70% Early Trend Hint, `SND-001` Web Audio Speaker & Unlock
      - Used by: `LAB-006`
 
-313. **DIP Sound**
+321. **DIP Sound**
      - Feature ID: `SND-005`
      - Engine › Module: Sound Alert Engine › Sound Module
      - File: `src/ui/sound.js` (`DipSound`, `DIP_TONES`)
@@ -3518,7 +3587,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `DIP-004` Dip Feed with LATE State, `SND-001` Web Audio Speaker & Unlock
      - Used by: `SND-008`
 
-314. **Five-Minute Call Sound**
+322. **Five-Minute Call Sound**
      - Feature ID: `SND-006`
      - Engine › Module: Sound Alert Engine › Sound Module
      - File: `src/ui/sound.js` (`FiveSound`, `FIVE_TONES`)
@@ -3527,7 +3596,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `FIV-004` Five-Minute Call Feed, `SND-001` Web Audio Speaker & Unlock
      - Used by: `SND-008`
 
-315. **SMC Signal Sound**
+323. **SMC Signal Sound**
      - Feature ID: `SND-007`
      - Engine › Module: Sound Alert Engine › Sound Module
      - File: `src/ui/sound.js` (`SmcSound`, `SMC_TONES`)
@@ -3536,7 +3605,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SMC-025` SMC Confluence Feed, `SND-001` Web Audio Speaker & Unlock
      - Used by: `SND-008`
 
-316. **Play-Once Sound Memory**
+324. **Play-Once Sound Memory**
      - Feature ID: `SND-008`
      - Engine › Module: Sound Alert Engine › Sound Module
      - File: `src/ui/sound.js` (`once`)
@@ -3555,17 +3624,17 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Picture Layout Module
 
-317. **Master Picture Painter**
+325. **Master Picture Painter**
      - Feature ID: `PIC-001`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Picture Layout Module
      - File: `src/ui/pipDraw.js` (`drawPip`, `candleChart`)
      - কাজ: পুরো ছবির মূল ফাংশন: চার্ট, তার ওপরের চিহ্ন এবং নিচের সব সারি সঠিক ক্রমে আঁকে।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `PIC-002` Responsive Row Layout, `APP-005` Shared Picture Model Builder, `PIC-008` Live M5 Candlestick Chart, `STR-007` CHoCH/BOS Chart Lines & Labels, `STR-008` E/I Structure State Cards, `STR-009` Timeframe Agreement Pill, `SCR-011` Structure Score Cards, `RNG-008` Range Box Drawing, `RNG-009` Last Broken Range Blinking Border, `RNG-010` Breakout & Failed Breakout Marks, `RGR-003` M1 & M15 Range Rows Display, `TLN-007` Micro-Trendline Drawing, `TLR-003` M1 & M15 Trendline Rows Display, `LEN-003` Row Lean Arrow & Percent Display, `DIV-006` Divergence Rows Display, `TRD-014` Trend Card Row, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `VLT-004` Volatility Row Display (VOL), `RSI-012` RSI Pullback Row Display, `FLW-009` FLOW Row Display, `LVL-016` Key Level Line & Label, `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `PAT-024` Pattern Name Labels, `CDL-010` Candle Pattern Frames, `DIP-005` DIP / DON'T CHASE Chart Plate, `FIV-005` Five-Minute Call Chart Plate, `MSC-009` Market Score Panel, `MID-008` Midline BUY & SELL Cards, `EXM-003` Expected Move Vertical Bar, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W), `ABS-003` Absorption Wall Drawing, `ABS-004` M1 · M5 · M15 Absorption Row, `TCH-002` Touch Probability Label, `BRK-003` Break Beads & Verdict Display, `ODD-002` Close Odds Tile, `LIQ-003` Liquidity Tile & Pool Arrowheads, `OVH-002` Overheat Flame Tile & Fuse, `OVH-003` Overheated Candle Glow, `PSC-004` Pattern Score Tile, `EVT-003` Event Countdown Tile, `SMC-026` SMC Count, % & Direction Strip, `SMC-027` SMC Ten-Layer Cells Row, `SMC-028` SMC Signal Plate & Chart Marks
+     - Depends on: `PIC-002` Responsive Row Layout, `APP-005` Shared Picture Model Builder, `PIC-008` Live M5 Candlestick Chart, `STR-007` CHoCH/BOS Chart Lines & Labels, `STR-008` E/I Structure State Cards, `STR-009` Timeframe Agreement Pill, `SCR-011` Structure Score Cards, `RNG-008` Range Box Drawing, `RNG-009` Last Broken Range Blinking Border, `RNG-010` Breakout & Failed Breakout Marks, `RGR-003` M1 & M15 Range Rows Display, `TLN-007` Micro-Trendline Drawing, `TLR-003` M1 & M15 Trendline Rows Display, `LEN-003` Row Lean Arrow & Percent Display, `DIV-006` Divergence Rows Display, `TRD-014` Trend Card Row, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `VLT-004` Volatility Row Display (VOL), `RSI-012` RSI Pullback Row Display, `FLW-009` FLOW Row Display, `LVL-016` Key Level Line & Label, `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `PAT-024` Pattern Name Labels, `CDL-010` Candle Pattern Frames, `DIP-005` DIP / DON'T CHASE Chart Plate, `FIV-005` Five-Minute Call Chart Plate, `MSC-009` Market Score Panel, `MID-008` Midline BUY & SELL Cards, `EXM-003` Expected Move Vertical Bar, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W), `ABS-003` Absorption Wall Drawing, `ABS-004` M1 · M5 · M15 Absorption Row, `TCH-002` Touch Probability Label, `BRK-003` Break Beads & Verdict Display, `ODD-002` Close Odds Tile, `LIQ-003` Liquidity Tile & Pool Arrowheads, `OVH-002` Overheat Flame Tile & Fuse, `OVH-003` Overheated Candle Glow, `PSC-012` One-Line Pattern Card, `EVT-003` Event Countdown Tile, `SMC-026` SMC Count, % & Direction Strip, `SMC-027` SMC Ten-Layer Cells Row, `SMC-028` SMC Signal Plate & Chart Marks
      - Used by: `BRD-001`, `WIN-003`
      - Note: নতুন কোনো চিহ্ন চার্টে যোগ করতে হলে সাধারণত এই ফাইলেই ডাকতে হয়।
 
-318. **Responsive Row Layout**
+326. **Responsive Row Layout**
      - Feature ID: `PIC-002`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Picture Layout Module
      - File: `src/ui/pipDraw.js` (`pipLayout`, `lineOf`, `engineExtra`, `shareSmc`)
@@ -3574,7 +3643,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: নেই
      - Used by: `PIC-001`, `PIC-003`, `PIC-005`, `PIC-010`, `WIN-004`, `QAD-009`
 
-319. **Rounded Corner Safe Margins**
+327. **Rounded Corner Safe Margins**
      - Feature ID: `PIC-003`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Picture Layout Module
      - File: `src/ui/pipDraw.js` (`cornerPad`, `cornerInset`)
@@ -3582,7 +3651,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `PIC-002` Responsive Row Layout
 
-320. **Not-Live Picture Dimming**
+328. **Not-Live Picture Dimming**
      - Feature ID: `PIC-004`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Picture Layout Module
      - File: `src/ui/pipDraw.js` (`FROZEN`, `drawPip`)
@@ -3590,7 +3659,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `APP-006` Live Data Gate
 
-321. **Extra Strategy Lines Slot**
+329. **Extra Strategy Lines Slot**
      - Feature ID: `PIC-005`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Picture Layout Module
      - File: `src/ui/pipDraw.js` (`drawPip`, `row`)
@@ -3601,7 +3670,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Top Line Module
 
-322. **Data Status Badge (LIVE, LOADING, SYNC, STALE, OFFLINE)**
+330. **Data Status Badge (LIVE, LOADING, SYNC, STALE, OFFLINE)**
      - Feature ID: `PIC-006`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Top Line Module
      - File: `src/ui/pipDraw.js` (`statusOf`, `statusBadge`, `STATUS`)
@@ -3609,7 +3678,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-003` Live aggTrade WebSocket Stream, `MDT-007` Stale Data Detector, `MDT-012` M5 Timeframe Engine (Running Candle Sync)
 
-323. **M5 Candle Countdown**
+331. **M5 Candle Countdown**
      - Feature ID: `PIC-007`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Top Line Module
      - File: `src/ui/pipDraw.js` (`leftText`, `candleChart`)
@@ -3619,7 +3688,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Candle Chart Module
 
-324. **Live M5 Candlestick Chart**
+332. **Live M5 Candlestick Chart**
      - Feature ID: `PIC-008`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Candle Chart Module
      - File: `src/ui/pipDraw.js` (`candleChart`, `chartOf`, `CANDLE_BODY`)
@@ -3628,7 +3697,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `MDT-012` M5 Timeframe Engine (Running Candle Sync), `MDT-014` Live Candle Session
      - Used by: `PIC-001`, `PIC-009`, `PIC-010`, `PIC-011`
 
-325. **Current Price Line**
+333. **Current Price Line**
      - Feature ID: `PIC-009`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Candle Chart Module
      - File: `src/ui/pipDraw.js` (`priceWidth`, `candleChart`)
@@ -3636,7 +3705,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `PIC-008` Live M5 Candlestick Chart
 
-326. **Adaptive Round-Number Price Scale**
+334. **Adaptive Round-Number Price Scale**
      - Feature ID: `PIC-010`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Candle Chart Module
      - File: `src/ui/pipDraw.js` (`scaleStep`, `priceScale`, `scaleGutter`, `SCALE_STEPS`)
@@ -3645,7 +3714,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `PIC-008` Live M5 Candlestick Chart, `PIC-002` Responsive Row Layout
      - Used by: `BRD-001`, `BRD-005`
 
-327. **Chart View & Price View Limits**
+335. **Chart View & Price View Limits**
      - Feature ID: `PIC-011`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Candle Chart Module
      - File: `src/ui/pipDraw.js` (`chartView`, `priceView`, `VIEW_MAX_STRETCH`, `VIEW_KEEP`)
@@ -3665,7 +3734,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Chart Interaction Module
 
-328. **Interactive Dashboard Chart**
+336. **Interactive Dashboard Chart**
      - Feature ID: `BRD-001`
      - Engine › Module: Dashboard Chart Board Engine › Chart Interaction Module
      - File: `src/ui/chartBoard.js` (`ChartBoard`, `CHART_SHARE`, `boardHeight`)
@@ -3674,7 +3743,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `PIC-001` Master Picture Painter, `APP-005` Shared Picture Model Builder, `PIC-010` Adaptive Round-Number Price Scale
      - Used by: `BRD-002`, `BRD-004`, `BRD-005`, `LAB-025`
 
-329. **Drag to Pan (Time & Price)**
+337. **Drag to Pan (Time & Price)**
      - Feature ID: `BRD-002`
      - Engine › Module: Dashboard Chart Board Engine › Chart Interaction Module
      - File: `src/ui/chartBoard.js` (`offsetIn`, `shiftPrice`, `DRAG_SLOP`)
@@ -3683,7 +3752,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `BRD-001` Interactive Dashboard Chart, `PIC-011` Chart View & Price View Limits
      - Used by: `BRD-003`, `BRD-006`
 
-330. **Momentum Glide Scrolling**
+338. **Momentum Glide Scrolling**
      - Feature ID: `BRD-003`
      - Engine › Module: Dashboard Chart Board Engine › Chart Interaction Module
      - File: `src/ui/chartBoard.js` (`glide`)
@@ -3691,7 +3760,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `BRD-002` Drag to Pan (Time & Price)
 
-331. **Pinch & Wheel Zoom**
+339. **Pinch & Wheel Zoom**
      - Feature ID: `BRD-004`
      - Engine › Module: Dashboard Chart Board Engine › Chart Interaction Module
      - File: `src/ui/chartBoard.js` (`zoomOffset`, `WHEEL_ZOOM`)
@@ -3699,7 +3768,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `BRD-001` Interactive Dashboard Chart, `PIC-011` Chart View & Price View Limits
 
-332. **Price Scale Stretch & Double-Tap Reset**
+340. **Price Scale Stretch & Double-Tap Reset**
      - Feature ID: `BRD-005`
      - Engine › Module: Dashboard Chart Board Engine › Chart Interaction Module
      - File: `src/ui/chartBoard.js` (`SCALE_DRAG`, `tapScale`, `TAP_MS`)
@@ -3708,7 +3777,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `BRD-001` Interactive Dashboard Chart, `PIC-010` Adaptive Round-Number Price Scale
      - Used by: `QAD-009`
 
-333. **Return to Latest Candle Button**
+341. **Return to Latest Candle Button**
      - Feature ID: `BRD-006`
      - Engine › Module: Dashboard Chart Board Engine › Chart Interaction Module
      - File: `src/ui/chartBoard.js` (`LIVE_SHOW`, `toLive`, `backOf`)
@@ -3727,7 +3796,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Window Module
 
-334. **Pop-Out Floating Window**
+342. **Pop-Out Floating Window**
      - Feature ID: `WIN-001`
      - Engine › Module: Floating Window Engine › Window Module
      - File: `src/ui/floatingWindow.js` (`FloatingWindow`, `popOut`)
@@ -3735,7 +3804,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `WIN-003` Mobile Video Picture-in-Picture
 
-335. **Draggable & Resizable App Window**
+343. **Draggable & Resizable App Window**
      - Feature ID: `WIN-002`
      - Engine › Module: Floating Window Engine › Window Module
      - File: `src/ui/floatingWindow.js` (`toggleMax`, `apply`, `drag`, `save`)
@@ -3743,7 +3812,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: নেই
 
-336. **Mobile Video Picture-in-Picture**
+344. **Mobile Video Picture-in-Picture**
      - Feature ID: `WIN-003`
      - Engine › Module: Floating Window Engine › Window Module
      - File: `src/ui/videoPip.js` (`VideoPip`, `videoPipSupported`)
@@ -3752,7 +3821,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `PIC-001` Master Picture Painter, `APP-005` Shared Picture Model Builder
      - Used by: `WIN-001`, `WIN-004`, `WIN-005`, `WIN-006`, `LAB-025`
 
-337. **PiP Picture Size Fitting**
+345. **PiP Picture Size Fitting**
      - Feature ID: `WIN-004`
      - Engine › Module: Floating Window Engine › Window Module
      - File: `src/ui/videoPip.js` (`pictureSize`, `pictureFrame`, `baseAspect`, `windowCssWidth`)
@@ -3760,7 +3829,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `WIN-003` Mobile Video Picture-in-Picture, `PIC-002` Responsive Row Layout
 
-338. **PiP Candle Zoom (PIP_ZOOM)**
+346. **PiP Candle Zoom (PIP_ZOOM)**
      - Feature ID: `WIN-005`
      - Engine › Module: Floating Window Engine › Window Module
      - File: `src/ui/videoPip.js` (`PIP_ZOOM`)
@@ -3768,7 +3837,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `WIN-003` Mobile Video Picture-in-Picture
 
-339. **Repaint-Only-on-Change**
+347. **Repaint-Only-on-Change**
      - Feature ID: `WIN-006`
      - Engine › Module: Floating Window Engine › Window Module
      - File: `src/ui/videoPip.js` (`draw`, `refresh`)
@@ -3787,7 +3856,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Research Suite Module
 
-340. **Structure Score Research Suite**
+348. **Structure Score Research Suite**
      - Feature ID: `RES-001`
      - Engine › Module: Offline Research & Paper-Test Toolkit › Research Suite Module
      - Files:
@@ -3803,7 +3872,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `SCR-008` Bullish % / Bearish % Calculator
      - Note: ফল: পরের দাম বলার প্রমাণ পাওয়া যায়নি; এটি বর্ণনা হিসেবে ঠিক কাজ করে।
 
-341. **Five-Minute Model Training Pipeline**
+349. **Five-Minute Model Training Pipeline**
      - Feature ID: `RES-002`
      - Engine › Module: Offline Research & Paper-Test Toolkit › Research Suite Module
      - Files:
@@ -3816,7 +3885,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `FIV-002` 300-Tree Prediction Model
 
-342. **High Win-Rate Signal Hunt**
+350. **High Win-Rate Signal Hunt**
      - Feature ID: `RES-003`
      - Engine › Module: Offline Research & Paper-Test Toolkit › Research Suite Module
      - Files:
@@ -3826,7 +3895,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ❌ Tested, অ্যাপে যোগ হয়নি বা শর্তে পাস করেনি
      - Depends on: `FIV-002` 300-Tree Prediction Model
 
-343. **Main Trend & Pullback Study**
+351. **Main Trend & Pullback Study**
      - Feature ID: `RES-004`
      - Engine › Module: Offline Research & Paper-Test Toolkit › Research Suite Module
      - Files:
@@ -3837,7 +3906,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `MSC-005` Main Trend Reader (H1-Based), `MSC-006` Pullback-to-Neutral Rule
 
-344. **RSI Entry Accuracy Study**
+352. **RSI Entry Accuracy Study**
      - Feature ID: `RES-005`
      - Engine › Module: Offline Research & Paper-Test Toolkit › Research Suite Module
      - Files:
@@ -3850,7 +3919,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Live Paper-Test Module
 
-345. **Trend Four-Week Paper Test**
+353. **Trend Four-Week Paper Test**
      - Feature ID: `RES-006`
      - Engine › Module: Offline Research & Paper-Test Toolkit › Live Paper-Test Module
      - Files:
@@ -3863,7 +3932,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Used by: `RES-009`
      - Note: শেষ হওয়ার আগে চালালে ফল দেখায় না।
 
-346. **DIP Paper Test & One-Time Check**
+354. **DIP Paper Test & One-Time Check**
      - Feature ID: `RES-007`
      - Engine › Module: Offline Research & Paper-Test Toolkit › Live Paper-Test Module
      - Files:
@@ -3876,7 +3945,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `DIP-001` DIP Detector, `DIP-003` DON'T CHASE Warning
      - Used by: `RES-009`
 
-347. **Five-Minute Call Paper Test**
+355. **Five-Minute Call Paper Test**
      - Feature ID: `RES-008`
      - Engine › Module: Offline Research & Paper-Test Toolkit › Live Paper-Test Module
      - Files:
@@ -3888,7 +3957,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `FIV-003` Five-Minute Call Grading (STRONG / WITH TREND / NO CLEAR TREND)
      - Used by: `RES-009`
 
-348. **Frozen File Integrity Guard**
+356. **Frozen File Integrity Guard**
      - Feature ID: `RES-009`
      - Engine › Module: Offline Research & Paper-Test Toolkit › Live Paper-Test Module
      - Files:
@@ -3899,7 +3968,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `RES-006` Trend Four-Week Paper Test, `RES-007` DIP Paper Test & One-Time Check, `RES-008` Five-Minute Call Paper Test
 
-349. **After-22-January Task List**
+357. **After-22-January Task List**
      - Feature ID: `RES-010`
      - Engine › Module: Offline Research & Paper-Test Toolkit › Live Paper-Test Module
      - File: `research/AFTER-JAN-22.md`
@@ -3917,7 +3986,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Labs of Features Now in the App
 
-350. **E/I State Card Design Lab**
+358. **E/I State Card Design Lab**
      - Feature ID: `LAB-001`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - Files:
@@ -3931,7 +4000,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `STR-008` E/I Structure State Cards
 
-351. **Structure Score Card Lab**
+359. **Structure Score Card Lab**
      - Feature ID: `LAB-002`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/smc-score/README.md`
@@ -3939,7 +4008,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `SCR-011` Structure Score Cards
 
-352. **ADX v2 Trend Lab**
+360. **ADX v2 Trend Lab**
      - Feature ID: `LAB-003`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - Files:
@@ -3952,7 +4021,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `TRD-001` Micro / Middle / Main Trend Detector, `TRD-014` Trend Card Row
 
-353. **ADX Chart Lines & M5 Cards Lab**
+361. **ADX Chart Lines & M5 Cards Lab**
      - Feature ID: `LAB-004`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - Files:
@@ -3962,7 +4031,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `STR-007` CHoCH/BOS Chart Lines & Labels
 
-354. **CONFIRMED 2 Research Lab**
+362. **CONFIRMED 2 Research Lab**
      - Feature ID: `LAB-005`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/confirmed-2/README.md`
@@ -3970,7 +4039,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `TRD-007` Trend Direction Certainty %, `TRD-008` CONFIRMED Trend Grade
 
-355. **70% Early Hint Lab**
+363. **70% Early Hint Lab**
      - Feature ID: `LAB-006`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/early-hint/README.md`
@@ -3978,7 +4047,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `TRD-011` 70% Early Trend Hint, `SND-004` Trend CONFIRMED Sound
 
-356. **RSI Pullback Lab**
+364. **RSI Pullback Lab**
      - Feature ID: `LAB-007`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - Files:
@@ -3988,7 +4057,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `RSI-006` Pullback Setup Alert (BUY SETUP / SELL SETUP), `RSI-007` Pullback Turned Entry State, `RSI-012` RSI Pullback Row Display
 
-357. **FLOW Force Lab**
+365. **FLOW Force Lab**
      - Feature ID: `LAB-008`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/flow-force/README.md`
@@ -3996,7 +4065,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `FLW-003` Four-Part Setup Flow (PUSH · DIP · BACK · NOW), `FLW-009` FLOW Row Display
 
-358. **Micro-Trendline Lab**
+366. **Micro-Trendline Lab**
      - Feature ID: `LAB-009`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - Files:
@@ -4006,7 +4075,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `TLN-001` Micro-Trendline Finder, `TLR-003` M1 & M15 Trendline Rows Display
 
-359. **Divergence Rows Lab**
+367. **Divergence Rows Lab**
      - Feature ID: `LAB-010`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - Files:
@@ -4016,7 +4085,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `DIV-001` Regular Bullish/Bearish Divergence Detector, `DIV-006` Divergence Rows Display
 
-360. **Double Top/Bottom Lab**
+368. **Double Top/Bottom Lab**
      - Feature ID: `LAB-011`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/doubles/README.md`
@@ -4024,7 +4093,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `PAT-001` Double Top Pattern, `PAT-002` Double Bottom Pattern
 
-361. **Chart & Candle Pattern Labs**
+369. **Chart & Candle Pattern Labs**
      - Feature ID: `LAB-012`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - Files:
@@ -4035,7 +4104,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `PAT-005` Head & Shoulders Top Pattern, `PAT-007` Bull Flag Pattern, `PAT-011` Ascending Triangle Pattern, `CDL-001` Bullish Engulfing Candle, `CDL-003` Hammer Pin Bar
 
-362. **Midline Lab**
+370. **Midline Lab**
      - Feature ID: `LAB-013`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - Files:
@@ -4045,7 +4114,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `MID-001` Indicator Vote Counter, `MID-008` Midline BUY & SELL Cards
 
-363. **Expected Move Lab**
+371. **Expected Move Lab**
      - Feature ID: `LAB-014`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/expected-move/README.md`
@@ -4053,7 +4122,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `EXM-001` 15-Minute Expected Move Calculator (50% & 80%), `EXM-003` Expected Move Vertical Bar
 
-364. **Footprint & Absorption Lab**
+372. **Footprint & Absorption Lab**
      - Feature ID: `LAB-015`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/footprint/README.md`
@@ -4061,7 +4130,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `FTP-004` Footprint Column Display, `ABS-003` Absorption Wall Drawing
 
-365. **Whale Tracker Lab**
+373. **Whale Tracker Lab**
      - Feature ID: `LAB-016`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/whale-tracker/README.md`
@@ -4069,7 +4138,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `WHL-001` Big Trader Flow Detector, `WHL-002` Whale Row Display (W)
 
-366. **Touch Probability Lab**
+374. **Touch Probability Lab**
      - Feature ID: `LAB-017`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/touch/README.md`
@@ -4077,7 +4146,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `TCH-001` 30-Minute Level Touch Probability, `TCH-002` Touch Probability Label
 
-367. **Fake Breakout Judge Lab**
+375. **Fake Breakout Judge Lab**
      - Feature ID: `LAB-018`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/fake-breakout/README.md`
@@ -4085,7 +4154,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `BRK-001` Key Level Break Follower (FAKE / HELD), `BRK-003` Break Beads & Verdict Display
 
-368. **Event Clock Lab**
+376. **Event Clock Lab**
      - Feature ID: `LAB-019`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/event-clock/README.md`
@@ -4093,7 +4162,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `EVT-001` Economic Event Calendar (CPI, JOBS, PPI, FOMC, NYSE), `EVT-003` Event Countdown Tile
 
-369. **Close Odds Lab**
+377. **Close Odds Lab**
      - Feature ID: `LAB-020`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/close-odds/README.md`
@@ -4101,7 +4170,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `ODD-001` M5 Candle Close Odds %, `ODD-002` Close Odds Tile
 
-370. **Draw on Liquidity Lab**
+378. **Draw on Liquidity Lab**
      - Feature ID: `LAB-021`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/liquidity-draw/README.md`
@@ -4109,7 +4178,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `LIQ-002` First-Reached Pool Probability, `LIQ-003` Liquidity Tile & Pool Arrowheads
 
-371. **Overheat Lab**
+379. **Overheat Lab**
      - Feature ID: `LAB-022`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - File: `mockups/overheat/README.md`
@@ -4117,17 +4186,17 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `OVH-001` M1 Run Overheat Detector, `OVH-002` Overheat Flame Tile & Fuse
 
-372. **Pattern Score Lab**
+380. **Pattern Score Lab**
      - Feature ID: `LAB-023`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - Files:
        - `mockups/pattern-score/README.md`
        - `mockups/pattern-score-always/README.md`
-     - কাজ: Pattern Score শেখা, পরীক্ষা (পাস) ও নকশা; PS6, পরে সবসময় দেখানোর PS10 এসেছে।
+     - কাজ: আগের Pattern Score শেখা, পরীক্ষা (পাস) ও নকশা; PS6, পরে PS10 এসেছিল। এখন `PSC-005` থেকে `PSC-012` তার জায়গায়; টুলগুলো চলে `fbe2cf1` সংস্করণে।
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `PSC-003` Next M5 Candle Direction %, `PSC-004` Pattern Score Tile
 
-373. **SMC Confluence Lab**
+381. **SMC Confluence Lab**
      - Feature ID: `LAB-024`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - Files:
@@ -4137,7 +4206,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `SMC-019` 28 Weighted SMC Conditions & Bull/Bear %, `SMC-022` SMC Signal Grading (BUY / STRONG / 10 of 10), `SMC-028` SMC Signal Plate & Chart Marks
 
-374. **Chart Board & Floating Window Labs**
+382. **Chart Board & Floating Window Labs**
      - Feature ID: `LAB-025`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
      - Files:
@@ -4148,9 +4217,17 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `BRD-001` Interactive Dashboard Chart, `WIN-003` Mobile Video Picture-in-Picture, `LVL-016` Key Level Line & Label
 
+383. **Pattern Engine Lab**
+     - Feature ID: `LAB-026`
+     - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
+     - File: `mockups/pattern-engine/README.md`
+     - কাজ: Pattern Engine-এর তিনটি নকশা (A এসেছে), পরিকল্পনা, আর আসল অ্যাপের আগের ও পরের ছবি (`real/`)।
+     - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
+     - Depends on: `PSC-012` One-Line Pattern Card
+
 ### Module: Tested but Not Added to the App
 
-375. **Liquidity Wall (Order Book Walls)**
+384. **Liquidity Wall (Order Book Walls)**
      - Feature ID: `LAB-101`
      - Engine › Module: Design Mockup & Experiment Labs › Tested but Not Added to the App
      - Files:
@@ -4160,7 +4237,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ❌ Tested, অ্যাপে যোগ হয়নি বা শর্তে পাস করেনি
      - Depends on: নেই
 
-376. **Settlement Snapback**
+385. **Settlement Snapback**
      - Feature ID: `LAB-102`
      - Engine › Module: Design Mockup & Experiment Labs › Tested but Not Added to the App
      - Files:
@@ -4170,7 +4247,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ❌ Tested, অ্যাপে যোগ হয়নি বা শর্তে পাস করেনি
      - Depends on: নেই
 
-377. **True Votes (Independent Vote Count)**
+386. **True Votes (Independent Vote Count)**
      - Feature ID: `LAB-103`
      - Engine › Module: Design Mockup & Experiment Labs › Tested but Not Added to the App
      - Files:
@@ -4180,7 +4257,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ❌ Tested, অ্যাপে যোগ হয়নি বা শর্তে পাস করেনি
      - Depends on: `MID-001` Indicator Vote Counter
 
-378. **160-Study Trend Method Comparison**
+387. **160-Study Trend Method Comparison**
      - Feature ID: `LAB-104`
      - Engine › Module: Design Mockup & Experiment Labs › Tested but Not Added to the App
      - File: `mockups/research-100/README.md`
@@ -4198,18 +4275,18 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Testing & Tooling Module
 
-379. **Automated Test Suite**
+388. **Automated Test Suite**
      - Feature ID: `QAD-001`
      - Engine › Module: Quality, Tooling & Documentation › Testing & Tooling Module
      - Files:
        - `package.json`
        - `tests`
-     - কাজ: `npm test` দিলে ১,০১৬টি টেস্ট চলে। প্রতিটি ইঞ্জিনের নিয়ম, ছবি, সাউন্ড, রিলোড ও no-repaint যাচাই করে।
+     - কাজ: `npm test` দিলে ১,০২৫টি টেস্ট চলে। প্রতিটি ইঞ্জিনের নিয়ম, ছবি, সাউন্ড, রিলোড ও no-repaint যাচাই করে।
      - Status: ✅ Active (চালু; টুল বা দলিল)
      - Depends on: নেই
      - Used by: `QAD-002`
 
-380. **Test Scene & SMC Fixture Helpers**
+389. **Test Scene & SMC Fixture Helpers**
      - Feature ID: `QAD-002`
      - Engine › Module: Quality, Tooling & Documentation › Testing & Tooling Module
      - Files:
@@ -4221,7 +4298,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (চালু; টুল বা দলিল)
      - Depends on: `QAD-001` Automated Test Suite
 
-381. **Local Development Server**
+390. **Local Development Server**
      - Feature ID: `QAD-003`
      - Engine › Module: Quality, Tooling & Documentation › Testing & Tooling Module
      - File: `package.json`
@@ -4229,7 +4306,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (চালু; টুল বা দলিল)
      - Depends on: নেই
 
-382. **Unused Helper Exports**
+391. **Unused Helper Exports**
      - Feature ID: `QAD-009`
      - Engine › Module: Quality, Tooling & Documentation › Testing & Tooling Module
      - Files:
@@ -4244,7 +4321,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 
 ### Module: Documentation Module
 
-383. **Main User & Engine Guide (README)**
+392. **Main User & Engine Guide (README)**
      - Feature ID: `QAD-004`
      - Engine › Module: Quality, Tooling & Documentation › Documentation Module
      - File: `README.md`
@@ -4252,7 +4329,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (চালু; টুল বা দলিল)
      - Depends on: নেই
 
-384. **Engine Guide PDFs**
+393. **Engine Guide PDFs**
      - Feature ID: `QAD-005`
      - Engine › Module: Quality, Tooling & Documentation › Documentation Module
      - Files:
@@ -4263,7 +4340,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (চালু; টুল বা দলিল)
      - Depends on: নেই
 
-385. **Engine Master Prompts**
+394. **Engine Master Prompts**
      - Feature ID: `QAD-006`
      - Engine › Module: Quality, Tooling & Documentation › Documentation Module
      - Files:
@@ -4274,7 +4351,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (চালু; টুল বা দলিল)
      - Depends on: নেই
 
-386. **Proprietary License**
+395. **Proprietary License**
      - Feature ID: `QAD-008`
      - Engine › Module: Quality, Tooling & Documentation › Documentation Module
      - File: `LICENSE`
@@ -4282,7 +4359,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (চালু; টুল বা দলিল)
      - Depends on: নেই
 
-387. **Master Feature Registry**
+396. **Master Feature Registry**
      - Feature ID: `QAD-007`
      - Engine › Module: Quality, Tooling & Documentation › Documentation Module
      - File: `docs/MASTER_FEATURE_REGISTRY.md`

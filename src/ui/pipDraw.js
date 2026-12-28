@@ -31,8 +31,6 @@
  *    at each of their prices in the narrow margin right of the candles.
  *  - Left of those two Overheat (src/ui/overheatDraw.js; only with model.heat, and only while it is hot): a small tile with a flame and the way price is said to go back in the next five minutes, and a glow behind
  *    the candles of the run that heated it.
- *  - Left of all of those Pattern Score (src/ui/patternScoreDraw.js; only with model.patternScore): a small tile, how the running M5 candle was said to close when it began, by the shapes of the last finished candles of
- *    M1, M5 and M15, in %: slim and grey, and whole and in colour only when it is sure enough and in the candle's first two minutes.
  *  - In the narrow black margin right of the candles the Expected Move (src/ui/moveDraw.js; only with model.move): one upright bar on the chart's prices, how far price is likely to go in 15 minutes.
  *  - In a strip of its own left of the candles the Footprint (src/ui/footDraw.js; only with model.foot): one column of eight cells, who traded more at which price of the running M15 candle, and how much in %.
  *  - On the key level's line, behind the last three closed candles, the Level Absorption's wall (src/ui/absorbDraw.js; only with model.absorb): how much came at the level, and whether it held; and at the
@@ -113,6 +111,8 @@
  *    line's four questions: PUSH, DIP, BACK, NOW, each with the force of its side in times of what is normal (×1.4), a gauge of it and a
  *    notch at the force it is held against. Your side in its colour, the other one plain grey; the part of now is lit. Only so far: dashed
  *    and hollow; closed: solid and filled.
+ *  - Above all of those, right under the chart, the Pattern Engine's card (src/ui/patternScoreDraw.js; only with model.patternScore, and then always): the patterns of H4, H1, M30, M15, M5 and M1 in one line, a line high:
+ *    the side, the score and how many timeframes agree, then a step per timeframe, M5's the wide one with its pattern's name, its trigger and the price that ends it.
  *  - The lines of the engines touch (no gap); the picture is made taller for them
  *    (src/ui/videoPip.js), so the chart keeps its height.
  *  - Phones round the window's corners: the chart stays inside a margin the rounding cannot reach
@@ -146,7 +146,7 @@ import { whaleRowOf, whalePlace, whaleRow, WHALE_SIZE } from './whaleDraw.js';
 import { oddsOf, oddsPlace, oddsTile } from './oddsDraw.js';
 import { liquidityOf, liquidityPlace, liquidityTile, liquidityHeads } from './liquidityDraw.js';
 import { overheatOf, overheatPlace, overheatGlow, overheatTile, fuseOf } from './overheatDraw.js';
-import { patternScoreOf, patternPlace, patternTile, patternFuse } from './patternScoreDraw.js';
+import { patternCardOf, patternCard, PATTERN_ROW } from './patternScoreDraw.js';
 import { absorbOf, absorbWall, absorbPlace, absorbRow } from './absorbDraw.js';
 import { touchOf, touchWidth, touchPart, touchStrip } from './touchDraw.js';
 import { breaksOf, breakBeads, breakWords } from './breakDraw.js';
@@ -843,7 +843,6 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.odds (oddsOf's; null: nothing to say just now, its place is kept; undefined: none, the chart as ever): the Close Odds' tile under the time left.
  * ex.liquidity (liquidityOf's; null: nothing to say just now, its place is kept; undefined: none, the chart as ever; not without ex.odds): Draw on Liquidity's tile left of that one, and its arrow heads right of the candles.
  * ex.heat (overheatOf's; null or undefined: none, the chart as ever; not without ex.odds): Overheat's tile left of those two, and the glow behind the run's candles.
- * ex.patternScore (patternScoreOf's; null or undefined: none, the chart as ever; not without ex.odds): Pattern Score's tile left of all of those.
  * ex.smcSignal (smcSignalOf's; null or undefined: none, the chart as ever): SMC Confluence, words left of the candles and in the gap under them, on the chart its zone and a new signal's plate.
  * Returns the view as drawn (undefined without one).
  */
@@ -1041,21 +1040,17 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const oddsAt = ex.odds !== undefined && leftW ? oddsPlace(c, { right: Math.min(head.x + head.w, right - 0.02 * line), clock: measure(c, '0:00', ls), top: area.y, line }, measure) : null;
   const poolAt = ex.liquidity !== undefined && oddsAt ? liquidityPlace(c, { odds: oddsAt, line }, measure) : null;
   const fireAt = HT && oddsAt ? overheatPlace({ beside: poolAt ?? oddsAt, line }) : null; // Overheat: only while it is hot
-  const PS = ex.patternScore ?? null, scoreFuse = PS && oddsAt ? patternFuse(PS, objs.at(-1), ch.left) : 0; // Pattern Score: the whole tile while it is sure enough and new, else the slim one
-  const firstRow = [ex.vol !== undefined ? taken[0] : null, eventAt && !eventAt.tile ? eventAt : null].filter(Boolean); // what stands as high as those tiles at the left (the letters of the trendlines' rows begin under them)
-  const scoreAt = PS && oddsAt ? patternPlace(c, { whole: scoreFuse > 0, beside: fireAt ?? poolAt ?? oddsAt, line, rows: firstRow }, measure) : null, firstAt = scoreAt ?? fireAt; // (firstAt: the row's first tile, but for the pool's)
-  const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken, touch: ex.touch ?? null, clear: firstAt ? { ...firstAt, x1: (poolAt ?? fireAt ?? firstAt).x1 } : poolAt }) : null;
+  const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken, touch: ex.touch ?? null, clear: fireAt ? { ...fireAt, x1: (poolAt ?? fireAt).x1 } : poolAt }) : null;
   if (tab) tab.stemBy = beside.x - area.x; // (its stem stays in the gap after the rows' M1 and M15, which stand that much further right)
-  // the Close Odds right under the time left, Draw on Liquidity left of it, Overheat left of both and Pattern Score left of all, over the candles: every word and plate keeps clear of their places (that label never comes so far as the first, and turns under the rows before the others)
+  // the Close Odds right under the time left, Draw on Liquidity left of it and Overheat left of both, over the candles: every word and plate keeps clear of their places (that label never comes so far as the first, and turns under the rows before the others)
   if (oddsAt) taken.push(oddsAt);
   if (poolAt) taken.push(poolAt);
   if (fireAt) taken.push(fireAt);
-  if (scoreAt) taken.push(scoreAt);
   const absorbAt = ex.absorb ? absorbPlace(c, ex.absorb, { tab, area, right, line, rows: taken }, measure) : null; // the level on M1, M5 and M15: a small row at its label
   const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what DIP's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
   if (tab) taken.push(tab);
   if (absorbAt) { taken.push(absorbAt); if (absorbAt.y0 < area.y + 2 * line) topWords.push(absorbAt); }
-  if (SM) taken.push(...SM.place(c, Object.assign(smG, { rimmed, taken: [...taken], topWords, tiles: [tab, absorbAt, oddsAt, poolAt, fireAt, scoreAt].filter(Boolean), foot: ex.foot, event: eventAt, lower: under, five: FV, dip: DP, breaks: ex.breaks }))); // what SMC Confluence takes on the chart, clear of all of that: the CHoCH / BOS words keep clear of it
+  if (SM) taken.push(...SM.place(c, Object.assign(smG, { rimmed, taken: [...taken], topWords, tiles: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), foot: ex.foot, event: eventAt, lower: under, five: FV, dip: DP, breaks: ex.breaks }))); // what SMC Confluence takes on the chart, clear of all of that: the CHoCH / BOS words keep clear of it
   const wordArea = gut ? { ...area, w: area.w - gut } : area; // the words stay out of the price column
   // (with a view: a word only for a line in the window, centred on its part there)
   const worded = !V ? marks : marks.filter(({ b, span }) => span.early || (inView(span.x0, span.x1) && onChart(py(b.price))))
@@ -1083,12 +1078,11 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // the dashboard's price scale: round numbers in the column, clear of the key level's line
   // (hi and lo: the prices at the box's top and bottom)
   if (V && scaled) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area, gut, line, levelY: lvAt?.scale ? py(LV.price) : null, priceY: priceLine ? priceY : null });
-  const breakAt = !BW ? [] : breakWords(c, ex.breaks, BW, { taken: [tab, absorbAt, oddsAt, poolAt, fireAt, scoreAt].filter(Boolean), text, measure, roundRect });
+  const breakAt = !BW ? [] : breakWords(c, ex.breaks, BW, { taken: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), text, measure, roundRect });
   const behind = (at) => list.some((b, i) => { const m = midOf(i0 + i); return m + slot / 2 > at.x0 && m - slot / 2 < at.x1 && py(b.h) < at.y1 && py(b.l) > at.y0; }); // a candle reaches up to a tile
   if (oddsAt && ex.odds) oddsTile(c, ex.odds, oddsAt, line, behind(oddsAt), { text, rimmed, measure, roundRect });
   if (poolAt && ex.liquidity) liquidityTile(c, ex.liquidity, poolAt, line, behind(poolAt), { text, rimmed, measure, roundRect });
   if (fireAt) overheatTile(c, HT, fireAt, line, behind(fireAt), fuseOf(HT, objs.at(-1), ch.left), { roundRect });
-  if (scoreAt) patternTile(c, PS, scoreAt, line, behind(scoreAt), scoreFuse, { text, rimmed, measure, roundRect });
   if (SM) SM.front(c, smG); // its marks and its plate over the candles, its layers in the gap under them
   const plate = { area, right, line, words: topWords, text, measure, roundRect, alpha };
   // the five-minute call: its plate, over the candles, in DIP's place for its minute; or DIP or DON'T CHASE: its plate
@@ -1848,8 +1842,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * right of the candles (src/ui/liquidityDraw.js); with the key missing, without odds or while the data is not live the picture is drawn exactly as before.
  * heat (optional, src/data/overheatFeed.js; null: not hot, or not known): the way price is said to go back after a run on M1 that made it hot, a tile with a flame left of those two and a glow behind the run's candles
  * (src/ui/overheatDraw.js); null, with the key missing, without odds or while the data is not live the picture is drawn exactly as before.
- * patternScore (optional, src/data/patternScoreFeed.js; { wait: true }: not known yet): how the running M5 candle was said to close when it began, by the shapes of the candles before it, a tile left of all of those
- * (src/ui/patternScoreDraw.js); null, with the key missing, without odds or while the data is not live the picture is drawn exactly as before.
+ * patternScore (optional, src/data/patternScoreFeed.js): the Pattern Engine's card, a line of its own right under the chart (src/ui/patternScoreDraw.js), whatever else is in the model and also while the data is not live;
+ * null: not known, the card says that it waits. Only with the key missing the picture is drawn exactly as before.
  * event (optional, src/analyzers/eventClock.js; null: none is near): the event of known time that is near, a small tile under the Footprint's column (src/ui/eventDraw.js); null, with the key missing or while the
  * data is not live the picture is drawn exactly as before.
  * smcSignal (optional, src/data/smcFeed.js; null: not known): SMC Confluence's answer, its layers and its zone (src/ui/smcDraw.js); null, with the key missing or while the data is not live the picture is drawn
@@ -1873,7 +1867,8 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
   const flow = model.flow === undefined ? null : flowOf(model.flow);
   const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
   const score = model.score === undefined ? null : scoreOf(model.score);
-  const heights = [SMC_H, ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : [])];
+  const patterns = model.patternScore === undefined ? null : patternCardOf(model.patternScore); // the Pattern Engine's card: always there, whatever it knows
+  const heights = [SMC_H, ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : []), ...(patterns ? [PATTERN_ROW] : [])];
   const below = 1 + (trend ? 1 : 0) + extra.length;
   const L = pipLayout(width, height, radius, heights.length, b, heights);
   // the RSI and volume lines: their state chips one over the other, as wide (the same k)
@@ -1913,7 +1908,6 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     odds: model.odds === undefined || !model.live ? undefined : oddsOf(model.odds),
     liquidity: model.liquidity === undefined || !model.live ? undefined : liquidityOf(model.liquidity),
     heat: model.live ? overheatOf(model.heat) : null,
-    patternScore: model.live ? patternScoreOf(model.patternScore) : null,
     event: model.live ? eventOf(model.event) : null,
     smcSignal: model.live ? smcSignalOf(model.smcSignal) : null,
   });
@@ -1924,6 +1918,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
   extra.forEach((parts, i) => row(c, parts, L.rows[i + 1 + (trend ? 1 : 0)]));
   if (rsi) rsiRow(c, rsi.now, rsiAt, rf, k);
   if (flow) flowRow(c, flow, flowAt, ff, k);
+  if (patterns) patternCard(c, patterns, L.rows.at(-1), L.line, { text, measure, roundRect, alpha });
   c.globalAlpha = 1;
   if (view) L.view = seen; // the view as drawn (within its limits), for the dashboard's gestures
   return L;

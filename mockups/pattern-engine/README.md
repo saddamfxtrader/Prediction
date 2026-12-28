@@ -1,6 +1,6 @@
 # PSC (Engine 32): কার্ডের তিন মকআপ ও ইঞ্জিনের পরিকল্পনা
 
-ধাপ ১-এর কাজ। `src/`, `tests/` ও `docs/`-এ কিছু বদলানো হয়নি। চার্ট ও অন্য সব কার্ড আসল মুহূর্তের (`data/moments.json`, Binance-এর public ক্যান্ডেল থেকে); **শুধু নতুন কার্ডের লেখা হাতে বসানো নমুনা** (`lib/sample.js`)।
+ধাপ ১-এর কাজ, ইঞ্জিন তৈরির আগে। চার্ট ও অন্য সব কার্ড আসল মুহূর্তের (`data/moments.json`, Binance-এর public ক্যান্ডেল থেকে); **শুধু নতুন কার্ডের লেখা হাতে বসানো নমুনা** (`lib/sample.js`)।
 
 `index.html`-এ সব নকশা, অবস্থা ও মাপ পাশাপাশি দেখা যায়। ছবির নাম: `png/নকশা-অবস্থা-মাপ.webp`। নকশা `A B C` (`0`: এখনকার অ্যাপ), অবস্থা `bull bear clash calm old wait`, মাপ `wide` (PiP), `tall` (সরু PiP), `board` (পেজ), `card` ও `slim` (শুধু কার্ড)।
 
@@ -31,9 +31,23 @@
 - **দ্বন্দ্ব:** M15 বা বড় টাইমফ্রেম স্পষ্ট উল্টো হলে দিক নেই, স্কোর সর্বোচ্চ ৪৯।
 - **জীবনচক্র:** তৈরি হচ্ছে → প্রস্তুত → নিশ্চিত / ব্যর্থ / মেয়াদ শেষ। নিশ্চিত শুধু বন্ধ ক্যান্ডেলে, পরে বদলায় না।
 
+## যা তৈরি হলো: নকশা A
+
+আসল অ্যাপ একই মুহূর্তে, আগে (`fbe2cf1`) ও পরে। ছবির নাম: `real/before|after-মুহূর্ত-মাপ.webp`; মুহূর্ত `bull bear clash calm hint` (চলতি ক্যান্ডেলের আভাস) `old` (LIVE নয়) `wait` (ডেটা আসার আগে), মাপ `wide tall board`।
+
+| | আগে | পরে |
+|---|---|---|
+| Bullish, PiP | ![](real/before-bull-wide.webp) | ![](real/after-bull-wide.webp) |
+| দ্বন্দ্ব, পেজ | ![](real/before-clash-board.webp) | ![](real/after-clash-board.webp) |
+
+মকআপ থেকে যা বদলেছে: আভাস থাকলে বাক্সে `NOT YET`, দাম আটকে থাকলে `NO SIDE YET`। নিয়ম ও স্কোরের বিস্তারিত মূল `README.md`-এ।
+
 ## আবার আঁকা
 
 ```
 node mockups/pattern-engine/tools/past.mjs       # আসল মুহূর্ত → data/moments.json
-node mockups/pattern-engine/tools/pictures.mjs   # সব ছবি → png/
+git worktree add ../before fbe2cf1               # মকআপের ছবি ইঞ্জিনের আগের অ্যাপের ওপর আঁকা
+ROOT=../before node mockups/pattern-engine/tools/pictures.mjs   # সব ছবি → png/
+node mockups/pattern-engine/tools/real.mjs . after mockups/pattern-engine/real            # আসল অ্যাপ, এখন
+node mockups/pattern-engine/tools/real.mjs ../before before mockups/pattern-engine/real   # আগে
 ```
