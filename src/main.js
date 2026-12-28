@@ -112,8 +112,14 @@ const rowLeanFeed = new RowLeanFeed({ structures, ranges: rangeRowFeed });
 const divergenceFeed = new DivergenceFeed({ structures, seconds: market.seconds });
 /** The double top / bottom engine: the M5 engine's finished candles (its context) and the running candle, asks for nothing. */
 const doubleFeed = new DoubleFeed();
-/** The head & shoulders and flag engines: the same finished candles and the running candle, asks for nothing; a double top / bottom goes first. */
+/** The head & shoulders, flag, triple top, triangle / wedge and pennant engines: the same finished candles and the running candle, asks for nothing; a double top / bottom goes first. */
 const patternFeed = new PatternFeed();
+/** The two of them for the picture, ctx the M5 engine's context (null: not of the running candle): a double top that has become a triple top is the triple's alone. */
+function patternsNow(ctx, running) {
+  const doubles = doubleFeed.value({ history: ctx?.dbl ?? null, running });
+  const patterns = patternFeed.value({ hs: ctx?.hs, flag: ctx?.flag, triple: ctx?.triple, triangle: ctx?.triangle, pennant: ctx?.pennant, running, doubles });
+  return { doubles: patternFeed.over ? { ...doubles, pat: null } : doubles, patterns };
+}
 /** The market score (Bull %, Bear % and Neutral % on the chart's top line): what all the engines above say of the finished candles, asks for nothing. */
 const marketScoreFeed = new MarketScoreFeed({ structures, trends, scores: scoreFeed, trendlineRows: trendlineRowFeed, rangeRows: rangeRowFeed, levels: levelFeed, rsi: rsiFeed, volume: volumeFeed, dips: dipFeed, fives: fiveFeed });
 /** What it says for the last closed minute; not known while the data is not live. */
@@ -160,7 +166,7 @@ const eventClock = new EventClock({ now: () => market.now() });
  * level that matters now, null when there is none; it is drawn as one line in the chart. The micro
  * trendlines (src/data/trendlineFeed.js): short diagonal lines of the small legs, null when there are none.
  * The double top / bottom (src/data/doubleFeed.js): at most one M or W on the chart, null when there is none.
- * The head & shoulders or flag (src/data/patternFeed.js): at most one, only when no double top / bottom is shown.
+ * The head & shoulders, flag, triple top / bottom, triangle, wedge or pennant (src/data/patternFeed.js): at most one, only when no double top / bottom is shown.
  * The engulfing candle (src/analyzers/engulfing.js): the newest one of the last hour, null when there is none.
  * The structure score (src/data/scoreFeed.js): the two cards beside the E / I line, new at most once a closed candle, dashes while it is not known.
  * DIP or DON'T CHASE (src/data/dipFeed.js): for the running candle, null when there is nothing or the data is not live.
@@ -204,8 +210,7 @@ function pipModel() {
     level,
     trendlines: trendlineFeed.value({ history: fresh ? e.ctx.tl : null, running }),
     trendlineRows: trendlineRowFeed.value({ now: market.now() }), rangeRows: rangeRowFeed.value({ now: market.now() }), divRows: divergenceFeed.value({ now: market.now(), m5: fresh ? e.ctx.closed ?? null : null }),
-    doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }),
-    patterns: patternFeed.value({ hs: fresh ? e.ctx.hs : null, flag: fresh ? e.ctx.flag : null, running, doubles: doubleFeed.prev }),
+    ...patternsNow(fresh ? e.ctx : null, running),
     engulfing: fresh ? engulfReading(e.ctx.eng) : null, dip: dipNow(e), five: fiveNow(e), market: marketNow(e), midline: midlineNow(e),
     move, foot, whale: footFeed.whales(foot), absorb: absorbFeed.value({ live, level }), touch: touchFeed.value({ live, level, move }), breaks: breakFeed.value({ live, ctx: fresh ? e.ctx : null }), event: eventClock.value({ live }), odds: oddsNow({ live, move, running, left }), liquidity: liquidityFeed.value({ live, ctx: fresh ? e.ctx : null, running }), heat: overheatFeed.value({ live }), patternScore: patternScoreFeed.value({ live, ctx: fresh ? e.ctx : null }), smcSignal: smcFeed.value({ live, ctx: fresh ? e.ctx : null }) };
 }

@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as SC from './patternScenes.js';
 
 /*
- * The head & shoulders, the flags (src/ui/patternDraw.js) and the engulfing candles
+ * The head & shoulders, the triple tops, the flags, the pennants, the triangles and wedges (src/ui/patternDraw.js) and the engulfing candles
  * (src/ui/engulfDraw.js) on the phone's floating window, called from src/ui/pipDraw.js; the feed
  * that picks one pattern (src/data/patternFeed.js); the M5 engine that makes their histories; and
  * the boundaries of the new files. Run on a fake 2D context that records every call, at every
@@ -62,6 +63,9 @@ const { CP_COLORS, CP_STYLE, patternsOf } = await import('../src/ui/patternDraw.
 const { EG_COLORS, EG_STYLE, engulfOf } = await import('../src/ui/engulfDraw.js');
 const { hsHistory, hsReading } = await import('../src/analyzers/headShoulders.js');
 const { flagHistory, flagReading } = await import('../src/analyzers/flags.js');
+const { tripleHistory, tripleReading } = await import('../src/analyzers/triples.js');
+const { triangleHistory, triangleReading } = await import('../src/analyzers/triangles.js');
+const { pennantHistory, pennantReading } = await import('../src/analyzers/pennants.js');
 const { engulfHistory, engulfReading } = await import('../src/analyzers/engulfing.js');
 const { doubleHistory, doubleReading } = await import('../src/analyzers/doubles.js');
 const { PatternFeed } = await import('../src/data/patternFeed.js');
@@ -137,6 +141,15 @@ function egScene(fail = false) {
   return { C, running: runAfter(C, C.at(-1).c), reading: engulfReading(engulfHistory(C)) };
 }
 const HS = hsScene('confirmed'), FL = flagScene('confirmed'), EG = egScene();
+/** The triangles and wedges, the pennant and the triple top of tests/patternScenes.js at 100 000, with a tail of closes; f: mirrored. */
+const BASE = 100_000, of = { tri: [triangleHistory, triangleReading], pen: [pennantHistory, pennantReading], tpl: [tripleHistory, tripleReading] };
+function scene(kind, C, { flip = false, c = null, h, l } = {}) {
+  const D = flip ? SC.flip(C, 2 * BASE) : C, running = runAfter(D, c ?? D.at(-1).c, h, l), [history, reading] = of[kind];
+  return { C: D, running, reading: reading(history(D), running) };
+}
+const triC = (form, tail = []) => SC.tailed(SC.triangle(form, BASE), tail), penC = (tail = []) => SC.tailed(SC.pennant(BASE), tail), tplC = (tail = []) => SC.tailed(SC.triple(BASE), tail);
+const outUp = (form, i, x = 8) => SC.triUp(form, i, BASE) + x, outLo = (form, i, x = 8) => SC.triLo(form, i, BASE) - x;
+const TRI = scene('tri', triC('sym', [outUp('sym', 60)])), PEN = scene('pen', penC([SC.penUp(49, BASE) + 8])), TPL = scene('tpl', tplC([BASE]));
 const br = (C, dir, from, t, price) => ({ dir, from: C[from].t, t: C[t].t, price });
 const structOf = (C) => {
   const n = C.length;
@@ -276,6 +289,25 @@ test('the model\'s pattern: whole values only (a head & shoulders or a flag), th
   assert.equal(fl({ live: 'over' }).live, null, 'a head & shoulders\' mark is not a flag\'s');
 });
 
+test('the model\'s triangle, pennant and triple top: whole values only; a triangle has no side until it breaks', () => {
+  const KEYS = {
+    tri: [TRI, ['form', 'l0', 'l1', 'side', 'tip', 'u0', 'u1', 'x1', 'xl', 'xu'], [{ form: 'box' }, { s: 0 }, { xu: 1.5 }, { x1: TRI.reading.pat.xl }, { tip: TRI.reading.pat.x1 }, { u1: TRI.reading.pat.l1 }, { l0: NaN }]],
+    pen: [PEN, ['d', 'dp', 'e', 'ep', 'f', 'fp', 'p1', 'p1p', 'p2', 'p2p', 'tip', 'x'], [{ s: 0 }, { x: 0 }, { d: PEN.reading.pat.e }, { p2: PEN.reading.pat.p1 }, { f: 1 }, { tip: 9 }, { ep: undefined }]],
+    tpl: [TPL, ['f', 'm1', 'm1p', 'm2', 'm2p', 'p1', 'p1p', 'p2', 'p2p', 'p3', 'p3p'], [{ s: 0 }, { p3: -2 }, { m1: TPL.reading.pat.p1 }, { f: 0 }, { np: NaN }, { p2p: Infinity }]],
+  };
+  for (const [kind, [sc, own, broken]] of Object.entries(KEYS)) {
+    const P = sc.reading.pat, get = (o) => patternsOf({ ...sc.reading, pat: { ...P, ...o } }).pat;
+    assert.deepEqual([P.kind, P.st], [kind, 'confirmed']);
+    assert.deepEqual(patternsOf(sc.reading), sc.reading);
+    assert.deepEqual(Object.keys(get({})).sort(), [...own, 'ci', 'end', 'id', 'kind', 'live', 'np', 's', 'st', 'tp', 'why'].sort());
+    for (const b of broken) assert.equal(get(b), null, `${kind} ${JSON.stringify(b)}`);
+    const odd = get({ why: 'because', live: 'buy', end: 2.5, tp: NaN });
+    assert.deepEqual([odd.why, odd.live, odd.end, odd.tp], [null, null, null, null]);
+  }
+  assert.equal(patternsOf(scene('tri', triC('sym')).reading).pat.s, 0, 'not broken yet: no side');
+  assert.equal(patternsOf({ ...TRI.reading, pat: { ...TRI.reading.pat, live: 'over' } }).pat.live, null, 'a triple top\'s mark is not a triangle\'s');
+});
+
 test('the model\'s engulfing: whole values only', () => {
   const ok = engulfOf(EG.reading);
   assert.deepEqual(ok, EG.reading);
@@ -305,8 +337,8 @@ test('without a pattern the picture is what it always was, call for call: keys m
   }
 });
 
-test('with a head & shoulders or a flag its calls are only added, in two runs: behind the trendlines and the candles (after the key level line and the double top), the marks over the candles and the trendlines\' marks, under the CHoCH / BOS lines and words', () => {
-  for (const sc of [HS, FL]) {
+test('with a pattern of any kind its calls are only added, in two runs: behind the trendlines and the candles (after the key level line and the double top), the marks over the candles and the trendlines\' marks, under the CHoCH / BOS lines and words', () => {
+  for (const sc of [HS, FL, TRI, PEN, TPL]) {
     for (const aspect of SHAPES) {
       for (const level of [undefined, LEVEL]) {
         for (const tl of [undefined, tlOf(sc.C)]) {
@@ -380,7 +412,7 @@ test('every run is clipped to the candles\' area: the whole width, down to the c
     for (const level of [undefined, LEVEL]) {
       const { L } = render(model({ level }), aspect);
       const A = areaOf(L);
-      const runs = [...runsOf(model({ cp: HS.reading, level }), aspect), ...runsOf(model({ sc: FL, cp: FL.reading, level }), aspect), ...runsOf(model({ sc: EG, eg: EG.reading, level }), aspect, 'engulfing')];
+      const runs = [...runsOf(model({ cp: HS.reading, level }), aspect), ...[FL, TRI, PEN, TPL].flatMap((sc) => runsOf(model({ sc, cp: sc.reading, level }), aspect)), ...runsOf(model({ sc: EG, eg: EG.reading, level }), aspect, 'engulfing')];
       for (const run of runs) {
         const [s, b, rect, clip] = run.calls;
         assert.deepEqual([s[0], b[0], rect[0], clip[0]], ['save', 'beginPath', 'rect', 'clip']);
@@ -433,6 +465,73 @@ test('a flag\'s marks: the chevron over the upper edge at the breaking candle, p
     const edges = strokesOf(back.calls).filter((s) => s.pts.length === 2 && s.width < pole.width);
     assert.ok(edges.length >= 2, 'the channel\'s two edges');
     assert.ok(back.calls.some(([n]) => n === 'fill'), 'the channel faintly filled');
+  }
+});
+
+test('a triple top\'s marks: a bar on each of its three tops, the chevron under the neckline; the bottom is its mirror', () => {
+  for (const flip of [false, true]) {
+    const sc = scene('tpl', tplC([BASE]), { flip }), [back, front] = runsOf(model({ sc, cp: sc.reading }), 2), S = shapes(front.calls), sk = strokesOf(back.calls).find((q) => q.pts.length === 6), s = flip ? -1 : 1;
+    const bars = S.filter((m) => m.kind === 'bar'), v = S.filter((m) => m.kind === 'chevron');
+    assert.deepEqual([bars.length, v.length, v[0].tipDown], [3, 1, !flip]);
+    assert.ok(new Set(bars.map((b) => b.y)).size === 1, 'three tops of one height');
+    assert.ok(s * (v[0].y - sk.pts[2][1]) > 0 && bars.every((b) => s * (sk.pts[2][1] - b.y) > 0), 'the tops on one side of the neckline, the break on the other');
+    const xs = bars.map((b) => b.x).sort((a, b) => a - b);
+    assert.ok(Math.abs(xs[1] - xs[0] - (xs[2] - xs[1])) < 1e-6, 'twelve candles apart, both times');
+  }
+});
+
+test('a triangle, every form: its two edges from their own first touches, whole; dashed on toward the tip while armed; the chevron where it broke, up or down; a pennant with its pole', () => {
+  for (const form of Object.keys(SC.FORMS)) {
+    const sc = scene('tri', triC(form)), P = sc.reading.pat, [back] = runsOf(model({ sc, cp: sc.reading }), 2), lines = strokesOf(back.calls).filter((q) => q.pts.length === 2 && isChampagne(q.color)), whole = lines.filter((q) => q.dash === ''), ahead = lines.filter((q) => q.dash !== '');
+    const x0 = whole.map((q) => q.pts[0][0]).sort((a, b) => a - b), slot = (x0.at(-1) - x0[0]) / 6;
+    assert.equal(new Set(x0).size, 2, `${form}: two edges, the later one from its own first touch`);
+    assert.ok(slot > 4 && ahead.length === 2, `${form}: both edges go on`);
+    const dy = whole.map((q) => Math.sign(Math.round((q.pts[1][1] - q.pts[0][1]) * 100))), [u, l] = SC.FORMS[form];
+    assert.deepEqual([...new Set(dy)].sort(), [...new Set([-Math.sign(u), -Math.sign(l)].map((x) => x + 0))].sort(), `${form}: ${dy}`);
+    assert.equal(P.s, 0);
+    for (const [way, c] of [[1, outUp(form, 60)], [-1, outLo(form, 60)]]) {
+      const b = scene('tri', triC(form, [c])), front = runsOf(model({ sc: b, cp: b.reading }), 2)[1], v = shapes(front.calls).filter((m) => m.kind === 'chevron');
+      assert.deepEqual([b.reading.pat.st, b.reading.pat.s, v.length, v[0].tipDown], ['confirmed', way, 1, way < 0], `${form} ${way}`);
+    }
+  }
+  const [back, front] = runsOf(model({ sc: PEN, cp: PEN.reading }), 2), pole = poleOf(back);
+  assert.equal(pole.length, 2, 'its pole: a halo and a line');
+  assert.ok(pole[0].pts[1][1] < pole[0].pts[0][1]);
+  assert.deepEqual(shapes(front.calls).filter((m) => m.kind === 'chevron').map((m) => m.tipDown), [false]);
+});
+
+test('the new kinds in every state: champagne while alive, grey once failed or void; dashed and no glow while forming; each ended one its own mark; the running candle\'s marks hollow', () => {
+  const inside = (i) => (SC.triUp('sym', i, BASE) + SC.triLo('sym', i, BASE)) / 2, tri = (tail, o) => scene('tri', triC('sym', tail), o), pen = (tail, o) => scene('pen', penC(tail), o), tpl = (tail, o) => scene('tpl', tplC(tail), o);
+  const grey = /^rgba\(138,147,166,/, champ = /^rgba\(238,221,136,/, u60 = outUp('sym', 60), pu = SC.penUp(49, BASE) + 8;
+  const ALL = {
+    armed: [tri(), pen(), tpl()], confirmed: [TRI, PEN, TPL], failed: [tri([u60, u60 + 2, inside(62)]), pen([pu, pu, SC.penUp(51, BASE) - 14]), tpl([BASE, BASE - 5, BASE + 20])],
+    done: [tri([u60, u60 + 50, u60 + 120]), pen([pu, pu + 60, pu + 120]), tpl([BASE, BASE - 40, BASE - 65])], void: [pen([BASE + 77, BASE + 50]), tpl([BASE + 60, BASE + 84])],
+  };
+  for (const [st, scs] of Object.entries(ALL)) {
+    for (const sc of scs) {
+      const P = sc.reading.pat, runs = runsOf(model({ sc, cp: sc.reading }), 2), name = `${P?.kind} ${P?.st} ${P?.why}`;
+      assert.equal(P.st, st, name);
+      const mine = runs.flatMap((r) => r.calls).filter(([n, color]) => (n === 'stroke' || n === 'fill') && isChampagne(color)).map(([, color]) => color);
+      assert.ok(mine.length > 0 && mine.every((color) => (st === 'failed' || st === 'void' ? grey : champ).test(color)), name);
+      if (st === 'void' || st === 'failed') assert.ok(runs.length === 2, `${name}: a mark of its end`);
+    }
+  }
+  const forming = [
+    (() => { const C = SC.triangle('sym', BASE).slice(0, 58), c = inside(58); return scene('tri', C, { c, h: c + 2, l: c - 6 }); })(),
+    scene('pen', SC.pennant(BASE).slice(0, 47), { c: BASE + 75, h: BASE + 78, l: BASE + 70 }), scene('tpl', SC.triple(BASE).slice(0, 61), { c: BASE + 64, h: BASE + 72, l: BASE + 60 }),
+  ];
+  for (const sc of forming) {
+    const P = sc.reading.pat, runs = runsOf(model({ sc, cp: sc.reading }), 2);
+    assert.equal(P.st, 'dev');
+    assert.ok(strokesOf(runs[0].calls).filter((q) => isChampagne(q.color)).every((q) => q.dash !== ''), `${P.kind}: dashed`);
+    assert.ok(!runs[0].calls.some(([n, color]) => n === 'fill' && isChampagne(color)), `${P.kind}: no glow`);
+    assert.ok(shapes(runs.flatMap((r) => r.calls)).some((m) => m.kind === 'bar' && m.hollow), `${P.kind}: its forming point a hollow bar`);
+  }
+  const live = [['up', tri([], { c: outUp('sym', 60, 2) })], ['down', tri([], { c: outLo('sym', 60, 2) })], ['back', tri([u60], { c: SC.triUp('sym', 61, BASE) - 2 })], ['break', pen([], { c: SC.penUp(49, BASE) + 1 })], ['deep', pen([], { c: SC.penLo(49, BASE) - 1 })], ['break', tpl([], { c: BASE + 9 })], ['over', tpl([], { c: BASE + 81 })]];
+  for (const [mark, sc] of live) {
+    assert.equal(sc.reading.pat.live, mark, sc.reading.pat.kind);
+    const quiet = { ...sc.reading, pat: { ...sc.reading.pat, live: null } }, a = shapes(runsOf(model({ sc, cp: sc.reading }), 2).flatMap((r) => r.calls)), b = shapes(runsOf(model({ sc, cp: quiet }), 2).flatMap((r) => r.calls));
+    assert.equal(a.length, b.length + 1, `${sc.reading.pat.kind} ${mark}: one mark more`);
   }
 });
 
@@ -597,7 +696,7 @@ test('the dimmed picture (data not live): the patterns and the frame dim with it
 test('the layout and every text are the same with and without the patterns, at every shape', () => {
   for (const aspect of SHAPES) {
     for (const level of [undefined, LEVEL]) {
-      for (const sc of [HS, FL, EG]) {
+      for (const sc of [HS, FL, TRI, PEN, TPL, EG]) {
         const a = render(model({ sc, level }), aspect), b = render(model({ sc, level, cp: sc === EG ? undefined : sc.reading, eg: EG.reading }), aspect);
         assert.deepEqual(b.L, a.L);
         assert.deepEqual(b.c.texts, a.c.texts);
@@ -633,19 +732,43 @@ test('the feed: nothing without histories; a double top on the chart goes first;
   assert.deepEqual(new PatternFeed().value({ hs: H1, running: null }), hsReading(H1));
 });
 
+test('the feed with all the engines: the stronger, then the newer; a pennant before the flag on its own pole; a double top that has become a triple top gives it its place, and no other', () => {
+  const triple = tripleHistory(tplC()), broken = tripleHistory(tplC([BASE])), triangle = triangleHistory(triC('sym')), pennant = pennantHistory(penC()), feed = new PatternFeed(), kind = (o) => feed.value(o)?.pat?.kind ?? null;
+  assert.deepEqual([kind({ triple }), kind({ triangle }), kind({ pennant }), kind({})], ['tpl', 'tri', 'pen', null]);
+  assert.deepEqual([kind({ triple: broken, triangle }), kind({ triple, triangle: triangleHistory(triC('sym', [outUp('sym', 60)])) })], ['tpl', 'tri'], 'confirmed over armed');
+  // of one state: the newer point (the triangle's last touch 2 candles back, a triple's third top 4)
+  assert.equal(kind({ triple: tripleHistory(tplC([BASE + 40, BASE + 42])), triangle }), 'tri');
+  // a flag on the pennant's pole gives way in the same state; a stronger one, or another pole's, does not
+  const pen = pennantReading(pennant).pat, flag = (o) => ({ ...pennant, open: [null, null], pats: [{ id: 'F', s: 1, fi: 29, fp: pen.fp, ti: 34, tp1: pen.p1p, bi: 42, bp: pen.p2p, w: 40, L: 120, a: 20, np: null, tp: null, born: 48, st: 'armed', why: null, ci: null, end: null, ...o }] });
+  assert.equal(kind({ flag: flag() }), 'flag');
+  assert.equal(kind({ flag: flag(), pennant }), 'pen');
+  assert.equal(kind({ flag: flag({ st: 'confirmed', ci: 47, np: BASE + 90, tp: BASE + 210 }), pennant }), 'flag');
+  assert.equal(kind({ flag: flag({ ti: 35, bi: 47 }), pennant }), 'flag', 'another pole, a newer point');
+  // the double top the triple grew out of
+  const T = tripleReading(triple).pat, D = (o) => ({ t: triple.t, a: 20, pat: { s: 1, st: 'armed', p1: T.p1, p2: T.p2, ...o } }), over = (doubles, o = { triple }) => { const got = feed.value({ ...o, doubles }); return [got.pat?.kind ?? null, feed.over]; };
+  for (const [p1, p2] of [[T.p1, T.p2], [T.p2, T.p3], [T.p1, T.p3]]) assert.deepEqual(over(D({ p1, p2 })), ['tpl', true]);
+  assert.deepEqual(over(D({ st: 'void' })), ['tpl', true], 'the third top voided the double');
+  for (const other of [D({ p1: T.p1 + 9 }), D({ s: -1 }), D({ st: 'confirmed' })]) assert.deepEqual(over(other), [null, false], 'another double, or a stronger one: it goes first');
+  assert.deepEqual(over(D(), { triangle }), [null, false]);
+  assert.deepEqual(over({ t: 1, a: 1, pat: null }), ['tpl', false]);
+  // a developing mark holds within a candle, afresh on the next
+  const e = SC.triUp('sym', 60, BASE), run = (c) => ({ h: c + 1, l: c - 1, c }), H = triangle, f2 = new PatternFeed();
+  assert.deepEqual([f2.value({ triangle: H, running: run(e + 1) }).pat.live, f2.value({ triangle: H, running: run(e - 1) }).pat.live, f2.value({ triangle: { ...H, t: H.t + M5 }, running: run(e - 1) }).pat.live], ['up', 'up', null]);
+});
+
 test('boundaries: the new engines, the feed and the drawing make no request, keep nothing and write no word; the engines take only the ATR and the swing size from the other engines', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-  const files = ['../src/analyzers/headShoulders.js', '../src/analyzers/flags.js', '../src/analyzers/engulfing.js', '../src/data/patternFeed.js', '../src/ui/patternDraw.js', '../src/ui/engulfDraw.js'];
+  const files = ['../src/analyzers/headShoulders.js', '../src/analyzers/flags.js', '../src/analyzers/triples.js', '../src/analyzers/triangles.js', '../src/analyzers/pennants.js', '../src/analyzers/engulfing.js', '../src/data/patternFeed.js', '../src/ui/patternDraw.js', '../src/ui/engulfDraw.js'];
   const src = files.map(read).join('\n');
   for (const word of ['fetch(', 'WebSocket', 'XMLHttpRequest', 'EventSource', 'http://', 'https://', 'localStorage', 'indexedDB', 'setInterval', 'setTimeout', 'Date.now', 'fillText', 'globalAlpha']) {
     assert.ok(!src.includes(word), `no ${word}`);
   }
   const imports = [...src.matchAll(/import\s+\{([^}]*)\}\s+from\s+'([^']+)'/g)].map((m) => [m[2], m[1].trim()]);
   assert.deepEqual(imports, [
-    ['./range.js', 'atrSeries'], ['./structure.js', 'INTERNAL_PIVOT'],
-    ['./range.js', 'atrSeries'], ['./structure.js', 'INTERNAL_PIVOT'],
+    ...Array(5).fill([['./range.js', 'atrSeries'], ['./structure.js', 'INTERNAL_PIVOT']]).flat(),
     ['./range.js', 'atrSeries'],
     ['../analyzers/headShoulders.js', 'hsReading'], ['../analyzers/flags.js', 'flagReading'],
+    ['../analyzers/triples.js', 'tripleReading'], ['../analyzers/triangles.js', 'triangleReading'], ['../analyzers/pennants.js', 'pennantReading'],
     ['./doubleDraw.js', 'DB_COLORS, DB_STYLE'],
   ]);
   const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
@@ -666,7 +789,7 @@ const waitFor = async (f, ms = 2000) => {
   }
 };
 
-test('the M5 engine makes the three histories once per candle from the same finished candles as the chart, with no request of its own', async () => {
+test('the M5 engine makes the patterns\' histories once per candle from the same finished candles as the chart, with no request of its own', async () => {
   const ex = exchange();
   const feed = new MarketDataManager({ onChange: () => {}, exchange: ex });
   const m5 = feed.engines.M5;
@@ -691,6 +814,7 @@ test('the M5 engine makes the three histories once per candle from the same fini
   const finished = [...candles.slice(0, -1), aggregateBars(kept, 5 * M)[0]];
   assert.deepEqual(m5.ctx.hs, hsHistory(finished));
   assert.deepEqual(m5.ctx.flag, flagHistory(finished));
+  assert.deepEqual([m5.ctx.triple, m5.ctx.triangle, m5.ctx.pennant], [tripleHistory(finished), triangleHistory(finished), pennantHistory(finished)]);
   assert.deepEqual(m5.ctx.eng, engulfHistory(finished));
   assert.equal(m5.ctx.hs.t, open0, 'up to the candle that just closed');
   assert.ok(m5.ctx.hs.pats.some((p) => p.id === `H${leg[lead + 6].t}-${leg[lead + 24].t}`), 'the head & shoulders');
@@ -706,9 +830,11 @@ test('the engines\' readings of real BTCUSDT M5 candles, through the feed, draw 
     const finished = R.slice(e - 999, e), last = R[e];
     const running = { t: last.t, o: last.o, h: last.h, l: last.l, c: last.c };
     const db = doubleReading(doubleHistory(finished), running);
-    const cp = new PatternFeed().value({ hs: hsHistory(finished), flag: flagHistory(finished), running, doubles: db });
+    const feed = new PatternFeed(), cp = feed.value({ hs: hsHistory(finished), flag: flagHistory(finished), triple: tripleHistory(finished), triangle: triangleHistory(finished), pennant: pennantHistory(finished), running, doubles: db });
     const eg = engulfReading(engulfHistory(finished));
-    if (db?.pat) assert.equal(cp.pat, null, 'a double top goes first');
+    if (feed.over) assert.equal(cp.pat.kind, 'tpl');
+    else if (db?.pat) assert.equal(cp.pat, null, 'a double top goes first');
+    if (feed.over) db.pat = null; // (as main.js: the triple alone)
     if (!cp?.pat && !eg?.pat) continue;
     if (cp?.pat) seen.add(`${cp.pat.kind}:${cp.pat.st}`);
     if (eg?.pat) seen.add(`eg:${eg.pat.st}`);
@@ -721,5 +847,5 @@ test('the engines\' readings of real BTCUSDT M5 candles, through the feed, draw 
     }
   }
   assert.ok(drawn >= 100, `${drawn} pictures`);
-  for (const k of ['hs:confirmed', 'flag:confirmed', 'eg:fresh']) assert.ok(seen.has(k), [...seen].join());
+  for (const k of ['hs:confirmed', 'flag:confirmed', 'tri:armed', 'tri:confirmed', 'tri:failed', 'eg:fresh']) assert.ok(seen.has(k), [...seen].join());
 });
