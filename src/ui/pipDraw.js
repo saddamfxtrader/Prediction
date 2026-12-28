@@ -68,6 +68,8 @@
  *  - On the chart, the micro trendlines (src/analyzers/trendlines.js, drawn by src/ui/trendDraw.js;
  *    only with model.trendlines): short aqua diagonal lines behind the candles along the swings of a
  *    small leg, their touches, breaks and retests as small marks over the candles. None: the chart as ever.
+ *  - At the chart's top left, under the rows of M1's and M15's trendlines and ranges, the regular divergences of M1 and M5 in two rows more (src/analyzers/divergence.js,
+ *    drawn by src/ui/divergenceRow.js; only with model.divRows): which way, how clear, how many of its indicators agree, how long ago.
  *  - On the chart, DIP or DON'T CHASE (src/analyzers/dip.js, drawn by src/ui/dipDraw.js; only with model.dip), for one candle at a time:
  *    a plate in the corner away from the price, with DIP a frame around the chart for the first minute, with DON'T CHASE a hatched field
  *    behind the candles. A call to look, not to trade.
@@ -124,6 +126,7 @@ import { trendlinesOf, trendBack, trendFront, trendSegments } from './trendDraw.
 import { trendlineRowsOf, trendlineRows, TL_ROW } from './trendlineRow.js';
 import { rangeRowsOf, rangeRows } from './rangeRow.js';
 import { rowLeanOf, rowLean, leanRoom } from './rowLeanDraw.js';
+import { divergenceRowsOf, divergenceRows } from './divergenceRow.js';
 import { doublesOf, doubleBack, doubleFront } from './doubleDraw.js';
 import { patternsOf, patternBack, patternFront } from './patternDraw.js';
 import { engulfOf, engulfBack } from './engulfDraw.js';
@@ -1023,6 +1026,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const rangesEnd = ex.rangeRows ? rangeRows(c, ex.rangeRows, { area: beside, right, line, measure, text: rimmed, plain: text, colors: ADX_COLORS }) : null;
   if (rangesEnd) taken.push({ x0: area.x, x1: rangesEnd.x1, y0: area.y, y1: rangesEnd.y1 });
   if (ex.rowLean) rowLean(c, ex.rowLean, [rowsEnd && 'trendline', rangesEnd && 'range'], { area, line, measure, text: rimmed, colors: ADX_COLORS });
+  // under them the regular divergences of M1 and M5 in two rows more
+  if (ex.divRows) taken.push(divergenceRows(c, ex.divRows, { area, beside, right, line, measure, text: rimmed, plain: text, colors: ADX_COLORS }));
   const whaleY = ex.foot && ex.whale ? whalePlace({ area, line }) : null, under = whaleY === null ? 0 : WHALE_SIZE.row; // the Whale Tracker: the row under the Footprint's column, and the lines it takes there
   const eventAt = ex.event ? eventPlace(c, ex.event, { area, line, lower: under, vol: ex.vol !== undefined ? { x1: taken[0].x1, y: vy } : null }, measure) : null; // the Event Risk Clock: in the Footprint's strip, no room of the chart
   if (eventAt && !eventAt.tile) taken.push(eventAt); // (a chart too low for that: after the volatility's row, as one of the rows)
@@ -1876,6 +1881,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     trendlines: model.trendlines == null ? undefined : trendlinesOf(model.trendlines),
     trendlineRows: model.trendlineRows == null ? undefined : trendlineRowsOf(model.trendlineRows),
     rangeRows: model.rangeRows == null ? undefined : rangeRowsOf(model.rangeRows),
+    divRows: model.divRows == null ? undefined : divergenceRowsOf(model.divRows) ?? undefined,
     rowLean: model.rowLean == null ? undefined : rowLeanOf(model.rowLean) ?? undefined,
     doubles: model.doubles == null ? undefined : doublesOf(model.doubles),
     patterns: model.patterns == null ? undefined : patternsOf(model.patterns),

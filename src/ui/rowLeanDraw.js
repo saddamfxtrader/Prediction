@@ -10,8 +10,8 @@ import { TL_COLORS } from './trendDraw.js';
  */
 export const LIT = 55;
 const IDS = ['M1', 'M15'];
-/** In letters: the arrow's half width and height, the number after it, the room before the row's label; the ground round it. */
-const SIZE = Object.freeze({ w: 0.4, h: 0.36, num: 1, gap: 0.5, pad: 0.16, tall: 0.5 });
+/** (src/ui/divergenceRow.js has the same.) In letters: the arrow's half width and height, the number after it, the room before the row's label; the ground round it. */
+export const LEAN_SIZE = Object.freeze({ w: 0.4, h: 0.36, num: 1, gap: 0.5, pad: 0.16, tall: 0.5 });
 const GROUND = 'rgba(5,7,11,0.78)';
 
 /** The feed's value (src/data/rowLeanFeed.js), checked: { trendline, range }, each { M1, M15 }, 0 to 100 or null. */
@@ -22,21 +22,21 @@ export function rowLeanOf(m) {
 }
 
 /** The room it takes from the rows' left edge. */
-export const leanRoom = (c, { line, measure }) => { const s = TL_ROW.size * line; return SIZE.num * s + measure(c, '88%', s) + SIZE.gap * s; };
+export const leanRoom = (c, { line, measure }) => { const s = TL_ROW.size * line; return LEAN_SIZE.num * s + measure(c, '88%', s) + LEAN_SIZE.gap * s; };
 
 /** Draws them. lean: rowLeanOf's; kinds: the rows that are there, top to bottom ('trendline', 'range': two rows each, a place of its own each); G: the chart's { area, line, measure, text (with the rim), colors }. */
 export function rowLean(c, lean, kinds, { area, line, measure, text, colors }) {
-  const s = TL_ROW.size * line, x = area.x, end = x + SIZE.num * s + measure(c, '88%', s) + SIZE.pad * s;
+  const s = TL_ROW.size * line, x = area.x, end = x + LEAN_SIZE.num * s + measure(c, '88%', s) + LEAN_SIZE.pad * s;
   c.save(); c.setLineDash([]);
   kinds.forEach((kind, j) => kind && IDS.forEach((id, i) => {
     const up = lean[kind][id], y = area.y + (TL_ROW.y + (2 * j + i + 1) * TL_ROW.pitch) * line;
-    c.fillStyle = GROUND; c.fillRect(x - SIZE.pad * s, y - SIZE.tall * s, end - x + SIZE.pad * s, 2 * SIZE.tall * s);
+    c.fillStyle = GROUND; c.fillRect(x - LEAN_SIZE.pad * s, y - LEAN_SIZE.tall * s, end - x + LEAN_SIZE.pad * s, 2 * LEAN_SIZE.tall * s);
     const lead = up === null ? 0 : Math.max(up, 100 - up), d = lead > 50 ? (up > 50 ? 1 : -1) : 0, color = lead < LIT ? colors.na : d > 0 ? TL_COLORS.bull : TL_COLORS.bear;
-    const w = SIZE.w * s, h = SIZE.h * s, m = x + w;
+    const w = LEAN_SIZE.w * s, h = LEAN_SIZE.h * s, m = x + w;
     c.fillStyle = color; c.beginPath();
     if (d) { c.moveTo(m, y - d * h); c.lineTo(m + w, y + d * h); c.lineTo(m - w, y + d * h); c.closePath(); } else c.rect(x, y - 0.07 * s, 2 * w, 0.14 * s);
     c.fill();
-    if (up !== null) text(c, `${lead}%`, x + SIZE.num * s, y, s, color);
+    if (up !== null) text(c, `${lead}%`, x + LEAN_SIZE.num * s, y, s, color);
   }));
   c.restore();
 }

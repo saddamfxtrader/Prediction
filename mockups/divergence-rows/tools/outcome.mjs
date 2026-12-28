@@ -1,6 +1,6 @@
 /*
  * node tools/outcome.mjs : how often price went the way of a regular divergence after the rows showed it, by the second part of PLAN.md → data/outcome.json. The app's own engine (src/analyzers/divergence.js) at every close of 2025 and of 1 January to 13 July 2026.
- * Beside it the same swings without a divergence: a sure lower low (higher high) on which fewer than two indicators agree (the same engine, asked with nobody needed: DIV_ALL).
+ * Beside it the same swings without a divergence: a sure lower low (higher high) on which fewer than two indicators agree.
  */
 import fs from 'node:fs'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'; import { divSeries, divergences } from '../../../src/analyzers/divergence.js'; import { RSI_PIVOT, RSI_DIV } from '../../../src/analyzers/rsi.js';
 const HERE = new URL('../', import.meta.url).pathname, M = 6e4, SPANS = { 2025: [Date.UTC(2025, 0, 1), Date.UTC(2026, 0, 1)], 2026: [Date.UTC(2026, 0, 1), Date.UTC(2026, 6, 14)] }, AFTER = { M1: [5, 15, 30], M5: [3, 6, 12] }, MAIN = { M1: 15, M5: 6 };
