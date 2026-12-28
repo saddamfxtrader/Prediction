@@ -1,0 +1,571 @@
+{
+ "2025": {
+  "3 RSI": {
+   "pairs": 35184,
+   "at its own end %": 81.6,
+   "diverges %": 34.8,
+   "least": 1.72,
+   "full": 11.3,
+   "like RSI": 1,
+   "like": {
+    "1 EMA (distance)": 0.85,
+    "2 ADX (+DI − −DI)": 0.57,
+    "5 Volume (rising share)": 0.4,
+    "6 CVD": 0.06,
+    "6 CVD less its EMA 9": 0.3,
+    "8 VWAP (distance)": 0.64,
+    "9 Pivot (distance)": 0.67,
+    "4 ATR (distance from its trailing line)": 0.22,
+    "10 ZigZag (distance from its last leg's middle)": 0.29,
+    "7 Volume Profile (distance from its POC)": 0.36,
+    "23 Seasonality": 0
+   }
+  },
+  "1 EMA (distance)": {
+   "pairs": 35184,
+   "at its own end %": 79.8,
+   "diverges %": 35.4,
+   "least": 0.327,
+   "full": 2.21,
+   "like RSI": 0.85,
+   "like": {
+    "3 RSI": 0.85,
+    "2 ADX (+DI − −DI)": 0.6,
+    "5 Volume (rising share)": 0.39,
+    "6 CVD": 0.06,
+    "6 CVD less its EMA 9": 0.3,
+    "8 VWAP (distance)": 0.68,
+    "9 Pivot (distance)": 0.71,
+    "4 ATR (distance from its trailing line)": 0.26,
+    "10 ZigZag (distance from its last leg's middle)": 0.28,
+    "7 Volume Profile (distance from its POC)": 0.35,
+    "23 Seasonality": -0.01
+   }
+  },
+  "2 ADX (+DI − −DI)": {
+   "pairs": 35184,
+   "at its own end %": 79.7,
+   "diverges %": 41.6,
+   "least": 4.41,
+   "full": 26,
+   "like RSI": 0.57,
+   "like": {
+    "3 RSI": 0.57,
+    "1 EMA (distance)": 0.6,
+    "5 Volume (rising share)": 0.36,
+    "6 CVD": 0.03,
+    "6 CVD less its EMA 9": 0.3,
+    "8 VWAP (distance)": 0.5,
+    "9 Pivot (distance)": 0.55,
+    "4 ATR (distance from its trailing line)": 0.2,
+    "10 ZigZag (distance from its last leg's middle)": 0.2,
+    "7 Volume Profile (distance from its POC)": 0.25,
+    "23 Seasonality": 0
+   }
+  },
+  "5 Volume (rising share)": {
+   "pairs": 35184,
+   "at its own end %": 67.3,
+   "diverges %": 37.6,
+   "least": 2.51,
+   "full": 15.1,
+   "like RSI": 0.4,
+   "like": {
+    "3 RSI": 0.4,
+    "1 EMA (distance)": 0.39,
+    "2 ADX (+DI − −DI)": 0.36,
+    "6 CVD": 0.15,
+    "6 CVD less its EMA 9": 0.35,
+    "8 VWAP (distance)": 0.3,
+    "9 Pivot (distance)": 0.36,
+    "4 ATR (distance from its trailing line)": 0.11,
+    "10 ZigZag (distance from its last leg's middle)": 0.15,
+    "7 Volume Profile (distance from its POC)": 0.21,
+    "23 Seasonality": -0.02
+   }
+  },
+  "6 CVD": {
+   "pairs": 35184,
+   "at its own end %": 79.6,
+   "diverges %": 28.2,
+   "least": 6.29,
+   "full": 33.7,
+   "like RSI": 0.06,
+   "like": {
+    "3 RSI": 0.06,
+    "1 EMA (distance)": 0.06,
+    "2 ADX (+DI − −DI)": 0.03,
+    "5 Volume (rising share)": 0.15,
+    "6 CVD less its EMA 9": 0.23,
+    "8 VWAP (distance)": 0.03,
+    "9 Pivot (distance)": 0.03,
+    "4 ATR (distance from its trailing line)": -0.01,
+    "10 ZigZag (distance from its last leg's middle)": 0.02,
+    "7 Volume Profile (distance from its POC)": 0.04,
+    "23 Seasonality": 0
+   }
+  },
+  "6 CVD less its EMA 9": {
+   "pairs": 35184,
+   "at its own end %": 58.2,
+   "diverges %": 42.2,
+   "least": 2.65,
+   "full": 23.7,
+   "like RSI": 0.3,
+   "like": {
+    "3 RSI": 0.3,
+    "1 EMA (distance)": 0.3,
+    "2 ADX (+DI − −DI)": 0.3,
+    "5 Volume (rising share)": 0.35,
+    "6 CVD": 0.23,
+    "8 VWAP (distance)": 0.2,
+    "9 Pivot (distance)": 0.28,
+    "4 ATR (distance from its trailing line)": 0.17,
+    "10 ZigZag (distance from its last leg's middle)": 0.06,
+    "7 Volume Profile (distance from its POC)": 0.11,
+    "23 Seasonality": 0
+   }
+  },
+  "8 VWAP (distance)": {
+   "pairs": 35184,
+   "at its own end %": 74,
+   "diverges %": 39.8,
+   "least": 0.36,
+   "full": 2.44,
+   "like RSI": 0.64,
+   "like": {
+    "3 RSI": 0.64,
+    "1 EMA (distance)": 0.68,
+    "2 ADX (+DI − −DI)": 0.5,
+    "5 Volume (rising share)": 0.3,
+    "6 CVD": 0.03,
+    "6 CVD less its EMA 9": 0.2,
+    "9 Pivot (distance)": 0.59,
+    "4 ATR (distance from its trailing line)": 0.16,
+    "10 ZigZag (distance from its last leg's middle)": 0.36,
+    "7 Volume Profile (distance from its POC)": 0.37,
+    "23 Seasonality": -0.01
+   }
+  },
+  "9 Pivot (distance)": {
+   "pairs": 35184,
+   "at its own end %": 78.1,
+   "diverges %": 37,
+   "least": 0.471,
+   "full": 2.96,
+   "like RSI": 0.67,
+   "like": {
+    "3 RSI": 0.67,
+    "1 EMA (distance)": 0.71,
+    "2 ADX (+DI − −DI)": 0.55,
+    "5 Volume (rising share)": 0.36,
+    "6 CVD": 0.03,
+    "6 CVD less its EMA 9": 0.28,
+    "8 VWAP (distance)": 0.59,
+    "4 ATR (distance from its trailing line)": 0.19,
+    "10 ZigZag (distance from its last leg's middle)": 0.27,
+    "7 Volume Profile (distance from its POC)": 0.32,
+    "23 Seasonality": -0.01
+   }
+  },
+  "4 ATR (distance from its trailing line)": {
+   "pairs": 35184,
+   "at its own end %": 59.1,
+   "diverges %": 44.9,
+   "least": 0.148,
+   "full": 0.905,
+   "like RSI": 0.22,
+   "like": {
+    "3 RSI": 0.22,
+    "1 EMA (distance)": 0.26,
+    "2 ADX (+DI − −DI)": 0.2,
+    "5 Volume (rising share)": 0.11,
+    "6 CVD": -0.01,
+    "6 CVD less its EMA 9": 0.17,
+    "8 VWAP (distance)": 0.16,
+    "9 Pivot (distance)": 0.19,
+    "10 ZigZag (distance from its last leg's middle)": -0.02,
+    "7 Volume Profile (distance from its POC)": 0.03,
+    "23 Seasonality": 0
+   }
+  },
+  "10 ZigZag (distance from its last leg's middle)": {
+   "pairs": 35184,
+   "at its own end %": 71.1,
+   "diverges %": 34.4,
+   "least": 0.4,
+   "full": 2.14,
+   "like RSI": 0.29,
+   "like": {
+    "3 RSI": 0.29,
+    "1 EMA (distance)": 0.28,
+    "2 ADX (+DI − −DI)": 0.2,
+    "5 Volume (rising share)": 0.15,
+    "6 CVD": 0.02,
+    "6 CVD less its EMA 9": 0.06,
+    "8 VWAP (distance)": 0.36,
+    "9 Pivot (distance)": 0.27,
+    "4 ATR (distance from its trailing line)": -0.02,
+    "7 Volume Profile (distance from its POC)": 0.26,
+    "23 Seasonality": 0
+   }
+  },
+  "7 Volume Profile (distance from its POC)": {
+   "pairs": 35184,
+   "at its own end %": 76.4,
+   "diverges %": 27.4,
+   "least": 0.823,
+   "full": 4.51,
+   "like RSI": 0.36,
+   "like": {
+    "3 RSI": 0.36,
+    "1 EMA (distance)": 0.35,
+    "2 ADX (+DI − −DI)": 0.25,
+    "5 Volume (rising share)": 0.21,
+    "6 CVD": 0.04,
+    "6 CVD less its EMA 9": 0.11,
+    "8 VWAP (distance)": 0.37,
+    "9 Pivot (distance)": 0.32,
+    "4 ATR (distance from its trailing line)": 0.03,
+    "10 ZigZag (distance from its last leg's middle)": 0.26,
+    "23 Seasonality": 0
+   }
+  },
+  "23 Seasonality": {
+   "pairs": 35184,
+   "at its own end %": 37.6,
+   "diverges %": 50.3,
+   "least": 0.000803,
+   "full": 0.00499,
+   "like RSI": 0,
+   "like": {
+    "3 RSI": 0,
+    "1 EMA (distance)": -0.01,
+    "2 ADX (+DI − −DI)": 0,
+    "5 Volume (rising share)": -0.02,
+    "6 CVD": 0,
+    "6 CVD less its EMA 9": 0,
+    "8 VWAP (distance)": -0.01,
+    "9 Pivot (distance)": -0.01,
+    "4 ATR (distance from its trailing line)": 0,
+    "10 ZigZag (distance from its last leg's middle)": 0,
+    "7 Volume Profile (distance from its POC)": 0
+   }
+  }
+ },
+ "2026": {
+  "3 RSI": {
+   "pairs": 17683,
+   "at its own end %": 82.2,
+   "diverges %": 33.9,
+   "least": 1.78,
+   "full": 11.5,
+   "like RSI": 1,
+   "like": {
+    "1 EMA (distance)": 0.84,
+    "2 ADX (+DI − −DI)": 0.58,
+    "5 Volume (rising share)": 0.37,
+    "6 CVD": 0.03,
+    "6 CVD less its EMA 9": 0.25,
+    "8 VWAP (distance)": 0.64,
+    "9 Pivot (distance)": 0.68,
+    "4 ATR (distance from its trailing line)": 0.25,
+    "10 ZigZag (distance from its last leg's middle)": 0.28,
+    "7 Volume Profile (distance from its POC)": 0.36,
+    "23 Seasonality": 0.01,
+    "18 DVOL (turned over)": 0
+   }
+  },
+  "1 EMA (distance)": {
+   "pairs": 17683,
+   "at its own end %": 80.3,
+   "diverges %": 34.8,
+   "least": 0.317,
+   "full": 2.17,
+   "like RSI": 0.84,
+   "like": {
+    "3 RSI": 0.84,
+    "2 ADX (+DI − −DI)": 0.6,
+    "5 Volume (rising share)": 0.35,
+    "6 CVD": 0.02,
+    "6 CVD less its EMA 9": 0.25,
+    "8 VWAP (distance)": 0.67,
+    "9 Pivot (distance)": 0.71,
+    "4 ATR (distance from its trailing line)": 0.29,
+    "10 ZigZag (distance from its last leg's middle)": 0.27,
+    "7 Volume Profile (distance from its POC)": 0.35,
+    "23 Seasonality": 0.02,
+    "18 DVOL (turned over)": 0
+   }
+  },
+  "2 ADX (+DI − −DI)": {
+   "pairs": 17683,
+   "at its own end %": 81.9,
+   "diverges %": 39.2,
+   "least": 4.36,
+   "full": 25.1,
+   "like RSI": 0.58,
+   "like": {
+    "3 RSI": 0.58,
+    "1 EMA (distance)": 0.6,
+    "5 Volume (rising share)": 0.33,
+    "6 CVD": 0.02,
+    "6 CVD less its EMA 9": 0.27,
+    "8 VWAP (distance)": 0.49,
+    "9 Pivot (distance)": 0.55,
+    "4 ATR (distance from its trailing line)": 0.21,
+    "10 ZigZag (distance from its last leg's middle)": 0.2,
+    "7 Volume Profile (distance from its POC)": 0.26,
+    "23 Seasonality": 0,
+    "18 DVOL (turned over)": -0.02
+   }
+  },
+  "5 Volume (rising share)": {
+   "pairs": 17683,
+   "at its own end %": 68.3,
+   "diverges %": 37.1,
+   "least": 2.62,
+   "full": 16.2,
+   "like RSI": 0.37,
+   "like": {
+    "3 RSI": 0.37,
+    "1 EMA (distance)": 0.35,
+    "2 ADX (+DI − −DI)": 0.33,
+    "6 CVD": 0.15,
+    "6 CVD less its EMA 9": 0.36,
+    "8 VWAP (distance)": 0.26,
+    "9 Pivot (distance)": 0.32,
+    "4 ATR (distance from its trailing line)": 0.09,
+    "10 ZigZag (distance from its last leg's middle)": 0.12,
+    "7 Volume Profile (distance from its POC)": 0.21,
+    "23 Seasonality": 0.01,
+    "18 DVOL (turned over)": 0.03
+   }
+  },
+  "6 CVD": {
+   "pairs": 17683,
+   "at its own end %": 77.9,
+   "diverges %": 28.3,
+   "least": 6.33,
+   "full": 34.3,
+   "like RSI": 0.03,
+   "like": {
+    "3 RSI": 0.03,
+    "1 EMA (distance)": 0.02,
+    "2 ADX (+DI − −DI)": 0.02,
+    "5 Volume (rising share)": 0.15,
+    "6 CVD less its EMA 9": 0.24,
+    "8 VWAP (distance)": 0,
+    "9 Pivot (distance)": 0.01,
+    "4 ATR (distance from its trailing line)": -0.03,
+    "10 ZigZag (distance from its last leg's middle)": 0.01,
+    "7 Volume Profile (distance from its POC)": 0.03,
+    "23 Seasonality": -0.01,
+    "18 DVOL (turned over)": 0.07
+   }
+  },
+  "6 CVD less its EMA 9": {
+   "pairs": 17683,
+   "at its own end %": 59.9,
+   "diverges %": 41.9,
+   "least": 2.71,
+   "full": 25.3,
+   "like RSI": 0.25,
+   "like": {
+    "3 RSI": 0.25,
+    "1 EMA (distance)": 0.25,
+    "2 ADX (+DI − −DI)": 0.27,
+    "5 Volume (rising share)": 0.36,
+    "6 CVD": 0.24,
+    "8 VWAP (distance)": 0.17,
+    "9 Pivot (distance)": 0.24,
+    "4 ATR (distance from its trailing line)": 0.16,
+    "10 ZigZag (distance from its last leg's middle)": 0.05,
+    "7 Volume Profile (distance from its POC)": 0.11,
+    "23 Seasonality": 0,
+    "18 DVOL (turned over)": -0.02
+   }
+  },
+  "8 VWAP (distance)": {
+   "pairs": 17683,
+   "at its own end %": 73.7,
+   "diverges %": 39,
+   "least": 0.36,
+   "full": 2.35,
+   "like RSI": 0.64,
+   "like": {
+    "3 RSI": 0.64,
+    "1 EMA (distance)": 0.67,
+    "2 ADX (+DI − −DI)": 0.49,
+    "5 Volume (rising share)": 0.26,
+    "6 CVD": 0,
+    "6 CVD less its EMA 9": 0.17,
+    "9 Pivot (distance)": 0.6,
+    "4 ATR (distance from its trailing line)": 0.2,
+    "10 ZigZag (distance from its last leg's middle)": 0.35,
+    "7 Volume Profile (distance from its POC)": 0.38,
+    "23 Seasonality": 0,
+    "18 DVOL (turned over)": 0
+   }
+  },
+  "9 Pivot (distance)": {
+   "pairs": 17683,
+   "at its own end %": 78.4,
+   "diverges %": 36.5,
+   "least": 0.451,
+   "full": 2.85,
+   "like RSI": 0.68,
+   "like": {
+    "3 RSI": 0.68,
+    "1 EMA (distance)": 0.71,
+    "2 ADX (+DI − −DI)": 0.55,
+    "5 Volume (rising share)": 0.32,
+    "6 CVD": 0.01,
+    "6 CVD less its EMA 9": 0.24,
+    "8 VWAP (distance)": 0.6,
+    "4 ATR (distance from its trailing line)": 0.21,
+    "10 ZigZag (distance from its last leg's middle)": 0.27,
+    "7 Volume Profile (distance from its POC)": 0.33,
+    "23 Seasonality": 0.01,
+    "18 DVOL (turned over)": -0.02
+   }
+  },
+  "4 ATR (distance from its trailing line)": {
+   "pairs": 17683,
+   "at its own end %": 58.8,
+   "diverges %": 44.4,
+   "least": 0.154,
+   "full": 0.939,
+   "like RSI": 0.25,
+   "like": {
+    "3 RSI": 0.25,
+    "1 EMA (distance)": 0.29,
+    "2 ADX (+DI − −DI)": 0.21,
+    "5 Volume (rising share)": 0.09,
+    "6 CVD": -0.03,
+    "6 CVD less its EMA 9": 0.16,
+    "8 VWAP (distance)": 0.2,
+    "9 Pivot (distance)": 0.21,
+    "10 ZigZag (distance from its last leg's middle)": 0.02,
+    "7 Volume Profile (distance from its POC)": 0.07,
+    "23 Seasonality": 0.01,
+    "18 DVOL (turned over)": -0.11
+   }
+  },
+  "10 ZigZag (distance from its last leg's middle)": {
+   "pairs": 17683,
+   "at its own end %": 69.5,
+   "diverges %": 35.6,
+   "least": 0.37,
+   "full": 1.98,
+   "like RSI": 0.28,
+   "like": {
+    "3 RSI": 0.28,
+    "1 EMA (distance)": 0.27,
+    "2 ADX (+DI − −DI)": 0.2,
+    "5 Volume (rising share)": 0.12,
+    "6 CVD": 0.01,
+    "6 CVD less its EMA 9": 0.05,
+    "8 VWAP (distance)": 0.35,
+    "9 Pivot (distance)": 0.27,
+    "4 ATR (distance from its trailing line)": 0.02,
+    "7 Volume Profile (distance from its POC)": 0.26,
+    "23 Seasonality": -0.01,
+    "18 DVOL (turned over)": -0.01
+   }
+  },
+  "7 Volume Profile (distance from its POC)": {
+   "pairs": 17683,
+   "at its own end %": 77.6,
+   "diverges %": 26.4,
+   "least": 0.748,
+   "full": 4.18,
+   "like RSI": 0.36,
+   "like": {
+    "3 RSI": 0.36,
+    "1 EMA (distance)": 0.35,
+    "2 ADX (+DI − −DI)": 0.26,
+    "5 Volume (rising share)": 0.21,
+    "6 CVD": 0.03,
+    "6 CVD less its EMA 9": 0.11,
+    "8 VWAP (distance)": 0.38,
+    "9 Pivot (distance)": 0.33,
+    "4 ATR (distance from its trailing line)": 0.07,
+    "10 ZigZag (distance from its last leg's middle)": 0.26,
+    "23 Seasonality": 0.01,
+    "18 DVOL (turned over)": 0.04
+   }
+  },
+  "23 Seasonality": {
+   "pairs": 17683,
+   "at its own end %": 38.1,
+   "diverges %": 50,
+   "least": 0.000875,
+   "full": 0.0055,
+   "like RSI": 0.01,
+   "like": {
+    "3 RSI": 0.01,
+    "1 EMA (distance)": 0.02,
+    "2 ADX (+DI − −DI)": 0,
+    "5 Volume (rising share)": 0.01,
+    "6 CVD": -0.01,
+    "6 CVD less its EMA 9": 0,
+    "8 VWAP (distance)": 0,
+    "9 Pivot (distance)": 0.01,
+    "4 ATR (distance from its trailing line)": 0.01,
+    "10 ZigZag (distance from its last leg's middle)": -0.01,
+    "7 Volume Profile (distance from its POC)": 0.01,
+    "18 DVOL (turned over)": 0.03
+   }
+  },
+  "18 DVOL (turned over)": {
+   "pairs": 1709,
+   "at its own end %": 79.3,
+   "diverges %": 23.3,
+   "least": 0.02,
+   "full": 0.13,
+   "like RSI": 0,
+   "like": {
+    "3 RSI": 0,
+    "1 EMA (distance)": 0,
+    "2 ADX (+DI − −DI)": -0.02,
+    "5 Volume (rising share)": 0.03,
+    "6 CVD": 0.07,
+    "6 CVD less its EMA 9": -0.02,
+    "8 VWAP (distance)": 0,
+    "9 Pivot (distance)": -0.02,
+    "4 ATR (distance from its trailing line)": -0.11,
+    "10 ZigZag (distance from its last leg's middle)": -0.01,
+    "7 Volume Profile (distance from its POC)": 0.04,
+    "23 Seasonality": 0.03
+   }
+  }
+ },
+ "timeframe": "M1",
+ "pairs": {
+  "2025": {
+   "pairs": 35184,
+   "a day": 96.4
+  },
+  "2026": {
+   "pairs": 17683,
+   "a day": 91.1
+  }
+ },
+ "kept": [
+  "3 RSI",
+  "6 CVD",
+  "5 Volume (rising share)"
+ ],
+ "out": {
+  "7 Volume Profile (distance from its POC)": "rule 5",
+  "10 ZigZag (distance from its last leg's middle)": "rule 5",
+  "1 EMA (distance)": "rule 5, rule 4 (3 RSI: 0.85)",
+  "9 Pivot (distance)": "rule 5",
+  "8 VWAP (distance)": "rule 5",
+  "2 ADX (+DI − −DI)": "rule 3",
+  "6 CVD less its EMA 9": "rule 2, rule 3",
+  "4 ATR (distance from its trailing line)": "rule 5, rule 2, rule 3",
+  "23 Seasonality": "rule 2, rule 3"
+ }
+}
