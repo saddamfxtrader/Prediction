@@ -1009,6 +1009,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // the latest BOS and CHoCH lines (E's on top of I's, the lit half on top), then their words (those first)
   for (const { b, span } of marks) structureLine(c, b, span, py, line, COLORS);
   clipOff();
+  if (SM) SM.mark(c, smG); // its hook, under every word
   // (a thin dark rim round the letters: they stay readable where a line or a candle is behind them)
   const rimmed = (cc, str, x, y, size, color, opts = {}) => {
     cc.font = font(size); cc.textAlign = opts.align ?? 'left'; cc.textBaseline = 'middle';

@@ -104,6 +104,16 @@ test('one mark of each: a zone, a sweep, two prices; the zone as a bracket, not 
     const far = pair({ ...WATCH, poi: { ...POI(1), lo: P - 9000, hi: P - 8900 } }, {}, a, page).own, edge = heads(far).filter((h) => h.x0 > box.x1 - 0.7 * line && h.y1 < box.y1 + 1); assert.equal(edge.length, 1, `${a} ${page}`); assert.equal(edge[0].way, -1); }
 });
 
+test('the hook where the stops were taken is drawn before every word near it: the rows at the top left, the key level\'s label and the tiles lie over it, never it over them', () => {
+  const D = (d, k) => ({ d, pct: 72, n: 2, of: 3, k, sure: true }), LINE = { lines: [{ d: 1, st: 'active', n: 3, x: 0.8, live: null, sure: false, fails: 0 }] }, RANGE = { run: { n: 16 }, out: { d: 1, k: 22, failed: false }, live: 0 };
+  const rows = { trendlineRows: { M1: LINE, M15: LINE }, rangeRows: { M1: RANGE, M15: RANGE }, rowLean: { trendline: { M1: 75, M15: 25 }, range: { M1: 60, M15: 40 } }, divRows: { M1: D(1, 3), M5: D(-1, 9), M15: D(1, 15) } }; let hooks = 0, met = 0;
+  for (const [a, page] of ALL) for (let k = 3; k < 60; k += 2) for (const side of [1, -1]) {
+    const r = draw(model({ smcSignal: { ...WATCH, sweep: { t: END - k * M5, side } }, ...rows }), a, page), is = (m) => m.kind === 'stroke' && m.pts.length === 7 && Math.abs(m.pts[1][0] - m.pts[0][0] - 0.26 * r.L.line) < 1e-6, first = r.marks.findIndex(is), last = r.marks.findLastIndex(is); if (first < 0) continue;
+    hooks++; assert.equal(r.marks.filter(is).length, 2, 'once, its dark rim and its ink'); const near = (m) => m.kind === 'text' && on2(m, r.marks[first]); assert.deepEqual(r.marks.slice(0, last).filter(near).map((m) => m.str), [], `${a} ${page} ${k} ${side}`); if (r.marks.slice(last).some(near)) met++;
+  }
+  assert.ok(hooks > 300 && met > 20, `${hooks} ${met}`);
+});
+
 test('its words beside another engine\'s frame: smaller, clear of that engine\'s own plate', () => {
   const V = { side: 1, kind: 'dip', strong: true, late: false }; for (const [a, page] of ALL) for (const v of [BUY, SSELL, TEN]) { const { r, own: list } = pair(v, { dip: V }, a, page), plate = list.find((m) => m.kind === 'fill' && m.pts.length > 3), dip = words(r.marks).find((m) => m.str.includes('DIP')); assert.ok(dip && plate); assert.ok(!on2(plate, dip), `${a} ${page}`); assert.ok(plate.y1 - plate.y0 < 0.5 * r.L.line); }
 });

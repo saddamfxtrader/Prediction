@@ -209,8 +209,9 @@ function plateDraw(c, G, a, at, { u, pad, t, s, w1, w2, n }) {
 /* ---------- the whole of it ---------- */
 
 /**
- * a: smcSignalOf's. now: false while the dashboard's chart is scrolled back to older candles: what is of now is not drawn over those. → its four parts, called in this order while pipDraw draws the chart:
+ * a: smcSignalOf's. now: false while the dashboard's chart is scrolled back to older candles: what is of now is not drawn over those. → its five parts, called in this order while pipDraw draws the chart:
  *  back(c, G)  behind the candles: the zone.
+ *  mark(c, G)  over the candles, before any word: the hook, so that the rows at the top left, the key level's label and the tiles lie over it, never it over them.
  *  place(c, G) → the boxes it takes on the chart, for every word after it to keep clear of.
  *  front(c, G) over the candles, and the gap under them.
  *  strip(c, G) left of the candles.
@@ -247,6 +248,8 @@ export function smcPicture(a, now = true) {
   return {
     back(c, G) { zone = now ? zoneAt(G, a) : null; if (zone) zoneDraw(c, G, a, zone); },
 
+    mark(c, G) { hook = now ? hookAt(G, a) : null; if (hook) hookDraw(c, G, hook); },
+
     place(c, G) {
       const { line, area, right, measure } = G, top = area.y + area.h, others = othersOf(c, G), mine = []; frame = others.frame; stripOf(G);
       left = ((SMC_MOST[a.stage] ?? SMC_MOST.other) / 100) * (right - area.x) * area.h; // (what may still be covered)
@@ -268,7 +271,7 @@ export function smcPicture(a, now = true) {
         const y = top - 0.16 * line, str = wordsOf(), w = str.reduce((n, x) => n + measure(c, x, small) + 0.18 * line, (a.stage === 'NONE' ? 0 : 0.26 * line) + (aside ? 0 : 0.07 * line)), r = str.length ? clear({ ...G, taken: [...G.taken, ...others.list] }, { x0: area.x, x1: area.x + w, y0: y - 0.42 * small, y1: y + 0.42 * small }) : null;
         if (r && cost(r) <= left) take((says = r));
       }
-      const keep = [...G.taken, ...others.list, ...mine]; hook = hookAt(G, a); if (hook) { mine.push(hook.r); keep.push(hook.r); }
+      const keep = [...G.taken, ...others.list, ...mine]; if (hook) { mine.push(hook.r); keep.push(hook.r); }
       if (lit(a) || runs(a)) { rails = railsAt(c, G, a, keep, !told && numbersCost <= left); for (const q of rails.list) if (q.r) { take(q.r); keep.push(q.r); } }
       if (zone && !zone.off && !(frame && lit(a))) for (const str of zoneNames(a)) { const r = name ? null : nameAt(c, G, str, zone, keep), m = r && (r.y0 + r.y1) / 2; if (r && cost({ x0: r.x0 + 0.04 * line, x1: r.x1 - 0.04 * line, y0: m - 0.37 * small, y1: m + 0.37 * small }) <= left) { name = r; named = str; } } // (the one minute of their frame: the bracket stays, its words come after it)
       if (name) take(name);
@@ -277,7 +280,6 @@ export function smcPicture(a, now = true) {
 
     front(c, G) {
       const { line, area, right, text, rimmed, measure } = G, u = S.small * line, top = area.y + area.h, mid = top + (S.gap / 2) * line, y = frame ? top - 0.16 * line : mid, soft = a.stage === 'NONE' || done ? 0.55 : 1, tint = done ? C.dim : color;
-      if (hook) hookDraw(c, G, hook);
       if (rails) railsDraw(c, G, a, rails);
       if (name) rimmed(c, named, name.x0 + 0.04 * line, (name.y0 + name.y1) / 2 + 0.006 * line, u, tone(zone.side));
       if (plate) plateDraw(c, G, a, plate, size);
