@@ -1,0 +1,458 @@
+{
+ "M1 2025": {
+  "sure, after 5 min": {
+   "n": 5752,
+   "its way %": 51.4,
+   "low": 50.1,
+   "high": 52.8,
+   "mean move %": 0.0026
+  },
+  "the same swings, no divergence, after 5 min": {
+   "n": 29428,
+   "its way %": 51.5,
+   "low": 50.9,
+   "high": 52.2,
+   "mean move %": 0.0029
+  },
+  "as first shown, after 5 min": {
+   "n": 16425,
+   "its way %": 52.3,
+   "low": 51.3,
+   "high": 53.2,
+   "mean move %": 0.0023
+  },
+  "sure, after 15 min (main)": {
+   "n": 5752,
+   "its way %": 51.2,
+   "low": 49.8,
+   "high": 52.5,
+   "mean move %": 0.0014
+  },
+  "the same swings, no divergence, after 15 min": {
+   "n": 29428,
+   "its way %": 52,
+   "low": 51.3,
+   "high": 52.7,
+   "mean move %": 0.0047
+  },
+  "as first shown, after 15 min": {
+   "n": 16425,
+   "its way %": 53.4,
+   "low": 52.3,
+   "high": 54.6,
+   "mean move %": 0.0059
+  },
+  "sure, after 30 min": {
+   "n": 5752,
+   "its way %": 52,
+   "low": 50.6,
+   "high": 53.3,
+   "mean move %": 0.0015
+  },
+  "the same swings, no divergence, after 30 min": {
+   "n": 29428,
+   "its way %": 52.6,
+   "low": 51.8,
+   "high": 53.4,
+   "mean move %": 0.0074
+  },
+  "as first shown, after 30 min": {
+   "n": 16425,
+   "its way %": 53.1,
+   "low": 51.8,
+   "high": 54.4,
+   "mean move %": 0.0056
+  },
+  "sure, 33–49 %, main": {
+   "n": 2578,
+   "its way %": 52.5,
+   "low": 50.5,
+   "high": 54.4,
+   "mean move %": 0.002
+  },
+  "sure, 50–66 %, main": {
+   "n": 2139,
+   "its way %": 50.6,
+   "low": 48.4,
+   "high": 52.7,
+   "mean move %": 0.0024
+  },
+  "sure, 67–99 %, main": {
+   "n": 1035,
+   "its way %": 49.2,
+   "low": 46,
+   "high": 52.4,
+   "mean move %": -0.002
+  },
+  "sure, 2 of 3, main": {
+   "n": 4641,
+   "its way %": 51.7,
+   "low": 50.2,
+   "high": 53.3,
+   "mean move %": 0.004
+  },
+  "sure, 3 of 3, main": {
+   "n": 1111,
+   "its way %": 48.8,
+   "low": 45.7,
+   "high": 51.9,
+   "mean move %": -0.0093
+  },
+  "sure, bullish, main": {
+   "n": 2725,
+   "its way %": 51,
+   "low": 49,
+   "high": 52.9,
+   "mean move %": -0.0003
+  },
+  "sure, bearish, main": {
+   "n": 3027,
+   "its way %": 51.4,
+   "low": 49.5,
+   "high": 53.2,
+   "mean move %": 0.003
+  }
+ },
+ "M1 2026": {
+  "sure, after 5 min": {
+   "n": 2991,
+   "its way %": 51.4,
+   "low": 49.5,
+   "high": 53.3,
+   "mean move %": 0.0002
+  },
+  "the same swings, no divergence, after 5 min": {
+   "n": 14690,
+   "its way %": 51.7,
+   "low": 50.9,
+   "high": 52.6,
+   "mean move %": 0.0008
+  },
+  "as first shown, after 5 min": {
+   "n": 7596,
+   "its way %": 53.7,
+   "low": 52.2,
+   "high": 55.2,
+   "mean move %": 0.0046
+  },
+  "sure, after 15 min (main)": {
+   "n": 2991,
+   "its way %": 53.3,
+   "low": 51.5,
+   "high": 55.2,
+   "mean move %": 0.0042
+  },
+  "the same swings, no divergence, after 15 min": {
+   "n": 14688,
+   "its way %": 52.5,
+   "low": 51.5,
+   "high": 53.6,
+   "mean move %": 0.0027
+  },
+  "as first shown, after 15 min": {
+   "n": 7594,
+   "its way %": 54.5,
+   "low": 53,
+   "high": 56.1,
+   "mean move %": 0.011
+  },
+  "sure, after 30 min": {
+   "n": 2991,
+   "its way %": 52,
+   "low": 50,
+   "high": 53.9,
+   "mean move %": 0.0029
+  },
+  "the same swings, no divergence, after 30 min": {
+   "n": 14688,
+   "its way %": 52.5,
+   "low": 51.5,
+   "high": 53.5,
+   "mean move %": 0.0091
+  },
+  "as first shown, after 30 min": {
+   "n": 7594,
+   "its way %": 55,
+   "low": 53.2,
+   "high": 56.7,
+   "mean move %": 0.0168
+  },
+  "sure, 33–49 %, main": {
+   "n": 1277,
+   "its way %": 53.3,
+   "low": 50.5,
+   "high": 56.2,
+   "mean move %": 0.0046
+  },
+  "sure, 50–66 %, main": {
+   "n": 1159,
+   "its way %": 53.4,
+   "low": 50.3,
+   "high": 56.4,
+   "mean move %": 0.004
+  },
+  "sure, 67–99 %, main": {
+   "n": 555,
+   "its way %": 53.2,
+   "low": 49,
+   "high": 57.3,
+   "mean move %": 0.0036
+  },
+  "sure, 2 of 3, main": {
+   "n": 2448,
+   "its way %": 53.6,
+   "low": 51.5,
+   "high": 55.7,
+   "mean move %": 0.0061
+  },
+  "sure, 3 of 3, main": {
+   "n": 543,
+   "its way %": 52.1,
+   "low": 47.7,
+   "high": 56.5,
+   "mean move %": -0.0046
+  },
+  "sure, bullish, main": {
+   "n": 1507,
+   "its way %": 54.6,
+   "low": 52.2,
+   "high": 57,
+   "mean move %": 0.0157
+  },
+  "sure, bearish, main": {
+   "n": 1484,
+   "its way %": 52,
+   "low": 49.4,
+   "high": 54.6,
+   "mean move %": -0.0075
+  }
+ },
+ "M5 2025": {
+  "sure, after 15 min": {
+   "n": 1235,
+   "its way %": 49.4,
+   "low": 46.5,
+   "high": 52.4,
+   "mean move %": -0.0091
+  },
+  "the same swings, no divergence, after 15 min": {
+   "n": 4968,
+   "its way %": 51.2,
+   "low": 49.7,
+   "high": 52.6,
+   "mean move %": -0.0037
+  },
+  "as first shown, after 15 min": {
+   "n": 3057,
+   "its way %": 53,
+   "low": 50.8,
+   "high": 55.1,
+   "mean move %": 0.0041
+  },
+  "sure, after 30 min (main)": {
+   "n": 1235,
+   "its way %": 51.7,
+   "low": 48.7,
+   "high": 54.7,
+   "mean move %": -0.0046
+  },
+  "the same swings, no divergence, after 30 min": {
+   "n": 4968,
+   "its way %": 51.3,
+   "low": 49.8,
+   "high": 52.8,
+   "mean move %": -0.0024
+  },
+  "as first shown, after 30 min": {
+   "n": 3057,
+   "its way %": 53.1,
+   "low": 50.8,
+   "high": 55.3,
+   "mean move %": 0.0055
+  },
+  "sure, after 60 min": {
+   "n": 1235,
+   "its way %": 49.2,
+   "low": 46.2,
+   "high": 52.2,
+   "mean move %": -0.0314
+  },
+  "the same swings, no divergence, after 60 min": {
+   "n": 4968,
+   "its way %": 51.1,
+   "low": 49.5,
+   "high": 52.7,
+   "mean move %": -0.0055
+  },
+  "as first shown, after 60 min": {
+   "n": 3057,
+   "its way %": 52.1,
+   "low": 49.6,
+   "high": 54.7,
+   "mean move %": -0.0116
+  },
+  "sure, 33–49 %, main": {
+   "n": 555,
+   "its way %": 51.3,
+   "low": 46.9,
+   "high": 55.6,
+   "mean move %": -0.0033
+  },
+  "sure, 50–66 %, main": {
+   "n": 453,
+   "its way %": 51.4,
+   "low": 47,
+   "high": 55.8,
+   "mean move %": -0.0118
+  },
+  "sure, 67–99 %, main": {
+   "n": 227,
+   "its way %": 53.3,
+   "low": 46.5,
+   "high": 60.1,
+   "mean move %": 0.0063
+  },
+  "sure, 2 of 3, main": {
+   "n": 976,
+   "its way %": 52.2,
+   "low": 49,
+   "high": 55.4,
+   "mean move %": -0.0067
+  },
+  "sure, 3 of 3, main": {
+   "n": 259,
+   "its way %": 49.8,
+   "low": 43.3,
+   "high": 56.3,
+   "mean move %": 0.003
+  },
+  "sure, bullish, main": {
+   "n": 580,
+   "its way %": 52.1,
+   "low": 47.8,
+   "high": 56.3,
+   "mean move %": -0.0139
+  },
+  "sure, bearish, main": {
+   "n": 655,
+   "its way %": 51.4,
+   "low": 47.2,
+   "high": 55.5,
+   "mean move %": 0.0036
+  }
+ },
+ "M5 2026": {
+  "sure, after 15 min": {
+   "n": 577,
+   "its way %": 55.1,
+   "low": 51,
+   "high": 59.2,
+   "mean move %": 0.0003
+  },
+  "the same swings, no divergence, after 15 min": {
+   "n": 2511,
+   "its way %": 54,
+   "low": 52,
+   "high": 56.1,
+   "mean move %": 0.006
+  },
+  "as first shown, after 15 min": {
+   "n": 1247,
+   "its way %": 55.3,
+   "low": 52.1,
+   "high": 58.5,
+   "mean move %": 0.0009
+  },
+  "sure, after 30 min (main)": {
+   "n": 577,
+   "its way %": 54.9,
+   "low": 50.9,
+   "high": 59,
+   "mean move %": 0.0142
+  },
+  "the same swings, no divergence, after 30 min": {
+   "n": 2511,
+   "its way %": 53.1,
+   "low": 51.2,
+   "high": 55,
+   "mean move %": 0.0042
+  },
+  "as first shown, after 30 min": {
+   "n": 1247,
+   "its way %": 55.3,
+   "low": 51.8,
+   "high": 58.9,
+   "mean move %": 0.0085
+  },
+  "sure, after 60 min": {
+   "n": 577,
+   "its way %": 56.7,
+   "low": 52.5,
+   "high": 60.9,
+   "mean move %": 0.0282
+  },
+  "the same swings, no divergence, after 60 min": {
+   "n": 2510,
+   "its way %": 54.2,
+   "low": 52.2,
+   "high": 56.2,
+   "mean move %": 0.0048
+  },
+  "as first shown, after 60 min": {
+   "n": 1247,
+   "its way %": 58.7,
+   "low": 55.1,
+   "high": 62.3,
+   "mean move %": 0.0461
+  },
+  "sure, 33–49 %, main": {
+   "n": 286,
+   "its way %": 58,
+   "low": 52.2,
+   "high": 63.9,
+   "mean move %": 0.0344
+  },
+  "sure, 50–66 %, main": {
+   "n": 186,
+   "its way %": 53.2,
+   "low": 45.7,
+   "high": 60.8,
+   "mean move %": 0.009
+  },
+  "sure, 67–99 %, main": {
+   "n": 105,
+   "its way %": 49.5,
+   "low": 40.2,
+   "high": 58.8,
+   "mean move %": -0.0313
+  },
+  "sure, 2 of 3, main": {
+   "n": 475,
+   "its way %": 54.9,
+   "low": 50.5,
+   "high": 59.4,
+   "mean move %": 0.0153
+  },
+  "sure, 3 of 3, main": {
+   "n": 102,
+   "its way %": 54.9,
+   "low": 44.9,
+   "high": 64.9,
+   "mean move %": 0.0094
+  },
+  "sure, bullish, main": {
+   "n": 298,
+   "its way %": 54.7,
+   "low": 48.9,
+   "high": 60.5,
+   "mean move %": 0.0231
+  },
+  "sure, bearish, main": {
+   "n": 279,
+   "its way %": 55.2,
+   "low": 49.3,
+   "high": 61.1,
+   "mean move %": 0.0047
+  }
+ }
+}

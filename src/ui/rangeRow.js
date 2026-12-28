@@ -59,11 +59,12 @@ function room(c, x0, x1, y0, y1, r, closed) {
   if (closed) c.closePath();
 }
 
-/** The dark ground of a row, all its corners rounded. */
-function ground(c, x0, x1, y0, y1, r) {
+/** A row's room with all its corners rounded: the path (src/ui/divergenceRow.js too). */
+export function rowRoom(c, x0, x1, y0, y1, r) {
   c.beginPath(); c.moveTo(x0 + r, y0); c.arcTo(x1, y0, x1, y1, r); c.arcTo(x1, y1, x0, y1, r); c.arcTo(x0, y1, x0, y0, r); c.arcTo(x0, y0, x1, y0, r); c.closePath();
-  c.fillStyle = RANGE_ROW_COLORS.ground; c.fill();
 }
+/** The dark ground of a row. */
+export function rowGround(c, x0, x1, y0, y1, r) { rowRoom(c, x0, x1, y0, y1, r); c.fillStyle = RANGE_ROW_COLORS.ground; c.fill(); }
 
 /**
  * Draws the two rows. rows: rangeRowsOf's; G: the chart's { area, right (the candles' right edge), line, measure(c, str, size),
@@ -87,7 +88,7 @@ export function rangeRows(c, rows, { area, right, line, measure, text, plain, co
     const { run, out, live } = row, C = run ? RANGE_ROW_COLORS.run : RANGE_ROW_COLORS.out, y0 = y - (ROOM.h * s) / 2, y1 = y + (ROOM.h * s) / 2;
     // the words after the arrow: BREAK?, or the latest breakout's NOW / number (AGO); quiet while a range runs
     const quiet = run && !live, tail = live ? RANGE_WORDS.live : !out ? null : out.k ? upTo99(out.k) : RANGE_WORDS.now, more = !run && out?.k > 0, k = quiet ? ROOM.small : 1;
-    ground(c, x0, tail ? words + (more ? ago(tail) : width(tail, k)) + ROOM.end * s : x1, y0, y1, r);
+    rowGround(c, x0, tail ? words + (more ? ago(tail) : width(tail, k)) + ROOM.end * s : x1, y0, y1, r);
     c.lineJoin = 'round';
     room(c, x0, x1, y0, y1, r, true); c.fillStyle = C.fill; c.fill();
     room(c, x0, x1, y0, y1, r, !run); c.strokeStyle = C.edge; c.lineWidth = (run ? 0.12 : 0.08) * s; c.stroke();

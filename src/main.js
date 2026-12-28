@@ -18,6 +18,7 @@ import { TrendlineFeed } from './data/trendlineFeed.js';
 import { TrendlineRowFeed } from './data/trendlineRowFeed.js';
 import { RangeRowFeed } from './data/rangeRowFeed.js';
 import { RowLeanFeed } from './data/rowLeanFeed.js';
+import { DivergenceFeed } from './data/divergenceFeed.js';
 import { DoubleFeed } from './data/doubleFeed.js';
 import { PatternFeed } from './data/patternFeed.js';
 import { MarketScoreFeed } from './data/marketScoreFeed.js';
@@ -107,6 +108,8 @@ const trendlineRowFeed = new TrendlineRowFeed({ structures, seconds: market.seco
 const rangeRowFeed = new RangeRowFeed({ structures, seconds: market.seconds });
 /** Which way each of those four rows leans (the arrow and the % right before its M1 / M15): read from the rows themselves, asks for nothing. */
 const rowLeanFeed = new RowLeanFeed({ structures, ranges: rangeRowFeed });
+/** The regular divergences of M1 and M5 for the two rows under those four: the same finished M1 candles, the M5 engine's and the kept seconds, asks for nothing. */
+const divergenceFeed = new DivergenceFeed({ structures, seconds: market.seconds });
 /** The double top / bottom engine: the M5 engine's finished candles (its context) and the running candle, asks for nothing. */
 const doubleFeed = new DoubleFeed();
 /** The head & shoulders and flag engines: the same finished candles and the running candle, asks for nothing; a double top / bottom goes first. */
@@ -164,6 +167,7 @@ const eventClock = new EventClock({ now: () => market.now() });
  * The five-minute call (src/data/fiveFeed.js): for the running minute, null when there is nothing or the data is not live.
  * The market score (src/data/marketScoreFeed.js): the three numbers on the top line, new once a minute, read last: it reads what the feeds above keep.
  * The Midline (src/data/midlineFeed.js): how many of its indicators say BUY and how many SELL, the two cards before the badge, new once an M5 candle.
+ * The regular divergences of M1 and M5 (src/data/divergenceFeed.js): the newest of each, new at its own candle's close, and what the running candle makes of it; {} when there is none, null while not known.
  * The Expected Move (src/data/moveFeed.js): two distances from the last M5 close, new once an M5 candle; null while they are not known or the data is not live.
  * The Footprint (src/data/footFeed.js): of the running M15 candle, new once a second; the Level Absorption (src/data/absorbFeed.js): of the last three closed candles of M1, of M5 and of M15, each new once at its own close; null while they are not known or the data is not live.
  * The Whale Tracker (src/data/footFeed.js too): of the same running M15 candle, new once a second; null while no big trader was there, it is not known or the data is not live.
@@ -199,7 +203,7 @@ function pipModel() {
     flow: volumeFeed.value({ now: market.now(), judged: rsi && rsiFeed.last?.judged, rsi }),
     level,
     trendlines: trendlineFeed.value({ history: fresh ? e.ctx.tl : null, running }),
-    trendlineRows: trendlineRowFeed.value({ now: market.now() }), rangeRows: rangeRowFeed.value({ now: market.now() }),
+    trendlineRows: trendlineRowFeed.value({ now: market.now() }), rangeRows: rangeRowFeed.value({ now: market.now() }), divRows: divergenceFeed.value({ now: market.now(), m5: fresh ? e.ctx.closed ?? null : null }),
     doubles: doubleFeed.value({ history: fresh ? e.ctx.dbl : null, running }),
     patterns: patternFeed.value({ hs: fresh ? e.ctx.hs : null, flag: fresh ? e.ctx.flag : null, running, doubles: doubleFeed.prev }),
     engulfing: fresh ? engulfReading(e.ctx.eng) : null, dip: dipNow(e), five: fiveNow(e), market: marketNow(e), midline: midlineNow(e),

@@ -1,0 +1,36 @@
+{
+ "M1": {
+  "closes with something %": 15.7,
+  "of them not sure yet %": 27.2,
+  "at most 5 candles old %": 7.8,
+  "at most 10 %": 11,
+  "told, a day": 43,
+  "became sure %": 35.7,
+  "bullish": 49.4,
+  "pct 10, 50, 90": "39 51 73",
+  "agree": "81.7 18.3 0",
+  "many": {
+   "RSI+VOL": 534,
+   "RSI+CVD+VOL": 169,
+   "RSI+CVD": 82,
+   "CVD+VOL": 136
+  }
+ },
+ "M5": {
+  "closes with something %": 17,
+  "of them not sure yet %": 25,
+  "at most 5 candles old %": 8.3,
+  "at most 10 %": 11.9,
+  "told, a day": 8.3,
+  "became sure %": 42,
+  "bullish": 47.8,
+  "pct 10, 50, 90": "39 51 72",
+  "agree": "82.3 17.7 0",
+  "many": {
+   "RSI+ADX": 133,
+   "RSI+CVD+ADX": 37,
+   "CVD+ADX": 29,
+   "RSI+CVD": 10
+  }
+ }
+}

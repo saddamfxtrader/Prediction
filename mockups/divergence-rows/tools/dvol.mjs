@@ -1,0 +1,5 @@
+/* node tools/dvol.mjs : Deribit's DVOL by the minute, as far back as it is kept (about six months), up to 13 July 2026 → .data/dvol.json */
+import fs from 'node:fs'; const j = async (u) => { for (let i = 0; ; i++) { try { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return await r.json(); } catch (e) { if (i > 4) throw e; await new Promise((k) => setTimeout(k, 700 * (i + 1))); } } };
+const o = new Map(), A = Date.UTC(2026, 5, 1), B = Date.UTC(2026, 6, 14), L = []; for (let t = A; t < B; t += 54e6) L.push(t); let i = 0;
+await Promise.all([1, 2, 3, 4].map(async () => { while (i < L.length) { const t = L[i++]; for (const k of (await j(`https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&start_timestamp=${t}&end_timestamp=${Math.min(B, t + 54e6) - 1}&resolution=60`)).result.data) o.set(k[0], k[4]); } }));
+fs.writeFileSync(new URL('../.data/dvol.json', import.meta.url), JSON.stringify([...o].sort((a, b) => a[0] - b[0]))); console.log('DVOL', o.size, 'minutes');
