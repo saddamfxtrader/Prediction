@@ -1,0 +1,538 @@
+What was tried for each indicator, on 2025 alone unless it says otherwise (18: 25 June to 13 July 2026; 35: since 14 April 2026).
+min: minutes on one side on the average; med, max: the middle stay and the longest; same: % of the closes on RSI's side; ±10m: % of RSI's crossings that it crosses the same way within two candles; none: % without a vote.
+The first look (the same definitions as the app's, written shorter); the app's own code is measured by tools/measure.mjs → result.json. Picked by PLAN.md.
+11's first lines still hold the weeks in which Binance's file stood still (its longest stay is that): the pick was made on the longest whole piece of 2025, at the end.
+
+1 EMA 50                              57.3 min   med 20  max 21.5h   same 89.7   ±10m 57.6 none 0
+1 EMA 34                              46.5 min   med 15  max 12.2h   same 96.2   ±10m 83.8 none 0
+1 EMA 30                              43.6 min   med 15  max 11.6h   same 98.3   ±10m 92.8 none 0
+1 EMA 27                              41.8 min   med 15   max 9.1h    same 100    ±10m 100 none 0
+1 EMA 26                                41 min   med 15   max 9.1h   same 99.5   ±10m 99.1 none 0
+1 EMA 25                              40.2 min   med 15   max 9.1h   same 98.8   ±10m 98.1 none 0
+1 EMA 20                                36 min   med 15   max 9.2h   same 95.1   ±10m 93.3 none 0
+2 DMI 14                                57 min   med 25  max 13.2h   same 88.5   ±10m 58.2 none 0
+2 DMI 12                              52.6 min   med 25  max 13.2h     same 89   ±10m 62.9 none 0
+2 DMI 11                              49.9 min   med 25  max 13.2h   same 88.9   ±10m 65.1 none 0
+2 DMI 10                              47.6 min   med 25  max 11.4h   same 88.7   ±10m 66.5 none 0
+2 DMI 9                               44.6 min   med 25   max 8.8h   same 88.1   ±10m 68.3 none 0
+2 DMI 8                               41.9 min   med 25   max 8.8h   same 87.3   ±10m 69.4 none 0
+2 DMI 7                               38.7 min   med 20   max 7.3h     same 86   ±10m 70.1 none 0
+2 DMI 6                               35.5 min   med 20   max 6.4h   same 84.3     ±10m 71 none 0
+2 DMI 5                                 32 min   med 20   max 6.4h   same 82.1   ±10m 71.8 none 0
+4 Super 10,3                         155.7 min  med 120    max 17h   same 80.4     ±10m 18 none 0
+4 Super 7,0.6                         24.9 min   med 20   max 4.3h   same 69.8   ±10m 70.5 none 0
+4 Super 7,0.8                         31.1 min   med 25   max 4.8h   same 72.5   ±10m 64.7 none 0
+4 Super 7,0.9                         34.3 min   med 25   max 4.8h   same 73.9   ±10m 62.4 none 0
+4 Super 7,1                             38 min   med 30   max 5.1h     same 75   ±10m 59.3 none 0
+4 Super 7,1.1                         41.4 min   med 30   max 6.4h     same 76   ±10m 57.1 none 0
+4 Super 7,1.2                         45.5 min   med 35   max 6.4h     same 77   ±10m 54.4 none 0
+4 Super 7,1.3                         49.9 min   med 40   max 7.3h   same 78.2     ±10m 52 none 0
+4 Super 7,1.5                         59.3 min   med 45   max 8.3h   same 80.3   ±10m 48.1 none 0
+4 Super 10,0.6                        24.9 min   med 20   max 4.3h   same 69.6   ±10m 69.8 none 0
+4 Super 10,0.8                        31.2 min   med 25   max 4.8h   same 72.4   ±10m 64.2 none 0
+4 Super 10,0.9                        34.5 min   med 25   max 4.8h   same 73.8     ±10m 62 none 0
+4 Super 10,1                          38.1 min   med 30   max 4.8h   same 74.7   ±10m 58.8 none 0
+4 Super 10,1.1                        41.7 min   med 30   max 6.4h   same 75.7   ±10m 56.1 none 0
+4 Super 10,1.2                        45.7 min   med 35   max 6.5h   same 76.7   ±10m 53.6 none 0
+4 Super 10,1.3                        50.1 min   med 40   max 7.2h   same 77.8   ±10m 51.1 none 0
+4 Super 10,1.5                        59.5 min   med 45   max 8.3h   same 79.7   ±10m 47.1 none 0
+4 Super 14,0.6                        24.9 min   med 20   max 4.3h   same 69.5   ±10m 69.8 none 0
+4 Super 14,0.8                        31.3 min   med 25   max 4.8h   same 72.3   ±10m 63.9 none 0
+4 Super 14,0.9                        34.7 min   med 25   max 4.8h   same 73.6   ±10m 61.2 none 0
+4 Super 14,1                          38.3 min   med 30   max 4.8h   same 74.6   ±10m 58.3 none 0
+4 Super 14,1.1                          42 min   med 30   max 5.7h   same 75.6   ±10m 55.3 none 0
+4 Super 14,1.2                          46 min   med 35   max 7.4h   same 76.5   ±10m 52.6 none 0
+4 Super 14,1.3                        50.2 min   med 40   max 7.2h   same 77.5   ±10m 50.6 none 0
+4 Super 14,1.5                        59.7 min   med 45   max 8.3h   same 79.3   ±10m 46.1 none 0
+10 ZigZag 14,3                          51 min   med 30  max 10.3h   same 84.2   ±10m 54.3 none 0
+10 ZigZag 14,2.5                      40.4 min   med 25   max 8.6h     same 81   ±10m 58.8 none 0
+10 ZigZag 14,2.2                      34.5 min   med 20   max 6.1h   same 78.1   ±10m 61.2 none 0
+10 ZigZag 14,2                        30.9 min   med 20   max 4.7h     same 76     ±10m 63 none 0
+10 ZigZag 14,1.8                      27.3 min   med 20     max 4h   same 73.8   ±10m 65.7 none 0
+10 ZigZag 14,1.6                      23.6 min   med 15     max 4h   same 71.2   ±10m 68.8 none 0
+10 ZigZag 14,1.5                      22.2 min   med 15     max 4h     same 70   ±10m 70.6 none 0
+10 ZigZag 14,1.4                      20.6 min   med 15     max 3h   same 68.8   ±10m 72.6 none 0
+10 ZigZag 14,1.2                      17.7 min   med 15     max 3h   same 66.8   ±10m 76.8 none 0
+10 ZigZag 14,1                        15.3 min   med 10   max 2.3h     same 65   ±10m 81.8 none 0
+10 ZigZag 14,0.8                      13.4 min   med 10     max 2h   same 63.4   ±10m 85.6 none 0
+
+10 zigzag 2.4                         38.1 min   med 25   max 7.3h   same 80.1   ±10m 59.6 none 0
+10 zigzag 2.5                         40.4 min   med 25   max 8.6h     same 81   ±10m 58.8 none 0
+10 zigzag 2.6                         42.8 min   med 25   max 8.6h   same 81.9   ±10m 57.6 none 0
+10 zigzag 2.7                         44.7 min   med 25     max 9h   same 82.6   ±10m 56.9 none 0
+10 zigzag 2.8                         46.4 min   med 25  max 10.3h   same 83.1   ±10m 56.4 none 0
+4 trailing from the close 10,1        32.7 min   med 25   max 4.1h   same 73.1   ±10m 63.2 none 0
+4 trailing from the close 10,1.2      39.7 min   med 30   max 5.4h   same 75.2     ±10m 58 none 0
+4 trailing from the close 10,1.4      47.9 min   med 35   max 7.8h   same 77.4   ±10m 52.7 none 0
+4 trailing from the close 10,1.5      52.3 min   med 40   max 7.8h   same 78.3   ±10m 50.4 none 0
+4 trailing from the close 10,1.6      57.3 min   med 45     max 9h   same 79.1   ±10m 47.8 none 0
+4 trailing from the close 10,1.8      67.1 min   med 50  max 10.2h   same 80.3   ±10m 43.3 none 0
+4 trailing from the close 10,2        77.9 min   med 60  max 10.6h   same 81.4     ±10m 39 none 0
+
+5 Vol box 20                            50 min   med 20   max 9.8h   same 73.8   ±10m 35.2 none 0
+5 Vol box 18                          46.4 min   med 20   max 9.5h   same 74.1   ±10m 37.8 none 0
+5 Vol box 16                          43.4 min   med 20   max 8.8h   same 74.1   ±10m 39.8 none 0
+5 Vol box 15                          42.1 min   med 20   max 8.3h   same 74.1   ±10m 40.6 none 0
+5 Vol box 14                          40.4 min   med 20   max 7.1h     same 74   ±10m 42.6 none 0
+5 Vol box 12                          37.6 min   med 20   max 6.9h   same 73.9   ±10m 45.5 none 0
+5 Vol box 10                          33.9 min   med 15   max 6.8h   same 73.4   ±10m 49.4 none 0
+5 Vol wilder 20                       52.3 min   med 15  max 19.1h   same 75.5     ±10m 34 none 0
+5 Vol wilder 16                       46.1 min   med 15  max 15.2h   same 76.9     ±10m 40 none 0
+5 Vol wilder 14                       42.7 min   med 15  max 12.9h   same 77.5   ±10m 43.8 none 0
+5 Vol wilder 12                       38.8 min   med 15  max 12.6h     same 78   ±10m 48.5 none 0
+5 Vol wilder 10                       34.7 min   med 15   max 9.9h   same 78.2   ±10m 53.6 none 0
+6 CVD day                            281.5 min   med 45  max 92.5h   same 56.4    ±10m 5.1 none 0
+6 CVD wilder 30 (EMA 59)             145.6 min   med 40  max 47.8h   same 62.6   ±10m 10.6 none 0
+6 CVD wilder 20 (EMA 39)             110.6 min   med 35  max 37.3h   same 64.9   ±10m 14.4 none 0
+6 CVD wilder 14 (EMA 27)              82.8 min   med 30  max 25.8h     same 67   ±10m 19.9 none 0
+6 CVD wilder 12 (EMA 23)              73.8 min   med 25  max 25.7h   same 67.7   ±10m 22.5 none 0
+6 CVD wilder 10 (EMA 19)              66.5 min   med 25  max 22.7h   same 68.5   ±10m 25.7 none 0
+6 CVD wilder 8 (EMA 15)               55.7 min   med 25  max 15.3h     same 69   ±10m 30.4 none 0
+6 CVD wilder 7 (EMA 13)               50.7 min   med 25  max 14.2h   same 69.2   ±10m 33.4 none 0
+6 CVD wilder 6 (EMA 11)                 46 min   med 20  max 13.5h   same 69.2     ±10m 37 none 0
+6 CVD wilder 5 (EMA 9)                40.5 min   med 20  max 11.3h   same 69.1   ±10m 41.5 none 0
+6 CVD vs SMA 50                      139.1 min   med 50  max 35.4h   same 64.2   ±10m 11.4 none 0
+6 CVD vs SMA 34                        101 min   med 40  max 28.9h   same 66.7   ±10m 16.4 none 0
+6 CVD vs SMA 27                         85 min   med 40  max 16.8h   same 67.9   ±10m 19.9 none 0
+6 CVD vs SMA 21                         72 min   med 40  max 14.3h   same 68.7   ±10m 24.2 none 0
+6 CVD vs SMA 20                       68.5 min   med 35  max 14.3h   same 68.8   ±10m 25.5 none 0
+6 CVD vs SMA 15                       56.3 min   med 35  max 11.3h   same 69.1     ±10m 31 none 0
+6 CVD vs SMA 14                       53.6 min   med 30  max 10.5h   same 68.9   ±10m 32.5 none 0
+6 CVD vs SMA 10                       42.8 min   med 30   max 9.4h   same 68.4   ±10m 40.1 none 0
+8 VWAP day                              80 min   med 15  max 25.3h     same 76   ±10m 28.4 none 0
+8 VWAP roll 60                        67.7 min   med 20  max 15.8h   same 86.4   ±10m 44.8 none 0
+8 VWAP roll 48                        59.6 min   med 20  max 13.1h   same 89.6   ±10m 56.2 none 0
+8 VWAP roll 36                        51.5 min   med 20  max 11.5h   same 92.3   ±10m 68.9 none 0
+8 VWAP roll 30                        47.1 min   med 20   max 9.3h     same 92   ±10m 72.3 none 0
+8 VWAP roll 27                        44.4 min   med 20   max 9.3h   same 91.3     ±10m 73 none 0
+8 VWAP roll 24                        41.9 min   med 20   max 9.2h     same 90   ±10m 72.4 none 0
+8 VWAP roll 22                        40.4 min   med 20   max 9.2h   same 88.9   ±10m 71.4 none 0
+8 VWAP roll 21                        39.8 min   med 20   max 9.2h   same 88.3   ±10m 70.6 none 0
+8 VWAP roll 20                        38.9 min   med 20   max 7.1h   same 87.6   ±10m 70.2 none 0
+8 VWAP roll 18                        36.7 min   med 20   max 5.8h   same 86.1   ±10m 69.7 none 0
+8 VWAP roll 16                        34.7 min   med 20   max 5.8h   same 84.5   ±10m 69.4 none 0
+8 VWAP roll 14                        32.1 min   med 20   max 5.8h   same 82.7   ±10m 69.7 none 0
+8 VWAP roll 12                        29.6 min   med 20   max 4.5h   same 80.5     ±10m 70 none 0
+
+8 VWAP 24                             41.9 min   med 20   max 9.2h     same 90   ±10m 72.4 none 0
+8 VWAP 25                             42.7 min   med 20   max 9.3h   same 90.5   ±10m 72.7 none 0
+8 VWAP 26                             43.6 min   med 20   max 9.3h     same 91   ±10m 72.9 none 0
+8 VWAP 27                             44.4 min   med 20   max 9.3h   same 91.3     ±10m 73 none 0
+8 VWAP 28                             45.2 min   med 20   max 9.3h   same 91.6   ±10m 73.1 none 0
+8 VWAP 29                             46.2 min   med 20   max 9.3h   same 91.8   ±10m 72.6 none 0
+
+9 Pivot block 1440m                  182.7 min   med 20  max 82.1h   same 61.6    ±10m 8.7 none 0
+9 Pivot block 240m                    75.7 min   med 20    max 20h   same 81.7   ±10m 34.6 none 0
+9 Pivot block 120m                    53.8 min   med 20  max 11.3h   same 89.3   ±10m 59.6 none 0
+9 Pivot block 60m                     37.9 min   med 20   max 6.3h   same 86.7   ±10m 69.1 none 0
+9 Pivot block 30m                     27.4 min   med 20   max 4.5h   same 78.8   ±10m 71.3 none 0
+9 Pivot block 20m                     22.6 min   med 15   max 4.4h   same 74.2   ±10m 75.1 none 0
+9 Pivot block 15m                     19.8 min   med 15   max 2.8h   same 71.3   ±10m 77.4 none 0
+9 Pivot roll 48, before now           43.6 min   med 10  max 13.2h   same 86.8   ±10m 59.1 none 0
+9 Pivot roll 36, before now           37.7 min   med 10  max 11.3h   same 89.9   ±10m 73.1 none 0
+9 Pivot roll 30, before now           34.6 min   med 10  max 10.2h   same 90.6   ±10m 79.2 none 0
+9 Pivot roll 27, before now           33.3 min   med 10  max 10.2h   same 90.5   ±10m 80.4 none 0
+9 Pivot roll 24, before now           31.6 min   med 10  max 10.2h   same 89.9   ±10m 81.5 none 0
+9 Pivot roll 21, before now           29.9 min   med 10  max 10.2h   same 88.9     ±10m 82 none 0
+9 Pivot roll 20, before now           29.3 min   med 10  max 10.2h   same 88.3   ±10m 81.8 none 0
+9 Pivot roll 18, before now           28.3 min   med 10   max 8.3h   same 87.2   ±10m 81.3 none 0
+9 Pivot roll 16, before now           26.8 min   med 10   max 8.1h   same 85.8   ±10m 80.7 none 0
+9 Pivot roll 14, before now           25.3 min   med 10   max 5.8h     same 84   ±10m 80.5 none 0
+9 Pivot roll 12, before now           23.8 min   med 10   max 4.5h   same 82.1   ±10m 80.1 none 0
+9 Pivot roll 10, before now           22.3 min   med 10   max 4.4h   same 79.9   ±10m 79.7 none 0
+9 Pivot roll 8, before now            20.5 min   med 10   max 4.4h   same 77.3   ±10m 80.3 none 0
+9 Pivot roll 6, before now            18.7 min   med 10   max 3.3h   same 74.2   ±10m 81.1 none 0
+9 Pivot roll 12, 2 back               26.7 min   med 15     max 5h     same 83   ±10m 78.8 none 0
+9 Pivot roll 18, 2 back               30.5 min   med 15   max 8.6h   same 87.6   ±10m 81.1 none 0
+9 Pivot roll 24, 2 back               33.5 min   med 15  max 10.2h   same 90.3   ±10m 82.7 none 0
+9 Pivot roll 12, 3 back               30.2 min   med 15   max 5.8h     same 84   ±10m 76.2 none 0
+9 Pivot roll 18, 3 back               33.6 min   med 15   max 9.1h   same 88.3   ±10m 79.6 none 0
+9 Pivot roll 24, 3 back               36.5 min   med 15   max 9.2h   same 90.7   ±10m 81.5 none 0
+9 Pivot roll 12, 4 back                 33 min   med 20   max 5.3h   same 85.2     ±10m 74 none 0
+9 Pivot roll 18, 4 back                 36 min   med 20   max 9.2h   same 89.1   ±10m 78.3 none 0
+9 Pivot roll 24, 4 back               38.7 min   med 20   max 9.2h   same 91.3   ±10m 80.1 none 0
+9 Pivot roll 12, 6 back               39.1 min   med 25   max 6.6h     same 87   ±10m 69.3 none 0
+9 Pivot roll 18, 6 back               41.5 min   med 20   max 9.2h   same 90.2     ±10m 74 none 0
+9 Pivot roll 24, 6 back               43.4 min   med 20   max 9.2h     same 92   ±10m 76.6 none 0
+
+pivot of 27 candles that ended 6 ago: 44.6 min, same 92.3, ±10m 76.4
+pivot of 30 candles that ended 6 ago: 45.5 min, same 92.2, ±10m 75
+pivot of 24 candles that ended 6 ago: 43.4 min, same 92, ±10m 76.6
+pivot of 30 candles that ended 4 ago: 41.2 min, same 91.8, ±10m 78.5
+pivot of 27 candles that ended 4 ago: 39.9 min, same 91.7, ±10m 79.7
+pivot of 20 candles that ended 8 ago: 45.8 min, same 91.4, ±10m 72.6
+pivot of 30 candles that ended 3 ago: 38.7 min, same 91.4, ±10m 80.2
+pivot of 24 candles that ended 4 ago: 38.7 min, same 91.3, ±10m 80.1
+pivot of 27 candles that ended 3 ago: 37.7 min, same 91.2, ±10m 81.1
+pivot of 20 candles that ended 6 ago: 41.9 min, same 91, ±10m 75.5
+pivot of 18 candles that ended 8 ago: 45.3 min, same 90.9, ±10m 71.7
+pivot of 36 candles that ended 4 ago: 43.7 min, same 90.9, ±10m 73.2
+pivot of 36 candles that ended 3 ago: 41.4 min, same 90.6, ±10m 74.6
+pivot of 18 candles that ended 6 ago: 41.5 min, same 90.2, ±10m 74
+
+20 up in 1440 min                    238.2 min   med 25  max 87.3h   same 54.6    ±10m 6.2 none 2.1
+20 up in 240 min                      77.4 min   med 20  max 22.4h     same 70   ±10m 21.5 none 2
+20 up in 180 min                      65.1 min   med 20  max 13.7h     same 73   ±10m 26.7 none 2
+20 up in 120 min                      53.5 min   med 20  max 10.3h   same 75.9   ±10m 34.6 none 1.9
+20 up in 105 min                      50.2 min   med 20    max 12h   same 76.3   ±10m 37.8 none 1.9
+20 up in 90 min                       46.3 min   med 20  max 10.3h   same 76.4   ±10m 40.4 none 1.9
+20 up in 80 min                       43.6 min   med 20   max 7.8h   same 76.2   ±10m 42.9 none 1.9
+20 up in 70 min                       40.4 min   med 20   max 7.5h     same 76   ±10m 45.5 none 1.8
+20 up in 60 min                       38.6 min   med 20   max 5.6h   same 75.4   ±10m 46.9 none 1.7
+20 over own SMA 48                    68.8 min   med 25  max 18.7h   same 79.2   ±10m 33.2 none 2.8
+20 over own SMA 36                    58.6 min   med 25    max 12h   same 80.7   ±10m 39.9 none 2.8
+20 over own SMA 30                    53.2 min   med 20  max 12.4h   same 80.8   ±10m 43.7 none 2.8
+20 over own SMA 27                      50 min   med 20  max 12.4h   same 80.7   ±10m 45.8 none 2.8
+20 over own SMA 24                    47.1 min   med 20    max 10h   same 80.2   ±10m 47.7 none 2.7
+20 over own SMA 21                    43.6 min   med 20   max 8.3h   same 79.6   ±10m 49.6 none 2.7
+20 over own SMA 18                    39.8 min   med 20   max 7.1h   same 78.7   ±10m 51.7 none 2.7
+20 over own EMA 27                    43.7 min   med 20  max 11.8h   same 81.8   ±10m 51.9 none 2.7
+
+21 RS EMA 50                          55.3 min   med 15  max 26.1h   same 41.9   ±10m 18.8 none 0
+21 RS EMA 34                          44.7 min   med 15  max 20.2h   same 41.3     ±10m 24 none 0
+21 RS EMA 30                          41.6 min   med 15  max 14.6h   same 41.3     ±10m 26 none 0
+21 RS EMA 27                          39.5 min   med 15  max 14.6h   same 41.2   ±10m 27.3 none 0
+21 RS EMA 26                          38.7 min   med 15  max 14.6h   same 41.2   ±10m 27.9 none 0
+21 RS EMA 25                          37.9 min   med 15  max 14.6h   same 41.2   ±10m 28.6 none 0
+21 RS EMA 24                          37.3 min   med 15  max 11.6h   same 41.2     ±10m 29 none 0
+21 RS EMA 20                            34 min   med 15  max 11.3h   same 41.3   ±10m 31.8 none 0
+21 RS SMA 21                          38.8 min   med 15  max 11.3h   same 41.7   ±10m 27.8 none 0
+21 RS SMA 24                          42.3 min   med 15  max 11.3h   same 41.6   ±10m 25.6 none 0
+21 RS SMA 27                          45.3 min   med 15  max 11.3h   same 41.6   ±10m 23.8 none 0
+21 RS SMA 30                          47.5 min   med 15  max 14.3h   same 41.6   ±10m 22.6 none 0
+22 corr 50 x ETH 50 ago               72.2 min   med 15  max 27.5h   same 68.8   ±10m 22.1 none 0
+22 corr 30 x ETH 30 ago               55.1 min   med 15  max 13.3h   same 73.3   ±10m 30.8 none 0
+22 corr 24 x ETH 24 ago               50.5 min   med 15  max 14.3h   same 74.3   ±10m 34.4 none 0
+22 corr 20 x ETH 20 ago               45.5 min   med 15   max 9.8h     same 75   ±10m 39.1 none 0
+22 corr 18 x ETH 18 ago               42.9 min   med 15   max 9.5h     same 75   ±10m 40.9 none 0
+22 corr 16 x ETH 16 ago               40.1 min   med 15   max 7.8h   same 74.8   ±10m 43.4 none 0
+22 corr 14 x ETH 14 ago               37.5 min   med 15   max 7.2h   same 74.7   ±10m 46.2 none 0
+22 corr 12 x ETH 12 ago               35.4 min   med 15   max 6.8h   same 74.2   ±10m 48.5 none 0
+22 corr 10 x ETH 10 ago               32.1 min   med 15   max 5.4h   same 73.2   ±10m 52.2 none 0.1
+22 corr 50 x ETH vs EMA 27            40.6 min   med 15  max 11.7h     same 80   ±10m 52.4 none 0
+22 corr 50 x ETH vs EMA 24            38.4 min   med 15   max 9.6h     same 80     ±10m 55 none 0
+22 corr 50 x ETH vs EMA 21              36 min   med 15   max 8.6h   same 79.8   ±10m 57.5 none 0
+22 corr 30 x ETH vs EMA 27            40.5 min   med 15  max 11.7h     same 80   ±10m 52.5 none 0
+22 corr 30 x ETH vs EMA 24            38.3 min   med 15   max 9.6h     same 80   ±10m 55.1 none 0
+22 corr 30 x ETH vs EMA 21            35.9 min   med 15   max 8.6h   same 79.8   ±10m 57.6 none 0
+22 corr 20 x ETH vs EMA 27            40.5 min   med 15  max 11.7h     same 80   ±10m 52.5 none 0
+22 corr 20 x ETH vs EMA 24            38.3 min   med 15   max 9.6h   same 79.9   ±10m 55.1 none 0
+22 corr 20 x ETH vs EMA 21            35.9 min   med 15   max 8.6h   same 79.7   ±10m 57.6 none 0
+
+23 the clock hour                    117.8 min  med 120    max 12h   same 48.5   ±10m 10.2 none 0
+23 window 6 from 0                    25.9 min   med 15   max 3.8h   same 48.7   ±10m 42.9 none 0
+23 window 6 from -3                   25.9 min   med 15   max 3.8h   same 48.6   ±10m 42.6 none 0
+23 window 6 from -6                   25.9 min   med 15   max 3.8h     same 49   ±10m 43.1 none 0
+23 window 8 from 0                    29.6 min   med 15   max 5.3h   same 48.4   ±10m 37.1 none 0
+23 window 8 from -4                   29.6 min   med 15   max 5.3h   same 48.4   ±10m 37.6 none 0
+23 window 8 from -8                   29.6 min   med 15   max 5.3h     same 49     ±10m 39 none 0
+23 window 10 from 0                   33.2 min   med 15   max 5.4h   same 48.3   ±10m 33.1 none 0
+23 window 10 from -5                  33.2 min   med 15   max 5.4h   same 48.5   ±10m 33.8 none 0
+23 window 10 from -10                 33.2 min   med 15   max 5.4h   same 49.1   ±10m 34.2 none 0
+23 window 12 from 0                     37 min   med 15   max 7.9h   same 48.3   ±10m 30.6 none 0
+23 window 12 from -6                    37 min   med 15   max 7.9h   same 48.4   ±10m 30.4 none 0
+23 window 12 from -12                   37 min   med 15   max 7.9h   same 49.1   ±10m 30.5 none 0
+23 window 13 from 0                   37.9 min   med 15   max 8.2h   same 48.2     ±10m 30 none 0
+23 window 13 from -6                  37.9 min   med 15   max 8.2h   same 48.3   ±10m 29.3 none 0
+23 window 13 from -13                 37.9 min   med 15   max 8.2h   same 49.1   ±10m 29.8 none 0
+23 window 14 from 0                   39.3 min   med 15   max 7.7h   same 47.9     ±10m 29 none 0
+23 window 14 from -7                  39.3 min   med 15   max 7.7h   same 48.1   ±10m 28.5 none 0
+23 window 14 from -14                 39.3 min   med 15   max 7.7h   same 49.1   ±10m 28.4 none 0
+23 window 15 from 0                   40.5 min   med 15   max 8.1h   same 47.8   ±10m 27.9 none 0
+23 window 15 from -7                  40.5 min   med 15   max 8.1h     same 48     ±10m 28 none 0
+23 window 15 from -15                 40.5 min   med 15   max 8.1h     same 49   ±10m 27.6 none 0
+23 window 16 from 0                   41.6 min   med 15   max 8.1h   same 47.9     ±10m 27 none 0
+23 window 16 from -8                  41.6 min   med 15   max 8.1h   same 48.1   ±10m 27.1 none 0
+23 window 16 from -16                 41.7 min   med 15   max 8.1h   same 49.2   ±10m 27.5 none 0
+23 window 18 from 0                   44.6 min   med 15   max 9.3h   same 47.7   ±10m 25.8 none 0
+23 window 18 from -9                  44.6 min   med 15   max 9.3h   same 48.1   ±10m 25.5 none 0
+23 window 18 from -18                 44.6 min   med 15   max 9.3h   same 49.2   ±10m 25.5 none 0
+23 window 20 from 0                   46.3 min   med 15   max 9.4h   same 47.7   ±10m 23.8 none 0
+23 window 20 from -10                 46.3 min   med 15   max 9.4h     same 48   ±10m 24.7 none 0
+23 window 20 from -20                 46.3 min   med 15   max 9.4h   same 49.2   ±10m 24.4 none 0
+
+6 wilder 5 (EMA 9)                    40.5 min   med 20  max 11.3h   same 69.1   ±10m 41.5 none 0
+6 wilder 5.5 (EMA 10)                 43.3 min   med 20  max 13.4h   same 69.2   ±10m 39.4 none 0
+6 wilder 6 (EMA 11)                     46 min   med 20  max 13.5h   same 69.2     ±10m 37 none 0
+6 wilder 6.5 (EMA 12)                 48.3 min   med 20  max 14.2h   same 69.2   ±10m 35.3 none 0
+6 wilder 7 (EMA 13)                   50.7 min   med 25  max 14.2h   same 69.2   ±10m 33.4 none 0
+6 wilder 6 vs own SMA 144             48.8 min   med 20  max 13.2h   same 67.9   ±10m 33.3 none 0
+6 wilder 6 vs own SMA 288               48 min   med 25  max 16.2h   same 69.3   ±10m 35.8 none 0
+6 wilder 7 vs own SMA 144             53.8 min   med 25  max 13.2h   same 67.9   ±10m 30.1 none 0
+6 wilder 7 vs own SMA 288             52.8 min   med 25  max 16.2h   same 69.4   ±10m 32.8 none 0
+6 wilder 8 vs own SMA 144             58.6 min   med 25  max 13.2h   same 67.9   ±10m 27.9 none 0
+6 wilder 8 vs own SMA 288             58.3 min   med 25  max 19.3h   same 69.4   ±10m 30.1 none 0
+6 wilder 9 vs own SMA 144             62.9 min   med 25  max 13.3h   same 67.7   ±10m 25.9 none 0
+6 wilder 9 vs own SMA 288               63 min   med 25  max 19.2h   same 69.2   ±10m 27.6 none 0
+6 wilder 10 vs own SMA 144              67 min   med 25  max 13.3h   same 67.6   ±10m 24.8 none 0
+6 wilder 10 vs own SMA 288            66.8 min   med 25  max 21.4h     same 69   ±10m 25.8 none 0
+6 wilder 12 vs own SMA 144            74.6 min   med 30  max 13.6h   same 67.3     ±10m 22 none 0
+6 wilder 12 vs own SMA 288            75.9 min   med 30  max 21.3h   same 68.4   ±10m 22.3 none 0
+6 wilder 14 vs own SMA 144            81.3 min   med 30  max 13.7h   same 66.9     ±10m 20 none 0
+6 wilder 14 vs own SMA 288            84.7 min   med 30  max 21.2h     same 68   ±10m 19.9 none 0
+5 wilder 11                           36.8 min   med 15  max 12.2h   same 78.1   ±10m 50.9 none 0
+5 wilder 12                           38.8 min   med 15  max 12.6h     same 78   ±10m 48.5 none 0
+5 wilder 13                           40.7 min   med 15  max 12.6h   same 77.8   ±10m 46.1 none 0
+5 wilder 14                           42.7 min   med 15  max 12.9h   same 77.5   ±10m 43.8 none 0
+5 wilder 15                           44.5 min   med 15    max 13h   same 77.2   ±10m 41.5 none 0
+5 by close to close, wilder 12        38.8 min   med 15  max 12.6h     same 78   ±10m 48.4 none 0
+5 by close to close, wilder 13        40.8 min   med 15  max 12.6h   same 77.8   ±10m 46.1 none 0
+5 by close to close, wilder 14        42.7 min   med 15  max 12.9h   same 77.5   ±10m 43.8 none 0
+
+12 one candle                         10.2 min   med 10   max 1.8h   same 50.2   ±10m 87.9 none 0.3
+12 change over 6, both                18.4 min   med 10   max 3.6h   same 49.6   ±10m 66.9 none 0
+12 change over 9, both                22.1 min   med 15   max 3.7h   same 49.5   ±10m 62.8 none 0
+12 change over 12, both               25.2 min   med 15   max 4.8h   same 49.6     ±10m 60 none 0
+12 change over 14, both               27.2 min   med 15     max 5h   same 49.5   ±10m 58.2 none 0
+12 change over 18, both               30.6 min   med 15   max 6.3h   same 49.3   ±10m 54.2 none 0
+12 change over 24, both               34.8 min   med 15     max 9h   same 49.4   ±10m 46.9 none 0
+12 sum of dOI x way, wilder 8         41.6 min   med 20    max 13h   same 49.2   ±10m 25.9 none 0
+12 new positions x way, wilder 8      56.4 min   med 30    max 14h   same 63.4   ±10m 25.8 none 0
+12 sum of dOI x way, wilder 10        47.8 min   med 20  max 12.9h   same 49.2     ±10m 22 none 0
+12 new positions x way, wilder 10     65.2 min   med 35  max 17.4h   same 63.1   ±10m 21.8 none 0
+12 sum of dOI x way, wilder 12        53.5 min   med 20  max 18.3h   same 49.1   ±10m 19.7 none 0
+12 new positions x way, wilder 12     73.3 min   med 35  max 19.1h   same 62.8   ±10m 19.3 none 0
+12 sum of dOI x way, wilder 14        59.4 min   med 20  max 18.6h     same 49   ±10m 17.6 none 0
+12 new positions x way, wilder 14     80.4 min   med 35  max 20.8h   same 62.6   ±10m 17.4 none 0
+12 sum of dOI x way, wilder 18        70.5 min   med 20  max 25.4h   same 48.9   ±10m 14.8 none 0
+12 new positions x way, wilder 18     93.8 min   med 40  max 30.7h     same 62   ±10m 14.9 none 0
+
+12 new positions, wilder 4            38.5 min   med 25   max 7.9h   same 62.8   ±10m 36.4 none 0
+12 new positions, wilder 5            43.4 min   med 25   max 9.8h   same 63.2   ±10m 32.5 none 0
+12 new positions, wilder 5.5            46 min   med 25   max 9.8h   same 63.3   ±10m 30.9 none 0
+12 new positions, wilder 6            48.3 min   med 30   max 9.8h   same 63.4   ±10m 29.7 none 0
+12 new positions, wilder 7            52.7 min   med 30    max 11h   same 63.5   ±10m 27.5 none 0
+12 new positions, last 6              32.4 min   med 25   max 5.9h   same 62.3     ±10m 43 none 4.3
+12 new positions, last 7              34.9 min   med 25   max 5.9h   same 62.4     ±10m 40 none 2.9
+12 new positions, last 8              37.5 min   med 25   max 5.9h   same 62.5   ±10m 37.6 none 1.9
+12 new positions, last 9              40.2 min   med 25   max 6.2h   same 62.5   ±10m 34.8 none 1.3
+12 new positions, last 10             42.9 min   med 30   max 6.8h   same 62.6   ±10m 32.5 none 0.9
+12 new positions, last 11             45.6 min   med 30     max 8h   same 62.6   ±10m 30.4 none 0.6
+12 new positions, last 12             47.8 min   med 30  max 10.2h   same 62.6   ±10m 28.5 none 0.5
+12 new positions, last 14             52.4 min   med 30    max 11h   same 62.4   ±10m 26.3 none 0.2
+12 new positions x move, last 8       39.7 min   med 30   max 5.9h   same 65.5   ±10m 38.8 none 1.9
+12 new positions x move, last 10        46 min   med 35   max 7.9h   same 65.5   ±10m 33.3 none 0.9
+12 new positions x move, last 12      52.7 min   med 35   max 7.9h   same 65.5   ±10m 28.4 none 0.5
+12 new positions x move, last 14      58.6 min   med 35  max 11.3h   same 65.4     ±10m 26 none 0.2
+
+14 vs SMA 24                          91.2 min   med 40  max 18.7h   same 44.9   ±10m 14.7 none 0
+14 vs SMA 18                          73.8 min   med 35  max 16.2h   same 44.7   ±10m 18.2 none 0
+14 vs SMA 14                          61.7 min   med 35  max 12.7h   same 44.8     ±10m 22 none 0
+14 vs SMA 12                          55.1 min   med 30  max 11.3h   same 44.9   ±10m 24.9 none 0
+14 vs SMA 10                          48.1 min   med 30    max 10h     same 45   ±10m 28.7 none 0
+14 vs SMA 9                           44.5 min   med 30   max 9.8h     same 45   ±10m 30.9 none 0
+14 vs SMA 8                           40.8 min   med 25   max 9.8h   same 45.1   ±10m 33.1 none 0
+14 vs SMA 7                           37.3 min   med 25   max 9.5h   same 45.3   ±10m 36.5 none 0
+14 vs SMA 6                           33.4 min   med 20   max 9.5h   same 45.3   ±10m 41.2 none 0
+14 vs SMA 5                           28.9 min   med 20   max 9.5h   same 45.3     ±10m 47 none 0
+14 vs SMA 4                           24.6 min   med 15   max 6.8h   same 45.4     ±10m 54 none 0
+14 vs EMA 12                            56 min   med 25  max 13.1h   same 44.5   ±10m 23.7 none 0
+14 vs EMA 9                           46.8 min   med 20  max 12.7h   same 44.5   ±10m 28.4 none 0
+14 vs EMA 7                           39.9 min   med 20   max 9.8h   same 44.7   ±10m 33.3 none 0
+14 vs EMA 5                           32.8 min   med 20   max 9.5h   same 44.9   ±10m 40.2 none 0
+14 vs SMA 9, turned                   44.5 min   med 30   max 9.8h     same 55   ±10m 22.2 none 0
+33 vs SMA 24                          64.5 min   med 30  max 14.8h   same 43.2   ±10m 18.6 none 0
+33 vs SMA 18                          54.6 min   med 30   max 9.4h     same 43   ±10m 21.8 none 0
+33 vs SMA 14                          46.6 min   med 30   max 9.2h   same 42.8   ±10m 25.7 none 0
+33 vs SMA 12                            42 min   med 25   max 9.1h   same 42.8   ±10m 28.2 none 0
+33 vs SMA 10                          37.3 min   med 25   max 6.8h   same 42.8   ±10m 31.9 none 0
+33 vs SMA 9                           34.9 min   med 25   max 6.7h   same 42.7   ±10m 34.3 none 0
+33 vs SMA 8                           32.1 min   med 25   max 5.7h   same 42.8   ±10m 36.9 none 0
+33 vs SMA 7                           29.2 min   med 20   max 5.3h   same 42.9   ±10m 40.8 none 0
+33 vs SMA 6                           26.2 min   med 20   max 5.3h     same 43   ±10m 44.9 none 0
+33 vs SMA 5                             23 min   med 15     max 4h   same 42.9   ±10m 50.8 none 0
+33 vs SMA 4                           19.6 min   med 15   max 3.3h   same 43.2   ±10m 58.4 none 0
+33 vs EMA 12                          42.1 min   med 20    max 11h   same 42.6     ±10m 28 none 0
+33 vs EMA 9                           35.5 min   med 20   max 9.3h   same 42.5     ±10m 33 none 0
+33 vs EMA 7                           30.7 min   med 20   max 8.7h   same 42.4   ±10m 37.5 none 0
+33 vs EMA 5                           25.4 min   med 15   max 5.3h   same 42.4   ±10m 44.8 none 0
+33 vs SMA 9, turned                   34.9 min   med 25   max 6.7h   same 57.3   ±10m 35.1 none 0
+
+days 18.614583333333332 missing 21
+18 vs SMA 9                           32.5 min   med 25   max 4.3h   same 70.1   ±10m 55.4 none 0
+18 vs SMA 10                          34.9 min   med 25   max 4.8h   same 70.6   ±10m 52.2 none 0.1
+18 vs SMA 11                          35.5 min   med 25   max 4.8h     same 71   ±10m 50.6 none 0
+18 vs SMA 12                          37.1 min   med 20   max 5.1h   same 71.4   ±10m 49.4 none 0
+18 vs SMA 14                          39.8 min   med 25   max 5.1h   same 72.1   ±10m 47.8 none 0
+18 vs SMA 16                          43.4 min   med 25   max 5.7h     same 72   ±10m 45.4 none 0
+18 vs SMA 18                          45.2 min   med 25   max 5.6h   same 72.4   ±10m 44.5 none 0
+18 vs SMA 20                          46.6 min   med 25   max 6.1h   same 72.7   ±10m 44.3 none 0
+18 vs SMA 24                          53.3 min   med 25   max 6.4h   same 73.3   ±10m 38.7 none 0
+18 vs SMA 27                          58.1 min   med 25   max 7.9h   same 73.4   ±10m 35.3 none 0
+18 vs EMA 9                           31.3 min   med 20   max 5.1h   same 71.7   ±10m 57.1 none 0
+18 vs EMA 12                          35.9 min   med 20   max 6.1h   same 72.7   ±10m 54.1 none 0
+18 vs EMA 14                          38.9 min   med 20   max 6.1h   same 73.3   ±10m 48.8 none 0
+18 vs EMA 18                            44 min   med 20     max 6h   same 73.7   ±10m 44.6 none 0
+18 vs EMA 20                          46.3 min   med 20   max 7.6h   same 73.5   ±10m 42.1 none 0
+18 vs EMA 27                          55.7 min   med 25  max 15.3h   same 72.4   ±10m 34.7 none 0
+
+35 USDT SMA 20                        13.3 min   med 10   max 4.8h     same 52   ±10m 71.9 none 1.3
+35 USDT SMA 16                        12.9 min   med 10   max 3.5h   same 51.7   ±10m 74.2 none 1.6
+35 USDT SMA 18                        13.1 min   med 10   max 4.3h   same 51.9   ±10m 72.9 none 1.4
+35 USDT SMA 22                        13.5 min   med 10   max 4.8h   same 52.1   ±10m 70.9 none 1.2
+35 USDT SMA 24                        13.7 min   med 10   max 5.3h   same 52.2   ±10m 69.6 none 1.2
+35 USDT SMA 27                          14 min   med 10   max 6.3h   same 52.3   ±10m 68.3 none 1
+35 USDT SMA 30                        14.3 min   med 10   max 6.3h   same 52.4   ±10m 66.9 none 0.9
+35 USDT SMA 36                        14.8 min   med 10   max 6.8h   same 52.5   ±10m 64.4 none 0.9
+35 USDT SMA 48                        15.8 min   med 10   max 9.6h   same 52.6   ±10m 60.3 none 0.6
+35 USDT 2 vs 20                       23.1 min   med 15   max 5.2h   same 52.6   ±10m 50.9 none 4.4
+35 USDT 3 vs 20                       26.7 min   med 15   max 5.2h   same 52.4   ±10m 43.2 none 0.1
+35 USDT 2 vs 14                       21.4 min   med 15   max 3.6h   same 52.4   ±10m 54.4 none 6.5
+35 USDT 3 vs 14                         24 min   med 15   max 5.1h     same 52   ±10m 47.3 none 0.3
+35 USDT 3 vs 24                       29.6 min   med 20   max 6.4h   same 52.8   ±10m 39.5 none 2.8
+35 USDT 4 vs 24                       35.7 min   med 25   max 6.5h   same 52.8   ±10m 32.8 none 3.7
+26 premium 1 vs 48                    12.2 min   med 10   max 5.8h   same 53.2   ±10m 79.2 none 0
+26 premium SMA 3 vs 24                23.8 min   med 15   max 6.8h   same 53.6   ±10m 50.9 none 0
+26 premium SMA 3 vs 48                26.2 min   med 15   max 6.2h   same 54.9   ±10m 46.6 none 0
+26 premium SMA 3 vs 96                28.5 min   med 15   max 9.4h   same 55.8   ±10m 42.5 none 0
+26 premium SMA 4 vs 24                28.1 min   med 20   max 6.8h   same 53.8   ±10m 43.2 none 0
+26 premium SMA 4 vs 48                32.1 min   med 20   max 6.2h   same 55.1   ±10m 38.5 none 0
+26 premium SMA 4 vs 96                35.2 min   med 20  max 10.8h   same 56.1   ±10m 34.6 none 0
+26 premium SMA 5 vs 24                32.2 min   med 25   max 6.8h   same 53.9   ±10m 37.6 none 0
+26 premium SMA 5 vs 48                37.3 min   med 25   max 6.8h   same 55.3     ±10m 33 none 0
+26 premium SMA 5 vs 96                  42 min   med 25  max 10.9h   same 56.1   ±10m 28.9 none 0
+26 premium SMA 6 vs 24                35.7 min   med 25   max 6.8h   same 53.9   ±10m 34.4 none 0
+26 premium SMA 6 vs 48                42.4 min   med 25   max 7.9h   same 55.2   ±10m 29.8 none 0
+26 premium SMA 6 vs 96                47.9 min   med 25  max 14.6h   same 56.1   ±10m 25.2 none 0
+26 premium SMA 8 vs 24                41.1 min   med 30   max 6.7h   same 53.8   ±10m 29.3 none 0
+26 premium SMA 8 vs 48                  51 min   med 30   max 7.8h   same 55.1   ±10m 24.1 none 0
+26 premium SMA 8 vs 96                59.1 min   med 30  max 14.5h   same 56.1   ±10m 20.1 none 0
+26 premium SMA 10 vs 24               43.6 min   med 30   max 6.5h   same 53.8   ±10m 27.3 none 0
+26 premium SMA 10 vs 48               59.8 min   med 35   max 8.3h     same 55   ±10m 20.5 none 0
+26 premium SMA 10 vs 96               69.4 min   med 30  max 14.6h     same 56   ±10m 17.2 none 0
+26 premium SMA 12 vs 24               44.9 min   med 30   max 6.3h   same 53.7   ±10m 26.9 none 0
+26 premium SMA 12 vs 48               66.3 min   med 35   max 8.9h   same 54.8   ±10m 18.6 none 0
+26 premium SMA 12 vs 96                 79 min   med 35  max 14.6h   same 55.8     ±10m 15 none 0
+26 premium EMA 3 vs 48                21.3 min   med 10   max 5.8h   same 54.8   ±10m 52.8 none 0
+26 premium EMA 5 vs 48                28.8 min   med 15   max 6.4h   same 55.3   ±10m 40.3 none 0
+26 premium EMA 7 vs 48                35.8 min   med 15   max 7.9h   same 55.4   ±10m 33.4 none 0
+26 premium EMA 9 vs 48                41.7 min   med 15   max 8.4h   same 55.3   ±10m 28.6 none 0
+26 premium EMA 12 vs 48               49.5 min   med 20   max 9.1h   same 55.2   ±10m 24.5 none 0
+
+finer step since 2026-04-14T04:55:00.000Z
+days 89.75347222222223
+35 1 vs 20                            29.1 min   med 10   max 5.5h   same 49.8     ±10m 36 none 1.1
+35 1 vs 24                            31.9 min   med 10   max 6.3h   same 50.1   ±10m 33.1 none 0.8
+35 1 vs 27                            33.7 min   med 10   max 6.8h   same 50.3   ±10m 31.6 none 0.7
+35 1 vs 30                            35.6 min   med 10   max 9.4h   same 50.3   ±10m 29.1 none 0.6
+35 1 vs 36                            38.4 min   med 10  max 12.8h   same 50.3     ±10m 28 none 0.5
+35 1 vs 48                            44.5 min   med 10    max 13h   same 50.4   ±10m 23.7 none 0.3
+35 2 vs 14                              37 min   med 20   max 5.5h   same 50.2   ±10m 31.1 none 2.4
+35 2 vs 20                            45.4 min   med 20   max 6.8h   same 49.8   ±10m 25.3 none 1.4
+35 3 vs 14                            42.5 min   med 30   max 5.4h     same 50   ±10m 27.8 none 0.7
+35 3 vs 16                            46.6 min   med 30   max 5.4h   same 49.8   ±10m 25.4 none 0.5
+35 3 vs 18                              52 min   med 35   max 6.8h   same 49.7   ±10m 22.6 none 1.7
+35 3 vs 20                            54.2 min   med 30   max 6.8h   same 49.6   ±10m 21.9 none 0.4
+35 3 vs 24                            63.3 min   med 35   max 8.8h   same 49.8   ±10m 18.8 none 1.1
+35 4 vs 14                            49.1 min   med 40   max 5.3h   same 49.9   ±10m 25.2 none 1.5
+35 4 vs 16                            56.8 min   med 40   max 6.3h   same 49.7   ±10m 21.8 none 2.3
+35 4 vs 20                            66.6 min   med 45   max 7.6h   same 49.7   ±10m 17.8 none 1.6
+35 4 vs 24                            73.5 min   med 50   max 9.3h   same 49.9   ±10m 16.1 none 1.1
+35 5 vs 14                            51.8 min   med 40   max 6.3h   same 49.9   ±10m 22.7 none 0.5
+35 5 vs 20                            73.4 min   med 55   max 7.4h   same 49.7   ±10m 16.2 none 1.6
+35 6 vs 20                            75.6 min   med 60   max 8.2h   same 49.7   ±10m 15.3 none 0.6
+
+15 (premium) 1 vs 24                  11.4 min   med 10   max 2.3h   same 49.8   ±10m 82.4 none 0
+15 (premium) 2 vs 24                  17.7 min   med 10   max 3.4h   same 50.2   ±10m 63.6 none 0
+15 (premium) 3 vs 24                  22.7 min   med 15   max 3.3h   same 50.4     ±10m 54 none 0
+15 (premium) 4 vs 24                  26.9 min   med 20   max 3.4h   same 50.5   ±10m 46.2 none 0
+15 (premium) 5 vs 24                  30.6 min   med 25   max 4.2h   same 50.6   ±10m 40.6 none 0
+15 (premium) 6 vs 24                  34.3 min   med 25   max 4.9h   same 50.5   ±10m 36.1 none 0
+15 (premium) 4 vs 48                  30.8 min   med 20   max 7.4h   same 50.9   ±10m 41.8 none 0
+15 (premium) 5 vs 48                  35.4 min   med 25   max 6.6h     same 51   ±10m 36.3 none 0
+15 (premium) 6 vs 48                  40.7 min   med 25   max 6.5h   same 51.1   ±10m 31.4 none 0
+15 (premium) 8 vs 48                  48.8 min   med 25  max 11.4h   same 51.1   ±10m 25.9 none 0
+15 (Deribit rule on it) 1 vs 24       65.8 min   med 10  max 62.3h   same 48.2   ±10m 15.7 none 48.6
+15 (Deribit rule on it) 2 vs 24       78.4 min   med 15  max 62.2h   same 48.8   ±10m 14.1 none 48.6
+15 (Deribit rule on it) 3 vs 24       87.7 min   med 25  max 62.1h   same 49.2   ±10m 13.9 none 48.6
+15 (Deribit rule on it) 4 vs 24         98 min   med 30    max 62h   same 49.5   ±10m 12.6 none 48.6
+15 (Deribit rule on it) 5 vs 24      104.6 min   med 35  max 61.9h     same 50   ±10m 11.6 none 48.6
+15 (Deribit rule on it) 6 vs 24      110.4 min   med 40  max 61.8h   same 50.3   ±10m 11.3 none 48.6
+15 (Deribit rule on it) 4 vs 48      104.5 min   med 30    max 62h   same 50.2   ±10m 11.7 none 32.7
+15 (Deribit rule on it) 5 vs 48      112.9 min   med 35  max 61.9h   same 50.4   ±10m 10.9 none 32.7
+15 (Deribit rule on it) 6 vs 48      120.6 min   med 40  max 61.8h   same 50.8   ±10m 10.4 none 32.7
+15 (Deribit rule on it) 8 vs 48      134.3 min   med 50  max 61.7h   same 51.4    ±10m 9.4 none 32.7
+Deribit itself, 288 closes
+  1 vs 24 24 min, none 11
+  2 vs 24 40 min, none 11
+  3 vs 24 52.8 min, none 11
+  4 vs 24 52.8 min, none 11
+  5 vs 24 69.5 min, none 11
+  6 vs 24 77.6 min, none 11
+  4 vs 48 70.6 min, none 2.1
+  6 vs 48 109.1 min, none 2.1
+
+11 book now (futures 1 %)             45.9 min   med 10 max 814.3h   same 31.7   ±10m 25.8 none 0.4
+11 book SMA 2 vs 50                   70.7 min   med 20 max 814.3h   same 32.1   ±10m 16.7 none 0
+11 book SMA 3 vs 50                   90.4 min   med 25 max 814.3h   same 32.8   ±10m 12.7 none 0
+11 book SMA 4 vs 50                  109.3 min   med 35 max 814.4h   same 33.4   ±10m 10.4 none 0
+11 book SMA 6 vs 50                  139.2 min   med 50 max 814.5h   same 34.8    ±10m 8.5 none 0
+11 book SMA 8 vs 50                  167.3 min   med 60 max 815.4h   same 35.8    ±10m 6.9 none 0
+11 book SMA 10 vs 50                   193 min   med 80 max 815.4h   same 36.9    ±10m 6.1 none 0
+11 book SMA 12 vs 50                 219.5 min   med 90 max 815.4h   same 37.8    ±10m 5.3 none 0
+11 book SMA 14 vs 50                 243.9 min  med 105 max 815.4h   same 38.5    ±10m 4.7 none 0
+11 book SMA 1 vs own 24                 28 min   med 10 max 790.9h   same 27.9   ±10m 43.4 none 9
+11 book SMA 2 vs own 24               41.3 min   med 20   max 791h   same 28.3   ±10m 29.8 none 9
+11 book SMA 3 vs own 24                 51 min   med 30 max 791.1h   same 29.1   ±10m 22.8 none 9
+11 book SMA 3 vs own 48               63.4 min   med 30 max 789.1h   same 27.4   ±10m 18.9 none 9
+11 book SMA 4 vs own 48               75.1 min   med 35 max 789.6h   same 28.2   ±10m 16.2 none 9
+11 book SMA 6 vs own 48               92.4 min   med 50 max 789.8h   same 29.9   ±10m 13.2 none 9
+11 book SMA 6 vs own 288             134.4 min   med 50 max 769.8h   same 31.8    ±10m 8.7 none 8.8
+
+11 again, on the longest whole piece
+2025, the longest whole piece 105 days
+RSI                                     42 min   med 15   max 8.2h    same 100    ±10m 100 none 0
+now vs 50                             35.9 min   med 10  max 23.5h   same 25.5   ±10m 33.3 none 0
+SMA 2 vs own 24                       35.9 min   med 20   max 4.5h   same 26.9   ±10m 33.5 none 0
+SMA 2 vs own 30                       38.1 min   med 20   max 4.6h   same 25.5   ±10m 32.5 none 0
+SMA 2 vs own 36                       41.1 min   med 20   max 5.1h   same 24.5   ±10m 30.1 none 0
+SMA 2 vs own 48                       44.7 min   med 20   max 7.8h   same 23.8     ±10m 28 none 0
+SMA 3 vs own 14                       36.7 min   med 30   max 3.2h     same 31   ±10m 27.2 none 0
+SMA 3 vs own 16                       39.6 min   med 30   max 3.8h     same 30     ±10m 26 none 0
+SMA 3 vs own 18                       40.6 min   med 30   max 3.8h   same 29.4   ±10m 25.5 none 0
+SMA 3 vs own 20                       42.5 min   med 30   max 4.2h   same 28.5   ±10m 25.2 none 0
+SMA 3 vs own 24                       44.9 min   med 30   max 4.3h   same 27.5   ±10m 23.6 none 0
+2026 194 days
+RSI                                   41.7 min   med 15   max 7.9h    same 100    ±10m 100 none 0
+now vs 50                             38.2 min   med 10  max 29.5h   same 26.3   ±10m 32.3 none 0
+SMA 2 vs own 24                       37.2 min   med 20   max 5.8h   same 26.3   ±10m 31.9 none 0
+SMA 2 vs own 30                       39.4 min   med 20   max 7.1h     same 25   ±10m 31.6 none 0
+SMA 3 vs own 18                       41.5 min   med 30   max 5.4h   same 29.1   ±10m 24.9 none 0.1
+
+17, on 45 days of 2025 (September to 15 October)
+17 day vs 1 (the app)                472.7 min   med 75  max 86.9h   same 51.3    ±10m 2.4 none 0
+17 last 30 min vs 1                   36.6 min   med 30   max 5.9h   same 51.8   ±10m 32.5 none 0
+17 last 30 min vs the day's           37.2 min   med 30   max 4.3h   same 51.9   ±10m 32.7 none 0
+17 last 45 min vs 1                   47.6 min   med 35   max 7.3h   same 51.8   ±10m 24.6 none 0
+17 last 45 min vs the day's           49.5 min   med 35   max 5.3h   same 51.9   ±10m 23.6 none 0
+17 last 60 min vs 1                     59 min   med 40   max 8.7h   same 51.4   ±10m 19.4 none 0
+17 last 60 min vs the day's           62.2 min   med 45  max 14.5h   same 51.3   ±10m 18.5 none 0
+17 last 90 min vs 1                     83 min   med 50   max 9.8h   same 51.4   ±10m 12.9 none 0
+17 last 90 min vs the day's           80.2 min   med 50  max 14.6h   same 50.5   ±10m 14.5 none 0
+17 last 120 min vs 1                 100.8 min   med 55  max 16.6h   same 51.6     ±10m 13 none 0
+17 last 120 min vs the day's          94.1 min   med 45  max 17.1h   same 50.7   ±10m 12.5 none 0
+17 bought ones, 30 min vs the day's    35.9 min   med 30   max 4.4h   same 57.4   ±10m 36.6 none 0
+17 bought ones, 45 min vs the day's    47.1 min   med 35   max 7.4h   same 57.4   ±10m 27.2 none 0
+17 bought ones, 60 min vs the day's    59.1 min   med 40   max 7.9h   same 57.3   ±10m 21.9 none 0
+17 bought ones, 90 min vs the day's    75.2 min   med 45  max 14.6h   same 56.1   ±10m 15.4 none 0
+17 bought ones, 120 min vs the day's    91.9 min   med 50  max 14.3h   same 54.5     ±10m 14 none 0
+17 calls bought and puts sold, less the other way, 30    33.4 min   med 25   max 4.5h   same 61.3   ±10m 40.2 none 0.1
+17 calls bought and puts sold, less the other way, 45    43.2 min   med 30   max 6.6h   same 61.4   ±10m 31.4 none 0
+17 calls bought and puts sold, less the other way, 60    54.8 min   med 35   max 6.6h   same 61.7   ±10m 25.1 none 0
+17 calls bought and puts sold, less the other way, 90    70.4 min   med 40   max 8.3h   same 60.2     ±10m 18 none 0
+17 calls bought and puts sold, less the other way, 120      83 min   med 35  max 14.8h   same 58.6   ±10m 16.1 none 0
+   the same as a ratio vs the day's, 45    44.5 min   med 30   max 6.9h   same 61.8   ±10m 32.2 none 0
+   the same as a ratio vs the day's, 60    54.2 min   med 35   max 6.8h   same 61.9   ±10m 27.3 none 0
+17 root of the sizes per candle, 45 vs the day's    48.1 min   med 30   max 7.1h   same 51.5   ±10m 22.3 none 0
+17 root of the sizes per candle, 60 vs the day's      57 min   med 35   max 8.9h   same 51.2   ±10m 19.8 none 0
+17 root of the sizes per candle, 90 vs the day's    69.3 min   med 30  max 13.7h   same 50.3   ±10m 16.8 none 0
+17 bought ones, 25 min vs half        31.5 min   med 25   max 4.3h   same 58.8   ±10m 43.9 none 0.1
+17 all, 25 min vs half                31.7 min   med 25   max 4.5h   same 51.6   ±10m 36.8 none 0
+17 bought ones, 30 min vs half        34.8 min   med 30   max 5.7h   same 58.3   ±10m 39.4 none 0.1
+17 all, 30 min vs half                36.6 min   med 30   max 5.9h   same 51.8   ±10m 32.5 none 0
+17 bought ones, 35 min vs half        39.5 min   med 30   max 6.4h   same 58.4   ±10m 33.4 none 0
+17 all, 35 min vs half                40.2 min   med 30     max 6h   same 51.6     ±10m 29 none 0
+17 bought ones, 40 min vs half        43.1 min   med 35   max 7.3h   same 58.2   ±10m 30.4 none 0
+17 all, 40 min vs half                44.3 min   med 35     max 6h   same 51.5   ±10m 26.8 none 0
+17 bought ones, 45 min vs half        47.3 min   med 35   max 7.3h   same 58.1   ±10m 28.3 none 0
+17 all, 45 min vs half                47.6 min   med 35   max 7.3h   same 51.8   ±10m 24.6 none 0
