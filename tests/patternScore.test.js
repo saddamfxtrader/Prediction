@@ -1,171 +1,197 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { kindOf, leanOf, patternScore, PATTERN_SCORE, PATTERN_FRAMES } from '../src/analyzers/patternScore.js';
-import { PATTERN_WEIGHTS } from '../src/analyzers/patternScoreTable.js';
-import { PatternScoreFeed } from '../src/data/patternScoreFeed.js';
-import { patternScoreOf, patternFuse, patternPlace, PATTERN_SIZE, PATTERN_COLORS, PATTERN_LIFE_MS } from '../src/ui/patternScoreDraw.js';
-import { ODDS_COLORS } from '../src/ui/oddsDraw.js';
-import { trendOf } from '../src/ui/adxCard.js';
-import { drawPip, chartOf, smcOf } from '../src/ui/pipDraw.js';
-import { pictureFrame, baseAspect, PIP_ZOOM } from '../src/ui/videoPip.js';
+import { BASE, FEWEST, FRAMES, HALF, LIFE, READ, RULE, STATES, WEIGHT, lifeOf, patternAnswer, readFrame, shareOf, strengthOf } from '../src/analyzers/patternScore.js';
+import { CODES, SMALL, classicShapes, grade, hintOf, historiesOf, ramp } from '../src/analyzers/patternShapes.js';
+import { MOVES, moveShapes, pivots } from '../src/analyzers/patternMoves.js';
+import { ASKED, HINT_MS, LATE_MS, LONGEST_MS, PatternScoreFeed, RETRY_MS } from '../src/data/patternScoreFeed.js';
+import { atrSeries } from '../src/analyzers/range.js';
+import { REAL, walk } from './patternScenes.js';
+import { M5, SCENES as S, T0, and, flip, heard, quiet, through } from './patternScoreScenes.js';
 
 /*
- * Pattern Score: the engine (src/analyzers/patternScore.js), its data (src/data/patternScoreFeed.js) and the tile (src/ui/patternScoreDraw.js, called from src/ui/pipDraw.js), on a fake 2D context that records every call.
- * Without the key, or while the data is not live, the picture is what it always was, call for call.
- * (That the engine says the same as the measured rule on real candles: mockups/pattern-score/tools/app.mjs.)
+ * The Pattern Engine: the patterns of one timeframe (src/analyzers/patternShapes.js, patternMoves.js), their life, what the six timeframes say together (src/analyzers/patternScore.js) and the data (src/data/patternScoreFeed.js), on
+ * made-up candles whose prices are known by hand (tests/patternScoreScenes.js). Its card: tests/patternScoreCard.test.js. No test looks at what price did after a pattern: the score is no chance to win.
  */
-const M1 = 60_000, M5 = 300_000, M15 = 900_000, file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-/** A walk of candles from a seed: the same each time. from: the first one's time; end: how many times bigger the last three are. */
-function walk(n, ms, seed = 1, from = 0, end = 1) {
-  let s = seed, c = 60_000; const rnd = () => { s = (s * 48271) % 2147483647; return s / 2147483647; }, out = [], move = () => (rnd() + rnd() + rnd() - 1.5) * 60, big = (i) => (i < n - 3 ? 1 : end);
-  for (let i = 0; i < n; i++) { const o = c; c = o + move() * big(i); out.push({ t: from + i * ms, o, h: Math.max(o, c) + rnd() * 25 * big(i), l: Math.min(o, c) - rnd() * 25 * big(i), c }); }
-  return out;
-}
-/** The three timeframes' finished candles at the M5 close T, each a walk of its own. */
-const at = (T, seed = 1, n = 400) => { const C = Object.fromEntries(Object.entries(PATTERN_FRAMES).map(([f, ms], i) => { const end = Math.floor(T / ms) * ms; return [f, walk(n, ms, seed * 7 + i, end - n * ms, 1 + (seed % 5))]; })); C.M5[n - 1] = fiveOf(C.M1.slice(-5)); return C; };
-/** The M5 candle that five M1 ones make. */
-const fiveOf = (L) => ({ t: L[0].t, o: L[0].o, h: Math.max(...L.map((b) => b.h)), l: Math.min(...L.map((b) => b.l)), c: L[4].c });
-/** The rule told once more, the long way. */
-function slow(C) {
-  let sum = PATTERN_WEIGHTS.base; const parts = {};
-  for (const f of ['M1', 'M5', 'M15']) {
-    const L = C[f]; let atr = 0; const A = []; for (let i = 0; i < L.length; i++) { const tr = i ? Math.max(L[i].h, L[i - 1].c) - Math.min(L[i].l, L[i - 1].c) : L[i].h - L[i].l; if (i < 14) { atr += tr / 14; A.push(i === 13 ? atr : NaN); } else { atr += (tr - atr) / 14; A.push(atr); } }
-    const kind = (b, a) => { const up = b.c >= b.o, size = Math.abs(b.c - b.o) / a, ahead = (up ? b.h - Math.max(b.o, b.c) : Math.min(b.o, b.c) - b.l) / a; let k = up ? 6 : 0; if (size >= 0.7) k += 4; else if (size >= 0.2) k += 2; return ahead > 0.35 ? k + 1 : k; };
-    const n = L.length, a = A[n - 1]; let own = PATTERN_WEIGHTS.patterns[f][12 * kind(L[n - 2], A[n - 2]) + kind(L[n - 1], a)];
-    [L[n - 1], L[n - 2], L[n - 3]].forEach((b, q) => { const body = (b.c - b.o) / a, up = (b.h - Math.max(b.o, b.c)) / a, down = (Math.min(b.o, b.c) - b.l) / a, w = PATTERN_WEIGHTS.sizes[f].slice(3 * q, 3 * q + 3); own += w[0] * Math.max(-3, Math.min(3, body)) + w[1] * Math.min(3, up) + w[2] * Math.min(3, down); });
-    parts[f] = own / 1e4; sum += own;
-  }
-  return { score: sum / 1e4, parts };
-}
-const T0 = 3000 * M15;
-
-test('the weights are the locked ones, 144 patterns a timeframe and nine sizes', () => {
-  const W = JSON.parse(file('mockups/pattern-score/data/weights.json')); assert.equal(PATTERN_WEIGHTS.base, W.base);
-  for (const f of ['M1', 'M5', 'M15']) { assert.deepEqual([...PATTERN_WEIGHTS.patterns[f]], W.patterns[f]); assert.deepEqual([...PATTERN_WEIGHTS.sizes[f]], W.sizes[f]); assert.equal(PATTERN_WEIGHTS.patterns[f].length, 144); assert.equal(PATTERN_WEIGHTS.sizes[f].length, 9); assert.ok(Object.isFrozen(PATTERN_WEIGHTS.patterns[f]) && Object.isFrozen(PATTERN_WEIGHTS.sizes[f])); }
-});
-
-test('a candle is one of 12 kinds: its side, its body, a long wick at the end it was going to', () => {
-  const b = (o, h, l, c) => ({ o, h, l, c }), a = 100; assert.deepEqual([b(0, 10, -5, 10), b(0, 60, -5, 10), b(0, 40, -90, 40), b(0, 90, 0, 40), b(0, 90, 0, 80), b(0, 130, 0, 80)].map((x) => kindOf(x, a)), [6, 7, 8, 9, 10, 11]);
-  assert.deepEqual([b(0, 5, -10, -10), b(0, 5, -60, -10), b(0, 90, -40, -40), b(0, 0, -90, -40), b(0, 0, -90, -80), b(0, 0, -130, -80)].map((x) => kindOf(x, a)), [0, 1, 2, 3, 4, 5]); assert.equal(kindOf(b(0, 0, 0, 0), a), 6, 'one that did not move'); assert.deepEqual([kindOf(b(0, 20, 0, 20), a), kindOf(b(0, 70, 0, 70), a), kindOf(b(0, 45, 0, 10), a)], [8, 10, 6], 'at the edges');
-});
-
-test('the score: each timeframe\'s pattern and sizes with their own weights, added up; said from 52.5 % on, strongly from 54 %', () => {
-  assert.deepEqual({ ...PATTERN_SCORE }, { bar: 0.10, strong: 0.16, small: 0.2, big: 0.7, wick: 0.35, atr: 14, back: 3, body: 3, reach: 3, fewest: 250 }); const seen = { up: 0, down: 0, strong: 0, quiet: 0 }, kinds = new Set();
-  for (let seed = 1; seed <= 400; seed++) {
-    const C = at(T0 + (seed % 3) * M5, seed), r = patternScore(C), s = slow(C); assert.ok(Math.abs(r.score - s.score) < 1e-9, `${seed}`); for (const f of ['M1', 'M5', 'M15']) { assert.ok(Math.abs(r.parts[f] - s.parts[f]) < 1e-9, `${seed} ${f}`); kinds.add(leanOf(C[f], f).pattern); }
-    assert.equal(r.side, r.score > 0 ? 1 : -1); assert.equal(r.speaks, Math.abs(r.score) >= 0.1); assert.equal(r.strong, Math.abs(r.score) >= 0.16); assert.equal(r.pct, Math.round(100 / (1 + Math.exp(-Math.abs(r.score))))); if (r.speaks) { seen[r.side > 0 ? 'up' : 'down']++; assert.ok(r.pct >= 52); if (r.strong) { seen.strong++; assert.ok(r.pct >= 54); } } else seen.quiet++;
-  }
-  assert.ok(seen.up > 20 && seen.down > 20 && seen.strong > 10 && seen.quiet > 100 && kinds.size > 80, `${JSON.stringify(seen)} ${kinds.size}`);
-});
-
-test('nothing is guessed: too few candles, a hole among them, one that is not whole, no move at all, or nothing: nothing', () => {
-  const C = at(T0, 5); assert.ok(patternScore(C));
-  for (const f of ['M1', 'M5', 'M15']) {
-    assert.ok(patternScore({ ...C, [f]: C[f].slice(-250) })); assert.equal(patternScore({ ...C, [f]: C[f].slice(-249) }), null); assert.equal(patternScore({ ...C, [f]: C[f].filter((_, i) => i !== 390) }), null); assert.ok(patternScore({ ...C, [f]: C[f].filter((_, i) => i !== 20) }), 'a hole long before does not matter');
-    assert.equal(patternScore({ ...C, [f]: C[f].map((b, i) => (i === 398 ? { ...b, h: NaN } : b)) }), null); assert.equal(patternScore({ ...C, [f]: C[f].map((b) => ({ ...b, o: 6e4, h: 6e4, l: 6e4, c: 6e4 })) }), null); for (const x of [null, undefined, []]) assert.equal(patternScore({ ...C, [f]: x }), null);
-  }
-  for (const x of [null, undefined, {}]) assert.equal(patternScore(x), null);
-});
-
-test('the feed: read at the M5 close, when all its candles are there (until then it waits), sure enough or not, and the same until the next one; the same after a reload; later candles are not read; not live: nothing', () => {
-  let said = 0, quiet = 0;
-  for (let seed = 1; seed <= 60; seed++) {
-    const T = T0 + (seed % 3) * M5, C = at(T, seed), ctx = { openTime: T, closed: C.M5 }, state = { M1: { candles: C.M1 }, M15: { candles: C.M15 } }, feed = () => new PatternScoreFeed({ structures: { state } }), f = feed(), x = patternScore(C), r = f.value({ live: true, ctx }); if (x.speaks) said++; else quiet++;
-    const waits = { wait: true, t: T }; assert.deepEqual(r, { side: x.side, pct: x.pct, speaks: x.speaks, strong: x.strong, parts: x.parts, t: T }); assert.equal(f.value({ live: false, ctx }), null); assert.equal(f.value({ live: true, ctx: null }), null);
-    const next = walk(4, M1, seed + 90, T); state.M1 = { candles: [...C.M1, ...next].slice(-399) }; state.M15 = { candles: [...C.M15, { ...C.M15.at(-1), t: Math.floor(T / M15) * M15 }] }; assert.equal(f.value({ live: true, ctx }), r, 'the very same one'); const again = feed().value({ live: true, ctx }); for (const k of ['side', 'pct', 'speaks', 'strong', 't']) assert.equal(again[k], r[k]); for (const k of ['M1', 'M5', 'M15']) assert.ok(Math.abs(again.parts[k] - r.parts[k]) < 1e-9, 'loaded again, four minutes on');
-    state.M1 = { candles: C.M1.slice(0, -1) }; const g = feed(); assert.deepEqual(g.value({ live: true, ctx }), waits, 'the last M1 candle is on its way'); state.M1 = { candles: C.M1 }; state.M15 = { candles: C.M15.slice(0, -1) }; assert.deepEqual(g.value({ live: true, ctx }), waits, 'the last M15 one'); state.M15 = { candles: C.M15 }; assert.deepEqual(g.value({ live: true, ctx: { openTime: T, closed: C.M5.slice(0, -1) } }), waits, 'the last M5 one'); assert.equal(g.value({ live: false, ctx }), null, 'waiting, but not live'); assert.deepEqual(g.value({ live: true, ctx }), r, 'all there');
-    assert.deepEqual(feed().value({ live: true, ctx: { openTime: T, closed: C.M5.map((b, i) => (i === 399 ? { ...b, o: b.o + 0.01, c: b.c - 3 } : b)) } }), r, 'the engine\'s own newest candle, a little off the exchange\'s, is not read');
-    assert.deepEqual(f.value({ live: true, ctx: { openTime: T + M5, closed: C.M5 } }), { wait: true, t: T + M5 }, 'the next candle: not the old answer');
-  }
-  assert.ok(said > 8 && quiet > 8, `${said} ${quiet}`); assert.deepEqual(new PatternScoreFeed().value({ live: true, ctx: { openTime: T0, closed: [] } }), { wait: true, t: T0 }); assert.equal(new PatternScoreFeed().value(), null);
-});
-
-// ---- the picture
-const STATE = ['font', 'fillStyle', 'strokeStyle', 'lineWidth', 'globalAlpha', 'textAlign', 'textBaseline', 'lineCap'];
-function recorder() {
-  const calls = [], stack = []; const c = { font: '10px sans-serif', fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1, textAlign: 'left', textBaseline: 'alphabetic', lineCap: 'butt', calls, stack, size() { return parseFloat(/([\d.]+)px/.exec(this.font)[1]); }, measureText(s) { return { width: String(s).length * 0.6 * this.size() }; } };
-  c.save = () => { stack.push(STATE.map((k) => c[k])); calls.push(['save']); }; c.restore = () => { stack.pop().forEach((v, i) => { c[STATE[i]] = v; }); calls.push(['restore']); };
-  for (const n of ['fillRect', 'fill']) c[n] = (...a) => { calls.push([n, ...a, c.fillStyle]); }; c.fillText = (s, x, y) => { calls.push(['fillText', String(s), x, y, c.fillStyle, c.size()]); }; for (const n of ['stroke', 'strokeRect', 'strokeText']) c[n] = (...a) => { calls.push([n, ...a, c.strokeStyle]); };
-  for (const n of ['beginPath', 'moveTo', 'lineTo', 'arcTo', 'arc', 'rect', 'closePath', 'clip', 'setTransform', 'setLineDash', 'clearRect', 'quadraticCurveTo', 'bezierCurveTo']) c[n] = (...a) => { calls.push([n, ...a]); }; c.createLinearGradient = (...a) => ({ at: a, addColorStop() {} }); return c;
-}
-/** wave: the newest candles are the lowest; high: they reach the chart's top. */
-const wave = (from) => Array.from({ length: 130 }, (_, i) => { const y = (k) => 60_000 + 200 * Math.cos((k - from) / 9), o = y(i), c = y(i + 1); return { t: i * M5, o, h: Math.max(o, c) + 5, l: Math.min(o, c) - 5, c }; }), LOWER = wave(129 - 9 * Math.PI), HIGH = wave(120), SHAPES = [16 / 9, 2.39, 1.48, 1.2, 0.96, 0.75, 9 / 16, 1 / 2.39];
-const OPEN = LOWER.at(-1).t, LEFT = 270, ODDS = { side: 1, pct: 78 }, POOLS = { side: 1, pct: 67, up: 60_150, down: 59_700 }; // (30 seconds into the candle)
-const UP = { side: 1, pct: 54, speaks: true, strong: false, parts: { M1: 0.08, M5: 0.05, M15: -0.02 }, t: OPEN }, DOWN = { side: -1, pct: 56, speaks: true, strong: true, parts: { M1: -0.07, M5: -0.02, M15: -0.16 }, t: OPEN }, HOT = { side: 1, from: OPEN - 7 * M1, t: OPEN }, WEAK = { side: 1, pct: 51, speaks: false, strong: false, parts: { M1: 0.05, M5: -0.03, M15: 0.02 }, t: OPEN }, WAIT = { wait: true, t: OPEN };
-const model = (o = {}, live = true, list = LOWER, left = LEFT) => ({ live, status: live ? 'live' : 'offline', chart: chartOf(list.slice(0, -1), list.at(-1), 'M5', [], left, null), smc: smcOf(null), vol: { level: 2, trend: 0, spike: false }, trend: trendOf({ M1: null, M5: null, M15: null }), rsi: null, flow: null, level: { price: 60_150, role: 'RES', tags: ['PDL', 'R500', 'S5'], str: 2, st: 'APPROACH', dev: false, d: 0.8, a: 60 }, midline: null, market: null, move: { p: 60_000, near: 60, far: 95, passed: false }, foot: null, absorb: null, odds: ODDS, liquidity: POOLS, ...o });
-const draw = (m, aspect = 16 / 9, page = null, view = { offset: 0 }) => { const f = page ? { width: page[0], height: page[1], base: page[1], view } : { ...pictureFrame(baseAspect(aspect, 2), 2), zoom: PIP_ZOOM }, c = recorder(), L = drawPip(c, m, { ...f, radius: page ? 26 : 60 }); assert.equal(c.stack.length, 0); assert.equal(c.globalAlpha, 1); for (const [n, ...a] of c.calls) for (const x of a) if (typeof x === 'number') assert.ok(Number.isFinite(x), n); return { calls: c.calls, L, width: f.width }; };
-const ALL = [...SHAPES.map((a) => [a, null]), [1, [1040, 1383]], [1, [862, 470]], [1, [1200, 644]], [1, [1810, 980]]];
-/** What a picture draws more than another, whose calls are all there in their order. */
-const more = (a, b) => { let i = 0, j = 0; const out = []; for (; i < a.length; i++) { if (j < b.length && JSON.stringify(a[i]) === JSON.stringify(b[j])) j++; else out.push(a[i]); } assert.equal(j, b.length, 'all of the other picture is there, in its order'); return out; };
-const words = (L) => L.filter((k) => k[0] === 'fillText');
-const pair = (v, o = {}, a = 16 / 9, page = null, list = LOWER, left = LEFT) => { const was = draw(model(o, true, list, left), a, page), r = draw(model({ patternScore: v, ...o }, true, list, left), a, page); return { was, r, own: more(r.calls, was.calls) }; };
-const boxOf = (own) => { const k = own.filter((q) => q[0] === 'arcTo'), X = k.map((q) => q[1]), Y = k.map((q) => q[2]); return { x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y) }; };
-const tileOf = (a, page, o) => boxOf(more(draw(model(o), a, page).calls, draw(model({ ...o, liquidity: undefined }), a, page).calls)); // Draw on Liquidity's
-const triOf = (own) => { const i = own.findIndex((k, j) => k[0] === 'moveTo' && own[j + 1][0] === 'lineTo' && own[j + 2][0] === 'lineTo' && own[j + 3]?.[0] === 'closePath'); return { foot: own[i][2], tip: own[i + 2][2], color: own.slice(i).find((k) => k[0] === 'fill')[1] }; };
-
-test('without the key, not whole, without the Close Odds, or not live: the picture is what it was, call for call', () => {
-  for (const [a, page] of ALL) { const was = draw(model(), a, page).calls; for (const x of [undefined, null, 5, 'up', {}, [], { side: 1 }, { ...UP, side: 0 }, { ...UP, pct: 54.2 }, { ...UP, pct: NaN }, { ...UP, pct: 49 }, { ...UP, pct: 100 }, { ...UP, t: undefined }, { ...UP, parts: null }, { ...UP, parts: { M1: 1, M5: 1 } }, { ...UP, parts: { M1: 1, M5: NaN, M15: 1 } }]) assert.deepEqual(draw(model({ patternScore: x }), a, page).calls, was, JSON.stringify(x));
-    for (const x of [UP, WEAK, WAIT]) assert.deepEqual(draw(model({ patternScore: x }, false), a, page).calls, draw(model({}, false), a, page).calls); const bare = { odds: undefined, liquidity: undefined }; assert.deepEqual(draw(model({ ...bare, patternScore: UP }), a, page).calls, draw(model(bare), a, page).calls); }
-  assert.deepEqual(patternScoreOf({ ...DOWN, more: 1 }), { side: -1, pct: 56, speaks: true, strong: true, parts: [-0.07, -0.02, -0.16], t: OPEN }); assert.deepEqual(patternScoreOf(WAIT), { wait: true }); const old = { ...DOWN }; delete old.speaks; assert.equal(patternScoreOf(old).strong, false, 'not said to be sure enough: grey');
-});
-
-test('sure enough and new, the whole tile: left of the others at the top right, as high; three small candles, its side and the %; the rest of the picture is as it was', () => {
-  for (const [a, page] of ALL) for (const v of [UP, DOWN]) {
-    const { r, own } = pair(v, {}, a, page), b = boxOf(own), L = tileOf(a, page), line = r.L.line, where = `${a} ${page} ${v.side}`, up = v.side > 0, tone = up ? ODDS_COLORS.up : ODDS_COLORS.down; assert.deepEqual(words(own).map((k) => k[1]).sort(), ['%', String(v.pct)], where); assert.ok(words(own).every((k) => k[4] === ODDS_COLORS.white && k[2] > b.x0 && k[2] < b.x1));
-    assert.ok(Math.abs(b.y0 - L.y0) < 0.01 && Math.abs(b.y1 - L.y1) < 0.01, `${where}: as high`); assert.ok(b.x1 < L.x0 && b.x1 > L.x0 - 0.12 * line, `${where}: beside it`); assert.ok(b.x1 - b.x0 < 1.6 * line, `${where}: small`);
-    const fills = own.filter((k) => k[0] === 'fill').map((k) => k[1]), t = triOf(own); assert.equal(fills[0], v.strong ? (up ? ODDS_COLORS.upDeep : ODDS_COLORS.downDeep) : ODDS_COLORS.plate, `${where}: filled only when strong`); assert.ok(up ? t.tip < t.foot : t.tip > t.foot, `${where}: its way`); assert.equal(t.color, v.strong ? ODDS_COLORS.white : tone); assert.equal(own.find((k) => k[0] === 'stroke')[1], v.strong ? tone : up ? PATTERN_COLORS.upRim : PATTERN_COLORS.downRim);
-    const bars = own.filter((k) => k[0] === 'fillRect').slice(1); assert.equal(bars.length, 6, `${where}: three small candles`); const bodies = bars.filter((_, i) => i % 2 === 0), mid = up ? bodies[0][2] + bodies[0][4] : bodies[0][2], leans = Object.values(v.parts); bodies.forEach((k, i) => { const u = leans[i] > 0; assert.ok(Math.abs((u ? k[2] + k[4] : k[2]) - mid) < 0.01, `${where}: from the middle`); assert.equal(k[5], v.strong ? ODDS_COLORS.white : u ? ODDS_COLORS.up : ODDS_COLORS.down); assert.ok(!i || k[1] > bodies[i - 1][1]); }); for (const k of bars) assert.ok(k[1] > b.x0 && k[1] + k[3] < b.x1 && k[2] > b.y0 && k[2] + k[4] < b.y1, `${where}: in the tile`);
-    const by = (i) => Math.abs(leans[i]); assert.ok(by(0) > by(1) && bodies[0][4] > bodies[1][4], 'the more it leans, the longer'); assert.equal(Math.max(...bodies.map((k) => k[4])) <= PATTERN_SIZE.most * PATTERN_SIZE.tall * line + 1e-9, true);
-  }
-});
-
-test('its neighbours: left of Overheat when it is hot, of the Close Odds without Draw on Liquidity; the same tile everywhere', () => {
-  for (const [a, page] of ALL) { const line = draw(model(), a, page).L.line, wide = (b) => (b.x1 - b.x0) / line, first = boxOf(pair(UP, {}, a, page).own), hot = pair(UP, { heat: HOT }, a, page), fire = boxOf(more(draw(model({ heat: HOT }), a, page).calls, draw(model(), a, page).calls).slice(-60)), b = boxOf(hot.own); assert.ok(b.x1 < fire.x0 && b.x1 > fire.x0 - 0.12 * line, `${a} ${page}`); assert.ok(Math.abs(wide(b) - wide(first)) < 0.01 || a < 0.5, `${a} ${page}`); const alone = boxOf(pair(UP, { liquidity: undefined }, a, page).own); assert.ok(alone.x1 > first.x1 + 0.8 * line); }
-  // as wide for every number, and place itself
-  const one = [52, 54, 58, 61].map((pct) => boxOf(pair({ ...UP, pct }).own)); for (const b of one) assert.deepEqual(b, one[0]);
-  const c = recorder(), measure = (q, s, size) => String(s).length * 0.6 * size, beside = { x0: 900, x1: 1000, y0: 10, y1: 30 }, place = (x1, y = [10, 30], whole = true) => patternPlace(c, { whole, beside, line: 40, rows: [{ x0: 0, x1, y0: y[0], y1: y[1] }] }, measure), p = place(0); assert.ok(p.trio); assert.deepEqual([p.x1, p.y0, p.y1], [900 - PATTERN_SIZE.apart * 40, 10, 30]);
-  const less = place(p.x0); assert.equal(less.trio, false, 'no room for the small candles: the score alone'); assert.ok(less.x0 > p.x0 + 0.3 * 40); assert.equal(place(less.x0), null, 'no room at all: nothing'); assert.deepEqual(place(890, [30, 50]), p, 'a row under it is not in its way'); assert.deepEqual(place(0, [10, 30], false), less, 'the slim one: as wide as the score alone, its right end where it was');
-});
-
-test('no room: the small candles go first, then the tile; it is never on the volatility\'s row or the event beside it', () => {
-  const event = { name: 'CPI', m: 12, strong: true, hot: false, left: 0.5 }; let bare = 0, none = 0;
-  for (const [a, page] of ALL) for (const [heat, vol, ev] of [[null, { level: 2, trend: 0, spike: false }, null], [HOT, { level: 4, trend: 1, spike: true }, null], [HOT, { level: 4, trend: 1, spike: true }, event]]) {
-    const o = { heat, vol, event: ev }, { r, own } = pair(UP, o, a, page); if (!own.length) { none++; continue; } const b = boxOf(own), rects = own.filter((k) => k[0] === 'fillRect').length; if (rects < 7) bare++; const mine = new Set(own.filter((k) => k[0] === 'fillText')); for (const k of words(r.calls)) { if (mine.has(k)) continue; const w = k[1].length * 0.6 * k[5], y = Math.abs(k[3] - (b.y0 + b.y1) / 2) < 0.3 * (b.y1 - b.y0); assert.ok(!y || k[2] + w <= b.x0 || k[2] >= b.x0, `${a} ${page}: ${k[1]}`); }
-  }
-  assert.ok(bare + none < 12, `${bare} ${none}`);
-});
-
-test('the fuse burns down in the candle\'s first two minutes, then the tile is slim and grey, its arrow in a dim colour, until the candle closes', () => {
-  const v = patternScoreOf(UP), run = { t: OPEN }; assert.equal(PATTERN_LIFE_MS, 120_000); assert.deepEqual([300, 270, 240, 180, 100].map((left) => patternFuse(v, run, left)), [1, 0.75, 0.5, 0, 0]); for (const x of [null, undefined, NaN]) assert.equal(patternFuse(v, run, x), 0); assert.equal(patternFuse(v, undefined, 270), 0); for (const x of [WEAK, WAIT]) assert.equal(patternFuse(patternScoreOf(x), run, 290), 0);
-  for (const [left, share] of [[300, 1], [285, 0.875], [240, 0.5], [181, 1 / 120]]) { const { own } = pair(UP, {}, 16 / 9, null, LOWER, left), b = boxOf(own), k = own.find((q) => q[0] === 'fillRect'); assert.ok(Math.abs(k[3] / (b.x1 - b.x0) - share) < 0.005, `${left}`); assert.equal(k[1], b.x0); assert.ok(Math.abs(k[2] + k[4] - b.y1) < 0.01, 'along its foot'); assert.equal(k[5], ODDS_COLORS.up); }
-  for (const [a, page] of ALL) for (const v of [UP, DOWN]) { const whole = boxOf(pair(v, {}, a, page).own); for (const left of [180, 120, 5, 0]) { const { r, own } = pair(v, {}, a, page, LOWER, left), b = boxOf(own), where = `${a} ${page} ${v.side} ${left}`; slimIs(own, v, r.L.line, where); assert.equal(triOf(own).color, v.side > 0 ? ODDS_COLORS.up : ODDS_COLORS.down, where); assert.ok(Math.abs(b.x1 - whole.x1) < 0.01 && Math.abs(b.y0 - whole.y0) < 0.01, `${where}: its right end stays`); assert.ok(b.x0 > whole.x0 + 0.3 * r.L.line, `${where}: slimmer`); } }
-});
-
-/** The slim tile: a dark ground with a grey rim, no small candles, no fuse, a grey number. */
-function slimIs(own, v, line, where) {
-  assert.deepEqual(words(own).map((k) => [k[1], k[4]]).sort(), [['%', PATTERN_COLORS.ink], [String(v.pct), PATTERN_COLORS.ink]], where); assert.equal(own.filter((k) => k[0] === 'fillRect').length, 0, `${where}: no small candles, no fuse`); assert.equal(own.find((k) => k[0] === 'fill')[1], ODDS_COLORS.plate, where); assert.deepEqual(own.filter((k) => k[0] === 'stroke').map((k) => k[1]), [ODDS_COLORS.rim], where); const b = boxOf(own); assert.ok(b.x1 - b.x0 < 1.15 * line, `${where}: small`);
+const M1 = FRAMES.M1, file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), read = (C, ms = M5) => readFrame(C, ms), near = (a, b, e = 0.011) => assert.ok(Math.abs(a - b) < e, `${a} ${b}`);
+/** Every pattern found in the candles, in the common form, with its life. */
+const found = (C) => { const H = historiesOf(C); return [...classicShapes(C, H), ...moveShapes(C, atrSeries(C, 14))].map((P) => ({ ...P, L: lifeOf(P, C) })); };
+const codes = (C) => [...new Set(found(C).map((P) => P.code))], of = (C, code) => found(C).filter((P) => P.code === code);
+/** A scene is caught: its code, name, side and state, its trigger and its end; and its mirror, the other way round. */
+function caught(C, [code, name, dir, st, trig, out], other) {
+  const R = read(C); assert.ok(R, name); assert.deepEqual([R.code, R.name, R.dir, R.st], [code, name, dir, st]); if (dir) { near(R.trig, trig); near(R.out, out); } else { near(R.edges[0], trig); near(R.edges[1], out); }
+  const F = read(flip(C)); assert.deepEqual([F.code, F.name, F.dir, F.st], [code, other ?? name, -dir || 0, st], `${name}: its mirror`); if (dir) { near(F.trig, 2000 - trig); near(F.out, 2000 - out); } else { near(F.edges[0], 2000 - out); near(F.edges[1], 2000 - trig); } near(F.q, R.q, 1e-9); return R;
 }
 
-test('not sure enough: slim and grey from the first second to the last; 50 %: a dash, no side; its candles on their way: three dots', () => {
-  for (const [a, page] of ALL) for (const v of [WEAK, { ...WEAK, side: -1, pct: 52 }]) { let first = null; for (const left of [299, 270, 181, 100, 3]) { const { r, own } = pair(v, {}, a, page, LOWER, left), where = `${a} ${page} ${v.side} ${left}`, t = triOf(own); slimIs(own, v, r.L.line, where); assert.equal(t.color, PATTERN_COLORS.mark, where); assert.ok(v.side > 0 ? t.tip < t.foot : t.tip > t.foot, `${where}: its way`); first ??= boxOf(own); assert.deepEqual(boxOf(own), first, 'where it was'); } }
-  for (const side of [1, -1]) { const even = pair({ ...WEAK, side, pct: 50 }).own; assert.equal(even.filter((k) => k[0] === 'moveTo').length, pair(WEAK).own.filter((k) => k[0] === 'moveTo').length - 1, 'no arrow'); assert.equal(even.filter((k) => k[0] === 'rect').length, 1); assert.deepEqual(even, pair({ ...WEAK, pct: 50 }).own, 'the same for both sides'); }
-  for (const [a, page] of ALL) { const { own } = pair(WAIT, {}, a, page, LOWER, 298), dots = own.filter((k) => k[0] === 'arc'); assert.equal(words(own).length, 0, 'no number'); assert.equal(dots.length, 3); const b = boxOf(own); assert.ok(dots.every((k) => k[1] > b.x0 && k[1] < b.x1 && k[2] > b.y0 && k[2] < b.y1)); assert.deepEqual(b, boxOf(pair(WEAK, {}, a, page).own), 'the slim tile\'s place'); }
+test('the reversals of a chart: double, triple and head and shoulders, ready with the neckline as trigger and the shape\'s far end as invalidation, confirmed by a close beyond it', () => {
+  caught(S.double([1030, 1015]), ['DBL', 'DOUBLE TOP', -1, 'ready', 990, 1050], 'DOUBLE BOTTOM'); caught(S.double([1030, 1015, 1000, 980]), ['DBL', 'DOUBLE TOP', -1, 'done', 990, 1050], 'DOUBLE BOTTOM');
+  caught(S.triple(), ['TPL', 'TRIPLE TOP', -1, 'ready', 1010, 1080], 'TRIPLE BOTTOM'); caught(S.triple([1030, 1015, 1000]), ['TPL', 'TRIPLE TOP', -1, 'done', 1010, 1080], 'TRIPLE BOTTOM');
+  caught(S.shoulders([1030, 1015]), ['H&S', 'HEAD & SHOULDERS', -1, 'ready', 990, 1050], 'INVERSE H&S'); caught(S.shoulders([1030, 1015, 1000, 980]), ['H&S', 'HEAD & SHOULDERS', -1, 'done', 990, 1050], 'INVERSE H&S');
+  // near misses: the second top much lower, a middle top far over the others (then it is a head), a right shoulder nearly as high as the head
+  assert.ok(!codes(through(quiet(), [8, 1040], [6, 1000], [6, 1018], [4, 1000])).includes('DBL')); assert.ok(!codes(S.triple([], [80, 125, 80])).includes('TPL')); assert.equal(read(S.triple([], [80, 125, 80])).code, 'H&S'); assert.ok(!codes(S.shoulders([1060, 1050], 1075)).includes('H&S'));
 });
 
-test('a candle up there: no ground, the small candles, the arrow and the number alone with a dark rim, in the side\'s colours', () => {
-  for (const v of [UP, DOWN]) { const { own } = pair(v, {}, 16 / 9, null, HIGH), tone = v.side > 0 ? ODDS_COLORS.up : ODDS_COLORS.down; assert.equal(own.filter((k) => ['arcTo', 'clip'].includes(k[0])).length, 0, 'no ground'); assert.equal(triOf(own).color, tone); assert.deepEqual(own.filter((k) => k[0] === 'fillRect').map((k) => k[5]), Object.values(v.parts).flatMap((q) => Array(2).fill(q > 0 ? ODDS_COLORS.up : ODDS_COLORS.down))); assert.equal(own.filter((k) => k[0] === 'strokeRect' && k[5] === ODDS_COLORS.dark).length, 3); assert.equal(own.filter((k) => k[0] === 'strokeText').length, 2); }
-  for (const v of [WEAK, { ...WEAK, pct: 50 }]) { const { own } = pair(v, {}, 16 / 9, null, HIGH); assert.equal(own.filter((k) => ['arcTo', 'clip', 'fillRect'].includes(k[0])).length, 0, 'the slim one: no ground'); assert.deepEqual(own.filter((k) => k[0] === 'stroke').map((k) => k[1]), [ODDS_COLORS.dark]); assert.equal(own.filter((k) => k[0] === 'strokeText').length, 2); }
+test('the pauses: flag, pennant, triangle, wedge; a triangle has no side until price leaves it', () => {
+  caught(S.flag(), ['FLAG', 'BULL FLAG', 1, 'ready', 1094, 1056], 'BEAR FLAG'); const done = caught(S.flag([1080, 1088, 1100]), ['FLAG', 'BULL FLAG', 1, 'done', 1090, 1062], 'BEAR FLAG'); assert.equal(done.kind, 'cont');
+  caught(S.pennant(), ['PENN', 'BULL PENNANT', 1, 'ready', 1080, 1071], 'BEAR PENNANT'); caught(S.pennant([1085, 1100]), ['PENN', 'BULL PENNANT', 1, 'done', 1078, 1060], 'BEAR PENNANT'); assert.ok(!codes(S.pennant()).includes('FLAG'), 'one pole, one pattern');
+  caught(S.triangle('sym'), ['TRI', 'TRIANGLE', 0, 'ready', 1051, 1020]); caught(S.triangle('rise'), ['WDG', 'RISING WEDGE', 0, 'ready', 1116, 1060], 'FALLING WEDGE'); assert.ok(codes(S.triangle('asc')).includes('TRI'));
+  caught(S.triangle('sym', [1060, 1080, 1090]), ['TRI', 'TRIANGLE', 1, 'done', 1051, 1020]);
+  // near misses: no pole, a pole that is given back by more than half before the second high, edges that do not close in
+  assert.ok(!codes(through(quiet(), [8, 1012], [5, 1000], [5, 1010], [2, 1004])).some((c) => ['FLAG', 'PENN'].includes(c))); assert.ok(!codes(through(quiet(), [5, 1100], [4, 1030], [4, 1090], [2, 1076])).some((c) => ['FLAG', 'PENN'].includes(c)));
+  assert.ok(!codes(through(quiet(), [5, 1040], [6, 1000], [6, 1040], [6, 1000], [6, 1040], [2, 1030])).some((c) => ['TRI', 'WDG'].includes(c)));
 });
 
-test('the plates at the top right stand where they did; the level\'s label and the words at the chart\'s top never lie on the tile', () => {
-  const find = (r, s) => words(r.calls).find((k) => k[1] === s), on = (k, b, mid = 0) => { const w = k[1].length * 0.6 * k[5], x = k[2] - mid * w; return x < b.x1 && x + w > b.x0 && Math.abs(k[3] - (b.y0 + b.y1) / 2) < k[5] / 2 + (b.y1 - b.y0) / 2 - 1; };
-  for (const [a, page] of ALL) { for (const [o, word] of [[{ five: { side: 1, grade: 2, late: false, dip: false } }, 'STRONG UP'], [{ dip: { side: 1, kind: 'dip', strong: true, late: false } }, 'STRONG DIP']]) { const { was, r } = pair(DOWN, o, a, page); assert.deepEqual(find(r, word), find(was, word), `${a} ${page} ${word}`); }
-    const b = boxOf(pair(UP, {}, a, page).own); for (let price = 59_900; price <= 60_260; price += 10) { const p = { price, role: 'RES', tags: ['PDL', 'R500', 'S5'], str: 2, st: 'APPROACH', dev: false, d: 0.8, a: 60 }; for (const k of words(draw(model({ patternScore: UP, level: p }), a, page).calls)) assert.ok(k[1] === '54' || k[1] === '%' || !on(k, b), `${a} ${page} ${price}: ${k[1]}`); } }
-  let was = 0; for (const a of SHAPES) { const b = boxOf(pair(UP, { level: null }, a).own); for (const back of [6, 9, 12, 15]) for (let price = 60_000; price <= 60_230; price += 10) { const end = LOWER.length - back, structure = { chochBreak: { dir: -1, price, from: LOWER[end - 6].t, t: LOWER[end].t } }, look = (o) => words(draw({ ...model({ level: null, ...o }), chart: chartOf(LOWER.slice(0, -1), LOWER.at(-1), 'M5', [], LEFT, structure) }, a).calls).find((k) => /^CHoCH/.test(k[1])), bare = look({}), now = look({ patternScore: UP }); if (!bare) continue; if (on(bare, b, 0.5)) was++; else if (now) assert.deepEqual(now, bare, 'one that was not in its way stays'); assert.ok(!now || !on(now, b, 0.5), `${a} ${back} ${price}`); } } assert.ok(was > 0, `without it a word would have stood there: ${was}`);
+test('the candles: pin bar, engulfing, star, inside bar: ready at their own close, confirmed by a later close beyond them; and the context decides what they are worth', () => {
+  const pin = caught(S.hammer(), ['PIN', 'HAMMER', 1, 'ready', 941, 907], 'SHOOTING STAR'); assert.equal(pin.kind, 'rev'); caught(and(S.hammer(), [[939, 947, 936, 945]]), ['PIN', 'HAMMER', 1, 'done', 941, 907], 'SHOOTING STAR');
+  caught(S.engulf(), ['ENG', 'BULL ENGULFING', 1, 'ready', 951, 920], 'BEAR ENGULFING'); caught(S.star(), ['STAR', 'MORNING STAR', 1, 'ready', 939, 907], 'EVENING STAR');
+  caught(S.inside(), ['INS', 'INSIDE BAR', 0, 'ready', 1035, 995]); caught(and(S.inside(), [[1025, 1042, 1024, 1040]]), ['INS', 'INSIDE BAR', 1, 'done', 1035, 995]);
+  // near misses: a whole body instead of the wick, a green candle that does not cover the red one, a third candle that hardly comes back, a candle that sticks out of its mother
+  for (const [C, code] of [[S.hammer({ o: 915 }), 'PIN'], [S.engulf({ c: 934, h: 936 }), 'ENG'], [S.star({ c: 921, h: 925 }), 'STAR'], [S.inside({ h: 1037 }), 'INS']]) assert.ok(!codes(C).includes(code), code);
+  // a hammer without a fall before it is no reversal: after a rise it is not one at all, and the less price has fallen the less its context gives
+  assert.ok(!of(S.hanging(), 'PIN').some((P) => P.dir > 0)); assert.equal(pin.context.prior, 1); const slight = read(S.hammer({ o: 985, h: 989, l: 955, c: 987 }, through(quiet(), [4, 992]))); assert.equal(slight.code, 'PIN'); assert.ok(slight.context.prior < 0.8);
+  // it waits six candles for its trigger, then its time is over; a close under its low is its failure
+  const wait = (n) => of(and(S.hammer(), Array.from({ length: n }, () => [936, 940, 932, 935])), 'PIN')[0].L.st; assert.deepEqual([5, 6].map(wait), ['ready', 'old']); assert.equal(LIFE.wait, 6);
+  const under = and(S.hammer(), [[939, 940, 900, 902]]); assert.equal(of(under, 'PIN')[0].L.st, 'fail'); const R = read(under); assert.deepEqual([R.code, R.st, R.dir, R.trig, R.context], ['PIN', 'fail', 0, null, null], 'a failure is told, and has no side');
 });
 
-test('the app reads it out of what it has: no request, connection, timer or sound of its own; its files are in the offline shell', () => {
-  const bare = (f) => file(f).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, ''), main = file('src/main.js'), sw = file('sw.js'); assert.match(main, /patternScore: patternScoreFeed\.value\(\{ live, ctx: fresh \? e\.ctx : null \}\)/); assert.match(main, /touch: null, patternScore: null, breaks: null/); assert.match(main, /new PatternScoreFeed\(\{ structures \}\)/);
-  for (const f of ['src/analyzers/patternScore.js', 'src/analyzers/patternScoreTable.js', 'src/data/patternScoreFeed.js', 'src/ui/patternScoreDraw.js']) { assert.ok(sw.includes(`'./${f}'`)); assert.doesNotMatch(bare(f), /fetch|https?:|WebSocket|XMLHttp|localStorage|indexedDB|Audio|Speaker|setInterval|setTimeout|Math\.random|Date\.now/, f); for (const [, from] of file(f).matchAll(/from '([^']+)'/g)) assert.match(from, /^\.\.?\//); }
+test('what price does at a place: squeeze and the way out of it, breakout, failed breakout, sweep', () => {
+  caught(S.squeeze(), ['SQZ', 'SQUEEZE', 0, 'ready', 1010, 990]); caught(and(S.squeeze(), [[1005, 1024, 1004, 1022]]), ['BRK', 'SQUEEZE BREAK', 1, 'done', 1010, 990]);
+  const up = and(S.level(), [[1000, 1050, 999, 1048]]), back = and(S.level(), [[1000, 1046, 999, 1044], [1044, 1046, 1018, 1020]]); caught(up, ['BRK', 'BREAKOUT UP', 1, 'done', 1040, 990], 'BREAKOUT DOWN'); caught(back, ['FAKE', 'FAILED BREAKOUT', -1, 'done', 1040, 1046], 'FAILED BREAKDOWN');
+  const swept = and(S.low(), [[985, 988, 952, 982]]); caught(swept, ['SWP', 'SWEEP OF LOWS', 1, 'ready', 988, 952], 'SWEEP OF HIGHS'); caught(and(swept, [[982, 997, 980, 995]]), ['SWP', 'SWEEP OF LOWS', 1, 'done', 988, 952], 'SWEEP OF HIGHS');
+  // near misses: only four small candles, a box of candles as high as ever; a close that is only just beyond the level (the next one makes it a break); a wick beyond it; a wick that does not reach the low, one that closes under it
+  assert.ok(!codes(S.squeeze(4)).includes('SQZ')); assert.ok(!codes(S.squeeze(8, 9)).includes('SQZ')); const just = [1000, 1046, 999, 1044]; assert.equal(of(and(S.level(), [just]), 'BRK').length, 0); assert.equal(of(and(S.level(), [just, [1044, 1048, 1040, 1043]]), 'BRK').length, 1, 'the second close beyond it in a row');
+  assert.equal(of(and(S.level(), [[1000, 1046, 999, 1038]]), 'BRK').length + of(and(S.level(), [[1000, 1046, 999, 1038], [1038, 1040, 1018, 1020]]), 'FAKE').length, 0, 'a wick is no breakout, so there is none that fails');
+  assert.equal(of(and(S.low(), [[985, 988, 962, 982]]), 'SWP').length + of(and(S.low(), [[985, 988, 952, 957]]), 'SWP').length, 0);
+  // the breakout that price took back is over: it is not there beside the failed one
+  const both = and(S.level(), [[1000, 1050, 999, 1048], [1048, 1049, 1018, 1020]]); assert.equal(of(both, 'BRK')[0].L.st, 'fail'); assert.equal(read(both).code, 'FAKE'); assert.deepEqual(pivots(S.level(), 1).slice(-2), [64, 74]);
+  assert.equal(of(and(S.squeeze(), Array.from({ length: MOVES.squeeze.wait }, (_, i) => (i % 2 ? [1003, 1008, 1000, 1005] : [1005, 1008, 1000, 1003]))), 'SQZ')[0].L.st, 'old', 'nothing came of it');
+});
+
+test('a pattern\'s life goes one way: ready, done, over; its trigger and its end stay what they were when it was confirmed; it weighs less with every candle', () => {
+  assert.deepEqual([...STATES], ['form', 'ready', 'done', 'fail', 'old']); const life = (tail) => of(S.double(tail), 'DBL')[0].L, on = (...x) => [1030, 1015, 1000, 980, ...x];
+  assert.equal(life([1030, 1015, 1000]).st, 'ready'); assert.equal(life(on()).st, 'done'); assert.equal(life(on(985)).back, false); const back = life(on(985, 1000)); assert.deepEqual([back.st, back.back], ['done', true], 'back behind the trigger: it was confirmed, that stays, but it weighs half');
+  assert.equal(life(on(1000, 1000, 1000, 1000, 1000)).st, 'done'); assert.equal(life(on(1000, 1000, 1000, 1000, 1000, 1000)).st, 'old', 'too long behind it'); assert.equal(life(on(1010, 1030, 1056)).st, 'fail', 'a close beyond its end'); assert.equal(life([1030, 1040, 1055]).st, 'fail', 'before it was confirmed');
+  assert.equal(life(on(960, 945, 925)).st, 'old', 'its measured move is made'); assert.equal(life(on(...Array.from({ length: 23 }, (_, i) => 975 + (i % 2) * 5))).st, 'done'); assert.equal(life(on(...Array.from({ length: 24 }, (_, i) => 975 + (i % 2) * 5))).st, 'old', 'its time is over');
+  for (const n of [1, 5, 12]) { const L = life(on(...Array.from({ length: n }, (_, i) => 975 + (i % 2) * 5))); assert.deepEqual([L.at, L.trig, L.out], [83, 990, 1050]); }
+  const P = { code: 'DBL', q: 1 }, q = (st, age, more = {}) => strengthOf({ ...P, ...more }, { st, at: 100, back: false }, 100 + age); near(q('done', 0), 0.95); near(q('ready', 0), 0.7 * 0.95); near(q('done', HALF.big), 0.95 / 2); near(q('done', HALF.small, { code: 'PIN' }), 0.75 / 2); assert.equal(q('fail', 0), 0); assert.equal(q('old', 0), 0); near(strengthOf(P, { st: 'done', at: 100, back: true }, 100), 0.95 / 2);
+  for (const c of CODES) assert.ok(BASE[c] > 0.5 && BASE[c] <= 1, c); assert.ok(SMALL.every((c) => CODES.includes(c))); assert.deepEqual([grade([1, 0]), grade([1, 1]), grade([1, 9], [1, -9]), ramp(5, 0, 10), ramp(-1, 0, 10), ramp(1, -0.5, -0.2)], [0.6, 1, 0.8, 0.5, 0, 1]);
+});
+
+test('nothing is taken back: candle by candle on real and made-up candles, a pattern once told of stays what it was, and a longer history says the same', () => {
+  const order = { ready: 0, done: 1, fail: 2, old: 3 }; let told = 0;
+  for (const C of [REAL.slice(0, 640), flip(walk(560, 7), 200_000).map((b) => ({ ...b }))]) {
+    const said = new Map();
+    for (let e = 420; e <= C.length; e += 1) {
+      const B = C.slice(e - READ, e), last = B.length - 1, H = historiesOf(B);
+      for (const P of [...classicShapes(B, H, last - 78), ...moveShapes(B, atrSeries(B, 14), last - 78)]) {
+        const L = lifeOf(P, B), key = `${P.code}${P.dir}${B[P.i0].t}-${B[P.i1].t}`, was = said.get(key), at = B[L.at]?.t; told++;
+        if (was) { assert.ok(order[L.st] >= order[was.st], `${key}: ${was.st} → ${L.st}`); if (was.st === 'done' && L.st === 'done') { assert.equal(at, was.at, key); near(L.trig, was.trig, 1e-6); near(L.out, was.out, 1e-6); } } said.set(key, { st: L.st, at, trig: L.trig, out: L.out });
+      }
+      if (e % 25 === 0 && e >= 500) { const view = (R) => [R.code, R.name, R.dir, R.st, R.q.toFixed(9), R.trig?.toFixed(6), R.out?.toFixed(6), R.back]; assert.deepEqual(view(read(C.slice(0, e))), view(read(B)), `${e}: as with more candles before`); }
+    }
+  }
+  assert.ok(told > 2000, `${told}`);
+  // a later candle of any kind does not touch what the earlier ones made: the found shapes are the same without it
+  const C = REAL.slice(0, 400), a = moveShapes(C, atrSeries(C, 14)).map((P) => [P.code, P.dir, P.i0, P.i1, P.born]), D = and(C, [[C.at(-1).c, C.at(-1).c * 1.01, C.at(-1).c * 0.99, C.at(-1).c]]); assert.deepEqual(moveShapes(D, atrSeries(D, 14)).filter((P) => P.born < 400).map((P) => [P.code, P.dir, P.i0, P.i1, P.born]), a);
+});
+
+test('one timeframe: all measures are its own ATR\'s, so any price and any timeframe is read alike; nothing is guessed without candles; no pattern: what price does', () => {
+  const C = S.double([1030, 1015, 1000, 980]), R = read(C); for (const [k, ms] of [[60, M1], [0.01, FRAMES.H4]]) { const X = read(C.map((b, i) => ({ t: i * ms, o: k * b.o, h: k * b.h, l: k * b.l, c: k * b.c })), ms); assert.deepEqual([X.code, X.dir, X.st], [R.code, R.dir, R.st]); near(X.q, R.q, 1e-9); near(X.trig / k, 990, 1e-6); }
+  assert.equal(read(C.slice(-FEWEST + 1)), null); assert.equal(read(C.filter((_, i) => i !== C.length - 9)), null, 'a hole'); assert.equal(read(C.map((b, i) => (i === 70 ? { ...b, h: NaN } : b))), null); assert.equal(read(C.map((b) => ({ ...b, o: 5, h: 5, l: 5, c: 5 }))), null); for (const x of [null, undefined, []]) assert.equal(read(x), null);
+  const flat = read(quiet()), rise = read(through(quiet(), [20, 1100])), fall = read(through(quiet(), [20, 900])); assert.deepEqual([flat.code, flat.name, flat.dir, flat.st, flat.edges], ['FLAT', 'SIDEWAYS', 0, 'none', [1010, 990]]); assert.deepEqual([rise.name, rise.dir, rise.st, fall.name, fall.dir], ['RISING', 1, 'none', 'FALLING', -1]);
+  assert.ok(rise.q <= RULE.trend && rise.q > 0.2); assert.ok(RULE.trend < RULE.against, 'where price goes is never enough for a conflict');
+  // the context, from the candles alone: a loud confirmation, a quiet one, no volume known
+  const vol = (v) => read(heard(C, { [-1]: v })).context.volume; assert.deepEqual([vol(30), vol(8), R.context.volume], [1, 0, null]);
+});
+
+// ---- the six together
+const NONE = { up: [], down: [] }, R = (dir, q, o = {}) => ({ t: 0, close: 1000, atr: 10, code: 'BRK', name: 'BREAKOUT', dir, st: 'done', q, trig: 995, out: 985, edges: null, back: false, kind: 'brk', from: null, to: null, swings: NONE, context: { prior: 1, place: 1, volume: 1 }, H: null, ...o });
+const six = (o = {}) => ({ H4: R(1, 0.7), H1: R(1, 0.7), M30: R(1, 0.7), M15: R(1, 0.7), M5: R(1, 1), M1: R(1, 0.7), ...o });
+
+test('the score: 40 the M5 pattern, 25 its context, 35 the other timeframes; every point of it is told', () => {
+  const W = WEIGHT, frames = Object.values(W.frames).reduce((a, b) => a + b, 0); assert.deepEqual([W.pattern, W.prior + W.place + W.room + W.volume, frames], [40, 25, 35]); const F = W.frames; assert.ok(F.H4 + F.H1 + F.M30 + F.M15 < W.pattern, 'the bigger ones are the background, M5 is the picture');
+  const best = patternAnswer(six()); assert.deepEqual([best.kind, best.dir, best.score, best.agree, best.word, best.sub], ['side', 1, 100, 6, 'BULLISH', '6/6 AGREE']); const sum = (A) => A.parts.pattern + A.parts.prior + A.parts.place + A.parts.room + A.parts.volume + Object.values(A.parts.frames).reduce((a, b) => a + b, 0); near(sum(best), 100);
+  // an example by hand: 0.72 × 40 = 28.8; a context of 0.5, 1, no swing in the way and an unknown volume: 5 + 5 + 5 + 0; M15 half as strong as needed for the whole: 6.5; H4 against with as much: −2; nothing else known
+  const A = patternAnswer({ M5: R(1, 0.72, { context: { prior: 0.5, place: 1, volume: null } }), M15: R(1, 0.35), H4: R(-1, 0.35) }); assert.deepEqual(A.parts, { pattern: 28.8, prior: 5, place: 5, room: 5, volume: 0, frames: { M15: 6.5, M30: 0, H1: 0, M1: 0, H4: -2 } }); assert.deepEqual([A.score, A.agree, A.word, A.sub], [48, 2, 'WEAK BULL', '2/6 AGREE']);
+  assert.deepEqual([patternAnswer(six({ M5: R(1, 1, { st: 'ready' }) })).word, patternAnswer(six({ M5: R(-1, 1, { st: 'ready' }), M15: null, M30: null, H1: null })).word], ['BULL SETUP', 'BEAR SETUP']);
+  // a mirror says the mirror
+  const back = (reads) => Object.fromEntries(Object.entries(reads).map(([tf, r]) => [tf, r && { ...r, dir: -r.dir, swings: { up: r.swings.down.map((p) => 2000 - p), down: r.swings.up.map((p) => 2000 - p) } }])), x = six({ M1: R(-1, 0.4), M15: R(1, 0.3, { swings: { up: [1012], down: [900] } }) }), a = patternAnswer(x), b = patternAnswer(back(x)); assert.deepEqual([b.dir, b.score, b.word], [-a.dir, a.score, 'BEARISH']);
+  // room: a swing of M15 right in the way takes its five points, one far away does not; what is behind price does not matter
+  const room = (p) => patternAnswer(six({ M15: R(1, 0.7, { swings: { up: p, down: [999] } }) })).parts.room; assert.deepEqual([room([1004]), room([1015]), room([1040]), room([]), room([990])], [0, 2.5, 5, 5, 5]);
+});
+
+test('one move is one proof: the same candles on M15 or M1 count half; what is not known counts nothing', () => {
+  const M = R(1, 1, { from: 1000, to: 5000 }); assert.equal(shareOf(R(1, 0.7, { from: 2000, to: 5000 }), 1, M), 0.5); assert.equal(shareOf(R(1, 0.7, { from: -20_000, to: 5000 }), 1, M), 1, 'a longer story of its own'); assert.equal(shareOf(R(1, 0.7, { from: 6000, to: 7000 }), 1, M), 1); assert.equal(shareOf(R(-1, 0.7, { from: 2000, to: 5000 }), 1, M), -1, 'the other side: another story');
+  const on = (o) => patternAnswer(six({ M5: M, M15: R(1, 0.7, o), M1: R(1, 0.7, o) })).parts.frames; assert.deepEqual([on({ from: 6000, to: 7000 }), on({ from: 2000, to: 5000 })].map((F) => [F.M15, F.M1]), [[13, 6], [6.5, 3]]);
+  assert.deepEqual([shareOf(null, 1), shareOf(R(0, 0.7), 1), shareOf(R(1, 0.35), 1), shareOf(R(1, 9), 1)], [0, 0, 0.5, 1]);
+});
+
+test('no forced side: M15, or the bigger ones together, clearly against M5: a conflict, at 49 at most, and who it is; a trend or a weak pattern is not enough', () => {
+  const c = patternAnswer(six({ M15: R(-1, 0.6) })); assert.deepEqual([c.kind, c.dir, c.word, c.rival, c.score <= RULE.cap], ['clash', 0, 'CONFLICT', 'M15', true]); assert.equal(RULE.cap, 49);
+  const big = patternAnswer(six({ H4: R(-1, 0.7), H1: R(-1, 0.7), M30: R(1, 0.2) })); assert.deepEqual([big.kind, big.rival], ['clash', 'H1'], 'the one that weighs most'); for (const o of [{ M15: R(-1, 0.44) }, { M15: R(-1, 0.35, { st: 'none' }) }, { H4: R(-1, 0.9) }, { M1: R(-1, 1) }]) assert.equal(patternAnswer(six(o)).kind, 'side', JSON.stringify(Object.keys(o)));
+  assert.ok(patternAnswer(six({ M1: R(-1, 0.7) })).score < patternAnswer(six({ M1: null })).score, 'one against takes off, one that is missing does not');
+});
+
+test('without a pattern on M5: no score, but what the market does; M5 not known: what it waits for', () => {
+  const none = (o) => ({ ...R(0, 0.1, { code: 'FLAT', name: 'SIDEWAYS', st: 'none', context: null, edges: [1010, 990] }), ...o }); const calm = patternAnswer({ M5: none() }); assert.deepEqual([calm.kind, calm.dir, calm.score, calm.word, calm.sub], ['calm', 0, null, 'NO PATTERN', 'M5 SIDEWAYS']);
+  assert.deepEqual(patternAnswer({ M5: none(), H1: R(-1, 0.6), H4: R(1, 0.9) }).sub, { tf: 'H1', dir: -1, code: 'BRK' }); assert.equal(patternAnswer({ M5: none(), H1: R(-1, 0.3, { st: 'none' }) }).sub, 'M5 SIDEWAYS'); assert.deepEqual([patternAnswer({ M5: none({ dir: 1, name: 'RISING' }) }).sub, patternAnswer({ M5: none({ code: 'PIN', st: 'fail' }) }).sub], ['M5 RISING', 'M5 PIN FAILED']);
+  const held = patternAnswer({ M5: none({ code: 'TRI', st: 'ready' }) }); assert.deepEqual([held.word, held.sub], ['NO SIDE YET', 'M5 TRI']);
+  assert.deepEqual([patternAnswer({}).word, patternAnswer(null).kind, patternAnswer({ H4: R(1, 1) }).sub], ['LOADING', 'wait', 'H1 M30 M15']);
+});
+
+// ---- the feed
+const HOUR = 3_600_000, T = Math.ceil(T0 / FRAMES.H4) * FRAMES.H4 + 400 * FRAMES.H4, series = (ms, end, seed, n = 400) => walk(n, seed).map((b, i) => ({ ...b, t: end - (n - i) * ms, v: 5 })), row = (b, ms) => [b.t, String(b.o), String(b.h), String(b.l), String(b.c), String(b.v ?? 1), b.t + ms - 1, '0', 1, '0', '0', '0'], settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+const whole = (L) => ({ t: L[0].t, o: L[0].o, h: Math.max(...L.map((b) => b.h)), l: Math.min(...L.map((b) => b.l)), c: L[4].c, v: 25 });
+/** An exchange whose clock is x.now, and the app's own candles beside it. */
+function world({ at = T + 20_000, seed = 3, fail = () => false } = {}) {
+  const x = { now: at, asked: [], changes: 0, cents: 0 }, all = Object.fromEntries(Object.entries(FRAMES).map(([tf, ms], i) => [tf, series(ms, T + 6 * FRAMES.H4, seed + i, tf === 'M1' ? 400 + 1440 : tf === 'M5' ? 400 + 288 : 500)])), upTo = (tf, t) => all[tf].filter((b) => b.t + FRAMES[tf] <= t);
+  for (const b of all.M5) { const five = all.M1.filter((m) => m.t >= b.t && m.t < b.t + M5); if (five.length === 5) Object.assign(b, whole(five)); }
+  x.all = all; x.structures = { get state() { return { M1: { candles: upTo('M1', x.now - (x.late ?? 1500)).slice(-399) }, M15: { candles: upTo('M15', x.now - 1500).slice(-399) } }; } };
+  x.ctx = () => { const openTime = Math.floor(x.now / M5) * M5, closed = upTo('M5', openTime).slice(-399); closed[closed.length - 1] = { ...closed.at(-1), c: closed.at(-1).c + x.cents }; return { openTime, closed }; };
+  const ask = async (urls, ms) => { x.asked.push(urls); assert.ok(ms > 0); if (fail(x)) throw new Error('no'); const u = new URL(urls[0]), tf = Object.keys(ASKED).find((k) => ASKED[k] === u.searchParams.get('interval')), limit = Number(u.searchParams.get('limit')), step = FRAMES[tf]; return all[tf].filter((b) => b.t <= x.now).slice(-limit).map((b) => row(b, step)); };
+  x.feed = () => new PatternScoreFeed({ structures: x.structures, now: () => x.now, ask, onChange: () => x.changes++ }); x.f = x.feed(); x.value = (o = {}) => x.f.value({ live: true, ctx: x.ctx(), running: { t: x.ctx().openTime, o: 1, h: 100_000, l: 100_000, c: x.price ?? x.ctx().closed.at(-1).c }, ...o }); return x;
+}
+const kinds = (x) => x.asked.map((u) => new URL(u[0]).searchParams.get('interval'));
+
+test('the feed: M30, H1 and H4 are asked for once at the start, without a key, then only after their closes; the rest is only read', async () => {
+  const x = world(); let v = x.value(); assert.deepEqual(kinds(x).sort(), ['1h', '30m', '4h']); for (const urls of x.asked) for (const u of urls) { const q = new URL(u); assert.equal(q.pathname, '/api/v3/klines'); assert.deepEqual([...q.searchParams.keys()], ['symbol', 'interval', 'limit']); assert.equal(q.searchParams.get('limit'), String(READ + 1)); }
+  assert.deepEqual(v.cells.map((c) => c.tf), ['H4', 'H1', 'M30', 'M15', 'M5', 'M1']); assert.deepEqual(v.cells.filter((c) => c.st === 'wait').map((c) => c.tf), ['H4', 'H1', 'M30'], 'the others speak at once'); await settle(); assert.equal(x.changes, 3); v = x.value(); assert.ok(v.cells.every((c) => c.st !== 'wait')); assert.equal(v.old, null);
+  for (let m = 0; m < 29; m++) { x.now += 60_000; x.value(); await settle(); } assert.equal(x.asked.length, 3, 'nothing more until a close'); x.now += 60_000; x.value(); await settle(); assert.deepEqual(kinds(x).slice(3), ['30m']); assert.equal(new URL(x.asked[3][0]).searchParams.get('limit'), '4', 'only what is new');
+  x.now += HOUR / 2; x.value(); await settle(); assert.deepEqual(kinds(x).slice(4).sort(), ['1h', '30m']); for (let h = 0; h < 6; h++) { x.now += HOUR / 2; x.value(); await settle(); } assert.equal(kinds(x).filter((k) => k === '4h').length, 2); assert.equal(kinds(x).filter((k) => k === '30m').length, 9);
+  const same = x.feed(), now = x.f.explain(); same.value({ live: true, ctx: x.ctx() }); await settle(); same.value({ live: true, ctx: x.ctx() }); assert.deepEqual(same.explain().answer, now.answer, 'the same after a reload');
+});
+
+test('the feed: a failure is asked again soon, then ever more seldom, and the card goes on without it', async () => {
+  let down = true; const x = world({ fail: () => down }); x.value(); await settle(); assert.equal(x.asked.length, 3); x.now += RETRY_MS - 1; x.value(); assert.equal(x.asked.length, 3); x.now += 1; const v = x.value(); await settle(); assert.equal(x.asked.length, 6); assert.notEqual(v.kind, 'wait'); assert.deepEqual(v.cells.slice(0, 3).map((c) => c.st), ['wait', 'wait', 'wait']);
+  x.now += RETRY_MS; x.value(); await settle(); assert.equal(x.asked.length, 6, 'twice as long now'); assert.ok(LONGEST_MS >= FRAMES.M30); down = false; x.now += RETRY_MS; x.value(); await settle(); assert.ok(x.value().cells.every((c) => c.st !== 'wait'));
+});
+
+test('the feed: each timeframe is read once, at its own close; the M5 candle is the exchange\'s five M1 ones; nothing in the running candle moves the score', async () => {
+  const x = world({ at: T + 20_000 }); x.value(); await settle(); x.value(); const a = x.f.explain(), reads = { ...a.reads };
+  for (const d of [0, 400, -400, 0]) { x.now += 5000; x.price = x.ctx().closed.at(-1).c + d; x.value(); assert.equal(x.f.explain().answer, a.answer, 'the very same answer, whatever price does'); } assert.equal(x.f.explain().reads.M5, reads.M5);
+  x.now = T + 61_600; x.value(); const b = x.f.explain().reads; assert.notEqual(b.M1, reads.M1); for (const tf of ['M5', 'M15', 'M30', 'H1', 'H4']) assert.equal(b[tf], reads[tf], tf);
+  // the engine's own newest candle a little off: not read; its M1 candles late: the old answer stands, and after LATE_MS the engine's is taken
+  const y = world({ at: T + 20_000 }); y.cents = 7; y.value(); await settle(); y.value(); assert.equal(y.f.explain().reads.M5.close, reads.M5.close); y.late = 90_000; y.now = T + M5 + 3000; y.value(); assert.equal(y.f.explain().reads.M5.t, T - M5, 'on its way'); y.now = T + M5 + LATE_MS; y.value(); assert.equal(y.f.explain().reads.M5.t, T); near(y.f.explain().reads.M5.close, y.all.M5.find((c) => c.t === T).c + 7, 1e-6);
+});
+
+test('the feed: it always answers: waiting before the first candles, the last answer with its age when not live, nothing of a timeframe that is too old', async () => {
+  const bare = new PatternScoreFeed({ ask: async () => { throw new Error('no'); }, now: () => T }); for (const o of [undefined, {}, { live: false }, { live: true }, { live: true, ctx: { openTime: T, closed: [] } }, { live: true, ctx: {}, running: {} }]) { const v = bare.value(o); assert.deepEqual([v.kind, v.word, v.score, v.focus, v.cells.length], ['wait', 'LOADING', null, null, 6]); }
+  const x = world(); x.value(); await settle(); const v = x.value(); x.now += 30_000; const off = x.f.value({ live: false }); assert.deepEqual({ ...off, old: null }, v); assert.equal(off.old, 0); x.now += 4 * 60_000; assert.equal(x.f.value().old, 4); assert.equal(x.asked.length, 3, 'nothing is asked for meanwhile');
+  x.now += 3 * HOUR; x.f.value({ live: true, ctx: null }); assert.ok(x.f.explain().reads.M5 === null && x.f.explain().reads.M1 !== undefined); assert.equal(x.f.value({ live: true, ctx: null }).kind, 'wait', 'long away: the old answer is not told as now\'s'); await settle(); assert.notEqual(x.value().kind, 'wait');
+  // its own trouble never stops the picture
+  const err = console.error; let said = 0; console.error = () => said++; try { const bad = new PatternScoreFeed({ structures: { get state() { throw new Error('x'); } }, ask: async () => [], now: () => T }); for (let i = 0; i < 3; i++) assert.equal(bad.value({ live: true, ctx: { openTime: T, closed: [] } }).kind, 'wait'); assert.equal(said, 1); } finally { console.error = err; }
+});
+
+test('the running candle\'s hint: forming, dotted, never in the score or the count; gone when price leaves; at most once a second', () => {
+  // the double top's second top is there and price turns down from it: its engine says "developing" before the top is a swing
+  const C = S.double(), H = historiesOf(C), hint = hintOf(H, { h: 1040, l: 1020, c: 1024 }); assert.ok(hint, 'a hint'); assert.ok(CODES.includes(hint.code) && hint.name && [-1, 0, 1].includes(hint.dir)); assert.equal(hintOf(historiesOf(quiet(70)), { h: 1005, l: 995, c: 1000 }), null);
+  const shift = T - C.at(-1).t - M5, closed = C.map((b) => ({ ...b, t: b.t + shift, v: 5 })); let now = T + 30_000; const f = new PatternScoreFeed({ now: () => now, ask: async () => { throw new Error('no'); } }), at = (c, h = 1040, l = 1020) => f.value({ live: true, ctx: { openTime: T, closed }, running: { t: T, o: 1040, h, l: Math.min(l, c), c } });
+  const v = at(1024), M = f.explain().reads.M5; assert.ok(M); if (M.st === 'none' || M.st === 'fail') { assert.deepEqual([v.cells[4].st, v.word, v.focus.say, v.score], ['form', 'NOT YET', 'FORMING', null]); const same = at(1200, 1200); assert.equal(same.cells[4].st, 'form', 'not looked at again so soon'); now += HINT_MS; const gone = at(1200, 1200); assert.notEqual(gone.cells[4].code, v.cells[4].code); }
+  else assert.fail(`the scene has a whole pattern: ${M.code}`); assert.equal(f.explain().answer.kind, 'calm');
+});
+
+test('the app: one request source, no timer, connection or storage of its own; its files are in the offline shell; no other engine is touched by it', () => {
+  const main = file('src/main.js'), sw = file('sw.js'), feed = file('src/data/patternScoreFeed.js'), own = ['src/analyzers/patternScore.js', 'src/analyzers/patternShapes.js', 'src/analyzers/patternMoves.js', 'src/data/patternScoreFeed.js', 'src/ui/patternScoreDraw.js'];
+  for (const f of own) { assert.ok(sw.includes(`'./${f}'`), f); assert.ok(!/setInterval|setTimeout|WebSocket|localStorage|fetch\(|document\.|window\./.test(file(f)), f); } assert.ok(!sw.includes('patternScoreTable'));
+  assert.ok(main.includes('new PatternScoreFeed({ structures, now: () => market.now(), onChange: () => loop.change() })')); assert.ok(main.includes('patternScore: patternScoreFeed.value({ live, ctx: fresh ? e.ctx : null, running })')); assert.ok(main.includes('patternScore: patternScoreFeed.value(), breaks: null'), 'not live from the start: it still answers'); assert.ok(!/apiKey|X-MBX/i.test(feed));
 });
