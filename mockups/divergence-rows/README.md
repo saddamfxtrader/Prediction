@@ -4,6 +4,8 @@
 
 **নকশা ৪ বেছে নেওয়া হয়েছে এবং অ্যাপে আছে** (`src/analyzers/divergence.js`, `src/data/divergenceFeed.js`, `src/ui/divergenceRow.js`)। এই ফোল্ডার তার আগের মকআপ ও মাপার কাজ।
 
+**পরে M15 যোগ হয়েছে** (মালিকের অনুরোধে, একই নকশা ও একই নিয়ম): বাছাইয়ে টিকেছে RSI (৭৯.২ / ৩২.৬), CVD (৭৭.০ / ৩০.৫) ও ADX (৮২.০ / ৩৬.৩), ঠিক M5-এর মতো; Volume নয় (৬১.৮, দরকার ৬৬)। ২০২৫-এর ২,০৩৩টি জোড়া Swing-এ মাপা (`data/select-M15.json`)। নিচের মকআপ, ছবি ও গোনা প্রথম দুই সারির।
+
 ছবি: `pictures/compare.jpg` (চারটি পাশাপাশি), `pictures/D1.jpg` … `pictures/D4.jpg` (প্রতিটি নকশা আলাদা)। চার্টগুলো আসল BTCUSDT ক্যান্ডেলে (জুলাই ২০২৬), অ্যাপের আসল আঁকার কোডে তৈরি।
 
 ## চারটি নকশা
@@ -81,7 +83,7 @@
 **`?` বেশির ভাগ সময় টেকে না**, তাই সেটি ফাঁপা ও আলাদা।
 
 ## দাম পরে কোথায় গেছে (অনুমতির পরে মাপা)
-নিয়ম আগে লেখা (`PLAN.md`, দ্বিতীয় ধাপ), মাপা একবার (`tools/outcome.mjs` → `data/outcome.json`)। নিশ্চিত হওয়ার পর দাম Divergence-এর দিকে গেছে M1-এ (১৫ মিনিট পরে) ৫১.২% ও ৫৩.৩%, M5-এ (৩০ মিনিট পরে) ৫১.৭% ও ৫৪.৯% বার (২০২৫ ও ২০২৬)। Divergence ছাড়া একই রকম Low / High-এ ৫২.০, ৫২.৫, ৫১.৩ ও ৫৩.১%। **আগে লেখা শর্ত পাস করেনি: এটি সংকেত নয়, বর্ণনা।** পুরো টেবিল প্রধান `README.md`-এ।
+নিয়ম আগে লেখা (`PLAN.md`, দ্বিতীয় ধাপ), মাপা একবার (`tools/outcome.mjs` → `data/outcome.json`)। নিশ্চিত হওয়ার পর দাম Divergence-এর দিকে গেছে M1-এ (১৫ মিনিট পরে) ৫১.২% ও ৫৩.৩%, M5-এ (৩০ মিনিট পরে) ৫১.৭% ও ৫৪.৯% বার (২০২৫ ও ২০২৬)। Divergence ছাড়া একই রকম Low / High-এ ৫২.০, ৫২.৫, ৫১.৩ ও ৫৩.১%। M15-এ (৬০ মিনিট পরে) ৪৯.৯% ও ৪৮.৯%; Divergence ছাড়া ৫০.৯ ও ৫৩.৯%। **আগে লেখা শর্ত পাস করেনি: এটি সংকেত নয়, বর্ণনা।** পুরো টেবিল প্রধান `README.md`-এ।
 
 ## পরীক্ষা
 - `tools/check.mjs`: ৩০টি আসল মুহূর্ত × ৪ নকশা × ৪ মাপ = ৪৮০টি ছবি। নতুন সারি Key Level-এর লেবেল, দামের স্কেল, CHoCH / BOS বা অন্য কোনো লেখার ওপর পড়েনি; অক্ষরের মাপ ও সারির দূরত্ব ওপরের সারির সমান; নকশা ছাড়া ছবি অ্যাপের ছবির হুবহু সমান।
@@ -90,4 +92,4 @@
 - ছবির ওপরের BUY / SELL কার্ডে শুধু Midline-এর নিজের ক্যান্ডেল ও ETH-এর ভোট গোনা, বাকি উৎস নয়। তাই সংখ্যা আসল অ্যাপের চেয়ে কম।
 
 ## আবার চালানো
-`bash tools/fetch.sh` → `node tools/select.mjs M5` ও `M1` → `node tools/often.mjs` → `node tools/find.mjs` → `node tools/moments.mjs` → `node tools/test.mjs` → `node tools/check.mjs` → `node tools/pictures.mjs`। দাম পরে কোথায় গেছে: `node tools/outcome.mjs`; আসল অ্যাপ লাইভ ডেটায়: `node tools/app.mjs`; README-র ছবি: `node tools/docs.mjs`। M5-এর বাইরের Indicator-গুলোর ডেটা `mockups/true-votes/tools` ও `mockups/midline-speed/tools` থেকে।
+`bash tools/fetch.sh` → `node tools/select.mjs M5` ও `M1` → `node tools/often.mjs` → `node tools/find.mjs` → `node tools/moments.mjs` → `node tools/test.mjs` → `node tools/check.mjs` → `node tools/pictures.mjs`। দাম পরে কোথায় গেছে: `node tools/outcome.mjs`; অ্যাপের তিন সারির জায়গা: `node tools/check-app.mjs`; আসল অ্যাপ লাইভ ডেটায়: `node tools/app.mjs`; M15-এর বাছাই: `node tools/select.mjs M15`; README-র ছবি: `node tools/docs.mjs`। M5-এর বাইরের Indicator-গুলোর ডেটা `mockups/true-votes/tools` ও `mockups/midline-speed/tools` থেকে।

@@ -5,9 +5,9 @@ import { LEAN_SIZE } from './rowLeanDraw.js';
 import { DIV } from '../analyzers/divergence.js';
 
 /*
- * The regular divergences of M1 and M5 in two rows right under the ranges' at the chart's top left, called from src/ui/pipDraw.js.
- * A sign only: nothing of M1 is ever drawn among the M5 candles. In the rows' own columns and letters, left to right:
- *  - Before M1 / M5, as in the rows above: the arrow (green ▲ bullish, red ▼ bearish) and a %. Here the % is how clear the divergence is
+ * The regular divergences of M1, M5 and M15 in three rows right under the ranges' at the chart's top left, called from src/ui/pipDraw.js.
+ * A sign only: nothing of M1 or M15 is ever drawn among the M5 candles. In the rows' own columns and letters, left to right:
+ *  - Before M1 / M5 / M15, as in the rows above: the arrow (green ▲ bullish, red ▼ bearish) and a %. Here the % is how clear the divergence is
  *    (src/analyzers/divergence.js), not which side leads and not a chance.
  *  - The ranges' room, as wide as theirs: DIV and how many of its indicators agree (2/3, 3/3). Beside it, small AGO: the closed candles
  *    since its low (its high).
@@ -19,11 +19,11 @@ import { DIV } from '../analyzers/divergence.js';
  */
 export const DIV_WORDS = Object.freeze({ div: 'DIV', live: 'DIV?', now: 'NOW?', ago: 'AGO', none: 'NO DIV' });
 export const DIV_COLORS = Object.freeze({ bull: 'rgba(14,104,74,0.94)', bear: 'rgba(150,34,52,0.94)', word: '#ffffff', none: '#7d879b' });
-const IDS = ['M1', 'M5'];
+const IDS = ['M1', 'M5', 'M15'];
 /** In letters: the room's half height, the room at its ends, its letters, AGO, the room's end to the age, the ground's end; the dashes; the line at its foot. */
 const ROOM = Object.freeze({ h: 0.5, pad: 0.3, size: 0.86, ago: 0.76, age: 0.4, end: 0.3, dash: Object.freeze([0.3, 0.17]), fuse: 0.15 });
 
-/** The rows from the feed's value (src/data/divergenceFeed.js), checked: { M1, M5 }, each { d, pct, n, of, k, sure }, {} (none) or null (not known). What is not whole is not known. */
+/** The rows from the feed's value (src/data/divergenceFeed.js), checked: { M1, M5, M15 }, each { d, pct, n, of, k, sure }, {} (none) or null (not known). What is not whole is not known. */
 export function divergenceRowsOf(m) {
   const whole = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
   const row = (r) => {
@@ -32,7 +32,7 @@ export function divergenceRowsOf(m) {
     const { d, pct, n, of, k, sure } = r;
     return (d === 1 || d === -1) && whole(pct, 0, 100) && whole(of, 1, 9) && whole(n, 1, of) && whole(k, 0, DIV.keep) ? { d, pct, n, of, k, sure: sure === true } : null;
   };
-  return m && typeof m === 'object' ? { M1: row(m.M1), M5: row(m.M5) } : null;
+  return m && typeof m === 'object' ? Object.fromEntries(IDS.map((id) => [id, row(m[id])])) : null;
 }
 
 /** The arrow of the rows above, or the same hollow, from x. */
@@ -43,7 +43,7 @@ function arrow(c, x, y, s, d, color, hollow) {
 }
 
 /**
- * Draws the two rows. rows: divergenceRowsOf's; G: the chart's { area, beside (the same from the rows' M1 / M15 on), right (the candles'
+ * Draws the three rows. rows: divergenceRowsOf's; G: the chart's { area, beside (the same from the rows' M1 / M15 on), right (the candles'
  * right edge), line, measure(c, str, size), text(c, str, x, y, size, color) → width (with the rim), plain (the same without it), colors }.
  * → { x0, x1, y0, y1 }: the place they keep, for what must keep clear of them.
  */

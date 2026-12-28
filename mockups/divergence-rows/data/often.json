@@ -10,10 +10,10 @@
   "pct 10, 50, 90": "39 51 73",
   "agree": "81.7 18.3 0",
   "many": {
+   "CVD+VOL": 136,
    "RSI+VOL": 534,
    "RSI+CVD+VOL": 169,
-   "RSI+CVD": 82,
-   "CVD+VOL": 136
+   "RSI+CVD": 82
   }
  },
  "M5": {
@@ -31,6 +31,23 @@
    "RSI+CVD+ADX": 37,
    "CVD+ADX": 29,
    "RSI+CVD": 10
+  }
+ },
+ "M15": {
+  "closes with something %": 19.9,
+  "of them not sure yet %": 21,
+  "at most 5 candles old %": 8.9,
+  "at most 10 %": 13.7,
+  "told, a day": 2.7,
+  "became sure %": 51.2,
+  "bullish": 41,
+  "pct 10, 50, 90": "38 51 71",
+  "agree": "84.3 15.7 0",
+  "many": {
+   "CVD+ADX": 10,
+   "RSI+CVD": 9,
+   "RSI+ADX": 51,
+   "RSI+CVD+ADX": 13
   }
  }
 }

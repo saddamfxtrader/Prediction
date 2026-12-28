@@ -3,7 +3,7 @@ import { atrSeries } from './range.js';
 import { rsiSeries, RSI_PIVOT, RSI_DIV } from './rsi.js';
 
 /*
- * Regular divergence, from a timeframe's own candles (M1's or M5's; the rows: src/ui/divergenceRow.js).
+ * Regular divergence, from a timeframe's own candles (M1's, M5's or M15's; the rows: src/ui/divergenceRow.js).
  *  - Bullish: price makes a lower low while the indicators make a higher one. Bearish, the same turned over: a higher high, and they a
  *    lower one. Only that: a hidden divergence (price holds, the indicator does not) is never looked for.
  *  - Price's two swings: the RSI engine's own rules (RSI_PIVOT, RSI_DIV): two candles on each side of a swing, 4 to 40 candles between
@@ -26,6 +26,7 @@ export const DIV = Object.freeze({
   // and the 80th of a hundred of its steps from one swing to the next in 2025. CVD's: what was bought more, in % of all the volume between them
   M1: Object.freeze({ RSI: Object.freeze([1.72, 11.3]), CVD: Object.freeze([6.29, 33.7]), VOL: Object.freeze([2.51, 15.1]) }),
   M5: Object.freeze({ RSI: Object.freeze([1.81, 11.3]), CVD: Object.freeze([3.91, 20.8]), ADX: Object.freeze([3.46, 22.1]) }),
+  M15: Object.freeze({ RSI: Object.freeze([1.93, 12]), CVD: Object.freeze([2.67, 14.7]), ADX: Object.freeze([3.46, 20.9]) }),
 });
 /** Fewer finished candles than this say nothing. */
 export const DIV_MIN = 120;
@@ -58,7 +59,7 @@ export function divSeries(C) {
 /**
  * Every divergence there is to tell at the end of C, the newest first (one of each way at the most): { d (+1 bullish, −1 bearish), i, j
  * (the older and the newer swing in C), t (the newer one's open time), k (candles closed since), sure, pct, n (how many agree) of `of`,
- * names }. A: divSeries(C); tf: 'M1' or 'M5'; running: C's last candle is not closed yet; held: the one shown before (see DIV.hold).
+ * names }. A: divSeries(C); tf: 'M1', 'M5' or 'M15'; running: C's last candle is not closed yet; held: the one shown before (see DIV.hold).
  */
 export function divergences(C, A, tf, { running = false, held = null } = {}) {
   const end = C.length - 1, closed = running ? end - 1 : end, rules = Object.entries(DIV[tf]), out = [];

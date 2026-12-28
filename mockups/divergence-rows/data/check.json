@@ -1,6 +1,6 @@
 {
- "pictures": 480,
- "same": 120,
- "rows": 2936,
+ "pictures": 512,
+ "same": 128,
+ "rows": 3320,
  "bad": []
 }
