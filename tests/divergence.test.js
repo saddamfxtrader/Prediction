@@ -8,12 +8,12 @@ import { DivergenceFeed, runningBar, DIV_ROWS, DIV_HOLD } from '../src/data/dive
 import { TL_ROW_LAG_MS } from '../src/data/trendlineRowFeed.js';
 
 /*
- * The regular divergences of M1 and M5 (src/analyzers/divergence.js, src/data/divergenceFeed.js) on real BTC/USDT candles with their
+ * The regular divergences of M1, M5 and M15 (src/analyzers/divergence.js, src/data/divergenceFeed.js) on real BTC/USDT candles with their
  * volumes (mockups/trendlines/data: the app never downloads them): only regular ones, told by the price's and the indicators' own swings,
  * both ways alike; what is sure never changes, what the running candle makes is told apart; and no guess for what is not known.
  */
 const DATA = JSON.parse(readFileSync(new URL('../mockups/trendlines/data/candles.json', import.meta.url), 'utf8'));
-const MS = { M1: 60_000, M5: 300_000 }, C = Object.fromEntries(['M1', 'M5'].map((id) => [id, DATA[id].map(([t, o, h, l, c, v, , bv]) => ({ t, o, h, l, c, v, bv }))]));
+const MS = { M1: 60_000, M5: 300_000, M15: 900_000 }, TFS = Object.keys(MS), C = Object.fromEntries(TFS.map((id) => [id, DATA[id].map(([t, o, h, l, c, v, , bv]) => ({ t, o, h, l, c, v, bv }))]));
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
 /** The divergences at the close of candle e, of a window of candles (as the app keeps them). */
 const at = (L, e, tf, o) => { const w = L.slice(Math.max(0, e - 399), e + 1); return divergences(w, divSeries(w), tf, o).map((x) => ({ ...x, w })); };
@@ -25,8 +25,11 @@ test('the indicators are the Midline\'s own, to the number, with the periods the
   const L = C.M5.slice(-999), A = divSeries(L), m = ownMarks(L, L.at(-1).t + MS.M5);
   near(A.RSI.at(-1), m[3][0]); near(A.ADX.at(-1), m[2][0]); near(A.VOL.at(-1), m[5][0]); near(A.CVD.at(-1), m[6][0]);
   for (const X of Object.values(A)) assert.equal(X.length, L.length);
-  for (const tf of ['M1', 'M5']) { const own = Object.keys(DIV[tf]); assert.equal(own.length, 3); assert.ok(own.every((k) => A[k])); }
-  assert.deepEqual(Object.keys(DIV.M1), ['RSI', 'CVD', 'VOL']); assert.deepEqual(Object.keys(DIV.M5), ['RSI', 'CVD', 'ADX']);
+  for (const tf of TFS) { const own = Object.keys(DIV[tf]); assert.equal(own.length, 3); assert.ok(own.every((k) => A[k])); }
+  assert.deepEqual(Object.keys(DIV.M1), ['RSI', 'CVD', 'VOL']); for (const tf of ['M5', 'M15']) assert.deepEqual(Object.keys(DIV[tf]), ['RSI', 'CVD', 'ADX']);
+  // the measures are those the choosing gave (2025; to three figures)
+  const OF = { RSI: '3 RSI', CVD: '6 CVD', VOL: '5 Volume (rising share)', ADX: '2 ADX (+DI − −DI)' };
+  for (const tf of TFS) { const S = JSON.parse(readFileSync(new URL(`../mockups/divergence-rows/data/select-${tf}.json`, import.meta.url), 'utf8')); assert.deepEqual(Object.keys(DIV[tf]).map((k) => OF[k]).sort(), S.kept.slice().sort()); for (const [k, [least, full]] of Object.entries(DIV[tf])) assert.deepEqual([least, full], [S[2025][OF[k]].least, S[2025][OF[k]].full], `${tf} ${k}`); }
 });
 
 test('by hand: a lower low on less and less selling is bullish, the same turned over bearish; without a lower low, or when the indicators go down too, nothing', () => {
@@ -41,8 +44,8 @@ test('by hand: a lower low on less and less selling is bullish, the same turned 
 });
 
 test('on real candles every one is a regular divergence by the rules, both ways alike, and what is sure never changes until it ends', () => {
-  const seen = { M1: 0, M5: 0 };
-  for (const tf of ['M1', 'M5']) {
+  const seen = { M1: 0, M5: 0, M15: 0 };
+  for (const tf of TFS) {
     const L = C[tf].slice(-2600), P = 2 * L[0].c, A = divSeries(L), turned = L.map((b) => ({ ...b, o: P - b.o, h: P - b.l, l: P - b.h, c: P - b.c, bv: b.v - b.bv })), T = divSeries(turned), sure = new Map();
     for (let e = 200; e < L.length; e++) {
       const w = L.slice(0, e + 1), D = divergences(w, A, tf), M = divergences(turned.slice(0, e + 1), T, tf), key = (x, s = 1) => [s * x.d, x.i, x.j, x.pct, x.n, x.k, x.sure].join();
@@ -57,12 +60,12 @@ test('on real candles every one is a regular divergence by the rules, both ways 
     }
     assert.ok(sure.size > 15, `${tf}: ${sure.size}`);
   }
-  assert.ok(seen.M1 > 200 && seen.M5 > 200);
+  assert.ok(TFS.every((tf) => seen[tf] > 200), JSON.stringify(seen));
 });
 
 test('the running candle: what it says is what its close at that price would, but never sure of itself; an indicator that agreed lets go only at half of its least', () => {
   let lives = 0, kept = 0;
-  for (const tf of ['M1', 'M5']) for (let e = C[tf].length - 900; e < C[tf].length; e++) {
+  for (const tf of TFS) for (let e = C[tf].length - 900; e < C[tf].length; e++) {
     const run = at(C[tf], e, tf, { running: true }), shut = at(C[tf], e, tf), last = Math.min(e, 399), say = (L) => L.filter((x) => last - x.j <= DIV.keep).map((x) => [x.d, x.t, x.pct, x.n]);
     assert.deepEqual(say(run), say(shut)); for (const x of run) { assert.equal(x.k, Math.max(0, last - 1 - x.j)); const y = shut.find((q) => q.t === x.t && q.d === x.d); if (y && x.k) assert.equal(y.k, x.k + 1); }
     for (const x of run) if (x.w.length - 1 - x.j <= 2) { lives++; assert.equal(x.sure, false); }
@@ -80,16 +83,16 @@ function second(t) {
   return k % 7 === 5 ? { t, o: 1, h: 1, l: 1, c: 1, v: 0, bv: 0, n: 0 } : { t, o: p, h: p, l: p, c: p, v: m.v / 52, bv: m.bv / 52, n: 3 }; // (a price far off where nobody traded)
 }
 const lists = new Map(), finished = (id, now) => { const end = Math.floor((now - C[id][0].t) / MS[id]), key = id + end; if (!lists.has(key)) lists.set(key, C[id].slice(Math.max(0, end - 999), end)); return lists.get(key); };
-const END = C.M5.at(-1).t, world = (now, { late = 0, skip = () => false } = {}) => ({ structures: { state: { M1: { candles: finished('M1', now - late) } } }, seconds: { bars: { get: (t) => (t + 1000 <= now && t >= now - 600_000 && !skip(t) ? second(t) : undefined) } } });
+const END = C.M5.at(-1).t, world = (now, { late = 0, skip = () => false } = {}) => ({ structures: { state: { M1: { candles: finished('M1', now - late) }, M15: { candles: finished('M15', now - late) } } }, seconds: { bars: { get: (t) => (t + 1000 <= now && t >= now - 600_000 && !skip(t) ? second(t) : undefined) } } });
 const read = (now, o, m5 = finished('M5', now - (o?.late ?? 0))) => new DivergenceFeed(world(now, o)).value({ now, m5 });
 
-test('the feed: each row from its own candles and the running one with its volume; the running M5 candle is its finished minutes and the seconds after them', () => {
-  assert.deepEqual(DIV_ROWS.map((r) => r.id), ['M1', 'M5']); let told = 0;
+test('the feed: each row from its own candles and the running one with its volume; the running M5 and M15 candles are their finished minutes and the seconds after them', () => {
+  assert.deepEqual(DIV_ROWS.map((r) => [r.id, r.ms]), Object.entries(MS)); let told = 0;
   for (let n = 0; n < 220; n++) {
-    const now = END - 37_000 - n * 7 * 60_000 - (n % 9) * 5000, v = read(now), sec = Math.floor(now / 1000) * 1000; assert.deepEqual(Object.keys(v), ['M1', 'M5']);
+    const now = END - 37_000 - n * 7 * 60_000 - (n % 9) * 5000, v = read(now), sec = Math.floor(now / 1000) * 1000; assert.deepEqual(Object.keys(v), TFS);
     for (const { id, ms } of DIV_ROWS) {
       const L = finished(id, now), t = L.at(-1).t + ms, run = runningBar({ m1: finished('M1', now), bars: world(now).seconds.bars, open: t, ms, now }), parts = [];
-      let s = t; if (id === 'M5') for (; s + 60_000 <= sec; s += 60_000) parts.push(one.get(s)); for (; s < sec; s += 1000) { const b = second(s); if (b.n) parts.push(b); }
+      let s = t; if (id !== 'M1') for (; s + 60_000 <= sec; s += 60_000) parts.push(one.get(s)); for (; s < sec; s += 1000) { const b = second(s); if (b.n) parts.push(b); }
       assert.equal(run.t, t); assert.equal(run.o, parts[0].o); assert.equal(run.c, parts.at(-1).c); assert.equal(run.h, Math.max(...parts.map((b) => b.h))); assert.equal(run.l, Math.min(...parts.map((b) => b.l))); near(run.v, parts.reduce((a, b) => a + b.v, 0)); near(run.bv, parts.reduce((a, b) => a + b.bv, 0));
       const W = [...L, run], [x] = divergences(W, divSeries(W), id, { running: true }); assert.deepEqual(v[id], x ? { d: x.d, pct: x.pct, n: x.n, of: 3, k: x.k, sure: x.sure } : {}); if (x) told++;
     }
@@ -98,9 +101,9 @@ test('the feed: each row from its own candles and the running one with its volum
 });
 
 test('not known is null, never a guess: no candles, too few, old ones; a second missing leaves the finished candles\' word; while M5\'s are fetched its last ones stay', () => {
-  const now = END - 37_000; assert.deepEqual(new DivergenceFeed().value({ now }), { M1: null, M5: null }); assert.deepEqual(new DivergenceFeed(world(now)).value({}), { M1: null, M5: null }); assert.deepEqual(new DivergenceFeed(world(now)).value(), { M1: null, M5: null });
+  const now = END - 37_000; const NONE = { M1: null, M5: null, M15: null }; assert.deepEqual(new DivergenceFeed().value({ now }), NONE); assert.deepEqual(new DivergenceFeed(world(now)).value({}), NONE); assert.deepEqual(new DivergenceFeed(world(now)).value(), NONE);
   assert.equal(read(now, {}, finished('M5', now).slice(-DIV_MIN + 1)).M5, null); assert.ok(read(now, {}, finished('M5', now).slice(-DIV_MIN)).M5);
-  assert.equal(read(now, { late: 3 * MS.M5 }).M5, null); assert.equal(read(now, { late: 3 * MS.M1 }).M1, null); assert.ok(read(now, { late: MS.M1 }).M1);
+  assert.equal(read(now, { late: 3 * MS.M5 }).M5, null); assert.equal(read(now, { late: 3 * MS.M1 }).M1, null); assert.equal(read(now, { late: 3 * MS.M15 }).M15, null); assert.ok(read(now, { late: 3 * MS.M1 }).M15); assert.ok(read(now, { late: MS.M1 }).M1);
   for (let n = 0; n < 60; n++) { const t = END - 21_000 - n * 11 * 60_000, v = read(t, { skip: (s) => s < t - TL_ROW_LAG_MS - 2000 && s >= t - 30_000 }); for (const { id } of DIV_ROWS) { const L = finished(id, t), [x] = divergences(L, divSeries(L), id); assert.deepEqual(v[id], x ? { d: x.d, pct: x.pct, n: x.n, of: 3, k: x.k, sure: x.sure } : {}); } }
   const W = world(now), F = new DivergenceFeed(W), a = F.value({ now, m5: finished('M5', now) }); assert.deepEqual(F.value({ now, m5: null }), a);
 });

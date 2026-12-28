@@ -3,17 +3,17 @@ import { runningCandle } from './trendlineRowFeed.js';
 import { candleStart } from '../core/utils.js';
 
 /*
- * The regular divergences of M1 and M5 (src/analyzers/divergence.js), for the two rows under the ranges' (src/ui/divergenceRow.js), read
+ * The regular divergences of M1, M5 and M15 (src/analyzers/divergence.js), for the three rows under the ranges' (src/ui/divergenceRow.js), read
  * from what the page already has: no request, no connection of its own.
- *  - Each timeframe from its own finished candles (M1's: src/data/structureFeed.js keeps 999; M5's: the M5 engine's), so what is sure
+ *  - Each timeframe from its own finished candles (M1's and M15's: src/data/structureFeed.js keeps 999 of each; M5's: the M5 engine's), so what is sure
  *    comes from closed candles alone and a reload says the same.
- *  - The running candle, always the one right after the newest finished one, out of the kept 1-second bars (M5's: of its finished M1
+ *  - The running candle, always the one right after the newest finished one, out of the kept 1-second bars (M5's and M15's: of its finished M1
  *    candles, then the seconds after them) with its volume: it may begin a divergence (not sure yet) or end one. A second not known in
  *    between: no guess, the finished candles alone.
  *  - A newest finished candle more than two candles old, or too few of them: null, not known (the rule of the rows above).
  * What is not sure yet moves with every trade: its % is told anew only once it is DIV_HOLD away, so the row stands still.
  */
-export const DIV_ROWS = Object.freeze([Object.freeze({ id: 'M1', ms: 60_000 }), Object.freeze({ id: 'M5', ms: 300_000 })]);
+export const DIV_ROWS = Object.freeze([Object.freeze({ id: 'M1', ms: 60_000 }), Object.freeze({ id: 'M5', ms: 300_000 }), Object.freeze({ id: 'M15', ms: 900_000 })]);
 /** The % of a divergence that is not sure yet changes in steps of this many at the least. */
 export const DIV_HOLD = 5;
 
@@ -34,7 +34,7 @@ export function runningBar({ m1, bars, open, ms, now }) {
 }
 
 export class DivergenceFeed {
-  /** structures: the E / I structure feed (its kept M1 candles); seconds: the store of 1-second bars. */
+  /** structures: the E / I structure feed (its kept M1 and M15 candles); seconds: the store of 1-second bars. */
   constructor({ structures = null, seconds = null } = {}) {
     this.structures = structures;
     this.seconds = seconds;
@@ -56,9 +56,9 @@ export class DivergenceFeed {
     return { d, pct: S.pct, n, of, k, sure };
   }
 
-  /** The rows at the market's time `now` (m5: the M5 engine's finished candles, null while they are being fetched: the last ones stay): { M1, M5 }, each the newest divergence { d, pct, n, of, k, sure }, {} (there is none) or null (not known). */
+  /** The rows at the market's time `now` (m5: the M5 engine's finished candles, null while they are being fetched: the last ones stay): { M1, M5, M15 }, each the newest divergence { d, pct, n, of, k, sure }, {} (there is none) or null (not known). */
   value({ now, m5 = null } = {}) {
-    const lists = { M1: this.structures?.state?.M1?.candles, M5: m5 };
+    const kept = this.structures?.state, lists = { M1: kept?.M1?.candles, M5: m5, M15: kept?.M15?.candles };
     return Object.fromEntries(DIV_ROWS.map((tf) => [tf.id, Number.isFinite(now) ? this.#row(tf, lists[tf.id], now) : null]));
   }
 }

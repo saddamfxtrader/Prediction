@@ -1,0 +1,20 @@
+{
+ "pictures": 256,
+ "words": 3428,
+ "lost": 13,
+ "lost words": {
+  "I CHoCH▼": 4,
+  "I BOS▲": 5,
+  "E BOS▲": 1,
+  "I CHoCH▲": 1,
+  "E CHoCH▲": 2,
+  "E CHoCH▼": 1
+ },
+ "of the chart's height %": {
+  "wide": 18.3,
+  "tall": 5.3,
+  "board": 8.6,
+  "desk": 26.4
+ },
+ "bad": []
+}
