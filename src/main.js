@@ -34,7 +34,7 @@ import { PatternScoreFeed } from './data/patternScoreFeed.js';
 import { BreakFeed } from './data/breakFeed.js';
 import { SmcFeed } from './data/smcFeed.js';
 import { EventClock } from './analyzers/eventClock.js';
-import { engulfReading } from './analyzers/engulfing.js';
+import { candleReading } from './analyzers/candlePatterns.js';
 import { Speaker, BreakoutSound, ConfirmedSound, DipSound, FiveSound, chaseNow, CONFIRMED_SOUND } from './ui/sound.js';
 import { SmcSound } from './ui/sound.js';
 
@@ -202,6 +202,7 @@ function pipModel() {
   const rsi = rsiFeed.value({ now: market.now(), m5: fresh ? { history: e.ctx.rsi, running } : null });
   const { rows, adx } = trends.value({ now: market.now(), m5: fresh ? { history: e.ctx.history, running } : null });
   const level = levelFeed.value({ now: market.now(), price: c, running, ranges: ses.ranges });
+  const candle = fresh ? candleReading(e.ctx.cand, e.ctx.eng) : null; // the candle patterns: the newest engulfing, pin bar or star, and the inside bar
   const move = moveFeed.value({ live, ctx: fresh ? e.ctx : null, running }), foot = footFeed.value({ live, openTime: ses.openTime });
   boardChart = { history: fresh ? e.ctx.history : [], running, ranges: ses.ranges, left, structure: ses.smc, adx };
   return { live, status, chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc), smc: smcOf({ ...structures.value(), M5: ses.smc }), score,
@@ -211,7 +212,7 @@ function pipModel() {
     trendlines: trendlineFeed.value({ history: fresh ? e.ctx.tl : null, running }),
     trendlineRows: trendlineRowFeed.value({ now: market.now() }), rangeRows: rangeRowFeed.value({ now: market.now() }), divRows: divergenceFeed.value({ now: market.now(), m5: fresh ? e.ctx.closed ?? null : null }),
     ...patternsNow(fresh ? e.ctx : null, running),
-    engulfing: fresh ? engulfReading(e.ctx.eng) : null, dip: dipNow(e), five: fiveNow(e), market: marketNow(e), midline: midlineNow(e),
+    engulfing: candle?.turn ?? null, inside: candle?.inside ?? null, dip: dipNow(e), five: fiveNow(e), market: marketNow(e), midline: midlineNow(e),
     move, foot, whale: footFeed.whales(foot), absorb: absorbFeed.value({ live, level }), touch: touchFeed.value({ live, level, move }), breaks: breakFeed.value({ live, ctx: fresh ? e.ctx : null }), event: eventClock.value({ live }), odds: oddsNow({ live, move, running, left }), liquidity: liquidityFeed.value({ live, ctx: fresh ? e.ctx : null, running }), heat: overheatFeed.value({ live }), patternScore: patternScoreFeed.value({ live, ctx: fresh ? e.ctx : null }), smcSignal: smcFeed.value({ live, ctx: fresh ? e.ctx : null }) };
 }
 

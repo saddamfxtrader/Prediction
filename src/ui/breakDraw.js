@@ -39,7 +39,7 @@ export function breakBeads(c, L, G) {
   }
 }
 
-/** The words, on the side price broke from, under or over their cross or tick; on the other side where that one is taken. taken: boxes to keep clear of ({ x0, x1, y0, y1 }). */
+/** The words, on the side price broke from, under or over their cross or tick; on the other side where that one is taken. taken: boxes to keep clear of ({ x0, x1, y0, y1 }); returns them and the words' own. */
 export function breakWords(c, L, G, { taken = [], text, measure, roundRect }) {
   const { line, slot, area, right } = G, r = beadOf(line, slot), s = BEAD.word * line, pad = 0.05 * line, full = [...taken];
   for (const w of [...L].reverse()) {
@@ -50,4 +50,5 @@ export function breakWords(c, L, G, { taken = [], text, measure, roundRect }) {
     roundRect(c, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 0.06 * line); c.fillStyle = BREAK_COLORS.plate; c.fill();
     text(c, w.word, x, b.y, s, w.word === 'FAKE' ? BREAK_COLORS.fake : BREAK_COLORS.HELD);
   }
+  return full;
 }

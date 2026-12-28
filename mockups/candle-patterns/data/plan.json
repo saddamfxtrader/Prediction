@@ -1,0 +1,19 @@
+{
+ "written": "2026-12-28, before the follow-through of any pin bar, star or inside bar of this engine, or of any placebo, was measured on any data",
+ "what_was_seen_before": "On the development data only: how many patterns a day, how many of the pin bars and stars fail (a close beyond their far end within 12 candles), how many inside bars break within their 6 candles, and about 60 pictures of real moments of November 2025 to May 2026. One rule was changed after that, for the number alone: the inside bar's mother 1.3 -> 1.5 ATR and its size 0.6 -> 0.5 of the mother (13 -> 8 a day). The hold-out was not read.",
+ "question": "After a hammer or shooting star / a morning or evening star closes, does price go its way (up after a hammer or a morning star) more often than after placebo candles; and after a close beyond an inside bar's mother, does it go on that way more often than after placebo breaks made the same way?",
+ "data": {
+  "development": "BTCUSDT 1m, 2025-09-01 .. 2026-07-12",
+  "holdout": "BTCUSDT 1m, 2024-12-01 .. 2025-08-31: read once by the same code (tools/test.mjs), after this file, the engine and the test are written",
+  "left_alone": "every day after 13 July 2026"
+ },
+ "event": "pin bar, star: the close of its last candle; inside bar: the first close beyond the mother's high or low within 6 candles, the way of that close",
+ "primary": "from that close, the price reaches 1 ATR (M5, 14) the event's way before 1 ATR against it, within 60 minutes, on the 1m path from the next minute on; both in one minute = against; neither = left out. Share = with / (with + against)",
+ "secondary": ["2 ATR the event's way before 1 ATR against, within 2 hours"],
+ "placebos": {
+  "moved_time": "pin bar, star: the candle 48 and 24 candles earlier and later read as one of the same side; left out where a real one of that kind is within 2 candles. Inside bar: the two candles that far away read as one (their high and low, the first close beyond within 6 candles); left out where a real inside bar is within 6 candles",
+  "look_alike": "pin bar, star: every candle (three candles) of the same shape by the same numbers but without the leg before it, or not at its end. Inside bar: every mother as large whose next candle is not inside it but closes between its high and low, then the first close beyond the two candles' high or low within 6 candles"
+ },
+ "ci": "real - placebo, whole UTC days drawn again 2000 times (seed 7); three kinds, so the rule reads the 98.3% interval (Bonferroni), the 95% one is told too",
+ "decision": "a kind is called predictive only if its development 98.3% interval lies above 0 AND its hold-out's does. Otherwise it describes what the candles look like and says nothing more."
+}

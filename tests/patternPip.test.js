@@ -9,7 +9,7 @@ import * as SC from './patternScenes.js';
  * that picks one pattern (src/data/patternFeed.js); the M5 engine that makes their histories; and
  * the boundaries of the new files. Run on a fake 2D context that records every call, at every
  * picture shape. Without the model's `patterns` and `engulfing` keys (or with none) the picture must
- * be what it always was, call for call; with a pattern, its calls are only added.
+ * be what it always was, call for call; with a pattern, its calls are only added (and its name: tests/patternNames.test.js).
  */
 
 function recorder({ gradient = false } = {}) {
@@ -61,12 +61,14 @@ const { TL_COLORS } = await import('../src/ui/trendDraw.js');
 const { DB_COLORS, DB_STYLE } = await import('../src/ui/doubleDraw.js');
 const { CP_COLORS, CP_STYLE, patternsOf } = await import('../src/ui/patternDraw.js');
 const { EG_COLORS, EG_STYLE, engulfOf } = await import('../src/ui/engulfDraw.js');
+const { PATTERN_NAMES } = await import('../src/ui/patternName.js');
 const { hsHistory, hsReading } = await import('../src/analyzers/headShoulders.js');
 const { flagHistory, flagReading } = await import('../src/analyzers/flags.js');
 const { tripleHistory, tripleReading } = await import('../src/analyzers/triples.js');
 const { triangleHistory, triangleReading } = await import('../src/analyzers/triangles.js');
 const { pennantHistory, pennantReading } = await import('../src/analyzers/pennants.js');
 const { engulfHistory, engulfReading } = await import('../src/analyzers/engulfing.js');
+const { candleHistory } = await import('../src/analyzers/candlePatterns.js');
 const { doubleHistory, doubleReading } = await import('../src/analyzers/doubles.js');
 const { PatternFeed } = await import('../src/data/patternFeed.js');
 const { MarketDataManager } = await import('../src/data/marketData.js');
@@ -183,8 +185,12 @@ function render(m, aspect = 16 / 9, radius = 80, o) {
 }
 const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h });
 
-/** The calls `a` has beyond `b`, as runs inserted into b ({ at, calls }); fails unless every call of b is in a, in order. */
-function inserted(a, b) {
+/** The patterns' names (src/ui/patternName.js; tests/patternNames.test.js tests where they stand): the only text a pattern adds. */
+const NAMES = new Set(Object.values(PATTERN_NAMES).flatMap((N) => Object.values(N)));
+const nameless = (calls) => calls.filter(([n, str]) => !(n === 'fillText' && NAMES.has(str)));
+/** The calls `a` has beyond `b` (the patterns' names left out), as runs inserted into b ({ at, calls }); fails unless every call of b is in a, in order. */
+function inserted(withIt, without) {
+  const a = nameless(withIt), b = nameless(without);
   const A = a.map((x) => JSON.stringify(x)), B = b.map((x) => JSON.stringify(x)), runs = [];
   let i = 0, j = 0;
   while (i < A.length) {
@@ -310,12 +316,13 @@ test('the model\'s triangle, pennant and triple top: whole values only; a triang
 
 test('the model\'s engulfing: whole values only', () => {
   const ok = engulfOf(EG.reading);
-  assert.deepEqual(ok, EG.reading);
-  assert.deepEqual(Object.keys(ok.pat).sort(), ['at', 'end', 'hi', 'id', 'lo', 's', 'st']);
+  assert.deepEqual(ok, { ...EG.reading, pat: { kind: 'eng', k: 2, ...EG.reading.pat } });
+  assert.deepEqual(Object.keys(ok.pat).sort(), ['at', 'end', 'hi', 'id', 'k', 'kind', 'lo', 's', 'st']);
   for (const bad of [null, 'x', {}, { ...EG.reading, t: undefined }, { ...EG.reading, a: NaN }]) assert.equal(engulfOf(bad), null);
   const eg = (o) => engulfOf({ ...EG.reading, pat: { ...EG.reading.pat, ...o } }).pat;
-  for (const broken of [{ s: 0 }, { st: 'old' }, { at: -1 }, { at: 1.5 }, { hi: NaN }, { lo: EG.reading.pat.hi + 1 }]) assert.equal(eg(broken), null, JSON.stringify(broken));
+  for (const broken of [{ s: 0 }, { st: 'old' }, { at: -1 }, { at: 1.5 }, { hi: NaN }, { lo: EG.reading.pat.hi + 1 }, { kind: 'doji' }, { kind: 'pin', s: 0 }]) assert.equal(eg(broken), null, JSON.stringify(broken));
   assert.deepEqual([eg({ end: -3 }).end, eg({ id: 5 }).id], [null, '5']);
+  assert.deepEqual([['pin', 1], ['star', -1], ['in', 0], ['eng', 1]].map(([kind, s]) => [eg({ kind, s }).kind, eg({ kind, s, k: 9 }).k]), [['pin', 1], ['star', 3], ['in', 2], ['eng', 2]], 'how many candles is the kind\'s own');
 });
 
 test('without a pattern the picture is what it always was, call for call: keys missing, undefined, null, not whole, no pattern, a broken one, or a reading of another candle', () => {
@@ -346,7 +353,7 @@ test('with a pattern of any kind its calls are only added, in two runs: behind t
           const all = render(model({ sc, cp: sc.reading, level, tl }), aspect).c.calls;
           const runs = inserted(all, without);
           assert.equal(runs.length, 2, `${aspect.toFixed(2)}: the pattern and its marks`);
-          assert.ok(![...runs[0].calls, ...runs[1].calls].some(([n]) => n === 'fillText'), 'no text at all');
+          assert.ok(![...runs[0].calls, ...runs[1].calls].some(([n]) => n === 'fillText'), 'no text but its name');
           const first = firstCandleOf(all), last = lastCandleOf(all), mine = painted(all, isChampagne);
           const back = mine.filter((k) => k < first), front = mine.filter((k) => k > last);
           assert.ok(back.length > 0, `${aspect.toFixed(2)}: the pattern behind the candles`);
@@ -693,13 +700,13 @@ test('the dimmed picture (data not live): the patterns and the frame dim with it
   }
 });
 
-test('the layout and every text are the same with and without the patterns, at every shape', () => {
+test('the layout and every other text are the same with and without the patterns, at every shape: only their names are added', () => {
   for (const aspect of SHAPES) {
     for (const level of [undefined, LEVEL]) {
       for (const sc of [HS, FL, TRI, PEN, TPL, EG]) {
         const a = render(model({ sc, level }), aspect), b = render(model({ sc, level, cp: sc === EG ? undefined : sc.reading, eg: EG.reading }), aspect);
         assert.deepEqual(b.L, a.L);
-        assert.deepEqual(b.c.texts, a.c.texts);
+        assert.deepEqual(b.c.texts.filter((t) => !NAMES.has(t.str)), a.c.texts);
       }
     }
   }
@@ -758,7 +765,7 @@ test('the feed with all the engines: the stronger, then the newer; a pennant bef
 
 test('boundaries: the new engines, the feed and the drawing make no request, keep nothing and write no word; the engines take only the ATR and the swing size from the other engines', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-  const files = ['../src/analyzers/headShoulders.js', '../src/analyzers/flags.js', '../src/analyzers/triples.js', '../src/analyzers/triangles.js', '../src/analyzers/pennants.js', '../src/analyzers/engulfing.js', '../src/data/patternFeed.js', '../src/ui/patternDraw.js', '../src/ui/engulfDraw.js'];
+  const files = ['../src/analyzers/headShoulders.js', '../src/analyzers/flags.js', '../src/analyzers/triples.js', '../src/analyzers/triangles.js', '../src/analyzers/pennants.js', '../src/analyzers/engulfing.js', '../src/analyzers/candlePatterns.js', '../src/data/patternFeed.js', '../src/ui/patternDraw.js', '../src/ui/engulfDraw.js'];
   const src = files.map(read).join('\n');
   for (const word of ['fetch(', 'WebSocket', 'XMLHttpRequest', 'EventSource', 'http://', 'https://', 'localStorage', 'indexedDB', 'setInterval', 'setTimeout', 'Date.now', 'fillText', 'globalAlpha']) {
     assert.ok(!src.includes(word), `no ${word}`);
@@ -766,10 +773,10 @@ test('boundaries: the new engines, the feed and the drawing make no request, kee
   const imports = [...src.matchAll(/import\s+\{([^}]*)\}\s+from\s+'([^']+)'/g)].map((m) => [m[2], m[1].trim()]);
   assert.deepEqual(imports, [
     ...Array(5).fill([['./range.js', 'atrSeries'], ['./structure.js', 'INTERNAL_PIVOT']]).flat(),
-    ['./range.js', 'atrSeries'],
+    ['./range.js', 'atrSeries'], ['./range.js', 'atrSeries'],
     ['../analyzers/headShoulders.js', 'hsReading'], ['../analyzers/flags.js', 'flagReading'],
     ['../analyzers/triples.js', 'tripleReading'], ['../analyzers/triangles.js', 'triangleReading'], ['../analyzers/pennants.js', 'pennantReading'],
-    ['./doubleDraw.js', 'DB_COLORS, DB_STYLE'],
+    ['./doubleDraw.js', 'DB_COLORS, DB_STYLE, toneOf'],
   ]);
   const code = src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   for (const word of ['buy', 'sell', 'entry', 'stop', 'target', 'profit', 'reliable', 'signal', 'win']) {
@@ -815,7 +822,7 @@ test('the M5 engine makes the patterns\' histories once per candle from the same
   assert.deepEqual(m5.ctx.hs, hsHistory(finished));
   assert.deepEqual(m5.ctx.flag, flagHistory(finished));
   assert.deepEqual([m5.ctx.triple, m5.ctx.triangle, m5.ctx.pennant], [tripleHistory(finished), triangleHistory(finished), pennantHistory(finished)]);
-  assert.deepEqual(m5.ctx.eng, engulfHistory(finished));
+  assert.deepEqual([m5.ctx.eng, m5.ctx.cand], [engulfHistory(finished), candleHistory(finished)]);
   assert.equal(m5.ctx.hs.t, open0, 'up to the candle that just closed');
   assert.ok(m5.ctx.hs.pats.some((p) => p.id === `H${leg[lead + 6].t}-${leg[lead + 24].t}`), 'the head & shoulders');
   assert.deepEqual(m5.ctx.dbl, doubleHistory(finished), 'the double tops as they were');

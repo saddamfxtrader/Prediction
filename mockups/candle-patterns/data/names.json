@@ -1,0 +1,26 @@
+{
+ "wide": {
+  "pictures": 1500,
+  "patterns": 1810,
+  "named": 1809,
+  "onAWord": 0,
+  "otherWordsMoved": 0,
+  "candlesBehindPercent": 0.3
+ },
+ "square": {
+  "pictures": 1500,
+  "patterns": 1810,
+  "named": 1807,
+  "onAWord": 0,
+  "otherWordsMoved": 0,
+  "candlesBehindPercent": 0.5
+ },
+ "tall": {
+  "pictures": 1500,
+  "patterns": 1810,
+  "named": 1804,
+  "onAWord": 0,
+  "otherWordsMoved": 0,
+  "candlesBehindPercent": 0.4
+ }
+}
