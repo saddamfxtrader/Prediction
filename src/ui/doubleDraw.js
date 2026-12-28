@@ -1,8 +1,9 @@
 /*
  * Paints the double tops and bottoms (src/analyzers/doubles.js) on the floating window's M5
  * chart. Only canvas calls: no DOM,
- * so tests can run it on a recording fake context. No text at all: the picture is a live video with
- * no hover or tap, so every meaning is a shape.
+ * so tests can run it on a recording fake context. No text here: the picture is a live video with
+ * no hover or tap, so every meaning is a shape; only its name stands next to it, in very small letters
+ * (src/ui/patternName.js writes it, at a place of doubleSpots here).
  *  - One colour of its own, champagne, that nothing else on the chart has (candles and structure
  *    green / red, ranges blue, POC amber, key level violet, trendlines aqua; measured: told apart
  *    from every one of them with normal, protan, deutan and tritan colour vision, mockups/doubles
@@ -311,4 +312,22 @@ export function doubleFront(c, db, G) {
     } else if (P.live === 'hit' && P.tp != null) { const y = g.y(P.tp); if (inside(x, y)) ring(c, x, y, 0.55 * s, alpha(DB_COLORS.line, 0.95), w); }
   }
   c.restore();
+}
+
+/** A pattern's name in its state: grey failed or void, faded once done (as the pattern itself), else champagne. */
+export const toneOf = (st) => (grey(st) ? DB_COLORS.dim : st === 'done' ? alpha(DB_COLORS.line, 0.75) : DB_COLORS.line);
+
+/**
+ * Where its name may stand (src/ui/patternName.js picks the clearest and writes it): { kind, s, tone, spots, own (its lines, for the name to
+ * keep clear of) } or null. Over the two tops, between them, beside them; else on the neckline's far side (a bottom: the mirror).
+ */
+export function doubleSpots(db, G) {
+  const P = db?.pat, iLast = P ? lastOf(db, G) : -1;
+  if (iLast < 0) return null;
+  const { F, A, T, B, R, yn } = geometry(P, G, iLast), out = P.s > 0 ? -1 : 1, far = P.s > 0 ? Math.min(A.y, B.y) : Math.max(A.y, B.y), mid = (A.x + B.x) / 2;
+  const pts = [F, A, T, B, ...(R ? [R] : [])], own = pts.slice(1).map((p, i) => ({ x0: pts[i].x, y0: pts[i].y, x1: p.x, y1: p.y }));
+  return { kind: 'dbl', s: P.s, tone: toneOf(P.st), own, spots: [
+    { x: mid, y: far, h: 0, v: out, cost: 0 }, { x: mid, y: far, h: 0, v: -out, flush: true, room: B.x - A.x - G.slot, cost: 0.03 },
+    { x: B.x + G.slot / 2, y: B.y, h: 1, v: -out, cost: 0.12 }, { x: A.x - G.slot / 2, y: A.y, h: -1, v: -out, cost: 0.12 },
+    { x: mid, y: yn, h: 0, v: -out, cost: 0.25 }, { x: (F.x + A.x) / 2, y: yn, h: 0, v: -out, cost: 0.3 }, { x: mid, y: far, h: 0, v: out, row: 1, cost: 0.4 }] };
 }

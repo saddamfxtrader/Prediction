@@ -5,8 +5,9 @@
  * tops' own language (src/ui/doubleDraw.js): the same champagne, the same widths and opacities per
  * state, the same marks. One pattern at a time, and only when no double top / bottom is on the chart
  * (src/data/patternFeed.js decides). Only canvas calls: no DOM, so tests can run it on a recording
- * fake context. No text at all: the picture is a live video with no hover or tap, so every meaning is
- * a shape.
+ * fake context. No text here: the picture is a live video with no hover or tap, so every meaning is
+ * a shape; only its name stands next to it, in very small letters (src/ui/patternName.js writes it, at
+ * a place of patternSpots here).
  *  - Head & shoulders: a thin line from its left foot over the left shoulder, the left trough, the
  *    head, the right trough and the right shoulder to where it broke, over a soft glow that fills
  *    its three humps; its neckline is the line through the two troughs (it may tilt) and goes on at
@@ -30,7 +31,7 @@
  *    candles' area: never the price column or the top line.
  *    It never changes the price scale (what is off it is cut). Dimmed with the whole picture, once (no canvas opacity here).
  */
-import { DB_COLORS, DB_STYLE } from './doubleDraw.js';
+import { DB_COLORS, DB_STYLE, toneOf } from './doubleDraw.js';
 
 /** The patterns' colours: the double tops' own (champagne, grey for failed or void, the dark rim of a mark). */
 export const CP_COLORS = DB_COLORS;
@@ -408,4 +409,37 @@ function laneFront(c, P, G, iLast, u, tone, col, m, inside, beat) {
       if (inside(x, y)) chevron(c, x, y, sz, -way, alpha(P.live === 'back' ? DB_COLORS.dim : DB_COLORS.line, 0.95), true, m.w);
     }
   }
+}
+
+/**
+ * Where its name may stand (src/ui/patternName.js picks the clearest and writes it): { kind, form, s, tone, spots, own (its lines, for the name
+ * to keep clear of) } or null. Humps: over the head (the highest top), beside it, else on the neckline's far side. A flag, a pennant: beside
+ * the pole's top, along the lane's edges. A triangle, a wedge: along either edge.
+ */
+export function patternSpots(cp, G) {
+  const P = cp?.pat, iLast = P ? lastOf(cp, G) : -1;
+  if (iLast < 0) return null;
+  const base = { kind: P.kind, form: P.form ?? null, s: P.s, tone: toneOf(P.st) };
+  const line = (p, q) => ({ x0: p.x, y0: p.y, x1: q.x, y1: q.y }), out = P.s > 0 ? -1 : 1;
+  if (HUMPS.has(P.kind)) {
+    const { F, pts, tops, high, last, R, atX } = humpGeometry(P, G, iLast), all = [...pts, ...(R ? [R] : [])];
+    const side = P.kind === 'hs' ? [high, high] : [tops[0][0], last], first = tops[0][0], mid = (first.x + last.x) / 2;
+    return { ...base, own: all.slice(1).map((p, i) => line(all[i], p)), spots: [
+      { x: P.kind === 'hs' ? high.x : mid, y: high.y, h: 0, v: out, cost: 0 },
+      { x: side[1].x + G.slot / 2, y: side[1].y, h: 1, v: -out, cost: 0.1 }, { x: side[0].x - G.slot / 2, y: side[0].y, h: -1, v: -out, cost: 0.12 },
+      { x: first.x, y: first.y, h: 0, v: out, cost: 0.3 }, { x: last.x, y: last.y, h: 0, v: out, cost: 0.3 },
+      { x: mid, edge: atX, h: 0, v: -out, cost: 0.25 }, { x: (F.x + first.x) / 2, edge: atX, h: 0, v: -out, cost: 0.3 }, { x: high.x, y: high.y, h: 0, v: out, row: 1, cost: 0.4 }] };
+  }
+  const g = laneGeometry(P, G, iLast), at = (f, b) => ({ x: g.x(b), y: g.y(f(b)) }), xEnd = g.x(g.bR), back = (px) => g.bR + (xEnd - px) / G.slot;
+  // along an edge, from its first touch to its end: in its middle, then toward its two ends (cut to what is on the chart)
+  const along = (f, b0, v, cost) => {
+    const l = Math.max(G.area.x, g.x(b0)), r = Math.min(xEnd, G.right);
+    return r > l ? [[0.5, 0], [0.2, 0.04], [0.8, 0.05]].map(([k, more]) => ({ x: l + k * (r - l), edge: (px) => g.y(f(back(px))), h: 0, v, cost: cost + more })) : [];
+  };
+  const own = [line(at(g.up, g.b0), at(g.up, g.bR)), line(at(g.lo, g.d0), at(g.lo, g.bR))];
+  if (g.free) return { ...base, own, spots: [...along(g.up, g.b0, -1, P.form === 'desc' || P.form === 'fall' ? 0.08 : 0), ...along(g.lo, g.d0, 1, P.form === 'desc' || P.form === 'fall' ? 0 : 0.08)] };
+  // (a flag's upper edge is the one it breaks through: over it a bull's, under it a bear's)
+  own.push(line(g.foot, g.top));
+  return { ...base, own, spots: [{ x: g.top.x - G.slot / 2, y: g.top.y, h: -1, v: P.s, cost: 0 }, ...along(g.up, g.b0, -P.s, 0.05), ...along(g.lo, g.d0, P.s, 0.12),
+    { x: (g.foot.x + g.top.x) / 2, y: (g.foot.y + g.top.y) / 2, h: -1, v: 0, cost: 0.2 }] };
 }

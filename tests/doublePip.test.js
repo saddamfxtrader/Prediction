@@ -58,6 +58,7 @@ const { drawPip, COLORS, TREND_COLORS, LEVEL_COLORS, chartOf, smcOf, statusOf, v
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { TL_COLORS } = await import('../src/ui/trendDraw.js');
 const { DB_COLORS, DB_STYLE, doublesOf } = await import('../src/ui/doubleDraw.js');
+const { PATTERN_NAMES } = await import('../src/ui/patternName.js');
 const { doubleHistory, doubleReading } = await import('../src/analyzers/doubles.js');
 
 const SHAPES = [16 / 9, 2, 2.39, 1.5, 1.3, 1, 0.75, 0.5625, 1 / 2.39];
@@ -137,11 +138,15 @@ function render(m, aspect = 16 / 9, radius = 80, o) {
 /** The candles' area (as pipDraw: the whole chart). */
 const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h });
 
+/** The patterns' names (src/ui/patternName.js; tests/patternNames.test.js tests where they stand): the only text a pattern adds. */
+const NAMES = new Set(Object.values(PATTERN_NAMES).flatMap((N) => Object.values(N)));
+const nameless = (calls) => calls.filter(([n, str]) => !(n === 'fillText' && NAMES.has(str)));
 /**
  * The calls `a` has beyond `b`, as runs inserted into b ({ at: index in b, calls }); fails unless
  * every call of b is in a, in the same order (nothing changed, nothing taken away).
  */
-function inserted(a, b) {
+function inserted(withIt, without) {
+  const a = nameless(withIt), b = nameless(without);
   const A = a.map((x) => JSON.stringify(x)), B = b.map((x) => JSON.stringify(x)), runs = [];
   let i = 0, j = 0;
   while (i < A.length) {
@@ -266,7 +271,7 @@ test('with a pattern its calls are only added, in two runs: the M right after th
         const all = render(model({ db: READING, level, tl }), aspect).c.calls;
         const runs = inserted(all, without);
         assert.equal(runs.length, 2, `${aspect.toFixed(2)}: the M and its marks`);
-        assert.ok(![...runs[0].calls, ...runs[1].calls].some(([n]) => n === 'fillText'), 'no text at all');
+        assert.ok(![...runs[0].calls, ...runs[1].calls].some(([n]) => n === 'fillText'), 'no text but its name');
         // the order, read in the whole picture: the double's paint, the trendlines', the candles'
         const first = firstCandleOf(all), last = lastCandleOf(all), mine = painted(all, isDouble);
         const back = mine.filter((k) => k < first), front = mine.filter((k) => k > last);
@@ -454,12 +459,12 @@ test('the dimmed picture (data not live): the pattern dims with it, once (the sa
   assert.ok(!src.includes('globalAlpha'), 'the canvas\'s own opacity is never set by the pattern');
 });
 
-test('the layout and every text are the same with and without a pattern, at every shape (no row, no word, no height)', () => {
+test('the layout and every other text are the same with and without a pattern, at every shape (no row, no height): only its name is added', () => {
   for (const aspect of SHAPES) {
     for (const level of [undefined, LEVEL]) {
       const a = render(model({ level }), aspect), b = render(model({ db: READING, level }), aspect);
       assert.deepEqual(b.L, a.L);
-      assert.deepEqual(b.c.texts, a.c.texts);
+      assert.deepEqual(b.c.texts.filter((t) => !NAMES.has(t.str)), a.c.texts);
     }
   }
 });

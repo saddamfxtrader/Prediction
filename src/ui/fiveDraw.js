@@ -47,4 +47,5 @@ export function fiveFront(c, m, { area, right, line, words = [], text, measure, 
   }
   text(c, trend, x + P, y2, S2, m.grade === 0 ? T.quiet : own ? ink : quiet);
   if (call) text(c, call, x + w - P, y2, S, T.quiet, { align: 'right' });
+  return { x0: x, x1: x + w, y0: y, y1: y + h }; // (the patterns' names keep clear of it)
 }

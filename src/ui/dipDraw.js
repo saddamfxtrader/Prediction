@@ -47,7 +47,7 @@ function sign(c, x, y, r) {
 
 /**
  * Over everything on the candles: the frame and the plate. k: { area, right, line, words: the ends { x1, y1 } of the words at the chart's
- * top left (the plate goes under those it would lie on), text, measure, roundRect, alpha }.
+ * top left (the plate goes under those it would lie on), text, measure, roundRect, alpha }. Returns the plate's box (the patterns' names keep clear of it).
  */
 export function dipFront(c, m, { area, right, line, words = [], text, measure, roundRect, alpha }) {
   const up = m.side > 0, color = up ? T.up : T.down, lit = m.strong && !m.late;
@@ -72,4 +72,5 @@ export function dipFront(c, m, { area, right, line, words = [], text, measure, r
   arrow(c, x + P + 0.4 * S, y2, 0.8 * S, up, lit ? T.ink : m.late || m.chase ? T.quiet : color);
   text(c, trend, x + P + S, y2, S, lit ? T.ink : T.soft);
   if (call) text(c, call, x + w - P, y2, S, lit ? T.ink : m.late ? T.quiet : T.call, { align: 'right' });
+  return { x0: x, x1: x + w, y0: y, y1: y + h };
 }

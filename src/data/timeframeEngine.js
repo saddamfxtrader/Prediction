@@ -11,6 +11,7 @@ import { tripleHistory } from '../analyzers/triples.js';
 import { triangleHistory } from '../analyzers/triangles.js';
 import { pennantHistory } from '../analyzers/pennants.js';
 import { engulfHistory } from '../analyzers/engulfing.js';
+import { candleHistory } from '../analyzers/candlePatterns.js';
 import { candleStart, secondStart } from '../core/utils.js';
 import { CHART_CANDLES } from '../config.js';
 
@@ -156,9 +157,9 @@ export class TimeframeEngine {
     const ctx = { openTime, context, open: official?.t === openTime ? official.o : null, local: !!local, recent, history, vol, rsi, tl };
     // the double tops and bottoms of the same finished candles, once per candle (no extra request)
     ctx.dbl = doubleHistory(bars.candles.filter((b) => b.t < openTime));
-    // the head & shoulders, the flags and the engulfing candles of the same finished candles, once per candle (no extra request)
+    // the head & shoulders, the flags, the engulfing candles and the other candle patterns of the same finished candles, once per candle (no extra request)
     const shut = bars.candles.filter((b) => b.t < openTime);
-    Object.assign(ctx, { hs: hsHistory(shut), flag: flagHistory(shut), eng: engulfHistory(shut) });
+    Object.assign(ctx, { hs: hsHistory(shut), flag: flagHistory(shut), eng: engulfHistory(shut), cand: candleHistory(shut) });
     // the triple tops, the triangles and wedges, and the pennants of them too
     Object.assign(ctx, { triple: tripleHistory(shut), triangle: triangleHistory(shut), pennant: pennantHistory(shut) });
     ctx.closed = shut; // the same finished candles whole, with their volumes, for the structure score (src/data/scoreFeed.js; no extra request)
