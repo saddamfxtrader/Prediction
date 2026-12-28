@@ -824,7 +824,7 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.trendlines (trendlinesOf; undefined: none, the chart as ever): the micro trendlines, on the candles'
  * price scale (which they never change), behind the candles, their marks over them.
  * ex.doubles (doublesOf; undefined: none, the chart as ever): the double top / bottom, its M (W) behind the candles, its marks over them.
- * ex.patterns (patternsOf; undefined: none, the chart as ever): the head & shoulders or flag, drawn as the double tops are.
+ * ex.patterns (patternsOf; undefined: none, the chart as ever): the head & shoulders, flag, triple top / bottom, triangle, wedge or pennant, drawn as the double tops are.
  * ex.engulfing (engulfOf; undefined: none, the chart as ever): the engulfing candle's frame, behind the candles.
  * ex.dip (dipOf; null or undefined: none, the chart as ever): DIP or DON'T CHASE, a plate in the corner away from the price.
  * ex.zoom (undefined: none, the chart as ever): the candles' width as a share of the usual one (the floating window: more candles).
@@ -855,7 +855,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const gut = !ex.view || scaled ? scaleW : Math.min(scaleW, moveColumn(line));
   const TL = ex.trendlines; // undefined or null: no trendlines (the chart as ever)
   const DB = ex.doubles; // undefined: no double tops / bottoms (the chart as ever)
-  const CP = ex.patterns; // undefined: no head & shoulders / flag (the chart as ever)
+  const CP = ex.patterns; // undefined: none of the other patterns (the chart as ever)
   const EG = ex.engulfing; // undefined: no engulfing (the chart as ever)
   const all = ch.candles ?? [];
   // the right edge of the candles (the price column is right of it)
@@ -965,7 +965,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const dbG = DB ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line, left: ch.left } : null;
   if (dbG) doubleBack(c, DB, dbG); // the double top / bottom, behind the trendlines and the candles
   const cpG = CP ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line, left: ch.left } : null;
-  if (cpG) patternBack(c, CP, cpG); // the head & shoulders or flag, behind the trendlines and the candles
+  if (cpG) patternBack(c, CP, cpG); // the head & shoulders or another pattern, behind the trendlines and the candles
   const tlG = TL ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line, left: ch.left } : null;
   if (tlG) trendBack(c, TL, tlG); // the micro trendlines, behind the candles
   const HT = ex.heat && ex.odds !== undefined ? ex.heat : null;
@@ -1004,7 +1004,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   }
   if (tlG) trendFront(c, TL, tlG); // their marks over the candles, under the structure lines and words
   if (dbG) doubleFront(c, DB, dbG); // its marks over the candles, under the structure lines and words
-  if (cpG) patternFront(c, CP, cpG); // the head & shoulders' or flag's marks, as the double tops'
+  if (cpG) patternFront(c, CP, cpG); // its marks, as the double tops'
   if (adx) adxDots(c, adx, AX, COLORS.bg); // where the depths' sides started and ended
   // the latest BOS and CHoCH lines (E's on top of I's, the lit half on top), then their words (those first)
   for (const { b, span } of marks) structureLine(c, b, span, py, line, COLORS);
@@ -1809,7 +1809,7 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * trendlines (optional, src/analyzers/trendlines.js trendlineReading; null: none now): the micro
  * trendlines on the chart (src/ui/trendDraw.js); with the key missing or null the chart is drawn exactly as before.
  * doubles (optional, src/analyzers/doubles.js doubleReading; null: none now): the double top / bottom on the chart (src/ui/doubleDraw.js); with the key missing or null the chart is drawn exactly as before.
- * patterns (optional, src/data/patternFeed.js: hsReading or flagReading; null: none now): the head & shoulders or flag (src/ui/patternDraw.js); engulfing (optional, src/analyzers/engulfing.js engulfReading; null: none now): the engulfing frame (src/ui/engulfDraw.js); with the keys missing or null the chart is drawn exactly as before.
+ * patterns (optional, src/data/patternFeed.js; null: none now): the head & shoulders, flag, triple top / bottom, triangle, wedge or pennant (src/ui/patternDraw.js); engulfing (optional, src/analyzers/engulfing.js engulfReading; null: none now): the engulfing frame (src/ui/engulfDraw.js); with the keys missing or null the chart is drawn exactly as before.
  * dip (optional, src/data/dipFeed.js; null: nothing now): DIP or DON'T CHASE on the chart (src/ui/dipDraw.js); with the key missing or null the chart is drawn exactly as before.
  * five (optional, src/data/fiveFeed.js; null: nothing now): the five-minute call on the chart (src/ui/fiveDraw.js), over DIP's plate; with the key missing or null the chart is drawn exactly as before.
  * score (optional, src/data/scoreFeed.js; not known: dashes): the structure score's two cards, Bearish % and Bullish %, at the left of the

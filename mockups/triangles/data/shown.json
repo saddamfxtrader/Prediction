@@ -1,0 +1,21 @@
+{
+ "minutes": 45160,
+ "msPerFrame": 0.0202,
+ "before": {
+  "shown": "56.1 %",
+  "double": "28.2 %",
+  "flag": "16.6 %",
+  "hs": "11.3 %",
+  "changesACandle": 0.11
+ },
+ "after": {
+  "shown": "64.7 %",
+  "double": "27.1 %",
+  "flag": "14.5 %",
+  "tri": "10.5 %",
+  "hs": "10 %",
+  "tpl": "1.8 %",
+  "pen": "0.8 %",
+  "changesACandle": 0.11
+ }
+}

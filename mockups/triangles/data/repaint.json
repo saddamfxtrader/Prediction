@@ -1,0 +1,23 @@
+{
+ "triangles": {
+  "windows": 89722,
+  "compared": 15826,
+  "differ": 0,
+  "missing": 0,
+  "msPerCandle": 1.09
+ },
+ "pennants": {
+  "windows": 89722,
+  "compared": 1790,
+  "differ": 0,
+  "missing": 0,
+  "msPerCandle": 0.3
+ },
+ "triples": {
+  "windows": 89722,
+  "compared": 2047,
+  "differ": 0,
+  "missing": 0,
+  "msPerCandle": 0.17
+ }
+}

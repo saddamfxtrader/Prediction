@@ -1,0 +1,19 @@
+{
+ "written": "2026-12-28, before the follow-through of any of the three engines' patterns, or of any placebo, was measured on any data",
+ "what_was_seen_before": "On the development data only: how many patterns a day and how many of them end in each life state, and about 60 pictures of real moments of April and May 2026 (some of them of finished patterns, so what came after those is on them). Rules changed after that, for the shape and the number alone: the pennant's PN_TOUCH 0.1 -> 0.2 and PN_CLOSE 0.35 -> 0.3 (0.35 -> 0.45 a day), and TR_START for the triangles (an edge that began in the last third looked wrong). The hold-out was not read.",
+ "question": "After a triangle or wedge / a pennant / a triple top (bottom) is CONFIRMED on a closed M5 candle, does price go on the way it broke more often than after placebo breaks made the same way?",
+ "data": {
+  "development": "BTCUSDT 1m, 2025-09-01 .. 2026-07-12",
+  "holdout": "BTCUSDT 1m, 2024-12-01 .. 2025-08-31: read once by the same code (tools/test.mjs), after this file, the engines and the test are written",
+  "left_alone": "every day after 13 July 2026"
+ },
+ "event": "the close at which the app first shows the pattern confirmed: the breaking candle's, or its birth's when it broke before its last swing was known",
+ "primary": "from that close, the price reaches 1 ATR (M5, 14) the break's way before 1 ATR against it, within 60 minutes, on the 1m path from the next minute on; both in one minute = against; neither = left out. Share = with / (with + against)",
+ "secondary": ["2 ATR the break's way before 1 ATR against, within 2 hours", "triangles and wedges: those that broke the way the books say (ascending and falling wedge up, descending and rising wedge down) against those that broke the other way, on the primary measure"],
+ "placebos": {
+  "moved_edge": "the same pattern with its edge(s) moved by 0.5 and 1 ATR, outwards and inwards (a triangle: both edges; a pennant: both, up and down; a triple: its neckline, never within 0.25 ATR of its lowest top), broken by the same rule within the same candles",
+  "moved_time": "the same pattern 24 and 48 candles earlier and later: edges of the same slopes in ATR (a triple: a level neckline) laid round the candles of a stretch as long, broken by the same rule within the same candles; left out where a real pattern of that engine lives"
+ },
+ "ci": "real - placebo, whole UTC days drawn again 2000 times (seed 7); three engines, so the rule reads the 98.3% interval (Bonferroni), the 95% one is told too",
+ "decision": "an engine is called predictive only if its development 98.3% interval lies above 0 AND its hold-out's does. Otherwise it describes the market's structure and says nothing more than it draws."
+}
