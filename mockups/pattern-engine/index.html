@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<title>PSC কার্ডের তিন মকআপ</title>
+<meta name="claude:search" content="Three mockups of a one-line, multi-timeframe chart-pattern card (H4 to M1) drawn on a trading app's own chart. The reader switches design, market state and screen size, compares pros and cons, and reads the plan of the pattern engine and its score. Bangla text, blue header, black picture viewer. Also: design comparison, pattern score card mockup.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1117);--ink:light-dark(#12151c,#eceff6);--soft:light-dark(#4d5463,#aab2c3);--line:light-dark(#d8dce5,#2b313d);--blue:light-dark(#2456d6,#8fb2ff);--field:light-dark(#2456d6,#1d3f97);--tint:light-dark(#e8eefc,#172036)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 'Anek Bangla','Noto Sans Bengali',system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+h1,h2,h3{line-height:1.15;margin:0;font-weight:800;text-wrap:balance}h1{font-size:clamp(34px,5vw,50px)}h2{font-size:clamp(27px,3.4vw,36px);margin-bottom:12px}h3{font-size:21px}
+p{margin:10px 0;max-width:66ch}ul{margin:8px 0;padding-inline-start:1.15em}li{margin:4px 0}
+img{display:block;max-width:100%;height:auto}
+.top{background:var(--field);color:#fff}.top p{font-size:18px}
+.view{background:#04060a;color:#eceff6;padding-block:22px 34px}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 28px}.ctl div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ctl span{flex-basis:100%;font-size:14px;color:#aab2c3}
+button{font:500 16px/1.2 inherit;font-family:inherit;min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid #3a4252;background:#12161f;color:#eceff6;cursor:pointer}
+button[aria-pressed=true]{background:#eceff6;color:#0b0e14;border-color:#eceff6}button:focus-visible{outline:3px solid #8fb2ff;outline-offset:2px}
+#say{margin:16px 0 14px;max-width:80ch;min-height:3.2em}#pic{border-radius:14px;margin-inline:auto}
+.design{border-top:1px solid var(--line);padding-top:26px;margin-top:34px}.design:first-of-type{border:0;margin-top:14px;padding-top:0}
+.tag{display:inline-block;background:var(--field);color:#fff;border-radius:7px;padding:3px 10px;font-size:15px;font-weight:700;margin-inline-start:8px;vertical-align:3px}
+.strips{background:#04060a;border-radius:14px;padding:12px;margin:14px 0}.strips div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;align-items:center;padding:5px 0;color:#aab2c3;font-size:15px}.strips img{width:100%}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 40px}.two h4{margin:0;font-size:17px;color:var(--blue)}
+.real{display:flex;flex-wrap:wrap;gap:22px}.real figure{margin:0;width:300px}figcaption{font-size:15px;color:var(--soft);margin-top:6px}
+.real img{border-radius:12px}
+.parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 40px;margin-top:18px}.parts img{height:84px;width:auto;max-width:100%;object-fit:contain;object-position:left;background:#05070b;border-radius:8px}
+.signs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px 26px;margin:22px 0 0;padding:0;list-style:none}.signs li{display:flex;gap:12px;align-items:center;margin:0}.signs svg{flex:none;width:38px;height:38px;background:#0b0e14;border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:16px}th,td{text-align:start;vertical-align:top;padding:10px 14px 10px 0;border-bottom:1px solid var(--line)}thead th{border-bottom:2px solid var(--ink)}
+.tint{background:var(--tint)}
+.bar{display:flex;height:58px;border-radius:10px;overflow:hidden;margin:16px 0 6px}.bar i{display:block;position:relative;background:color-mix(in srgb,var(--field) 22%,transparent);border-inline-end:3px solid var(--bg);font-style:normal}.bar b{display:flex;align-items:center;padding-inline-start:10px;height:100%;background:var(--field);color:#fff;font-size:20px}
+.keys{display:grid;grid-template-columns:40fr 25fr 35fr;gap:14px}.keys p{margin:0;font-size:16px}
+.ask{background:var(--field);color:#fff}.ask .two h3{margin-bottom:6px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:18px}.pair figure{margin:0}.pair img{border-radius:12px}.ask figcaption{color:#fff}
+@media(max-width:700px){.two,.parts,.pair{grid-template-columns:minmax(0,1fr)}.strips{padding:8px;margin-inline:-8px}.strips div{grid-template-columns:minmax(0,1fr);gap:3px}.parts img{height:auto;max-height:78px}.keys{grid-template-columns:minmax(0,1fr)}
+table{font-size:15px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:3.4em}.stack td::before{content:attr(data-l);float:inline-start;width:3em;margin-inline-start:-3.4em;font-weight:800;color:var(--blue)}.stack th{border:0;padding:0}}
+</style></head><body>
+<header class="band top"><div class="in"><h1>PSC কার্ডের তিন মকআপ</h1>
+<p>আমার সাজেশন নকশা A, “সিঁড়ি”। টাইমফ্রেমগুলো H4 থেকে M1 পর্যন্ত সব সময় একই জায়গায় থাকে, আর M5 সবচেয়ে বড়। নিচে তিনটিই আপনার অ্যাপের আসল চার্টের ওপর দেখুন।</p>
+<p>চার্ট ও অন্য সব কার্ড আসল মুহূর্তের। শুধু নতুন কার্ডের লেখা নমুনা, ইঞ্জিন এখনো লেখা হয়নি।</p></div></header>
+
+<section class="view band"><div class="in"><div class="ctl" id="ctl"></div><p id="say" aria-live="polite"></p><img id="pic" alt=""></div></section>
+
+<section class="band"><div class="in"><h2>তিন নকশা, ছয় অবস্থায়</h2><div id="designs"></div></div></section>
+
+<section class="band tint"><div class="in"><h2>ফোনের PiP-র মাপে</h2><p>ফোনে PiP জানালা সাধারণত এমন ছোট হয়। একই দ্বন্দ্বের মুহূর্ত, তিন নকশায়। ফোনে এই পেজ খুললে মাপটি আসলের কাছাকাছি।</p><div class="real" id="real"></div></div></section>
+
+<section class="band"><div class="in"><h2>পাশাপাশি তুলনা</h2>
+<table class="stack"><thead><tr><th></th><th>A সিঁড়ি</th><th>B দড়ি টানাটানি</th><th>C দামের রেল</th></tr></thead><tbody id="cmp"></tbody></table>
+<h3 style="margin-top:28px">কেন A</h3>
+<p>দক্ষ Price Action ট্রেডার বড় টাইমফ্রেম থেকে ছোটটিতে নামেন। A ঠিক সেই ক্রমে সাজানো, তাই বাঁ থেকে ডানে একবার চোখ বোলালেই পড়া শেষ। ঘর নড়ে না বলে M5 খুঁজতে হয় না। B দ্বন্দ্ব সবচেয়ে ভালো দেখায়, কিন্তু ঘরগুলো জায়গা বদলায়। C দাম সবচেয়ে ভালো দেখায়, কিন্তু PiP-তে তার টাইমফ্রেমের লেখা সবচেয়ে ছোট।</p></div></section>
+
+<section class="band tint"><div class="in"><h2>নকশা A কীভাবে পড়বেন</h2><div class="parts">
+<div><img src="png/part-chip.webp" alt="উত্তরের ঘর: 78 BULLISH 5/6 AGREE"><p><b>উত্তর।</b> দিক, স্কোর, আর ৬টির কয়টি টাইমফ্রেম একমত। দ্বন্দ্ব হলে ঘরটি হলুদ হয় এবং কোনো দিক দেয় না। স্কোর জেতার সম্ভাবনা নয়, তাই % চিহ্ন নেই।</p></div>
+<div><img src="png/part-steps.webp" alt="H4, H1, M30 ও M15-এর ঘর"><p><b>বড় ছবি।</b> H4 ও H1 বলে কোন পক্ষ এগিয়ে, M30 ও M15 বলে Setup তৈরি হচ্ছে কি না। ঘর যত উজ্জ্বল, প্যাটার্ন তত জোরালো।</p></div>
+<div><img src="png/part-five.webp" alt="M5-এর ঘর: DOUBLE BOTTOM ও দুটি দাম"><p><b>M5, মূল ঘর।</b> প্যাটার্নের নাম, Trigger (টিক) ও Invalidation (ক্রস)। নিচের দাগের সাদা খাঁজটি Trigger, বাঁ প্রান্তটি Invalidation। রং খাঁজ পেরোলে দাম Trigger ছাড়িয়েছে।</p></div>
+<div><img src="png/part-one.webp" alt="M1-এর ঘর"><p><b>M1, এন্ট্রির সময়।</b> M5-এর প্যাটার্নকে M1 সমর্থন করছে কি না।</p></div></div>
+<ul class="signs" id="signs"></ul></div></section>
+
+<section class="band"><div class="in"><h2>ইঞ্জিনের পরিকল্পনা</h2>
+<h3>স্কোর: ০ থেকে ১০০, তিন ভাগে</h3>
+<div class="bar" role="img" aria-label="উদাহরণ: প্যাটার্ন ৪০-এ ৩৪, প্রেক্ষাপট ২৫-এ ২২, মিল ৩৫-এ ২২, মোট ৭৮"><i style="width:40%"><b style="width:85%">৩৪</b></i><i style="width:25%"><b style="width:88%">২২</b></i><i style="width:35%;border:0"><b style="width:63%">২২</b></i></div>
+<div class="keys"><p><b>M5 প্যাটার্ন, ৪০।</b> গড়ন কতটা নিখুঁত, কোন অবস্থায় আছে, কতটা টাটকা।</p><p><b>প্রেক্ষাপট, ২৫।</b> আগের চাল ১০, অবস্থান ১০, Volume ৫।</p><p><b>টাইমফ্রেমের মিল, ৩৫।</b> M15 ১৩, M30 ৬, H1 ৬, M1 ৬, H4 ৪। বিপরীত হলে বিয়োগ হয়।</p></div>
+<p>উদাহরণটি উপরের Bullish ছবির: ৩৪ + ২২ + ২২ = ৭৮। M15 বা বড় টাইমফ্রেম স্পষ্ট উল্টো দিকে থাকলে কার্ড কোনো দিক দেয় না, দ্বন্দ্ব দেখায়, আর স্কোর ৪৯-এর উপরে ওঠে না।</p>
+<h3 style="margin-top:26px">যে ১৫টি প্যাটার্ন থাকবে</h3>
+<table class="kept"><tbody>
+<tr><td><b>ক্যান্ডেল</b></td><td>Pin Bar (Hammer, Shooting Star), Engulfing, Morning/Evening Star, Inside Bar</td></tr>
+<tr><td><b>Reversal</b></td><td>Double, Triple, Head &amp; Shoulders</td></tr>
+<tr><td><b>Continuation</b></td><td>Flag, Pennant, Triangle, Wedge</td></tr>
+<tr><td><b>দামের আচরণ</b></td><td>Compression, Breakout, Failed Breakout, Liquidity Sweep</td></tr></tbody></table>
+<p>প্রথম তিন দল আপনার পুরোনো Detector দিয়েই ধরা হবে, না বদলে। তাদের সব সীমা ATR ও ক্যান্ডেলের সংখ্যায়, তাই অন্য টাইমফ্রেমেও খাটে। শেষ দলের Detector PSC নিজে লিখবে।</p>
+<p><b>বাদ:</b> Doji, Harami, Tweezer, Three Soldiers/Crows, Piercing/Dark Cloud, Kicker, Island, Abandoned Baby, Cup &amp; Handle, Rounding, Harmonic, Diamond, Broadening। কারণ: গ্যাপ লাগে, নিজের স্পষ্ট পক্ষ নেই, চোখের আন্দাজে চেনা হয়, অথবা রাখা কোনো প্যাটার্নেরই আরেক রূপ।</p>
+<div class="two" style="margin-top:26px"><div><h3>যে নিয়ম মানবে</h3><ul><li>নিশ্চিত হয় শুধু বন্ধ ক্যান্ডেলে, পরে বদলায় না।</li><li>আগে পতন না থাকলে Hammer কোনো Reversal নয়।</li><li>পুরোনো প্যাটার্নের গুরুত্ব নিজের টাইমফ্রেমের ক্যান্ডেল গুনে কমে।</li><li>একই চাল M1, M5 ও M15-এ ধরা পড়লে তিনটি প্রমাণ গোনা হয় না।</li></ul></div>
+<div><h3>ডেটা</h3><ul><li>M1, M5 ও M15 অ্যাপে আছে, শুধু পড়বে।</li><li>M30, H1 ও H4 Binance থেকে, শুরুতে একবার, পরে শুধু ক্লোজের সময়।</li><li>M3 ও H2 বাদ: পাশের টাইমফ্রেমের একই চাল আবার দেখায়, নতুন তথ্য দেয় না।</li><li>ভারী হিসাব ক্যান্ডেল বন্ধে একবার।</li></ul></div></div></div></section>
+
+<section class="band ask"><div class="in"><h2>আপনার দুটি সিদ্ধান্ত লাগবে</h2><div class="two">
+<div><h3>১. কোন নকশা তৈরি করব?</h3><p>আমার সাজেশন A।</p></div>
+<div><h3>২. PiP-র ছবি এক সারি লম্বা করব?</h3><p>এর জন্য <b>src/ui/videoPip.js</b>-এ একটি লাইন বদলাতে হবে। ফাইলটি আপনার অনুমোদিত তালিকায় নেই, তাই জিজ্ঞাসা করছি। আমার সাজেশন: হ্যাঁ।</p></div></div>
+<div class="pair"><figure><img src="png/how-same.webp" width="1280" height="862" alt="PiP-র মাপ আগের মতো, চার্ট ছোট" loading="lazy"><figcaption><b>না হলে:</b> চওড়া PiP-তে চার্ট ১৭% নিচু হয়, আর বাঁ দিকের “SMC 5/10 62%” ও “WAITS RETURN” লেখা হারিয়ে যায়।</figcaption></figure>
+<figure><img src="png/A-clash-wide.webp" width="1280" height="941" alt="PiP এক সারি লম্বা, চার্ট আগের মাপে" loading="lazy"><figcaption><b>হ্যাঁ হলে:</b> চওড়া PiP-তে চার্ট আগের মাপেই থাকে, কোনো লেখা হারায় না। জানালাটি প্রায় ৯% লম্বা হয়।</figcaption></figure></div></div></section>
+<script>{
+const $=i=>document.getElementById(i),pick={d:'A',s:'bull',z:'wide'};
+const D={A:'A সিঁড়ি',B:'B দড়ি টানাটানি',C:'C দামের রেল',0:'এখনকার অ্যাপ'},S={bull:'Bullish',bear:'Bearish',clash:'দ্বন্দ্ব',calm:'প্যাটার্ন নেই',old:'LIVE নয়',wait:'অপেক্ষা'},Z={wide:'PiP চওড়া',tall:'PiP সরু',board:'পেজ'};
+const size={wide:[1280,941],tall:[767,1364],board:[1040,1551]},max={wide:900,tall:430,board:520};
+const say={bull:'M5-এ Double Bottom নিশ্চিত। ৬টির ৫টি টাইমফ্রেম উপরের দিকে, H1 Inside Bar-এ চেপে আছে, এখনো পক্ষ নেয়নি।',bear:'M5-এ Bear Flag নিশ্চিত। ৬টির ৫টি টাইমফ্রেম নিচের দিকে, M1-এর Double ব্যর্থ হয়েছে।',clash:'M5, M15 ও M1 উপরে, কিন্তু M30, H1 ও H4 নিচে। কার্ড কোনো দিক দেয় না, হলুদ রঙে দ্বন্দ্বটাই দেখায়।',calm:'কোনো টাইমফ্রেমে কার্যকর প্যাটার্ন নেই। কার্ড জানায় বাজার পাশাপাশি চলছে, আর কোন দুই দাম ভাঙলে নজর দিতে হবে।',old:'সংযোগ নেই। শেষ জানা ফল ম্লান হয়ে থাকে, আর কমলা লেখা বলে কত মিনিট পুরোনো।',wait:'M30, H1 ও H4-এর ক্যান্ডেল এখনো আসেনি। একই মাপের কার্ড অপেক্ষা দেখায়, আন্দাজ করে না।'};
+const row=(n,k,o)=>`<div role="group" aria-label="${n}"><span>${n}</span>${Object.entries(o).sort((a,b)=>(a[0]==='0')-(b[0]==='0')).map(([v,t])=>`<button id="b-${k}-${v}" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
+$('ctl').innerHTML=row('নকশা','d',D)+row('অবস্থা','s',S)+row('মাপ','z',Z);
+const show=()=>{for(const b of $('ctl').querySelectorAll('button'))b.setAttribute('aria-pressed',pick[b.dataset.k]===b.dataset.v);
+ const now=pick.d==='0',s=now&&pick.s==='wait'?'bull':pick.s,p=$('pic');p.width=size[pick.z][0];p.height=now&&pick.z==='wide'?862:size[pick.z][1];p.style.width=`min(100%,${max[pick.z]}px)`;p.src=`png/${pick.d}-${s}-${pick.z}.webp`;p.alt=`${D[pick.d]}, ${S[pick.s]}, ${Z[pick.z]}`;
+ $('say').textContent=now?(pick.s==='old'?'এখন LIVE না থাকলে PSC-এর টাইলটি একেবারেই আঁকা হয় না।':'এখন PSC শুধু উপরের ডান কোণের ছোট ধূসর % লেখাটি। প্যাটার্নের নাম, অবস্থা বা দাম কিছুই বলে না।'):say[pick.s]};
+$('ctl').addEventListener('click',e=>{const b=e.target.closest('button');if(b){pick[b.dataset.k]=b.dataset.v;show()}});show();
+const T={A:['সিঁড়ি','চার্টের ঠিক নিচে বসে। H4 থেকে শুরু করে ধাপে ধাপে M5-এ নামে, শেষে M1। M5-এর ঘরটি সবচেয়ে চওড়া, তার ভেতরেই প্যাটার্নের নাম ও দুটি দাম।',['ঘরের জায়গা কখনো বদলায় না, না খুঁজেই M5 পাওয়া যায়।','কোন ধাপে গিয়ে দিক উল্টেছে, রং দেখেই ধরা যায়।','অ্যাপের নিচের সারিগুলোর মতোই সাজানো।'],['দাম Trigger থেকে কত দূরে, তা শুধু সরু একটি দাগে দেখায়।','দুই পক্ষের মোট জোর B-র মতো এক নজরে বোঝা যায় না।']],
+B:['দড়ি টানাটানি','উপরের সারির নিচে, ক্যান্ডেলের ওপরে বসে। যে টাইমফ্রেম নিচে টানে সে বাঁয়ে, যে উপরে টানে সে ডানে। মাঝখানে স্কোর।',['কোন পক্ষ কত শক্তিশালী, এক নজরেই বোঝা যায়।','দ্বন্দ্ব তিনটির মধ্যে সবচেয়ে স্পষ্ট।'],['টাইমফ্রেমের ঘর জায়গা বদলায়, প্রতিবার খুঁজতে হয়।','M5-এর ঘর আর তার প্যাটার্নের নাম আলাদা জায়গায়, চোখ দুবার যায়।','দাম Trigger থেকে কত দূরে, তা দেখায় না।']],
+C:['দামের রেল','চার্টের ঠিক নিচে বসে। মাঝের রেলে Invalidation, Trigger ও এখনকার দাম। ডানে ছয় টাইমফ্রেমের ছোট ছক।',['এন্ট্রি থেকে দাম কত দূরে আর কোথায় প্যাটার্ন বাতিল, সবচেয়ে পরিষ্কার।','দিকের ঘরটি সবচেয়ে উজ্জ্বল।'],['টাইমফ্রেমের লেখা তিনটির মধ্যে সবচেয়ে ছোট।','রেল ও স্কোরের নিচের ছয়টি দাগ পড়া শিখতে হয়।','Bearish হলে রেল উল্টে যায়, ক্রস চলে যায় ডানে।']]};
+const li=a=>`<ul>${a.map(t=>`<li>${t}</li>`).join('')}</ul>`;
+$('designs').innerHTML=Object.entries(T).map(([d,[n,t,good,bad]])=>`<article class="design"><h3>${d}: ${n}${d==='A'?'<span class="tag">আমার সাজেশন</span>':''}</h3><p>${t}</p><div class="strips">${Object.entries(S).map(([s,w])=>`<div><span>${w}</span><picture><source media="(max-width:700px)" srcset="png/${d}-${s}-slim.webp"><img src="png/${d}-${s}-card.webp" alt="নকশা ${d}, ${w}" loading="lazy"></picture></div>`).join('')}</div><div class="two"><div><h4>সুবিধা</h4>${li(good)}</div><div><h4>অসুবিধা</h4>${li(bad)}</div></div></article>`).join('');
+$('real').innerHTML=['A','B','C'].map(d=>`<figure><img src="png/${d}-clash-wide.webp" width="1280" height="941" alt="নকশা ${d}, PiP-র মাপে" loading="lazy"><figcaption>${D[d]}</figcaption></figure>`).join('');
+$('cmp').innerHTML=[['জায়গা','চার্টের ঠিক নিচে','ক্যান্ডেলের ওপরে','চার্টের ঠিক নিচে'],['আগে চোখে পড়ে','দিক ও স্কোর, তারপর M5','দুই পক্ষের টান','দিক, তারপর দামের জায়গা'],['টাইমফ্রেমের ঘর','সব সময় একই জায়গায়','দিক বদলালে সরে যায়','একই জায়গায়, দুই সারিতে'],['পেজে চার্ট কতটা নিচু হয়','৭%','৮%','৭%'],['সরু PiP-তে','৪%','৪%','৪%'],['চওড়া PiP-তে (এক সারি লম্বা হলে)','একই থাকে','২%','একই থাকে'],['অন্য লেখা হারায়','না','না','না']].map(([h,...c])=>`<tr><th scope="row">${h}</th>${c.map((t,i)=>`<td data-l="${'ABC'[i]}">${t}</td>`).join('')}</tr>`).join('');
+const up='M19 9 30 28H8Z',g='#22c58b',m='#aab2c3',ln=(d,c,w=3.4,x='')=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${x}/>`;
+$('signs').innerHTML=[[`<path d="${up}" fill="${g}"/>`,'ভরা: নিশ্চিত, ক্যান্ডেল বন্ধ হয়েছে'],[ln(up,g),'ফাঁপা: প্রস্তুত, Trigger-এর অপেক্ষায়'],[`<path d="${up}" fill="none" stroke="${g}" stroke-width="3.4" stroke-dasharray="3.6 3"/>`,'ফোঁটা: তৈরি হচ্ছে, বা চলতি ক্যান্ডেলের আভাস'],[ln('M12 12 26 26M26 12 12 26',m),'ধূসর ক্রস: প্যাটার্ন ব্যর্থ'],[ln('M11 15H27M11 23H27','#eef1f7'),'দুই দাগ: দাম চেপে আছে, পক্ষ নেই'],[ln('M11 26 26 12M18 12H26V20',m,3),'সরু তীর: প্যাটার্ন নেই, শুধু বাজারের চলন'],[ln('M10 20 16 26 28 13',g),'দামের আগে টিক: Trigger পার হয়েছে'],[ln('M13 29V10','#eef1f7',3)+'<path d="M14 9 28 14 14 20Z" fill="#eef1f7"/>','দামের আগে পতাকা: Trigger এখনো বাকি'],[ln('M12 12 26 26M26 12 12 26','#eef1f7'),'দামের আগে ক্রস: এখানে গেলে প্যাটার্ন বাতিল']].map(([p,t])=>`<li><svg viewBox="0 0 38 38" aria-hidden="true">${p}</svg><span>${t}</span></li>`).join('');
+}</script></body></html>
