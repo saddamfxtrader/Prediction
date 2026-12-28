@@ -1,0 +1,183 @@
+{
+ "checks": {
+  "counted": true,
+  "all but the ones that remember have a mark": true,
+  "14 and 33 ask for as many as they need": true,
+  "loaded again: the same count, nothing asked for twice": true,
+  "no error in the page": true
+ },
+ "made up": true,
+ "at": "2026-12-28T06:35:00.000Z",
+ "count": {
+  "buy": 9,
+  "sell": 13
+ },
+ "marks": {
+  "1": [
+   48387.61,
+   48412.04292996432
+  ],
+  "2": [
+   -0.17410894863215293,
+   0
+  ],
+  "3": [
+   47.31699722654791,
+   50
+  ],
+  "4": [
+   48387.61,
+   48358.13021747242
+  ],
+  "5": [
+   45.743165895858404,
+   50
+  ],
+  "6": [
+   -55.04867999999792,
+   -65.13192186734611
+  ],
+  "7": [
+   48387.61,
+   48550
+  ],
+  "8": [
+   48387.61,
+   48358.34970291291
+  ],
+  "9": [
+   48387.61,
+   48401.47666666666
+  ],
+  "10": [
+   48387.61,
+   48351.67
+  ],
+  "11": null,
+  "12": null,
+  "14": [
+   1.83,
+   1.865
+  ],
+  "15": [
+   0.00013827233810724326,
+   0.00019212559304220095
+  ],
+  "16": null,
+  "17": [
+   0.0847457627118644,
+   1
+  ],
+  "18": [
+   63.99,
+   63.96499999999999
+  ],
+  "19": [
+   -199443161.52693182,
+   -138886821.74634993
+  ],
+  "20": [
+   20,
+   50
+  ],
+  "21": [
+   31.10743169398907,
+   31.086855658681998
+  ],
+  "22": [
+   -0.8734074335508227,
+   0
+  ],
+  "23": [
+   3.498641515575658,
+   0
+  ],
+  "24": null,
+  "26": [
+   -1.5245114808948301,
+   -2.6230365680748644
+  ],
+  "33": [
+   0.71,
+   0.6549999999999999
+  ],
+  "35": [
+   1.0008133333333333,
+   1.0007957142857145
+  ]
+ },
+ "without a mark": [
+  11,
+  12,
+  16,
+  24
+ ],
+ "requests": [
+  {
+   "url": "https://data-api.binance.vision/api/v3/klines?symbol=ETHUSDT&interval=5m&limit=302",
+   "status": 200,
+   "kb": 15.3
+  },
+  {
+   "url": "https://data-api.binance.vision/api/v3/ticker?type=MINI&windowSize=2h&symbols=%5B%22ETHUSDT%22%2C%22BNBUSDT%22%2C%22SOLUSDT%22%2C%22XRPUSDT%22%2C%22DO",
+   "status": 200,
+   "kb": 1.3
+  },
+  {
+   "url": "https://data-api.binance.vision/api/v3/depth?symbol=BTCUSDT&limit=2500",
+   "status": 200,
+   "kb": 24.7
+  },
+  {
+   "url": "https://www.deribit.com/api/v2/public/get_book_summary_by_instrument?instrument_name=BTC-PERPETUAL",
+   "status": 200,
+   "kb": 0.4
+  },
+  {
+   "url": "https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=5m&limit=8",
+   "status": 200,
+   "kb": 0.6
+  },
+  {
+   "url": "https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=300&start=2026-12-28T02:35:00.000Z&end=2026-12-28T06:35:29.704Z",
+   "status": 200,
+   "kb": 1.1
+  },
+  {
+   "url": "https://www.deribit.com/api/v2/public/get_funding_chart_data?instrument_name=BTC-PERPETUAL&length=8h",
+   "status": 200,
+   "kb": 8.2
+  },
+  {
+   "url": "https://www.deribit.com/api/v2/public/get_last_trades_by_currency?currency=BTC&kind=option&count=1000&start_timestamp=…&end_timestamp=…",
+   "status": 200,
+   "kb": 2.1
+  },
+  {
+   "url": "https://www.deribit.com/api/v2/public/get_book_summary_by_currency?currency=BTC&kind=option",
+   "status": 200,
+   "kb": 45.6
+  },
+  {
+   "url": "https://www.deribit.com/api/v2/public/get_volatility_index_data?currency=BTC&start_timestamp=…&end_timestamp=…&resolution=60",
+   "status": 200,
+   "kb": 0.6
+  },
+  {
+   "url": "https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=BTCUSDT&period=5m&limit=12",
+   "status": 200,
+   "kb": 0.8
+  },
+  {
+   "url": "https://www.okx.com/api/v5/public/liquidation-orders?instType=SWAP&uly=BTC-USDT&state=filled&limit=100",
+   "status": 200,
+   "kb": 1.6
+  },
+  {
+   "url": "https://data-api.binance.vision/api/v3/klines?symbol=USDCUSDT&interval=5m&limit=50",
+   "status": 200,
+   "kb": 2.2
+  }
+ ],
+ "kb": 104
+}

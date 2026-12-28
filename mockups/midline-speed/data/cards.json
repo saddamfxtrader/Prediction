@@ -1,0 +1,55 @@
+{
+ "2025": {
+  "before": {
+   "the leading card is on RSI's side %": 88.1,
+   "the lead stays, minutes on the average": 46,
+   "BUY less SELL on the average": -0.16,
+   "nine or more apart %": 34,
+   "opinions of their own": 8.4
+  },
+  "now": {
+   "the leading card is on RSI's side %": 93.8,
+   "the lead stays, minutes on the average": 40,
+   "BUY less SELL on the average": 0.03,
+   "nine or more apart %": 58,
+   "opinions of their own": 5.5
+  }
+ },
+ "2026": {
+  "before": {
+   "the leading card is on RSI's side %": 87.7,
+   "the lead stays, minutes on the average": 47,
+   "BUY less SELL on the average": -0.22,
+   "nine or more apart %": 38,
+   "opinions of their own": 8.5
+  },
+  "now": {
+   "the leading card is on RSI's side %": 93.6,
+   "the lead stays, minutes on the average": 41,
+   "BUY less SELL on the average": -0.03,
+   "nine or more apart %": 59,
+   "opinions of their own": 5.7
+  }
+ },
+ "votes": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  12,
+  14,
+  20,
+  21,
+  22,
+  23,
+  26,
+  33,
+  35
+ ]
+}

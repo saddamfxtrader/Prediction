@@ -1346,9 +1346,11 @@ BTCUSDT spot, ২০২৫-১০-০১ থেকে ২০২৬-০৬-৩০
 
 ![আসল মুহূর্তে দুই কার্ড: BUY এগিয়ে, SELL এগিয়ে, সমান, এখনকার মতো, বাইরের উৎস বন্ধ, LIVE নয়](docs/pip-midline.png)
 
-(অ্যাপের আসল ইঞ্জিন ও আঁকার কোডে, ডিসেম্বর ২০২৬-এর আসল BTCUSDT ক্যান্ডেলে। আগের মুহূর্তগুলোতে মাত্র ১৭টি ভোট, কারণ Order Book, Option, Open Interest, Funding ও Liquidation-এর অতীত ফ্রি পাওয়া যায় না।)
+(অ্যাপের আসল আঁকার কোডে, ডিসেম্বর ২০২৬-এর আসল BTCUSDT ক্যান্ডেলে; কার্ডের চেহারা এখনো এটিই, কিন্তু ছবির ভোটের সংখ্যাগুলো আগের setting-এর। পুরোনো মুহূর্তগুলোতে মাত্র ১৭টি ভোট, কারণ Order Book, Option, Open Interest, Funding ও Liquidation-এর অতীত ফ্রি পাওয়া যায় না।)
 
 > ⚠️ **এটি জেতার সম্ভাবনা নয়, ট্রেডের সংকেতও নয়।** কার্ড শুধু বলে কতটি ইন্ডিকেটর এখন নিজের মাঝের কোন পাশে আছে। পরের ক্যান্ডেল মেলে কি না, তা পরীক্ষা করা হয়নি।
+
+**গতি:** RSI তার ৫০-এর এক পাশে গড়ে প্রায় ৪২ মিনিট থাকে। বাকিগুলোর setting এমনভাবে বাছা, যেন তারাও নিজের মাঝের এক পাশে প্রায় ততক্ষণই থাকে (নিচে, আর যেগুলো মেলেনি)।
 
 **নিয়ম একটাই:** মান নিজের Middle Level-এর ওপরে থাকলে BUY, নিচে থাকলে SELL। সবার ভোট সমান, কত দূরে আছে তা গোনা হয় না। ঠিক মাঝে থাকলে বা ডেটা না থাকলে কোনো কার্ডেই গোনা হয় না, আন্দাজও করা হয় না।
 
@@ -1369,83 +1371,78 @@ BTCUSDT spot, ২০২৫-১০-০১ থেকে ২০২৬-০৬-৩০
 
 | # | ইন্ডিকেটর | কী মাপা হয় | Middle Level | উৎস |
 |---:|---|---|---|---|
-| 1 | EMA | দাম | EMA 50 লাইন | অ্যাপের M5 |
-| 2 | ADX | (+DI) − (−DI), 14 | 0 | অ্যাপের M5 |
+| 1 | EMA | দাম | EMA 27 লাইন | অ্যাপের M5 |
+| 2 | ADX | (+DI) − (−DI), 8 | 0 | অ্যাপের M5 |
 | 3 | RSI | RSI 14 | 50 | অ্যাপের M5 |
-| 4 | ATR | দাম | Supertrend লাইন (10, 3) | অ্যাপের M5 |
-| 5 | Volume | শেষ ২০ ক্যান্ডেলের Volume-এ ওঠা ক্যান্ডেলের ভাগ | 50% | অ্যাপের M5 |
-| 6 | CVD | আজকের Taker Buy − Sell (UTC দিন) | 0 | অ্যাপের M5 |
-| 7 | Volume Profile | দাম | শেষ ২৪ ঘণ্টার POC | অ্যাপের M5 |
-| 8 | VWAP | দাম | আজকের VWAP | অ্যাপের M5 |
-| 9 | Pivot Points | দাম | আগের দিনের Pivot (P) | অ্যাপের M5 |
-| 10 | ZigZag | দাম | শেষ High ও Low-এর মাঝ (3 ATR) | অ্যাপের M5 |
-| 11 | DOM | দামের কাছের Order Book-এ Bid-এর ভাগ (সর্বোচ্চ ±0.5%, দুই পাশে সমান দূর) | 50% | Binance Spot |
-| 12 | Open Interest | OI-এর বদল × দামের দিক, এক ক্যান্ডেলে | 0 | Deribit |
+| 4 | ATR | দাম | Supertrend লাইন (10, 1.1) | অ্যাপের M5 |
+| 5 | Volume | Volume-এ ওঠা ক্যান্ডেলের ভাগ (RSI-এর মতো চলতি গড়, 14) | 50% | অ্যাপের M5 |
+| 6 | CVD | Taker Buy − Sell-এর চলতি যোগফল | নিজের EMA 9 | অ্যাপের M5 |
+| 7 | Volume Profile | দাম | শেষ ৪ ঘণ্টার POC | অ্যাপের M5 |
+| 8 | VWAP | দাম | শেষ ২৬ ক্যান্ডেলের VWAP | অ্যাপের M5 |
+| 9 | Pivot Points | দাম | ৩০ মিনিট আগে শেষ হওয়া ২ ঘণ্টার Pivot (P) | অ্যাপের M5 |
+| 10 | ZigZag | দাম | শেষ High ও Low-এর মাঝ (2.6 ATR) | অ্যাপের M5 |
+| 11 | DOM | দামের কাছের Order Book-এ Bid-এর ভাগ (সর্বোচ্চ ±1%, দুই পাশে সমান দূর), ৩ ক্যান্ডেলের গড় | নিজের ৯০ মিনিটের গড় | Binance Spot |
+| 12 | Open Interest | শেষ ১০ ক্যান্ডেলে খোলা নতুন পজিশন × দামের দিক | 0 | Deribit |
 | 13 | COT | — | — | সপ্তাহে একবার আসে: গোনা হয় না |
-| 14 | Short Interest (বিকল্প) | Long/Short Ratio | নিজের ২ ঘণ্টার গড় | Binance Futures |
-| 15 | Funding Rate | এই মুহূর্তের Funding | নিজের ২ ঘণ্টার গড় | Deribit |
-| 16 | Liquidation Heatmap | সবচেয়ে নতুন ১০০টি Liquidation-এ Short-এর ভাগ | 50% | OKX |
-| 17 | Put/Call Ratio (উল্টো) | Put ÷ Call, ২৪ ঘণ্টার Volume | 1.0 | Deribit |
-| 18 | VIX (বিকল্প, উল্টো) | DVOL, মিনিটের মান | নিজের ৪৫ মিনিটের গড় | Deribit |
-| 19 | GEX | দাম | Zero Gamma Level | Deribit |
-| 20 | A/D Line | ২০ কয়েনের কতটি ২৪ ঘণ্টায় উঠেছে | 50% | Binance Spot |
-| 21 | RS Line | BTC ÷ ETH | নিজের EMA 50 | Binance Spot |
-| 22 | Correlation | ETH-এর সাথে Correlation (50) × ETH-এর দিক | 0 | Binance Spot |
-| 23 | Seasonality | আগের ৩ দিনে দিনের এই ঘণ্টায় M5-এর গড় চলন | 0 | অ্যাপের M5 |
-| 24 | IV Skew | 25Δ Call IV − Put IV, প্রায় ৩০ দিনের | 0 | Deribit |
+| 14 | Short Interest (বিকল্প) | Long/Short Ratio | নিজের ৪০ মিনিটের গড় | Binance Futures |
+| 15 | Funding Rate | Funding, ২ ক্যান্ডেলের গড় | নিজের ২ ঘণ্টার গড় | Deribit |
+| 16 | Liquidation Heatmap | শেষ ২৫ মিনিটের Liquidation-এ Short-এর ভাগ (একটিও না থাকলে ভোট নেই) | 50% | OKX |
+| 17 | Put/Call Ratio (উল্টো) | Put ÷ Call, শেষ ৪০ মিনিটে কেনা Option | 1.0 | Deribit |
+| 18 | VIX (বিকল্প, উল্টো) | DVOL, মিনিটের মান | নিজের ৮০ মিনিটের গড় | Deribit |
+| 19 | GEX | এখনকার দামে ডিলারদের Gamma | নিজের EMA 27 | Deribit |
+| 20 | A/D Line | ২০ কয়েনের কতটি নিজের ২ ঘণ্টার VWAP-এর ওপরে | 50% | Binance Spot |
+| 21 | RS Line | BTC ÷ ETH | নিজের EMA 30 | Binance Spot |
+| 22 | Correlation | ETH-এর সাথে Correlation (50) × ETH তার EMA 27-এর কোন পাশে | 0 | Binance Spot |
+| 23 | Seasonality | আগের ৩ দিনে সামনের ৮০ মিনিটে M5-এর গড় চলন | 0 | অ্যাপের M5 |
+| 24 | IV Skew | 25Δ Call IV − Put IV, ঠিক ৩০ দিনের | নিজের ৮০ মিনিটের গড় | Deribit |
 | 25 | DIX | — | — | ব্রাউজারে পড়া যায় না: গোনা হয় না |
-| 26 | ETF Flows (বিকল্প) | Coinbase Premium: Binance-এর চেয়ে Coinbase-এ BTC কত দামি (ডলারে) | নিজের ৪ ঘণ্টার গড় | Coinbase, Binance Spot |
+| 26 | ETF Flows (বিকল্প) | Coinbase Premium: Binance-এর চেয়ে Coinbase-এ BTC কত দামি (ডলারে), ৩০ মিনিটের গড় | নিজের ৪ ঘণ্টার গড় | Coinbase, Binance Spot |
 | 27 | AAII | — | — | Fear & Greed দিনে একবার আসে: গোনা হয় না |
 | 28 | Yield Curve | — | — | প্রায় ২ সপ্তাহ পুরোনো ডেটা: গোনা হয় না |
 | 29 | High Yield Spread | — | — | ব্রাউজারে পড়া যায় না: গোনা হয় না |
 | 30 | Exchange Netflow | — | — | দিনে একবার আসে: গোনা হয় না |
 | 31 | MVRV Z-Score | — | — | দিনে একবার আসে; লাইভ দামে মাপলে RSI-এর নকল: গোনা হয় না |
 | 32 | P/E | — | — | ফ্রি উৎস নেই: গোনা হয় না |
-| 33 | Insider Ratio (বিকল্প) | Top Trader Ratio | নিজের ২ ঘণ্টার গড় | Binance Futures |
+| 33 | Insider Ratio (বিকল্প) | Top Trader Ratio | নিজের ১ ঘণ্টার গড় | Binance Futures |
 | 34 | Economic Surprise | — | — | ফ্রি উৎস নেই: গোনা হয় না |
-| 35 | Global Liquidity (বিকল্প, উল্টো) | USDC-র দাম USDT-তে: কমলে USDT-র চাহিদা বেশি | নিজের ১ ঘণ্টা ৪০ মিনিটের গড় | Binance Spot |
+| 35 | Global Liquidity (বিকল্প, উল্টো) | USDC-র দাম USDT-তে: কমলে USDT-র চাহিদা বেশি; ৩ ক্যান্ডেলের গড় | নিজের ৭০ মিনিটের গড় | Binance Spot |
 | 36 | Active Addresses | — | — | দিনে একবার আসে: গোনা হয় না |
 
-তাই সর্বোচ্চ **২৬টি** ভোট: ৪টির ফ্রি উৎস নেই, ৬টি খুব ধীর। Binance Futures না খুললে **২৪টি**, আর অ্যাপ খোলার প্রথম ক্যান্ডেলে Open Interest-ও বাদ থাকে (তার আগের ক্যান্ডেলের মান লাগে)।
+তাই সর্বোচ্চ **২৬টি** ভোট: ৪টির ফ্রি উৎস নেই, ৬টি খুব ধীর। Binance Futures না খুললে **২৪টি**, আর অ্যাপ খোলার পর শুরুতে আরও কম: Open Interest দ্বিতীয় ক্যান্ডেল থেকে ভোট দেয়, DOM ও IV Skew প্রায় ২৫ মিনিট পরে (এদের অতীত কোথাও পাওয়া যায় না, অ্যাপ নিজে জমায়)।
 
-**কেন ৬টি বাদ, ৬টি বদলানো** (মালিকের সিদ্ধান্ত)
-- ১২টি ইন্ডিকেটর একবার মাঝ পেরোলে গড়ে ২ থেকে ৫২ দিন এক পাশেই থাকত, M5 চার্টে যা-ই হোক। তাই একটি কার্ড সবসময় কয়েক ভোটে এগিয়ে শুরু করত।
-- দিনে একবার আসা সংখ্যাকে দিনের চেয়ে ছোট ভাগ করা যায় না। তাই যে ৬টির মিনিটে মিনিটে বা প্রতি ক্যান্ডেলে বদলানো ডেটা আছে (বা কাছাকাছি লাইভ বিকল্প), শুধু সেগুলো ছোট গড়ে মাপা হয়:
+**কেন ৬টি বাদ** (মালিকের সিদ্ধান্ত): এরা দিনে বা সপ্তাহে একবার আসে, তাই দিনের পর দিন এক পাশেই থাকত, M5 চার্টে যা-ই হোক। দিনে একবার আসা সংখ্যাকে দিনের চেয়ে ছোট ভাগ করা যায় না।
 
-| ইন্ডিকেটর | আগে গড়ে এক পাশে | এখন গড়ে এক পাশে |
-|---|---:|---:|
-| Coinbase Premium (ETF Flows) | ৩.৯ দিন | ১৪ মিনিট |
-| Funding Rate | ২.৬ দিন | ১৯ মিনিট |
-| DVOL (VIX) | ৪.৯ দিন | ৩৪ মিনিট |
-| USDT-র চাহিদা (Global Liquidity) | ৪৬ দিন | ৩৬ মিনিট |
-| Top Trader Ratio (Insider Ratio) | ৫২ দিন · ২.৬ দিন | ১.১ ঘণ্টা |
-| Long/Short Ratio (Short Interest) | ২.০ দিন · ৫.০ দিন | ১.৫ ঘণ্টা |
+**কেন setting-গুলো এমন** (মালিকের সিদ্ধান্ত): RSI মানদণ্ড, বাকিরা যেন তার সমান সময়ে মাঝ পেরোয়। ২০২৫-এ বাছা, ১ জানুয়ারি – ১৩ জুলাই ২০২৬-এ যাচাই, অ্যাপের নিজের কোডে। তখন RSI গড়ে ৪১.৭ মিনিট এক পাশে থেকেছে:
 
-(প্রথম চারটি ১২–২৬ ডিসেম্বর ২০২৬-এর M5 ক্লোজে, Funding শুধু এক দিনের। শেষ দুটি ২০২৫ · ১ জানুয়ারি – ১৩ জুলাই ২০২৬-এ। সব অ্যাপের নিজের কোডে।)
+| | আগে | এখন |
+|---|---|---|
+| পুরোনো ডেটায় মাপা ২০টি (RSI বাদে) | ১০ মিনিট থেকে ১০.৫ ঘণ্টা | ৩৯–৪৬ মিনিট |
+| অল্প দিনের ডেটায় মাপা Funding, DVOL, Gamma | ২৪ মিনিট থেকে ১৪.৫ ঘণ্টা | ৪০–৪৩ মিনিট |
+| Liquidations | ৩.৭ ঘণ্টা | প্রায় ৭০–৭৮ মিনিট: **মেলেনি**, বাজারে সব সময় দুই পক্ষ Liquidated হয় না |
+| IV Skew | কখনো পেরোত না | পেরোতে পারে, কিন্তু কত সময় লাগে **এখনো মাপা যায়নি** |
 
-শেষ দুটি পরে ধরা পড়েছে: 1.0-এর সাথে মাপলে Top Trader Ratio ২০২৫-এর ৯৯% সময় BUY বলত। দুটি মিলে BUY-কে গড়ে প্রায় ১ ভোট এগিয়ে রাখত; এখন সেই ঝোঁক নেই।
+প্রতিটির আলাদা মাপ, কারণ ও খরচ: [`mockups/midline-speed/README.md`](mockups/midline-speed/README.md)।
 
 **যা মনে রাখা ভালো**
-- এই ৬টি এখন বলে মান **কোন দিকে যাচ্ছে**, কোথায় আছে তা নয়। Funding ধনাত্মক হয়েও নিজের গড়ের নিচে নামলে ভোট SELL। Long/Short Ratio 1-এর ওপরে থেকেও কমতে থাকলে তাই।
-- দ্রুত মানে ভুল মোড়ও বেশি: Coinbase Premium-এর প্রায় অর্ধেক মোড় পরের ক্যান্ডেলেই উল্টে যায়। এই দ্রুত ভোটগুলো পরের ৫ মিনিটের দামের সাথে ৪৮–৫২% বার মিলেছে, অর্থাৎ কয়েন টসের মতো (Funding, Long/Short ও Top Trader Ratio মাপা হয়নি)।
-- সব ভোট আলাদা মত নয়: EMA, RSI, ATR, Volume Profile, VWAP, Pivot ও ZigZag একই দামকে আলাদা রেখার সাথে মাপে, তাই জোরালো চলনে একসাথে ঘোরে। পুরোনো ডেটায় মাপা ২২টি ভোটে আলাদা মত প্রায় ১০টি, আর ২২-এর ১৫ বা বেশি এক কার্ডে ওঠে প্রায় ৪৫% ঘণ্টায়: বড় ব্যবধান বিরল কিছু নয় ([`mockups/true-votes/README.md`](mockups/true-votes/README.md))।
+- **গতি মেলে, মুহূর্ত সবার মেলে না।** DOM, Long/Short, Funding, Put/Call, Relative Strength, Seasonality, Coinbase Premium, Top Traders ও USDT Demand ৬০%-এর কম সময় RSI-এর পাশে থাকে, কারণ এরা দাম মাপে না। এদের উল্টে বা দাম ঢুকিয়ে নকল মিল বানানো হয়নি।
+- **বেশি মিল মানে কম আলাদা মত:** পুরোনো ডেটায় মাপা ১৯টি ভোটে আলাদা মত এখন প্রায় ৫–৬টি, আগে ছিল ৮–৯টি। EMA 27 আর RSI 14 একই অঙ্কের দুই চেহারা: একই ক্লোজে মাঝ পেরোয়। তাই বড় ব্যবধান এখন আরও সহজে আসে (১৯টির মধ্যে ৯ বা বেশি প্রায় ৫৮% সময়, আগে ৩৪–৩৮%), আর তা বেশি নিশ্চয়তা নয়।
+- নিজের গড়ের সাথে মাপা ভোট বলে মান **কোন দিকে যাচ্ছে**, কোথায় আছে তা নয়। Funding ধনাত্মক হয়েও নিজের গড়ের নিচে নামলে ভোট SELL।
 - Open Interest ও Funding শুধু Deribit-এর, Liquidation শুধু OKX-এর; পুরো বাজারের নয়।
 
 ### ডেটা (`src/data/midlineFeed.js`)
 | কখন | কোথায় | অনুরোধ |
 |---|---|---:|
-| প্রতি M5 ক্যান্ডেলে একবার, বন্ধ হওয়ার ৪ সেকেন্ড পরে | Binance Spot ৪, Deribit ২, OKX ১, Coinbase ১ | ৮ |
+| প্রতি M5 ক্যান্ডেলে একবার, বন্ধ হওয়ার ৪ সেকেন্ড পরে | Binance Spot ৪, Deribit ৪, OKX ১, Coinbase ১ | ১০ |
 | একই সময়ে, মালিকের অনুমতিতে | Binance Futures (14, 33) | ২ |
-| ঘণ্টায় একবার | Deribit-এর Option তালিকা | ১ |
 | শুধু শুরুতে, বা মাঝে ফাঁক পড়লে | Deribit-এর Funding-এর চার্ট | ১ |
 
-- **ঘণ্টায় ১২১টি অনুরোধ, Binance Futures না খুললে প্রায় ৯৭টি।** অ্যাপের ১১টি ইন্ডিকেটরের জন্য কোনো অনুরোধ নেই।
+- **ঘণ্টায় ১৪৪টি অনুরোধ, Binance Futures না খুললে প্রায় ১২০টি; ডেটা ঘণ্টায় প্রায় ১ MB** (বেশির ভাগ Option-এর তালিকা ও Order Book)। অ্যাপের ১১টি ইন্ডিকেটরের জন্য কোনো অনুরোধ নেই।
 - **একটি উৎস বন্ধ থাকলে** আর কিছু আটকায় না: শুধু তার ভোট বাদ যায়, আর তাকে ক্রমশ দেরিতে আবার জিজ্ঞাসা করা হয় (৫, ১০, ২০ মিনিট … সর্বোচ্চ ৬ ঘণ্টা)। ১০ সেকেন্ডে উত্তর না এলে তাকে ছাড়াই গোনা হয়।
-- **পুরোনো ডেটা ভোট দেয় না:** প্রতি ক্যান্ডেলের মান শুধু সেই ক্যান্ডেলের, আর Option সর্বোচ্চ ৩ ঘণ্টা।
+- **পুরোনো ডেটা ভোট দেয় না:** প্রতিটি মান শুধু সেই ক্যান্ডেলের যার জন্য আনা হয়েছে।
 - যা এসেছে তা ব্রাউজারে রাখা থাকে (localStorage, কয়েক KB), তাই রিলোডে আবার আনা হয় না। কোনো key, cookie, library, timer বা সাউন্ড নেই, আর এই পেজের ঠিকানাও পাঠানো হয় না।
 - প্রতিটি ইন্ডিকেটরের মান, Middle Level ও ভোটের খাতা: `MidlineFeed.explain()`।
 
-**টেস্ট:** `tests/midline.test.js` (প্রতিটি ইন্ডিকেটর ওপরে, নিচে, ঠিক মাঝে ও ডেটা ছাড়া; সমান ভোট), `tests/midlineFeed.test.js` (ক্যান্ডেলে একবার গোনা, রিলোডে একই, পুরো এক দিনের অনুরোধ গোনা, Funding-এর তালিকা, দুই Long/Short Ratio-র ২ ঘণ্টার গড় ও ফাঁক, Coinbase-এর দুই দাম, বন্ধ উৎস, পুরোনো ডেটা), `tests/midlineDraw.test.js` (দুই কার্ড ছাড়া ছবি হুবহু আগের মতো, সব আকারে `M5` ও ব্যাজ না ছোঁয়া)। পাঁচটি নকশা ও মাপ: [`mockups/midline/README.md`](mockups/midline/README.md) (E-ই বাস্তবে এসেছে)।
+**টেস্ট:** `tests/midline.test.js` (প্রতিটি ইন্ডিকেটর ওপরে, নিচে, ঠিক মাঝে ও ডেটা ছাড়া; সমান ভোট), `tests/midlineFeed.test.js` (ক্যান্ডেলে একবার গোনা, রিলোডে একই, পুরো এক দিনের অনুরোধ গোনা, Funding-এর তালিকা, দুই Long/Short Ratio-র নিজের গড় ও ফাঁক, কেনা Option, জমানো Order Book ও IV Skew, Coinbase-এর দুই দাম, বন্ধ উৎস, পুরোনো ডেটা), `tests/midlineDraw.test.js` (দুই কার্ড ছাড়া ছবি হুবহু আগের মতো, সব আকারে `M5` ও ব্যাজ না ছোঁয়া)। পাঁচটি নকশা ও মাপ: [`mockups/midline/README.md`](mockups/midline/README.md) (E-ই বাস্তবে এসেছে)।
 
 ## Expected Move (ডান কিনারার খাড়া দাগ) কীভাবে পড়া হয়
 সামনের **১৫ মিনিটে** (পরের তিনটি M5 ক্যান্ডেলে) দাম সাধারণত কতটা নড়ে, শেষ বন্ধ M5 ক্যান্ডেলের দাম থেকে ওপরে ও নিচে সমান।
@@ -2018,7 +2015,7 @@ CPI-এর পরের ১৫ মিনিটে দাম Expected Move-এর
 - DIP ও DON'T CHASE-এর জন্যও আলাদা কোনো অনুরোধ, সংযোগ বা subscription নেই (`src/data/dipFeed.js`): M5 ইঞ্জিন ও M15-এর একই বন্ধ ক্যান্ডেল।
 - ৫ মিনিটের সংকেতের জন্যও নেই (`src/data/fiveFeed.js`): M1, M15 ও M5-এর একই বন্ধ ক্যান্ডেল, মিনিটে একবার হিসাব।
 - Market Score-এর জন্যও নেই (`src/data/marketScoreFeed.js`): ওপরের ফিডগুলোর জমা হিসাব, মিনিটে একবার।
-- Midline-এর নিজের অনুরোধ আছে (`src/data/midlineFeed.js`; মালিকের অনুমতিতে): প্রতি M5 ক্যান্ডেলে ১০টি, ঘণ্টায় ১টি; কোনো সংযোগ বা subscription নেই। Binance ছাড়া Deribit, OKX ও Coinbase-এ যায় (ওপরে Midline অংশে তালিকা)।
+- Midline-এর নিজের অনুরোধ আছে (`src/data/midlineFeed.js`; মালিকের অনুমতিতে): প্রতি M5 ক্যান্ডেলে ১২টি; কোনো সংযোগ বা subscription নেই। Binance ছাড়া Deribit, OKX ও Coinbase-এ যায় (ওপরে Midline অংশে তালিকা)।
 - Expected Move-এর জন্য কোনো অনুরোধ, সংযোগ বা subscription নেই (`src/data/moveFeed.js`): M5 ইঞ্জিনের ওই ১০০০টি ক্যান্ডেল, ক্যান্ডেলে একবার হিসাব।
 - Level Absorption-এর জন্যও নেই (`src/data/absorbFeed.js`): E / I লাইনের জন্য রাখা M1 ও M15 ক্যান্ডেল; M1, M5 ও M15 প্রতিটি নিজের ক্লোজে একবার হিসাব।
 - Touch Probability-র জন্যও নেই (`src/data/touchFeed.js`): ওই রাখা M1 ক্যান্ডেল, Expected Move-এর মাপ ও রাখা ১ সেকেন্ডের bar শুধু পড়ে; মিনিটে একবার হিসাব।
@@ -2085,6 +2082,7 @@ npm test
 - `src/analyzers/levels.js`: Key Level (প্রার্থী লেভেল, ০.২ ATR-এ এক লেভেল, Importance ১ থেকে ৩, ভূমিকা `RES` · `SUP` · `BSL` · `SSL`, অবস্থা, একটি লেভেল বাছা ও ধরে রাখা); `src/data/levelFeed.js`: তার ডেটা, অন্য ফিড থেকে শুধু পড়ে।
 - `src/ui/`: সেশন কার্ড, ভাসমান উইন্ডো, PiP-এর ছবি (স্ট্যাটাস ব্যাজ, ভোলাটালিটি ও Key Level সহ), পেজের চার্ট যা সরানো ও জুম করা যায় (`chartBoard.js`), Breakout, CONFIRMED ও DIP-এর সাউন্ড (`sound.js`)। চার্টে M5 কার্ড দুটি: I/E CHoCH ও BOS (`structureDraw.js`), ADX-এর Micro · Middle · Main লাইন (`adxDraw.js`); নিচে তার কার্ড (`adxCard.js`)।
 - `docs/`: PiP-এর ছবির নমুনা, আসল কোড আর আসল ডেটা থেকে আঁকা। `pip-adx.png` ট্রেন্ড ইঞ্জিনের লাইন ও কার্ড (`node mockups/adx-v2/tools/pictures4.mjs`), `pip-smc-row.png` নিচের E/I লাইনের অবস্থা-কার্ড (`node mockups/tools/make-docs-row-image.mjs`), `pip-trendlines.png`, `pip-doubles.png`, `pip-patterns.png` ও `pip-engulfing.png`-এ নতুন ট্রেন্ড কার্ড আছে, কিন্তু চার্টের ADX লাইনগুলো আঁকা হয়নি। `pip-rsi.png` ও `pip-rsi-states.png` RSI Pullback-এর লাইন (`node mockups/rsi-pullback/tools/docs.mjs`); `pip-volume.png` ও `pip-volume-states.png` FLOW-এর লাইন (`node mockups/flow-force/tools/docs.mjs`); বাকিগুলোতে FLOW-এর লাইনও আগের ইঞ্জিনের; অন্য ছবিগুলোতে RSI-এর লাইন আগের ইঞ্জিনের। `pip-score.png` Structure Score-এর দুই কার্ড (`node mockups/smc-score/tools/docs.mjs`); অন্য কোনো ছবিতে এগুলো নেই। `pip-levels.png`, `pip-levels-states.png`, `pip-trendline-rows.png`, `pip-range-rows.png` ও `pip-range.png`-এ এখনকার চেহারা: লাইনের গায়ে Key Level-এর লেবেল, ওপরে বাঁয়ে VOL আর M1 ও M15-এর সারি, নীল ঘরে Range (`node mockups/level-label/tools/docs.mjs`); অন্য সব ছবিতে VOL, `ADX` নামের সারি ও Key Level-এর লেখা আগের জায়গায়, আর Range আগের সরু লাইনে; M1 ও M15-এর Range সারি সেখানে নেই। বাকি `pip-*.png` E/I লাইন ও ট্রেন্ড কার্ড বদলানোর আগের ছবি।
+- `mockups/midline-speed/`: ২৬টিকে RSI-এর গতিতে আনার মাপ ও টুল।
 - `mockups/midline/`: BUY ও SELL কার্ডের পাঁচটি নকশা (E-ই বাস্তবে এসেছে), Middle Level-এর মাপ ও টুল। `docs/pip-midline.png` আঁকে `node mockups/midline/tools/docs.mjs`।
 - `mockups/expected-move/`: Expected Move-এর দশটি নকশা (H-ই বাস্তবে এসেছে), শেখা, পরীক্ষা ও টুল। `docs/pip-move.png` আঁকে `node mockups/expected-move/tools/docs.mjs`।
 - `mockups/footprint/`: Footprint ও Level Absorption-এর পাঁচটি করে নকশা (F5 ও L1 বাস্তবে এসেছে; F5 পরে বড় করে M15-এর করা), পরীক্ষা ও টুল। `docs/pip-foot.png` আঁকে `node mockups/footprint/tools/docs.mjs`।
