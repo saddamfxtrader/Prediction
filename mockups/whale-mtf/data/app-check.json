@@ -1,0 +1,300 @@
+{
+ "pictures": 49,
+ "pixels changed outside the strip": 0,
+ "all": [
+  {
+   "moment": "buy",
+   "size": "wide",
+   "strip": 2680,
+   "outside": 0
+  },
+  {
+   "moment": "sell",
+   "size": "wide",
+   "strip": 424,
+   "outside": 0
+  },
+  {
+   "moment": "split",
+   "size": "wide",
+   "strip": 535,
+   "outside": 0
+  },
+  {
+   "moment": "even",
+   "size": "wide",
+   "strip": 282,
+   "outside": 0
+  },
+  {
+   "moment": "fresh",
+   "size": "wide",
+   "strip": 2667,
+   "outside": 0
+  },
+  {
+   "moment": "off",
+   "size": "wide",
+   "strip": 454,
+   "outside": 0
+  },
+  {
+   "moment": "event",
+   "size": "wide",
+   "strip": 3546,
+   "outside": 0
+  },
+  {
+   "moment": "buy",
+   "size": "flat",
+   "strip": 2610,
+   "outside": 0
+  },
+  {
+   "moment": "sell",
+   "size": "flat",
+   "strip": 433,
+   "outside": 0
+  },
+  {
+   "moment": "split",
+   "size": "flat",
+   "strip": 515,
+   "outside": 0
+  },
+  {
+   "moment": "even",
+   "size": "flat",
+   "strip": 270,
+   "outside": 0
+  },
+  {
+   "moment": "fresh",
+   "size": "flat",
+   "strip": 2582,
+   "outside": 0
+  },
+  {
+   "moment": "off",
+   "size": "flat",
+   "strip": 471,
+   "outside": 0
+  },
+  {
+   "moment": "event",
+   "size": "flat",
+   "strip": 3402,
+   "outside": 0
+  },
+  {
+   "moment": "buy",
+   "size": "half",
+   "strip": 3219,
+   "outside": 0
+  },
+  {
+   "moment": "sell",
+   "size": "half",
+   "strip": 492,
+   "outside": 0
+  },
+  {
+   "moment": "split",
+   "size": "half",
+   "strip": 628,
+   "outside": 0
+  },
+  {
+   "moment": "even",
+   "size": "half",
+   "strip": 236,
+   "outside": 0
+  },
+  {
+   "moment": "fresh",
+   "size": "half",
+   "strip": 3186,
+   "outside": 0
+  },
+  {
+   "moment": "off",
+   "size": "half",
+   "strip": 550,
+   "outside": 0
+  },
+  {
+   "moment": "event",
+   "size": "half",
+   "strip": 4239,
+   "outside": 0
+  },
+  {
+   "moment": "buy",
+   "size": "square",
+   "strip": 2717,
+   "outside": 0
+  },
+  {
+   "moment": "sell",
+   "size": "square",
+   "strip": 562,
+   "outside": 0
+  },
+  {
+   "moment": "split",
+   "size": "square",
+   "strip": 717,
+   "outside": 0
+  },
+  {
+   "moment": "even",
+   "size": "square",
+   "strip": 331,
+   "outside": 0
+  },
+  {
+   "moment": "fresh",
+   "size": "square",
+   "strip": 2640,
+   "outside": 0
+  },
+  {
+   "moment": "off",
+   "size": "square",
+   "strip": 632,
+   "outside": 0
+  },
+  {
+   "moment": "event",
+   "size": "square",
+   "strip": 4870,
+   "outside": 0
+  },
+  {
+   "moment": "buy",
+   "size": "tall",
+   "strip": 459,
+   "outside": 0
+  },
+  {
+   "moment": "sell",
+   "size": "tall",
+   "strip": 330,
+   "outside": 0
+  },
+  {
+   "moment": "split",
+   "size": "tall",
+   "strip": 392,
+   "outside": 0
+  },
+  {
+   "moment": "even",
+   "size": "tall",
+   "strip": 161,
+   "outside": 0
+  },
+  {
+   "moment": "fresh",
+   "size": "tall",
+   "strip": 467,
+   "outside": 0
+  },
+  {
+   "moment": "off",
+   "size": "tall",
+   "strip": 343,
+   "outside": 0
+  },
+  {
+   "moment": "event",
+   "size": "tall",
+   "strip": 2546,
+   "outside": 0
+  },
+  {
+   "moment": "buy",
+   "size": "board",
+   "strip": 790,
+   "outside": 0
+  },
+  {
+   "moment": "sell",
+   "size": "board",
+   "strip": 541,
+   "outside": 0
+  },
+  {
+   "moment": "split",
+   "size": "board",
+   "strip": 661,
+   "outside": 0
+  },
+  {
+   "moment": "even",
+   "size": "board",
+   "strip": 301,
+   "outside": 0
+  },
+  {
+   "moment": "fresh",
+   "size": "board",
+   "strip": 805,
+   "outside": 0
+  },
+  {
+   "moment": "off",
+   "size": "board",
+   "strip": 610,
+   "outside": 0
+  },
+  {
+   "moment": "event",
+   "size": "board",
+   "strip": 4465,
+   "outside": 0
+  },
+  {
+   "moment": "buy",
+   "size": "desk",
+   "strip": 17167,
+   "outside": 0
+  },
+  {
+   "moment": "sell",
+   "size": "desk",
+   "strip": 16011,
+   "outside": 0
+  },
+  {
+   "moment": "split",
+   "size": "desk",
+   "strip": 16040,
+   "outside": 0
+  },
+  {
+   "moment": "even",
+   "size": "desk",
+   "strip": 13557,
+   "outside": 0
+  },
+  {
+   "moment": "fresh",
+   "size": "desk",
+   "strip": 13319,
+   "outside": 0
+  },
+  {
+   "moment": "off",
+   "size": "desk",
+   "strip": 706,
+   "outside": 0
+  },
+  {
+   "moment": "event",
+   "size": "desk",
+   "strip": 17167,
+   "outside": 0
+  }
+ ]
+}

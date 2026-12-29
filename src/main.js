@@ -26,6 +26,7 @@ import { MidlineFeed } from './data/midlineFeed.js';
 import { MoveFeed } from './data/moveFeed.js';
 import { oddsNow } from './analyzers/closeOdds.js';
 import { FootFeed } from './data/footFeed.js';
+import { WhaleFeed } from './data/whaleFeed.js';
 import { AbsorbFeed } from './data/absorbFeed.js';
 import { TouchFeed } from './data/touchFeed.js';
 import { LiquidityFeed } from './data/liquidityFeed.js';
@@ -130,8 +131,10 @@ const midlineFeed = new MidlineFeed({ futures: FUTURES_REST, onChange: () => loo
 const midlineNow = (e) => midlineFeed.value({ now: market.now(), live: isLive(e), ctx: e.ctx?.openTime === e.session?.openTime ? e.ctx : null });
 /** The Expected Move (how far price is likely to go in 15 minutes, the bar right of the candles): the M5 engine's finished candles, asks for nothing. */
 const moveFeed = new MoveFeed();
-/** The Footprint (who presses in the running candles of M1 to H4, the column left of the candles): the E / I structure's M1 candles and the kept seconds of the running M15 candle; asks once for those before the running M5 candle when they are not there. And of the same seconds the Whale Tracker (whether the big traders bought or sold more, the row under that column). */
+/** The Footprint (who presses in the running candles of M1 to H4, the column left of the candles): the E / I structure's M1 candles and the kept seconds of the running M15 candle; asks once for those before the running M5 candle when they are not there. */
 const footFeed = new FootFeed({ seconds: market.seconds, structures, now: () => market.now() });
+/** The Whale Tracker (whether the big traders bought or sold more in the same eight candles, the row under that column): the kept seconds; asks once for those of the running H4 candle that were before the page was opened. */
+const whaleFeed = new WhaleFeed({ seconds: market.seconds, ask: (from, to) => market.rest.klineRange('1s', 1000, from, to), now: () => market.now() });
 /** The Level Absorption (how much came at the key level and whether it held, on M1, M5 and M15: the wall on its line and the row at its label): the finished candles of M1 and M15 above, asks for nothing. */
 const absorbFeed = new AbsorbFeed({ structures, now: () => market.now() });
 /** The Touch Probability (the chance that price touches the key level within 30 minutes, in the level's label): the same finished M1 candles, the Expected Move's size and the kept seconds, asks for nothing. */
@@ -176,7 +179,7 @@ const eventClock = new EventClock({ now: () => market.now() });
  * The regular divergences of M1, M5 and M15 (src/data/divergenceFeed.js): the newest of each, new at its own candle's close, and what the running candle makes of it; {} when there is none, null while not known.
  * The Expected Move (src/data/moveFeed.js): two distances from the last M5 close, new once an M5 candle; null while they are not known or the data is not live.
  * The Footprint (src/data/footFeed.js): of the running candles from M1 to H4, new once a second; the Level Absorption (src/data/absorbFeed.js): of the last three closed candles of M1, of M5 and of M15, each new once at its own close; null while they are not known or the data is not live.
- * The Whale Tracker (src/data/footFeed.js too): of the same running M15 candle, new once a second; null while no big trader was there, it is not known or the data is not live.
+ * The Whale Tracker (src/data/whaleFeed.js): of the same eight running candles, new once a second; null while it is not known or the data is not live (its row stands there all the same, with --).
  * The Touch Probability (src/data/touchFeed.js): the chance in whole % that price touches the key level within 30 minutes, new once a minute; null while it is not known, price is at the level or the data is not live.
  * The Break Watch (src/data/breakFeed.js): how many M5 closes the last breaks of the key level have stayed and whether price came back, new once an M5 candle; null while there is none, it is not known or the data is not live.
  * The Event Risk Clock (src/analyzers/eventClock.js): the event that is near and the minutes to it, new once a minute; null while none is near or the data is not live.
@@ -213,7 +216,7 @@ function pipModel() {
     trendlineRows: trendlineRowFeed.value({ now: market.now() }), rangeRows: rangeRowFeed.value({ now: market.now() }), divRows: divergenceFeed.value({ now: market.now(), m5: fresh ? e.ctx.closed ?? null : null }),
     ...patternsNow(fresh ? e.ctx : null, running),
     engulfing: candle?.turn ?? null, inside: candle?.inside ?? null, dip: dipNow(e), five: fiveNow(e), market: marketNow(e), midline: midlineNow(e),
-    move, foot, whale: footFeed.whales(foot), absorb: absorbFeed.value({ live, level }), touch: touchFeed.value({ live, level, move }), breaks: breakFeed.value({ live, ctx: fresh ? e.ctx : null }), event: eventClock.value({ live }), odds: oddsNow({ live, move, running, left }), liquidity: liquidityFeed.value({ live, ctx: fresh ? e.ctx : null, running }), heat: overheatFeed.value({ live }), patternScore: patternScoreFeed.value({ live, ctx: fresh ? e.ctx : null, running }), smcSignal: smcFeed.value({ live, ctx: fresh ? e.ctx : null }) };
+    move, foot, whale: whaleFeed.value({ live }), absorb: absorbFeed.value({ live, level }), touch: touchFeed.value({ live, level, move }), breaks: breakFeed.value({ live, ctx: fresh ? e.ctx : null }), event: eventClock.value({ live }), odds: oddsNow({ live, move, running, left }), liquidity: liquidityFeed.value({ live, ctx: fresh ? e.ctx : null, running }), heat: overheatFeed.value({ live }), patternScore: patternScoreFeed.value({ live, ctx: fresh ? e.ctx : null, running }), smcSignal: smcFeed.value({ live, ctx: fresh ? e.ctx : null }) };
 }
 
 /** The dashboard chart's own candles (every finished one of the download, to scroll back), from the latest picture model. */

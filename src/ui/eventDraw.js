@@ -2,15 +2,15 @@
  * The Event Risk Clock on the picture (src/analyzers/eventClock.js), called from src/ui/pipDraw.js: a small tile in the Footprint's strip left of the candles, under its column (and under the Whale Tracker's row, src/ui/whaleDraw.js, when that is there); the candles keep all of their room.
  *  - Above the event's name (CPI, JOBS, PPI, FOMC; NYSE: New York's stock market opens), under it the minutes: 25 (still to come), NOW, +12 (ago); at the foot a line that runs empty.
  *  - Yellow, the colour of no side. The outline alone: an event is near; all of the tile yellow: it is about to be, or has just been. The opening, every workday's: a grey outline.
- *  - Where the chart is too low for it (the page on a wide computer screen), or has no such strip: a plate in one line after the volatility's row; words keep clear of it.
+ *  - With less room under the column all of the tile is smaller, down to EVENT_SIZE.small. Where the chart is too low for that too (the page on a wide computer screen), or has no such strip: a plate in one line after the volatility's row; words keep clear of it.
  *  - No event near, not known, or the data is not live: nothing.
  */
 import { EVENT, EVENT_KINDS } from '../analyzers/eventClock.js';
 import { FOOT_SIZE, FOOT_END, footStrip } from './footDraw.js';
 
 export const EVENT_COLORS = Object.freeze({ strong: '#ffd43b', lesser: '#c3cbd9', dark: '#0b0d12', plate: 'rgba(5,7,11,0.9)' });
-/** In lines: the gap under the Footprint's column, the tile's height; the plate's height and its gap after the volatility's row. */
-export const EVENT_SIZE = Object.freeze({ gap: 0.14, tile: 0.68, plate: 0.36, after: 0.18 });
+/** In lines: the gap under the Footprint's column, the tile's height; small: the smallest it may be, as a part of that; the plate's height and its gap after the volatility's row. */
+export const EVENT_SIZE = Object.freeze({ gap: 0.14, tile: 0.68, small: 0.6, plate: 0.36, after: 0.18 });
 const F = FOOT_SIZE;
 
 /** The clock's value as it can be drawn, or null: none. */
@@ -20,10 +20,10 @@ export function eventOf(x) {
   return ok ? { name: x.name, strong: k.strong, m: x.m, hot: k.strong && Boolean(x.hot), left: x.left } : null;
 }
 
-/** Where it stands: the tile under the Footprint's column, or the plate right of `vol` (the volatility's row { x1, y }, null: none): { tile, x0, x1, y0, y1 }. G: the candles' box (area) and a line's height; lower: so many lines lower than right under the column (the Whale Tracker's row is there). */
+/** Where it stands: the tile under the Footprint's column, or the plate right of `vol` (the volatility's row { x1, y }, null: none): { tile, x0, x1, y0, y1; k: how large the tile is, 1 or less }. G: the candles' box (area) and a line's height; lower: so many lines lower than right under the column (the Whale Tracker's row is there). */
 export function eventPlace(c, v, { area, line, vol, lower = 0 }, measure) {
-  const y0 = area.y + (FOOT_END + lower + EVENT_SIZE.gap) * line, y1 = y0 + EVENT_SIZE.tile * line;
-  if (area.x >= footStrip(line) - 1 && y1 <= area.y + area.h) return { tile: true, x0: F.x * line, x1: (F.x + F.wide) * line, y0, y1 };
+  const from = area.y + (FOOT_END + lower) * line, k = Math.min(1, (area.y + area.h - from) / ((EVENT_SIZE.gap + EVENT_SIZE.tile) * line) + 1e-9), u = k * line, y0 = from + EVENT_SIZE.gap * u, mid = (F.x + F.wide / 2) * line;
+  if (area.x >= footStrip(line) - 1 && k >= EVENT_SIZE.small) return { tile: true, k, x0: mid - (F.wide / 2) * u, x1: mid + (F.wide / 2) * u, y0, y1: y0 + EVENT_SIZE.tile * u };
   const h = EVENT_SIZE.plate * line, x0 = (vol?.x1 ?? area.x) + EVENT_SIZE.after * line, y = vol?.y ?? area.y + 0.6 * h, w = words(c, v, h, measure);
   return { tile: false, x0, x1: x0 + w.all, y0: y - h / 2, y1: y + h / 2 };
 }
@@ -37,7 +37,7 @@ function words(c, v, h, measure) {
 
 /** v: eventOf's; at: eventPlace's. T: the picture's own { text, measure, roundRect }. */
 export function eventMark(c, v, at, line, { text, measure, roundRect }) {
-  const { x0, y0 } = at, w = at.x1 - x0, h = at.y1 - y0, ink = v.strong ? EVENT_COLORS.strong : EVENT_COLORS.lesser, r = Math.min(0.09 * line, h / 3), on = v.hot ? EVENT_COLORS.dark : ink;
+  line *= at.k ?? 1; const { x0, y0 } = at, w = at.x1 - x0, h = at.y1 - y0, ink = v.strong ? EVENT_COLORS.strong : EVENT_COLORS.lesser, r = Math.min(0.09 * line, h / 3), on = v.hot ? EVENT_COLORS.dark : ink;
   roundRect(c, x0, y0, w, h, r); c.fillStyle = v.hot ? ink : EVENT_COLORS.plate; c.fill();
   if (!v.hot) { const b = Math.max(1.5, 0.028 * line); c.lineWidth = b; c.strokeStyle = ink; roundRect(c, x0 + b / 2, y0 + b / 2, w - b, h - b, r); c.stroke(); }
   if (!at.tile) {

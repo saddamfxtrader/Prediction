@@ -1,6 +1,7 @@
 /*
  * node mockups/whale-tracker/tools/docs.mjs [same] : the Whale Tracker as the app itself draws it (src/), at the real moments of .data/moments.json. same: its picture without a big trader against the app's before it (commit 1369464),
  * and with one against the design the owner chose (WT6: lib/draw.js), pixel by pixel. Without it: docs/pip-whale.png.
+ * (Of the first form, the running M15 candle alone. docs/pip-whale.png is drawn by mockups/whale-mtf/tools/app.mjs since the row reads the candles of M1 to H4.)
  */
 import { page } from '../../liquidity-wall/tools/server.mjs';
 const F = '/mockups/midline/.data/fonts/node_modules/@fontsource/', face = (dir, file, w, n) => `@font-face{font-family:${n};font-weight:${w};src:url(${F}${dir}/files/${file})}`;

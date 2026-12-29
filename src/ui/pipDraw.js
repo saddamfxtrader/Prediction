@@ -37,7 +37,7 @@
  *    level's label a small row, the same on M1, M5 and M15.
  *  - In the level's label, in the distance's place, the Touch Probability (src/ui/touchDraw.js; only with model.touch): the chance in % that price touches the level within 30 minutes, and a thin strip as long.
  *  - At the price of a key level that broke, the Break Watch (src/ui/breakDraw.js; only with model.breaks): a bead at every M5 close beyond it, then FAKE (price came back) or HELD.
- *  - Right under the Footprint's column, its third row, the Whale Tracker (src/ui/whaleDraw.js; only with model.whale): what part of that candle's trade was the big traders', and who of them was ahead, in %.
+ *  - Right under the Footprint's column, its third row, the Whale Tracker (src/ui/whaleDraw.js; only with the key whale, and then always): what part of the trade in the same candles was the big traders', and who of them was ahead, in %; -- while that is not known.
  *  - Under the Footprint's column, the Event Risk Clock (src/ui/eventDraw.js; only with model.event): a small tile while CPI, the jobs report, PPI, the FOMC or New York's opening is near.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a room (src/ui/rangeDraw.js) as high as the box of its candle bodies (it never grows), from its first candle on,
@@ -142,7 +142,7 @@ import { marketOf, marketPanel } from './marketScoreDraw.js';
 import { midlineOf, midlineCards } from './midlineDraw.js';
 import { moveOf, moveBar, moveColumn } from './moveDraw.js';
 import { footOf, footColumn, footStrip } from './footDraw.js';
-import { whaleRowOf, whalePlace, whaleRow, WHALE_SIZE } from './whaleDraw.js';
+import { whaleRowOf, whalePlace, whaleRow } from './whaleDraw.js';
 import { oddsOf, oddsPlace, oddsTile } from './oddsDraw.js';
 import { liquidityOf, liquidityPlace, liquidityTile, liquidityHeads } from './liquidityDraw.js';
 import { overheatOf, overheatPlace, overheatGlow, overheatTile, fuseOf } from './overheatDraw.js';
@@ -838,7 +838,7 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.absorb (absorbOf's; null: nothing to draw; undefined: none, the chart as ever): the Level Absorption's wall on the key level's line, behind the candles, and its row of M1, M5 and M15 at the level's label.
  * ex.touch (touchOf's; null or undefined: none, the label as ever): the Touch Probability in the key level's label.
  * ex.breaks (breaksOf's; null or undefined: none, the chart as ever): the Break Watch, a line with beads at a broken key level's price and its word, over the candles.
- * ex.whale (whaleRowOf's; null or undefined: none, the chart as ever; not without ex.foot): the Whale Tracker's row under that column; the event's tile then begins that much lower.
+ * ex.whale (whaleRowOf's; undefined: none, the chart as ever; not without the Footprint's strip): the Whale Tracker's row under that column, known or not; the event's tile begins that much lower.
  * ex.event (eventOf's; null or undefined: none, the chart as ever): the Event Risk Clock's tile in the Footprint's strip.
  * ex.odds (oddsOf's; null: nothing to say just now, its place is kept; undefined: none, the chart as ever): the Close Odds' tile under the time left.
  * ex.liquidity (liquidityOf's; null: nothing to say just now, its place is kept; undefined: none, the chart as ever; not without ex.odds): Draw on Liquidity's tile left of that one, and its arrow heads right of the candles.
@@ -1031,7 +1031,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (ex.rowLean) rowLean(c, ex.rowLean, [rowsEnd && 'trendline', rangesEnd && 'range'], { area, line, measure, text: rimmed, colors: ADX_COLORS });
   // under them the regular divergences of M1, M5 and M15 in three rows more
   if (ex.divRows) taken.push(divergenceRows(c, ex.divRows, { area, beside, right, line, measure, text: rimmed, plain: text, colors: ADX_COLORS }));
-  const whaleY = ex.foot && ex.whale ? whalePlace({ area, line }) : null, under = whaleY === null ? 0 : WHALE_SIZE.row; // the Whale Tracker: the row under the Footprint's column, and the lines it takes there
+  const whaleAt = ex.foot !== undefined && ex.whale ? whalePlace({ area, line }) : null, under = whaleAt?.row ?? 0; // the Whale Tracker: the row under the Footprint's column (also while that is not known), and the lines it takes there
   const eventAt = ex.event ? eventPlace(c, ex.event, { area, line, lower: under, vol: ex.vol !== undefined ? { x1: taken[0].x1, y: vy } : null }, measure) : null; // the Event Risk Clock: in the Footprint's strip, no room of the chart
   if (eventAt && !eventAt.tile) taken.push(eventAt); // (a chart too low for that: after the volatility's row, as one of the rows)
   // the key level's label: on its line, clear of those rows; every other word keeps clear of it
@@ -1050,7 +1050,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what DIP's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
   if (tab) taken.push(tab);
   if (absorbAt) { taken.push(absorbAt); if (absorbAt.y0 < area.y + 2 * line) topWords.push(absorbAt); }
-  if (SM) taken.push(...SM.place(c, Object.assign(smG, { rimmed, taken: [...taken], topWords, tiles: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), foot: ex.foot, event: eventAt, lower: under, five: FV, dip: DP, breaks: ex.breaks }))); // what SMC Confluence takes on the chart, clear of all of that: the CHoCH / BOS words keep clear of it
+  if (SM) taken.push(...SM.place(c, Object.assign(smG, { rimmed, taken: [...taken], topWords, tiles: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), foot: ex.foot || whaleAt, event: eventAt, lower: under, five: FV, dip: DP, breaks: ex.breaks }))); // what SMC Confluence takes on the chart, clear of all of that: the CHoCH / BOS words keep clear of it
   const wordArea = gut ? { ...area, w: area.w - gut } : area; // the words stay out of the price column
   // (with a view: a word only for a line in the window, centred on its part there)
   const worded = !V ? marks : marks.filter(({ b, span }) => span.early || (inView(span.x0, span.x1) && onChart(py(b.price))))
@@ -1100,7 +1100,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (poolAt && ex.liquidity) liquidityHeads(c, ex.liquidity, { x: right, x1: ex.width, y0: area.y, y1: area.y + area.h, py, line }); // where the two pools are, there too
   if (ex.foot) footColumn(c, ex.foot, { area, line, more: under }, { text, measure, roundRect }); // the Footprint, left of the candles
   if (SM) SM.strip(c, smG); // SMC Confluence's count and %, left of the candles at the bottom
-  if (whaleY !== null) whaleRow(c, ex.whale, { end: whaleY, line }, { text, measure }); // the Whale Tracker, its third row
+  if (whaleAt) whaleRow(c, ex.whale, whaleAt, line, { text, measure }); // the Whale Tracker, its third row
   if (eventAt) eventMark(c, ex.event, eventAt, line, { text, measure, roundRect }); // the Event Risk Clock, under it
   marketAt(c, ex.market, head, ls, labelW, leftW, badgeEnd); // the market score, on the top line, over everything of the chart
   midlineAt(c, ex.midline, head, ls, labelW, badgeEnd); // the Midline's two cards, on the badge's other side
@@ -1834,7 +1834,7 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * (src/ui/touchDraw.js); null, with the key missing or while the data is not live the label is drawn exactly as before.
  * breaks (optional, src/data/breakFeed.js; null: none, or not known): what became of the last breaks of the key level, beads and a word at the broken price (src/ui/breakDraw.js); null, with the key missing or
  * while the data is not live the picture is drawn exactly as before.
- * whale (optional, src/data/footFeed.js; null: no big trader was there, or not known): whether the big traders bought or sold more in the running M15 candle, a row under the Footprint's column (src/ui/whaleDraw.js);
+ * whale (optional, src/data/whaleFeed.js; null: not known): whether the big traders bought or sold more in the running candles from M1 to H4, a row under the Footprint's column (src/ui/whaleDraw.js) that always stands there, with -- while it is not known or the data is not live;
  * null, with the key missing or while the data is not live the picture is drawn exactly as before.
  * odds (optional, src/analyzers/closeOdds.js; null: nothing to say just now, its place is kept): how often the running M5 candle closes on the side it is on now, a small tile under the time left
  * (src/ui/oddsDraw.js); with the key missing or while the data is not live the picture is drawn exactly as before.
@@ -1901,7 +1901,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     midline: model.midline === undefined ? undefined : midlineOf(model.midline),
     move: model.move === undefined ? undefined : model.live ? moveOf(model.move) : null,
     foot: model.foot === undefined ? undefined : model.live ? footOf(model.foot) : null,
-    whale: model.live ? whaleRowOf(model.whale) : null,
+    whale: model.whale === undefined ? undefined : whaleRowOf(model.live ? model.whale : null),
     absorb: model.absorb === undefined ? undefined : model.live ? absorbOf(model.absorb) : null,
     touch: model.live ? touchOf(model.touch) : null,
     breaks: model.live ? breaksOf(model.breaks) : null,
