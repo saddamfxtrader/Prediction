@@ -7,7 +7,7 @@ import { volatilityHistory, volatilityNow, elapsedShare } from '../../../src/ana
 import { hsHistory } from '../../../src/analyzers/headShoulders.js'; import { flagHistory } from '../../../src/analyzers/flags.js'; import { engulfHistory, engulfReading } from '../../../src/analyzers/engulfing.js'; import { structureOf } from '../../../src/analyzers/structure.js';
 import { TrendFeed } from '../../../src/data/trendFeed.js'; import { ScoreFeed } from '../../../src/data/scoreFeed.js'; import { TrendlineFeed } from '../../../src/data/trendlineFeed.js'; import { TrendlineRowFeed } from '../../../src/data/trendlineRowFeed.js'; import { RangeRowFeed } from '../../../src/data/rangeRowFeed.js';
 import { LevelFeed } from '../../../src/data/levelFeed.js'; import { RsiFeed } from '../../../src/data/rsiFeed.js'; import { VolumeFeed } from '../../../src/data/volumeFeed.js'; import { FiveFeed } from '../../../src/data/fiveFeed.js'; import { DipFeed } from '../../../src/data/dipFeed.js'; import { DoubleFeed } from '../../../src/data/doubleFeed.js';
-import { PatternFeed } from '../../../src/data/patternFeed.js'; import { MarketScoreFeed } from '../../../src/data/marketScoreFeed.js'; import { chartOf, smcOf, trendOf, statusOf, volOf } from '../../../src/ui/pipDraw.js';
+import { PatternFeed } from '../../../src/data/patternFeed.js'; import { chartOf, smcOf, trendOf, statusOf, volOf } from '../../../src/ui/pipDraw.js';
 const MS = { M1: 6e4, M5: 3e5, M15: 9e5 }, KEPT = 999;
 
 /** C: { M1, M5, M15 } the candles; secs: the running candle's 1-second candles; now: the moment. → { wide (the floating window's model), board (the dashboard's) } */
@@ -19,12 +19,11 @@ export function modelsAt(C, secs, now) {
   const ses = new CandleSession(T, bars[0].o, context, TIMEFRAMES.M5); replay(ses, bars.filter((b) => b.n));
   const c = ses.current, running = { t: T, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c }, left = (T + MS.M5 - now) / 1000;
   const trends = new TrendFeed({ structures: S }), scores = new ScoreFeed({ structures: S }), rsi = new RsiFeed({ structures: S }), volume = new VolumeFeed({ structures: S, seconds, futures: null }), dips = new DipFeed({ structures: S }), fives = new FiveFeed({ structures: S }), levels = new LevelFeed({ structures: S });
-  const trendlineRows = new TrendlineRowFeed({ structures: S, seconds }), rangeRows = new RangeRowFeed({ structures: S, seconds }), marketFeed = new MarketScoreFeed({ structures: S, trends, scores, trendlineRows, rangeRows, levels, rsi, volume, dips, fives });
+  const trendlineRows = new TrendlineRowFeed({ structures: S, seconds }), rangeRows = new RangeRowFeed({ structures: S, seconds });
   const score = scores.value({ now, m5: m5 }), r = rsi.value({ now, m5: { history: ctx.rsi, running } }), { rows, adx } = trends.value({ now, m5: { history, running } }), dip = dips.value({ now, m5: { history } }), doubles = new DoubleFeed().value({ history: ctx.dbl, running });
   const wide = { live: true, status: statusOf({ connection: 'live', session: true, synced: true, stale: false }), chart: chartOf(recent, running, 'M5', ses.ranges, left, ses.smc), smc: smcOf({ ...S.value(), M5: ses.smc }), score,
     trend: trendOf(rows, trends.card({ now, m5: { history } }).hint), adx: adx && { ...adx, rows: adx.rows.slice(-recent.length) }, vol: volOf(volatilityNow(ctx.vol, running, elapsedShare(left * 1000, MS.M5))), rsi: r,
     flow: volume.value({ now, judged: r && rsi.last?.judged, rsi: r }), level: levels.value({ now, price: c, running, ranges: ses.ranges }), trendlines: new TrendlineFeed().value({ history: ctx.tl, running }),
     trendlineRows: trendlineRows.value({ now }), rangeRows: rangeRows.value({ now }), doubles, patterns: new PatternFeed().value({ hs: ctx.hs, flag: ctx.flag, running, doubles }), engulfing: engulfReading(ctx.eng), dip, five: fives.value({ now, m5: { history }, dip }) };
-  wide.market = marketFeed.value({ now, live: true, ctx });
   return { wide, board: { ...wide, chart: chartOf(history, running, 'M5', ses.ranges, left, ses.smc), adx } };
 }

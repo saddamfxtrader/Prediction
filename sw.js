@@ -1,5 +1,5 @@
 // App shell only. Market data is never cached. Network first, cache as offline fallback.
-const CACHE = 'btc-candle-v129';
+const CACHE = 'btc-candle-v130';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
   './src/analyzers/absorption.js',
@@ -20,7 +20,6 @@ const SHELL = [
   './src/analyzers/headShoulders.js',
   './src/analyzers/levels.js',
   './src/analyzers/liquidity.js',
-  './src/analyzers/marketScore.js',
   './src/analyzers/midline.js',
   './src/analyzers/overheat.js',
   './src/analyzers/patternMoves.js',
@@ -37,6 +36,7 @@ const SHELL = [
   './src/analyzers/smcZones.js',
   './src/analyzers/structure.js',
   './src/analyzers/structureScore.js',
+  './src/analyzers/ten.js',
   './src/analyzers/touch.js',
   './src/analyzers/trend.js',
   './src/analyzers/trendBias.js',
@@ -62,7 +62,6 @@ const SHELL = [
   './src/data/levelFeed.js',
   './src/data/liquidityFeed.js',
   './src/data/marketData.js',
-  './src/data/marketScoreFeed.js',
   './src/data/midlineFeed.js',
   './src/data/overheatFeed.js',
   './src/data/moveFeed.js',
@@ -74,6 +73,7 @@ const SHELL = [
   './src/data/smcFeed.js',
   './src/data/socket.js',
   './src/data/structureFeed.js',
+  './src/data/tenFeed.js',
   './src/data/timeframeEngine.js',
   './src/data/touchFeed.js',
   './src/data/trendFeed.js',
@@ -102,7 +102,6 @@ const SHELL = [
   './src/ui/floatingWindow.js',
   './src/ui/footDraw.js',
   './src/ui/icons.js',
-  './src/ui/marketScoreDraw.js',
   './src/ui/midlineDraw.js',
   './src/ui/moveDraw.js',
   './src/ui/patternDraw.js',
@@ -115,6 +114,7 @@ const SHELL = [
   './src/ui/smcDraw.js',
   './src/ui/sound.js',
   './src/ui/structureDraw.js',
+  './src/ui/tenDraw.js',
   './src/ui/trendDraw.js',
   './src/ui/trendlineRow.js',
   './src/ui/rangeRow.js',

@@ -21,7 +21,7 @@ import { RowLeanFeed } from './data/rowLeanFeed.js';
 import { DivergenceFeed } from './data/divergenceFeed.js';
 import { DoubleFeed } from './data/doubleFeed.js';
 import { PatternFeed } from './data/patternFeed.js';
-import { MarketScoreFeed } from './data/marketScoreFeed.js';
+import { TenFeed } from './data/tenFeed.js';
 import { MidlineFeed } from './data/midlineFeed.js';
 import { MoveFeed } from './data/moveFeed.js';
 import { oddsNow } from './analyzers/closeOdds.js';
@@ -121,10 +121,10 @@ function patternsNow(ctx, running) {
   const patterns = patternFeed.value({ hs: ctx?.hs, flag: ctx?.flag, triple: ctx?.triple, triangle: ctx?.triangle, pennant: ctx?.pennant, running, doubles });
   return { doubles: patternFeed.over ? { ...doubles, pat: null } : doubles, patterns };
 }
-/** The market score (Bull %, Bear % and Neutral % on the chart's top line): what all the engines above say of the finished candles, asks for nothing. */
-const marketScoreFeed = new MarketScoreFeed({ structures, trends, scores: scoreFeed, trendlineRows: trendlineRowFeed, rangeRows: rangeRowFeed, levels: levelFeed, rsi: rsiFeed, volume: volumeFeed, dips: dipFeed, fives: fiveFeed });
-/** What it says for the last closed minute; not known while the data is not live. */
-const marketNow = (e) => marketScoreFeed.value({ now: market.now(), live: isLive(e), ctx: e.ctx?.openTime === e.session?.openTime ? e.ctx : null });
+/** The ten snap-back engines (whether price has run too far, on the chart's top line): the closed candles of M1, M5 and M15 above and the kept seconds; asks once for the seconds before the page was opened, and the futures three small things an M5 candle. */
+const tenFeed = new TenFeed({ structures, seconds: market.seconds, ask: (from, to) => market.rest.klineRange('1s', 1000, from, to), futures: FUTURES_REST, now: () => market.now(), onChange: () => loop.change() });
+/** What they say of the last closed M5 candle; not known while the data is not live. */
+const tenNow = (e) => tenFeed.value({ live: isLive(e), ctx: e.ctx?.openTime === e.session?.openTime ? e.ctx : null });
 /** The Midline engine (the BUY and SELL cards on the chart's top line): the M5 engine's finished candles and a few free addresses, asked at most once a candle. */
 const midlineFeed = new MidlineFeed({ futures: FUTURES_REST, onChange: () => loop.change() });
 /** What it says for the last closed M5 candle; not known while the data is not live. */
@@ -174,7 +174,7 @@ const eventClock = new EventClock({ now: () => market.now() });
  * The structure score (src/data/scoreFeed.js): the two cards beside the E / I line, new at most once a closed candle, dashes while it is not known.
  * DIP or DON'T CHASE (src/data/dipFeed.js): for the running candle, null when there is nothing or the data is not live.
  * The five-minute call (src/data/fiveFeed.js): for the running minute, null when there is nothing or the data is not live.
- * The market score (src/data/marketScoreFeed.js): the three numbers on the top line, new once a minute, read last: it reads what the feeds above keep.
+ * The ten snap-back engines (src/data/tenFeed.js): which of them say that price comes back, how near the others are and how many more say one side, new once an M5 candle.
  * The Midline (src/data/midlineFeed.js): how many of its indicators say BUY and how many SELL, the two cards before the badge, new once an M5 candle.
  * The regular divergences of M1, M5 and M15 (src/data/divergenceFeed.js): the newest of each, new at its own candle's close, and what the running candle makes of it; {} when there is none, null while not known.
  * The Expected Move (src/data/moveFeed.js): two distances from the last M5 close, new once an M5 candle; null while they are not known or the data is not live.
@@ -195,7 +195,7 @@ function pipModel() {
   const status = statusOf({ connection: e.status.connection, session: Boolean(ses), synced: e.synced, stale: e.isStale() });
   boardChart = null;
   const score = scoreFeed.value({ now: market.now(), m5: e.ctx?.closed ?? null });
-  if (!ses) return { live: false, status, rsi: null, flow: null, score, market: marketNow(e), midline: midlineNow(e), move: null, foot: null, whale: null, absorb: null, touch: null, patternScore: patternScoreFeed.value(), breaks: null, heat: null, liquidity: null, event: null, odds: null };
+  if (!ses) return { live: false, status, rsi: null, flow: null, score, ten: tenNow(e), midline: midlineNow(e), move: null, foot: null, whale: null, absorb: null, touch: null, patternScore: patternScoreFeed.value(), breaks: null, heat: null, liquidity: null, event: null, odds: null };
   const c = live ? e.price : ses.current;
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c };
   const fresh = e.ctx?.openTime === ses.openTime;
@@ -215,7 +215,7 @@ function pipModel() {
     trendlines: trendlineFeed.value({ history: fresh ? e.ctx.tl : null, running }),
     trendlineRows: trendlineRowFeed.value({ now: market.now() }), rangeRows: rangeRowFeed.value({ now: market.now() }), divRows: divergenceFeed.value({ now: market.now(), m5: fresh ? e.ctx.closed ?? null : null }),
     ...patternsNow(fresh ? e.ctx : null, running),
-    engulfing: candle?.turn ?? null, inside: candle?.inside ?? null, dip: dipNow(e), five: fiveNow(e), market: marketNow(e), midline: midlineNow(e),
+    engulfing: candle?.turn ?? null, inside: candle?.inside ?? null, dip: dipNow(e), five: fiveNow(e), ten: tenNow(e), midline: midlineNow(e),
     move, foot, whale: whaleFeed.value({ live }), absorb: absorbFeed.value({ live, level }), touch: touchFeed.value({ live, level, move }), breaks: breakFeed.value({ live, ctx: fresh ? e.ctx : null }), event: eventClock.value({ live }), odds: oddsNow({ live, move, running, left }), liquidity: liquidityFeed.value({ live, ctx: fresh ? e.ctx : null, running }), heat: overheatFeed.value({ live }), patternScore: patternScoreFeed.value({ live, ctx: fresh ? e.ctx : null, running }), smcSignal: smcFeed.value({ live, ctx: fresh ? e.ctx : null }) };
 }
 

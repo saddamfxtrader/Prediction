@@ -1,0 +1,37 @@
+{
+ "0": {
+  "pictures": 18,
+  "outside": 0,
+  "inside": 0
+ },
+ "A": {
+  "pictures": 18,
+  "outside": 0,
+  "inside": 239064
+ },
+ "B": {
+  "pictures": 18,
+  "outside": 0,
+  "inside": 225780
+ },
+ "C": {
+  "pictures": 18,
+  "outside": 0,
+  "inside": 258683
+ },
+ "D": {
+  "pictures": 18,
+  "outside": 0,
+  "inside": 248574
+ },
+ "E": {
+  "pictures": 18,
+  "outside": 0,
+  "inside": 258881
+ },
+ "R": {
+  "pictures": 18,
+  "outside": 0,
+  "inside": 250113
+ }
+}
