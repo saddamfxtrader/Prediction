@@ -23,8 +23,8 @@ function recorder(char = 0.62) {
   for (const n of ['setTransform', 'strokeText', 'strokeRect', 'setLineDash']) c[n] = (...a) => { calls.push([n, ...a]); }; return c;
 }
 const M5 = 300_000, C = Array.from({ length: 130 }, (_, i) => { const o = 60_000 + 200 * Math.sin(i / 7), c = 60_000 + 200 * Math.sin((i + 1) / 7); return { t: i * M5, o, h: Math.max(o, c) + 20, l: Math.min(o, c) - 20, c }; });
-const UNKNOWN = { buy: null, sell: null }, MARKET = { bull: 17, bear: 47, neutral: 36, lit: 'bear' }, SHAPES = [16 / 9, 2.39, 1.48, 1.2, 0.96, 0.75, 9 / 16, 1 / 2.39], VIEWS = [...SHAPES.map((a) => [a]), [1, { offset: 0 }], [1, { offset: 30, slot: 14 }]];
-const model = ({ midline, state = 'live', left = 288, board = false, empty = false, market = MARKET } = {}) => ({ live: state === 'live', status: state, ...(empty ? {} : { chart: chartOf(board ? C.slice(0, -1) : C.slice(-61, -1), C.at(-1), 'M5', [], left, null) }), smc: smcOf(null), rsi: null, flow: null, ...(market ? { market } : {}), ...(midline === undefined ? {} : { midline }) });
+const UNKNOWN = { buy: null, sell: null }, TEN = { net: 1, engines: { TRAP: { on: 1, lean: 1 }, FAIR: { on: 0, lean: -0.4 } } }, SHAPES = [16 / 9, 2.39, 1.48, 1.2, 0.96, 0.75, 9 / 16, 1 / 2.39], VIEWS = [...SHAPES.map((a) => [a]), [1, { offset: 0 }], [1, { offset: 30, slot: 14 }]];
+const model = ({ midline, state = 'live', left = 288, board = false, empty = false, ten = TEN } = {}) => ({ live: state === 'live', status: state, ...(empty ? {} : { chart: chartOf(board ? C.slice(0, -1) : C.slice(-61, -1), C.at(-1), 'M5', [], left, null) }), smc: smcOf(null), rsi: null, flow: null, ten, ...(midline === undefined ? {} : { midline }) });
 /** The picture, and what the cards alone added to it: own (their calls, one piece), cards (the two plates), words, rails … */
 function render(m, aspect = 16 / 9, { view, char } = {}) {
   const { width, height } = view ? { width: 1040, height: 1654 } : pictureSize(aspect), opts = { width, height, radius: 60, base: height, view }, c = recorder(char), L = drawPip(c, m, opts), plain = recorder(char), { midline, ...rest } = m; drawPip(plain, rest, opts);
@@ -36,7 +36,7 @@ function render(m, aspect = 16 / 9, { view, char } = {}) {
 }
 
 test('without the key the picture is what it always was; with it the same calls and the cards\' alone in one piece: every shape, state, with and without candles', () => {
-  for (const [aspect, view] of VIEWS) for (const state of Object.keys(STATUS)) for (const o of [{}, { left: null }, { empty: true }, { market: null }]) { const m = { state, board: Boolean(view), ...o, midline: state === 'live' ? { buy: 11, sell: 14 } : UNKNOWN }; render(model(m), aspect, { view }); render(model({ ...m, midline: undefined }), aspect, { view }); }
+  for (const [aspect, view] of VIEWS) for (const state of Object.keys(STATUS)) for (const o of [{}, { left: null }, { empty: true }, { ten: null }]) { const m = { state, board: Boolean(view), ...o, midline: state === 'live' ? { buy: 11, sell: 14 } : UNKNOWN }; render(model(m), aspect, { view }); render(model({ ...m, midline: undefined }), aspect, { view }); }
   assert.ok(render(model({ midline: { buy: 11, sell: 14 } })).more > 40); assert.equal(render(model()).more, 0);
 });
 

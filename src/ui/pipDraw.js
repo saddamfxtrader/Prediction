@@ -138,7 +138,7 @@ import { scoreOf, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
 import { rangeBack, rangeFront, rangeEdge, rangeEdges, rangeScale, profileWidth, lastBroken, lastEdge } from './rangeDraw.js';
 import { dipOf, dipBack, dipFront } from './dipDraw.js';
 import { fiveOf, fiveFront } from './fiveDraw.js';
-import { marketOf, marketPanel } from './marketScoreDraw.js';
+import { tenCardsOf, tenPanel, CLOCK } from './tenDraw.js';
 import { midlineOf, midlineCards } from './midlineDraw.js';
 import { moveOf, moveBar, moveColumn } from './moveDraw.js';
 import { footOf, footColumn, footStrip } from './footDraw.js';
@@ -732,11 +732,11 @@ function statusAt(c, ch, r, ls, labelW, leftW, st) {
 }
 
 /**
- * The market score's three numbers (marketOf's; undefined: none, the top line as ever) in what the badge (its right end, or undefined: the label's) and the time
- * left leave free of the top line r. Room for the time left is kept also while there is none, and for its widest digits: the panel stays where it is.
+ * The ten snap-back engines (tenCardsOf's; undefined: none, the top line as ever) in what the badge (its right end, or undefined: the label's) and the smaller time left
+ * leave free of the top line r. Room for the time left is kept also while there is none, and for its widest digits: they stay where they are.
  */
-function marketAt(c, v, r, ls, labelW, leftW, badgeEnd) {
-  if (v) marketPanel(c, v, { x0: badgeEnd ?? r.x + labelW, x1: r.x + r.w - Math.max(leftW, measure(c, '0:00', ls)), y: r.y + r.h / 2, ls }, { text, measure, roundRect, alpha, colors: COLORS });
+function tenAt(c, v, r, ls, labelW, leftW, badgeEnd) {
+  if (v) tenPanel(c, v, { x0: badgeEnd ?? r.x + labelW, x1: r.x + r.w - CLOCK * Math.max(leftW, measure(c, '0:00', ls)), y: r.y + r.h / 2, ls }, { text, measure, roundRect, alpha, colors: COLORS });
 }
 
 /**
@@ -885,7 +885,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (!list.length || !(area.h > 0)) {
     text(c, 'no data yet', r.x + r.w / 2, r.y + r.h / 2, ps, COLORS.na, { align: 'center', maxW: r.w * 0.9 });
     const badgeEnd = statusAt(c, ch, head, ls, labelW, 0, ex.status);
-    marketAt(c, ex.market, head, ls, labelW, 0, badgeEnd);
+    tenAt(c, ex.ten, head, ls, labelW, 0, badgeEnd);
     midlineAt(c, ex.midline, head, ls, labelW, badgeEnd);
     return seenView;
   }
@@ -932,7 +932,9 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // a break further back whose price is off the chart: no arrow at its price, only its word at that edge
   for (const { b, span } of marks) if (span.early) span.far = !(py(b.price) >= area.y && py(b.price) <= area.y + area.h);
   // top right: the time left until the running candle closes; between it and the label: the status badge
-  const leftW = Number.isFinite(ch.left) ? text(c, leftText(ch.left), head.x + head.w, hy, ls, COLORS.text, { align: 'right', maxW: Math.max(0, head.w - labelW - ls) }) : 0;
+  // (beside the ten engines it is drawn CLOCK as big, and everything here still counts with its usual width: nothing else moves)
+  const leftMost = Math.max(0, head.w - labelW - ls), leftAt = (k) => text(c, leftText(ch.left), head.x + head.w, hy, ls * k, COLORS.text, { align: 'right', maxW: leftMost * k });
+  const leftW = !Number.isFinite(ch.left) ? 0 : !ex.ten ? leftAt(1) : (leftAt(CLOCK), Math.min(measure(c, leftText(ch.left), ls), leftMost));
   const badgeEnd = statusAt(c, ch, head, ls, labelW, leftW, ex.status);
   // with a view, what lies on the candles is clipped to the window (a candle or a box half scrolled off is cut at the edge)
   const clipOn = () => { if (!V) return; c.save(); c.beginPath(); c.rect(area.x, area.y, right - area.x, area.h); c.clip(); };
@@ -1102,7 +1104,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (SM) SM.strip(c, smG); // SMC Confluence's count and %, left of the candles at the bottom
   if (whaleAt) whaleRow(c, ex.whale, whaleAt, line, { text, measure }); // the Whale Tracker, its third row
   if (eventAt) eventMark(c, ex.event, eventAt, line, { text, measure, roundRect }); // the Event Risk Clock, under it
-  marketAt(c, ex.market, head, ls, labelW, leftW, badgeEnd); // the market score, on the top line, over everything of the chart
+  tenAt(c, ex.ten, head, ls, labelW, leftW, badgeEnd); // the ten snap-back engines, on the top line, over everything of the chart
   midlineAt(c, ex.midline, head, ls, labelW, badgeEnd); // the Midline's two cards, on the badge's other side
   return seenView;
 }
@@ -1821,8 +1823,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * score (optional, src/data/scoreFeed.js; not known: dashes): the structure score's two cards, Bearish % and Bullish %, at the left of the
  * E / I line with its six cards moved to the right, all of them a little smaller where the line is narrow (shareSmc, src/ui/scoreDraw.js);
  * with the key missing the line is drawn exactly as before.
- * market (optional, src/data/marketScoreFeed.js; not known: dashes): Bull %, Bear % and Neutral % on the chart's top line, between the badge and the time
- * left (src/ui/marketScoreDraw.js); with the key missing the picture is drawn exactly as before.
+ * ten (optional, src/data/tenFeed.js; null: not known, dashes): the ten snap-back engines on the chart's top line, between the badge and the time left, which is
+ * then drawn smaller (src/ui/tenDraw.js); with the key missing the picture is drawn exactly as before.
  * midline (optional, src/data/midlineFeed.js; not known: dashes): how many of its indicators say BUY and how many SELL, two cards on the chart's top line, right
  * before the badge (src/ui/midlineDraw.js); with the key missing the picture is drawn exactly as before.
  * move (optional, src/data/moveFeed.js; null: not known): how far price is likely to go in the next 15 minutes, one upright bar right of the candles (src/ui/moveDraw.js; nothing while the data is
@@ -1897,7 +1899,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     inside: model.inside == null ? undefined : engulfOf(model.inside),
     dip: model.dip == null ? undefined : dipOf(model.dip),
     five: model.five == null ? undefined : fiveOf(model.five),
-    market: model.market === undefined ? undefined : marketOf(model.market),
+    ten: model.ten === undefined ? undefined : tenCardsOf(model.ten),
     midline: model.midline === undefined ? undefined : midlineOf(model.midline),
     move: model.move === undefined ? undefined : model.live ? moveOf(model.move) : null,
     foot: model.foot === undefined ? undefined : model.live ? footOf(model.foot) : null,

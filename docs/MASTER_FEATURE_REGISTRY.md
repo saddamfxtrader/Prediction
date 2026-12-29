@@ -2,9 +2,9 @@
 
 পুরো প্রজেক্টের প্রতিটি Engine, Module ও Feature-এর তালিকা। প্রতিটি নাম ও কাজ Source Code থেকে নেওয়া এবং README-র সাথে মেলানো।
 
-- মোট: **৪১টি Engine**, **৮৪টি Module**, **৩৯৬টি Feature**
+- মোট: **৪২টি Engine**, **৮৯টি Module**, **৪১২টি Feature**
 - যাচাই: প্রতিটি File Path ও ফাংশনের নাম এই সংস্করণের কোডে আছে কি না, script দিয়ে মেলানো হয়েছে
-- টেস্ট: `npm test`-এ ১,০২৫টির সবগুলো পাস (২৮ ডিসেম্বর ২০২৬)
+- টেস্ট: `npm test`-এ ১,০২৪টির সবগুলো পাস (২৯ ডিসেম্বর ২০২৬)
 
 ## কীভাবে ব্যবহার করবেন
 
@@ -24,15 +24,15 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 
 ### Status-এর মানে
 
-- ✅ Active (অ্যাপে চালু): ৩০৯টি
-- ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই): ২০টি
-- 🟡 Active, কিন্তু পর্দায় দেখানো হয় না (Internal): ৭টি
+- ✅ Active (অ্যাপে চালু): ৩১১টি
+- ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই): ২৩টি
+- 🟡 Active, কিন্তু পর্দায় দেখানো হয় না (Internal): ৬টি
 - ⏸️ Implemented, কিন্তু বন্ধ রাখা (Switched off): ১টি
 - ⚪ Legacy (কোডে আছে, অ্যাপ ব্যবহার করে না): ৫টি
 - ⛔ Listed only (তালিকায় নাম আছে, হিসাব হয় না): ১০টি
 - ❌ Tested, অ্যাপে যোগ হয়নি বা শর্তে পাস করেনি: ৬টি
-- 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়): ৩৪টি
-- 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না): ৪টি
+- 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়): ৩৬টি
+- 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না): ১৪টি
 
 ### 🔒 Frozen ফাইল: বদলানোর আগে পড়ুন
 
@@ -77,7 +77,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 18. `CDL` Candlestick Pattern Engine (M5): ১০টি Feature
 19. `DIP` Dip & Chase Engine: ৫টি Feature
 20. `FIV` Five-Minute Call Engine: ৫টি Feature
-21. `MSC` Market Score Engine: ১০টি Feature
+21. `MSC` Market Score Engine: ১০টি Feature (🗑️ সরানো)
 22. `MID` Midline Indicator Voting Engine: ৪৪টি Feature
 23. `EXM` Expected Move Engine: ৩টি Feature
 24. `FTP` Footprint Engine: ৪টি Feature
@@ -95,9 +95,10 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 36. `PIC` Chart Picture Engine (Canvas Renderer): ১১টি Feature
 37. `BRD` Dashboard Chart Board Engine: ৬টি Feature
 38. `WIN` Floating Window Engine: ৬টি Feature
-39. `RES` Offline Research & Paper-Test Toolkit: ১০টি Feature
-40. `LAB` Design Mockup & Experiment Labs: ৩০টি Feature
+39. `RES` Offline Research & Paper-Test Toolkit: ১১টি Feature
+40. `LAB` Design Mockup & Experiment Labs: ৩১টি Feature
 41. `QAD` Quality, Tooling & Documentation: ৯টি Feature
+42. `TEN` Ten Snap-Back Engines: ১৪টি Feature
 
 ---
 
@@ -234,7 +235,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: যেকোনো টাইমফ্রেমের বন্ধ ক্যান্ডেল নামায়; বেশি লাগলে ১০০০টি করে ভাগে ভাগে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-001` Binance REST Client with Host Failover
-    - Used by: `MDT-010`, `MDT-013`, `MDT-015`, `MDT-016`, `WHL-001`
+    - Used by: `MDT-010`, `MDT-013`, `MDT-015`, `MDT-016`, `WHL-001`, `TEN-010`
     - 🔒 Frozen: `src/core/utils.js`
 
 13. **Live aggTrade WebSocket Stream**
@@ -323,7 +324,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: শেষ ১০ মিনিটের ১ সেকেন্ডের বার রেখে দেয়। রিলোড বা সংযোগ কাটার পরে শুধু হারানো সেকেন্ডগুলো নামায়।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-002` Historical Kline Downloader, `MDT-008` Live 1-Second Bar Builder, `MDT-011` IndexedDB Persistent Cache with Memory Fallback
-    - Used by: `MDT-004`, `MDT-012`, `TLR-002`, `FLW-006`, `FLW-008`, `FTP-003`, `WHL-001`, `TCH-001`
+    - Used by: `MDT-004`, `MDT-012`, `TLR-002`, `FLW-006`, `FLW-008`, `FTP-003`, `WHL-001`, `TCH-001`, `TEN-010`, `TEN-012`
 
 22. **IndexedDB Persistent Cache with Memory Fallback**
     - Feature ID: `MDT-011`
@@ -371,7 +372,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: প্রতি M5 ক্যান্ডেলে একবার ১০০০টি বন্ধ ক্যান্ডেল থেকে ভারী হিসাবগুলো করে রাখে: Structure, Range, Volatility, RSI, Trendline ও সব Pattern। ক্যান্ডেল চলাকালে এগুলো বদলায় না।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-002` Historical Kline Downloader, `STR-001` Fractal Swing High/Low Detector, `RNG-001` Consolidation Range Detector, `VLT-001` Six-Level Volatility Classifier, `RSI-001` RSI 3 · 7 · 14 Calculator, `TLN-001` Micro-Trendline Finder, `PAT-001` Double Top Pattern, `PAT-003` Triple Top Pattern, `PAT-005` Head & Shoulders Top Pattern, `PAT-007` Bull Flag Pattern, `PAT-009` Bull Pennant Pattern, `PAT-011` Ascending Triangle Pattern, `CDL-001` Bullish Engulfing Candle, `CDL-003` Hammer Pin Bar
-    - Used by: `MDT-012`, `MDT-014`, `STR-006`, `SCR-008`, `TLN-005`, `DIV-005`, `TRD-001`, `TRD-012`, `VLT-003`, `RSI-011`, `LVL-001`, `LVL-015`, `PAT-020`, `PAT-021`, `CDL-009`, `DIP-004`, `FIV-001`, `MID-004`, `EXM-001`, `PSC-011`, `SMC-025`
+    - Used by: `MDT-012`, `MDT-014`, `STR-006`, `SCR-008`, `TLN-005`, `DIV-005`, `TRD-001`, `TRD-012`, `VLT-003`, `RSI-011`, `LVL-001`, `LVL-015`, `PAT-020`, `PAT-021`, `CDL-009`, `DIP-004`, `FIV-001`, `MID-004`, `EXM-001`, `PSC-011`, `SMC-025`, `TEN-001`, `TEN-004`, `TEN-008`, `TEN-009`
 
 ### Module: Secondary Candle Feeds Module
 
@@ -382,7 +383,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: M1 ও M15-এর শেষ ৯৯৯টি বন্ধ ক্যান্ডেল রাখে; প্রতিটি ক্লোজের ১.৫ সেকেন্ড পরে শুধু নতুনগুলো আনে। প্রায় সব ইঞ্জিন M1/M15 এখান থেকেই পড়ে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-002` Historical Kline Downloader, `STR-001` Fractal Swing High/Low Detector
-    - Used by: `APP-002`, `STR-006`, `SCR-008`, `RGR-001`, `TLR-001`, `TLR-002`, `DIV-005`, `TRD-001`, `TRD-012`, `RSI-011`, `FLW-001`, `FLW-008`, `LVL-001`, `LVL-003`, `LVL-005`, `LVL-007`, `LVL-015`, `DIP-001`, `DIP-004`, `FIV-001`, `FIV-004`, `MSC-005`, `ABS-002`, `TCH-001`, `BRK-002`, `LIQ-001`, `OVH-001`, `PSC-011`, `SMC-005`, `SMC-012`, `SMC-018`, `SMC-025`, `FTP-003`
+    - Used by: `APP-002`, `STR-006`, `SCR-008`, `RGR-001`, `TLR-001`, `TLR-002`, `DIV-005`, `TRD-001`, `TRD-012`, `RSI-011`, `FLW-001`, `FLW-008`, `LVL-001`, `LVL-003`, `LVL-005`, `LVL-007`, `LVL-015`, `DIP-001`, `DIP-004`, `FIV-001`, `FIV-004`, `ABS-002`, `TCH-001`, `BRK-002`, `LIQ-001`, `OVH-001`, `PSC-011`, `SMC-005`, `SMC-012`, `SMC-018`, `SMC-025`, `FTP-003`, `TEN-004`, `TEN-006`, `TEN-007`, `TEN-012`
 
 28. **Binance USD-M Futures Volume Feed**
     - Feature ID: `MDT-017`
@@ -543,7 +544,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: একই নিয়মে M1, M5 ও M15-এর I ও E কাঠামো আলাদা আলাদা পড়ে। M5 আসে M5 ইঞ্জিন থেকে, বাকি দুটি নিজের Feed থেকে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `STR-001` Fractal Swing High/Low Detector, `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed
-    - Used by: `STR-007`, `STR-008`, `RSI-002`, `MSC-001`
+    - Used by: `STR-007`, `STR-008`, `RSI-002`
     - 🔒 Frozen: `src/analyzers/structure.js`
 
 ### Module: Structure Display Module
@@ -662,7 +663,7 @@ M1, M5 ও M15-এর সব CHoCH/BOS ওজন করে Bearish % ও Bullish
     - কাজ: দুই পক্ষের যোগফল থেকে Bullish % ও Bearish % বানায়, যোগফল সবসময় ১০০। মিনিটে সর্বোচ্চ একবার বদলায়।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `SCR-007` Duplicate Move & Slot Cap Limiter, `MDT-016` M1 & M15 Candle Feed, `MDT-015` Per-Candle Context Builder
-    - Used by: `SCR-009`, `SCR-010`, `SCR-011`, `SCR-012`, `MSC-001`, `SMC-025`, `RES-001`, `QAD-009`
+    - Used by: `SCR-009`, `SCR-010`, `SCR-011`, `SCR-012`, `SMC-025`, `RES-001`, `QAD-009`
 
 53. **Evidence Strength Meter**
     - Feature ID: `SCR-009`
@@ -750,7 +751,7 @@ M5-এর sideways জায়গা (Range) খোঁজে, তার POC ব
     - কাজ: কিনারা থেকে ০.৫ ATR দূরে একটি ক্লোজ, বা বাইরে টানা ৩টি ক্লোজ হলে Breakout নিশ্চিত। কম হলে শুধু "ছোঁয়া"।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `RNG-001` Consolidation Range Detector, `RNG-002` Wilder ATR Series (Shared Yardstick)
-    - Used by: `RNG-005`, `RNG-007`, `RNG-008`, `RNG-009`, `RNG-010`, `RGR-001`, `LVL-013`, `MSC-001`, `SMC-006`, `SND-002`
+    - Used by: `RNG-005`, `RNG-007`, `RNG-008`, `RNG-009`, `RNG-010`, `RGR-001`, `LVL-013`, `SMC-006`, `SND-002`
     - Note: `BREAK_MARGIN` ও `BREAK_CLOSES` Key Level (levels.js) এবং SMC-ও (smcLiquidity.js) ব্যবহার করে। মান বদলালে তিন জায়গায় প্রভাব পড়ে।
     - 🔒 Frozen: `src/analyzers/range.js`
 
@@ -832,7 +833,7 @@ M1 ও M15-এর Range-এর খবর চার্টের ওপরে ব�
     - কাজ: M5-এর একই Range ইঞ্জিন দিয়ে M1 ও M15-এর চলতি Range, শেষ Breakout ও ব্যর্থ Breakout বের করে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `RNG-001` Consolidation Range Detector, `RNG-004` Range Breakout Confirmation, `RNG-005` Failed Breakout Detector, `MDT-016` M1 & M15 Candle Feed
-    - Used by: `RGR-002`, `RGR-003`, `LEN-002`, `MSC-001`
+    - Used by: `RGR-002`, `RGR-003`, `LEN-002`
 
 68. **Running-Candle Range Break Hint (BREAK?)**
     - Feature ID: `RGR-002`
@@ -908,7 +909,7 @@ M5-এর ছোট চালের গায়ে তির্যক ট্র
     - কাজ: চার্টে কোন লাইন দেখানো হবে বাছে: প্রতি পাশে সেরা ১টি, আর সর্বোচ্চ ১টি ভাঙা/Retest লাইন। এলোমেলো বাজারে FORMING লাইন লুকায়।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `TLN-002` Trendline Touch & Strength Grading, `TLN-003` Trendline Break & False Break Detector, `TLN-004` Trendline Retest Detector, `MDT-015` Per-Candle Context Builder
-    - Used by: `TLN-006`, `TLN-007`, `TLR-001`, `MSC-001`, `SMC-019`
+    - Used by: `TLN-006`, `TLN-007`, `TLR-001`, `SMC-019`
 
 75. **Live Trendline Reaction Marks**
     - Feature ID: `TLN-006`
@@ -948,7 +949,7 @@ M1 ও M15-এর Micro-Trendline-এর খবর চার্টের ওপ�
     - কাজ: M5-এর একই Trendline ইঞ্জিন M1 ও M15-এর নিজের ক্যান্ডেলে চালায় এবং দাম লাইন থেকে কত ATR দূরে তা মাপে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `TLN-001` Micro-Trendline Finder, `TLN-005` Trendline Display Selector, `MDT-016` M1 & M15 Candle Feed, `TLR-002` M1 & M15 Running Candle Builder
-    - Used by: `TLR-003`, `LEN-001`, `MSC-001`
+    - Used by: `TLR-003`, `LEN-001`
 
 78. **M1 & M15 Running Candle Builder**
     - Feature ID: `TLR-002`
@@ -1192,7 +1193,7 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
     - Feature ID: `TRD-010`
     - Engine › Module: Trend Engine (ADX v2) › Trend Decision Module
     - File: `src/analyzers/trendBias.js` (`trendBias`)
-    - কাজ: M5 ও M15-এর ট্রেন্ড মিলিয়ে একটি উত্তর ও তার কারণ দেয় (M1 এতে গোনা হয় না)। RSI, DIP, ৫ মিনিটের সংকেত ও Market Score এই দিকটি ব্যবহার করে।
+    - কাজ: M5 ও M15-এর ট্রেন্ড মিলিয়ে একটি উত্তর ও তার কারণ দেয় (M1 এতে গোনা হয় না)। RSI, DIP ও ৫ মিনিটের সংকেত এই দিকটি ব্যবহার করে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `TRD-001` Micro / Middle / Main Trend Detector, `TRD-007` Trend Direction Certainty %, `TRD-008` CONFIRMED Trend Grade
     - Used by: `TRD-011`, `TRD-012`, `TRD-013`, `TRD-014`, `RSI-002`, `DIP-001`, `DIP-003`, `FIV-003`, `SND-004`, `RES-006`, `RES-010`
@@ -1215,7 +1216,7 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
      - কাজ: M1, M5 ও M15-এর বন্ধ ক্যান্ডেল থেকে ট্রেন্ডের ফল একবার হিসাব করে রেখে দেয়; নিজে কোনো অনুরোধ করে না।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed, `TRD-001` Micro / Middle / Main Trend Detector, `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `TRD-006` Running Candle Trend Preview, `TRD-011` 70% Early Trend Hint
-     - Used by: `TRD-014`, `MSC-001`, `MSC-005`
+     - Used by: `TRD-014`
 
 101. **Trend Output API for Other Engines**
      - Feature ID: `TRD-013`
@@ -1267,7 +1268,7 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
      - কাজ: শেষ ১০০০ ক্যান্ডেলের তুলনায় এখনকার ATR কোথায় তা দেখে স্তর দেয়: QUIET, SLOW, NORMAL, ACTIVE, VOLATILE, WILD।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `VLT-002`, `VLT-003`, `VLT-004`, `MSC-003`
+     - Used by: `MDT-015`, `VLT-002`, `VLT-003`, `VLT-004`
 
 105. **Volatility Expansion / Contraction Detector**
      - Feature ID: `VLT-002`
@@ -1420,7 +1421,7 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
      - কাজ: M5 ও M15-এর জমা ক্যান্ডেল মিলিয়ে RSI ইঞ্জিনের এখনকার ফল দেয়; নিজে কোনো অনুরোধ করে না।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed, `RSI-006` Pullback Setup Alert (BUY SETUP / SELL SETUP), `RSI-007` Pullback Turned Entry State
-     - Used by: `RSI-012`, `FLW-003`, `FLW-008`, `MSC-001`
+     - Used by: `RSI-012`, `FLW-003`, `FLW-008`
      - 🔒 Frozen: `src/analyzers/rsi.js`
 
 119. **RSI Pullback Row Display**
@@ -1487,7 +1488,7 @@ RSI সেটআপের প্রতিটি ধাপে ক্রেতা 
      - কাজ: জোর দেখে এক কথায় বলে: BUYERS HEAVY, SELLERS WEAKER, SELLERS ABSORBED, BUYERS RETURN, QUIET BUYING, BUYERS EASE, BOTH ASLEEP ইত্যাদি।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `FLW-003` Four-Part Setup Flow (PUSH · DIP · BACK · NOW)
-     - Used by: `FLW-009`, `MSC-008`
+     - Used by: `FLW-009`
 
 125. **Market Activity State (QUIET / NORMAL / BUSY MARKET)**
      - Feature ID: `FLW-005`
@@ -1526,7 +1527,7 @@ RSI সেটআপের প্রতিটি ধাপে ক্রেতা 
      - কাজ: সব Volume ডেটা জোড়া দিয়ে FLOW ইঞ্জিনের এখনকার ফল দেয়।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-010` 1-Second Bar Store with Backfill, `MDT-016` M1 & M15 Candle Feed, `MDT-017` Binance USD-M Futures Volume Feed, `RSI-011` RSI Pullback Feed
-     - Used by: `FLW-009`, `MSC-001`
+     - Used by: `FLW-009`
 
 129. **FLOW Row Display**
      - Feature ID: `FLW-009`
@@ -1563,7 +1564,7 @@ RSI সেটআপের প্রতিটি ধাপে ক্রেতা 
      - কাজ: M5, M15, H1 ও H4-এর সুইং High/Low-কে সম্ভাব্য লেভেল ধরে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed
-     - Used by: `LVL-002`, `LVL-010`, `DIP-001`, `MSC-005`, `LIQ-001`, `SMC-005`, `SMC-012`
+     - Used by: `LVL-002`, `LVL-010`, `DIP-001`, `LIQ-001`, `SMC-005`, `SMC-012`
      - 🔒 Frozen: `src/analyzers/levels.js`
 
 132. **Equal Highs / Equal Lows (EQH, EQL)**
@@ -1703,10 +1704,10 @@ RSI সেটআপের প্রতিটি ধাপে ক্রেতা 
      - Feature ID: `LVL-015`
      - Engine › Module: Key Level Engine › Level Grading Module
      - File: `src/data/levelFeed.js` (`LevelFeed`)
-     - কাজ: M1, M5, M15 ক্যান্ডেল ও Range থেকে Key Level হিসাব করে রেখে দেয়। Touch, Absorption, SMC ও Market Score এটি পড়ে।
+     - কাজ: M1, M5, M15 ক্যান্ডেল ও Range থেকে Key Level হিসাব করে রেখে দেয়। Touch, Absorption ও SMC এটি পড়ে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed, `RNG-001` Consolidation Range Detector, `LVL-014` Key Level Selector & Holder
-     - Used by: `MSC-001`, `ABS-001`, `TCH-001`, `SMC-019`, `SMC-025`
+     - Used by: `ABS-001`, `TCH-001`, `SMC-019`, `SMC-025`
 
 ### Module: Level Display Module
 
@@ -1746,7 +1747,7 @@ M5 চার্টের ক্লাসিক প্যাটার্ন ন�
      - কাজ: প্রায় সমান দুটি চূড়া (M আকৃতি), মাঝে অন্তত ১ ATR নামা; দুই চূড়া ৬ থেকে ৩০ ক্যান্ডেল দূরে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `STR-001` Fractal Swing High/Low Detector, `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `PAT-003`, `PAT-016`, `PAT-019`, `PAT-020`, `MSC-001`, `LAB-011`, `PSC-005`
+     - Used by: `MDT-015`, `PAT-003`, `PAT-016`, `PAT-019`, `PAT-020`, `LAB-011`, `PSC-005`
 
 149. **Double Bottom Pattern**
      - Feature ID: `PAT-002`
@@ -1783,7 +1784,7 @@ M5 চার্টের ক্লাসিক প্যাটার্ন ন�
      - কাজ: বাঁ কাঁধ, উঁচু মাথা ও ডান কাঁধ; সাধারণত ওপরের দিকের শেষে দেখা যায়।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `STR-001` Fractal Swing High/Low Detector, `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`, `MSC-001`, `LAB-012`, `PSC-005`
+     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`, `LAB-012`, `PSC-005`
 
 153. **Inverse Head & Shoulders Pattern**
      - Feature ID: `PAT-006`
@@ -1802,7 +1803,7 @@ M5 চার্টের ক্লাসিক প্যাটার্ন ন�
      - কাজ: জোরে ওঠা (Pole: ৩–১০ ক্যান্ডেলে অন্তত ২.৫ ATR), তারপর নিচের দিকে হেলানো ছোট চ্যানেল।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `STR-001` Fractal Swing High/Low Detector, `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`, `MSC-001`, `LAB-012`, `PSC-005`
+     - Used by: `MDT-015`, `PAT-016`, `PAT-019`, `PAT-021`, `LAB-012`, `PSC-005`
 
 155. **Bear Flag Pattern**
      - Feature ID: `PAT-008`
@@ -2000,7 +2001,7 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - কাজ: অন্তত ২ ATR পড়ার শেষে একটি বড় সবুজ বডি আগের লাল বডিকে পুরো গিলে ফেলে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `RNG-002` Wilder ATR Series (Shared Yardstick)
-     - Used by: `MDT-015`, `CDL-008`, `CDL-009`, `MSC-001`, `LAB-012`, `PSC-005`
+     - Used by: `MDT-015`, `CDL-008`, `CDL-009`, `LAB-012`, `PSC-005`
 
 173. **Bearish Engulfing Candle**
      - Feature ID: `CDL-002`
@@ -2122,7 +2123,7 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - কাজ: ট্রেন্ডের দিকেই দাম বেশি দৌড়ে গেলে (RSI 3 ৮০-এর ওপরে, ক্লোজ আগের ১২টির ওপরে) পেছনে ছুটতে মানা করে। ৫ মিনিটের সংকেত ও Breakout সাউন্ডও তখন চুপ থাকে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `TRD-001` Micro / Middle / Main Trend Detector, `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `RSI-001` RSI 3 · 7 · 14 Calculator
-     - Used by: `DIP-004`, `MSC-003`, `SND-003`, `RES-007`
+     - Used by: `DIP-004`, `SND-003`, `RES-007`
      - 🔒 Frozen: `src/analyzers/dip.js`
 
 185. **Dip Feed with LATE State**
@@ -2132,7 +2133,7 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - কাজ: প্রতি M5 ক্যান্ডেলে একবার ফল দেয়; ৬০ সেকেন্ড পেরোলে LATE বলে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `DIP-001` DIP Detector, `DIP-003` DON'T CHASE Warning, `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed
-     - Used by: `DIP-005`, `FIV-004`, `MSC-001`, `SND-005`
+     - Used by: `DIP-005`, `FIV-004`, `SND-005`
      - 🔒 Frozen: `src/data/dipFeed.js`
 
 ### Module: Dip Display Module
@@ -2199,7 +2200,7 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - কাজ: প্রতি M1 ক্লোজে একবার হিসাব চালায়; DON'T CHASE চললে বা DIP-এর উল্টো হলে চুপ রাখে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `FIV-003` Five-Minute Call Grading (STRONG / WITH TREND / NO CLEAR TREND), `DIP-004` Dip Feed with LATE State, `MDT-016` M1 & M15 Candle Feed
-     - Used by: `FIV-005`, `MSC-001`, `SND-006`
+     - Used by: `FIV-005`, `SND-006`
      - 🔒 Frozen: `src/data/fiveFeed.js`
 
 191. **Five-Minute Call Chart Plate**
@@ -2215,103 +2216,71 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
 
 ## Engine 21: Market Score Engine (`MSC`)
 
-অ্যাপের সব ইঞ্জিনের কথা ওজন করে তিনটি সংখ্যা দেয়: Bull %, Bear %, Neutral %। এটি এখনকার প্রমাণের ওজন, জেতার সম্ভাবনা নয়।
-
-- README-র অংশ: "Market Score (Bull %, Bear %, Neutral %) কীভাবে পড়া হয়"
-- Tests: `tests/marketScore.test.js`, `tests/marketScoreFeed.test.js`, `tests/marketScoreDraw.test.js`
+🗑️ পুরো ইঞ্জিন সরানো হয়েছে ২৯ ডিসেম্বর ২০২৬-এ। অ্যাপের সব ইঞ্জিনের কথা ওজন করে তিনটি সংখ্যা দিত: Bull %, Bear %, Neutral %। তার জায়গায় এখন `TEN` Ten Snap-Back Engines। শেষ দেখা যায় `2cf9770` সংস্করণে।
 
 ### Module: Evidence Weighting Module
 
 192. **Six-Family Evidence Weights**
      - Feature ID: `MSC-001`
      - Engine › Module: Market Score Engine › Evidence Weighting Module
-     - File: `src/analyzers/marketScore.js` (`MARKET`, `marketEvidence`)
-     - কাজ: প্রমাণকে ছয় পরিবারে ভাগ করে ওজন দেয়: TREND ২৮, STRUCTURE ২৪, MOMENTUM ১৮, LOCATION ১৬, VOLUME ৮, PATTERN ৬।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `TRD-012` Trend Feed, `SCR-008` Bullish % / Bearish % Calculator, `STR-006` Multi-Timeframe Structure Reader (M1, M5, M15), `RNG-004` Range Breakout Confirmation, `RGR-001` M1 & M15 Range Status Feed, `TLN-005` Trendline Display Selector, `TLR-001` M1 & M15 Trendline Status Feed, `LVL-015` Key Level Feed, `RSI-011` RSI Pullback Feed, `DIP-004` Dip Feed with LATE State, `FIV-004` Five-Minute Call Feed, `FLW-008` Volume Feed, `PAT-001` Double Top Pattern, `PAT-005` Head & Shoulders Top Pattern, `PAT-007` Bull Flag Pattern, `CDL-001` Bullish Engulfing Candle
-     - Used by: `MSC-002`, `MSC-003`, `MSC-004`, `MSC-008`
+     - কাজ: প্রমাণকে ছয় পরিবারে ভাগ করে ওজন দিত: TREND ২৮, STRUCTURE ২৪, MOMENTUM ১৮, LOCATION ১৬, VOLUME ৮, PATTERN ৬।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 193. **Duplicate Event Discount**
      - Feature ID: `MSC-002`
      - Engine › Module: Market Score Engine › Evidence Weighting Module
-     - File: `src/analyzers/marketScore.js` (`MARKET`, `marketEvidence`)
-     - কাজ: একই ঘটনা একাধিক ইঞ্জিন বললে পরেরটির ওজন অর্ধেক করে।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `MSC-001` Six-Family Evidence Weights
-     - Used by: `MSC-004`
+     - কাজ: একই ঘটনা একাধিক ইঞ্জিন বললে পরেরটির ওজন অর্ধেক করত।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 194. **Calm / Wild / Chase Discounts**
      - Feature ID: `MSC-003`
      - Engine › Module: Market Score Engine › Evidence Weighting Module
-     - File: `src/analyzers/marketScore.js` (`MARKET`, `marketEvidence`)
-     - কাজ: শান্ত বাজারে Breakout-এর, খুব অস্থির বাজারে সবকিছুর এবং DON'T CHASE-এর দিকের প্রমাণের ওজন কমায়।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `MSC-001` Six-Family Evidence Weights, `VLT-001` Six-Level Volatility Classifier, `DIP-003` DON'T CHASE Warning
-     - Used by: `MSC-004`
+     - কাজ: শান্ত বাজারে Breakout-এর, খুব অস্থির বাজারে সবকিছুর এবং DON'T CHASE-এর দিকের প্রমাণের ওজন কমাত।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 195. **Bull / Bear / Neutral % Calculator**
      - Feature ID: `MSC-004`
      - Engine › Module: Market Score Engine › Evidence Weighting Module
-     - File: `src/analyzers/marketScore.js` (`marketPercents`, `marketScore`)
-     - কাজ: ওজনগুলো থেকে তিনটি % বানায়। মোট ওজনের ৮০%-এর কম জানা থাকলে সংখ্যা দেয় না।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `MSC-001` Six-Family Evidence Weights, `MSC-002` Duplicate Event Discount, `MSC-003` Calm / Wild / Chase Discounts
-     - Used by: `MSC-006`, `MSC-007`, `MSC-008`
+     - কাজ: ওজনগুলো থেকে তিনটি % বানাত।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 196. **Main Trend Reader (H1-Based)**
      - Feature ID: `MSC-005`
      - Engine › Module: Market Score Engine › Evidence Weighting Module
-     - File: `src/data/marketScoreFeed.js` (`mainTrend`, `hourGap`)
-     - কাজ: H1-এর EMA 9/21, M15-এর Main ও ট্রেন্ড কার্ড মিলিয়ে মূল ট্রেন্ড বের করে।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `TRD-012` Trend Feed, `MDT-016` M1 & M15 Candle Feed, `LVL-001` Multi-Timeframe Swing Levels (S5, S15, S60, S240)
-     - Used by: `MSC-006`, `RES-004`
+     - কাজ: H1-এর EMA 9/21, M15-এর Main ও ট্রেন্ড কার্ড মিলিয়ে মূল ট্রেন্ড বের করত।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 197. **Pullback-to-Neutral Rule**
      - Feature ID: `MSC-006`
      - Engine › Module: Market Score Engine › Evidence Weighting Module
-     - File: `src/analyzers/marketScore.js` (`marketScore`, `withMain`, `MARKET`)
-     - কাজ: মূল ট্রেন্ডের উল্টো দিকের ছোট চাল (M1, M5, Pattern) বিপক্ষে না গুনে Neutral-এ রাখে এবং Pullback চিহ্ন দেয়।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `MSC-004` Bull / Bear / Neutral % Calculator, `MSC-005` Main Trend Reader (H1-Based)
-     - Used by: `MSC-008`, `RES-004`
+     - কাজ: মূল ট্রেন্ডের উল্টো দিকের ছোট চাল (M1, M5, Pattern) বিপক্ষে না গুনে Neutral-এ রাখত এবং Pullback চিহ্ন দিত।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 198. **Leading Number Highlighter**
      - Feature ID: `MSC-007`
      - Engine › Module: Market Score Engine › Evidence Weighting Module
-     - File: `src/analyzers/marketScore.js` (`litOf`)
-     - কাজ: তিনটির মধ্যে স্পষ্ট এগিয়ে থাকা সংখ্যাটি আলোকিত করে; কাছাকাছি বা লড়াই চললে কোনোটিই নয়।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `MSC-004` Bull / Bear / Neutral % Calculator
-     - Used by: `MSC-009`
+     - কাজ: তিনটির মধ্যে স্পষ্ট এগিয়ে থাকা সংখ্যাটি আলোকিত করত।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 ### Module: Score Feed & Display Module
 
 199. **Market Score Feed & Facts Collector**
      - Feature ID: `MSC-008`
      - Engine › Module: Market Score Engine › Score Feed & Display Module
-     - File: `src/data/marketScoreFeed.js` (`MarketScoreFeed`, `marketFacts`)
-     - কাজ: অন্য সব Feed-এর জমা ফল পড়ে মিনিটে একবার স্কোর হিসাব করে।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `MSC-001` Six-Family Evidence Weights, `MSC-004` Bull / Bear / Neutral % Calculator, `MSC-006` Pullback-to-Neutral Rule, `FLW-004` Flow Verdict Words
-     - Used by: `MSC-009`, `MSC-010`
+     - কাজ: অন্য সব Feed-এর জমা ফল পড়ে মিনিটে একবার স্কোর হিসাব করত।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 200. **Market Score Panel**
      - Feature ID: `MSC-009`
      - Engine › Module: Market Score Engine › Score Feed & Display Module
-     - File: `src/ui/marketScoreDraw.js` (`marketOf`, `marketPanel`)
-     - কাজ: চার্টের একদম ওপরের সারিতে নীল ঘরে Bull ▲, Bear ▼ ও Neutral ● % এবং নিচে মাপের দাগ দেখায়।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `MSC-007` Leading Number Highlighter, `MSC-008` Market Score Feed & Facts Collector
-     - Used by: `PIC-001`
+     - কাজ: চার্টের একদম ওপরের সারিতে নীল ঘরে Bull ▲, Bear ▼ ও Neutral ● % এবং নিচে মাপের দাগ দেখাত।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 201. **Market Score Ledger (Debug)**
      - Feature ID: `MSC-010`
      - Engine › Module: Market Score Engine › Score Feed & Display Module
-     - File: `src/data/marketScoreFeed.js` (`explain`)
-     - কাজ: কোন ইঞ্জিন কত পয়েন্ট দিল তার খাতা। পর্দায় দেখায় না; পরীক্ষা ও debug-এর জন্য।
-     - Status: 🟡 Active, কিন্তু পর্দায় দেখানো হয় না (Internal)
-     - Depends on: `MSC-008` Market Score Feed & Facts Collector
+     - কাজ: কোন ইঞ্জিন কত পয়েন্ট দিল তার খাতা (debug-এর জন্য)।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 ---
 
@@ -3631,7 +3600,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - File: `src/ui/pipDraw.js` (`drawPip`, `candleChart`)
      - কাজ: পুরো ছবির মূল ফাংশন: চার্ট, তার ওপরের চিহ্ন এবং নিচের সব সারি সঠিক ক্রমে আঁকে।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `PIC-002` Responsive Row Layout, `APP-005` Shared Picture Model Builder, `PIC-008` Live M5 Candlestick Chart, `STR-007` CHoCH/BOS Chart Lines & Labels, `STR-008` E/I Structure State Cards, `STR-009` Timeframe Agreement Pill, `SCR-011` Structure Score Cards, `RNG-008` Range Box Drawing, `RNG-009` Last Broken Range Blinking Border, `RNG-010` Breakout & Failed Breakout Marks, `RGR-003` M1 & M15 Range Rows Display, `TLN-007` Micro-Trendline Drawing, `TLR-003` M1 & M15 Trendline Rows Display, `LEN-003` Row Lean Arrow & Percent Display, `DIV-006` Divergence Rows Display, `TRD-014` Trend Card Row, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `VLT-004` Volatility Row Display (VOL), `RSI-012` RSI Pullback Row Display, `FLW-009` FLOW Row Display, `LVL-016` Key Level Line & Label, `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `PAT-024` Pattern Name Labels, `CDL-010` Candle Pattern Frames, `DIP-005` DIP / DON'T CHASE Chart Plate, `FIV-005` Five-Minute Call Chart Plate, `MSC-009` Market Score Panel, `MID-008` Midline BUY & SELL Cards, `EXM-003` Expected Move Vertical Bar, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W), `ABS-003` Absorption Wall Drawing, `ABS-004` M1 · M5 · M15 Absorption Row, `TCH-002` Touch Probability Label, `BRK-003` Break Beads & Verdict Display, `ODD-002` Close Odds Tile, `LIQ-003` Liquidity Tile & Pool Arrowheads, `OVH-002` Overheat Flame Tile & Fuse, `OVH-003` Overheated Candle Glow, `PSC-012` One-Line Pattern Card, `EVT-003` Event Countdown Tile, `SMC-026` SMC Count, % & Direction Strip, `SMC-027` SMC Ten-Layer Cells Row, `SMC-028` SMC Signal Plate & Chart Marks
+     - Depends on: `PIC-002` Responsive Row Layout, `APP-005` Shared Picture Model Builder, `PIC-008` Live M5 Candlestick Chart, `STR-007` CHoCH/BOS Chart Lines & Labels, `STR-008` E/I Structure State Cards, `STR-009` Timeframe Agreement Pill, `SCR-011` Structure Score Cards, `RNG-008` Range Box Drawing, `RNG-009` Last Broken Range Blinking Border, `RNG-010` Breakout & Failed Breakout Marks, `RGR-003` M1 & M15 Range Rows Display, `TLN-007` Micro-Trendline Drawing, `TLR-003` M1 & M15 Trendline Rows Display, `LEN-003` Row Lean Arrow & Percent Display, `DIV-006` Divergence Rows Display, `TRD-014` Trend Card Row, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `VLT-004` Volatility Row Display (VOL), `RSI-012` RSI Pullback Row Display, `FLW-009` FLOW Row Display, `LVL-016` Key Level Line & Label, `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `PAT-024` Pattern Name Labels, `CDL-010` Candle Pattern Frames, `DIP-005` DIP / DON'T CHASE Chart Plate, `FIV-005` Five-Minute Call Chart Plate, `TEN-014` Ten Snap-Back Panel, `MID-008` Midline BUY & SELL Cards, `EXM-003` Expected Move Vertical Bar, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W), `ABS-003` Absorption Wall Drawing, `ABS-004` M1 · M5 · M15 Absorption Row, `TCH-002` Touch Probability Label, `BRK-003` Break Beads & Verdict Display, `ODD-002` Close Odds Tile, `LIQ-003` Liquidity Tile & Pool Arrowheads, `OVH-002` Overheat Flame Tile & Fuse, `OVH-003` Overheated Candle Glow, `PSC-012` One-Line Pattern Card, `EVT-003` Event Countdown Tile, `SMC-026` SMC Count, % & Direction Strip, `SMC-027` SMC Ten-Layer Cells Row, `SMC-028` SMC Signal Plate & Chart Marks
      - Used by: `BRD-001`, `WIN-003`
      - Note: নতুন কোনো চিহ্ন চার্টে যোগ করতে হলে সাধারণত এই ফাইলেই ডাকতে হয়।
 
@@ -3678,14 +3647,16 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - কাজ: ওপরে মাঝখানে ডেটার অবস্থা, রং ও আলাদা আকৃতিতে। LIVE বিন্দু প্রতি সেকেন্ডে জ্বলে-নেভে, তাই ছবি থেমে গেলে বোঝা যায়।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-003` Live aggTrade WebSocket Stream, `MDT-007` Stale Data Detector, `MDT-012` M5 Timeframe Engine (Running Candle Sync)
+     - Used by: `TEN-014`
 
 331. **M5 Candle Countdown**
      - Feature ID: `PIC-007`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Top Line Module
      - File: `src/ui/pipDraw.js` (`leftText`, `candleChart`)
-     - কাজ: ওপরে ডানে চলতি M5 ক্যান্ডেল বন্ধ হতে কত সময় বাকি, যেমন `3:42`।
+     - কাজ: ওপরে ডানে চলতি M5 ক্যান্ডেল বন্ধ হতে কত সময় বাকি, যেমন `3:42`। দশ ইঞ্জিনের জায়গার জন্য ০.৭ গুণ হরফে আঁকা, কিন্তু অন্য সবাই আগের চওড়াই ধরে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-005` Exchange Server Clock Synchronizer
+     - Used by: `TEN-014`
 
 ### Module: Candle Chart Module
 
@@ -3903,9 +3874,10 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
        - `research/pullback/README.md`
        - `research/pullback/PLAN.md`
        - `research/pullback/count.mjs`
-     - কাজ: Market Score-এর মূল ট্রেন্ড ও Pullback নিয়মের মাপ।
+     - কাজ: Market Score-এর (এখন অ্যাপে নেই) মূল ট্রেন্ড ও Pullback নিয়মের মাপ।
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
-     - Depends on: `MSC-005` Main Trend Reader (H1-Based), `MSC-006` Pullback-to-Neutral Rule
+     - Depends on: নেই
+     - Note: টুলগুলো চলে `2cf9770` সংস্করণে।
 
 352. **RSI Entry Accuracy Study**
      - Feature ID: `RES-005`
@@ -3976,6 +3948,21 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - কাজ: কাগুজে পরীক্ষা শেষ হওয়ার পরের পাঁচটি বাকি কাজ: MAY BOUNCE লেখা, STRONG DIP-এর জোর সমান করা, ট্রেন্ড কার্ডের নিয়ম, Key Level-এর লাইন শান্ত করা, ৫ মিনিটের কড়া বাছাই। একটিও এখনো শুরু হয়নি।
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `FIV-005` Five-Minute Call Chart Plate, `DIP-005` DIP / DON'T CHASE Chart Plate, `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `LVL-014` Key Level Selector & Holder, `FIV-003` Five-Minute Call Grading (STRONG / WITH TREND / NO CLEAR TREND)
+
+### Module: One-Time Final Test Module
+
+411. **Ten Snap-Back Final Test**
+     - Feature ID: `RES-011`
+     - Engine › Module: Offline Research & Paper-Test Toolkit › One-Time Final Test Module
+     - Files:
+       - `research/ten/README.md`
+       - `research/ten/CONDITIONS.md`
+       - `research/ten/data.mjs`
+       - `research/ten/measure.mjs`
+       - `research/ten/judge.mjs`
+     - কাজ: আগে লেখা শর্তে ১৪ জুলাই – ২৮ ডিসেম্বর ২০২৬-এ একবার: দশটিই পাস (৫২.০–৫৭.৬%), চার বা বেশি ৫৫.২%। এক মিনিট দেরিতে প্রায় সবটা চলে যায়।
+     - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
+     - Depends on: `TEN-011` Snap-Back Balance (Big Number)
 
 ---
 
@@ -4270,6 +4257,17 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ❌ Tested, অ্যাপে যোগ হয়নি বা শর্তে পাস করেনি
      - Depends on: `TRD-008` CONFIRMED Trend Grade
 
+### Module: Labs of the Ten Snap-Back Engines
+
+412. **Ten Snap-Back Design Lab**
+     - Feature ID: `LAB-031`
+     - Engine › Module: Design Mockup & Experiment Labs › Labs of the Ten Snap-Back Engines
+     - File: `mockups/ten-engines/README.md`
+     - কাজ: তিন কার্ডের জায়গায় দশ ইঞ্জিনের ছয়টি নকশা; R অ্যাপে এসেছে।
+     - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
+     - Depends on: `TEN-014` Ten Snap-Back Panel
+     - Note: টুলগুলো চলে `d255d2d` সংস্করণে।
+
 ---
 
 ## Engine 41: Quality, Tooling & Documentation (`QAD`)
@@ -4371,3 +4369,147 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - কাজ: এই তালিকা নিজেই। কোনো ফিচার যোগ, বাদ বা বদল হলে এটিও হালনাগাদ করতে হবে।
      - Status: ✅ Active (চালু; টুল বা দলিল)
      - Depends on: নেই
+
+---
+
+## Engine 42: Ten Snap-Back Engines (`TEN`)
+
+দশটি ছোট ইঞ্জিন একই প্রশ্ন করে: দাম কি একদিকে বেশি দূর দৌড়ে ফেলেছে, এখন ফেরার কথা? সবগুলো দৌড়ের উল্টো দিকে কথা বলে। আগের Market Score-এর জায়গায়।
+
+- README-র অংশ: "দশ স্ন্যাপ-ব্যাক ইঞ্জিন (সময়ের বাঁয়ের দশ ঘর) কীভাবে পড়া হয়"
+- Tests: `tests/ten.test.js`, `tests/tenFeed.test.js`, `tests/tenDraw.test.js`
+
+### Module: Breakout Trap Module
+
+397. **Breakout Trap (TRAP)**
+     - Feature ID: `TEN-001`
+     - Engine › Module: Ten Snap-Back Engines › Breakout Trap Module
+     - File: `src/analyzers/ten.js` (`tenMeasures`, `tenOf`, `TEN`)
+     - কাজ: M5 আগের ৪ ঘণ্টার High বা Low-এর বাইরে বন্ধ হলে উল্টো দিকে ফেরার কথা বলে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MDT-015` Per-Candle Context Builder
+     - Used by: `TEN-002`, `TEN-003`, `TEN-005`, `TEN-011`, `TEN-012`
+
+398. **M15 Close Filter (M15)**
+     - Feature ID: `TEN-002`
+     - Engine › Module: Ten Snap-Back Engines › Breakout Trap Module
+     - File: `src/analyzers/ten.js` (`tenMeasures`, `tenOf`, `TEN`)
+     - কাজ: একই ফাঁদ, যখন M15 ক্যান্ডেলও একই সাথে বন্ধ হয়।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `TEN-001` Breakout Trap (TRAP)
+     - Used by: `TEN-011`, `TEN-012`
+
+399. **Forced Exit (EXIT)**
+     - Feature ID: `TEN-003`
+     - Engine › Module: Ten Snap-Back Engines › Breakout Trap Module
+     - File: `src/analyzers/ten.js` (`tenMeasures`, `tenOf`, `TEN`)
+     - কাজ: একই ফাঁদ, যখন ফিউচার্সের Open Interest কমছে: পজিশন খোলা নয়, বন্ধ হচ্ছে।
+     - Status: ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই)
+     - Depends on: `TEN-001` Breakout Trap (TRAP), `TEN-013` Futures Open Interest & Order Book Reader
+     - Used by: `TEN-011`, `TEN-012`
+
+400. **Break Ladder (LADR)**
+     - Feature ID: `TEN-004`
+     - Engine › Module: Ten Snap-Back Engines › Breakout Trap Module
+     - File: `src/analyzers/ten.js` (`tenMeasures`, `tenOf`, `TEN`)
+     - কাজ: ১ ঘণ্টা, ৪ ঘণ্টা, ১ দিন, ৩ দিন ও ৭ দিনের সীমার অন্তত তিনটি একসাথে ভাঙলে উল্টো দিক বলে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed
+     - Used by: `TEN-011`, `TEN-012`
+
+401. **Order Book Refill (BOOK)**
+     - Feature ID: `TEN-005`
+     - Engine › Module: Ten Snap-Back Engines › Breakout Trap Module
+     - File: `src/analyzers/ten.js` (`tenMeasures`, `tenOf`, `TEN`)
+     - কাজ: একই ফাঁদ, যখন ফিউচার্সের অর্ডার বুক ভাঙনের উল্টো দিকে ভরে উঠছে।
+     - Status: ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই)
+     - Depends on: `TEN-001` Breakout Trap (TRAP), `TEN-013` Futures Open Interest & Order Book Reader
+     - Used by: `TEN-011`, `TEN-012`
+     - Note: প্রথমবার খোলার প্রায় ১৫ মিনিট পরে চালু হয়। পরীক্ষায় একা TRAP-এর চেয়ে ভালো নয়।
+
+### Module: Overstretch Module
+
+402. **Snap-Back Fusion (FUSE)**
+     - Feature ID: `TEN-006`
+     - Engine › Module: Ten Snap-Back Engines › Overstretch Module
+     - File: `src/analyzers/ten.js` (`tenMeasures`, `tenOf`, `TEN`)
+     - কাজ: শেষ ১৫ মিনিটের দৌড়, দিনের গড় দাম থেকে দূরত্ব ও ৪ ঘণ্টার একতরফা চাপ যোগ করে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `TEN-008` Fair Price Stretch (FAIR), `MDT-016` M1 & M15 Candle Feed
+     - Used by: `TEN-011`, `TEN-012`
+
+403. **Grind Exhaustion (GRND)**
+     - Feature ID: `TEN-007`
+     - Engine › Module: Ten Snap-Back Engines › Overstretch Module
+     - File: `src/analyzers/ten.js` (`tenMeasures`, `tenOf`, `TEN`)
+     - কাজ: শেষ এক ঘণ্টার মিনিটগুলো কতটা একতরফা ছিল।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MDT-016` M1 & M15 Candle Feed
+     - Used by: `TEN-011`, `TEN-012`
+
+404. **Fair Price Stretch (FAIR)**
+     - Feature ID: `TEN-008`
+     - Engine › Module: Ten Snap-Back Engines › Overstretch Module
+     - File: `src/analyzers/ten.js` (`tenMeasures`, `tenOf`, `TEN`)
+     - কাজ: দাম দিনের গড় দাম (VWAP) থেকে কত দূরে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MDT-015` Per-Candle Context Builder
+     - Used by: `TEN-006`, `TEN-011`, `TEN-012`
+
+405. **Value Area Return (AREA)**
+     - Feature ID: `TEN-009`
+     - Engine › Module: Ten Snap-Back Engines › Overstretch Module
+     - File: `src/analyzers/ten.js` (`outside`, `tenMeasures`, `TEN`)
+     - কাজ: দাম শেষ ২৪ ঘণ্টার ৭০% লেনদেনের এলাকার কত বাইরে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MDT-015` Per-Candle Context Builder
+     - Used by: `TEN-011`, `TEN-012`
+
+406. **Hidden Accumulation (HIDE)**
+     - Feature ID: `TEN-010`
+     - Engine › Module: Ten Snap-Back Engines › Overstretch Module
+     - File: `src/analyzers/ten.js` (`secondsOf`, `tenMeasures`, `TEN`)
+     - কাজ: বেশির ভাগ সেকেন্ডে এক পক্ষ এগিয়ে, অথচ বড় টাকা উল্টো দিকে: অনেক ছোটদের দিক বলে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MDT-010` 1-Second Bar Store with Backfill, `MDT-002` Historical Kline Downloader
+     - Used by: `TEN-011`, `TEN-012`
+
+### Module: Answer, Feed & Display Module
+
+407. **Snap-Back Balance (Big Number)**
+     - Feature ID: `TEN-011`
+     - Engine › Module: Ten Snap-Back Engines › Answer, Feed & Display Module
+     - File: `src/analyzers/ten.js` (`tenOf`, `TEN`)
+     - কাজ: দশটির কটি বেশি এক দিকে; চার বা বেশি হলে ঘরটি ভরাট।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `TEN-001` থেকে `TEN-010`
+     - Used by: `TEN-012`, `TEN-014`
+     - Note: এটি গোনা সংখ্যা, জেতার সম্ভাবনা বা ঢোকার সংকেত নয়।
+
+408. **Ten Snap-Back Feed**
+     - Feature ID: `TEN-012`
+     - Engine › Module: Ten Snap-Back Engines › Answer, Feed & Display Module
+     - File: `src/data/tenFeed.js` (`TenFeed`)
+     - কাজ: প্রতি M5 ক্লোজের কয়েক সেকেন্ডের মধ্যে একবার দশটি হিসাব করে; ক্যান্ডেলের ভেতরে ও রিলোডে একই থাকে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `TEN-011` Snap-Back Balance (Big Number), `MDT-016` M1 & M15 Candle Feed, `MDT-010` 1-Second Bar Store with Backfill
+     - Used by: `TEN-014`
+
+409. **Futures Open Interest & Order Book Reader**
+     - Feature ID: `TEN-013`
+     - Engine › Module: Ten Snap-Back Engines › Answer, Feed & Display Module
+     - File: `src/data/tenFeed.js` (`TenFeed`, `bookLean`, `browserStore`)
+     - কাজ: প্রতি M5 ক্যান্ডেলে তিনটি ছোট অনুরোধ: Open Interest-এর ইতিহাস, এখনকার মান, আর অর্ডার বুকের ০.২%-এর ভেতরের ঝোঁক; শেষ সাতটি ঝোঁক ব্রাউজারে রাখে।
+     - Status: ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই)
+     - Depends on: নেই
+     - Used by: `TEN-003`, `TEN-005`
+     - Note: `fapi.binance.com` যেখানে খোলে না সেখানে EXIT ও BOOK ঝাপসা থাকে, বাকি আটটি চলে।
+
+410. **Ten Snap-Back Panel**
+     - Feature ID: `TEN-014`
+     - Engine › Module: Ten Snap-Back Engines › Answer, Feed & Display Module
+     - File: `src/ui/tenDraw.js` (`tenCardsOf`, `tenPanel`, `CLOCK`)
+     - কাজ: ওপরের সারিতে LIVE ব্যাজ আর সময়ের মাঝে বড় সংখ্যা ও দশটি ছোট ঘর; পাশের সময়টি ০.৭ গুণ হরফে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `TEN-012` Ten Snap-Back Feed, `PIC-006` Data Status Badge (LIVE, LOADING, SYNC, STALE, OFFLINE), `PIC-007` M5 Candle Countdown
+     - Used by: `PIC-001`
