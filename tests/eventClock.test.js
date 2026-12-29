@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { eventAt, eventsOf, EventClock, EVENT, EVENT_DAYS, EVENT_KINDS } from '../src/analyzers/eventClock.js';
 import { eventOf, eventPlace, EVENT_COLORS } from '../src/ui/eventDraw.js';
 import { footStrip } from '../src/ui/footDraw.js';
+import { FOOT } from './footScene.js';
 import { drawPip, chartOf, smcOf, COLORS } from '../src/ui/pipDraw.js';
 import { pictureFrame, baseAspect, PIP_ZOOM } from '../src/ui/videoPip.js';
 
@@ -67,7 +68,7 @@ const ALL = [...SHAPES.map((a) => [a, undefined]), [1, {}]], ev = (name, m, o = 
 /** What a picture draws more than another: its calls without those of the other, in their order. */
 const more = (a, b) => { let i = 0, j = 0; const out = []; for (; i < a.length; i++) { if (j < b.length && JSON.stringify(a[i]) === JSON.stringify(b[j])) j++; else out.push(a[i]); } assert.equal(j, b.length, 'all of the other picture is there, in its order'); return out; };
 
-const footed = { step: 1, lo: 59_900, hi: 60_100, c: 60_000, buy: [1, 2, 3, 4, 5, 6, 7, 8], sell: [8, 7, 6, 5, 4, 3, 2, 1], poc: 3, word: 'EVEN', side: 0 }, withFoot = (o, live) => model({ foot: footed, vol: { level: 2, trend: 0, spike: false }, ...o }, live);
+const withFoot = (o, live) => model({ foot: FOOT, vol: { level: 2, trend: 0, spike: false }, ...o }, live);
 
 test('without an event (none, not known, not whole, too far, not live) the picture is what it was, call for call', () => {
   for (const [aspect, view] of ALL) for (const make of [model, withFoot]) {

@@ -1,0 +1,150 @@
+{
+ "pictures": 24,
+ "pixels changed outside the column": 0,
+ "all": [
+  {
+   "moment": "buy",
+   "size": "wide",
+   "inside": 16937,
+   "outside": 0
+  },
+  {
+   "moment": "sell",
+   "size": "wide",
+   "inside": 17557,
+   "outside": 0
+  },
+  {
+   "moment": "split",
+   "size": "wide",
+   "inside": 18903,
+   "outside": 0
+  },
+  {
+   "moment": "even",
+   "size": "wide",
+   "inside": 18122,
+   "outside": 0
+  },
+  {
+   "moment": "fresh",
+   "size": "wide",
+   "inside": 17261,
+   "outside": 0
+  },
+  {
+   "moment": "off",
+   "size": "wide",
+   "inside": 0,
+   "outside": 0
+  },
+  {
+   "moment": "buy",
+   "size": "tall",
+   "inside": 9097,
+   "outside": 0
+  },
+  {
+   "moment": "sell",
+   "size": "tall",
+   "inside": 9520,
+   "outside": 0
+  },
+  {
+   "moment": "split",
+   "size": "tall",
+   "inside": 10296,
+   "outside": 0
+  },
+  {
+   "moment": "even",
+   "size": "tall",
+   "inside": 9835,
+   "outside": 0
+  },
+  {
+   "moment": "fresh",
+   "size": "tall",
+   "inside": 9303,
+   "outside": 0
+  },
+  {
+   "moment": "off",
+   "size": "tall",
+   "inside": 0,
+   "outside": 0
+  },
+  {
+   "moment": "buy",
+   "size": "board",
+   "inside": 16624,
+   "outside": 0
+  },
+  {
+   "moment": "sell",
+   "size": "board",
+   "inside": 17242,
+   "outside": 0
+  },
+  {
+   "moment": "split",
+   "size": "board",
+   "inside": 18609,
+   "outside": 0
+  },
+  {
+   "moment": "even",
+   "size": "board",
+   "inside": 17771,
+   "outside": 0
+  },
+  {
+   "moment": "fresh",
+   "size": "board",
+   "inside": 16971,
+   "outside": 0
+  },
+  {
+   "moment": "off",
+   "size": "board",
+   "inside": 0,
+   "outside": 0
+  },
+  {
+   "moment": "buy",
+   "size": "desk",
+   "inside": 16799,
+   "outside": 0
+  },
+  {
+   "moment": "sell",
+   "size": "desk",
+   "inside": 17821,
+   "outside": 0
+  },
+  {
+   "moment": "split",
+   "size": "desk",
+   "inside": 19311,
+   "outside": 0
+  },
+  {
+   "moment": "even",
+   "size": "desk",
+   "inside": 18220,
+   "outside": 0
+  },
+  {
+   "moment": "fresh",
+   "size": "desk",
+   "inside": 17284,
+   "outside": 0
+  },
+  {
+   "moment": "off",
+   "size": "desk",
+   "inside": 0,
+   "outside": 0
+  }
+ ]
+}

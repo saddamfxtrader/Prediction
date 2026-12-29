@@ -32,7 +32,7 @@
  *  - Left of those two Overheat (src/ui/overheatDraw.js; only with model.heat, and only while it is hot): a small tile with a flame and the way price is said to go back in the next five minutes, and a glow behind
  *    the candles of the run that heated it.
  *  - In the narrow black margin right of the candles the Expected Move (src/ui/moveDraw.js; only with model.move): one upright bar on the chart's prices, how far price is likely to go in 15 minutes.
- *  - In a strip of its own left of the candles the Footprint (src/ui/footDraw.js; only with model.foot): one column of eight cells, who traded more at which price of the running M15 candle, and how much in %.
+ *  - In a strip of its own left of the candles the Footprint (src/ui/footDraw.js; only with model.foot): one column, who presses now, the buyers or the sellers, and how hard; under it the running candles of H4 to M1, each with its leading side's %.
  *  - On the key level's line, behind the last three closed candles, the Level Absorption's wall (src/ui/absorbDraw.js; only with model.absorb): how much came at the level, and whether it held; and at the
  *    level's label a small row, the same on M1, M5 and M15.
  *  - In the level's label, in the distance's place, the Touch Probability (src/ui/touchDraw.js; only with model.touch): the chance in % that price touches the level within 30 minutes, and a thin strip as long.
@@ -1098,7 +1098,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   }
   if (ex.move) moveBar(c, ex.move, { box: { x0: right, x1: ex.width, y0: area.y, y1: area.y + area.h }, py, line }, { roundRect }); // the Expected Move, right of the candles
   if (poolAt && ex.liquidity) liquidityHeads(c, ex.liquidity, { x: right, x1: ex.width, y0: area.y, y1: area.y + area.h, py, line }); // where the two pools are, there too
-  if (ex.foot) footColumn(c, ex.foot, { area, line, more: under }, { text, measure }); // the Footprint, left of the candles
+  if (ex.foot) footColumn(c, ex.foot, { area, line, more: under }, { text, measure, roundRect }); // the Footprint, left of the candles
   if (SM) SM.strip(c, smG); // SMC Confluence's count and %, left of the candles at the bottom
   if (whaleY !== null) whaleRow(c, ex.whale, { end: whaleY, line }, { text, measure }); // the Whale Tracker, its third row
   if (eventAt) eventMark(c, ex.event, eventAt, line, { text, measure, roundRect }); // the Event Risk Clock, under it
@@ -1827,7 +1827,7 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * before the badge (src/ui/midlineDraw.js); with the key missing the picture is drawn exactly as before.
  * move (optional, src/data/moveFeed.js; null: not known): how far price is likely to go in the next 15 minutes, one upright bar right of the candles (src/ui/moveDraw.js; nothing while the data is
  * not live); on the dashboard the scale of round numbers makes room for it. With the key missing the picture is drawn exactly as before.
- * foot (optional, src/data/footFeed.js; null: not known): at which prices of the running M15 candle buyers or sellers traded more, and how much in %, one column left of the candles (src/ui/footDraw.js); absorb
+ * foot (optional, src/data/footFeed.js; null: not known): who presses in the running candles of M1 to H4, the buyers or the sellers, how hard, and each one's %, one column left of the candles (src/ui/footDraw.js); absorb
  * (optional, src/data/absorbFeed.js; null: nothing): how much came at the key level and whether it held, on M1, M5 and M15, a wall on its line and a small row at its label (src/ui/absorbDraw.js). Both only while the data is live; with the keys
  * missing the picture is drawn exactly as before.
  * touch (optional, src/data/touchFeed.js; null: not known, or price is at the level): the chance in whole % that price touches the key level within 30 minutes, in the level's label where the distance stood
