@@ -1,0 +1,152 @@
+{
+ "down": {
+  "at": "2026-06-11T11:00:00Z",
+  "lean": {
+   "TRAP": -1.0,
+   "M15": -1.0,
+   "EXIT": -1.0,
+   "FUSE": -1.769,
+   "LADDER": -1.0,
+   "GRIND": -0.493,
+   "FAIR": -0.594,
+   "VALUE": -0.081,
+   "BOOK": -1.0,
+   "HIDE": -1.016
+  },
+  "on": {
+   "TRAP": -1,
+   "M15": -1,
+   "EXIT": -1,
+   "FUSE": -1,
+   "LADDER": -1,
+   "GRIND": 0,
+   "FAIR": 0,
+   "VALUE": 0,
+   "BOOK": -1,
+   "HIDE": -1
+  },
+  "windows": -3,
+  "up4h": -0.74,
+  "dn4h": 8.29
+ },
+ "up": {
+  "at": "2026-05-29T14:20:00Z",
+  "lean": {
+   "TRAP": 1.0,
+   "M15": 0.0,
+   "EXIT": 0.515,
+   "FUSE": 1.904,
+   "LADDER": 0.667,
+   "GRIND": 0.333,
+   "FAIR": 1.049,
+   "VALUE": 1.208,
+   "BOOK": 1.0,
+   "HIDE": 0.605
+  },
+  "on": {
+   "TRAP": 1,
+   "M15": 0,
+   "EXIT": 0,
+   "FUSE": 1,
+   "LADDER": 0,
+   "GRIND": 0,
+   "FAIR": 1,
+   "VALUE": 1,
+   "BOOK": 1,
+   "HIDE": 0
+  },
+  "windows": 2,
+  "up4h": 12.73,
+  "dn4h": -1.33
+ },
+ "split": {
+  "at": "2026-04-02T07:50:00Z",
+  "lean": {
+   "TRAP": -1.0,
+   "M15": 0.0,
+   "EXIT": -1.0,
+   "FUSE": -0.542,
+   "LADDER": -0.667,
+   "GRIND": -0.804,
+   "FAIR": 0.133,
+   "VALUE": 1.428,
+   "BOOK": -1.0,
+   "HIDE": 1.087
+  },
+  "on": {
+   "TRAP": -1,
+   "M15": 0,
+   "EXIT": -1,
+   "FUSE": 0,
+   "LADDER": 0,
+   "GRIND": 0,
+   "FAIR": 0,
+   "VALUE": 1,
+   "BOOK": -1,
+   "HIDE": 1
+  },
+  "windows": -2,
+  "up4h": -0.51,
+  "dn4h": 8.66
+ },
+ "one": {
+  "at": "2026-07-09T06:05:00Z",
+  "lean": {
+   "TRAP": -1.0,
+   "M15": 0.0,
+   "EXIT": -0.391,
+   "FUSE": -0.907,
+   "LADDER": -0.667,
+   "GRIND": -0.378,
+   "FAIR": -0.546,
+   "VALUE": -0.644,
+   "BOOK": 0.037,
+   "HIDE": -0.549
+  },
+  "on": {
+   "TRAP": -1,
+   "M15": 0,
+   "EXIT": 0,
+   "FUSE": 0,
+   "LADDER": 0,
+   "GRIND": 0,
+   "FAIR": 0,
+   "VALUE": 0,
+   "BOOK": 0,
+   "HIDE": 0
+  },
+  "windows": -2,
+  "up4h": -0.31,
+  "dn4h": 12.24
+ },
+ "quiet": {
+  "at": "2026-06-04T11:50:00Z",
+  "lean": {
+   "TRAP": 0.541,
+   "M15": 0.0,
+   "EXIT": 0.0,
+   "FUSE": 0.612,
+   "LADDER": 0.0,
+   "GRIND": -0.048,
+   "FAIR": 0.463,
+   "VALUE": 0.0,
+   "BOOK": 0.715,
+   "HIDE": -0.433
+  },
+  "on": {
+   "TRAP": 0,
+   "M15": 0,
+   "EXIT": 0,
+   "FUSE": 0,
+   "LADDER": 0,
+   "GRIND": 0,
+   "FAIR": 0,
+   "VALUE": 0,
+   "BOOK": 0,
+   "HIDE": 0
+  },
+  "windows": 0,
+  "up4h": 6.69,
+  "dn4h": 1.38
+ }
+}

@@ -132,3 +132,7 @@ node mockups/tools/make-scenarios.mjs <M1/M5/M15 ক্যান্ডেলে�
 
 - `node mockups/m5-cards/tools/moments.mjs <commit> mockups/adx-lines`: আসল ক্যান্ডেলের পাঁচটি মুহূর্তে আগে / পরে, 1:1 ও 9:16 আকার, ফোনের আসল মাপ (`png/pip-*.png`)।
 - `node mockups/m5-cards/tools/live.mjs <commit> mockups/adx-lines`: আসল অ্যাপ লাইভ ডেটায়, আগে / পরে, স্ক্রল ও জুম (`png/live-*.png`); প্রতিটি ছবিতে লাইনের শেষ মান আর M5 কার্ড মেলে কিনা, নতুন কোনো অনুরোধ যায় কিনা (`data/live.json`)।
+
+## তিন কার্ডের জায়গায় দশ ইঞ্জিন (`ten-engines/`)
+
+Market Score-এর তিন কার্ডের জায়গায় দশটি নতুন ইঞ্জিনের ছয়টি নকশা (A–E ও সুপারিশ R), আসল অ্যাপের ছবিতে, পাঁচটি আসল মুহূর্তে; পাতা `ten-engines/index.html`, বাকিটা `ten-engines/README.md`-এ।
