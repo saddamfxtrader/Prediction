@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="bn"><head><meta charset="utf-8">
+<title>Footprint-এর ছয় মকআপ</title>
+<meta name="claude:search" content="Six mockups of a multi-timeframe order-flow footprint column (M1 to H4) drawn on a trading app's own chart. The reader switches design, market state and screen size, sees which of thirteen filter ideas passed a test on 2025 data, and picks a design. Bangla text, deep blue header, black picture viewer. Also: footprint redesign, buy/sell pressure column comparison.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1117);--ink:light-dark(#12151c,#eceff6);--soft:light-dark(#4d5463,#aab2c3);--line:light-dark(#d8dce5,#2b313d);--blue:light-dark(#2456d6,#8fb2ff);--field:light-dark(#2456d6,#1d3f97);--tint:light-dark(#e8eefc,#172036);--yes:light-dark(#0b7a50,#3ddc9d);--no:light-dark(#b3203a,#ff8b9a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 'Anek Bangla','Noto Sans Bengali',system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+h1,h2,h3{line-height:1.2;margin:0;font-weight:800;text-wrap:balance}h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(26px,3.4vw,35px);margin-bottom:12px}h3{font-size:21px}
+p{margin:10px 0;max-width:68ch}img{display:block;max-width:100%}
+.top{background:var(--field);color:#fff}.top p{font-size:18px}
+.view{background:#04060a;color:#eceff6;padding-block:22px 34px}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 28px}.ctl div{display:flex;flex-wrap:wrap;gap:6px}.ctl span{flex-basis:100%;font-size:14px;color:#aab2c3}
+button{font:500 16px/1.2 'Anek Bangla','Noto Sans Bengali',system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid #3a4252;background:#12161f;color:#eceff6;cursor:pointer}
+button[aria-pressed=true]{background:#eceff6;color:#0b0e14;border-color:#eceff6}button:focus-visible{outline:3px solid #8fb2ff;outline-offset:2px}
+#say{margin:16px 0 14px;max-width:80ch;min-height:3.2em}
+.pic{position:relative;margin-inline:auto;border-radius:14px;overflow:hidden}.pic img{width:100%;height:100%}.pic img+img{position:absolute;left:0;height:auto}
+.cols{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:10px auto 0;max-width:900px}.cols button{padding:6px;display:grid;gap:6px;justify-items:center;font-size:15px}.cols img{width:100%;border-radius:4px}
+.bars{display:grid;gap:10px;margin:18px 0 6px;max-width:860px}.bars div{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:4px 16px;align-items:center}.bars i{display:block;position:relative;height:34px;font-style:normal;background:var(--line);border-radius:6px}.bars b{display:block;height:100%;border-radius:6px;background:var(--soft);color:var(--bg);text-align:end;padding:2px 9px;font-size:18px}.bars .best b{background:var(--field);color:#fff}
+.bars i::after{content:"";position:absolute;inset-block:-3px;left:50%;border-left:2px dashed var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px}
+#designs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px}.design{border-top:1px solid var(--line);padding-block:20px}
+.tag{display:inline-block;background:var(--field);color:#fff;border-radius:7px;padding:3px 10px;font-size:15px;font-weight:700;margin-inline-start:8px;vertical-align:3px}
+.good b{color:var(--yes)}.bad b{color:var(--no)}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px 30px;margin-top:16px}.keys div{display:grid;grid-template-columns:74px minmax(0,1fr);gap:14px;align-items:center}.keys img{width:74px;border-radius:8px}.keys p{margin:0}
+.idea{border-top:1px solid var(--line);padding-block:16px;display:grid;grid-template-columns:minmax(0,19em) minmax(0,1fr);gap:6px 28px}.idea p{margin:0 0 6px}.idea small{display:inline-block;font-size:15px;font-weight:700}.take small{color:var(--yes)}.drop small{color:var(--no)}.keep small{color:var(--blue)}
+.phone{display:flex;flex-wrap:wrap;gap:22px}.phone figure{margin:0;width:300px}figcaption{font-size:15px;color:var(--soft);margin-top:6px}
+.tint{background:var(--tint)}.ask{background:var(--field);color:#fff}
+@media(max-width:760px){.two,.idea,#designs{grid-template-columns:minmax(0,1fr)}.bars div{grid-template-columns:minmax(0,1fr)}.cols{gap:5px}.cols button{padding:4px;font-size:13px}}
+</style></head><body>
+<header class="band top"><div class="in"><h1>Footprint-এর ছয় মকআপ: M1 থেকে H4</h1>
+<p>আমার সুপারিশ নকশা R: ওপরে বড় একটি ঘরে উত্তর, নিচে আটটি টাইমফ্রেম, M5 সবচেয়ে বড়। জায়গা এখনকার কলামের সমান, বাইরে একটি পিক্সেলও বদলায় না।</p>
+<p>ছবিগুলো আপনার অ্যাপের আসল চার্টে, ডিসেম্বর ২০২৬-এর পাঁচটি আসল মুহূর্তে। কলামের সংখ্যাও Binance-এর আসল লেনদেন থেকে গোনা। অ্যাপের কোড এখনো বদলায়নি।</p></div></header>
+
+<section class="view band"><div class="in"><div class="ctl" id="ctl"></div><p id="say" aria-live="polite"></p><div class="cols" id="cols"></div><p style="font-size:15px;color:#aab2c3">যেকোনো কলামে চাপ দিলে নিচের পুরো ছবিতে সেটি বসবে।</p><div class="pic" id="pic"><img id="base" alt=""><img id="over" alt=""></div></div></section>
+
+<section class="band"><div class="in"><h2>আটটি টাইমফ্রেম একমত মানে আটটি প্রমাণ নয়</h2>
+<p>M1-এর লেনদেন M5, H1 ও H4-এর ভেতরেও আছে। তাই আট ক্যান্ডেলে আসলে আলাদা তথ্য থাকে মাত্র ২.৮টির সমান। সমাধান: প্রতিটি লেনদেন একবারই গোনা, অর্থাৎ বড় ক্যান্ডেল থেকে ছোটটির অংশ বাদ দিয়ে আটটি আলাদা স্তর। তাতে আলাদা তথ্য হয় ৭.৭টির সমান।</p>
+<h3 style="margin-top:24px">সবচেয়ে জোরালো মুহূর্তে পরের ৫ মিনিটেও একই পক্ষ এগিয়ে ছিল, ১০০ বারে</h3>
+<div class="bars" id="b1"></div><p style="color:var(--soft);font-size:15px">জুলাই–ডিসেম্বর ২০২৫, প্রতি ৩০ সেকেন্ডে একবার, প্রতিটি নিয়মের সবচেয়ে জোরালো প্রায় ১২% মুহূর্ত। ড্যাশ দাগ: ৫০, মুদ্রা ছোড়া। স্বাভাবিক মাপগুলো শেখা জানুয়ারি–জুন থেকে।</p></div></section>
+
+<section class="band tint"><div class="in two"><div><h2>যা এটি বলতে পারে</h2><p>চাপ টিকবে কি না। R-এর এক, দুই ও তিন দাগে পরের ৫ মিনিটেও একই পক্ষ এগিয়ে ছিল ১০০ বারে ৬১, ৬৫ ও ৭০ বার। এখনকার M15-এর শব্দে ৬০ বার।</p></div>
+<div><h2>যা এটি বলতে পারে না</h2><p>দাম কোন দিকে যাবে। তিন দাগেও ৫ মিনিট পরে দাম সেই দিকে ছিল ৪৯ বার, ১৫ মিনিট পরে ৪৮ বার। তাই সবুজ ঘর মানে “ক্রেতার চাপ চলছে”, “এখনই BUY” নয়।</p></div></div></section>
+
+<section class="band"><div class="in"><h2>ছয় নকশা</h2><div id="designs"></div></div></section>
+
+<section class="band tint"><div class="in"><h2>নকশা R কীভাবে পড়বেন</h2><div class="keys" id="keys"></div>
+<div class="two" style="margin-top:26px"><div><h3>নিচের আট ঘর</h3><p>প্রতি ঘরে এগিয়ে থাকা পক্ষের %। সবুজ ক্রেতা, লাল বিক্রেতা। ঘর যত উজ্জ্বল, ওই টাইমফ্রেমের জন্য তত অস্বাভাবিক। ধূসর মানে মামুলি। তাই H4-এ ৬৩% উজ্জ্বল হতে পারে, আর M1-এ ৭২% ম্লান।</p></div>
+<div><h3>কমলা কিনারা ও জোড়া ঘর</h3><p>বাঁয়ে কমলা দাগ: ওই টাইমফ্রেমের এগিয়ে থাকা পক্ষ আটকে আছে (এখনকার TRAPPED)। দুই ঘরের মাঝে কালো ফাঁক না থাকলে দুটিতে হুবহু একই লেনদেন, মানে একটিই তথ্য।</p></div></div></div></section>
+
+<section class="band"><div class="in"><h2>ফোনের PiP-র মাপে</h2><p>একই মুহূর্ত, বিক্রেতা শক্তিশালী। চোখের পলকে কোনটি আগে ধরা পড়ে, এখানেই বোঝা যায়।</p><div class="phone" id="phone"></div></div></section>
+
+<section class="band"><div class="in"><h2>তেরোটি পরামর্শ, সাতটি নেওয়ার মতো</h2><p>প্রতিটি ২০২৫-এর আসল ডেটায় মাপা, নয়তো বাদ দেওয়ার কারণ লেখা। সংখ্যাগুলো জুলাই–ডিসেম্বরের।</p><div id="ideas"></div></div></section>
+
+<section class="band ask"><div class="in"><h2>আপনি শুধু একটি অক্ষর বলুন</h2><p>A, B, C, D, E অথবা R। এরপর আর কিছু জিজ্ঞেস না করে অ্যাপে বসাব, নতুন টেস্ট লিখব, আর ১৪ জুলাই–৩০ নভেম্বর ২০২৬-এর না-দেখা ডেটায় একবার শেষ যাচাই চালাব।</p><p>R নিলে একটি জিনিস হারাবে: এখনকার আট <b>দামের</b> ঘর। দাম অনুযায়ী দেখা চাইলে B বা C।</p></div></section>
+<script>{
+const src=n=>`png/${n}.webp`,$=i=>document.getElementById(i),pick={d:'R',s:'buy',z:'wide'},IDS=['0','A','B','C','D','E','R'];
+const D={0:'এখন',A:'A',B:'B',C:'C',D:'D',E:'E',R:'R ★'},S={buy:'ক্রেতা শক্তিশালী',sell:'বিক্রেতা শক্তিশালী',split:'দ্বন্দ্ব',even:'প্রায় সমান',fresh:'ক্যান্ডেল সবে শুরু',off:'LIVE নয়'},Z={wide:'PiP চওড়া',tall:'PiP সরু',board:'পেজ'};
+const at={"wide":{"ratio":1.3602550478214666,"top":0.07332624867162593,"w":0.05546875,"h":0.37619553666312433},"tall":{"ratio":0.5623167155425219,"top":0.039589442815249266,"w":0.06910039113428944,"h":0.19134897360703812},"board":{"ratio":0.670535138620245,"top":0.04771115409413282,"w":0.0673076923076923,"h":0.22501611863313992}},max={wide:900,tall:430,board:520};
+const say={buy:'১৭ ডিসেম্বর, ০৭:৫২ UTC। আটটি স্তরের আটটিতেই ক্রেতা এগিয়ে, তাই R পুরো সবুজ, তিন দাগ। এখনকার কলামে ব্যস্ততম ঘরটি লাল বলে উত্তর খুঁজতে হয়।',sell:'১০ ডিসেম্বর, ১৫:৫৮ UTC। M1 থেকে H4 সবখানে বিক্রেতা এগিয়ে। H4-এ মাত্র ৫৫%, তবু H4-এর জন্য সেটিই অস্বাভাবিক, তাই রঙিন।',split:'১২ ডিসেম্বর, ০৬:৫৩ UTC। M1 থেকে M15 সবুজ, H1 থেকে H4 লাল। শুধু M15 দেখলে মনে হতো ক্রেতা শক্তিশালী। R কোনো দিক দেয় না, দ্বন্দ্বটাই দেখায়।',even:'২৮ ডিসেম্বর, ১৫:৩৭ UTC। কোনো টাইমফ্রেমে কেউ এগিয়ে নেই। R ধূসর হয়ে চুপ থাকে।',fresh:'২৫ ডিসেম্বর, ২০:০০:৫০ UTC। নতুন H4 খুলেছে ৫০ সেকেন্ড আগে, তাই আট ঘরেই ৮৩%, কিন্তু সবগুলোতে একই লেনদেন। A ও E দেখে মনে হয় সবাই একমত। R লেখে NEW আর ঘরগুলো ম্লান রাখে।',off:'ডেটা LIVE না থাকলে এখনকার মতোই কলাম ফাঁকা থাকে, সব নকশায়।'};
+const row=(n,k,o)=>`<div role="group" aria-label="${n}"><span>${n}</span>${Object.entries(o).map(([v,t])=>`<button id="b-${k}-${v}" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`;
+$('ctl').innerHTML=row('অবস্থা','s',S)+row('মাপ','z',Z);
+$('cols').innerHTML=IDS.map(d=>`<button id="c-${d}" data-k="d" data-v="${d}"><img alt="" width="238" height="1238" style="height:auto">${D[d]}</button>`).join('');
+const show=()=>{for(const b of document.querySelectorAll('[data-k]'))b.setAttribute('aria-pressed',pick[b.dataset.k]===b.dataset.v);
+ for(const d of IDS){const i=$('c-'+d).firstChild;i.src=src(`${d}-${pick.s}-col`);i.alt=`নকশা ${D[d]}, ${S[pick.s]}`}
+ const a=at[pick.z],p=$('pic'),o=$('over');p.style.maxWidth=max[pick.z]+'px';p.style.aspectRatio=a.ratio;$('base').src=src(`0-${pick.s}-${pick.z}`);$('base').alt=`${D[pick.d]}, ${S[pick.s]}, ${Z[pick.z]}`;
+ o.hidden=pick.d==='0'||pick.s==='off';if(!o.hidden){o.src=src(`${pick.d}-${pick.s}-${pick.z}`);o.style.top=100*a.top+'%';o.style.width=100*a.w+'%'}$('say').textContent=say[pick.s]};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){pick[b.dataset.k]=b.dataset.v;show()}});show();
+const bn=x=>String(x).replace(/\d/g,d=>'০১২৩৪৫৬৭৮৯'[d]);
+$('b1').innerHTML=[['এখনকার M15',62.6],['আট টাইমফ্রেমের % যোগ',67.1],['+ কতটা অস্বাভাবিক',69.1],['+ প্রতিটি লেনদেন একবার (R)',70.1,1]].map(([n,v,b])=>`<div${b?' class="best"':''}><span>${n}</span><i><b style="width:${v}%">${bn(v)}</b></i></div>`).join('');
+const T={R:['উত্তর আগে, প্রমাণ নিচে','ওপরের বড় ঘরটি এক ঝলকের উত্তর: রং ও তীর বলে কে, দাগ বলে কতটা। নিচে H4 থেকে M1, ঠিক এখনকার আট ঘরের মতো।','সবচেয়ে দ্রুত পড়া যায়। দ্বন্দ্ব ও সদ্য খোলা ক্যান্ডেলে মিথ্যা ভরসা দেয় না। M5 আলাদা করে চোখে পড়ে।','আট দামের ঘর আর থাকে না। বড় টাইমফ্রেমের লেখা একটু ছোট।'],
+A:['টাইমফ্রেমের সিঁড়ি','এখনকার কলাম হুবহু, শুধু প্রতি ঘর একটি দামের বদলে একটি টাইমফ্রেম।','শেখার কিছু নেই, সংখ্যাগুলো সবচেয়ে সমান মাপের।','উত্তরটি নিজে মিলিয়ে বের করতে হয়। সদ্য খোলা ক্যান্ডেলে আট ঘরই রঙিন হয়ে ভুল ভরসা দেয়।'],
+B:['এক দামের মই','চলতি M30 বা H1 ক্যান্ডেলের দামের আট ঘর, সব টাইমফ্রেমের লেনদেন মিলিয়ে। মাথায় আট টাইমফ্রেমের ছোট রঙিন ঘর।','আসল Footprint-এর অর্থ থাকে: কোন দামে কে বেশি। ব্যস্ততম দাম ও এখনকার দাম দেখা যায়।','কে শক্তিশালী, এক ঝলকে ধরা কঠিন। M1 ক্যান্ডেল থেকে দামে ভাগ করায় ভুল বেশি (M15-এ ৬.৫ পয়েন্ট, সেকেন্ড থেকে ২.৬)।'],
+C:['পুরো ছক','আট টাইমফ্রেম × আট দাম = ৬৪ ঘর। সাদা দাগ প্রতিটি ক্যান্ডেলে দাম কোথায়।','সবচেয়ে বেশি তথ্য। কোন টাইমফ্রেমের কোন প্রান্তে চাপ, তা-ও দেখা যায়।','ফোনে এক ঘর ১ পিক্সেলের মতো চওড়া। সংখ্যা নেই, দ্বন্দ্বে শুধু রঙের ভিড়।'],
+D:['শক্তির মিটার','মাঝখান থেকে ওপরে সবুজ বা নিচে লাল, এক থেকে চার ঘর। ডানে সরু দাগে আট টাইমফ্রেম।','দিক ও জোর সবচেয়ে স্পষ্ট, R-এর মতোই দ্রুত।','কোন টাইমফ্রেমে কত %, তা নেই। দ্বন্দ্ব বা সমান হলে প্রায় পুরো কলাম ফাঁকা।'],
+E:['দড়ি টানাটানি','প্রতি টাইমফ্রেমের দণ্ড: ডানে ক্রেতা, বাঁয়ে বিক্রেতা। যত লম্বা, তত অস্বাভাবিক।','কোথায় গিয়ে দিক উল্টেছে, আকার দেখেই ধরা যায়।','কোনো % নেই। টাইমফ্রেমের নাম পাশ বদলায়, তাই খুঁজতে হয়।']};
+$('designs').innerHTML=Object.entries(T).map(([d,[n,t,g,b]])=>`<article class="design"><h3>${d}: ${n}${d==='R'?'<span class="tag">আমার সুপারিশ</span>':''}</h3><p>${t}</p><p class="good"><b>ভালো:</b> ${g}</p><p class="bad"><b>দুর্বল:</b> ${b}</p></article>`).join('');
+$('keys').innerHTML=[['3','<b>ভরা রং, তিন দাগ।</b> চাপ খুব জোরালো। ১০০ বারে ৭০ বার পরের ৫ মিনিটেও টিকেছে।'],['2','<b>গাঢ় ঘর, দুই দাগ।</b> জোরালো। ৬৫ বার টিকেছে।'],['1','<b>শুধু কিনারা, এক দাগ।</b> এগিয়ে আছে। ৬১ বার টিকেছে।'],['sell','<b>লাল, নিচে তীর।</b> একই নিয়ম, বিক্রেতার।'],['split','<b>কমলা, দুই তীর।</b> বাঁয়ে বড় টাইমফ্রেম, ডানে ছোট। উল্টো দিকে টানছে, প্রায় মুদ্রা ছোড়া (৫৪ বার)।'],['even','<b>ধূসর দাগ।</b> কেউ যথেষ্ট এগিয়ে নেই।'],['new','<b>NEW।</b> বেশির ভাগ ক্যান্ডেল সবে খুলেছে, বিচার করার মতো আলাদা তথ্য নেই।']].map(([i,t])=>`<div><img src="${src('plate-'+i)}" alt="" loading="lazy"><p>${t}</p></div>`).join('');
+$('phone').innerHTML=['0','A','R'].map(d=>`<figure><div class="pic" style="aspect-ratio:${at.wide.ratio}"><img src="${src('0-sell-wide')}" alt="${D[d]}, ফোনের মাপে" loading="lazy">${d==='0'?'':`<img src="${src(d+'-sell-wide')}" alt="" loading="lazy" style="top:${100*at.wide.top}%;width:${100*at.wide.w}%">`}</div><figcaption>${{0:'এখনকার অ্যাপ',A:'নকশা A',R:'নকশা R'}[d]}</figcaption></figure>`).join('');
+const W={take:'নেব',keep:'ছোট করে রাখব',drop:'বাদ'};
+$('ideas').innerHTML=[
+['take','আট ঘরে আট টাইমফ্রেম','M1, M3, M5, M15, M30, H1, H2, H4: M1 থেকে H4-এর মধ্যে Binance-এর টাইমফ্রেম ঠিক আটটি, আর আপনার কলামেও ঘর আটটি।','দিক কোন টাইমফ্রেমে উল্টেছে, এক নজরে ধরা যায়।','দামের আট ঘর জায়গা ছাড়ে।','অ্যাপে রাখা M1 ক্যান্ডেল ও চলতি সেকেন্ড। নতুন অনুরোধ লাগে না।'],
+['take','প্রতিটি লেনদেন একবারই গোনা','বড় ক্যান্ডেল থেকে ছোটটির অংশ বাদ দিয়ে আট আলাদা স্তর, তারপর স্তরগুলোর মিল দেখা।','একই খবর আটবার শুনে ভুল ভরসা হয় না। এখনকার M15-এর ৬২.৬ থেকে ৭০.১।','ঘরের % দেখে উত্তরটি হাতে মেলানো যায় না।','ওপরের একই ডেটা।'],
+['take','এই টাইমফ্রেমের জন্য কতটা অস্বাভাবিক','M1-এ এক পক্ষ সাধারণত ৫০ পয়েন্ট এগিয়ে থাকে (৭৫ বনাম ২৫), H4-এ মাত্র ৯.৫। তাই % নয়, স্বাভাবিকের তুলনা দেখা।','M1-এর লাফ আর H4-এর আসল চাপ একই পাল্লায় মাপা যায়।','স্বাভাবিক মাপটি ২০২৫-এর; বাজার বদলালে নতুন করে মাপতে হবে।','অ্যাপে বসানো ছোট একটি ছক।'],
+['take','ক্যান্ডেলের বয়স ও NEW','সদ্য খোলা ক্যান্ডেলে বড় % স্বাভাবিক, তাই বয়স অনুযায়ী মাপ বদলায়। দুই বা কম আলাদা স্তর থাকলে লেখা হয় NEW।','ঘণ্টা বা H4-এর শুরুতে মিথ্যা “সবাই একমত” ধরা পড়ে।','মোট সময়ের প্রায় ৪% উত্তর থাকে না।','শুধু ঘড়ি।'],
+['take','দ্বন্দ্বকে দ্বন্দ্ব বলা','M1–M5 এক দিকে, M30–H4 উল্টো দিকে জোরালো হলে কোনো দিক না দেওয়া।','মোট সময়ের প্রায় ৬% এমন। তখন ছোটদের দিকে চাপ টেকে ৫৪ বার, মানে জানা যায় না।','দ্রুত মোড়ের শুরুটাও দ্বন্দ্ব দেখায়।','ওপরের একই ডেটা।'],
+['take','জোরের তিন দাগ','এক, দুই, তিন দাগের প্রতিটির আলাদা মাপা ফল: ৬১, ৬৫, ৭০।','“কতটা”, তার উত্তর পাওয়া যায় জেতার % না দেখিয়েই।','তিন দাগ মোট সময়ের ১১–১২%-এ আসে।','ওপরের একই ডেটা।'],
+['take','উত্তর ধরে রাখা','উত্তর আসতে জোর লাগে ১, চলে যেতে নামতে হয় ০.৫-এর নিচে।','ঘণ্টায় বদল ২২ থেকে ১৪ বারে নামে। এখনকার শব্দ বদলায় ১৫ বার।','উত্তর সামান্য দেরিতে নেভে।','কিছু লাগে না।'],
+['keep','আটকে পড়া পক্ষ, প্রতি টাইমফ্রেমে','আট দামের হিসাব ভেতরে থাকবে; কেউ আটকালে ঘরের বাঁয়ে কমলা দাগ।','এখনকার TRAPPED হারায় না, H1 বা H4-এও দেখা যায়।','দাম বলে না: M5, M15 ও M30-এ একসাথে আটকালেও দাম উল্টো দিকে গেছে ৪৯ বার (কাছাকাছি এক মাপে)। তাই উত্তরে গোনা হবে না।','ওপরের একই ডেটা।'],
+['drop','সব টাইমফ্রেমের এক দামের মই','সব লেনদেন একই আট দামে বসানো (নকশা B)।','কোন দামে কে ছিল, দেখা যায়।','কে শক্তিশালী, দ্রুত বোঝা যায় না, আর ভুল বেশি। B বাছলে এটি ফিরবে।','M1 ক্যান্ডেল ও সেকেন্ড।'],
+['drop','Effort vs Result','চাপ জোরালো অথচ দাম নড়েনি, এমন মুহূর্ত ধরা।','শুনতে ভালো: লুকানো দেয়াল ধরার কথা।','কাজ করেনি। দাম নড়ুক বা না নড়ুক, চাপ টেকে ৬৩ বার, দাম সেই দিকে ৪৯ থেকে ৫০ বার।','ওপরের একই ডেটা।'],
+['drop','শুকনো বাজারে চুপ থাকা','লেনদেন স্বাভাবিকের কম হলে উত্তর লুকানো।','শুকনো বাজারে ৬২, ব্যস্ত বাজারে ৬৬। সামান্য লাভ।','লাভ ৪ পয়েন্ট, অথচ অনেক ভালো উত্তরও হারায়। VOL সারি এটি আগেই দেখায়।','ওপরের একই ডেটা।'],
+['drop','বড় ট্রেডার মিলিয়ে দেখা','Whale Tracker-এর দিক উত্তরে যোগ করা।','বড়রা সাথে আছে কি না জানা যায়।','একই লেনদেন দুবার গোনা হয়। সারিটি ঠিক নিচেই আছে, চোখেই মেলানো যায়। মাপিনি।','Whale Tracker-এর ফল।'],
+['drop','Futures ও Order Book','Futures-এর চাপ বা অর্ডারের দেয়াল যোগ করা।','আলাদা উৎসের তথ্য।','নতুন সংযোগ লাগে, রিলোডের পর আগের অংশ পাওয়া যায় না, পুরোনো Order Book ছাড়া সৎ পরীক্ষাও হয় না। মাপিনি।','নতুন লাইভ সংযোগ।']
+].map(([k,n,a,g,b,d])=>`<article class="idea ${k}"><div><h3>${n}</h3><small>${W[k]}</small></div><div><p>${a}</p><p><b>M5-এ লাভ:</b> ${g}</p><p><b>দুর্বলতা:</b> ${b}</p><p><b>ডেটা:</b> ${d}</p></div></article>`).join('');
+}</script></body></html>

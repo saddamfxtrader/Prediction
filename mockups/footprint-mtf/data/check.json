@@ -1,0 +1,37 @@
+{
+ "0": {
+  "pictures": 18,
+  "pixels changed outside the column": 0,
+  "pixels changed inside": 0
+ },
+ "A": {
+  "pictures": 18,
+  "pixels changed outside the column": 0,
+  "pixels changed inside": 231204
+ },
+ "B": {
+  "pictures": 18,
+  "pixels changed outside the column": 0,
+  "pixels changed inside": 159160
+ },
+ "C": {
+  "pictures": 18,
+  "pixels changed outside the column": 0,
+  "pixels changed inside": 227377
+ },
+ "D": {
+  "pictures": 18,
+  "pixels changed outside the column": 0,
+  "pixels changed inside": 225250
+ },
+ "E": {
+  "pictures": 18,
+  "pixels changed outside the column": 0,
+  "pixels changed inside": 230213
+ },
+ "R": {
+  "pictures": 18,
+  "pixels changed outside the column": 0,
+  "pixels changed inside": 229725
+ }
+}

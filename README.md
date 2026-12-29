@@ -2326,6 +2326,7 @@ npm test
 - `mockups/liquidity-draw/`: Draw on Liquidity-র পরীক্ষা (আগে লেখা চারটি শর্তেই পাস), ছয়টি নকশা (DL6-ই বাস্তবে এসেছে) ও টুল। `docs/pip-liquidity.png` আঁকে `node mockups/liquidity-draw/tools/docs.mjs`।
 - `mockups/overheat/`: Overheat-এর পরীক্ষা (আগে লেখা পাঁচটি শর্তেই পাস), ছয়টি নকশা (OH6-ই বাস্তবে এসেছে) ও টুল। `docs/pip-overheat.png` আঁকে `node mockups/overheat/tools/docs.mjs`।
 - `mockups/pattern-engine/`: Pattern Engine-এর তিনটি নকশা (A-ই বাস্তবে এসেছে), পরিকল্পনা, আসল অ্যাপের আগের ও পরের ছবি (`real/`) ও টুল।
+- `mockups/footprint-mtf/`: Footprint-কে M1 থেকে H4-এর আট চলতি ক্যান্ডেলে নেওয়ার ছয়টি নকশা (R সুপারিশ), ২০২৫-এর ডেটায় ফিল্টারের পরীক্ষা ও টুল। অ্যাপে এখনো আসেনি।
 - `mockups/pattern-score/`: আগের Pattern Score টাইলের পরীক্ষা, শেখা ওজন ও ছয়টি নকশা। টাইলটি আর নেই; টুলগুলো চলে `fbe2cf1` সংস্করণে।
 - `mockups/pattern-score-always/`: সেই টাইল সবসময় রাখার চারটি নকশা (PS10 এসেছিল) ও টুল; একই সংস্করণে চলে। `docs/pip-pattern-score.png` আঁকে `node mockups/pattern-score-always/tools/docs.mjs`।
 - `mockups/smc-confluence/`: SMC Confluence-এর সংজ্ঞা (`PLAN.md`), ছয়টি নকশা (SMR-ই বাস্তবে এসেছে), এক বছরের গোনা, আসল ক্যান্ডেলে টেস্ট ও টুল। `docs/pip-smc-confluence.png` আঁকে `node mockups/smc-confluence/tools/docs.mjs`।
