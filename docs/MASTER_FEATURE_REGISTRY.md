@@ -184,7 +184,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
    - কাজ: অ্যাপের কোড-ফাইল ব্রাউজারে জমা রাখে (আগে নেটওয়ার্ক, না পেলে জমা কপি), তাই নেট দুর্বল হলেও অ্যাপ খোলে। বাজারের ডেটা কখনো জমা রাখে না। নতুন সংস্করণে পুরোনো জমা মুছে দেয়।
    - Status: ✅ Active (অ্যাপে চালু)
    - Depends on: নেই
-   - Note: src-এ নতুন ফাইল যোগ হলে SHELL তালিকায় নাম যোগ ও CACHE সংস্করণ (এখন btc-candle-v128) বাড়াতে হয়।
+   - Note: src-এ নতুন ফাইল যোগ হলে SHELL তালিকায় নাম যোগ ও CACHE সংস্করণ (এখন btc-candle-v129) বাড়াতে হয়।
 
 9. **Installable PWA Manifest**
    - Feature ID: `APP-008`
@@ -234,7 +234,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: যেকোনো টাইমফ্রেমের বন্ধ ক্যান্ডেল নামায়; বেশি লাগলে ১০০০টি করে ভাগে ভাগে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-001` Binance REST Client with Host Failover
-    - Used by: `MDT-010`, `MDT-013`, `MDT-015`, `MDT-016`
+    - Used by: `MDT-010`, `MDT-013`, `MDT-015`, `MDT-016`, `WHL-001`
     - 🔒 Frozen: `src/core/utils.js`
 
 13. **Live aggTrade WebSocket Stream**
@@ -323,7 +323,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: শেষ ১০ মিনিটের ১ সেকেন্ডের বার রেখে দেয়। রিলোড বা সংযোগ কাটার পরে শুধু হারানো সেকেন্ডগুলো নামায়।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-002` Historical Kline Downloader, `MDT-008` Live 1-Second Bar Builder, `MDT-011` IndexedDB Persistent Cache with Memory Fallback
-    - Used by: `MDT-004`, `MDT-012`, `TLR-002`, `FLW-006`, `FLW-008`, `FTP-003`, `TCH-001`
+    - Used by: `MDT-004`, `MDT-012`, `TLR-002`, `FLW-006`, `FLW-008`, `FTP-003`, `WHL-001`, `TCH-001`
 
 22. **IndexedDB Persistent Cache with Memory Fallback**
     - Feature ID: `MDT-011`
@@ -2777,7 +2777,7 @@ M1 থেকে H4, আটটি চলতি ক্যান্ডেল মি
      - কাজ: আট টাইমফ্রেমের (M1 থেকে H4) চলতি ক্যান্ডেল এমন টুকরোয় কাটে যেগুলোর লেনদেন মিল নেই, প্রতিটি নিজের স্বাভাবিকের কত গুণ তা মেপে বলে: ক্রেতা বা বিক্রেতা (১ থেকে ৩ দাগ), কেউ নয়, দ্বন্দ্ব (SPLIT) বা NEW।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `FTP-003` Running M15 Seconds Feed
-     - Used by: `FTP-002`, `FTP-004`, `ABS-001`
+     - Used by: `FTP-002`, `FTP-004`, `ABS-001`, `WHL-001`
      - Note: চাপ কয়েক মিনিট টেকে (না-দেখা ডেটায় তিন দাগে ৭২%), কিন্তু দামের দিক বলে না (৪৮.৫%)।
 
 250. **Trapped Traders Detector (TRAPPED)**
@@ -2796,7 +2796,7 @@ M1 থেকে H4, আটটি চলতি ক্যান্ডেল মি
      - কাজ: চলতি M15 ক্যান্ডেলের সব ১ সেকেন্ডের বার জমায়; না থাকলে একবার নামায়। তার আগের ১৫ ঘণ্টা রাখা M1 ক্যান্ডেল থেকে পড়ে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-010` 1-Second Bar Store with Backfill, `MDT-016` M1 & M15 Candle Feed
-     - Used by: `FTP-001`, `WHL-001`
+     - Used by: `FTP-001`
 
 252. **Footprint Column Display**
      - Feature ID: `FTP-004`
@@ -2811,7 +2811,7 @@ M1 থেকে H4, আটটি চলতি ক্যান্ডেল মি
 
 ## Engine 25: Whale Tracker Engine (`WHL`)
 
-চলতি M15 ক্যান্ডেলে বড় ট্রেডাররা বেশি কিনেছে না বেচেছে তা দেখায়।
+M1 থেকে H4-এর আটটি চলতি ক্যান্ডেল মিলিয়ে বড় ট্রেডাররা বেশি কিনেছে না বেচেছে তা দেখায়।
 
 - README-র অংশ: "Whale Tracker (Footprint-এর তৃতীয় সারি) কীভাবে পড়া হয়"
 - Tests: `tests/whale.test.js`
@@ -2822,22 +2822,22 @@ M1 থেকে H4, আটটি চলতি ক্যান্ডেল মি
      - Feature ID: `WHL-001`
      - Engine › Module: Whale Tracker Engine › Whale Module
      - Files:
-       - `src/analyzers/whale.js` (`whaleOf`, `WHALE`)
-       - `src/data/footFeed.js` (`whales`)
-     - কাজ: যে সেকেন্ডে ২,৫০,০০০ ডলার বা বেশি লেনদেন হয়েছে, সেগুলোতে ক্রেতা না বিক্রেতা এগিয়ে তা বের করে।
+       - `src/analyzers/whale.js` (`whaleOf`, `leadOf`, `WHALE`)
+       - `src/data/whaleFeed.js` (`WhaleFeed`)
+     - কাজ: যে সেকেন্ডে ২,৫০,০০০ ডলার বা বেশি লেনদেন হয়েছে, সেগুলোতে ক্রেতা না বিক্রেতা এগিয়ে তা M1 থেকে H4-এর আট চলতি ক্যান্ডেলে আলাদা করে দেখে, তারপর সমান গড় (শেষ এক মিনিটের)। চলতি H4 ক্যান্ডেলের না থাকা মিনিট একবার নামায় ও ব্রাউজারে রাখে।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `FTP-003` Running M15 Seconds Feed
+     - Depends on: `MDT-010` 1-Second Bar Store with Backfill, `MDT-002` Historical Kline Downloader, `FTP-001` Eight-Level Buy/Sell Footprint
      - Used by: `WHL-002`, `LAB-016`
-     - Note: দামের দিক বলতে এটি পরীক্ষায় পাস করেনি; শুধু কী ঘটেছে তা বলে।
+     - Note: দামের দিক বলতে এটি পরীক্ষায় পাস করেনি; শুধু কী ঘটেছে তা বলে। একটি বড় অর্ডারে ১০০% হয় না: প্রতিটি ক্যান্ডেলের হিসাব ১০ লাখ ডলার থেকে শুরু।
 
 254. **Whale Row Display (W)**
      - Feature ID: `WHL-002`
      - Engine › Module: Whale Tracker Engine › Whale Module
      - File: `src/ui/whaleDraw.js` (`whaleRowOf`, `whalePlace`, `whaleRow`)
-     - কাজ: Footprint-এর নিচে ছোট দাগ ও `W ▲86%` ধরনের লেখা।
+     - কাজ: Footprint-এর নিচে ছোট দাগ ও `W ▲68%` ধরনের লেখা। কখনো লুকায় না: জানা না থাকলে বা LIVE না হলে `W – –`।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `WHL-001` Big Trader Flow Detector, `FTP-004` Footprint Column Display
-     - Used by: `PIC-001`, `LAB-016`
+     - Used by: `EVT-003`, `PIC-001`, `LAB-016`
 
 ---
 
@@ -3223,9 +3223,9 @@ H4 থেকে M1 পর্যন্ত ছয় টাইমফ্রেম�
      - Feature ID: `EVT-003`
      - Engine › Module: Event Risk Clock Engine › Event Clock Module
      - File: `src/ui/eventDraw.js` (`eventOf`, `eventPlace`, `eventMark`)
-     - কাজ: Footprint-এর নিচে ছোট হলুদ টাইল: ঘটনার নাম ও কত মিনিট বাকি বা পার হয়েছে।
+     - কাজ: Footprint-এর নিচে ছোট হলুদ টাইল: ঘটনার নাম ও কত মিনিট বাকি বা পার হয়েছে। Whale Tracker-এর সারির নিচে বসে; জায়গা কম হলে ছোট হয়।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `EVT-002` Event Proximity & Hot Window, `FTP-004` Footprint Column Display
+     - Depends on: `EVT-002` Event Proximity & Hot Window, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W)
      - Used by: `PIC-001`, `LAB-019`
 
 ---
@@ -4136,8 +4136,10 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 373. **Whale Tracker Lab**
      - Feature ID: `LAB-016`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
-     - File: `mockups/whale-tracker/README.md`
-     - কাজ: Whale Tracker-এর পরীক্ষা ও ছয়টি নকশা; WT6 এসেছে।
+     - Files:
+       - `mockups/whale-tracker/README.md`
+       - `mockups/whale-mtf/README.md`
+     - কাজ: Whale Tracker-এর পরীক্ষা ও ছয়টি নকশা (WT6 এসেছে); পরে M15 থেকে M1–H4-এ নেওয়ার তুলনা ও শেষ যাচাই।
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `WHL-001` Big Trader Flow Detector, `WHL-002` Whale Row Display (W)
 

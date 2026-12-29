@@ -1,0 +1,77 @@
+{
+ "days": "2025-01-01 … 2025-06-30",
+ "rows": [
+  {
+   "way": "M15 alone (as it was)",
+   "holds, strongest quarter": 56.1,
+   "holds, strongest tenth": 54.7,
+   "names a side %": 74.3,
+   "turns an hour": 4.2,
+   "nobody big %": 15.7
+  },
+  {
+   "way": "one sum of all eight (what H4 holds)",
+   "holds, strongest quarter": 57,
+   "holds, strongest tenth": 59.1,
+   "names a side %": 69.7,
+   "turns an hour": 0.5,
+   "nobody big %": 0.7
+  },
+  {
+   "way": "mean of eight, start 0 M$",
+   "holds, strongest quarter": 59.6,
+   "holds, strongest tenth": 61.1,
+   "names a side %": 74.4,
+   "turns an hour": 8.6,
+   "nobody big %": 0.7
+  },
+  {
+   "way": "mean of eight, start 0.5 M$",
+   "holds, strongest quarter": 60.8,
+   "holds, strongest tenth": 64.6,
+   "names a side %": 67.3,
+   "turns an hour": 5.4,
+   "nobody big %": 0.7
+  },
+  {
+   "way": "mean of eight, start 1 M$",
+   "holds, strongest quarter": 61.3,
+   "holds, strongest tenth": 65.3,
+   "names a side %": 62.5,
+   "turns an hour": 4,
+   "nobody big %": 0.7
+  },
+  {
+   "way": "mean of eight, start 2 M$",
+   "holds, strongest quarter": 61.5,
+   "holds, strongest tenth": 66,
+   "names a side %": 55,
+   "turns an hour": 2.7,
+   "nobody big %": 0.7
+  },
+  {
+   "way": "mean of eight, start 1 M$, mean of 60 s",
+   "holds, strongest quarter": 60.6,
+   "holds, strongest tenth": 64.6,
+   "names a side %": 61.9,
+   "turns an hour": 2.8,
+   "nobody big %": 0.7
+  },
+  {
+   "way": "mean of eight, start 1 M$, mean of 120 s",
+   "holds, strongest quarter": 60.3,
+   "holds, strongest tenth": 64.3,
+   "names a side %": 61.3,
+   "turns an hour": 2.1,
+   "nobody big %": 0.7
+  },
+  {
+   "way": "mean of eight, start 1 M$, mean of 180 s",
+   "holds, strongest quarter": 60,
+   "holds, strongest tenth": 63.9,
+   "names a side %": 60.9,
+   "turns an hour": 1.8,
+   "nobody big %": 0.7
+  }
+ ]
+}

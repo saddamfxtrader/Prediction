@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eventAt, eventsOf, EventClock, EVENT, EVENT_DAYS, EVENT_KINDS } from '../src/analyzers/eventClock.js';
-import { eventOf, eventPlace, EVENT_COLORS } from '../src/ui/eventDraw.js';
-import { footStrip } from '../src/ui/footDraw.js';
+import { eventOf, eventPlace, EVENT_COLORS, EVENT_SIZE } from '../src/ui/eventDraw.js';
+import { footStrip, FOOT_END } from '../src/ui/footDraw.js';
 import { FOOT } from './footScene.js';
 import { drawPip, chartOf, smcOf, COLORS } from '../src/ui/pipDraw.js';
 import { pictureFrame, baseAspect, PIP_ZOOM } from '../src/ui/videoPip.js';
@@ -91,7 +91,9 @@ test('the tile: the name and the minutes, in the strip left of the candles under
 test('a chart too low for the tile, or without the strip: a plate in one line after the volatility\'s row, and the words keep clear of it', () => {
   const m = (_, s, size) => s.length * 0.6 * size, box = (h, x = 40) => ({ area: { x, y: 10, w: 900, h }, line: 40, vol: { x1: 200, y: 30 } });
   const low = eventPlace(null, ev('CPI', 25), box(160), m), high = eventPlace(null, ev('CPI', 25), box(400), m), bare = eventPlace(null, ev('CPI', 25), box(400, 10), m); assert.equal(high.tile, true); assert.ok(high.y1 <= 410 && high.x1 < 40); for (const q of [low, bare]) { assert.equal(q.tile, false); assert.ok(q.x0 > 200 && q.x1 > q.x0); assert.equal((q.y0 + q.y1) / 2, 30); }
-  const wide = (o, level) => { const c = recorder(), L = drawPip(c, withFoot({ ...o, level }), { width: 1200, height: 644, radius: 10, base: 644, view: { offset: 0 } }); return { calls: c.calls, L }; }, said = (r) => r.calls.filter((k) => k[0] === 'fillText'), e = ev('CPI', 25);
+  const full = FOOT_END + EVENT_SIZE.gap + EVENT_SIZE.tile, under = (lines, lower = 0) => eventPlace(null, ev('CPI', 25), { ...box(40 * lines), lower }, m), whole = under(full); assert.equal(whole.k, 1); // with less room: smaller, down to a part, in the middle of the strip and never out of the box; then the plate
+  for (const lower of [0, 0.44]) for (const part of [0.95, 0.8, 0.61]) { const q = under(FOOT_END + lower + part * (EVENT_SIZE.gap + EVENT_SIZE.tile), lower); assert.equal(q.tile, true); assert.ok(Math.abs(q.k - part) < 1e-6 && Math.abs(q.y1 - q.y0 - part * (whole.y1 - whole.y0)) < 1e-4 && Math.abs(q.x0 + q.x1 - whole.x0 - whole.x1) < 1e-6); assert.ok(q.y0 > 10 + 40 * (FOOT_END + lower) && q.y1 <= 10 + 40 * (FOOT_END + lower + part * (EVENT_SIZE.gap + EVENT_SIZE.tile)) + 1e-3); } assert.equal(under(FOOT_END + 0.59 * (EVENT_SIZE.gap + EVENT_SIZE.tile)).tile, false);
+  const wide = (o, level) => { const c = recorder(), L = drawPip(c, withFoot({ whale: null, ...o, level }) /* (the Whale Tracker's row always stands there) */, { width: 1200, height: 644, radius: 10, base: 644, view: { offset: 0 } }); return { calls: c.calls, L }; }, said = (r) => r.calls.filter((k) => k[0] === 'fillText'), e = ev('CPI', 25);
   const r = wide({ event: e }, null), own = more(r.calls, wide({}, null).calls).filter((k) => k[0] === 'fillText'); assert.deepEqual(own.map((k) => k[1]), ['CPI', '25m']); assert.ok(own[0][2] > footStrip(r.L.line));
   for (const price of [60_100, 60_180, 60_220, 60_240]) { const q = wide({ event: e }, { ...KEY, price }), plate = said(q).filter((k) => ['CPI', '25m'].includes(k[1])), tab = said(q).find((k) => k[1].startsWith('PDL')); assert.equal(plate.length, 2); assert.ok(tab); const x1 = plate[1][2] + 3 * 0.6 * plate[1][5]; assert.ok(Math.abs(tab[3] - plate[0][3]) >= 0.5 * (tab[5] + plate[0][5]) || tab[2] >= x1, `${price}`); }
 });
