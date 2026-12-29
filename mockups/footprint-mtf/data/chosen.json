@@ -1,0 +1,48 @@
+{
+ "days": "2025-07-01 … 2025-12-31",
+ "readings": 3113640,
+ "footprint() said the same at": 17274,
+ "the next 5 minutes trade on that side %": {
+  "one bar": 59.2,
+  "two bars": 63.9,
+  "three bars": 69.9,
+  "any bar": 63.2,
+  "EVEN: the side it leans to": 54.1,
+  "SPLIT: the small side": 54.8,
+  "before: the M15 word": 59.5,
+  "before: as many of its strongest as three bars": 62.5
+ },
+ "of the time %": {
+  "one bar": 22.1,
+  "two bars": 13.8,
+  "three bars": 11.7,
+  "EVEN": 43.8,
+  "SPLIT": 5.3,
+  "NEW": 3.3,
+  "before: a side": 71.8
+ },
+ "three bars, 95 %": [
+  68.7,
+  71
+ ],
+ "three bars more than before, points": 7.4,
+ "and that, 95 %": [
+  6.4,
+  8.5
+ ],
+ "the word changes an hour": {
+  "now": 11.4,
+  "before": 24.3
+ },
+ "price on that side at three bars %": {
+  "5 minutes later": 48.6,
+  "15 minutes later": 47.6
+ },
+ "conditions": {
+  "1": true,
+  "2": true,
+  "3": true,
+  "4": true,
+  "5": true
+ }
+}

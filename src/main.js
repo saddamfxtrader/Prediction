@@ -130,8 +130,8 @@ const midlineFeed = new MidlineFeed({ futures: FUTURES_REST, onChange: () => loo
 const midlineNow = (e) => midlineFeed.value({ now: market.now(), live: isLive(e), ctx: e.ctx?.openTime === e.session?.openTime ? e.ctx : null });
 /** The Expected Move (how far price is likely to go in 15 minutes, the bar right of the candles): the M5 engine's finished candles, asks for nothing. */
 const moveFeed = new MoveFeed();
-/** The Footprint (who bought or sold more at which price of the running M15 candle, the column left of the candles): the kept seconds; asks once for those before the running M5 candle when they are not there. And of the same seconds the Whale Tracker (whether the big traders bought or sold more, the row under that column). */
-const footFeed = new FootFeed({ seconds: market.seconds, now: () => market.now() });
+/** The Footprint (who presses in the running candles of M1 to H4, the column left of the candles): the E / I structure's M1 candles and the kept seconds of the running M15 candle; asks once for those before the running M5 candle when they are not there. And of the same seconds the Whale Tracker (whether the big traders bought or sold more, the row under that column). */
+const footFeed = new FootFeed({ seconds: market.seconds, structures, now: () => market.now() });
 /** The Level Absorption (how much came at the key level and whether it held, on M1, M5 and M15: the wall on its line and the row at its label): the finished candles of M1 and M15 above, asks for nothing. */
 const absorbFeed = new AbsorbFeed({ structures, now: () => market.now() });
 /** The Touch Probability (the chance that price touches the key level within 30 minutes, in the level's label): the same finished M1 candles, the Expected Move's size and the kept seconds, asks for nothing. */
@@ -175,7 +175,7 @@ const eventClock = new EventClock({ now: () => market.now() });
  * The Midline (src/data/midlineFeed.js): how many of its indicators say BUY and how many SELL, the two cards before the badge, new once an M5 candle.
  * The regular divergences of M1, M5 and M15 (src/data/divergenceFeed.js): the newest of each, new at its own candle's close, and what the running candle makes of it; {} when there is none, null while not known.
  * The Expected Move (src/data/moveFeed.js): two distances from the last M5 close, new once an M5 candle; null while they are not known or the data is not live.
- * The Footprint (src/data/footFeed.js): of the running M15 candle, new once a second; the Level Absorption (src/data/absorbFeed.js): of the last three closed candles of M1, of M5 and of M15, each new once at its own close; null while they are not known or the data is not live.
+ * The Footprint (src/data/footFeed.js): of the running candles from M1 to H4, new once a second; the Level Absorption (src/data/absorbFeed.js): of the last three closed candles of M1, of M5 and of M15, each new once at its own close; null while they are not known or the data is not live.
  * The Whale Tracker (src/data/footFeed.js too): of the same running M15 candle, new once a second; null while no big trader was there, it is not known or the data is not live.
  * The Touch Probability (src/data/touchFeed.js): the chance in whole % that price touches the key level within 30 minutes, new once a minute; null while it is not known, price is at the level or the data is not live.
  * The Break Watch (src/data/breakFeed.js): how many M5 closes the last breaks of the key level have stayed and whether price came back, new once an M5 candle; null while there is none, it is not known or the data is not live.
