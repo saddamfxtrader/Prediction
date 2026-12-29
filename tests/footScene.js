@@ -1,0 +1,3 @@
+/** What the Footprint's feed says (src/data/footFeed.js), as an example for the pictures: M1 … H4, the small timeframes strongly the buyers', H1 grey, M3 opened together with M1, the buyers of M15 trapped. */
+const cell = (id, share, side, z, o = {}) => ({ id, share, side, z, same: false, stuck: false, ...o });
+export const FOOT = Object.freeze({ word: 'BUYERS', side: 1, level: 3, small: 1, big: 1, buyers: 62, cells: [cell('M1', 78, 1, 1.6), cell('M3', 77, 1, 1.9, { same: true }), cell('M5', 71, 1, 1.4), cell('M15', 64, 1, 1.2, { stuck: true }), cell('M30', 58, 1, 0.8), cell('H1', 53, 0, 0.4), cell('H2', 57, -1, 1.1), cell('H4', 55, 1, 0.9)] });

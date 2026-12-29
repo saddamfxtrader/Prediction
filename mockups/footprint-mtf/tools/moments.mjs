@@ -1,9 +1,10 @@
 /*
- * node mockups/footprint-mtf/tools/moments.mjs : the real app (index.html, src/, only read) as it was at five real moments of December 2026, and the eight running candles then (../lib/engine.mjs) → ../data/moments.json.
+ * node mockups/footprint-mtf/tools/moments.mjs [APP] [OUT] : the real app (index.html, src/, only read) as it was at five real moments of December 2026, and the eight running candles then (../lib/engine.mjs) → ../data/moments.json.
  * As mockups/pattern-engine/tools/past.mjs: the page's clock is set back, the exchange's candles are asked for up to that moment, the trades are made of its 1-second candles. Public addresses, no key.
+ * APP: another copy of the repository to run (the mockups' moments are of the app before the change, commit 291b114); OUT: another file.
  */
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { createRequire } from 'node:module'; import { mtf } from '../lib/engine.mjs';
-const root = new URL('../../../', import.meta.url).pathname, OUT = new URL('../data/', import.meta.url).pathname, API = 'https://data-api.binance.vision';
+const root = process.argv[2] ? path.join(path.resolve(process.argv[2]), '/') : new URL('../../../', import.meta.url).pathname, OUT = new URL('../data/', import.meta.url).pathname, API = 'https://data-api.binance.vision';
 const AT = { buy: '2026-12-17T07:52:50Z', sell: '2026-12-10T15:58:50Z', split: '2026-12-12T06:53:50Z', even: '2026-12-28T15:37:50Z', fresh: '2026-12-25T20:00:50Z' };
 const usual = JSON.parse(fs.readFileSync(`${OUT}usual.json`));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
@@ -46,4 +47,4 @@ async function moment(id, when) {
   const m = await page.evaluate(() => { const j = (x) => JSON.parse(JSON.stringify(x)), b = window.app.boardModel(); return { pip: j(window.app.sharedModel()), board: j({ chart: { ...b.chart, candles: b.chart.candles.slice(-240) }, adx: b.adx && { ...b.adx, rows: b.adx.rows.slice(-240) } }), now: window.app.market.now() }; });
   const foot = await feet(m.now); await ctx.close(); console.log('S', foot.S.toFixed(2), foot.level, foot.split, foot.fresh, foot.cells.map((x) => `${x.id}${x.dir > 0 ? '+' : '-'}${x.share}`).join(' ')); console.log(id, new Date(m.now).toISOString(), 'price', m.pip.chart.price, 'left', m.pip.chart.left, 'patterns', m.pip.doubles?.pat?.kind ?? '-', m.pip.patterns?.pat?.kind ?? '-', 'smc', Boolean(m.pip.smcSignal)); return { id, at: new Date(m.now).toISOString(), ...m, mtf: foot };
 }
-try { const all = await Promise.all(Object.entries(AT).map(([id, t]) => moment(id, t))); fs.writeFileSync(`${OUT}moments.json`, JSON.stringify(Object.fromEntries(all.map((m) => [m.id, m])))); } finally { await browser.close(); server.close(); }
+try { const all = await Promise.all(Object.entries(AT).map(([id, t]) => moment(id, t))); fs.writeFileSync(process.argv[3] ?? `${OUT}moments.json`, JSON.stringify(Object.fromEntries(all.map((m) => [m.id, m])))); } finally { await browser.close(); server.close(); }

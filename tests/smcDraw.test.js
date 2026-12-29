@@ -7,6 +7,7 @@ import { trendOf } from '../src/ui/adxCard.js';
 import { drawPip, chartOf, smcOf } from '../src/ui/pipDraw.js';
 import { pictureFrame, baseAspect, PIP_ZOOM } from '../src/ui/videoPip.js';
 import { FOOT_SIZE } from '../src/ui/footDraw.js';
+import { FOOT } from './footScene.js';
 
 /*
  * SMC Confluence on the picture (src/ui/smcDraw.js, called from src/ui/pipDraw.js), on a fake 2D context that records every call: instructions sections 12 and 16 (test 10).
@@ -47,7 +48,7 @@ const BUY = on(1), SELL = on(-1), SBUY = on(1, { signal: 'STRONG BUY', passed: 9
 const RUN = on(1, { stage: 'RUNNING' }), REACHED = { ...BUY, signal: 'NO TRADE', stage: 'REACHED' }, INVALID = { ...SELL, signal: 'NO TRADE', stage: 'INVALID' }, UNKNOWN = { ...BASE, bull: null, bear: null, passed: 0, layers: layers(0).map((l) => ({ ...l, state: 'UNKNOWN' })), side: 0 };
 const EVERY = { NONE, WATCH, ARMED, BUY, SELL, SBUY, SSELL, TEN, TENS, RUN, REACHED, INVALID, UNKNOWN };
 /** What stands over it in the strip left of the candles: the Footprint's column and the Whale Tracker's row, as they always do in the app; and an event's tile under them. */
-const COLUMN = { foot: { lo: 60_000, hi: 60_080, c: 60_020, buy: [1, 2, 3, 4, 5, 6, 7, 20], sell: [9, 8, 3, 4, 5, 1, 1, 1], poc: 7, word: 'EVEN', side: 0, step: 0 }, whale: { side: 1, share: 71, buy: 0.2, sell: 0.08 } }, EVENT = { ...COLUMN, event: { name: 'CPI', m: 12, hot: true, left: 0.4 } };
+const COLUMN = { foot: FOOT, whale: { side: 1, share: 71, buy: 0.2, sell: 0.08 } }, EVENT = { ...COLUMN, event: { name: 'CPI', m: 12, hot: true, left: 0.4 } };
 const pair = (v, o = {}, a = 16 / 9, page = null, offset = 0) => { const was = draw(model(o), a, page, offset), r = draw(model({ smcSignal: v, ...o }), a, page, offset); return { was, r, own: own(r, was) }; };
 const words = (list) => list.filter((m) => m.kind === 'text'), said = (list) => words(list).map((m) => m.str).join(' '), on2 = (a, b) => a.x1 > b.x0 + 0.5 && a.x0 < b.x1 - 0.5 && a.y1 > b.y0 + 0.5 && a.y0 < b.y1 - 0.5;
 /** The candles' box of a picture. */

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { whaleOf, WHALE } from '../src/analyzers/whale.js';
 import { FootFeed } from '../src/data/footFeed.js';
 import { whaleRowOf, whalePlace, WHALE_COLORS, WHALE_SIZE } from '../src/ui/whaleDraw.js';
+import { FOOT } from './footScene.js';
 import { footStrip, footPlace, FOOT_END, FOOT_SIZE } from '../src/ui/footDraw.js';
 import { trendOf } from '../src/ui/adxCard.js';
 import { drawPip, chartOf, smcOf, COLORS } from '../src/ui/pipDraw.js';
@@ -56,7 +57,7 @@ function recorder() {
   for (const n of ['beginPath', 'moveTo', 'lineTo', 'arcTo', 'arc', 'rect', 'closePath', 'clip', 'setTransform', 'setLineDash', 'clearRect', 'quadraticCurveTo']) c[n] = (...a) => { calls.push([n, ...a]); }; return c;
 }
 const C = Array.from({ length: 130 }, (_, i) => { const o = 60_000 + 200 * Math.sin(i / 7), c = 60_000 + 200 * Math.sin((i + 1) / 7); return { t: i * M5, o, h: Math.max(o, c) + 20, l: Math.min(o, c) - 20, c }; }), SHAPES = [16 / 9, 2.39, 1.48, 1.2, 0.96, 0.75, 9 / 16, 1 / 2.39];
-const FOOT = { step: 1, lo: 59_900, hi: 60_100, c: 60_000, buy: [1, 2, 3, 4, 5, 6, 7, 8], sell: [8, 7, 6, 5, 4, 3, 2, 1], poc: 3, word: 'EVEN', side: 0 }, BIG = { side: 1, share: 86, buy: 0.25, sell: 0.05 }, DOWN = { side: -1, share: 67, buy: 0.1, sell: 0.2 }, EVEN = { side: 0, share: 51, buy: 0.42, sell: 0.43 }, CPI = { name: 'CPI', strong: true, m: 25, hot: false, left: 0.5 };
+const BIG = { side: 1, share: 86, buy: 0.25, sell: 0.05 }, DOWN = { side: -1, share: 67, buy: 0.1, sell: 0.2 }, EVEN = { side: 0, share: 51, buy: 0.42, sell: 0.43 }, CPI = { name: 'CPI', strong: true, m: 25, hot: false, left: 0.5 };
 const model = (o = {}, live = true) => ({ live, status: live ? 'live' : 'offline', chart: chartOf(C.slice(0, -1), C.at(-1), 'M5', [], 200, null), smc: smcOf(null), vol: { level: 2, trend: 0, spike: false }, trend: trendOf({ M1: null, M5: null, M15: null }), rsi: null, flow: null, level: { price: 60_150, role: 'RES', tags: ['PDL'], str: 2, st: 'APPROACH', dev: false, d: 0.8, a: 60 }, midline: null, market: null, move: null, foot: FOOT, absorb: null, ...o });
 /** The floating window's own picture in every shape it takes, and the page's chart: on a phone, a wide and a high computer screen. */
 const draw = (m, aspect = 16 / 9, page = null) => { const f = page ? { width: page[0], height: page[1], base: page[1], view: { offset: 0 } } : { ...pictureFrame(baseAspect(aspect, 2), 2), zoom: PIP_ZOOM }, c = recorder(), L = drawPip(c, m, { ...f, radius: page ? 26 : 60 }); assert.equal(c.stack.length, 0); for (const [n, ...a] of c.calls) for (const x of a) if (typeof x === 'number') assert.ok(Number.isFinite(x), n); return { calls: c.calls, L }; };
@@ -70,7 +71,7 @@ const words = (L) => L.filter((k) => k[0] === 'fillText'), said = (L) => words(L
 test('no big trader, not known, not whole, no Footprint, or not live: the picture is what it was, call for call', () => {
   for (const [a, page] of [...ALL, ...LOW.map((p) => [1, p])]) { const was = draw(model(), a, page).calls, bare = draw(model({ foot: null }), a, page).calls;
     for (const whale of [null, 5, 'W', {}, [], { ...BIG, side: 2 }, { ...BIG, side: undefined }, { ...BIG, share: 49 }, { ...BIG, share: 101 }, { ...BIG, share: 86.5 }, { ...BIG, buy: NaN }, { ...BIG, sell: -0.1 }, { ...BIG, buy: 0, sell: 0 }, { ...BIG, buy: 0.9, sell: 0.2 }]) assert.deepEqual(draw(model({ whale }), a, page).calls, was, JSON.stringify(whale));
-    for (const foot of [null, { ...FOOT, step: 7 }]) assert.deepEqual(draw(model({ foot, whale: BIG }), a, page).calls, bare); assert.deepEqual(draw(model({ whale: BIG }, false), a, page).calls, draw(model({}, false), a, page).calls); }
+    for (const foot of [null, { ...FOOT, level: 7 }]) assert.deepEqual(draw(model({ foot, whale: BIG }), a, page).calls, bare); assert.deepEqual(draw(model({ whale: BIG }, false), a, page).calls, draw(model({}, false), a, page).calls); }
   assert.deepEqual(whaleRowOf({ ...BIG, more: 1 }), BIG);
 });
 
@@ -94,8 +95,8 @@ test('the event\'s tile stands under the row and never on it; without the row it
 
 test('a low chart (the page on a wide screen): the column\'s cells are a little lower while the row is there, everything stays in the box, and all but the strip is as it was', () => {
   for (const page of LOW) for (const whale of [BIG, DOWN, EVEN]) { const was = draw(model(), 1, page), r = draw(model({ whale }), 1, page), edge = footStrip(r.L.line), line = r.L.line, box = r.L.chart, where = `${page}`; assert.ok(box.h / line > 3.9 && box.h / line < 4.8, `${where}: ${box.h / line}`);
-    const strip = (k) => (['fillRect', 'strokeRect', 'moveTo', 'lineTo'].includes(k[0]) ? k[1] < edge - 1 : k[0] === 'fillText' && k[2] < edge - 1), rest = (L) => L.filter((k) => !strip(k) && !['beginPath', 'closePath', 'fill'].includes(k[0])); assert.deepEqual(rest(r.calls), rest(was.calls), 'the chart itself: call for call');
-    const cells = (L) => L.filter((k) => k[0] === 'fillRect' && Math.abs(k[3] - FOOT_SIZE.wide * line) < 1e-6 && k[4] > 0.2 * line && k[1] < edge), [A, B] = [cells(was.calls), cells(r.calls)]; assert.deepEqual([A.length, B.length], [8, 8]); assert.ok(B[0][4] < A[0][4] && B[0][4] > 0.8 * A[0][4], `${where}: ${A[0][4]} → ${B[0][4]}`); assert.ok(Math.abs(B[7][2] - A[7][2]) < 1e-6, 'the top one where it was');
+    const strip = (k) => (['fillRect', 'strokeRect', 'moveTo', 'lineTo', 'arcTo'].includes(k[0]) ? k[1] < edge - 1 : k[0] === 'fillText' && k[2] < edge - 1), rest = (L) => L.filter((k) => !strip(k) && !['beginPath', 'closePath', 'fill'].includes(k[0])); assert.deepEqual(rest(r.calls), rest(was.calls), 'the chart itself: call for call');
+    const cells = (L) => L.filter((k) => k[0] === 'fillRect' && k[3] > 0.7 * line && k[3] < line && k[4] > 0.2 * line && k[1] < edge), [A, B] = [cells(was.calls), cells(r.calls)]; assert.deepEqual([A.length, B.length], [8, 8]); for (let i = 0; i < 8; i++) assert.ok(B[i][4] < A[i][4] && B[i][4] > 0.8 * A[i][4], `${where}: ${A[i][4]} → ${B[i][4]}`); assert.ok(B[0][2] < A[0][2] && B[0][2] > A[0][2] - 0.2 * line, 'and the plate over them');
     const own = words(r.calls).filter((k) => k[2] < edge - 1 && k[3] < box.y + box.h), last = own.slice(-3), up = own.at(-4); assert.equal(last.map((k) => k[1]).join(' '), `W ${whale.share} %`); assert.ok(last[1][3] - last[1][5] / 2 > up[3] + up[5] / 2, where); assert.ok(last[1][3] + last[1][5] / 2 <= box.y + box.h, `${where}: in the box`); }
 });
 

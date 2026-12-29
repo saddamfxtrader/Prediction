@@ -124,7 +124,7 @@ export function footprint(from) {
   const sold = tape(minutes, seconds, open, end), [all, bought] = sold(end)(open - FOOT.past * MIN);
   if (!(all > 0) || !Number.isFinite(bought)) return null;
   let sq = 0, n = 0;
-  for (const b of minutes.slice(-FOOT.past)) if (b.v > 0) { sq += ((2 * b.bv - b.v) / b.v) ** 2; n++; }
+  for (const b of minutes) if (b.v > 0 && b.t >= open - FOOT.past * MIN) { sq += ((2 * b.bv - b.v) / b.v) ** 2; n++; }
   const pace = Math.sqrt(sq / n) / usualLead(MIN) || 1, read = (now) => strengthOf(sold(now), now, pace);
   let w = SILENT;
   for (let k = FOOT.replay; k >= 0; k--) w = steady(w, read(open - k * MIN), MIN);

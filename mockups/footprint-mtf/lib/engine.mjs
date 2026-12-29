@@ -14,7 +14,7 @@ export function mtf(bars, now, usual) {
   TFS.forEach(({ id, ms }, k) => {
     const T = Math.floor(now / ms) * ms, own = bars.filter((b) => b.t >= T), v = sum(own.map((b) => b.v)), bv = sum(own.map((b) => b.bv)), hi = Math.max(...own.map((b) => b.h)), lo = Math.min(...own.map((b) => b.l)), age = (now - T) / ms, j = usual.age.filter((a) => age >= a).length;
     const lead = v > 0 ? (2 * bv - v) / v : 0, lv = v - v0, layer = T < from && lv > 1e-9 ? (2 * (bv - b0) - lv) / lv : null, at = hi > lo ? (c - lo) / (hi - lo) : 0.5, L = hi > lo ? ladder(own, lo, hi) : null;
-    const end = (i, d) => (L ? (d * (L.buy[i] - L.sell[i])) / v : 0), top = [5, 6, 7].reduce((s, i) => s + end(i, 1), 0), low = [0, 1, 2].reduce((s, i) => s + end(i, -1), 0), above = top >= FOOT.stuck && at <= FOOT.back, below = low >= FOOT.stuck && at >= 1 - FOOT.back;
+    const end = (i, d) => (L ? (d * (L.buy[i] - L.sell[i])) / v : 0), top = [5, 6, 7].reduce((s, i) => s + end(i, 1), 0), low = [0, 1, 2].reduce((s, i) => s + end(i, -1), 0), above = top >= FOOT.stuck && at <= FOOT.far, below = low >= FOOT.stuck && at >= 1 - FOOT.far;
     cells.push({ id, T, age, v, bv, share: Math.round(50 + 50 * Math.abs(lead)), dir: Math.sign(lead), z: lead / usual.candle[k][j], same: T === from, layer, lz: layer === null ? null : layer / usual.layer[k][j], at, stuck: above === below ? 0 : above ? 1 : -1, buy: L?.buy, sell: L?.sell, lo, hi });
     v0 = v; b0 = bv; from = T;
   });

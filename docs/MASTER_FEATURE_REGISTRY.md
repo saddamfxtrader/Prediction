@@ -184,7 +184,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
    - কাজ: অ্যাপের কোড-ফাইল ব্রাউজারে জমা রাখে (আগে নেটওয়ার্ক, না পেলে জমা কপি), তাই নেট দুর্বল হলেও অ্যাপ খোলে। বাজারের ডেটা কখনো জমা রাখে না। নতুন সংস্করণে পুরোনো জমা মুছে দেয়।
    - Status: ✅ Active (অ্যাপে চালু)
    - Depends on: নেই
-   - Note: src-এ নতুন ফাইল যোগ হলে SHELL তালিকায় নাম যোগ ও CACHE সংস্করণ (এখন btc-candle-v127) বাড়াতে হয়।
+   - Note: src-এ নতুন ফাইল যোগ হলে SHELL তালিকায় নাম যোগ ও CACHE সংস্করণ (এখন btc-candle-v128) বাড়াতে হয়।
 
 9. **Installable PWA Manifest**
    - Feature ID: `APP-008`
@@ -382,7 +382,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: M1 ও M15-এর শেষ ৯৯৯টি বন্ধ ক্যান্ডেল রাখে; প্রতিটি ক্লোজের ১.৫ সেকেন্ড পরে শুধু নতুনগুলো আনে। প্রায় সব ইঞ্জিন M1/M15 এখান থেকেই পড়ে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-002` Historical Kline Downloader, `STR-001` Fractal Swing High/Low Detector
-    - Used by: `APP-002`, `STR-006`, `SCR-008`, `RGR-001`, `TLR-001`, `TLR-002`, `DIV-005`, `TRD-001`, `TRD-012`, `RSI-011`, `FLW-001`, `FLW-008`, `LVL-001`, `LVL-003`, `LVL-005`, `LVL-007`, `LVL-015`, `DIP-001`, `DIP-004`, `FIV-001`, `FIV-004`, `MSC-005`, `ABS-002`, `TCH-001`, `BRK-002`, `LIQ-001`, `OVH-001`, `PSC-011`, `SMC-005`, `SMC-012`, `SMC-018`, `SMC-025`
+    - Used by: `APP-002`, `STR-006`, `SCR-008`, `RGR-001`, `TLR-001`, `TLR-002`, `DIV-005`, `TRD-001`, `TRD-012`, `RSI-011`, `FLW-001`, `FLW-008`, `LVL-001`, `LVL-003`, `LVL-005`, `LVL-007`, `LVL-015`, `DIP-001`, `DIP-004`, `FIV-001`, `FIV-004`, `MSC-005`, `ABS-002`, `TCH-001`, `BRK-002`, `LIQ-001`, `OVH-001`, `PSC-011`, `SMC-005`, `SMC-012`, `SMC-018`, `SMC-025`, `FTP-003`
 
 28. **Binance USD-M Futures Volume Feed**
     - Feature ID: `MDT-017`
@@ -2763,7 +2763,7 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
 
 ## Engine 24: Footprint Engine (`FTP`)
 
-চলতি M15 ক্যান্ডেলের কোন দামে ক্রেতা বেশি আর কোন দামে বিক্রেতা বেশি তা আট ঘরে দেখায়।
+M1 থেকে H4, আটটি চলতি ক্যান্ডেল মিলিয়ে এখন ক্রেতা না বিক্রেতা জোরে লেনদেন করছে, কতটা, আর টাইমফ্রেমগুলো একমত কি না তা দেখায়।
 
 - README-র অংশ: "Footprint: ক্যান্ডেলের বাঁয়ে কলাম"
 - Tests: `tests/footprint.test.js`, `tests/footDraw.test.js`
@@ -2773,17 +2773,18 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
 249. **Eight-Level Buy/Sell Footprint**
      - Feature ID: `FTP-001`
      - Engine › Module: Footprint Engine › Footprint Module
-     - File: `src/analyzers/footprint.js` (`footprint`, `spreadOver`, `ROWS`)
-     - কাজ: ক্যান্ডেলের Low থেকে High আট ভাগ করে প্রতিটিতে আগ্রাসী কেনা ও বেচার পরিমাণ বের করে।
+     - File: `src/analyzers/footprint.js` (`footprint`, `strengthOf`, `steady`, `spreadOver`, `FRAMES`, `FOOT`, `USUAL`)
+     - কাজ: আট টাইমফ্রেমের (M1 থেকে H4) চলতি ক্যান্ডেল এমন টুকরোয় কাটে যেগুলোর লেনদেন মিল নেই, প্রতিটি নিজের স্বাভাবিকের কত গুণ তা মেপে বলে: ক্রেতা বা বিক্রেতা (১ থেকে ৩ দাগ), কেউ নয়, দ্বন্দ্ব (SPLIT) বা NEW।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `FTP-003` Running M15 Seconds Feed
      - Used by: `FTP-002`, `FTP-004`, `ABS-001`
+     - Note: চাপ কয়েক মিনিট টেকে (না-দেখা ডেটায় তিন দাগে ৭২%), কিন্তু দামের দিক বলে না (৪৮.৫%)।
 
 250. **Trapped Traders Detector (TRAPPED)**
      - Feature ID: `FTP-002`
      - Engine › Module: Footprint Engine › Footprint Module
-     - File: `src/analyzers/footprint.js` (`footprint`, `FOOT`)
-     - কাজ: ক্যান্ডেলের ওপরে ক্রেতা বা নিচে বিক্রেতা বেশি ঢুকে এখন দাম উল্টো দিকে গেলে, তারা আটকে গেছে বলে।
+     - File: `src/analyzers/footprint.js` (`stuckIn`, `FOOT`)
+     - কাজ: প্রতিটি টাইমফ্রেমে আলাদা করে: ক্যান্ডেলের ওপরে ক্রেতা বা নিচে বিক্রেতা বেশি ঢুকে এখন দাম উল্টো দিকে গেলে, তারা আটকে গেছে বলে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `FTP-001` Eight-Level Buy/Sell Footprint
      - Used by: `FTP-004`
@@ -2791,17 +2792,17 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
 251. **Running M15 Seconds Feed**
      - Feature ID: `FTP-003`
      - Engine › Module: Footprint Engine › Footprint Module
-     - File: `src/data/footFeed.js` (`FootFeed`, `RETRY_MS`)
-     - কাজ: চলতি M15 ক্যান্ডেলের সব ১ সেকেন্ডের বার জমায়; না থাকলে একবার নামায়।
+     - File: `src/data/footFeed.js` (`FootFeed`, `RETRY_MS`, `WAIT`)
+     - কাজ: চলতি M15 ক্যান্ডেলের সব ১ সেকেন্ডের বার জমায়; না থাকলে একবার নামায়। তার আগের ১৫ ঘণ্টা রাখা M1 ক্যান্ডেল থেকে পড়ে।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `MDT-010` 1-Second Bar Store with Backfill
+     - Depends on: `MDT-010` 1-Second Bar Store with Backfill, `MDT-016` M1 & M15 Candle Feed
      - Used by: `FTP-001`, `WHL-001`
 
 252. **Footprint Column Display**
      - Feature ID: `FTP-004`
      - Engine › Module: Footprint Engine › Footprint Module
      - File: `src/ui/footDraw.js` (`footOf`, `footColumn`, `footStrip`, `FOOT_SIZE`)
-     - কাজ: ক্যান্ডেলের বাঁয়ে আট ঘরের কলাম: প্রতি ঘরে এগিয়ে থাকা পক্ষের %, সবচেয়ে ব্যস্ত ঘরে সাদা ফ্রেম, নিচে পুরো ক্যান্ডেলের ▲ ও ▼ %।
+     - কাজ: ক্যান্ডেলের বাঁয়ে কলাম: ওপরে এক ঝলকের উত্তর (তীর ও ১ থেকে ৩ দাগ), মাঝে H4 থেকে M1 আট ঘরে এগিয়ে থাকা পক্ষের % (M5 বড় ও সাদা ফ্রেমে), নিচে মোট ▲ ও ▼ %।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `FTP-001` Eight-Level Buy/Sell Footprint, `FTP-002` Trapped Traders Detector (TRAPPED)
      - Used by: `WHL-002`, `EVT-003`, `SMC-026`, `PIC-001`, `LAB-015`
@@ -4125,8 +4126,10 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 372. **Footprint & Absorption Lab**
      - Feature ID: `LAB-015`
      - Engine › Module: Design Mockup & Experiment Labs › Labs of Features Now in the App
-     - File: `mockups/footprint/README.md`
-     - কাজ: Footprint (F5) ও Level Absorption (L1)-এর নকশা ও পরীক্ষা।
+     - Files:
+       - `mockups/footprint/README.md`
+       - `mockups/footprint-mtf/README.md`
+     - কাজ: Footprint (F5, এখন তার জায়গায় আট টাইমফ্রেমের R) ও Level Absorption (L1)-এর নকশা ও পরীক্ষা।
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
      - Depends on: `FTP-004` Footprint Column Display, `ABS-003` Absorption Wall Drawing
 
