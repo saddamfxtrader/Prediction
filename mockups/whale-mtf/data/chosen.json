@@ -1,0 +1,50 @@
+{
+ "days": "2025-07-01 … 2025-12-31",
+ "readings": 1580586,
+ "whaleOf() said the same at": 13990,
+ "the big ones trade more on that side in the next 5 minutes %": {
+  "when it names a side": 56.1,
+  "55 – 59 %": 53.9,
+  "60 – 64 %": 56.1,
+  "65 – 69 %": 58.1,
+  "70 or more %": 63.1,
+  "its strongest quarter": 59.1,
+  "before: the M15 row": 54.8,
+  "before: the M15 row's strongest quarter": 54.9
+ },
+ "when it names a side, 95 %": [
+  55.6,
+  56.7
+ ],
+ "the strongest quarter more than before, points": 4.3,
+ "and that, 95 %": [
+  3.3,
+  5.2
+ ],
+ "of the time %": {
+  "a side": 61,
+  "no big trader in it": 1,
+  "before: a side": 74.2,
+  "before: no big trader, hidden": 16.3,
+  "55 – 59 %": 43,
+  "60 – 64 %": 31.2,
+  "65 – 69 %": 16.1,
+  "70 or more %": 9.7
+ },
+ "▲ to ▼ or back, an hour": {
+  "now": 2.8,
+  "before": 4.2
+ },
+ "price on that side %": {
+  "5 minutes later": 48.4,
+  "15 minutes later": 47.9,
+  "at 65 or more, 5 minutes later": 47.9,
+  "at 65 or more, 15 minutes later": 46.7
+ },
+ "conditions": {
+  "1": true,
+  "2": true,
+  "3": true,
+  "4": true
+ }
+}
