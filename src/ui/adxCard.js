@@ -1,6 +1,7 @@
 import { TREND_DEPTHS } from '../analyzers/trend.js';
 import { TREND_PHASES, amberOf } from '../analyzers/trendLife.js';
 import { trendWord, trendBias, HINT_ON } from '../analyzers/trendBias.js';
+import { trustOf } from './trendTrust.js';
 
 /*
  * The trend line under the chart (right above the E / I line): one answer at its left, then M1 · M5 · M15. Only canvas
@@ -10,9 +11,10 @@ import { trendWord, trendBias, HINT_ON } from '../analyzers/trendBias.js';
  *    (src/analyzers/trendSure.js); WAIT has none. Three steps: a plain side; the hint (70 % and more): the percent's end of the
  *    box is filled; CONFIRMED: the whole box is, and "✓ CONFIRMED" stands in the place of
  *    the reason. All say how sure the side is now, not where price goes next.
- *  - Per timeframe one chip: Micro, Middle and Main as three marks, small to large, then Main's strength (0 – 99), and
+ *  - Per timeframe one chip: Micro, Middle and Main as three marks, small to large, right behind each how sure it is, in percent
+ *    (src/ui/trendTrust.js: white: CONFIRMED; grey: under 50, or a side it has not got yet), and
  *    under them the word for the three together (TREND, PULLBACK, DEEP PULLBACK, PAUSE, SWING, SIDEWAYS). The chip is tinted by
- *    Main's side, the deeper the stronger; an amber edge: Main is ending. Unknown: a dashed edge and "––".
+ *    Main's side, the deeper the stronger (Main's strength, 0 – 99); an amber edge: Main is ending. Unknown: a dashed edge and "––".
  *  - A mark: ▲ ▼ the side is on, hollow: ending, hollow and dashed: forming, a bar: no side. Amber (its rim, and for Main the
  *    word too) has one meaning: Main is at risk (src/analyzers/trendLife.js amberOf; without a Main, Middle running out). A white rim: that depth's side is CONFIRMED. The same language as M5's lines on the chart (src/ui/adxDraw.js), from the same row.
  */
@@ -23,8 +25,8 @@ export const TREND_ROW = Object.freeze(['M1', 'M5', 'M15']);
 export const TREND_H = 1;
 /** Widths in lines: the answer's box, the room for a label, the gaps, and the line all of it was sized for (narrower: all shrinks together). */
 const W = Object.freeze({ answer: 5.45, label: 0.72, gap: 0.2, whole: 14.9 });
-/** The three marks' middles from the group's left, their sizes, and the group's width (in lines). */
-const MARKS = Object.freeze({ at: [0.16, 0.56, 1.1], size: [0.25, 0.32, 0.42], w: 1.42 });
+/** The three marks' sizes, their numbers' size, the gap from a mark to its number and from there to the next mark (in lines). */
+const MARKS = Object.freeze({ size: [0.21, 0.25, 0.31], num: 0.31, near: 0.035, gap: 0.12 });
 /** The percent's size (in lines). */
 const SURE_SIZE = 0.52;
 const SAYS = Object.freeze({ 1: 'BULL SIDE ONLY', [-1]: 'BEAR SIDE ONLY', 0: 'WAIT' });
@@ -118,9 +120,16 @@ export function trendRow(c, t, r, line, { text, measure, roundRect, alpha, color
       return;
     }
     chip(cx, cw, main.side ? alpha(tone(main.side), 0.1 + 0.34 * Math.min(1, main.strength / 95)) : alpha(T.na, 0.12), main.phase === 'ending' ? T.warn : null);
-    const num = main.side ? String(main.strength) : '', nw = num ? 0.1 * u + measure(c, num, 0.42 * u) : 0, a = cx + (cw - MARKS.w * u - nw) / 2;
-    TREND_DEPTHS.forEach((d, j) => mark(a + MARKS.at[j] * u, y + 0.34 * h, MARKS.size[j] * u, q[d], undefined, amberOf(q, d)));
-    if (num) text(c, num, a + (MARKS.w + 0.1) * u, y + 0.36 * h, 0.42 * u, T.text);
+    // the three marks, each with its number right behind it, in one row in the chip's middle (shrunk together when it is too narrow)
+    const says = TREND_DEPTHS.map((d) => trustOf(q[d])), wide = says.map((s, j) => 1.2 * MARKS.size[j] * u + (s ? MARKS.near * u + measure(c, String(s.p), MARKS.num * u) : 0));
+    const all = wide[0] + wide[1] + wide[2] + 2 * MARKS.gap * u, f = Math.min(1, (cw - 0.12 * u) / all);
+    let at = cx + (cw - f * all) / 2;
+    TREND_DEPTHS.forEach((d, j) => {
+      const s = says[j], m = 1.2 * MARKS.size[j] * u * f;
+      mark(at + m / 2, y + 0.34 * h, MARKS.size[j] * u * f, q[d], undefined, amberOf(q, d));
+      if (s) text(c, String(s.p), at + m + MARKS.near * u * f, y + 0.36 * h, MARKS.num * u * f, s.sure ? T.sure : s.low ? T.na : T.text);
+      at += f * (wide[j] + MARKS.gap * u);
+    });
     const out = main.risk === true;
     text(c, q.word, cx + cw / 2, y + 0.78 * h, 0.3 * u, out ? T.warn : q.side ? T.text : T.na, { align: 'center', maxW: cw - 0.16 * u });
   });

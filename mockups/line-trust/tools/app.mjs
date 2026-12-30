@@ -1,0 +1,23 @@
+/*
+ * The app as it is now, with design R in it, beside the mockup of it, at the same real moments → ../png/5-app.png, and the README's docs/pip-adx.png.
+ *   node app.mjs <a checkout of e4ae566, the version the mockup was made on>
+ */
+import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { createRequire } from 'node:module';
+const REPO = new URL('../../../', import.meta.url).pathname, OLD = path.resolve(process.argv[2]), TYPES = { '.js': 'text/javascript', '.json': 'application/json' }, FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@800&family=Hind+Siliguri:wght@400;600;700&display=swap">';
+const { page } = await import(path.join(OLD, 'mockups/line-trust/tools/server.mjs')), was = await page(`<!doctype html><meta charset="utf-8">${FONTS}<script type="module">import * as S from '/mockups/line-trust/lib/scene.js'; await S.start(); window.shot = (st, size, z) => { const c = document.createElement('canvas'); S.paint(c, st, 'R', size, { z }); return c.toDataURL(); }; window.ready = true;</script>`);
+const html = `<!doctype html><meta charset="utf-8">${FONTS}<script type="module">import { drawPip, CORNER_CSS } from '/src/ui/pipDraw.js'; import { pictureFrame, PIP_ZOOM } from '/src/ui/videoPip.js';
+const all = await (await fetch('/mockups/ten-engines/data/moments.json')).json(); await document.fonts.load('800 24px Inter');
+window.shot = (st, size, z) => { const f = pictureFrame(16 / 9, 3), g = { ...f, radius: (CORNER_CSS * f.width) / 300, zoom: PIP_ZOOM }, c = document.createElement('canvas'); for (const k of ['width', 'height', 'base', 'radius']) g[k] *= z; c.width = g.width; c.height = g.height; drawPip(c.getContext('2d'), all[st].pip, g); return c.toDataURL(); }; window.ready = true;</script>`;
+const server = http.createServer((q, r) => { const p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p === '/') { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(html); return; } const f = path.join(REPO, p); if (!f.startsWith(REPO) || !fs.existsSync(f)) { r.writeHead(404).end(); return; } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] ?? 'application/octet-stream' }).end(fs.readFileSync(f)); });
+await new Promise((k) => server.listen(0, '127.0.0.1', k)); const proxy = process.env.HTTPS_PROXY, browser = await createRequire(import.meta.url)('playwright').chromium.launch(proxy ? { proxy: { server: proxy, bypass: '127.0.0.1' } } : {}), now = await browser.newPage();
+now.on('pageerror', (e) => { console.error(e.message); process.exitCode = 1; }); await now.goto(`http://127.0.0.1:${server.address().port}/`); await now.waitForFunction(() => window.ready);
+const shot = (pg, st, z) => pg.evaluate(([a, b]) => window.shot(a, 'wide', b), [st, z]), png = (url) => Buffer.from(url.split(',')[1], 'base64');
+fs.writeFileSync(path.join(REPO, 'docs/pip-adx.png'), png(await shot(now, 'one', 1)));
+// the same part of both, large: x, y, w, h of the 1280 px picture
+const CUTS = [['down', 'তিনটি লাইনই ওপরের দিকে', [880, 190, 380, 250]], ['one', 'Micro ও Main CONFIRMED (সাদা), Middle এখনো নয়', [880, 220, 380, 250]]], cut = (url, [x, y, w, h]) => `<div class="cut" style="aspect-ratio:${w}/${h}"><img src="${url}" style="width:${(100 * 1280) / w}%;left:${(-100 * x) / w}%;top:${(-100 * y) / h}%"></div>`;
+let body = '<h1>চার্টের % এখন অনেক ছোট, আর তিন লাইনে তিন মাপ</h1><p>Micro সবচেয়ে ছোট, Middle একটু বড়, Main আরেকটু বড়। একই মুহূর্ত, একই জায়গা, একই মাপে বড় করা।</p>';
+for (const [st, name, box] of CUTS) body += `<h2>${name}</h2><div class="two"><div><b>মকআপে ছিল</b>${cut(await shot(was.pg, st, 2), box)}</div><div><b class="now">এখন অ্যাপে</b>${cut(await shot(now, st, 2), box)}</div></div>`;
+body += `<h2>পুরো জানালা, এখন অ্যাপে</h2><img class="whole" src="${await shot(now, 'one', 2)}">`;
+const sheet = await browser.newPage({ viewport: { width: 1100, height: 600 }, deviceScaleFactor: 2 });
+await sheet.setContent(`<!doctype html><meta charset="utf-8">${FONTS}<style>body{margin:0;padding:26px;background:#10141d;color:#e8ecf4;font:17px/1.5 'Hind Siliguri',sans-serif}h1{font-size:28px;margin:0 0 4px}h2{font-size:20px;margin:20px 0 8px}p{margin:0;color:#aab3c5}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}b{color:#aab3c5}.now{color:#53d3c2}.cut{position:relative;overflow:hidden;border-radius:10px}.cut img{position:absolute;max-width:none}.whole{display:block;width:100%;border-radius:10px}</style>${body}`);
+await sheet.evaluate(() => document.fonts.ready); await sheet.screenshot({ path: new URL('../png/5-app.png', import.meta.url).pathname, fullPage: true }); await browser.close(); server.close(); await was.close();

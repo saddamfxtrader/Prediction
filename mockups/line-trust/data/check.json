@@ -1,0 +1,37 @@
+{
+ "app": {
+  "pictures": 15,
+  "leastPct": 0,
+  "mostPct": 0
+ },
+ "A": {
+  "pictures": 15,
+  "leastPct": 0.11,
+  "mostPct": 0.23
+ },
+ "B": {
+  "pictures": 15,
+  "leastPct": 0.09,
+  "mostPct": 0.24
+ },
+ "C": {
+  "pictures": 15,
+  "leastPct": 0.27,
+  "mostPct": 0.65
+ },
+ "D": {
+  "pictures": 15,
+  "leastPct": 0.44,
+  "mostPct": 1.18
+ },
+ "E": {
+  "pictures": 15,
+  "leastPct": 0.27,
+  "mostPct": 0.85
+ },
+ "R": {
+  "pictures": 15,
+  "leastPct": 0.38,
+  "mostPct": 1.05
+ }
+}

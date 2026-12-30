@@ -424,12 +424,12 @@ function drawn(rows, [width, height] = FRAMES[0]) {
   const mine = (q) => q.y0 >= r.y - 1e-6 && q.y1 <= r.y + r.h + 1e-6;
   return { c, L, r, line: L.line, texts: c.texts.filter(mine), shapes: c.shapes.filter(mine) };
 }
-const MIXED = { M1: row(-1, 0, 1), M5: row(1, 1, 1, { main: { strength: 99 } }), M15: row(1, -1, 1, { main: { phase: 'ending', strength: 7 } }) };
+const MIXED = { M1: row(-1, 0, 1, { micro: { up: 0.2, down: 0.66 } }), M5: row(1, 1, 1, { main: { strength: 99, up: 0.91, down: 0.02 } }), M15: row(1, -1, 1, { main: { phase: 'ending', strength: 7, up: 0.47, down: 0.3 } }) };
 
 test('trendOf: the feed\'s rows with their words and the one answer; a broken state never reaches the picture', () => {
   const t = trendOf(MIXED);
   assert.deepEqual(IDS.map((id) => [t[id].word, t[id].side]), [['PULLBACK', 1], ['TREND', 1], ['DEEP PULLBACK', 1]]);
-  assert.deepEqual(t.bias, { side: 1, why: 'M5 · M15 ENDING', confirmed: false, sure: null, hint: false });
+  assert.deepEqual(t.bias, { side: 1, why: 'M5 · M15 ENDING', confirmed: false, sure: 91, hint: true });
   for (const id of IDS) for (const d of TREND_DEPTHS) assert.equal(t[id][d], MIXED[id][d], 'the very states');
   for (const bad of [{ strength: 120 }, { strength: 5.5 }, { side: 2 }, { phase: 'x' }, { side: NaN }]) assert.equal(trendOf({ ...MIXED, M5: row(1, 1, 1, { main: bad }) }).M5, null, JSON.stringify(bad));
   assert.deepEqual(trendOf({ ...MIXED, M5: { t: 1, micro: S(1) } }).bias, { side: 0, why: 'NO DATA', confirmed: false, sure: null, hint: false });
@@ -438,7 +438,7 @@ test('trendOf: the feed\'s rows with their words and the one answer; a broken st
 
 test('line: right above the E / I line, one whole line high, at every shape inside the picture, no text over another, nothing else moved', () => {
   for (const [rows, words] of [
-    [MIXED, ['BULL SIDE ONLY', 'M5 · M15 ENDING', 'PULLBACK', 'TREND', 'DEEP PULLBACK', '99', '7', '70']],
+    [MIXED, ['BULL SIDE ONLY', 'M5 · M15 ENDING', 'PULLBACK', 'TREND', 'DEEP PULLBACK', '91', '47', '66']],
     [{ M1: row(0, 0, 0), M5: row(0, 0, 0), M15: null }, ['WAIT', 'NO DATA', 'SIDEWAYS', '––']],
     [{ M1: null, M5: row(-1, -1, -1), M15: row(0, 1, 0) }, ['BEAR SIDE ONLY', 'M5 · M15 FLAT', 'TREND', 'SWING', '––']],
   ]) for (const frame of FRAMES) {
@@ -487,7 +487,7 @@ test('amber: Main while it is at risk; Middle, running out, only without a Main;
 test('line: a depth\'s mark: solid on, hollow ending, dashed forming, a bar without a side, amber only while Main is at risk; up for bullish, down for bearish; never by colour alone', () => {
   const T = TREND_COLORS, look = (o, side = 1) => {
     const { shapes, line } = drawn({ M1: null, M5: null, M15: { t: 1, micro: S(0), middle: S(0), main: S(side, o) } });
-    return shapes.filter((q) => q.n === 3 && q.x1 - q.x0 > 0.4 * line).map((q) => [q.kind, q.color, q.dashed, q.tip === q.y0 ? 'up' : 'down']);
+    return shapes.filter((q) => q.n === 3 && q.x1 - q.x0 > 0.31 * line).map((q) => [q.kind, q.color, q.dashed, q.tip === q.y0 ? 'up' : 'down']);
   };
   assert.deepEqual(look({}), [['fill', T.bull, false, 'up']]);
   assert.deepEqual(look({}, -1), [['fill', T.bear, false, 'down']]);
@@ -505,12 +505,29 @@ test('line: a depth\'s mark: solid on, hollow ending, dashed forming, a bar with
   assert.equal(flat.shapes.filter((q) => q.kind === 'fill' && q.y1 - q.y0 < 0.1 * flat.line).length, 3, 'three bars');
 });
 
-test('line: the chip is tinted by Main\'s side, edged amber while Main is ending, dashed when unknown; the number is Main\'s strength, none without a side', () => {
+test('line: the chip is tinted by Main\'s side, edged amber while Main is ending, dashed when unknown', () => {
   const { shapes, texts, line } = drawn({ M1: row(1, 1, -1), M5: row(1, 1, 1, { main: { phase: 'ending' } }), M15: null }), chips = shapes.filter((q) => q.n > 4 && q.y1 - q.y0 > 0.8 * line).sort((a, b) => a.x0 - b.x0);
   const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},`; };
   assert.deepEqual(chips.map((q) => [q.kind, q.dashed]), [['fill', false], ['fill', false], ['fill', false], ['stroke', false], ['stroke', true]], 'the answer (WAIT: no edge), M1, M5 and its edge, M15');
   assert.ok(chips[1].color.startsWith(rgb(TREND_COLORS.bear)) && chips[2].color.startsWith(rgb(TREND_COLORS.bull)));
   assert.equal(chips[3].color, TREND_COLORS.warn);
-  assert.equal(texts.filter((t) => /^\d+$/.test(t.str)).length, 2);
-  assert.equal(drawn({ M1: row(1, 1, 0), M5: row(0, 0, 0), M15: row(-1, 0, 0) }).texts.filter((t) => /^\d+$/.test(t.str)).length, 0);
+  assert.equal(texts.filter((t) => /^\d+$/.test(t.str)).length, 0, 'the strength (70) is in the tint alone, and without a chance there is no number');
+});
+
+test('line: right behind each mark how sure it is, from the same row: white when CONFIRMED, grey under 50 or for a side it has not got yet, none for that under 40; one row in the chip at every shape', () => {
+  const T = TREND_COLORS, c = (up, down, o = {}) => ({ up, down, ...o });
+  const rows = {
+    M1: row(1, 1, 1, { micro: c(0.62, 0.1), middle: c(0.49, 0.2), main: c(0.88, 0.02, { confirmed: true }) }),
+    M5: row(-1, 0, 0, { micro: c(0.05, 0.71), middle: c(0.4, 0.2), main: c(0.2, 0.39) }),
+    M15: row(0, -1, -1, { micro: c(null, null), middle: c(0.3, 0.004), main: c(0.001, 0.999) }),
+  };
+  for (const frame of FRAMES) {
+    const { texts, shapes, line } = drawn(rows, frame), at = frame.join('×'), nums = texts.filter((t) => /^\d+$/.test(t.str)).sort((a, b) => a.x0 - b.x0);
+    assert.deepEqual(nums.map((t) => [t.str, t.color]), [['62', T.text], ['49', T.na], ['88', T.sure], ['71', T.text], ['40', T.na], ['1', T.na], ['99', T.text]], at);
+    assert.ok(nums.every((t) => t.size === nums[0].size || Math.abs(t.size - nums[0].size) < 0.25 * nums[0].size) && nums.every((t) => Math.abs(t.y0 + t.y1 - nums[0].y0 - nums[0].y1) < 1e-6), `${at}: one row`);
+    const chips = shapes.filter((q) => q.n > 4 && q.kind === 'fill' && q.y1 - q.y0 > 0.8 * line).sort((a, b) => a.x0 - b.x0).slice(1);
+    for (const t of nums) assert.ok(chips.some((q) => t.x0 > q.x0 && t.x1 < q.x1), `${at}: ${t.str} inside its chip`);
+    const marks = shapes.filter((q) => q.n === 3 && q.x0 > chips[0].x0);
+    for (const t of nums) assert.ok(!marks.some((m) => Math.min(m.x1, t.x1) - Math.max(m.x0, t.x0) > 0.5), `${at}: ${t.str} on no mark`);
+  }
 });

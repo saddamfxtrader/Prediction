@@ -45,14 +45,14 @@ export function adxOf(row, adx) {
   if (!row || !adx?.rows?.length || adx.t !== row.t || adx.rows.at(-1).t !== row.t) return null;
   const byTime = new Map(adx.rows.map((r) => [r.t, r]));
   for (const r of adx.ahead ?? []) byTime.set(r.t, { ...r, ahead: true });
-  return { byTime };
+  return { byTime, t: row.t };
 }
 
 /**
  * The lines before there is a price scale. G: the chart's { all: its candles, i0: the first one placed, midOf(i): a
  * candle's middle x, slot, slot0: a candle's width now and by default, area, right: the candles' right edge, line,
  * tops: the times of candles with a mark over them, lines: [{ price, x0 }] the lines drawn across the chart }.
- * null when no candle in the window has a row.
+ * null when no candle in the window has a row. t: the newest finished candle's time, the one the card is made of.
  */
 export function adxPlan(c, adx, G) {
   const { all, i0, midOf, slot, area, right, line } = G, points = [], rail = {};
@@ -73,7 +73,7 @@ export function adxPlan(c, adx, G) {
     if (i >= first) points.push(p);
   }
   if (!points.some((p) => p.row)) return null;
-  return { points, tracks: tracksOf(points), G, unit: line * clamp(Math.sqrt(slot / G.slot0), 0.4, 1), row: Math.min(ROW.width * line, right - area.x) };
+  return { points, t: adx.t, tracks: tracksOf(points), G, unit: line * clamp(Math.sqrt(slot / G.slot0), 0.4, 1), row: Math.min(ROW.width * line, right - area.x) };
 }
 
 /**

@@ -2458,10 +2458,11 @@ test('lowest line: the E / I line down at the bottom edge, moved in from the rou
   }
 });
 
-test('trend line: a whole line high (TREND_H): the answer at its left end, as wide as the RSI reading above it at 16:9, then M1 · M5 · M15, each its label, its chip, three marks, a number and a word inside it; its texts as big as the lines above it, shrunk only to fit', () => {
+test('trend line: a whole line high (TREND_H): the answer at its left end, as wide as the RSI reading above it at 16:9, then M1 · M5 · M15, each its label, its chip, three marks, a number behind each and a word inside it, shrunk only to fit', () => {
   // (until the trend engine v2 it was 0.84 of a line high with chips 1.45 lines wide: a number over three bars; its count of
   // timeframes that lean gave its place to the one answer)
-  const q = (side, o = {}) => ({ side, to: 0, phase: side ? 'steady' : 'flat', strength: side ? 86 : 10, ...o });
+  // (and Main's strength, one number of 0.42 of a line, to how sure each of the three is: src/ui/trendTrust.js)
+  const q = (side, o = {}) => ({ side, to: 0, phase: side ? 'steady' : 'flat', strength: side ? 86 : 10, up: side > 0 ? 0.74 : 0.1, down: side < 0 ? 0.74 : 0.1, ...o });
   const row = (a, b, c) => ({ t: 1, micro: q(a), middle: q(b), main: q(c) });
   const value = { M1: row(1, 1, 1), M5: row(-1, 1, 1), M15: row(1, -1, 1) };
   assert.equal(TREND_H, 1);
@@ -2477,8 +2478,8 @@ test('trend line: a whole line high (TREND_H): the answer at its left end, as wi
     assert.ok(Math.abs(chips[0].x0 - r.x) < 1e-6 && Math.abs(chips[3].x1 - (r.x + r.w)) < 1e-6, `${at}: from end to end`);
     assert.ok(Math.abs(chips[0].x1 - chips[0].x0 - 5.45 * line * k) < 1e-6, at);
     const inside = (b) => T.filter((t) => t.x0 >= b.x0 - 1e-6 && t.x1 <= b.x1 + 1e-6).map((t) => t.str);
-    assert.deepEqual(inside(chips[0]), ['BULL SIDE ONLY', 'M5 + M15'], at);
-    assert.deepEqual(chips.slice(1).map(inside), [['86', 'TREND'], ['86', 'PULLBACK'], ['86', 'DEEP PULLBACK']], at);
+    assert.deepEqual(inside(chips[0]), ['BULL SIDE ONLY', '74%', 'M5 + M15'], at);
+    assert.deepEqual(chips.slice(1).map(inside), ['TREND', 'PULLBACK', 'DEEP PULLBACK'].map((w) => ['74', '74', '74', w]), at);
     assert.deepEqual(labels.map((t) => t.str), ['M1', 'M5', 'M15'], at);
     labels.forEach((t, i) => assert.ok(t.x0 > chips[i].x1 && t.x1 < chips[i + 1].x0, `${at}: ${t.str} before its chip`));
     for (const b of chips) {
@@ -2490,8 +2491,8 @@ test('trend line: a whole line high (TREND_H): the answer at its left end, as wi
       assert.equal(marks.length, 3, at);
       assert.ok(marks.every((x, i) => !i || (x.x1 - x.x0 > marks[i - 1].x1 - marks[i - 1].x0 && x.x0 > marks[i - 1].x1 - 0.08 * line)), `${at}: Micro, Middle, Main`);
     }
-    for (const t of nums) assert.ok(Math.abs(t.size - 0.42 * line * k) < 0.11, `${at}: ${t.size}`);
+    for (const t of nums) assert.ok(t.size < 0.31 * line * k + 0.11 && t.size > 0.24 * line * k, `${at}: ${t.size}`);
     for (const t of labels) assert.ok(Math.abs(t.size - 0.32 * line * k) < 0.11, `${at}: ${t.size}`);
-    if (aspect === 16 / 9) assert.ok(nums.every((t) => t.size >= 0.38 * line), 'as easy to read as the lines above it');
+    if (aspect === 16 / 9) assert.ok(nums.every((t) => t.size >= 0.27 * line), 'as easy to read as the word under it');
   }
 });
