@@ -58,6 +58,7 @@ const { drawPip, chartOf, cardLines, structureLines, smcOf, trendOf, statusOf, v
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { STRUCTURE_STYLE, structureWordOf } = await import('../src/ui/structureDraw.js');
 const { adxOf, adxPlan, adxPlace, adxBetween, adxSegments } = await import('../src/ui/adxDraw.js');
+const { trustOf, TRUST_SIZE } = await import('../src/ui/trendTrust.js');
 const { buildContext } = await import('../src/session/context.js');
 const { shownStructure, structureOf } = await import('../src/analyzers/structure.js');
 const { trendHistory, trendAhead, TREND_DEPTHS } = await import('../src/analyzers/trend.js');
@@ -259,18 +260,66 @@ function chipWant(q, amber) {
   return { up: to > 0, color: look === 'out' && amber ? TREND_COLORS.warn : SIDE[to], look };
 }
 
-test('the strengths stand on the M5 chip alone: for every mix of states its three marks (way, colour, solid or hollow, amber) and Main\'s number; the chart writes no name and no number of them', () => {
+test('for every mix of states the M5 chip\'s three marks (way, colour, solid or hollow, amber); the strengths are written nowhere, and without a chance there is no number, on the chip or on the chart; no name', () => {
   const x = moment(MOMENTS[0]), ambers = new Set(), kinds = [Q(1), Q(-1), Q(0), Q(1, 'start'), Q(-1, 'weakening', { v: -0.5 }), Q(1, 'weakening'), Q(-1, 'ending'), Q(1, 'ending'), Q(0, 'forming', { to: 1 }), Q(0, 'forming', { to: -1 }), Q(0, 'end')];
   for (const [i, a] of kinds.entries()) for (const [j, b] of kinds.entries()) {
     const M = rowWith(x, a, b, kinds[(i + 2 * j) % kinds.length]), r = draw(model(x, { trend: { ...x.trend, M5: M } })), amber = amberSaid(M);
     assert.deepEqual(chipMarks(r), TREND_DEPTHS.map((d) => chipWant(M[d], amber[d])), TREND_DEPTHS.map((d) => `${d} ${M[d].phase} ${M[d].side}`).join());
     for (const d of TREND_DEPTHS) if (amber[d]) ambers.add(`${d} ${M[d].phase}`);
-    const nums = r.c.texts.filter((t) => t.str === '79'), row = r.L.rows[1];
-    if (M.main.side) assert.ok(nums.some((t) => t.y0 >= row.y && t.y1 <= row.y + row.h), 'Main\'s number on the chip');
-    assert.ok(nums.every((t) => t.y0 >= row.y), 'no number of them on the chart');
+    assert.equal(r.c.texts.filter((t) => t.str === '79').length, 0, 'no strength');
+    assert.deepEqual([trustSaid(r), chipNumbers(r)], [{}, []], 'no chance: no number');
     assert.equal(adxSaid(r).words.length, 0, 'no names');
   }
   assert.deepEqual([...ambers].sort(), ['main ending', 'main start', 'main steady', 'main weakening', 'middle ending', 'middle weakening']);
+});
+
+/** The numbers in the lines, by their sizes: { micro: { p, x0, x1, y0, y1, color, size }, … }. */
+function trustSaid({ c, L }) {
+  const out = {};
+  c.texts.forEach((t, i) => {
+    const d = TREND_DEPTHS.find((k) => Math.abs(t.size - TRUST_SIZE[k] * L.line) < 0.06), next = c.texts[i + 1];
+    if (!d || !/^\d{1,2}$/.test(t.str) || next?.str !== '%' || Math.abs(next.size - 0.68 * t.size) > 0.11 || !inChart(L, t)) return;
+    assert.ok(!out[d], `${d} once`);
+    out[d] = { p: Number(t.str), x0: t.x0, x1: next.x1, y0: t.y0 + 0.1 * t.size, y1: t.y1 - 0.1 * t.size, color: t.color, size: t.size };
+  });
+  return out;
+}
+/** The numbers on the M5 chip, from the left. */
+function chipNumbers({ c, L }) {
+  const r = L.rows[1], own = c.texts.filter((t) => t.y0 >= r.y && t.y1 <= r.y + r.h), a = own.filter((t) => t.str === 'M5').at(-1), b = own.find((t) => t.str === 'M15');
+  return own.filter((t) => /^\d{1,2}$/.test(t.str) && t.x0 > a.x1 && t.x1 < b.x0).sort((p, q) => p.x0 - q.x0).map((t) => Number(t.str));
+}
+
+test('how sure each line is stands at its head: the very numbers of the M5 chip, Micro\'s the smallest, Main\'s the largest, inside the chart, none on another; nothing else of the chart moves for them', () => {
+  assert.ok(TRUST_SIZE.micro < TRUST_SIZE.middle && TRUST_SIZE.middle < TRUST_SIZE.main && TRUST_SIZE.main < 0.3, 'all smaller than the smallest words of the chart');
+  let n = 0, free = 0, near = 0;
+  for (const T of MOMENTS) for (const [where, aspect, view] of [...SHAPES.map((a) => ['pip', a]), ['board', 1, { offset: 0 }], ['board', 0.75, { offset: 0 }]]) {
+    const x = moment(T), last = x.adx.rows.at(-1), r = draw(model(x, { where }), view, aspect), at = `${new Date(T).toISOString()} ${where} ${aspect.toFixed(2)}`, said = trustSaid(r);
+    const want = TREND_DEPTHS.map((d) => trustOf(last[d]));
+    assert.deepEqual(TREND_DEPTHS.map((d) => said[d]?.p), want.map((q) => q?.p), at);
+    assert.deepEqual(chipNumbers(r), want.flatMap((q) => (q ? [q.p] : [])), `${at}: the chip says the same`);
+    TREND_DEPTHS.forEach((d, i) => { if (want[i]) assert.equal(said[d].color === TREND_COLORS.sure, want[i].sure, `${at} ${d}: white is CONFIRMED`); });
+    const list = Object.entries(said), over = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.5 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.5;
+    const head = placesOf(x, r).mid(last.t);
+    for (const [d, q] of list) {
+      n++;
+      assert.ok(q.x0 >= r.L.chart.x - 1 && q.y0 >= r.L.chart.y - 1 && q.y1 <= r.L.chart.y + r.L.chart.h + 1, `${at} ${d}: inside`);
+      for (const [e2, p] of list) assert.ok(e2 === d || !over(q, p), `${at}: ${d} on ${e2}`);
+      if (!r.c.texts.some((t) => t.size >= 0.27 * r.L.line && inChart(r.L, t) && over(q, { x0: t.x0, x1: t.x1, y0: t.y0 + 0.14 * t.size, y1: t.y1 - 0.14 * t.size }))) free++;
+      if (head - q.x1 < 1.5 * r.L.line) near++;
+    }
+    // the same picture without the chances: every call of the chart is there in the same order, the numbers only come in between
+    const no = (row) => ({ ...row, ...Object.fromEntries(TREND_DEPTHS.map((d) => [d, { ...row[d], up: null, down: null }])) }), bare = draw(model(x, { where, trend: { ...x.trend, M5: no(last) }, adx: { ...x.adx, rows: x.adx.rows.map(no) } }), view, aspect);
+    const calls = (p) => p.c.calls.filter((q) => q.y1 < p.L.chart.y + p.L.chart.h).map((q) => q.say.join()), all = calls(r); let k = 0;
+    for (const q of calls(bare)) { while (k < all.length && all[k] !== q) k++; assert.ok(k < all.length, `${at}: ${q} has moved`); k++; }
+    assert.deepEqual(trustSaid(bare), {});
+  }
+  assert.ok(n > 400, `${n} numbers looked at`);
+  assert.ok(free > 0.97 * n && near > 0.85 * n, `${n}: ${free} on no word, ${near} near the head`);
+});
+
+test('a chart scrolled back to older candles has no number: it says how sure the lines are now', () => {
+  for (const T of MOMENTS.slice(0, 8)) assert.deepEqual(trustSaid(draw(model(moment(T), { where: 'board' }), { offset: 40 }, 1)), {});
 });
 
 test('the ADX at real moments: the lines end in the very row the card is made of, and at the newest finished candle each line looks like it: in the floating window at every shape and on the dashboard', () => {

@@ -61,8 +61,8 @@
  *  - On the chart, the M5 chip of the trend line (src/ui/adxDraw.js; only with model.adx): the trend engine's Micro,
  *    Middle and Main as three lines, one point per candle: a bullish side under the candles, a bearish one over them; small
  *    dots while a side forms, a dot where it starts, thicker the stronger it is, thinner and amber as it runs out, a
- *    ring where it ended, dashes on the running candle; their strengths are on the trend line's M5 chip. Unknown on the
- *    card: nothing. M1's and M15's trend is never on the chart.
+ *    ring where it ended, dashes on the running candle; near its head how sure each is, in percent (src/ui/trendTrust.js), as
+ *    on the trend line's M5 chip. Unknown on the card: nothing. M1's and M15's trend is never on the chart.
  *  - On the chart, the micro trendlines (src/analyzers/trendlines.js, drawn by src/ui/trendDraw.js;
  *    only with model.trendlines): short aqua diagonal lines behind the candles along the swings of a
  *    small leg, their touches, breaks and retests as small marks over the candles. None: the chart as ever.
@@ -96,7 +96,7 @@
  *    as far as the rounded corners need at its height (cornerInset); the lines above it touch it.
  *  - Right above it, one line: the trend of M1, M5 and M15 (src/ui/adxCard.js; the engine: src/analyzers/trend.js): at its left
  *    one answer, BULL SIDE ONLY, BEAR SIDE ONLY or WAIT, and why (or CONFIRMED, in a filled box); then per timeframe a chip with Micro, Middle and
- *    Main as three marks, Main's strength and the word for the three together. A whole line high (TREND_H).
+ *    Main as three marks, how sure each is, in percent, and the word for the three together. A whole line high (TREND_H).
  *  - Above those, the RSI engine (src/analyzers/rsi.js; only with model.rsi): M5's pullback in one line, nothing under 0.3 of
  *    it high. At its left the state: NO COMMON SIDE, WAIT PULLBACK, PULLBACK RUNS, BUY SETUP / SELL SETUP, PULLBACK TURNED (the engine's
  *    entry), MOMENTUM ON, MOMENTUM WEAK, SETUP CANCELLED or RSI NO DATA (green / red its side, amber weak, grey none) with a sign of its own
@@ -134,6 +134,7 @@ import { patternNames } from './patternName.js';
 import { lineSpan, structureLine, structureWords } from './structureDraw.js';
 import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxSegments } from './adxDraw.js';
 import { trendOf, trendRow, TREND_ROW, TREND_H } from './adxCard.js';
+import { adxTrust } from './trendTrust.js';
 import { scoreOf, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
 import { rangeBack, rangeFront, rangeEdge, rangeEdges, rangeScale, profileWidth, lastBroken, lastEdge } from './rangeDraw.js';
 import { dipOf, dipBack, dipFront } from './dipDraw.js';
@@ -1091,13 +1092,16 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const plateAt = FV ? fiveFront(c, FV, plate) : DP ? dipFront(c, DP, plate) : null;
   // each pattern's name, right at its shape, clear of all of that (the running candle: its whole column, so that no name jumps with a trade)
   const named = [dbG && doubleSpots(DB, dbG), cpG && patternSpots(CP, cpG), egG && frameSpots(EG, egG), egG && frameSpots(IN, egG)].filter(Boolean);
+  let names = [];
   if (named.length) {
     const column = (b, i) => { const m = midOf(i0 + i), bx = Math.max(1, slot * CANDLE_BODY) / 2, wx = Math.max(1, slot * WICK_BODY / 4) / 2; // (body and wick)
       return ch.running && i0 + i === objs.length - 1 ? [{ x0: m - bx, x1: m + bx, y0: area.y, y1: area.y + area.h }]
         : [{ x0: m - bx, x1: m + bx, y0: py(Math.max(b.o, b.c)), y1: py(Math.min(b.o, b.c)) }, { x0: m - wx, x1: m + wx, y0: py(b.h), y1: py(b.l) }]; };
-    patternNames(c, named, { area: wordArea, line, taken: [...taken, ...breakAt, ...(plateAt ? [plateAt] : [])], candles: list.flatMap(column),
+    names = patternNames(c, named, { area: wordArea, line, taken: [...taken, ...breakAt, ...(plateAt ? [plateAt] : [])], candles: list.flatMap(column),
       lines: [...rules, ...(tlG ? trendSegments(TL, tlG) : []), ...(adx ? adxSegments(adx) : [])], text: rimmed, measure });
   }
+  // how sure each trend line is, in it near its head: clear of all of that (none of it moves for a number)
+  if (adx) adxTrust(c, adx, AX, [...taken, ...breakAt, ...(plateAt ? [plateAt] : []), ...names].filter(Boolean), { text, measure, font });
   if (ex.move) moveBar(c, ex.move, { box: { x0: right, x1: ex.width, y0: area.y, y1: area.y + area.h }, py, line }, { roundRect }); // the Expected Move, right of the candles
   if (poolAt && ex.liquidity) liquidityHeads(c, ex.liquidity, { x: right, x1: ex.width, y0: area.y, y1: area.y + area.h, py, line }); // where the two pools are, there too
   if (ex.foot) footColumn(c, ex.foot, { area, line, more: under }, { text, measure, roundRect }); // the Footprint, left of the candles

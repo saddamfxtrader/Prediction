@@ -2,9 +2,9 @@
 
 পুরো প্রজেক্টের প্রতিটি Engine, Module ও Feature-এর তালিকা। প্রতিটি নাম ও কাজ Source Code থেকে নেওয়া এবং README-র সাথে মেলানো।
 
-- মোট: **৪২টি Engine**, **৮৯টি Module**, **৪১২টি Feature**
+- মোট: **৪২টি Engine**, **৮৯টি Module**, **৪১৩টি Feature**
 - যাচাই: প্রতিটি File Path ও ফাংশনের নাম এই সংস্করণের কোডে আছে কি না, script দিয়ে মেলানো হয়েছে
-- টেস্ট: `npm test`-এ ১,০২৪টির সবগুলো পাস (২৯ ডিসেম্বর ২০২৬)
+- টেস্ট: `npm test`-এ ১,০৩১টির সবগুলো পাস (৩০ ডিসেম্বর ২০২৬)
 
 ## কীভাবে ব্যবহার করবেন
 
@@ -24,7 +24,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 
 ### Status-এর মানে
 
-- ✅ Active (অ্যাপে চালু): ৩১১টি
+- ✅ Active (অ্যাপে চালু): ৩১২টি
 - ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই): ২৩টি
 - 🟡 Active, কিন্তু পর্দায় দেখানো হয় না (Internal): ৬টি
 - ⏸️ Implemented, কিন্তু বন্ধ রাখা (Switched off): ১টি
@@ -68,7 +68,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 9. `TLR` M1 & M15 Trendline Rows Engine: ৩টি Feature
 10. `LEN` Row Lean Engine: ৩টি Feature
 11. `DIV` Regular Divergence Engine: ৬টি Feature
-12. `TRD` Trend Engine (ADX v2): ১৫টি Feature
+12. `TRD` Trend Engine (ADX v2): ১৬টি Feature
 13. `VLT` Market Volatility Engine: ৪টি Feature
 14. `RSI` RSI Pullback Engine: ১৩টি Feature
 15. `FLW` Volume Intelligence Engine (FLOW): ১০টি Feature
@@ -1162,7 +1162,7 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
     - কাজ: ৮টি মাপ ও ৪০টি শেখা ছোট গাছ দিয়ে বলে ট্রেন্ডের দিকটি সত্যিই ওপরে বা নিচে হওয়ার সম্ভাবনা কত %।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `TRD-001` Micro / Middle / Main Trend Detector, `STR-001` Fractal Swing High/Low Detector
-    - Used by: `TRD-008`, `TRD-010`, `TRD-011`, `LAB-005`
+    - Used by: `TRD-008`, `TRD-010`, `TRD-011`, `TRD-016`, `LAB-005`
     - Note: trendSureTable.js শেখা টেবিল, হাতে বদলানোর নয়। % ট্রেড জেতার সম্ভাবনা নয়।
     - 🔒 Frozen: `src/analyzers/trendSure.js`, `src/analyzers/trendSureTable.js`, `src/analyzers/trend.js`
 
@@ -1173,7 +1173,7 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
     - কাজ: দিকের নিশ্চয়তা যথেষ্ট হলে (Micro ও Middle ৭৫%, Main ৬৯%) CONFIRMED দেয়; ১২ পয়েন্ট নামার আগে তা তোলে না, তাই ঝিকমিক করে না।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `TRD-007` Trend Direction Certainty %
-    - Used by: `TRD-010`, `TRD-015`, `LAB-005`, `LAB-104`
+    - Used by: `TRD-010`, `TRD-015`, `TRD-016`, `LAB-005`, `LAB-104`
     - Note: README-র মাপ: CONFIRMED জ্বলে ট্রেন্ডের পথের বড় অংশ পার হওয়ার পরে, তাই এটি আগাম সংকেত নয়।
     - 🔒 Frozen: `src/analyzers/trendSure.js`
 
@@ -1236,9 +1236,9 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
      - Feature ID: `TRD-014`
      - Engine › Module: Trend Engine (ADX v2) › Trend Display Module
      - File: `src/ui/adxCard.js` (`trendOf`, `trendRow`, `TREND_H`)
-     - কাজ: E/I লাইনের ঠিক ওপরের সারি: বাঁয়ে সিদ্ধান্ত ও কারণ (বা CONFIRMED), তারপর M1, M5 ও M15-এর চিপে তিনটি চিহ্ন, Main-এর শক্তি ও এক শব্দ।
+     - কাজ: E/I লাইনের ঠিক ওপরের সারি: বাঁয়ে সিদ্ধান্ত ও কারণ (বা CONFIRMED), তারপর M1, M5 ও M15-এর চিপে তিনটি চিহ্ন, প্রতিটির পাশে তার ভরসার % ও এক শব্দ।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `TRD-011` 70% Early Trend Hint, `TRD-012` Trend Feed, `TRD-003` Trend Life-Cycle Phases, `TRD-005` Main Trend At-Risk Warning (Amber), `TRD-009` Combined Trend Word
+     - Depends on: `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `TRD-011` 70% Early Trend Hint, `TRD-012` Trend Feed, `TRD-003` Trend Life-Cycle Phases, `TRD-005` Main Trend At-Risk Warning (Amber), `TRD-009` Combined Trend Word, `TRD-016` Trend Line Trust %
      - Used by: `PIC-001`, `LAB-003`
 
 103. **M5 Trend Lines on Chart (Micro, Middle, Main)**
@@ -1248,7 +1248,17 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
      - কাজ: M5 চার্টে তিনটি লাইন আঁকে: bullish হলে ক্যান্ডেলের নিচে, bearish হলে ওপরে। যত মোটা তত শক্তিশালী; CONFIRMED হলে সাদা মাঝখান, চলতি ক্যান্ডেলে কাটা দাগ।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `TRD-003` Trend Life-Cycle Phases, `TRD-004` FAST CHANGE Detector, `TRD-005` Main Trend At-Risk Warning (Amber), `TRD-006` Running Candle Trend Preview, `TRD-008` CONFIRMED Trend Grade
-     - Used by: `PIC-001`, `LAB-004`
+     - Used by: `TRD-016`, `PIC-001`, `LAB-004`
+
+413. **Trend Line Trust %**
+     - Feature ID: `TRD-016`
+     - Engine › Module: Trend Engine (ADX v2) › Trend Display Module
+     - File: `src/ui/trendTrust.js` (`trustOf`, `adxTrust`, `TRUST_SIZE`, `TRUST_LOW`, `TRUST_LEAN`)
+     - কাজ: M5-এর তিন লাইনের মাথার কাছে, আর কার্ডের নয়টি চিহ্নের পাশে, ওই ট্রেন্ড এখন সত্যিই ওই দিকে থাকার সম্ভাবনা লেখে। চার্টে Micro-র হরফ সবচেয়ে ছোট, Main-এর সবচেয়ে বড়।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `TRD-007` Trend Direction Certainty %, `TRD-008` CONFIRMED Trend Grade, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main)
+     - Used by: `TRD-014`, `PIC-001`
+     - Note: % ট্রেড জেতার সম্ভাবনা নয়। Sideways-এর % দেখানো হয় না, কারণ Main-এ সেটি বাড়িয়ে বলে।
 
 ---
 
