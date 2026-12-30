@@ -5,6 +5,7 @@ import { TEN, TEN_KEYS } from '../analyzers/ten.js';
  *  - First the answer: ▲ or ▼ and how many more of the ten say that side. From TEN.lit on it is filled; before that only its rim has the colour. A dash: as many up as down, or none; two dashes: not known.
  *  - Then the ten in two rows of five, each in its own place for good: the trap and what belongs to it, under them the five that stand alone. An engine that speaks has its cell filled in its side's colour, and the rail
  *    under its name filled to that side. One that does not has the rail as far as it is on its way (right: up, left: down), so that a quiet market is not empty.
+ *    The rail is thick and the name above it small: on a phone's floating window the rail is what is read first (the owner's wish).
  *  - Not known (its data does not come): the name dim and two dashes in the rail's place.
  *  - No higher and no lower than the top line's letters. As the badge, it keeps its brightness when the picture is dimmed. Its letters are as big as the ten names let them be; nothing moves when a number changes.
  *  - The time left beside it is drawn CLOCK as big as the line's letters; everything else on the picture still counts with its usual width (src/ui/pipDraw.js).
@@ -14,8 +15,8 @@ import { TEN, TEN_KEYS } from '../analyzers/ten.js';
 export const CLOCK = 0.7;
 export const TEN_COLORS = Object.freeze({ panel: 'rgba(22,40,76,0.9)', edge: 'rgba(134,208,255,0.36)', quiet: '#8f9ab0', name: '#b9c3d6', dark: '#05130d', rail: 'rgba(255,255,255,0.13)', middle: '#c9d2e2' });
 export const NOT_KNOWN = '--';
-/** In the top line's letters: the air at both sides, the height, the answer's plate, the gaps, the corners, the names at their biggest, the rail and its air; `least`: under this width nothing is drawn. */
-const G = Object.freeze({ gap: 0.28, h: 0.9, plate: 0.98, after: 0.07, between: 0.045, r: 0.14, cell: 0.08, name: 0.335, side: 0.07, rail: 0.055, foot: 0.035, least: 3 });
+/** In the top line's letters: the air at both sides, the height, the answer's plate, the gaps, the corners, the names at their biggest, the rail and its air, a dash's height; `least`: under this width nothing is drawn. */
+const G = Object.freeze({ gap: 0.28, h: 0.9, plate: 0.98, after: 0.07, between: 0.045, r: 0.14, cell: 0.08, name: 0.25, side: 0.05, rail: 0.145, foot: 0.03, dash: 0.055, least: 3 });
 const NAMES = TEN_KEYS, COLS = 5;
 
 /** The feed's value (src/data/tenFeed.js) as it can be drawn: { net, cells: ten of { on, lean } or null }; net null: not known at all. */
@@ -54,12 +55,12 @@ export function tenPanel(c, v, { x0, x1, y, ls }, { text, measure, roundRect, al
     box(x, w, y0, hh, G.cell, e?.on ? tone(e.on) : TEN_COLORS.panel);
     c.globalAlpha = e ? 1 : 0.5;
     word(name, mid, my, size, e?.on ? TEN_COLORS.dark : TEN_COLORS.name);
-    if (!e) { c.fillStyle = TEN_COLORS.name; for (const s of [-1, 1]) c.fillRect(mid + s * 0.11 * ls - 0.07 * ls, ry, 0.14 * ls, rail); }
+    if (!e) { c.fillStyle = TEN_COLORS.name; for (const s of [-1, 1]) c.fillRect(mid + s * 0.11 * ls - 0.07 * ls, ry + (rail - G.dash * ls) / 2, 0.14 * ls, G.dash * ls); }
     else if (e.on) { c.fillStyle = TEN_COLORS.dark; c.fillRect(e.on > 0 ? mid : x + in_, ry, rw / 2, rail); }
     else {
       c.fillStyle = TEN_COLORS.rail; c.fillRect(x + in_, ry, rw, rail);
       if (e.lean) { const far = (Math.abs(e.lean) * rw) / 2; c.fillStyle = alpha(tone(e.lean), 0.95); c.fillRect(e.lean > 0 ? mid : mid - far, ry, far, rail); }
-      c.fillStyle = TEN_COLORS.middle; c.fillRect(mid - 0.6, ry - 1, 1.2, rail + 2);
+      c.fillStyle = TEN_COLORS.middle; c.fillRect(mid - 0.6, ry, 1.2, rail);
     }
     c.globalAlpha = 1;
   });
