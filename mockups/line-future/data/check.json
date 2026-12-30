@@ -1,0 +1,186 @@
+{
+ "app": [
+  {
+   "id": "app",
+   "size": "wide",
+   "st": "birth",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "wide",
+   "st": "run",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "wide",
+   "st": "full",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "wide",
+   "st": "end",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "wide",
+   "st": "false",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "tall",
+   "st": "birth",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "tall",
+   "st": "run",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "tall",
+   "st": "full",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "tall",
+   "st": "end",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "tall",
+   "st": "false",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "board",
+   "st": "birth",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "board",
+   "st": "run",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "board",
+   "st": "full",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "board",
+   "st": "end",
+   "changed": 0
+  },
+  {
+   "id": "app",
+   "size": "board",
+   "st": "false",
+   "changed": 0
+  }
+ ],
+ "R": [
+  {
+   "id": "R",
+   "size": "wide",
+   "st": "birth",
+   "changed": 0.41
+  },
+  {
+   "id": "R",
+   "size": "wide",
+   "st": "run",
+   "changed": 0.5
+  },
+  {
+   "id": "R",
+   "size": "wide",
+   "st": "full",
+   "changed": 0.24
+  },
+  {
+   "id": "R",
+   "size": "wide",
+   "st": "end",
+   "changed": 0.23
+  },
+  {
+   "id": "R",
+   "size": "wide",
+   "st": "false",
+   "changed": 0.38
+  },
+  {
+   "id": "R",
+   "size": "tall",
+   "st": "birth",
+   "changed": 0.23
+  },
+  {
+   "id": "R",
+   "size": "tall",
+   "st": "run",
+   "changed": 0.3
+  },
+  {
+   "id": "R",
+   "size": "tall",
+   "st": "full",
+   "changed": 0.13
+  },
+  {
+   "id": "R",
+   "size": "tall",
+   "st": "end",
+   "changed": 0.12
+  },
+  {
+   "id": "R",
+   "size": "tall",
+   "st": "false",
+   "changed": 0.22
+  },
+  {
+   "id": "R",
+   "size": "board",
+   "st": "birth",
+   "changed": 0.26
+  },
+  {
+   "id": "R",
+   "size": "board",
+   "st": "run",
+   "changed": 0.33
+  },
+  {
+   "id": "R",
+   "size": "board",
+   "st": "full",
+   "changed": 0.14
+  },
+  {
+   "id": "R",
+   "size": "board",
+   "st": "end",
+   "changed": 0.14
+  },
+  {
+   "id": "R",
+   "size": "board",
+   "st": "false",
+   "changed": 0.23
+  }
+ ]
+}
