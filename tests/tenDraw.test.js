@@ -64,6 +64,16 @@ test('each of the ten: filled when it speaks, its mark to its side; else a rail 
   assert.equal(ten[5].name.alpha, 0.5); assert.equal(ten[5].bars.length, 2); assert.ok(ten[5].bars.every((f) => f.color === TEN_COLORS.name && f.x1 - f.x0 < 0.2 * (ten[5].b.x1 - ten[5].b.x0))); const half = cells(render(model({ ten: HALF }))); assert.deepEqual(half.ten.map((x) => x.name.alpha), [1, 1, 0.5, 1, 0.5, 1, 1, 1, 1, 1]); assert.deepEqual(half.says.map((t) => t.str), ['4'], 'the others are counted');
 });
 
+test('the rail is thick enough to be read on a phone, inside its cell, and the name above it does not touch it; the dashes of what is not known stay slim', () => {
+  for (const char of [0.52, 0.58, 0.64]) for (const [aspect, view] of VIEWS) for (const ten of [SEVEN, SPLIT, HALF, QUIET]) {
+    const r = render(model({ ten, board: Boolean(view) }), aspect, { view, char });
+    for (const { b, name, bars } of cells(r).ten) {
+      assert.ok(bars.length); const slim = name.alpha < 1; for (const f of bars) { const thick = (f.y1 - f.y0) / r.ls; assert.ok(slim ? thick < 0.07 : thick > 0.14, 'its height'); assert.ok(f.y0 >= b.y0 && f.y1 <= b.y1 && f.x0 >= b.x0 && f.x1 <= b.x1, 'inside'); }
+      const half = 0.365 * name.size; assert.ok(name.y - half > b.y0 && name.y + half < Math.min(...bars.map((f) => f.y0)) - 0.02 * r.ls, 'the capitals between the edge and the rail');
+    }
+  }
+});
+
 test('it keeps its brightness when the picture is dimmed, stands there also before the first candle, and leaves the context as it was', () => {
   const dim = render(model({ ten: null, state: 'offline' }), 16 / 9, { char: 0.52 }); assert.ok(dim.fills.length); assert.equal(cells(dim).plate.alpha, 1); const waiting = render({ live: false, status: statusOf({ connection: 'connecting' }), rsi: null, flow: null, ten: null }); assert.equal(cells(waiting).ten.length, 10);
   const c = recorder(); c.globalAlpha = 0.4; const kit = { text: (k, s, x, y, z, color, { align = 'left' } = {}) => { k.font = `${z}px x`; k.fillStyle = color; k.textAlign = align; k.fillText(s, x, y); }, measure: (k, s, z) => { k.font = `${z}px x`; return k.measureText(s).width; }, roundRect: (k, x, y, w, h) => { k.beginPath(); k.rect(x, y, w, h); }, alpha: (h, a) => `${h}/${a}`, colors: COLORS };
