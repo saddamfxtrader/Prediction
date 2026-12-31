@@ -328,7 +328,7 @@ function tick(c, x, yt, hw, tone, hit, u) {
 }
 
 /**
- * The marks over the candles (call after the double top / bottom's marks, before the structure
+ * The marks (call after the double top / bottom's marks, before the structure
  * lines and words). G.left: the seconds left of the running candle.
  */
 export function patternFront(c, cp, G) {

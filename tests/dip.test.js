@@ -99,10 +99,12 @@ test('its words at every shape, up and down, whole inside the candles\' area and
   }
 });
 
-test('it moves nothing: every candle, line and word of the chart is where it was, under it', () => {
+/** A call as it is seen (a rect: its place and its fill; the other settings are only what was drawn before it). */
+const seen = (x) => String(x[0] === 'rect' ? x.slice(0, 6) : x);
+test('it moves nothing: every candle, line and word of the chart is where it was', () => {
   for (const aspect of SHAPES) {
-    const was = new Set(paint(null, aspect).c.calls.map(String));
-    for (const x of [X('dip', 1, true), X('dip', -1), X('chase', 1)]) { const now = new Set(paint(x, aspect).c.calls.map(String)); assert.ok([...was].filter((s) => /fillText|rect,/.test(s)).every((s) => now.has(s))); }
+    const was = new Set(paint(null, aspect).c.calls.map(seen));
+    for (const x of [X('dip', 1, true), X('dip', -1), X('chase', 1)]) { const now = new Set(paint(x, aspect).c.calls.map(seen)); assert.ok([...was].filter((s) => /fillText|rect,/.test(s)).every((s) => now.has(s))); }
   }
 });
 

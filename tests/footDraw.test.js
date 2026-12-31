@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawPip, chartOf, smcOf } from '../src/ui/pipDraw.js';
+import { drawPip, chartOf, smcOf, COLORS } from '../src/ui/pipDraw.js';
 import { footOf, footPlace, footStrip, FOOT_COLORS, FOOT_END, FOOT_SIZE } from '../src/ui/footDraw.js';
 import { absorbOf, ABSORB_COLORS, ABSORB_FULL, ABSORB_ROW } from '../src/ui/absorbDraw.js';
 import { pictureSize } from '../src/ui/videoPip.js';
@@ -44,8 +44,10 @@ test('without the keys the picture is what it always was, call for call; not kno
 });
 
 const VIEWS = [...SHAPES.map((x) => [x]), [1, { offset: 0 }], [1, { offset: 40 }]], NONE = { foot: null };
+/** The candles' own rects in a picture (those of a path filled in a candle's colour: not their dark ground's). */
+const candleRects = (calls) => calls.filter((x, i) => { if (x[0] !== 'rect') return false; let k = i; while (calls[k][0] === 'rect') k++; return calls[k][0] === 'fill' && [COLORS.bull, COLORS.bear, COLORS.na].includes(calls[k][1]); });
 /** The candles' bodies in a picture: [middle, width]. */
-const bodies = (calls) => calls.filter((x) => x[0] === 'rect' && x[3] > 5 && x[3] < 60 && x[4] < 3000).map((x) => [+(x[1] + x[3] / 2).toFixed(3), +x[3].toFixed(3)]);
+const bodies = (calls) => candleRects(calls).filter((x) => x[3] > 5 && x[3] < 60 && x[4] < 3000).map((x) => [+(x[1] + x[3] / 2).toFixed(3), +x[3].toFixed(3)]);
 
 test('the strip: the candles stay as wide and where they were, at most two of the oldest make room; it does not change when the column comes', () => {
   for (const [a, view] of VIEWS) { const was = draw(model(), a, view), has = draw(model(NONE), a, view), A = bodies(was.calls), B = bodies(has.calls), mids = (L) => [...new Set(L.map((x) => x[0]))].sort((p, q) => q - p); assert.deepEqual([...new Set(B.map((x) => x[1]))], [...new Set(A.map((x) => x[1]))]);
@@ -94,7 +96,7 @@ test('what stands under and beside the column goes by its old measure: the strip
 test('the wall: on the level\'s own line, as wide as the last three closed candles, behind them; under a level held from below, over one held from above; whole, in pieces or thin', () => {
   for (const [a, view] of [[16 / 9], [9 / 16], [1, { offset: 0 }], [1, { offset: 1.5 }]]) for (const side of [1, -1]) {
     const o = own({ absorb: only({ side }) }, a, view), [q, ...no] = rects(o.added), dash = o.was.findIndex((x, i) => x[0] === 'stroke' && x.at(-2).startsWith('rgba') && o.was[i - 1][0] === 'lineTo' && o.was[i - 2][0] === 'moveTo' && o.was[i - 1][2] === o.was[i - 2][2]), y = o.was[dash - 1][2]; assert.equal(no.length, 0); assert.equal(q.color, ABSORB_COLORS.held); assert.ok(Math.abs((side > 0 ? q.y : q.y + q.h) - y) < 0.01, `${q.y} … ${q.y + q.h} at ${y}`);
-    const bodies = o.was.filter((x) => x[0] === 'rect' && x[3] > 5 && x[3] < 60), xs = [...new Set(bodies.map((x) => +(x[1] + x[3] / 2).toFixed(3)))].sort((p, r) => p - r), slot = xs.at(-1) - xs.at(-2); assert.ok(Math.abs(q.w - 3 * slot) < 0.01, `${q.w} of ${slot}`); assert.ok(Math.abs(q.x + q.w - ((view ? o.L.view.x1 : o.L.chart.x + o.L.chart.w) + (view?.offset ?? 0) * slot - slot)) < 0.01, 'up to the running candle');
+    const bodies = candleRects(o.was).filter((x) => x[3] > 5 && x[3] < 60), xs = [...new Set(bodies.map((x) => +(x[1] + x[3] / 2).toFixed(3)))].sort((p, r) => p - r), slot = xs.at(-1) - xs.at(-2); assert.ok(Math.abs(q.w - 3 * slot) < 0.01, `${q.w} of ${slot}`); assert.ok(Math.abs(q.x + q.w - ((view ? o.L.view.x1 : o.L.chart.x + o.L.chart.w) + (view?.offset ?? 0) * slot - slot)) < 0.01, 'up to the running candle');
     assert.ok(o.at < o.was.findIndex((x) => x[0] === 'rect' && x === bodies[0]), 'behind the candles'); }
   const h = (o) => rects(own({ absorb: only(o) }).added); assert.ok(h({ force: 1 })[0].h < h({ force: 3 })[0].h); assert.equal(h({ force: ABSORB_FULL })[0].h, h({ force: 50 })[0].h);
   const broken = h({ word: 'THROUGH' }), [whole] = h({}); assert.equal(broken.length, 4); assert.ok(broken.every((q) => q.color === ABSORB_COLORS.through && q.h === whole.h)); assert.ok(Math.abs(broken.at(-1).x + broken.at(-1).w - whole.x - whole.w) < 1e-6);

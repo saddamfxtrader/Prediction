@@ -15,7 +15,7 @@ export function fiveOf(x) {
   return { side: x.side, grade: x.grade, late: x.late === true, dip: x.dip === true };
 }
 
-/** Over everything on the candles: the frame and the plate. k: as dipFront's (src/ui/dipDraw.js). */
+/** Over everything of the chart but the candles: the frame and the plate. k: as dipFront's (src/ui/dipDraw.js). */
 export function fiveFront(c, m, { area, right, line, words = [], text, measure, roundRect, alpha }) {
   const up = m.side > 0, color = up ? T.up : T.down, called = m.grade > 0 && !m.late, lit = called && m.grade === 2;
   if (called) {

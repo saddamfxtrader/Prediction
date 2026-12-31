@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 
 /*
  * The micro trendlines on the phone's floating window (src/ui/trendDraw.js, called from
- * src/ui/pipDraw.js): aqua diagonal lines behind the candles, clipped to the candles' area, their
- * marks over the candles and under the E CHoCH / BOS lines and words. Run on a fake 2D context that
+ * src/ui/pipDraw.js): aqua diagonal lines clipped to the candles' area, then their
+ * marks, under the E CHoCH / BOS lines and words and all of it under the candles. Run on a fake 2D context that
  * records every call, at every picture shape. Without the model's `trendlines` key (or with none)
  * the picture must be what it always was, call for call; with them, their calls are only added.
  */
@@ -98,6 +98,17 @@ function render(m, aspect = 16 / 9, radius = 80) {
 /** The candles' area (as pipDraw: the whole chart). */
 const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h });
 
+/** A run that is several whole save … restore groups, one right after the other (nothing else is drawn between them), as those groups. */
+function apart(run) {
+  if (run.calls[0][0] !== 'save') return [run];
+  const out = [];
+  let depth = 0, from = 0;
+  run.calls.forEach(([n], k) => {
+    depth += n === 'save' ? 1 : n === 'restore' ? -1 : 0;
+    if (n === 'restore' && depth === 0) { out.push({ at: run.at, calls: run.calls.slice(from, k + 1) }); from = k + 1; }
+  });
+  return from === run.calls.length ? out : [run];
+}
 /**
  * The calls `a` has beyond `b`, as runs inserted into b ({ at: index in b, calls }); fails unless
  * every call of b is in a, in the same order (nothing changed, nothing taken away).
@@ -119,10 +130,10 @@ function inserted(a, b) {
     i += k;
   }
   assert.equal(j, B.length, 'every call of the picture without trendlines is still there, in order');
-  return runs;
+  return runs.flatMap(apart);
 }
 const isTrend = (color) => /^rgba\((62,224,207|127,158,155),/.test(String(color));
-const candleRect = ([n, , , , , color]) => n === 'rect' && [COLORS.bull, COLORS.bear, COLORS.na].includes(color);
+const candleRect = ([n, , , , , color]) => n === 'rect' && [COLORS.bg, COLORS.bull, COLORS.bear, COLORS.na].includes(color);
 
 test('the model\'s trendlines: whole values only', () => {
   const ok = trendlinesOf(READING);
@@ -151,7 +162,7 @@ test('without trendlines the picture is what it always was, call for call: key m
   }
 });
 
-test('with trendlines their calls are only added, in two runs: the lines right before the candles (after the key level), the marks right after the candles and before the CHoCH / BOS lines and words', () => {
+test('with trendlines their calls are only added, in two runs: the lines after the key level, the marks after them and before the CHoCH / BOS lines and words, all of it under the candles', () => {
   for (const aspect of SHAPES) {
     for (const level of [undefined, LEVEL]) {
       const without = render(model({ level }), aspect).c.calls;
@@ -159,16 +170,15 @@ test('with trendlines their calls are only added, in two runs: the lines right b
       const runs = inserted(c.calls, without);
       assert.equal(runs.length, 2, `${aspect.toFixed(2)}: the lines and the marks`);
       const [back, front] = runs;
-      const firstCandle = without.findIndex(candleRect), lastCandle = without.findLastIndex(candleRect);
-      assert.ok(back.at <= firstCandle, 'the lines behind the candles');
+      const firstCandle = without.findIndex(candleRect);
+      assert.ok(back.at <= front.at && front.at < firstCandle, 'the lines, then the marks, then the candles');
       if (level) {
         const levelLine = without.findIndex(([n, color]) => n === 'stroke' && /180,\s*140,\s*255/.test(color));
         assert.ok(levelLine >= 0 && levelLine < back.at, 'after the key level line');
       }
-      assert.ok(front.at > lastCandle, 'the marks over the candles');
       const words = without.findIndex(([n, s]) => n === 'fillText' && /CHoCH|BOS/.test(s));
       assert.ok(words < 0 || front.at <= words, 'under the CHoCH / BOS words');
-      const structure = without.findIndex(([n, color], k) => n === 'stroke' && k > lastCandle && [COLORS.bull, COLORS.bear].includes(color));
+      const structure = without.findIndex(([n, color], k) => n === 'stroke' && k >= back.at && [COLORS.bull, COLORS.bear].includes(color));
       assert.ok(structure < 0 || front.at <= structure, 'under the CHoCH / BOS lines');
       // no text, the same layout
       assert.ok(![...back.calls, ...front.calls].some(([n]) => n === 'fillText'), 'no text at all');

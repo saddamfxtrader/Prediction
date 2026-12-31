@@ -143,8 +143,10 @@ test('one plate at a time: it takes DIP\'s place for its minute, and DIP is ther
   assert.deepEqual(words(paint(X(1, 1, { dip: true }), 1.5, { dip }).c), ['UP', '5 MIN', 'WITH TREND + DIP']); assert.deepEqual(words(paint(null, 1.5, { dip }).c), ['STRONG DIP', 'UP TREND', 'LOOK NOW']);
 });
 
+/** A call as it is seen (a rect: its place and its fill; the other settings are only what was drawn before it). */
+const seen = (x) => String(x[0] === 'rect' ? x.slice(0, 6) : x);
 test('it moves nothing, and the dashboard scrolled back to older candles does not have it', () => {
-  for (const aspect of SHAPES) { const was = new Set(paint(null, aspect).c.calls.map(String)); for (const x of [X(1, 2), X(-1, 1), X(1, 0)]) { const now = new Set(paint(x, aspect).c.calls.map(String)); assert.ok([...was].filter((s) => /fillText|rect,/.test(s)).every((s) => now.has(s))); } }
+  for (const aspect of SHAPES) { const was = new Set(paint(null, aspect).c.calls.map(seen)); for (const x of [X(1, 2), X(-1, 1), X(1, 0)]) { const now = new Set(paint(x, aspect).c.calls.map(seen)); assert.ok([...was].filter((s) => /fillText|rect,/.test(s)).every((s) => now.has(s))); } }
   const f = pictureFrame(16 / 9, 2), draw = (offset) => words(paint(X(1, 1), 16 / 9, { ...f, view: { offset, slot: 20, price: null } }).c);
   assert.deepEqual(draw(0), ['UP', '5 MIN', 'WITH TREND']); assert.deepEqual(draw(20), []);
 });

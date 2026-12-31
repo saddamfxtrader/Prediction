@@ -211,9 +211,9 @@ function plateDraw(c, G, a, at, { u, pad, t, s, w1, w2, n }) {
 /**
  * a: smcSignalOf's. now: false while the dashboard's chart is scrolled back to older candles: what is of now is not drawn over those. → its five parts, called in this order while pipDraw draws the chart:
  *  back(c, G)  behind the candles: the zone.
- *  mark(c, G)  over the candles, before any word: the hook, so that the rows at the top left, the key level's label and the tiles lie over it, never it over them.
+ *  mark(c, G)  before any word: the hook, so that the rows at the top left, the key level's label and the tiles lie over it, never it over them.
  *  place(c, G) → the boxes it takes on the chart, for every word after it to keep clear of.
- *  front(c, G) over the candles, and the gap under them.
+ *  front(c, G) its marks and its plate, and the gap below the candles. (The candles themselves are drawn after all of it.)
  *  strip(c, G) left of the candles.
  * G: the chart as pipDraw has it: { py, midOf, objs, list, area, right, slot, line, text, rimmed, measure, roundRect, alpha }; from place on also { taken, topWords, tiles, foot, event, lower, five, dip, breaks }: the boxes taken so far,
  * those the plates at the top right keep under, those the Break Watch's words keep clear of, the Footprint, the event's place, the lines the Whale Tracker takes under it, and the engines that draw later.

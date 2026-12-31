@@ -58,7 +58,7 @@ export function lineSpan(list, b, midOf, area) {
   return { x0: i0 < 0 ? area.x : midOf(Math.min(i0, i1)), x1 };
 }
 
-/** A structure line over the candles: at the swing's price from x0 to x1 (a break further back has none: its arrow comes with its word). */
+/** A structure line, under the candles: at the swing's price from x0 to x1 (a break further back has none: its arrow comes with its word). */
 export function structureLine(c, b, span, py, line, colors) {
   if (span.early) return;
   const { width } = sizes(b, line), y = py(b.price), color = colorOf(b, colors);

@@ -228,7 +228,7 @@ test('the dots in the label: as many filled as the level is important', () => {
   }
 });
 
-test('the label stands in the middle of its line, or, at the chart\'s edges, with the line still running through it; over the candles and the line', () => {
+test('the label stands in the middle of its line, or, at the chart\'s edges, with the line still running through it; over the line, under the candles', () => {
   const lo = Math.min(...CHART.map((b) => b.l), running.l);
   for (const aspect of SHAPES) for (const price of [100_050, 99_990, lo, lo + 1]) {
     const { c, L } = render(model(lv(price)), aspect), A = areaOf(L), { box } = labelOf(c), y = violetStrokes(c)[0].pts[0][1], mid = (box.y0 + box.y1) / 2;
@@ -236,7 +236,7 @@ test('the label stands in the middle of its line, or, at the chart\'s edges, wit
     assert.ok(y >= box.y0 - 1e-6 && y <= box.y1 + 1e-6, 'on its line');
     if (y - A.y > 1.5 * L.line && A.y + A.h - y > 0.5 * L.line) assert.ok(Math.abs(mid - y) < 1e-6, 'its middle on the line');
     const at = c.calls.findIndex(([n, color]) => n === 'fill' && color === LEVEL_COLORS.tab);
-    assert.ok(at > c.calls.findLastIndex((x) => x[0] === 'rect' && [COLORS.bull, COLORS.bear, COLORS.na].includes(x[5])), 'over the candles');
+    assert.ok(at >= 0 && at < c.calls.findIndex((x) => x[0] === 'rect' && [COLORS.bg, COLORS.bull, COLORS.bear, COLORS.na].includes(x[5])), 'under the candles');
     assert.ok(at > c.calls.findIndex(([n, color]) => n === 'stroke' && VIOLET.test(color)), 'over its line');
   }
 });

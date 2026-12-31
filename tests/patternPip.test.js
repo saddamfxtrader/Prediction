@@ -188,6 +188,17 @@ const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h 
 /** The patterns' names (src/ui/patternName.js; tests/patternNames.test.js tests where they stand): the only text a pattern adds. */
 const NAMES = new Set(Object.values(PATTERN_NAMES).flatMap((N) => Object.values(N)));
 const nameless = (calls) => calls.filter(([n, str]) => !(n === 'fillText' && NAMES.has(str)));
+/** A run that is several whole save … restore groups, one right after the other (nothing else is drawn between them), as those groups. */
+function apart(run) {
+  if (run.calls[0][0] !== 'save') return [run];
+  const out = [];
+  let depth = 0, from = 0;
+  run.calls.forEach(([n], k) => {
+    depth += n === 'save' ? 1 : n === 'restore' ? -1 : 0;
+    if (n === 'restore' && depth === 0) { out.push({ at: run.at, calls: run.calls.slice(from, k + 1) }); from = k + 1; }
+  });
+  return from === run.calls.length ? out : [run];
+}
 /** The calls `a` has beyond `b` (the patterns' names left out), as runs inserted into b ({ at, calls }); fails unless every call of b is in a, in order. */
 function inserted(withIt, without) {
   const a = nameless(withIt), b = nameless(without);
@@ -198,7 +209,7 @@ function inserted(withIt, without) {
     if (j === B.length) { runs.push({ at: j, calls: a.slice(i) }); break; }
     let k = 1;
     for (; i + k < A.length; k++) {
-      const r = Math.min(40, B.length - j);
+      const r = Math.min(B.length - j, 40, Math.max(6, B.indexOf('["restore"]', j) + 1 - j)); // (to the end of its save … restore: right after it more may be added)
       let ok = i + k + r <= A.length;
       for (let q = 0; ok && q < r; q++) ok = A[i + k + q] === B[j + q];
       if (ok) break;
@@ -207,19 +218,18 @@ function inserted(withIt, without) {
     i += k;
   }
   assert.equal(j, B.length, 'every call of the picture without it is still there, in order');
-  return runs;
+  return runs.flatMap(apart);
 }
 const isChampagne = (color) => /^rgba\((238,221,136|138,147,166),/.test(String(color));
 const isFrame = (color) => /^rgba\((223,231,245|138,147,166),/.test(String(color));
 const isTrend = (color) => /^rgba\((62,224,207|127,158,155),/.test(String(color)) || [TL_COLORS.line, TL_COLORS.dim].includes(color);
 function candleAt(calls, k) {
-  if (calls[k][0] !== 'rect' || ![COLORS.bull, COLORS.bear, COLORS.na].includes(calls[k][5])) return false;
+  if (calls[k][0] !== 'rect' || ![COLORS.bg, COLORS.bull, COLORS.bear, COLORS.na].includes(calls[k][5])) return false;
   let q = k + 1;
   while (calls[q]?.[0] === 'rect') q++;
   return calls[q]?.[0] === 'fill' && calls[q][1] === calls[k][5];
 }
 const firstCandleOf = (calls) => calls.findIndex((x, k) => candleAt(calls, k));
-const lastCandleOf = (calls) => calls.findLastIndex((x, k) => candleAt(calls, k));
 const painted = (calls, is) => calls.flatMap(([n, color], k) => ((n === 'stroke' || n === 'fill') && is(color) ? [k] : []));
 /** The runs a key adds to a picture. */
 const runsOf = (m, aspect = 16 / 9, key = 'patterns') => {
@@ -344,7 +354,7 @@ test('without a pattern the picture is what it always was, call for call: keys m
   }
 });
 
-test('with a pattern of any kind its calls are only added, in two runs: behind the trendlines and the candles (after the key level line and the double top), the marks over the candles and the trendlines\' marks, under the CHoCH / BOS lines and words', () => {
+test('with a pattern of any kind its calls are only added, in two runs: behind the trendlines and the candles (after the key level line and the double top), the marks over the trendlines\' marks, under the CHoCH / BOS lines and words, all of it under the candles', () => {
   for (const sc of [HS, FL, TRI, PEN, TPL]) {
     for (const aspect of SHAPES) {
       for (const level of [undefined, LEVEL]) {
@@ -354,18 +364,17 @@ test('with a pattern of any kind its calls are only added, in two runs: behind t
           const runs = inserted(all, without);
           assert.equal(runs.length, 2, `${aspect.toFixed(2)}: the pattern and its marks`);
           assert.ok(![...runs[0].calls, ...runs[1].calls].some(([n]) => n === 'fillText'), 'no text but its name');
-          const first = firstCandleOf(all), last = lastCandleOf(all), mine = painted(all, isChampagne);
-          const back = mine.filter((k) => k < first), front = mine.filter((k) => k > last);
-          assert.ok(back.length > 0, `${aspect.toFixed(2)}: the pattern behind the candles`);
-          assert.equal(back.length + front.length, mine.length, 'nothing of it among the candles');
+          const mine = painted(all, isChampagne), many = painted(runs[0].calls, isChampagne).length, back = mine.slice(0, many), front = mine.slice(many);
+          assert.ok(back.length > 0, `${aspect.toFixed(2)}: the pattern`);
+          assert.ok(mine.at(-1) < firstCandleOf(all), 'all of it under the candles');
           if (level) {
             const levelLine = all.findIndex(([n, color]) => n === 'stroke' && /180,\s*140,\s*255/.test(color));
             assert.ok(levelLine >= 0 && levelLine < back[0], 'after the key level line');
           }
           if (tl) {
-            const trend = painted(all, isTrend), marks = trend.filter((k) => k > last);
+            const trend = painted(all, isTrend);
             assert.ok(trend.length > 0 && back.at(-1) < trend[0], 'behind the trendlines');
-            if (marks.length && front.length) assert.ok(front[0] > marks.at(-1), 'its marks over the trendlines\' marks');
+            if (front.length) assert.ok(front[0] > trend.at(-1), 'its marks over the trendlines and their marks');
           }
           const words = all.findIndex(([n, str]) => n === 'fillText' && /CHoCH|BOS/.test(str));
           if (front.length) assert.ok(words > 0 && front.at(-1) < words, 'under the CHoCH / BOS words');
@@ -379,10 +388,10 @@ test('with a pattern of any kind its calls are only added, in two runs: behind t
     // with a double top on the chart too (the feed never sends both; the picture still keeps the order)
     const db = dbOf(sc.C), withDb = render(model({ sc, db }), 16 / 9).c.calls;
     const runs = inserted(render(model({ sc, db, cp: sc.reading }), 16 / 9).c.calls, withDb);
-    const dbPaint = painted(withDb, isChampagne), first = firstCandleOf(withDb), last = lastCandleOf(withDb);
+    const dbPaint = painted(withDb, isChampagne), M = painted(runsOf(model({ sc, db }), 16 / 9, 'doubles')[0].calls, isChampagne).length;
     assert.equal(runs.length, 2);
-    assert.ok(runs[0].at > dbPaint.filter((k) => k < first).at(-1) && runs[0].at < first, 'after the double top\'s M, before the candles');
-    assert.ok(runs[1].at > dbPaint.filter((k) => k > last).at(-1), 'after the double top\'s marks');
+    assert.ok(runs[0].at > dbPaint[M - 1] && runs[0].at < dbPaint[M], 'after the double top\'s M, before its marks');
+    assert.ok(runs[1].at > dbPaint.at(-1) && runs[1].at < firstCandleOf(withDb), 'after the double top\'s marks, before the candles');
   }
 });
 
@@ -686,10 +695,10 @@ test('the glow: a soft gradient from the head down to the neckline where the can
 });
 
 /**
- * A run's calls without the fill colour the recorder notes on a clip's rectangle: that rectangle is never filled,
- * the colour is only whatever was drawn before it (the status badge's, another one when the data is not live).
+ * A run's calls without the fill colour the recorder notes on a rectangle's path: what it is painted in is said by the fill or the
+ * stroke after it, that colour is only whatever was drawn before it (the status badge's, another one when the data is not live).
  */
-const clipFree = (calls) => calls.map((x, i) => (x[0] === 'rect' && calls[i + 1]?.[0] === 'clip' ? x.slice(0, 5) : x));
+const clipFree = (calls) => calls.map((x) => (x[0] === 'rect' ? x.slice(0, 5) : x));
 test('the dimmed picture (data not live): the patterns and the frame dim with it, once; no canvas opacity of their own', () => {
   for (const aspect of SHAPES) {
     for (const [sc, key, val] of [[HS, 'cp', HS.reading], [FL, 'cp', FL.reading], [EG, 'eg', EG.reading]]) {

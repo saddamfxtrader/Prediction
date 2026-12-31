@@ -180,7 +180,7 @@ function ring(c, x, y, r, color, w) {
 }
 
 /**
- * The marks over the candles (call after the candles): a dot at every touch, a diamond at a break
+ * The marks (call after the lines, before the candles): a dot at every touch, a diamond at a break
  * (hollow grey: a break that failed), a ring at a retest, and the running candle's developing mark.
  * G.left: the seconds left of the running candle (its even second makes a touching ring bigger).
  */

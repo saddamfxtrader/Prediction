@@ -2,7 +2,7 @@
  * The Close Odds on the picture (src/analyzers/closeOdds.js), called from src/ui/pipDraw.js: a small tile right under the time left until the M5 candle closes. The clock says when, the tile how sure.
  *  - ▲78%: above its opening now, and so it closed 78 times of 100; ▼: below. Grey under ODDS_LOOK.even: as good as a coin still.
  *  - The surer, the more of it is filled; from ODDS_LOOK.sure on the whole tile is in the colour, so that it is seen without reading.
- *  - A candle that reaches up to it: the tile's ground is left out and the number stands alone with a dark rim, so the candle is still seen.
+ *  - A candle that reaches up to it: the tile's ground is left out and the number stands alone with a dark rim, so the candle, drawn over it, stands on the plain chart.
  *  - Its place is kept while the data is live, also when it says nothing: the words and the plates at the chart's top right keep clear of it and do not jump.
  *  - Price at the opening, the candle's last 10 seconds, not known, or the data is not live: nothing.
  */

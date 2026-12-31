@@ -74,7 +74,7 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { drawPip, pipLayout, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_REASONS, RSI_COLORS, engineExtra, flowOf, FLOW_WORDS, FLOW_SOURCES, FLOW_OTHER } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, CANDLE_EDGE, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_REASONS, RSI_COLORS, engineExtra, flowOf, FLOW_WORDS, FLOW_SOURCES, FLOW_OTHER } = await import('../src/ui/pipDraw.js');
 const { RANGE_COLORS, rangeEdge, rangePoc, lastBroken } = await import('../src/ui/rangeDraw.js');
 const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
 const { VideoPip, pictureSize, pictureFrame, baseAspect, windowCssWidth } = await import('../src/ui/videoPip.js');
@@ -744,17 +744,28 @@ test('chart, top right: the time left until the M5 candle closes, in place of th
   for (const aspect of SHAPES) checkDrawing(model({ chart: chartOf(candles(60), running, 'M5', [], 300) }), aspect, 80, `time @ ${aspect.toFixed(2)}`);
 });
 
+/** The candles' rects in a picture: their dark ground's (drawn first, all of them) and their own, a wick and a body each. */
+function candleRectsOf(c) {
+  const all = c.calls.filter(([n]) => n === 'rect'), of = (colors) => all.filter((r) => colors.includes(r[5])), ground = of([COLORS.bg]), rects = of([COLORS.bull, COLORS.bear, COLORS.na]);
+  assert.equal(ground.length + rects.length, all.length, 'no other rects');
+  assert.deepEqual(all.slice(0, ground.length), ground, 'the ground under all of them');
+  return { ground, rects };
+}
 test('chart: green and red candles that fit, the newest at the right edge, a faint line at the price', () => {
   const c = recorder();
   const L = drawPip(c, model(), { width: 1280, height: 720 });
-  const rects = c.calls.filter(([n]) => n === 'rect');
+  const { ground, rects } = candleRectsOf(c);
   const slot = 0.4 * L.line;
   assert.equal(rects.length, 2 * Math.min(61, Math.floor(L.chart.w / slot)), 'a wick and a body per candle');
   for (const [, x, y, w, h, fill] of rects) {
     assert.ok(x >= L.chart.x - 1e-6 && x + w <= L.chart.x + L.chart.w + 1e-6);
     assert.ok(y >= L.chart.y && y + h <= L.chart.y + L.chart.h);
     assert.ok([COLORS.bull, COLORS.bear, COLORS.na].includes(fill));
+    // on a dark ground a thin edge wider, inside the chart too
+    const g = ground.find(([, gx, gy, gw, gh]) => gx <= x + 1e-6 && gx + gw >= x + w - 1e-6 && gy <= y + 1e-6 && gy + gh >= y + h - 1e-6 && gw - w <= 2 * CANDLE_EDGE * L.line + 1e-6);
+    assert.ok(g && g[1] >= L.chart.x - 1e-6 && g[1] + g[3] <= L.chart.x + L.chart.w + 1e-6 && g[2] >= L.chart.y - 1e-6 && g[2] + g[4] <= L.chart.y + L.chart.h + 1e-6, 'its ground');
   }
+  assert.equal(ground.length, rects.length, 'a ground each');
   const body = rects.reduce((a, r) => (r[1] + r[3] > a[1] + a[3] ? r : a));
   assert.equal(body[5], COLORS.bull, 'the running candle is up');
   assert.ok(L.chart.x + L.chart.w - (body[1] + body[3]) < slot, 'at the right edge');
@@ -900,8 +911,8 @@ const withRanges = (ranges, extra = {}, left = LEFT) => model({ chart: chartOf(C
 const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h });
 /** Left and right edge of CHART candle j's slot (60 finished + the running one at the right edge). */
 const slotOf = (A, slot, j) => [A.x + A.w - (61 - j) * slot, A.x + A.w - (60 - j) * slot];
-/** The first paint of the candles (a path of rects): a range's room and profile come before it, its outline and its POC line after. */
-const candlesAt = (c) => c.shapes.find((s) => s.kind === 'fill' && [COLORS.bull, COLORS.bear, COLORS.na].includes(s.color)).at;
+/** The first paint of the candles (their dark ground: the first path of rects): all of a range comes before it. */
+const candlesAt = (c) => c.shapes.find((s) => s.kind === 'fill' && s.color === COLORS.bg && s.at > c.calls.findIndex(([n]) => n === 'rect')).at;
 /** The profiles' bars, behind the candles, of ranges that run and of broken ones; the POC's is the lighter one. */
 const barsOf = (c, runs = true) => c.bars.filter((b) => [KIND(runs).bar, KIND(runs).top].includes(b.color));
 const KIND = (runs) => (runs ? RANGE_COLORS.run : RANGE_COLORS.out);
@@ -930,7 +941,7 @@ test('ranges: a room with a thick outline from the first candle on to the right 
   const L = drawPip(c, withRanges([rangeOf()]), { width: 1280, height: 720 });
   const A = areaOf(L), slot = 0.4 * L.line, right = A.x + A.w;
   // the candles are drawn as before: a wick and a body each, nothing of the range among them
-  assert.equal(c.calls.filter(([n]) => n === 'rect').length, 2 * Math.min(61, Math.floor(L.chart.w / slot)));
+  assert.equal(candleRectsOf(c).rects.length, 2 * Math.min(61, Math.floor(L.chart.w / slot)));
   const [x0] = slotOf(A, slot, 48); // its own candles 48 .. 53, the running one at the right edge
   assert.ok(near(slotOf(A, slot, 60)[1], right));
   // the room: filled, behind the candles, as high as the box
@@ -939,10 +950,10 @@ test('ranges: a room with a thick outline from the first candle on to the right 
   assert.ok(room.at < candlesAt(c), 'behind the candles');
   assert.ok(near(Math.min(...xs), x0) && near(Math.max(...xs), right), 'from its first candle on to the right edge: it runs');
   const yT = Math.min(...ys), yB = Math.max(...ys);
-  // the outline: thick, solid, over the candles, closed at the left; its edges lie outside the box, against it: they cover no body
+  // the outline: thick, solid, under the candles, closed at the left; its edges lie outside the box, against it: they cover no body
   const [o] = outlinesOf(c);
   assert.equal(outlinesOf(c).length, 1);
-  assert.ok(o.at > candlesAt(c) && !o.dashed && o.closed);
+  assert.ok(o.at > room.at && o.at < candlesAt(c) && !o.dashed && o.closed);
   assert.ok(near(o.w, rangeEdge(L.line, true)) && o.w > 5 && o.w < 7, `plain to see: ${o.w} px`);
   assert.ok(near(o.x0 - o.w / 2, x0) && near(o.x1, right));
   assert.ok(near(o.top + o.w / 2, yT) && near(o.bottom - o.w / 2, yB), 'against the box, outside it');
@@ -958,10 +969,10 @@ test('ranges: a room with a thick outline from the first candle on to the right 
   assert.ok(profile.every((b) => b.x >= x0 - 1e-6 && b.x + b.w <= x0 + 5 * slot + 1e-6 && b.w > 0 && b.y >= yT - 1 && b.y + b.h <= yB + 1), 'from the range\'s left edge, small, inside the box');
   const bars = c.paints.filter((q) => q.op === 'fillRect' && [RANGE_COLORS.run.bar, RANGE_COLORS.run.top].includes(q.color));
   assert.ok(bars.every((q) => q.at >= room.at && q.at < candlesAt(c)), 'on the room, behind the candles');
-  // the POC: dashed, over the candles, thinner than the outline
+  // the POC: dashed, under the candles, thinner than the outline
   const [line] = pocsOf(c);
   assert.equal(pocsOf(c).length, 1);
-  assert.ok(line.at > candlesAt(c) && line.dashed && line.flat);
+  assert.ok(line.at > room.at && line.at < candlesAt(c) && line.dashed && line.flat);
   assert.ok(line.x0 >= x0 - 1e-6 && line.x0 <= x0 + 3 * o.w && near(line.x1, right), 'on to the right edge too');
   assert.ok(near(line.w, rangePoc(L.line)) && line.w > 2.5 && line.w < 3.5 && line.w < o.w, `${line.w} px`);
   assert.ok(line.y > yT && line.y < yB, 'the POC is inside the range');
@@ -1041,7 +1052,7 @@ test('range breakout: the room turns quiet, its fill green upwards and red downw
     assert.ok(line.x0 < x0 + 3 * o.w && near(line.x1, mid), 'and the POC');
     assert.equal(barsOf(c, false).length, 24, 'its profile stays');
     // green and red: the candles and the one mark
-    const mark = c.shapes.filter((s) => s.kind === 'fill' && s.at > line.at && [COLORS.bull, COLORS.bear].includes(s.color));
+    const mark = c.shapes.filter((s) => s.kind === 'fill' && s.at > line.at && s.at < candlesAt(c) && [COLORS.bull, COLORS.bear].includes(s.color));
     assert.equal(mark.length, 1);
     assert.equal(mark[0].color, tone);
     assert.ok(!c.bars.some((b) => [COLORS.bull, COLORS.bear].includes(b.color)), 'no green or red line');
@@ -1052,7 +1063,7 @@ test('range breakout: the room turns quiet, its fill green upwards and red downw
   const L = drawPip(next, withRanges([rangeOf(48, 6, outAt(54, 1))]), { width: 1280, height: 720 });
   const A = areaOf(L), slot = 0.4 * L.line, [line] = pocsOf(next, false);
   assert.ok(near(line.x1, midOf(A, slot, 54)) && near(outlinesOf(next, false)[0].x1, midOf(A, slot, 54)));
-  assert.equal(next.shapes.filter((s) => s.kind === 'fill' && s.at > line.at && s.color === COLORS.bull).length, 1);
+  assert.equal(next.shapes.filter((s) => s.kind === 'fill' && s.at > line.at && s.at < candlesAt(next) && s.color === COLORS.bull).length, 1);
 });
 
 test('the last broken range: the one whose breakout is the newest, whatever its place in the list; none without a breakout', () => {
@@ -1102,14 +1113,14 @@ test('a failed breakout: a hollow grey △ / ▽ on its candle (not filled), the
   assert.equal(outlinesOf(c, false).length, 0);
   assert.deepEqual([roomsOf(c).length, roomsOf(c, false).length], [1, 0], 'blue, whichever way it had tried');
   assert.ok(near(outlinesOf(c)[0].x1, A.x + A.w), 'it runs: to the right edge');
-  assert.ok(!c.shapes.some((s) => s.kind === 'fill' && [COLORS.bull, COLORS.bear].includes(s.color) && s.at > pocAt), 'no ▲ / ▼');
+  assert.ok(!c.shapes.some((s) => s.kind === 'fill' && [COLORS.bull, COLORS.bear].includes(s.color) && s.at > pocAt && s.at < candlesAt(c)), 'no ▲ / ▼');
   const marks = hollow(c);
   assert.equal(marks.length, 2, 'two outlines');
   // each a triangle on its candle: ▽ (down) at candle 53, △ (up) at candle 56, inside the chart
   marks.forEach((s, k) => {
     assert.match(s.color, /^rgba\(138,147,166/, 'grey');
     assert.ok(s.lineWidth > 2.5 && s.lineWidth < 3 && !s.dashed, `${s.lineWidth} px`);
-    assert.ok(s.at > pocAt, 'over the candles and the POC');
+    assert.ok(s.at > pocAt && s.at < candlesAt(c), 'over the POC, under the candles');
     const [apex, b1, b2] = s.pts, [j, dir] = [[53, -1], [56, 1]][k];
     assert.ok([apex, b1, b2].every(([x]) => Math.abs(x - midOf(A, slot, j)) <= 0.2 * L.line), `on candle ${j}`);
     assert.ok(dir > 0 ? apex[1] < b1[1] : apex[1] > b1[1], dir > 0 ? '△ points up' : '▽ points down');
@@ -1119,7 +1130,7 @@ test('a failed breakout: a hollow grey △ / ▽ on its candle (not filled), the
   const broken = painter();
   drawPip(broken, withRanges([{ ...running2, ...outAt(58, 1) }]), { width: 1280, height: 720 });
   assert.equal(hollow(broken).length, 2);
-  assert.deepEqual(broken.shapes.filter((s) => s.kind === 'fill' && s.at > pocsOf(broken, false)[0].at).map((s) => s.color), [COLORS.bull]);
+  assert.deepEqual(broken.shapes.filter((s) => s.kind === 'fill' && s.at > pocsOf(broken, false)[0].at && s.at < candlesAt(broken)).map((s) => s.color), [COLORS.bull]);
   // off the chart, or not a failed breakout the chart can draw: nothing
   const none = painter();
   const bad = [{ t: CHART[2].t - 1e9, dir: 1 }, { t: CHART[54].t, dir: 0 }, { t: NaN, dir: 1 }, null, { dir: -1 }];
@@ -1141,7 +1152,7 @@ test('every range since the latest E CHoCH at once, each as it was found; bad on
     assert.ok(near(all[k].x0 - all[k].w / 2, x0) && near(all[k].x1, xEnd), what);
     assert.ok(lines[k].x0 >= x0 - 1e-6 && lines[k].x0 < xEnd && near(lines[k].x1, xEnd), what);
   });
-  assert.deepEqual(c.shapes.filter((s) => s.kind === 'fill' && s.at > lines[0].at).map((s) => s.color), [COLORS.bull, COLORS.bear, COLORS.bull], 'a mark on each breakout');
+  assert.deepEqual(c.shapes.filter((s) => s.kind === 'fill' && s.at > lines[0].at && s.at < candlesAt(c)).map((s) => s.color), [COLORS.bull, COLORS.bear, COLORS.bull], 'a mark on each breakout');
   // the model keeps the good ones, in order
   const bad = [{ ...rs[0], hi: NaN }, { ...rs[1], hi: 1, lo: 2 }, { ...rs[2], end: undefined }, null, rs[3]];
   assert.deepEqual(chartOf(CHART, running, 'M5', bad).ranges, [rs[3]]);
@@ -1216,7 +1227,7 @@ test('chart: the latest E CHoCH and BOS as two thin lines from the swing to the 
   assert.equal(ch.color, COLORS.bull, 'the CHoCH up is green');
   assert.ok(Math.abs(ch.x - midOf(A, slot, 44)) < 1e-6 && Math.abs(ch.x + ch.w - midOf(A, slot, 50)) < 1e-6, 'from its swing to the candle that broke it');
   assert.ok(Math.abs(bos.x - midOf(A, slot, 33)) < 1e-6 && Math.abs(bos.x + bos.w - midOf(A, slot, 40)) < 1e-6);
-  assert.ok(ch.at > candlesAt(c) && ch.at > bos.at, 'over the candles, the CHoCH on top');
+  assert.ok(ch.at < candlesAt(c) && ch.at > bos.at, 'under the candles, the CHoCH over the BOS');
   // their words, centred over the lines of an up break, in their colours, smaller than the E / I line
   const word = (s) => c.texts.find((t) => t.str === s);
   const chW = word('CHoCH▲'), bosW = word('BOS▲', 0);
@@ -1504,8 +1515,9 @@ test('badge: at full brightness when the picture is dimmed, also with no candle 
   assert.ok(c.texts.filter((t) => t !== word).every((t) => t.alpha === 0.55));
   assert.ok(!c.texts.some((t) => t.str === 'M5' && t.alpha === 1));
   // the global alpha is put back: the candles, drawn after the badge, are still dimmed
-  const candleRects = c.calls.filter(([n]) => n === 'rect');
+  const { ground, rects: candleRects } = candleRectsOf(c);
   assert.ok(candleRects.length > 50 && candleRects.every((r) => r.at(-1) === 0.55), 'the candles are dimmed');
+  assert.ok(ground.every((r) => r.at(-1) === 1), 'on a ground that is not: nothing shines through them');
   // no candle yet: the badge, "no data yet", nothing else of the chart
   for (const st of ['loading', 'offline', 'sync']) {
     for (const aspect of SHAPES) {
@@ -2007,11 +2019,11 @@ test('RSI: one line above the trend line, touching it, from end to end: the stat
     assert.ok(!c.texts.some((t) => t.str === 'PULLBACK TURNED' && t.y1 <= L.chart.y + L.chart.h), at);
     const R = rowsOf(L), vol = c.texts.find((t) => t.str === 'VOL');
     assert.ok(Math.abs((vol.y0 + vol.y1) / 2 - R.strip.mid) < 1e-6 && Math.abs(vol.x0 - L.chart.x) < 1e-6, `${at}: the volatility's row at the chart's top left`);
-    const rects = c.calls.filter((x) => x[0] === 'rect');
+    const { rects } = candleRectsOf(c);
     assert.ok(rects.length > 0 && rects.every(([, , y, , h]) => y + h <= R.A.y + R.A.h + 1e-6), `${at}: no candle below the chart`);
     assert.ok(Math.abs(Math.max(...rects.map(([, , y, , h]) => y + h)) - (R.A.y + R.A.h)) < 1e-6, `${at}: the lowest wick reaches the chart's bottom`);
     const volAt = c.calls.findIndex((x) => x[0] === 'fillText' && Math.abs(x[1] - vol.x0) < 1e-6 && Math.abs(x[2] - (vol.y0 + vol.y1) / 2) < 1e-6);
-    assert.ok(volAt > c.calls.findLastIndex((x) => x[0] === 'rect'), `${at}: the volatility drawn over the candles`);
+    assert.ok(volAt >= 0 && volAt < c.calls.findIndex((x) => x[0] === 'rect'), `${at}: the volatility drawn under the candles`);
     assert.ok(L.chart.y + L.chart.h < r.y, 'the chart above the line');
   }
 });

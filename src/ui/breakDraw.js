@@ -25,7 +25,7 @@ function placeOf(w, { objs, midOf, py, area, slot }) {
 }
 const beadOf = (line, slot) => Math.min(BEAD.slot * slot, BEAD.r * line);
 
-/** The lines and their beads, over the candles; the newest break last. */
+/** The lines and their beads; the newest break last. */
 export function breakBeads(c, L, G) {
   const { line, slot } = G, r = beadOf(line, slot), h = Math.max(1.5, BEAD.line * line), dot = (x, y, R, color) => { c.beginPath(); c.arc(x, y, R, 0, 7); c.fillStyle = color; c.fill(); };
   for (const w of [...L].reverse()) {

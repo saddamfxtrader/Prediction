@@ -36,7 +36,8 @@ function recorder() {
   };
   const log = (pts, ...say) => { const ys = pts.map((p) => p[1]); calls.push({ y0: Math.min(...ys), y1: Math.max(...ys), say: [...say, JSON.stringify(pts)] }); };
   const saved = [];
-  ctx.save = () => { saved.push(ctx.dash); };
+  let group = 0; // (counts the save()s: what one drawing function paints is one group)
+  ctx.save = () => { group++; saved.push(ctx.dash); };
   ctx.restore = () => { ctx.dash = saved.pop() ?? []; };
   for (const name of ['closePath', 'clip', 'setTransform', 'clearRect', 'strokeText']) ctx[name] = () => {};
   ctx.fillRect = (x, y, w, h) => { bars.push({ x, y, w, h, color: ctx.fillStyle }); log([[x, y], [x + w, y + h]], 'fillRect', ctx.fillStyle); };
@@ -47,8 +48,8 @@ function recorder() {
   ctx.lineTo = (x, y) => { path.push([x, y]); };
   ctx.arcTo = (x1, y1, x2, y2) => { path.push([x1, y1], [x2, y2]); };
   ctx.rect = (x, y, w, h) => { rects.push({ x, y, w, h, color: ctx.fillStyle }); path.push([x, y], [x + w, y + h]); };
-  ctx.fill = () => { if (path.length) { fills.push({ at: calls.length, color: ctx.fillStyle, pts: path.slice(), round, turn: ctx.turn, ...box(path) }); log(path, 'fill', String(ctx.fillStyle)); } };
-  ctx.stroke = () => { if (path.length) { strokes.push({ at: calls.length, color: ctx.strokeStyle, width: ctx.lineWidth, dash: ctx.dash.slice(), pts: path.slice(), round, ...box(path) }); log(path, 'stroke', ctx.strokeStyle, ctx.lineWidth, ctx.dash.join()); } };
+  ctx.fill = () => { if (path.length) { fills.push({ at: calls.length, group, color: ctx.fillStyle, pts: path.slice(), round, turn: ctx.turn, ...box(path) }); log(path, 'fill', String(ctx.fillStyle)); } };
+  ctx.stroke = () => { if (path.length) { strokes.push({ at: calls.length, group, color: ctx.strokeStyle, width: ctx.lineWidth, dash: ctx.dash.slice(), pts: path.slice(), round, ...box(path) }); log(path, 'stroke', ctx.strokeStyle, ctx.lineWidth, ctx.dash.join()); } };
   ctx.setLineDash = (a) => { ctx.dash = a.slice(); };
   return ctx;
 }
@@ -144,8 +145,7 @@ const inkOf = (hex) => { const n = parseInt(hex.slice(1), 16); return `rgb(${n >
 const adxInk = (color) => String(color).startsWith('rgb('); // only the ADX lines are drawn in these
 /** What the chart shows of the ADX: parts: its strokes [{ color, w, dash, pts }], dots: [{ x, y, r, hollow, color }], chevrons: [{ x, y, up, color, disc: the radius of the disc it is on }], pies: the circles that fill up [{ x, y, p, color }], its words. */
 function adxSaid({ c, L }) {
-  const candles = c.fills.find((f) => [COLORS.bull, COLORS.bear].includes(f.color) && f.pts.length >= 4 && inChart(L, f))?.at ?? Infinity; // (the lines are drawn before them, the marks after)
-  const mine = [...c.fills.map((f) => ({ ...f, fill: true })), ...c.strokes].filter((q) => adxInk(q.color) && q.y1 >= L.chart.y && q.y0 <= L.chart.y + L.chart.h).map((q) => ({ ...q, after: q.at > candles }));
+  const mine = [...c.fills.map((f) => ({ ...f, fill: true })), ...c.strokes].filter((q) => adxInk(q.color) && q.y1 >= L.chart.y && q.y0 <= L.chart.y + L.chart.h).sort((a, b) => a.at - b.at).map((q, i, all) => ({ ...q, after: q.group > all[0].group })); // (the lines are drawn first, the marks after them)
   const chevron = (q) => q.after && !q.fill, open = mine.filter((q) => !q.round), pies = open.filter((q) => q.after && q.fill).map((q) => ({ x: q.pts[0][0], y: q.pts[0][1], p: Math.round(100 * q.turn), color: q.color }));
   return {
     pies,
