@@ -4,6 +4,9 @@
  *  - The M5 live candle chart fills the picture: its label (top left), the time left until the
  *    running candle closes (top right, "3:42"), the candles (green up, red down, grey unchanged;
  *    the running one on the right moves with the price) and a faint thin line at the price now.
+ *  - THE CANDLES ARE ALWAYS ON TOP: they are drawn last (candles), over every line, mark, word, label, tile and plate of the chart, each on
+ *    a thin dark edge. Nothing ever hides a candle, however small the window is; what stands where a candle is, is hidden by it. Where
+ *    this file says that something is over something else, or behind the candles, it is under them all the same.
  *  - Top centre, between the label and the time left, a small status badge (statusOf): a shape and
  *    a word, LIVE (a green dot that lights and dims every second, from the market clock's second:
  *    a picture that stops makes the dot stop), LOADING / SYNC (an amber open ring that turns a
@@ -66,7 +69,7 @@
  *    on the trend line's M5 chip, and under Main's a small bar: the next 30 minutes (src/analyzers/trendSoon.js). Unknown on the card: nothing. M1's and M15's trend is never on the chart.
  *  - On the chart, the micro trendlines (src/analyzers/trendlines.js, drawn by src/ui/trendDraw.js;
  *    only with model.trendlines): short aqua diagonal lines behind the candles along the swings of a
- *    small leg, their touches, breaks and retests as small marks over the candles. None: the chart as ever.
+ *    small leg, their touches, breaks and retests as small marks. None: the chart as ever.
  *  - At the chart's top left, under the rows of M1's and M15's trendlines and ranges, the regular divergences of M1, M5 and M15 in three rows more (src/analyzers/divergence.js,
  *    drawn by src/ui/divergenceRow.js; only with model.divRows): which way, how clear, how many of its indicators agree, how long ago.
  *  - On the chart, DIP or DON'T CHASE (src/analyzers/dip.js, drawn by src/ui/dipDraw.js; only with model.dip), for one candle at a time:
@@ -823,10 +826,10 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ch: { label, candles: [{ t, o, h, l, c }], price, running, ranges, left, lines } (chartOf).
  * ex: { level (levelOf: the key level; null: none now; undefined: no level engine, the chart as ever), status (statusOf: the badge, none without it), vol (volOf's value or null: the volatility
  * row, "--" for null; none when undefined) }. The badge is also drawn without candles.
- * ex.adx (adxOf; undefined: none, the chart as ever): the M5 card's trend depths, three lines under and over the candles.
+ * ex.adx (adxOf; undefined: none, the chart as ever): the M5 card's trend depths, three lines below and above the candles.
  * ex.trendlines (trendlinesOf; undefined: none, the chart as ever): the micro trendlines, on the candles'
- * price scale (which they never change), behind the candles, their marks over them.
- * ex.doubles (doublesOf; undefined: none, the chart as ever): the double top / bottom, its M (W) behind the candles, its marks over them.
+ * price scale (which they never change), then their marks.
+ * ex.doubles (doublesOf; undefined: none, the chart as ever): the double top / bottom, its M (W), then its marks.
  * ex.patterns (patternsOf; undefined: none, the chart as ever): the head & shoulders, flag, triple top / bottom, triangle, wedge or pennant, drawn as the double tops are.
  * ex.engulfing (engulfOf; undefined: none, the chart as ever): the frame of the newest engulfing candle, pin bar or star, behind the candles.
  * ex.inside (engulfOf; undefined: none, the chart as ever): the inside bar's frame, there too.
@@ -839,7 +842,7 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.foot (footOf's; null: not known, its strip is empty; undefined: none, the chart as ever): the Footprint's column left of the candles, whose box begins right of its strip.
  * ex.absorb (absorbOf's; null: nothing to draw; undefined: none, the chart as ever): the Level Absorption's wall on the key level's line, behind the candles, and its row of M1, M5 and M15 at the level's label.
  * ex.touch (touchOf's; null or undefined: none, the label as ever): the Touch Probability in the key level's label.
- * ex.breaks (breaksOf's; null or undefined: none, the chart as ever): the Break Watch, a line with beads at a broken key level's price and its word, over the candles.
+ * ex.breaks (breaksOf's; null or undefined: none, the chart as ever): the Break Watch, a line with beads at a broken key level's price and its word.
  * ex.whale (whaleRowOf's; undefined: none, the chart as ever; not without the Footprint's strip): the Whale Tracker's row under that column, known or not; the event's tile begins that much lower.
  * ex.event (eventOf's; null or undefined: none, the chart as ever): the Event Risk Clock's tile in the Footprint's strip.
  * ex.odds (oddsOf's; null: nothing to say just now, its place is kept; undefined: none, the chart as ever): the Close Odds' tile under the time left.
@@ -979,25 +982,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const SM = ex.smcSignal ? smcPicture(ex.smcSignal, !V || V.offset < 1) : null, smG = SM ? { py, midOf, objs, list, area, right, slot, line, text, measure, roundRect, alpha } : null; // SMC Confluence (its chart parts are of now too)
   if (SM) SM.back(c, smG); // its zone, behind the candles
   if (ex.absorb && lvP?.scale) absorbWall(c, ex.absorb.M5, { y: py(LV.price), objs, midOf, slot, area, line }); // what came at the key level: a wall on its line, right behind the candles
-  // the candles: one path and one fill per colour
-  const body = Math.max(1, slot * CANDLE_BODY), wick = Math.max(1, Math.max(1, slot * WICK_BODY) / 4);
-  const bars = { bull: [], bear: [], na: [] };
-  list.forEach((b, i) => {
-    const mid = midOf(i0 + i);
-    const top = py(Math.max(b.o, b.c)), bot = py(Math.min(b.o, b.c));
-    bars[b.c > b.o ? 'bull' : b.c < b.o ? 'bear' : 'na'].push(
-      [mid - wick / 2, py(b.h), wick, Math.max(1, py(b.l) - py(b.h))],
-      [mid - body / 2, top, body, Math.max(1, bot - top)],
-    );
-  });
-  for (const [tone, rects] of Object.entries(bars)) {
-    if (!rects.length) continue;
-    c.fillStyle = COLORS[tone];
-    c.beginPath();
-    for (const [x, y, w, h] of rects) c.rect(x, y, w, h);
-    c.fill();
-  }
-  // over the candles: each range's outline and its POC line (its strongest price), the hollow marks of its failed
+  // each range's outline and its POC line (its strongest price), the hollow marks of its failed
   // breakouts and the mark on its breakout candle
   for (const d of drawn) {
     const { r: rg, span } = d;
@@ -1008,8 +993,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     }
     if (span.iOut >= 0) breakoutMark(c, objs[span.iOut], midOf(span.iOut), span.out.dir, py, area, line);
   }
-  if (tlG) trendFront(c, TL, tlG); // their marks over the candles, under the structure lines and words
-  if (dbG) doubleFront(c, DB, dbG); // its marks over the candles, under the structure lines and words
+  if (tlG) trendFront(c, TL, tlG); // their marks, under the structure lines and words
+  if (dbG) doubleFront(c, DB, dbG); // its marks, under the structure lines and words
   if (cpG) patternFront(c, CP, cpG); // its marks, as the double tops'
   const news = adx ? adxNews(adx, AX, ch.left) : []; // what comes or goes in the running candle, and how likely it stays so
   if (adx) adxDots(c, adx, AX, COLORS.bg, news); // where the depths' sides started and ended
@@ -1047,7 +1032,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const fireAt = HT && oddsAt ? overheatPlace({ beside: poolAt ?? oddsAt, line }) : null; // Overheat: only while it is hot
   const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken, touch: ex.touch ?? null, clear: fireAt ? { ...fireAt, x1: (poolAt ?? fireAt).x1 } : poolAt }) : null;
   if (tab) tab.stemBy = beside.x - area.x; // (its stem stays in the gap after the rows' M1 and M15, which stand that much further right)
-  // the Close Odds right under the time left, Draw on Liquidity left of it and Overheat left of both, over the candles: every word and plate keeps clear of their places (that label never comes so far as the first, and turns under the rows before the others)
+  // the Close Odds right under the time left, Draw on Liquidity left of it and Overheat left of both: every word and plate keeps clear of their places (that label never comes so far as the first, and turns under the rows before the others)
   if (oddsAt) taken.push(oddsAt);
   if (poolAt) taken.push(poolAt);
   if (fireAt) taken.push(fireAt);
@@ -1088,9 +1073,9 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (oddsAt && ex.odds) oddsTile(c, ex.odds, oddsAt, line, behind(oddsAt), { text, rimmed, measure, roundRect });
   if (poolAt && ex.liquidity) liquidityTile(c, ex.liquidity, poolAt, line, behind(poolAt), { text, rimmed, measure, roundRect });
   if (fireAt) overheatTile(c, HT, fireAt, line, behind(fireAt), fuseOf(HT, objs.at(-1), ch.left), { roundRect });
-  if (SM) SM.front(c, smG); // its marks and its plate over the candles, its layers in the gap under them
+  if (SM) SM.front(c, smG); // its marks and its plate, its layers in the gap below the candles
   const plate = { area, right, line, words: topWords, text, measure, roundRect, alpha };
-  // the five-minute call: its plate, over the candles, in DIP's place for its minute; or DIP or DON'T CHASE: its plate
+  // the five-minute call: its plate, in DIP's place for its minute; or DIP or DON'T CHASE: its plate
   const plateAt = FV ? fiveFront(c, FV, plate) : DP ? dipFront(c, DP, plate) : null;
   // each pattern's name, right at its shape, clear of all of that (the running candle: its whole column, so that no name jumps with a trade)
   const named = [dbG && doubleSpots(DB, dbG), cpG && patternSpots(CP, cpG), egG && frameSpots(EG, egG), egG && frameSpots(IN, egG)].filter(Boolean);
@@ -1112,7 +1097,46 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (eventAt) eventMark(c, ex.event, eventAt, line, { text, measure, roundRect }); // the Event Risk Clock, under it
   tenAt(c, ex.ten, head, ls, labelW, leftW, badgeEnd); // the ten snap-back engines, on the top line, over everything of the chart
   midlineAt(c, ex.midline, head, ls, labelW, badgeEnd); // the Midline's two cards, on the badge's other side
+  // the candles last, over everything of the chart: no line, mark, word, tile or plate ever hides one, however small the picture is
+  clipOn();
+  candles(c, list, { midOf: (i) => midOf(i0 + i), py, slot, line, box: { x0: area.x, x1: right, y0: area.y, y1: area.y + area.h } });
+  clipOff();
   return seenView;
+}
+
+/** The candles' dark edge: this share of a line's height at each side (2 px in a 1280 × 720 picture). */
+export const CANDLE_EDGE = 0.025;
+
+/**
+ * The candles (list, newest last; midOf(k): the middle of list[k]; box: the candles' box, which the ground never leaves): first the ground of all of them, dark and a thin edge wider,
+ * then one path and one fill per colour. The ground keeps a candle apart from a plate or a line of its own colour behind it, and
+ * in a dimmed picture (the data is not live: the candles are see-through) nothing shines through one.
+ */
+function candles(c, list, { midOf, py, slot, line, box }) {
+  const body = Math.max(1, slot * CANDLE_BODY), wick = Math.max(1, Math.max(1, slot * WICK_BODY) / 4);
+  const bars = { bull: [], bear: [], na: [] };
+  list.forEach((b, i) => {
+    const mid = midOf(i);
+    const top = py(Math.max(b.o, b.c)), bot = py(Math.min(b.o, b.c));
+    bars[b.c > b.o ? 'bull' : b.c < b.o ? 'bear' : 'na'].push(
+      [mid - wick / 2, py(b.h), wick, Math.max(1, py(b.l) - py(b.h))],
+      [mid - body / 2, top, body, Math.max(1, bot - top)],
+    );
+  });
+  const fill = (rects, color) => {
+    c.fillStyle = color;
+    c.beginPath();
+    for (const [x, y, w, h] of rects) c.rect(x, y, w, h);
+    c.fill();
+  };
+  const was = c.globalAlpha, e = CANDLE_EDGE * line;
+  c.globalAlpha = 1;
+  fill(Object.values(bars).flat().map(([x, y, w, h]) => {
+    const x0 = Math.max(box.x0, x - e), x1 = Math.min(box.x1, x + w + e), y0 = Math.max(box.y0, y - e), y1 = Math.min(box.y1, y + h + e);
+    return [x0, y0, x1 - x0, y1 - y0];
+  }).filter(([, , w, h]) => w > 0 && h > 0), COLORS.bg);
+  c.globalAlpha = was;
+  for (const [tone, rects] of Object.entries(bars)) if (rects.length) fill(rects, COLORS[tone]);
 }
 
 /**
@@ -1176,7 +1200,7 @@ export function chartView(view, n, width, slot0) {
  *  - The line is violet and dashed (a dash pattern and a width per state, so it is told from the
  *    ranges' blue outlines, their POC and the green / red structure lines without the colour: with
  *    some kinds of colour vision violet and blue look alike). Behind the candles: it never hides one.
- *  - The label (levelTab) stands on the line at the chart's left, over the oldest candles: the names the level is made of,
+ *  - The label (levelTab) stands on the line at the chart's left, where the oldest candles are (they are drawn over it): the names the level is made of,
  *    three dots for its importance (as many filled as it has), its state, its price and its distance in ATR (or, when it is known, the chance to touch it: src/ui/touchDraw.js). Its
  *    letters are the smallest of the picture (0.3 line); too wide, the names after the first go, then the distance.
  *    It never lies on the rows at the top left: a line right under them has it at their edge, a line among them
@@ -1285,7 +1309,7 @@ function levelTab(c, lv, P, { y, area, right, line, rows, touch, clear = null })
   return { x0, x1: x0 + w, y0, y1: y0 + h, parts, arrow, stem, size, tone, lead, touch };
 }
 
-/** Draws the label over the candles: a dark tab with a violet rim, so what is behind it does not disturb its letters. */
+/** Draws the label over its line: a dark tab with a violet rim, so what is behind it does not disturb its letters. */
 function tabFront(c, lv, tab, line) {
   const { x0, x1, y0, y1, size, tone } = tab, cy = (y0 + y1) / 2, rim = Math.max(1.5, 0.024 * line);
   if (tab.stem !== null) { c.fillStyle = tone; c.fillRect(x0 + tab.stemBy + measure(c, 'M15', TL_ROW.size * line) + 0.2 * TL_ROW.size * line - rim / 2, tab.stem, rim, y0 - tab.stem); } // (in the gap after the rows' M1 and M15)

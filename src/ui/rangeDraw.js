@@ -10,7 +10,7 @@
  *    anew then as it is, not more often.
  *  - The outline's upper and lower edge lie outside the box, against its high and its low: they cover no body of the range.
  *  - The volume profile from its left edge, behind the candles, in the room's own blue; the fullest bar, the POC's, is the lightest.
- *  - The POC, a light dashed line over the candles.
+ *  - The POC, a light dashed line. All of it is drawn before the candles.
  *  - A key level at an edge's price is not lost under it: its dashes run on inside the edge, in a deep violet.
  */
 export const RANGE_COLORS = Object.freeze({

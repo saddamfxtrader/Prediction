@@ -246,7 +246,7 @@ export function adxNews(at, plan, left) {
   });
 }
 
-/** Over the candles: where a side started (filled) and ended (hollow), and the FAST CHANGE marks. news: adxNews's circles, each in its dot's place. */
+/** After the lines: where a side started (filled) and ended (hollow), and the FAST CHANGE marks. news: adxNews's circles, each in its dot's place. */
 export function adxDots(c, at, plan, bg, news = []) {
   const { unit, G: { slot } } = plan, C = at.inks;
   const disc = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 7); };

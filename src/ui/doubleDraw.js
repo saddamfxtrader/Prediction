@@ -255,7 +255,7 @@ function ring(c, x, y, r, color, w) {
 }
 
 /**
- * The marks over the candles (call after the trendlines' marks, before the structure lines and
+ * The marks (call after the trendlines' marks, before the structure lines and
  * words): the bars on the tops, the chevron of the break, the cross of a void, the measured move's
  * tick, and the running candle's developing mark. G.left: the seconds left of the running candle.
  */

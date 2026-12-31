@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 
 /*
  * The double tops and bottoms on the phone's floating window (src/ui/doubleDraw.js, called from
- * src/ui/pipDraw.js): a champagne M (W) behind the trendlines and the candles, clipped to the
- * candles' area, its marks over the candles (after the trendlines' marks) and under the E CHoCH /
- * BOS lines and words. Run on a fake 2D context that records every call, at every picture shape.
+ * src/ui/pipDraw.js): a champagne M (W) behind the trendlines, clipped to the
+ * candles' area, its marks after the trendlines' marks and under the E CHoCH /
+ * BOS lines and words, all of it under the candles. Run on a fake 2D context that records every call, at every picture shape.
  * Without the model's `doubles` key (or with none) the picture must be what it always was, call for
  * call; with a pattern, its calls are only added.
  */
@@ -141,6 +141,17 @@ const areaOf = (L) => ({ x: L.chart.x, y: L.chart.y, w: L.chart.w, h: L.chart.h 
 /** The patterns' names (src/ui/patternName.js; tests/patternNames.test.js tests where they stand): the only text a pattern adds. */
 const NAMES = new Set(Object.values(PATTERN_NAMES).flatMap((N) => Object.values(N)));
 const nameless = (calls) => calls.filter(([n, str]) => !(n === 'fillText' && NAMES.has(str)));
+/** A run that is several whole save … restore groups, one right after the other (nothing else is drawn between them), as those groups. */
+function apart(run) {
+  if (run.calls[0][0] !== 'save') return [run];
+  const out = [];
+  let depth = 0, from = 0;
+  run.calls.forEach(([n], k) => {
+    depth += n === 'save' ? 1 : n === 'restore' ? -1 : 0;
+    if (n === 'restore' && depth === 0) { out.push({ at: run.at, calls: run.calls.slice(from, k + 1) }); from = k + 1; }
+  });
+  return from === run.calls.length ? out : [run];
+}
 /**
  * The calls `a` has beyond `b`, as runs inserted into b ({ at: index in b, calls }); fails unless
  * every call of b is in a, in the same order (nothing changed, nothing taken away).
@@ -154,7 +165,7 @@ function inserted(withIt, without) {
     if (j === B.length) { runs.push({ at: j, calls: a.slice(i) }); break; }
     let k = 1;
     for (; i + k < A.length; k++) {
-      const r = Math.min(40, B.length - j);
+      const r = Math.min(B.length - j, 40, Math.max(6, B.indexOf('["restore"]', j) + 1 - j)); // (to the end of its save … restore: right after it more may be added)
       let ok = i + k + r <= A.length;
       for (let q = 0; ok && q < r; q++) ok = A[i + k + q] === B[j + q];
       if (ok) break;
@@ -163,19 +174,18 @@ function inserted(withIt, without) {
     i += k;
   }
   assert.equal(j, B.length, 'every call of the picture without doubles is still there, in order');
-  return runs;
+  return runs.flatMap(apart);
 }
 const isDouble = (color) => /^rgba\((238,221,136|138,147,166),/.test(String(color));
 const isTrend = (color) => /^rgba\((62,224,207|127,158,155),/.test(String(color)) || [TL_COLORS.line, TL_COLORS.dim].includes(color);
-/** Whether call k of `calls` draws a candle: a rect in a candle's colour filled in that colour (not a layer's clip or mark). */
+/** Whether call k of `calls` draws a candle: a rect in a candle's colour (or in its ground's, drawn first) filled in that colour (not a layer's clip or mark). */
 function candleAt(calls, k) {
-  if (calls[k][0] !== 'rect' || ![COLORS.bull, COLORS.bear, COLORS.na].includes(calls[k][5])) return false;
+  if (calls[k][0] !== 'rect' || ![COLORS.bg, COLORS.bull, COLORS.bear, COLORS.na].includes(calls[k][5])) return false;
   let q = k + 1;
   while (calls[q]?.[0] === 'rect') q++;
   return calls[q]?.[0] === 'fill' && calls[q][1] === calls[k][5];
 }
 const firstCandleOf = (calls) => calls.findIndex((x, k) => candleAt(calls, k));
-const lastCandleOf = (calls) => calls.findLastIndex((x, k) => candleAt(calls, k));
 /** The indices of the calls that paint (stroke or fill) in a colour matching `is`. */
 const painted = (calls, is) => calls.flatMap(([n, color], k) => ((n === 'stroke' || n === 'fill') && is(color) ? [k] : []));
 /** The double's two runs of a picture: [back, front]. */
@@ -263,7 +273,7 @@ test('without a pattern the picture is what it always was, call for call: key mi
   }
 });
 
-test('with a pattern its calls are only added, in two runs: the M right after the key level line and before the trendlines and the candles, the marks after the candles and the trendlines\' marks, before the CHoCH / BOS lines and words', () => {
+test('with a pattern its calls are only added, in two runs: the M right after the key level line and before the trendlines and the candles, the marks after the trendlines\' marks, before the CHoCH / BOS lines and words, all of it under the candles', () => {
   for (const aspect of SHAPES) {
     for (const level of [undefined, LEVEL]) {
       for (const tl of [undefined, tlOf(MAIN.C)]) {
@@ -272,24 +282,22 @@ test('with a pattern its calls are only added, in two runs: the M right after th
         const runs = inserted(all, without);
         assert.equal(runs.length, 2, `${aspect.toFixed(2)}: the M and its marks`);
         assert.ok(![...runs[0].calls, ...runs[1].calls].some(([n]) => n === 'fillText'), 'no text but its name');
-        // the order, read in the whole picture: the double's paint, the trendlines', the candles'
-        const first = firstCandleOf(all), last = lastCandleOf(all), mine = painted(all, isDouble);
-        const back = mine.filter((k) => k < first), front = mine.filter((k) => k > last);
-        assert.ok(back.length > 0 && front.length > 0, `${aspect.toFixed(2)}: the M behind the candles, its marks over them`);
-        assert.equal(back.length + front.length, mine.length, 'nothing of it among the candles');
+        // the order, read in the whole picture: the double's paint, the trendlines', the double's marks, the candles'
+        const mine = painted(all, isDouble), many = painted(runs[0].calls, isDouble).length, back = mine.slice(0, many), front = mine.slice(many);
+        assert.ok(back.length > 0 && front.length > 0, `${aspect.toFixed(2)}: the M and its marks`);
+        assert.ok(mine.at(-1) < firstCandleOf(all), 'all of it under the candles');
         if (level) {
           const levelLine = all.findIndex(([n, color]) => n === 'stroke' && /180,\s*140,\s*255/.test(color));
           assert.ok(levelLine >= 0 && levelLine < back[0], 'after the key level line');
         }
         if (tl) {
-          const trend = painted(all, isTrend), marks = trend.filter((k) => k > last);
+          const trend = painted(all, isTrend);
           assert.ok(trend.length > 0 && back.at(-1) < trend[0], 'behind the trendlines');
-          if (aspect === 16 / 9) assert.ok(marks.length > 0, 'the trendline\'s touch dots are on the wide picture');
-          if (marks.length) assert.ok(front[0] > marks.at(-1), 'its marks over the trendlines\' marks');
+          assert.ok(front[0] > trend.at(-1), 'its marks over the trendlines and their marks');
         }
         const words = all.findIndex(([n, str]) => n === 'fillText' && /CHoCH|BOS/.test(str));
         assert.ok(words > 0 && front.at(-1) < words, 'under the CHoCH / BOS words');
-        const structure = all.findIndex(([n, , , , , color], k) => n === 'fillRect' && k > last && [COLORS.bull, COLORS.bear].includes(color));
+        const structure = all.findIndex(([n, , , , , color], k) => n === 'fillRect' && k > front[0] && [COLORS.bull, COLORS.bear].includes(color));
         assert.ok(structure > 0 && front.at(-1) < structure, 'under the CHoCH / BOS lines');
         for (const r of runs) {
           assert.equal(r.calls.filter(([n]) => n === 'save').length, r.calls.filter(([n]) => n === 'restore').length, 'every run closes what it opens');
@@ -446,10 +454,10 @@ test('the glow: a soft gradient from the tops down to the neckline where the can
 });
 
 /**
- * A run's calls without the fill colour the recorder notes on a clip's rectangle: that rectangle is never filled,
- * the colour is only whatever was drawn before it (the status badge's, another one when the data is not live).
+ * A run's calls without the fill colour the recorder notes on a rectangle's path: what it is painted in is said by the fill or the
+ * stroke after it, that colour is only whatever was drawn before it (the status badge's, another one when the data is not live).
  */
-const clipFree = (calls) => calls.map((x, i) => (x[0] === 'rect' && calls[i + 1]?.[0] === 'clip' ? x.slice(0, 5) : x));
+const clipFree = (calls) => calls.map((x) => (x[0] === 'rect' ? x.slice(0, 5) : x));
 test('the dimmed picture (data not live): the pattern dims with it, once (the same colours: the picture\'s own opacity does it)', () => {
   for (const aspect of SHAPES) {
     const a = runsOf(model({ db: READING }), aspect), b = runsOf(model({ db: READING, live: false }), aspect);

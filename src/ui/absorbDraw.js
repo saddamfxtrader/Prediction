@@ -68,7 +68,7 @@ export function absorbPlace(c, v, { tab, area, right, line, rows }, measure) {
   return [at(tab.x0, tab.y1 + R.apart * line), at(tab.x0, tab.y0 - R.apart * line - h), at(tab.x1 + R.apart * line, (tab.y0 + tab.y1 - h) / 2)].find(fits) ?? null;
 }
 
-/** Draws the row at its place (absorbPlace's), over the candles on a dark plate. colors: { plate, rim, name, line }. */
+/** Draws the row at its place (absorbPlace's), on a dark plate. colors: { plate, rim, name, line }. */
 export function absorbRow(c, v, { x0, x1, y0, y1, names }, line, { text, roundRect, colors }) {
   const R = ABSORB_ROW, cy = (y0 + y1) / 2, wide = R.wide * line, rule = Math.max(1.5, 0.028 * line), alpha = c.globalAlpha;
   roundRect(c, x0, y0, x1 - x0, y1 - y0, 0.1 * line);

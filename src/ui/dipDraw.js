@@ -46,7 +46,7 @@ function sign(c, x, y, r) {
 }
 
 /**
- * Over everything on the candles: the frame and the plate. k: { area, right, line, words: the ends { x1, y1 } of the words at the chart's
+ * Over everything of the chart but the candles: the frame and the plate. k: { area, right, line, words: the ends { x1, y1 } of the words at the chart's
  * top left (the plate goes under those it would lie on), text, measure, roundRect, alpha }. Returns the plate's box (the patterns' names keep clear of it).
  */
 export function dipFront(c, m, { area, right, line, words = [], text, measure, roundRect, alpha }) {
