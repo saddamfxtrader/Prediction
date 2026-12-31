@@ -1,5 +1,6 @@
 import { TREND_DEPTHS } from '../analyzers/trend.js';
 import { amberOf } from '../analyzers/trendLife.js';
+import { stayOf } from '../analyzers/trendSoon.js';
 
 /*
  * Paints the M5 card of the trend line (src/ui/adxCard.js) on the M5 chart: the trend engine's Micro, Middle and Main as
@@ -10,7 +11,8 @@ import { amberOf } from '../analyzers/trendLife.js';
  *  - The words of the drawing: small dots = a side is forming; a filled dot = it started; thicker = stronger; thinner = it is
  *    running out; amber = Main is at risk (src/analyzers/trendLife.js amberOf; without a Main, Middle running out); a white core in it = CONFIRMED on those candles (src/analyzers/trendSure.js); a hollow ring = it ended; a thin grey line = no side (it stays where the last side
  *    was); a double chevron on a dark disc = a FAST CHANGE, pointing the way price went; dashes = the running candle, as it
- *    stands: nothing there is final.
+ *    stands: nothing there is final. A side that comes (or, grey, goes) in the running candle is a circle that fills up: the fuller, the
+ *    likelier it is still so when the candle closes (src/analyzers/trendSoon.js stayOf).
  *  - Their strengths are on the card (its M5 chip), not on the chart.
  *  - A line follows the lowest lows (highest highs) of its last few candles, softly. A candle's place never depends on
  *    the candles after it, so what is drawn does not move later (only the price scale can). No line covers a
@@ -22,6 +24,9 @@ import { amberOf } from '../analyzers/trendLife.js';
 const OFF = Object.freeze({ micro: 0.2, middle: 0.45, main: 0.76 });
 const WIDTH = Object.freeze({ micro: [0.05, 0.1], middle: [0.065, 0.15], main: [0.09, 0.22] });
 const DOT = Object.freeze({ micro: 0.06, middle: 0.085, main: 0.115 });
+/** The same for the circle that fills up in the running candle, and how far its dark rim reaches. */
+const FILL = Object.freeze({ micro: 0.085, middle: 0.1, main: 0.12 }), RIM = 1.42;
+const M5 = 300_000;
 /** The thin grey line without a side. */
 const NONE = 0.024;
 /** Per depth: the candles whose lows (highs) its line keeps clear of, and how fast it comes back to them (a share a candle). */
@@ -228,16 +233,36 @@ export function adxLines(c, at, plan) {
   c.restore();
 }
 
-/** Over the candles: where a side started (filled) and ended (hollow), and the FAST CHANGE marks. */
-export function adxDots(c, at, plan, bg) {
+/**
+ * What comes or goes in the running candle: [{ d, lane, side (0: it goes), p: the chance that it is still so at the close, pt: its point, x, y, r: the
+ * circle's reach, rim and all, from: whether its line comes from under (1) or over it (−1) }]. left: the seconds to the close (unknown: none, the hollow dot as ever). Only right after the card's candle.
+ */
+export function adxNews(at, plan, left) {
+  const i = plan.points.findIndex((p) => p.row?.ahead), now = plan.points[i]?.row, was = plan.points[i - 1]?.row;
+  if (!now || was?.t !== plan.t || now.t !== plan.t + M5) return [];
+  return TREND_DEPTHS.flatMap((d) => {
+    const s = stayOf(d, was[d], now[d], left), lane = s && (s.side || was[d].side), pts = s && at.find((l) => l.d === d && l.lane === lane).pts, pt = pts?.[i];
+    return pt?.t?.dot ? [{ d, lane, ...s, pt, x: pt.x, y: pt.y, from: Math.sign(pts[i - 1].y - pt.y), r: RIM * Math.min(FILL[d] * plan.unit, 0.6 * plan.G.slot) }] : [];
+  });
+}
+
+/** Over the candles: where a side started (filled) and ended (hollow), and the FAST CHANGE marks. news: adxNews's circles, each in its dot's place. */
+export function adxDots(c, at, plan, bg, news = []) {
   const { unit, G: { slot } } = plan, C = at.inks;
   const disc = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, 7); };
   c.save();
   for (const { d, pts } of at) {
     const r = Math.min(DOT[d] * unit, 0.6 * slot);
     if (r < 0.03 * unit) continue;
-    for (const { x, y, t } of pts) {
-      if (t?.dot) {
+    for (const pt of pts) {
+      const { x, y, t } = pt, now = t?.dot ? news.find((n) => n.pt === pt) : null;
+      if (now) {
+        const R = now.r / RIM, rgb = now.side ? C[now.side] : C[0], top = -Math.PI / 2;
+        disc(x, y, now.r); c.fillStyle = bg; c.fill();
+        disc(x, y, R); c.fillStyle = css(mix(C.bg, rgb, 0.25)); c.fill();
+        c.beginPath(); c.moveTo(x, y); c.arc(x, y, R, top, top + (2 * Math.PI * now.p) / 100); c.closePath(); c.fillStyle = css(rgb); c.fill();
+        disc(x, y, R); c.strokeStyle = css(rgb); c.lineWidth = Math.max(1.2, 0.2 * R); c.stroke();
+      } else if (t?.dot) {
         const ring = t.dot === 'ring', hollow = ring || t.soon, rgb = css(ring ? mix(C[t.was], C[0], 0.25) : C[t.side]);
         disc(x, y, r + 0.035 * unit); c.fillStyle = bg; c.fill();
         disc(x, y, hollow ? r - 0.015 * unit : r);

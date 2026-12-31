@@ -326,15 +326,19 @@ test('the card: how sure the side is stands at the box\'s right, clear of the wo
     assert.equal(beside.length, 2, `${at}: the answer and under it the reason`);
     for (const q of beside) { assert.ok(wide(q)[1] <= from, `${q.a[0]} runs into the number: ${at}`); assert.ok(size(q) < size(num[0]), 'the number is the largest'); }
   }
-  for (const M5 of [row(1, 0, 0, 0, SURE), row(1, 1, -1, 1, SURE), row(1, 1, 1, 1, { main: { phase: 'ending', up: 0.6, down: 0.1 } }), row(1, 1, 1, 1)]) assert.ok(!card({ M1: null, M5, M15: row(1, 1, 1, 1) }).calls.some((q) => q.k === 'fillText' && /%/.test(q.a[0])));
+  for (const M5 of [row(1, 0, 0, 0, SURE), row(1, 1, -1, 1, SURE), row(1, 1, 1, 1, { main: { phase: 'ending', up: 0.6, down: 0.1 } }), row(1, 1, 1, 1)]) {
+    const { calls } = card({ M1: null, M5, M15: row(1, 1, 1, 1) }), m1 = calls.find((q) => q.k === 'fillText' && q.a[0] === 'M1').a[1];
+    assert.ok(!calls.some((q) => q.k === 'fillText' && /%/.test(q.a[0]) && q.a[1] < m1), 'none in the answer (M5\'s own, further right, says something else: tests/trendSoon.test.js)');
+  }
 });
 
 test('the card: the hint fills the percent\'s end of the box, behind the number and nothing else, for BULL and BEAR, at every shape; a plain side, CONFIRMED and WAIT have none', () => {
   const rows = (side, p, confirmed = false) => ({ M1: null, M5: row(1, side, side, side, { main: { confirmed, up: side > 0 ? p : 0.02, down: side > 0 ? 0.02 : p } }), M15: row(1, side, side, side) });
-  const ends = (q) => q.calls.filter((x) => x.k === 'fillRect' && [T.bull, T.bear].includes(x.fill));
+  const answer = (list) => { const m1 = list.find((q) => q.k === 'fillText' && q.a[0] === 'M1').a[1]; return (q) => q.a[0] < m1; }; // (left of the timeframes: M5's chip has a bar of its own)
+  const ends = (q) => q.calls.filter((x) => x.k === 'fillRect' && [T.bull, T.bear].includes(x.fill)).filter(answer(q.calls));
   for (const frame of FRAMES) for (const side of [1, -1]) {
     const c = recorder(), L = drawPip(c, { live: true, chart: chartOf([], null), smc: smcOf(null), trend: trendOf(rows(side, 0.75)) }, { width: frame[0], height: frame[1], radius: 60 }), r = L.rows[1], at = `${side} @ ${frame}`;
-    const mine = c.calls.filter((q) => (q.k === 'fillRect' || q.k === 'fillText') && q.a[q.k === 'fillRect' ? 1 : 2] >= r.y && q.a[q.k === 'fillRect' ? 1 : 2] <= r.y + r.h), end = mine.filter((q) => q.k === 'fillRect' && q.fill === T[side > 0 ? 'bull' : 'bear']);
+    const mine = c.calls.filter((q) => (q.k === 'fillRect' || q.k === 'fillText') && q.a[q.k === 'fillRect' ? 1 : 2] >= r.y && q.a[q.k === 'fillRect' ? 1 : 2] <= r.y + r.h), end = mine.filter((q) => q.k === 'fillRect' && q.fill === T[side > 0 ? 'bull' : 'bear']).filter(answer(mine));
     assert.equal(end.length, 1, at);
     const [x, y, w, h] = end[0].a, wide = (q) => { const n = q.a[0].length * 0.6 * parseFloat(/([\d.]+)px/.exec(q.font)[1]); return q.align === 'right' ? [q.a[1] - n, q.a[1]] : [q.a[1], q.a[1] + n]; };
     const num = mine.find((q) => q.a[0] === '75%'), words = mine.filter((q) => q.k === 'fillText' && ['BULL SIDE ONLY', 'BEAR SIDE ONLY', 'M5 + M15'].includes(q.a[0]));

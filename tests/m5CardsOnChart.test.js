@@ -41,13 +41,13 @@ function recorder() {
   for (const name of ['closePath', 'clip', 'setTransform', 'clearRect', 'strokeText']) ctx[name] = () => {};
   ctx.fillRect = (x, y, w, h) => { bars.push({ x, y, w, h, color: ctx.fillStyle }); log([[x, y], [x + w, y + h]], 'fillRect', ctx.fillStyle); };
   ctx.beginPath = () => { path = []; round = null; };
-  ctx.arc = (x, y, r) => { round = path.length ? null : { x, y, r }; path.push([x - r, y - r], [x + r, y + r]); };
+  ctx.arc = (x, y, r, from = 0, to = 7) => { round = path.length ? null : { x, y, r }; ctx.turn = (to - from) / (2 * Math.PI); path.push([x - r, y - r], [x + r, y + r]); };
   ctx.createLinearGradient = (x0, y0, x1, y1) => { const stops = []; return { stops, x0, x1, addColorStop: (at, color) => { assert.ok(at >= 0 && at <= 1); stops.push(color); }, toString: () => `${x0 === x1 ? 'fade' : 'ribbon'} ${[x0, y0, x1, y1]} ${stops}` }; };
   ctx.moveTo = (x, y) => { path.push([x, y]); };
   ctx.lineTo = (x, y) => { path.push([x, y]); };
   ctx.arcTo = (x1, y1, x2, y2) => { path.push([x1, y1], [x2, y2]); };
   ctx.rect = (x, y, w, h) => { rects.push({ x, y, w, h, color: ctx.fillStyle }); path.push([x, y], [x + w, y + h]); };
-  ctx.fill = () => { if (path.length) { fills.push({ at: calls.length, color: ctx.fillStyle, pts: path.slice(), round, ...box(path) }); log(path, 'fill', String(ctx.fillStyle)); } };
+  ctx.fill = () => { if (path.length) { fills.push({ at: calls.length, color: ctx.fillStyle, pts: path.slice(), round, turn: ctx.turn, ...box(path) }); log(path, 'fill', String(ctx.fillStyle)); } };
   ctx.stroke = () => { if (path.length) { strokes.push({ at: calls.length, color: ctx.strokeStyle, width: ctx.lineWidth, dash: ctx.dash.slice(), pts: path.slice(), round, ...box(path) }); log(path, 'stroke', ctx.strokeStyle, ctx.lineWidth, ctx.dash.join()); } };
   ctx.setLineDash = (a) => { ctx.dash = a.slice(); };
   return ctx;
@@ -59,6 +59,7 @@ const { pictureSize } = await import('../src/ui/videoPip.js');
 const { STRUCTURE_STYLE, structureWordOf } = await import('../src/ui/structureDraw.js');
 const { adxOf, adxPlan, adxPlace, adxBetween, adxSegments } = await import('../src/ui/adxDraw.js');
 const { trustOf, TRUST_SIZE } = await import('../src/ui/trendTrust.js');
+const { soonOf, stayOf } = await import('../src/analyzers/trendSoon.js');
 const { buildContext } = await import('../src/session/context.js');
 const { shownStructure, structureOf } = await import('../src/analyzers/structure.js');
 const { trendHistory, trendAhead, TREND_DEPTHS } = await import('../src/analyzers/trend.js');
@@ -67,6 +68,8 @@ const { doubleHistory, doubleReading } = await import('../src/analyzers/doubles.
 
 const SHAPES = [16 / 9, 2.39, 1.3, 1, 0.75, 0.5625, 1 / 2.39];
 const M5 = 300_000, e = 1e-6;
+/** The seconds left of the running candle in every picture here. */
+const LEFT = 120;
 const DATA = JSON.parse(readFileSync(new URL('../mockups/doubles/data/candles.json', import.meta.url), 'utf8'));
 const bar = ([t, o, h, l, c, v]) => ({ t, o, h, l, c, v });
 const REAL = { M1: DATA.M1.map(bar), M5: DATA.M5.map(bar), M15: DATA.M15.map(bar) };
@@ -102,7 +105,7 @@ const adxWith = (x, row) => row && { t: x.adx.t, rows: [...x.adx.rows.slice(0, -
 function model(x, { where = 'pip', smc = x.smc, others = x.others, trend = x.trend, adx = trend.M5 === x.trend.M5 ? x.adx : adxWith(x, trend.M5), bare = false } = {}) {
   const m = {
     live: true, status: statusOf({ connection: 'live', session: true, synced: true, stale: false }), vol: volOf(null),
-    chart: chartOf(where === 'pip' ? x.done.slice(-60) : x.done, x.running, 'M5', bare ? [] : x.ranges, 120, smc),
+    chart: chartOf(where === 'pip' ? x.done.slice(-60) : x.done, x.running, 'M5', bare ? [] : x.ranges, LEFT, smc),
     smc: smcOf({ ...others, M5: smc }), trend: trendOf(trend),
     level: bare ? null : { price: x.running.c * 1.001, role: 'RES', tags: ['PDH', 'EQH'], str: 2, st: 'TESTING', dev: false, d: 0.8, a: 48 },
     trendlines: bare ? null : x.trendlines, doubles: bare ? null : x.doubles,
@@ -139,15 +142,16 @@ function cardSays(m) {
 }
 const inkOf = (hex) => { const n = parseInt(hex.slice(1), 16); return `rgb(${n >> 16},${(n >> 8) & 255},${n & 255})`; };
 const adxInk = (color) => String(color).startsWith('rgb('); // only the ADX lines are drawn in these
-/** What the chart shows of the ADX: parts: its strokes [{ color, w, dash, pts }], dots: [{ x, y, r, hollow, color }], chevrons: [{ x, y, up, color, disc: the radius of the disc it is on }], its words. */
+/** What the chart shows of the ADX: parts: its strokes [{ color, w, dash, pts }], dots: [{ x, y, r, hollow, color }], chevrons: [{ x, y, up, color, disc: the radius of the disc it is on }], pies: the circles that fill up [{ x, y, p, color }], its words. */
 function adxSaid({ c, L }) {
   const candles = c.fills.find((f) => [COLORS.bull, COLORS.bear].includes(f.color) && f.pts.length >= 4 && inChart(L, f))?.at ?? Infinity; // (the lines are drawn before them, the marks after)
   const mine = [...c.fills.map((f) => ({ ...f, fill: true })), ...c.strokes].filter((q) => adxInk(q.color) && q.y1 >= L.chart.y && q.y0 <= L.chart.y + L.chart.h).map((q) => ({ ...q, after: q.at > candles }));
-  const chevron = (q) => q.after, open = mine.filter((q) => !q.round);
+  const chevron = (q) => q.after && !q.fill, open = mine.filter((q) => !q.round), pies = open.filter((q) => q.after && q.fill).map((q) => ({ x: q.pts[0][0], y: q.pts[0][1], p: Math.round(100 * q.turn), color: q.color }));
   return {
-    parts: open.filter((q) => !chevron(q)).map((q) => ({ color: q.color, w: q.width, dash: q.dash.length > 0, pts: q.pts })),
+    pies,
+    parts: open.filter((q) => !q.after).map((q) => ({ color: q.color, w: q.width, dash: q.dash.length > 0, pts: q.pts })),
     chevrons: open.filter(chevron).map((q) => ({ x: q.pts[1][0], y: q.pts[1][1], up: q.pts[1][1] < q.pts[0][1], color: q.color, disc: (1.25 / 0.55) * (q.pts[2][0] - q.pts[1][0]) })),
-    dots: mine.filter((q) => q.round).map((q) => ({ ...q.round, hollow: !q.fill, color: q.color, after: q.after })),
+    dots: mine.filter((q) => q.round && !pies.some((p) => p.x === q.round.x && p.y === q.round.y)).map((q) => ({ ...q.round, hollow: !q.fill, color: q.color, after: q.after })),
     words: c.texts.filter((t) => DEPTH.test(t.str) || t.str === 'ADX'), // (no name of a depth is written anywhere)
   };
 }
@@ -373,9 +377,12 @@ function looksRight(x, r, said, i, at, seen = {}) {
         else assert.ok(far(l.color, own) < far(l.color, AMBER), `${at} ${z.d}: ${l.color}`);
       }
     });
-    // the dots: a full one where a side starts (hollow on the running candle), a ring where one ended, small ones while it forms
+    // the dots: a full one where a side starts, a ring where one ended, small ones while it forms; on the running candle, for what comes or goes there,
+    // a circle filled as far as it is likely to stay so (src/analyzers/trendSoon.js), grey for a side that goes
     const big = said.dots.filter((q) => q.after && Math.abs(q.x - px) < 0.01 && (lane > 0 ? q.y > k.y0 : q.y < k.y1)).sort((a, b) => lane * (a.y - b.y));
-    const marks = here.filter((z) => z.L.dot).map((z) => (z.L.dot === 'full' && !run ? 'full' : 'ring'));
+    const stay = (z) => (run && !z.L.gone ? stayOf(z.d, prev[z.d], z.q, LEFT) : null), marks = here.filter((z) => z.L.dot && !stay(z)).map((z) => z.L.dot), pies = said.pies.filter((q) => Math.abs(q.x - px) < 0.01 && (lane > 0 ? q.y > k.y0 : q.y < k.y1)).sort((a, b) => lane * (a.y - b.y));
+    assert.deepEqual(pies.map((q) => [q.p, q.color]), here.filter((z) => z.L.dot && stay(z)).map((z) => [stay(z).p, inkOf(SIDE[z.q.side])]), `${at}: circles of lane ${lane}`);
+    for (const q of pies) seen[q.color === inkOf(SIDE[0]) ? 'goes' : 'comes'] = 1;
     assert.deepEqual(big.filter((q) => !said.chevrons.some((v) => Math.abs(v.x - px) < 0.01 && Math.abs(v.y - q.y) < q.r && Math.abs(v.disc - q.r) < 1e-6)).map((q) => (q.hollow ? 'ring' : 'full')), marks, `${at}: dots of lane ${lane}`);
     const small = said.dots.filter((q) => !q.after && Math.abs(q.x - px) < 0.01 && (lane > 0 ? q.y > k.y0 : q.y < k.y1));
     assert.equal(small.length, here.filter((z) => z.L.sign === 'dots').length, `${at}: forming`);
@@ -393,7 +400,7 @@ const far = (a, b) => { const [p, q] = [a, b].map((c) => c.match(/\d+/g).map(Num
 const z0 = (here) => here.some((z) => z.L.dot === 'full');
 const rowsOf = (x) => new Map([...x.adx.rows, ...x.adx.ahead].map((r) => [r.t, r]));
 
-test('each ADX line has one point per candle and shows step by step what its depth does: dots forming, a filled dot at the start, thicker, amber while Main is at risk, a ring at the end, grey without a side; a double chevron at a FAST CHANGE; dashed on the running candle', () => {
+test('each ADX line has one point per candle and shows step by step what its depth does: dots forming, a filled dot at the start, thicker, amber while Main is at risk, a ring at the end, grey without a side; a double chevron at a FAST CHANGE; dashed on the running candle, a filling circle for what comes or goes there', () => {
   const seen = {}; let n = 0;
   for (const T of MOMENTS) for (const [where, view, aspect] of [['pip', undefined, 16 / 9], ['pip', undefined, 0.75], ['board', { offset: 0 }, 1], ['board', { offset: 7 }, 1], ['board', { offset: 0, slot: 14 }, 1]]) {
     const x = moment(T), r = draw(model(x, { where }), view, aspect), said = adxSaid(r), { mid, right, candles } = placesOf(x, r);
@@ -408,6 +415,7 @@ test('each ADX line has one point per candle and shows step by step what its dep
   for (const d of TREND_DEPTHS) for (const phase of ['flat', 'end', 'rising', 'steady', 'weakening', 'ending']) assert.ok(seen[`${d} ${phase}`], `${d} ${phase} is among the real moments`);
   assert.ok(seen['middle forming'] && seen['main forming'] && !seen['micro forming'] && seen.start && seen.fast);
   assert.ok(seen['main amber'] && seen['middle amber'] && !seen['micro amber']);
+  assert.ok(seen.comes && seen.goes);
 });
 
 /** The strokes of the CONFIRMED core on the chart (white, under the candles): each { x: where it ends, y, w, pts }. */
