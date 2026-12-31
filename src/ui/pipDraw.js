@@ -61,8 +61,9 @@
  *  - On the chart, the M5 chip of the trend line (src/ui/adxDraw.js; only with model.adx): the trend engine's Micro,
  *    Middle and Main as three lines, one point per candle: a bullish side under the candles, a bearish one over them; small
  *    dots while a side forms, a dot where it starts, thicker the stronger it is, thinner and amber as it runs out, a
- *    ring where it ended, dashes on the running candle; near its head how sure each is, in percent (src/ui/trendTrust.js), as
- *    on the trend line's M5 chip. Unknown on the card: nothing. M1's and M15's trend is never on the chart.
+ *    ring where it ended, dashes on the running candle, and there a circle that fills up where a side comes or goes: how likely it stays
+ *    so; near its head how sure each is, in percent (src/ui/trendTrust.js), as
+ *    on the trend line's M5 chip, and under Main's a small bar: the next 30 minutes (src/analyzers/trendSoon.js). Unknown on the card: nothing. M1's and M15's trend is never on the chart.
  *  - On the chart, the micro trendlines (src/analyzers/trendlines.js, drawn by src/ui/trendDraw.js;
  *    only with model.trendlines): short aqua diagonal lines behind the candles along the swings of a
  *    small leg, their touches, breaks and retests as small marks over the candles. None: the chart as ever.
@@ -132,7 +133,7 @@ import { patternsOf, patternBack, patternFront, patternSpots } from './patternDr
 import { engulfOf, engulfBack, frameSpots } from './engulfDraw.js';
 import { patternNames } from './patternName.js';
 import { lineSpan, structureLine, structureWords } from './structureDraw.js';
-import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxDots, adxSegments } from './adxDraw.js';
+import { adxOf, adxPlan, adxScale, adxPlace, adxLines, adxNews, adxDots, adxSegments } from './adxDraw.js';
 import { trendOf, trendRow, TREND_ROW, TREND_H } from './adxCard.js';
 import { adxTrust } from './trendTrust.js';
 import { scoreOf, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
@@ -1010,7 +1011,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (tlG) trendFront(c, TL, tlG); // their marks over the candles, under the structure lines and words
   if (dbG) doubleFront(c, DB, dbG); // its marks over the candles, under the structure lines and words
   if (cpG) patternFront(c, CP, cpG); // its marks, as the double tops'
-  if (adx) adxDots(c, adx, AX, COLORS.bg); // where the depths' sides started and ended
+  const news = adx ? adxNews(adx, AX, ch.left) : []; // what comes or goes in the running candle, and how likely it stays so
+  if (adx) adxDots(c, adx, AX, COLORS.bg, news); // where the depths' sides started and ended
   // the latest BOS and CHoCH lines (E's on top of I's, the lit half on top), then their words (those first)
   for (const { b, span } of marks) structureLine(c, b, span, py, line, COLORS);
   clipOff();
@@ -1101,7 +1103,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
       lines: [...rules, ...(tlG ? trendSegments(TL, tlG) : []), ...(adx ? adxSegments(adx) : [])], text: rimmed, measure });
   }
   // how sure each trend line is, in it near its head: clear of all of that (none of it moves for a number)
-  if (adx) adxTrust(c, adx, AX, [...taken, ...breakAt, ...(plateAt ? [plateAt] : []), ...names].filter(Boolean), { text, measure, font });
+  if (adx) adxTrust(c, adx, AX, [...taken, ...breakAt, ...(plateAt ? [plateAt] : []), ...names].filter(Boolean), { text, measure, font }, news);
   if (ex.move) moveBar(c, ex.move, { box: { x0: right, x1: ex.width, y0: area.y, y1: area.y + area.h }, py, line }, { roundRect }); // the Expected Move, right of the candles
   if (poolAt && ex.liquidity) liquidityHeads(c, ex.liquidity, { x: right, x1: ex.width, y0: area.y, y1: area.y + area.h, py, line }); // where the two pools are, there too
   if (ex.foot) footColumn(c, ex.foot, { area, line, more: under }, { text, measure, roundRect }); // the Footprint, left of the candles

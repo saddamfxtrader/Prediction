@@ -2,9 +2,9 @@
 
 পুরো প্রজেক্টের প্রতিটি Engine, Module ও Feature-এর তালিকা। প্রতিটি নাম ও কাজ Source Code থেকে নেওয়া এবং README-র সাথে মেলানো।
 
-- মোট: **৪২টি Engine**, **৮৯টি Module**, **৪১৩টি Feature**
+- মোট: **৪২টি Engine**, **৮৯টি Module**, **৪১৪টি Feature**
 - যাচাই: প্রতিটি File Path ও ফাংশনের নাম এই সংস্করণের কোডে আছে কি না, script দিয়ে মেলানো হয়েছে
-- টেস্ট: `npm test`-এ ১,০৩১টির সবগুলো পাস (৩০ ডিসেম্বর ২০২৬)
+- টেস্ট: `npm test`-এ ১,০৪০টির সবগুলো পাস (৩১ ডিসেম্বর ২০২৬)
 
 ## কীভাবে ব্যবহার করবেন
 
@@ -24,7 +24,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 
 ### Status-এর মানে
 
-- ✅ Active (অ্যাপে চালু): ৩১২টি
+- ✅ Active (অ্যাপে চালু): ৩১৩টি
 - ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই): ২৩টি
 - 🟡 Active, কিন্তু পর্দায় দেখানো হয় না (Internal): ৬টি
 - ⏸️ Implemented, কিন্তু বন্ধ রাখা (Switched off): ১টি
@@ -68,7 +68,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 9. `TLR` M1 & M15 Trendline Rows Engine: ৩টি Feature
 10. `LEN` Row Lean Engine: ৩টি Feature
 11. `DIV` Regular Divergence Engine: ৬টি Feature
-12. `TRD` Trend Engine (ADX v2): ১৬টি Feature
+12. `TRD` Trend Engine (ADX v2): ১৭টি Feature
 13. `VLT` Market Volatility Engine: ৪টি Feature
 14. `RSI` RSI Pullback Engine: ১৩টি Feature
 15. `FLW` Volume Intelligence Engine (FLOW): ১০টি Feature
@@ -1093,7 +1093,7 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
     - কাজ: প্রতি টাইমফ্রেমে তিন গভীরতার ট্রেন্ড মাপে: Micro (EMA 4), Middle (EMA 13), Main (EMA 55)। শুধু বন্ধ ক্যান্ডেলে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `RNG-002` Wilder ATR Series (Shared Yardstick), `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed
-    - Used by: `TRD-002`, `TRD-003`, `TRD-006`, `TRD-007`, `TRD-009`, `TRD-010`, `TRD-012`, `DIP-001`, `DIP-003`, `FIV-003`, `RES-006`, `LAB-003`
+    - Used by: `TRD-002`, `TRD-003`, `TRD-006`, `TRD-007`, `TRD-009`, `TRD-010`, `TRD-012`, `TRD-017`, `DIP-001`, `DIP-003`, `FIV-003`, `RES-006`, `LAB-003`
     - 🔒 Frozen: `src/analyzers/trend.js`
 
 90. **Trend Strength Score & Levels**
@@ -1115,7 +1115,7 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
     - কাজ: ট্রেন্ডের জীবনচক্রের আট অবস্থা ধরে: flat, forming, start, rising, steady, weakening, ending, end।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `TRD-001` Micro / Middle / Main Trend Detector, `TRD-002` Trend Strength Score & Levels
-    - Used by: `TRD-004`, `TRD-005`, `TRD-009`, `TRD-014`, `TRD-015`
+    - Used by: `TRD-004`, `TRD-005`, `TRD-009`, `TRD-014`, `TRD-015`, `TRD-017`
     - 🔒 Frozen: `src/analyzers/trendLife.js`
 
 92. **FAST CHANGE Detector**
@@ -1147,7 +1147,7 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
     - কাজ: চলতি ক্যান্ডেল এখনই বন্ধ হলে M5-এর ট্রেন্ড কেমন হতো তা কাটা দাগে দেখায়; পাকা ফল নয়।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `TRD-001` Micro / Middle / Main Trend Detector
-    - Used by: `TRD-012`, `TRD-015`
+    - Used by: `TRD-012`, `TRD-015`, `TRD-017`
     - 🔒 Frozen: `src/analyzers/trend.js`
 
 ### Module: Trend Certainty Module
@@ -1236,29 +1236,39 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
      - Feature ID: `TRD-014`
      - Engine › Module: Trend Engine (ADX v2) › Trend Display Module
      - File: `src/ui/adxCard.js` (`trendOf`, `trendRow`, `TREND_H`)
-     - কাজ: E/I লাইনের ঠিক ওপরের সারি: বাঁয়ে সিদ্ধান্ত ও কারণ (বা CONFIRMED), তারপর M1, M5 ও M15-এর চিপে তিনটি চিহ্ন, প্রতিটির পাশে তার ভরসার % ও এক শব্দ।
+     - কাজ: E/I লাইনের ঠিক ওপরের সারি: বাঁয়ে সিদ্ধান্ত ও কারণ (বা CONFIRMED), তারপর M1, M5 ও M15-এর চিপে তিনটি চিহ্ন, প্রতিটির পাশে তার ভরসার % ও এক শব্দ। M5-এর নিচে লাইন আরও ৩০ মিনিট টেকার % ও দাগ।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `TRD-011` 70% Early Trend Hint, `TRD-012` Trend Feed, `TRD-003` Trend Life-Cycle Phases, `TRD-005` Main Trend At-Risk Warning (Amber), `TRD-009` Combined Trend Word, `TRD-016` Trend Line Trust %
+     - Depends on: `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `TRD-011` 70% Early Trend Hint, `TRD-012` Trend Feed, `TRD-003` Trend Life-Cycle Phases, `TRD-005` Main Trend At-Risk Warning (Amber), `TRD-009` Combined Trend Word, `TRD-016` Trend Line Trust %, `TRD-017` Trend Line Outlook (30-Minute Life, Birth & Candle-Close Hold)
      - Used by: `PIC-001`, `LAB-003`
 
 103. **M5 Trend Lines on Chart (Micro, Middle, Main)**
      - Feature ID: `TRD-015`
      - Engine › Module: Trend Engine (ADX v2) › Trend Display Module
-     - File: `src/ui/adxDraw.js` (`adxOf`, `adxPlan`, `adxLines`, `adxDots`, `adxPlace`)
-     - কাজ: M5 চার্টে তিনটি লাইন আঁকে: bullish হলে ক্যান্ডেলের নিচে, bearish হলে ওপরে। যত মোটা তত শক্তিশালী; CONFIRMED হলে সাদা মাঝখান, চলতি ক্যান্ডেলে কাটা দাগ।
+     - File: `src/ui/adxDraw.js` (`adxOf`, `adxPlan`, `adxLines`, `adxDots`, `adxPlace`, `adxNews`)
+     - কাজ: M5 চার্টে তিনটি লাইন আঁকে: bullish হলে ক্যান্ডেলের নিচে, bearish হলে ওপরে। যত মোটা তত শক্তিশালী; CONFIRMED হলে সাদা মাঝখান, চলতি ক্যান্ডেলে কাটা দাগ, আর সেখানে দিক শুরু বা শেষ হলে ভরতে থাকা গোল।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `TRD-003` Trend Life-Cycle Phases, `TRD-004` FAST CHANGE Detector, `TRD-005` Main Trend At-Risk Warning (Amber), `TRD-006` Running Candle Trend Preview, `TRD-008` CONFIRMED Trend Grade
+     - Depends on: `TRD-003` Trend Life-Cycle Phases, `TRD-004` FAST CHANGE Detector, `TRD-005` Main Trend At-Risk Warning (Amber), `TRD-006` Running Candle Trend Preview, `TRD-008` CONFIRMED Trend Grade, `TRD-017` Trend Line Outlook (30-Minute Life, Birth & Candle-Close Hold)
      - Used by: `TRD-016`, `PIC-001`, `LAB-004`
 
 413. **Trend Line Trust %**
      - Feature ID: `TRD-016`
      - Engine › Module: Trend Engine (ADX v2) › Trend Display Module
      - File: `src/ui/trendTrust.js` (`trustOf`, `adxTrust`, `TRUST_SIZE`, `TRUST_LOW`, `TRUST_LEAN`)
-     - কাজ: M5-এর তিন লাইনের মাথার কাছে, আর কার্ডের নয়টি চিহ্নের পাশে, ওই ট্রেন্ড এখন সত্যিই ওই দিকে থাকার সম্ভাবনা লেখে। চার্টে Micro-র হরফ সবচেয়ে ছোট, Main-এর সবচেয়ে বড়।
+     - কাজ: M5-এর তিন লাইনের মাথার কাছে, আর কার্ডের নয়টি চিহ্নের পাশে, ওই ট্রেন্ড এখন সত্যিই ওই দিকে থাকার সম্ভাবনা লেখে। চার্টে Micro-র হরফ সবচেয়ে ছোট, Main-এর সবচেয়ে বড়। Main-এর নিচে ৩০ মিনিটের দাগ, তার চলতি ক্যান্ডেলের গোলের পাশে ছোট %।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `TRD-007` Trend Direction Certainty %, `TRD-008` CONFIRMED Trend Grade, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main)
+     - Depends on: `TRD-007` Trend Direction Certainty %, `TRD-008` CONFIRMED Trend Grade, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `TRD-017` Trend Line Outlook (30-Minute Life, Birth & Candle-Close Hold)
      - Used by: `TRD-014`, `PIC-001`
      - Note: % ট্রেড জেতার সম্ভাবনা নয়। Sideways-এর % দেখানো হয় না, কারণ Main-এ সেটি বাড়িয়ে বলে।
+
+414. **Trend Line Outlook (30-Minute Life, Birth & Candle-Close Hold)**
+     - Feature ID: `TRD-017`
+     - Engine › Module: Trend Engine (ADX v2) › Trend Display Module
+     - File: `src/analyzers/trendSoon.js` (`soonOf`, `stayOf`, `SOON_CANDLES`)
+     - কাজ: M5 Main-এর লাইন আরও ৩০ মিনিট টেকার সম্ভাবনা, দিক না থাকলে লাইন হওয়ার সম্ভাবনা, আর চলতি ক্যান্ডেলে দেখা নতুন দিক (বা দিক শেষ হওয়া) ক্যান্ডেল বন্ধ হলেও থাকার সম্ভাবনা হিসাব করে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `TRD-001` Micro / Middle / Main Trend Detector, `TRD-003` Trend Life-Cycle Phases, `TRD-006` Running Candle Trend Preview
+     - Used by: `TRD-014`, `TRD-015`, `TRD-016`
+     - Note: লাইনের কথা বলে, দাম বা ট্রেডে লাভের নয়। শুধু পড়ে, ইঞ্জিনের কিছু বদলায় না। মাপা ফল: `mockups/line-future/README.md`।
 
 ---
 

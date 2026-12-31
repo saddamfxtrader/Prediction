@@ -1,7 +1,8 @@
 import { TREND_DEPTHS } from '../analyzers/trend.js';
 import { TREND_PHASES, amberOf } from '../analyzers/trendLife.js';
 import { trendWord, trendBias, HINT_ON } from '../analyzers/trendBias.js';
-import { trustOf } from './trendTrust.js';
+import { soonOf } from '../analyzers/trendSoon.js';
+import { trustOf, TRUST_LOW } from './trendTrust.js';
 
 /*
  * The trend line under the chart (right above the E / I line): one answer at its left, then M1 · M5 · M15. Only canvas
@@ -15,6 +16,8 @@ import { trustOf } from './trendTrust.js';
  *    (src/ui/trendTrust.js: white: CONFIRMED; grey: under 50, or a side it has not got yet), and
  *    under them the word for the three together (TREND, PULLBACK, DEEP PULLBACK, PAUSE, SWING, SIDEWAYS). The chip is tinted by
  *    Main's side, the deeper the stronger (Main's strength, 0 – 99); an amber edge: Main is ending. Unknown: a dashed edge and "––".
+ *  - M5's chip alone: the next 30 minutes (src/analyzers/trendSoon.js soonOf) as a bar along its bottom edge and, under its label, in percent (grey
+ *    under 50): how likely Main keeps its side or, without one, how likely it takes the one it leans to. The same bar as under Main's number on the chart.
  *  - A mark: ▲ ▼ the side is on, hollow: ending, hollow and dashed: forming, a bar: no side. Amber (its rim, and for Main the
  *    word too) has one meaning: Main is at risk (src/analyzers/trendLife.js amberOf; without a Main, Middle running out). A white rim: that depth's side is CONFIRMED. The same language as M5's lines on the chart (src/ui/adxDraw.js), from the same row.
  */
@@ -113,13 +116,24 @@ export function trendRow(c, t, r, line, { text, measure, roundRect, alpha, color
   const x0 = r.x + aw + W.gap * line, gap = W.gap * u, cell = (r.x + r.w - x0 - 2 * gap) / TREND_ROW.length;
   TREND_ROW.forEach((id, i) => {
     const q = t[id], x = x0 + i * (cell + gap), cx = x + W.label * u, cw = cell - W.label * u, main = q?.main;
-    text(c, id, cx - 0.1 * u, mid, 0.32 * u, T.label, { align: 'right' });
+    const soon = id === 'M5' && q ? soonOf(main) : null; // (only M5's was learnt)
+    text(c, id, cx - 0.1 * u, soon ? y + 0.34 * h : mid, 0.32 * u, T.label, { align: 'right' });
+    if (soon) text(c, `${soon.p}%`, cx - 0.08 * u, y + 0.76 * h, 0.26 * u, soon.p < TRUST_LOW ? T.na : tone(soon.side), { align: 'right' });
     if (!q) {
       chip(cx, cw, null, alpha(T.na, 0.6), [0.076 * line, 0.063 * line]);
       text(c, '––', cx + cw / 2, mid, 0.4 * u, T.na, { align: 'center' });
       return;
     }
-    chip(cx, cw, main.side ? alpha(tone(main.side), 0.1 + 0.34 * Math.min(1, main.strength / 95)) : alpha(T.na, 0.12), main.phase === 'ending' ? T.warn : null);
+    chip(cx, cw, main.side ? alpha(tone(main.side), 0.1 + 0.34 * Math.min(1, main.strength / 95)) : alpha(T.na, 0.12));
+    if (soon) {
+      const high = 0.08 * u;
+      c.save();
+      roundRect(c, cx, y, cw, h, rad); c.clip();
+      c.fillStyle = alpha(tone(soon.side), 0.28); c.fillRect(cx, y + h - high, cw, high);
+      c.fillStyle = tone(soon.side); c.fillRect(cx, y + h - high, (cw * soon.p) / 100, high);
+      c.restore();
+    }
+    if (main.phase === 'ending') chip(cx, cw, null, T.warn);
     // the three marks, each with its number right behind it, in one row in the chip's middle (shrunk together when it is too narrow)
     const says = TREND_DEPTHS.map((d) => trustOf(q[d])), wide = says.map((s, j) => 1.2 * MARKS.size[j] * u + (s ? MARKS.near * u + measure(c, String(s.p), MARKS.num * u) : 0));
     const all = wide[0] + wide[1] + wide[2] + 2 * MARKS.gap * u, f = Math.min(1, (cw - 0.12 * u) / all);
