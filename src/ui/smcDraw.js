@@ -8,7 +8,7 @@ import { fiveFront } from './fiveDraw.js';
  *  - Left of the candles, under the Footprint's column: which way M1, M5 and M15 go (three arrow heads in this order, without letters) and where price stands between the range's top (premium: red) and bottom (discount: green), a thin needle on an upright bar, under the arrows or, in little room, beside them, in the strip's middle; under it SMC, how many of the layers are full (6/10) and the % of the
  *    side that is ahead, with its arrow head (it may be the other way than the setup, whose way the layers' colour tells; a new signal: both sides'). A wide window has room for one of the two there: then the first, and the count and the % stand in the gap.
  *  - In the gap right under the candles: the layers, always in the same order. Full, half full, empty, a dot: not known. Their colour is pale until M5 has turned (the layer SHIFT), and strong from then on. Before them what the setup waits for (WAITS M1), or what became of the last signal.
- *  - On the chart only what belongs to a price: the zone's thin bracket with its name, a small hook where the stops were taken and, with a signal, two thin lines: where it is wrong (a cross) and where it is to go (a ring).
+ *  - On the chart only what belongs to a price: the zone's thin bracket with its name, a small hook where the stops were taken (where no candle and no word covers it) and, with a signal, two thin lines: where it is wrong (a cross) and where it is to go (a ring).
  *  - A NEW signal: its plate at the lower left, the layers' names beside their cells, both sides' %. STRONG is filled, a plain one dark with a rim, all layers full has its count on white and a white frame.
  *    Later (RUNNING) the plate is gone, its words stand quietly in the gap.
  *  - Where the five-minute call's plate stands it draws nothing; while it has its frame round the chart, the plate is smaller and stands clear of that frame.
@@ -144,17 +144,35 @@ function nameAt(c, G, str, Z, keep) {
   return ok.map(([r, k]) => [under(G, r) + k, r]).sort((p, q) => p[0] - q[0])[0]?.[1] ?? null;
 }
 
-/** Where the stops were taken: a small hook on that candle, under its low or over its high. */
-function hookAt(G, a) {
-  const w = a.sweep, { area, line, py, objs } = G, x = w && !over(a) && !runs(a) ? xOf(G, w.t) : null; if (x === null) return null;
-  const b = objs.find((q) => w.t >= q.t && w.t < q.t + M5), s = 0.13 * line, y = py(w.side > 0 ? b.l : b.h) + w.side * 0.14 * line, tip = y - w.side * 1.2 * s;
-  return y > area.y + area.h - 1.1 * s || y < area.y + 1.1 * s ? null : { x, y, s, d: w.side, r: { x0: x - s, x1: x + 1.6 * s, y0: Math.min(y, tip) - 0.2 * s, y1: Math.max(y, tip) + 1.1 * s } };
+/** The hook's sizes, in lines: s the bow's half width, off how far its middle stands from the wick's end, ink and rim its line and the dark edge under it, air what it keeps from candles and words; far: how far it may be moved from its first place; more: how much further to be clear of every price of the running candle. */
+export const SMC_HOOK = Object.freeze({ s: 0.13, off: 0.14, ink: 0.04, rim: 0.1, air: 0.02, far: 2.4, more: 1.2 });
+/** Where it may stand, the nearest first: [aside, away from the candle (in lines), the arrow head right (1) or left (−1) of the middle, how far that is]. Aside counts more: it shall stay at its own candle. */
+const HOOK_PLACES = (() => {
+  const list = []; for (let i = -15; i <= 60; i++) for (let k = -10; k <= 10; k++) for (const turn of [1, -1]) { const x = 0.06 * k, y = 0.04 * i, far = (y < 0 ? -1.5 * y : y) + 1.6 * Math.abs(x) + (turn < 0 ? 0.03 : 0); if (far <= SMC_HOOK.far) list.push([x, y, turn, far]); }
+  return Object.freeze(list.sort((p, q) => p[3] - q[3]));
+})();
+/** The room its ink takes: the bow, and the arrow head over its one end. */
+const hookParts = (x, y, s, d, turn, e) => { const arm = [x + turn * 0.45 * s, x + turn * 1.55 * s], box = (x0, x1, u, v) => ({ x0: x0 - e, x1: x1 + e, y0: Math.min(u, v) - e, y1: Math.max(u, v) + e }); return [box(x - s, x + s, y, y + d * s), box(Math.min(...arm), Math.max(...arm), y - d * 1.15 * s, y)]; };
+/**
+ * Where the stops were taken: a small hook at that candle's low or high. The candles are drawn over everything, so it stands where none of them comes, nor any word (taken): the nearest such place to the wick's end; where there is one
+ * not much further, clear of the white line at every price of the running candle too. null: its candle, or its low or high, is not on the chart, or there is no such place.
+ */
+function hookAt(G, a, taken) {
+  const w = a.sweep, { area, line, py, objs, now } = G, x = w && !over(a) && !runs(a) ? xOf(G, w.t) : null; if (x === null) return null;
+  const b = objs.find((q) => w.t >= q.t && w.t < q.t + M5), d = w.side, s = SMC_HOOK.s * line, end = py(d > 0 ? b.l : b.h), e = (SMC_HOOK.ink / 2 + SMC_HOOK.air) * line; if (end < area.y || end > area.y + area.h) return null;
+  const near = { x0: x - 3 * line, x1: x + 3 * line, y0: end - 3 * line, y1: end + 3 * line }, run = objs.at(-1), X1 = G.midOf(objs.length - 1);
+  const all = now ? [{ x0: X1 - G.slot / 2, x1: X1 + G.slot / 2, y0: py(run.h) - e, y1: py(run.l) + e }] : [], full = [...G.solid, ...all, ...taken].filter((r) => hits(r, [near])); // (the running candle: its whole column from high to low, so that the hook does not go to and fro with the trades)
+  const at = ([dx, dy, turn, far]) => { const X = x + dx * line, Y = end + d * (SMC_HOOK.off + dy) * line; return { x: X, y: Y, s, d, turn, far, parts: hookParts(X, Y, s, d, turn, e) }; };
+  const free = (h, more = []) => h.parts.every((r) => r.x0 >= area.x && r.x1 <= G.right && r.y0 >= area.y && r.y1 <= area.y + area.h && !hits(r, full) && !hits(r, more));
+  let best = null; for (const q of HOOK_PLACES) { const h = at(q); if (free(h)) { best = h; break; } } if (!best) return null;
+  if (now) for (const q of HOOK_PLACES) { if (q[3] > best.far + SMC_HOOK.more) break; const h = at(q); if (free(h, [now.candle])) { best = h; break; } } // (not for the price now alone: it would go to and fro with the trades)
+  const [p, q] = best.parts; return { ...best, r: { x0: Math.min(p.x0, q.x0), x1: Math.max(p.x1, q.x1), y0: Math.min(p.y0, q.y0), y1: Math.max(p.y1, q.y1) } };
 }
-function hookDraw(c, G, { x, y, s, d }) {
-  c.lineCap = 'round';
-  for (const [w, ink] of [[0.1, C.dark], [0.04, C.text]]) {
+function hookDraw(c, G, { x, y, s, d, turn }) {
+  const X = (k) => x + turn * k * s, Y = (k) => y - d * k * s; c.lineCap = 'round';
+  for (const [w, ink] of [[SMC_HOOK.rim, C.dark], [SMC_HOOK.ink, C.text]]) {
     c.lineWidth = w * G.line; c.strokeStyle = ink; c.beginPath(); c.arc(x, y, s, d > 0 ? 0 : Math.PI, d > 0 ? Math.PI : 2 * Math.PI);
-    c.moveTo(x + s, y); c.lineTo(x + s, y - d * 1.1 * s); c.moveTo(x + 0.45 * s, y - d * 0.6 * s); c.lineTo(x + s, y - d * 1.15 * s); c.lineTo(x + 1.55 * s, y - d * 0.6 * s); c.stroke();
+    c.moveTo(X(1), y); c.lineTo(X(1), Y(1.1)); c.moveTo(X(0.45), Y(0.6)); c.lineTo(X(1), Y(1.15)); c.lineTo(X(1.55), Y(0.6)); c.stroke();
   }
   c.lineCap = 'butt';
 }
@@ -208,14 +226,13 @@ function plateDraw(c, G, a, at, { u, pad, t, s, w1, w2, n }) {
 /* ---------- the whole of it ---------- */
 
 /**
- * a: smcSignalOf's. now: false while the dashboard's chart is scrolled back to older candles: what is of now is not drawn over those. → its five parts, called in this order while pipDraw draws the chart:
+ * a: smcSignalOf's. now: false while the dashboard's chart is scrolled back to older candles: what is of now is not drawn over those. → its four parts, called in this order while pipDraw draws the chart:
  *  back(c, G)  behind the candles: the zone.
- *  mark(c, G)  before any word: the hook, so that the rows at the top left, the key level's label and the tiles lie over it, never it over them.
  *  place(c, G) → the boxes it takes on the chart, for every word after it to keep clear of.
  *  front(c, G) its marks and its plate, and the gap below the candles. (The candles themselves are drawn after all of it.)
  *  strip(c, G) left of the candles.
  * G: the chart as pipDraw has it: { py, midOf, objs, list, area, right, slot, line, text, rimmed, measure, roundRect, alpha }; from place on also { taken, topWords, tiles, foot, event, lower, five, breaks }: the boxes taken so far,
- * those the plates at the top right keep under, those the Break Watch's words keep clear of, the Footprint, the event's place, the lines the Whale Tracker takes under it, and the engines that draw later.
+ * those the plates at the top right keep under, those the Break Watch's words keep clear of, the Footprint, the event's place, the lines the Whale Tracker takes under it, the engines that draw later, now (the line at the price now: priceRoom's) and solid (the candles' boxes).
  */
 export function smcPicture(a, now = true) {
   const color = tone(a.side), done = over(a), plated = lit(a) && now;
@@ -247,8 +264,6 @@ export function smcPicture(a, now = true) {
   return {
     back(c, G) { zone = now ? zoneAt(G, a) : null; if (zone) zoneDraw(c, G, a, zone); },
 
-    mark(c, G) { hook = now ? hookAt(G, a) : null; if (hook) hookDraw(c, G, hook); },
-
     place(c, G) {
       const { line, area, right, measure } = G, top = area.y + area.h, others = othersOf(c, G), mine = []; frame = others.frame; stripOf(G);
       left = ((SMC_MOST[a.stage] ?? SMC_MOST.other) / 100) * (right - area.x) * area.h; // (what may still be covered)
@@ -270,7 +285,7 @@ export function smcPicture(a, now = true) {
         const y = top - 0.16 * line, str = wordsOf(), w = str.reduce((n, x) => n + measure(c, x, small) + 0.18 * line, (a.stage === 'NONE' ? 0 : 0.26 * line) + (aside ? 0 : 0.07 * line)), r = str.length ? clear({ ...G, taken: [...G.taken, ...others.list] }, { x0: area.x, x1: area.x + w, y0: y - 0.42 * small, y1: y + 0.42 * small }) : null;
         if (r && cost(r) <= left) take((says = r));
       }
-      const keep = [...G.taken, ...others.list, ...mine]; if (hook) { mine.push(hook.r); keep.push(hook.r); }
+      const keep = [...G.taken, ...others.list, ...mine]; hook = hookAt(G, a, keep); if (hook) { mine.push(hook.r); keep.push(hook.r); }
       if (lit(a) || runs(a)) { rails = railsAt(c, G, a, keep, !told && numbersCost <= left); for (const q of rails.list) if (q.r) { take(q.r); keep.push(q.r); } }
       if (zone && !zone.off && !(frame && lit(a))) for (const str of zoneNames(a)) { const r = name ? null : nameAt(c, G, str, zone, keep), m = r && (r.y0 + r.y1) / 2; if (r && cost({ x0: r.x0 + 0.04 * line, x1: r.x1 - 0.04 * line, y0: m - 0.37 * small, y1: m + 0.37 * small }) <= left) { name = r; named = str; } } // (the one minute of their frame: the bracket stays, its words come after it)
       if (name) take(name);
@@ -279,6 +294,7 @@ export function smcPicture(a, now = true) {
 
     front(c, G) {
       const { line, area, right, text, rimmed, measure } = G, u = S.small * line, top = area.y + area.h, mid = top + (S.gap / 2) * line, y = frame ? top - 0.16 * line : mid, soft = a.stage === 'NONE' || done ? 0.55 : 1, tint = done ? C.dim : color;
+      if (hook) hookDraw(c, G, hook);
       if (rails) railsDraw(c, G, a, rails);
       if (name) rimmed(c, named, name.x0 + 0.04 * line, (name.y0 + name.y1) / 2 + 0.006 * line, u, tone(zone.side));
       if (plate) plateDraw(c, G, a, plate, size);

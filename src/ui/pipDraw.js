@@ -999,7 +999,6 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // the latest BOS and CHoCH lines (E's on top of I's, the lit half on top), then their words (those first)
   for (const { b, span } of marks) structureLine(c, b, span, py, line, COLORS);
   clipOff();
-  if (SM) SM.mark(c, smG); // its hook, under every word
   // (a thin dark rim round the letters: they stay readable where a line or a candle is behind them)
   const rimmed = (cc, str, x, y, size, color, opts = {}) => {
     cc.font = font(size); cc.textAlign = opts.align ?? 'left'; cc.textBaseline = 'middle';
@@ -1042,7 +1041,11 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what the five-minute call's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
   if (tab) taken.push(tab);
   if (absorbAt) { taken.push(absorbAt); if (absorbAt.y0 < area.y + 2 * line) topWords.push(absorbAt); }
-  if (SM) taken.push(...SM.place(c, Object.assign(smG, { now, rimmed, taken: [...taken], topWords, tiles: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), foot: ex.foot || whaleAt, event: eventAt, lower: ex.meter ? smcOver(area.h / line) : under, five: FV, breaks: ex.breaks }))); // what SMC Confluence takes on the chart, clear of all of that: the CHoCH / BOS words keep clear of it
+  const solid = (e) => list.flatMap((b, i) => { // the candles' boxes, e more at every side
+    const m = midOf(i0 + i), bx = Math.max(1, slot * CANDLE_BODY) / 2 + e, wx = Math.max(1, slot * WICK_BODY / 4) / 2 + e;
+    return [{ x0: m - bx, x1: m + bx, y0: py(Math.max(b.o, b.c)) - e, y1: py(Math.min(b.o, b.c)) + e }, { x0: m - wx, x1: m + wx, y0: py(b.h) - e, y1: py(b.l) + e }];
+  });
+  if (SM) taken.push(...SM.place(c, Object.assign(smG, { now, solid: solid(CANDLE_EDGE * line), rimmed, taken: [...taken], topWords, tiles: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), foot: ex.foot || whaleAt, event: eventAt, lower: ex.meter ? smcOver(area.h / line) : under, five: FV, breaks: ex.breaks }))); // what SMC Confluence takes on the chart, clear of all of that: the CHoCH / BOS words keep clear of it
   const BW = ex.breaks ? { now, py, midOf, objs, area, right, slot, line } : null, breakClear = [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean); // the Break Watch: its beads under the key level's label, its words clear of it
   if (BW) taken.push(...breakPlaces(c, ex.breaks, BW, { taken: breakClear, measure })); // (and the CHoCH / BOS words clear of its)
   const wordArea = gut ? { ...area, w: area.w - gut } : area; // the words stay out of the price column
@@ -1050,10 +1053,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const worded = !V ? marks : marks.filter(({ b, span }) => span.early || (inView(span.x0, span.x1) && onChart(py(b.price))))
     .map(({ b, span }) => ({ b, span: { ...span, x0: Math.max(span.x0, area.x), x1: Math.min(span.x1, right) } }));
   const profiles = drawn.filter((d) => d.x1 > d.x0).map((d) => ({ x0: d.x0, x1: Math.min(d.x0 + profileWidth(d.x0, d.xEnd, slot), d.x1), y0: py(d.r.hi), y1: py(d.r.lo) }));
-  const boxes = worded.some(({ b }) => b.level) ? list.flatMap((b, i) => { // the candles (and the volume profiles), for the words to keep clear of
-    const m = midOf(i0 + i), bx = Math.max(1, slot * CANDLE_BODY) / 2, wx = Math.max(1, slot * WICK_BODY / 4) / 2;
-    return [{ x0: m - bx, x1: m + bx, y0: py(Math.max(b.o, b.c)), y1: py(Math.min(b.o, b.c)) }, { x0: m - wx, x1: m + wx, y0: py(b.h), y1: py(b.l) }];
-  }).concat(profiles, now ? [now.candle] : []) : []; // (and the line at the price now)
+  const boxes = worded.some(({ b }) => b.level) ? solid(0).concat( // the candles (and the volume profiles), for the words to keep clear of
+    profiles, now ? [now.candle] : []) : []; // (and the line at the price now)
   if (BW) { clipOn(); breakBeads(c, ex.breaks, BW); clipOff(); } // (under those words)
   structureWords(c, worded, { py, area: wordArea, line, taken, candles: boxes, lines: [...rules, ...(tlG ? trendSegments(TL, tlG) : []), ...(adx ? adxSegments(adx) : [])], colors: COLORS, text: boxes.length ? rimmed : text, measure });
   if (tab) tabFront(c, LV, tab, line);

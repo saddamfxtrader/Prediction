@@ -4,7 +4,7 @@
 
 - মোট: **৪৩টি Engine**, **৯২টি Module**, **৪২৫টি Feature**
 - যাচাই: প্রতিটি File Path ও ফাংশনের নাম এই সংস্করণের কোডে আছে কি না, script দিয়ে মেলানো হয়েছে
-- টেস্ট: `npm test`-এ ১,০৭৫টির সবগুলো পাস (১ জানুয়ারি ২০২৭)
+- টেস্ট: `npm test`-এ ১,০৭৭টির সবগুলো পাস (১ জানুয়ারি ২০২৭)
 
 ## কীভাবে ব্যবহার করবেন
 
@@ -3526,8 +3526,8 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 314. **SMC Signal Plate & Chart Marks**
      - Feature ID: `SMC-028`
      - Engine › Module: SMC Confluence Engine › SMC Feed & Display Module
-     - File: `src/ui/smcDraw.js` (`plateDraw`, `railsDraw`, `zoneDraw`, `hookDraw`)
-     - কাজ: নতুন সংকেতে `▲ SMC BUY` ফলক, চার্টে Zone-এর বন্ধনী, Stop নেওয়ার চিহ্ন এবং ✕ ও ◎-এর দাগ।
+     - File: `src/ui/smcDraw.js` (`plateDraw`, `railsDraw`, `zoneDraw`, `hookAt`, `hookDraw`, `SMC_HOOK`)
+     - কাজ: নতুন সংকেতে `▲ SMC BUY` ফলক, চার্টে Zone-এর বন্ধনী, Stop নেওয়ার বাঁকা তীর (কোনো ক্যান্ডেল বা লেখার নিচে চাপা পড়ে না) এবং ✕ ও ◎-এর দাগ।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `SMC-022` SMC Signal Grading (BUY / STRONG / 10 of 10), `SMC-024` SMC Target & Invalidation Levels, `SMC-025` SMC Confluence Feed, `BRK-003` Break Beads & Verdict Display, `FIV-005` Five-Minute Call Chart Plate
      - Used by: `PIC-001`, `LAB-024`
