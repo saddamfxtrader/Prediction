@@ -132,7 +132,7 @@ const breakFeed = new BreakFeed({ structures, now: () => market.now() });
 const liquidityFeed = new LiquidityFeed({ structures, now: () => market.now() });
 /** Overheat (price has run one way on M1 until it is hot, and is said to go back in the next five minutes; the meter's HEAT is how hot it is at any time): the same finished M1 candles, asks for nothing. */
 const overheatFeed = new OverheatFeed({ structures, now: () => market.now() });
-/** The Pattern Engine (the patterns of H4, H1, M30, M15, M5 and M1 and what they say together: the meter's row PATTERN and the names under it): the finished M1 and M15 candles the others read and the M5 engine's; asks for the M30, H1 and H4 ones once, then after each of their closes. */
+/** The Pattern Engine (the patterns of H4, H1, M30, M15, M5 and M1 and what they say together: the meter's rows PATTERN and ALSO): the finished M1 and M15 candles the others read and the M5 engine's; asks for the M30, H1 and H4 ones once, then after each of their closes. */
 const patternScoreFeed = new PatternScoreFeed({ structures, now: () => market.now(), onChange: () => loop.change() });
 /** SMC Confluence (the order of events by the rules of Smart Money Concepts, ten layers of it, and one answer: the strip left of the candles, the gap under them and, while a signal is new, the plate): the same finished candles and what the feeds above keep of them; asks for ETH's M5 candles once an M5 candle and for BTC's daily ones once a day. */
 const smcFeed = new SmcFeed({ structures, scores: scoreFeed, levels: levelFeed, liquidity: liquidityFeed, now: () => market.now(), onChange: () => loop.change() });
@@ -161,7 +161,7 @@ function bareNow(live) {
  *  - PLACE: the key level (src/data/levelFeed.js) with the Touch Probability (src/data/touchFeed.js), the Break Watch (src/data/breakFeed.js) and Draw on Liquidity (src/data/liquidityFeed.js);
  *  - RETURN: the ten snap-back engines (src/data/tenFeed.js), Overheat, the five-minute model and the divergences of M1, M5 and M15 (src/data/divergenceFeed.js);
  *  - without a side: the volatility (the level of the finished candles lifted by how far the running one has gone), the Expected Move (src/data/moveFeed.js) and the Event Risk Clock (src/analyzers/eventClock.js);
- *  - M5's patterns by their names: the Pattern Engine's (src/data/patternScoreFeed.js), the double top / bottom's, the other shapes' and the candle patterns'.
+ *  - the patterns of M1 to H4 by their codes, and a second one of each: the Pattern Engine's (src/data/patternScoreFeed.js; M3 and H2: src/data/timesFeed.js), M5's second from its own engines (the double top / bottom's, the other shapes' and the candle patterns').
  * Whatever is not known, or while the data is not live, says nothing. Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {

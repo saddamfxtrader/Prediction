@@ -1,6 +1,5 @@
 import { BOXES, BACK, COUNTS } from '../analyzers/lean.js';
 import { patternSign } from './patternScoreDraw.js';
-import { patternNameOf } from './patternName.js';
 import { touchPart, touchWidth } from './touchDraw.js';
 
 /*
@@ -13,20 +12,21 @@ import { touchPart, touchWidth } from './touchDraw.js';
  *     MICRO, MIDDLE, MAIN  the trend engine's three depths, how sure each is, in % (full: CONFIRMED; grey: no side yet, or under 50); under M5's MAIN a thin bar: the next 30 minutes
  *     I, E                 the newest CHoCH or BOS of the small and of the large swings and how many candles ago; full: a BOS, hollow: a CHoCH that no BOS has confirmed yet, orange: a CHoCH right after another one
  *     LINE, RANGE          which way the trendlines and the range lean, in %
- *     PATTERN              the pattern's sign and code, as the Pattern Engine has them (full: confirmed, hollow: ready, dotted: forming, a cross: failed; grey: none, only where price goes)
  *     FOOT                 the leading side's share of what is traded in the running candle, in % (grey: nothing unusual; an orange edge: that side is trapped)
+ *     PATTERN              the pattern's sign and code, as the Pattern Engine has them (full: confirmed, hollow: ready, dotted: forming, a cross: failed; grey: none, only where price goes)
+ *     ALSO                 a second pattern of that timeframe, its sign and code
  *     ALL                  at the right how each of them leans over all timeframes: the very number that counts in NOW. The M5 column, the chart's own, has a white frame.
- *  4. At the bottom M5's patterns by their names, the first with the price that confirms it and the one that ends it.
+ *     Under PATTERN's ALL: on how many timeframes there is a pattern up and on how many down.
  * Up is green ▲, down is red ▼, and a sign or a place says it too, never the colour alone. Not known: --.
  */
 export const METER_COLORS = Object.freeze({ up: '#22c58b', down: '#ff5367', still: '#6f7b91', plate: '#10151f', cell: '#1a2130', rim: '#2b3547', text: '#ffffff', name: '#c3cbd9', soft: '#8a96ab', back: '#ffb02e', dark: '#05070b' });
 const K = METER_COLORS;
-/** In lines (a line's height is the picture's unit): the air under the chart, a box, the table's head and one of its rows, the names, the gaps between the parts and the thin ones in the table. */
-export const METER = Object.freeze({ top: 0.05, box: 1.5, head: 0.46, row: 0.41, names: 0.42, gap: 0.1, thin: 0.03 });
-const ROWS = Object.freeze([['TREND', 'MICRO', 'MIDDLE', 'MAIN'], ['STRUCTURE', 'I', 'E'], ['LINE', 'LINE'], ['RANGE', 'RANGE'], ['PATTERN', 'PATTERN'], ['FOOTPRINT', 'FOOT']]);
+/** In lines (a line's height is the picture's unit): the air under the chart, a box, the table's head and one of its rows, the air under it all (the window's round corners), the gaps between the parts and the thin ones in the table. */
+export const METER = Object.freeze({ top: 0.05, box: 1.5, head: 0.46, row: 0.41, end: 0.14, gap: 0.1, thin: 0.03 });
+const ROWS = Object.freeze([['TREND', 'MICRO', 'MIDDLE', 'MAIN'], ['STRUCTURE', 'I', 'E'], ['LINE', 'LINE'], ['RANGE', 'RANGE'], ['FOOTPRINT', 'FOOT'], ['PATTERN', 'PATTERN', 'ALSO']]);
 const COUNT = ROWS.reduce((n, r) => n + r.length - 1, 0);
 /** The whole meter's height in lines. */
-export const METER_H = METER.top + 2 * METER.box + 2 * METER.gap + METER.head + COUNT * METER.row + METER.gap + METER.names;
+export const METER_H = METER.top + 2 * METER.box + 2 * METER.gap + METER.head + COUNT * METER.row + METER.end;
 
 const sideOf = (v) => (v === null || v === undefined || Math.abs(v) < COUNTS ? 0 : Math.sign(v)), ink = (v) => (sideOf(v) ? (v > 0 ? K.up : K.down) : K.still), num = (v) => (v === null || v === undefined ? '--' : String(Math.abs(v)));
 const price = (p) => Math.round(p).toLocaleString('en-US');
@@ -38,14 +38,13 @@ function arrow(c, x, y, s, d, color, hollow = false) {
   if (hollow) { c.lineWidth = 0.13 * s; c.lineJoin = 'round'; c.strokeStyle = color; c.stroke(); } else { c.fillStyle = color; c.fill(); }
 }
 
-/** m: leanMeter's; at: { x, y, w, line, foot: { x, w } (the lowest line, moved in from the window's round corners) }; T: the picture's own { text, measure, roundRect, alpha }. */
-export function drawMeter(c, m, { x, y: from, w, line, foot }, T) {
+/** m: leanMeter's; at: { x, y, w, line }; T: the picture's own { text, measure, roundRect, alpha }. */
+export function drawMeter(c, m, { x, y: from, w, line }, T) {
   const y = from + METER.top * line;
   const gap = METER.gap * line, h = 2 * METER.box * line + gap, left = Math.min(0.27 * w, 4.4 * line);
   answers(c, m, { x, y, w: left, h, line }, T);
   boxes(c, m, { x: x + left + gap, y, w: w - left - gap, h, line }, T);
   table(c, m, { x, y: y + h + gap, w, line }, T);
-  names(c, m, { ...foot, y: y + h + gap + (METER.head + COUNT * METER.row) * line + gap, h: METER.names * line, line }, T);
 }
 
 function plate(c, T, x, y, w, h, r, fill, edge = null, lw = 2) {
@@ -147,10 +146,18 @@ function table(c, m, { x, y, w, line }, T) {
   // each of them over all timeframes
   let k = 0;
   for (const [id, ...own] of ROWS) {
-    const v = m.table[id] ?? null, d = sideOf(v), at = inner(x + w - end, end), h = own.length * row - 2 * thin, y0 = Y(k) + thin, z = own.length > 1 ? 1.75 * s : 1.12 * s; k += own.length;
+    const v = m.table[id] ?? null, d = sideOf(v), at = inner(x + w - end, end), last = id === 'PATTERN', h = own.length * row - 2 * thin, y0 = Y(k) + thin, z = last ? 1.4 * s : own.length > 1 ? 1.75 * s : 1.12 * s; k += own.length;
     const color = ground(c, T, at.x, y0, at.w, h, r, d, Math.min(1, Math.abs(v ?? 0) / 60), { full: Math.abs(v ?? 0) >= 60, edge: d ? T.alpha(d > 0 ? K.up : K.down, 0.9) : K.rim, lw });
-    words(c, T, [[num(v), 1, d ? color : K.soft]], { x: at.x, y: y0, w: at.w, h, s: z, mark: (px, py, q) => arrow(c, px, py, q, d, d ? (color === K.dark ? K.dark : d > 0 ? K.up : K.down) : K.still) });
+    words(c, T, [[num(v), 1, d ? color : K.soft]], { x: at.x, y: y0, w: at.w, h: last ? 0.62 * h : h, s: z, mark: (px, py, q) => arrow(c, px, py, q, d, d ? (color === K.dark ? K.dark : d > 0 ? K.up : K.down) : K.still) });
+    if (last && m.patterns) tally(c, T, m.patterns, { x: at.x, y: y0 + 0.79 * h, w: at.w, s: 0.82 * s }, color === K.dark);
   }
+}
+/** On how many timeframes up and on how many down, side by side; on: on a full field. */
+function tally(c, T, { up, down }, { x, y, w, s }, on) {
+  [[up, 1], [down, -1]].forEach(([n, d], i) => {
+    const mid = x + (i ? 0.73 : 0.27) * w, tone = on ? K.dark : n ? tint(d) : K.still, nw = T.measure(c, String(n), s), all = 0.72 * s + nw;
+    arrow(c, mid - all / 2 + 0.28 * s, y, 0.56 * s, d, tone); T.text(c, String(n), mid - all / 2 + 0.72 * s, y, s, tone);
+  });
 }
 
 const none = (c, T, b, said = '–') => { ground(c, T, b.x, b.y, b.w, b.h, b.r, 0, 0); T.text(c, said, b.x + b.w / 2, b.y + 0.52 * b.h, b.s, K.still, { align: 'center' }); };
@@ -179,31 +186,13 @@ const CELL = {
     const on = q.dir !== 0 && ['form', 'ready', 'done'].includes(q.st), tone = on ? tint(q.dir) : K.soft; ground(c, T, b.x, b.y, b.w, b.h, b.r, on ? q.dir : 0, q.st === 'done' ? 0.85 : q.st === 'ready' ? 0.3 : 0, { edge: on && q.st !== 'done' ? T.alpha(tone, 0.6) : null, dash: q.st === 'form' ? [0.4 * b.s, 0.3 * b.s] : null, lw: b.lw });
     words(c, T, [[q.code || '–', 0.95, on ? K.text : K.soft]], { ...b, mark: (x, y, s) => patternSign(c, x, y, 1.1 * s, q.dir, q.st, tone) });
   },
+  ALSO: (c, T, t, b) => {
+    const q = t.also; if (!q) { none(c, T, b); return; }
+    const tone = q.dir ? tint(q.dir) : K.soft; ground(c, T, b.x, b.y, b.w, b.h, b.r, q.dir, q.dir && q.st === 'done' ? 0.25 : 0);
+    words(c, T, [[q.code, 0.85, q.dir ? K.name : K.soft]], { ...b, mark: (x, y, s) => patternSign(c, x, y, s, q.dir, q.dir ? q.st : 'ready', tone) });
+  },
   FOOT: (c, T, t, b) => { const q = t.foot; if (!q) none(c, T, b); else share(c, T, b, q.side, q.share, { grey: !q.side, k: (q.share - 50) / 25, edge: q.stuck ? K.back : null }); },
 };
-
-/* ---------- M5's patterns by their names ---------- */
-
-/** The same shape under the names the engines give it: it is named once. */
-const SAME = [['INVERSE', 'INV'], ['H&S', 'HEAD & SHOULDERS'], [/ENGULF$/, 'ENGULFING'], ['SYM TRI', 'TRI']];
-function names(c, m, { x, y, w, h, line }, T) {
-  const s = 0.28 * line, cy = y + h / 2, seen = new Set(), list = [];
-  for (const q of m.names) {
-    const name = q.name ?? patternNameOf(q), one = name && SAME.reduce((t, [from, to]) => t.replace(from, to), name); if (!name || seen.has(one)) continue; seen.add(one);
-    const dir = q.kind ? (['dbl', 'tpl', 'hs'].includes(q.kind) ? -q.s : q.kind === 'tri' || q.kind === 'in' ? 0 : q.s) : q.dir;
-    list.push({ name, dir, st: q.st ?? 'done', plain: Boolean(q.kind), say: q.say ?? '', prices: Number.isFinite(q.trig) && Number.isFinite(q.out) ? [['✓', q.trig], ['✕', q.out]] : q.edges ? [['▲', q.edges[0]], ['▼', q.edges[1]]] : [] });
-  }
-  T.text(c, 'M5 PATTERN', x + 0.06 * line, cy, 0.85 * s, K.soft); let at = x + 0.06 * line + T.measure(c, 'M5 PATTERN', 0.85 * s) + 0.35 * s; const end = x + w;
-  if (!list.length) { T.text(c, m.live ? 'NONE' : '--', at, cy, s, K.soft); return; }
-  list.forEach((q, i) => {
-    const pad = 0.45 * s, tail = i ? [] : q.prices.map(([k, p]) => `${k}${price(p)}`), mark = 0.95 * s, need = (l) => 2 * pad + mark + [q.name, ...l].reduce((n, t) => n + T.measure(c, t, s) + 0.5 * s, -0.5 * s);
-    const says = i || !q.say ? [] : [q.say]; let parts = [...tail, ...says]; while (parts.length && at + need(parts) > end) parts = parts.slice(0, -1);
-    if (at + need(parts) > end + 1) return;
-    const W = need(parts), tone = tint(q.dir); ground(c, T, at, y + 0.08 * h, W, 0.84 * h, 0.1 * line, q.dir, q.plain ? 0.1 : q.st === 'done' ? 0.6 : 0.2);
-    patternSign(c, at + pad + 0.32 * s, cy, 0.75 * s, q.dir, q.dir ? q.st : 'ready', q.dir ? tone : K.name); let X = at + pad + mark;
-    [q.name, ...parts].forEach((t, k) => { X += T.text(c, t, X, cy, s, k === 0 ? K.text : t === q.say ? K.name : k === 1 ? K.text : K.name) + 0.5 * s; }); at += W + 0.3 * s;
-  });
-}
 
 /**
  * What has no side, small, on the chart's top line: how restless it is left of the badge (T.vol: the picture's own volatility row), right of it an event that is near and how far price usually goes in 15 minutes

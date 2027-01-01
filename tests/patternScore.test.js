@@ -161,6 +161,12 @@ test('the feed: M30, H1 and H4 are asked for once at the start, without a key, t
   const same = x.feed(), now = x.f.explain(); same.value({ live: true, ctx: x.ctx() }); await settle(); same.value({ live: true, ctx: x.ctx() }); assert.deepEqual(same.explain().answer, now.answer, 'the same after a reload');
 });
 
+test('a second pattern of a timeframe: the next strongest one that lives, of another kind or to the other side; none: null; the feed\'s cells have it', async () => {
+  const C = S.double([1030, 1015, 1000, 980]), R = read(C); assert.ok(R.also === null || R.also.code !== R.code || R.also.dir !== R.dir); assert.equal(read(quiet()).also, null); assert.equal(read(through(quiet(), [20, 1100])).also, null);
+  let seen = 0; for (let n = 400; n <= 1400; n += 20) { const X = read(REAL.slice(n - 400, n)); if (!X?.also) continue; seen++; assert.ok(X.also.code !== X.code || X.also.dir !== X.dir); assert.ok(CODES.includes(X.also.code) && ['ready', 'done'].includes(X.also.st) && X.q >= RULE.least); } assert.ok(seen > 5, `${seen}`);
+  const x = world(); for (const c of x.value().cells.filter((c) => c.st === 'wait')) assert.equal(c.also, null); await settle(); const v = x.value(); for (const c of v.cells) assert.deepEqual(c.also, x.f.reads[c.tf].also, c.tf);
+});
+
 test('the feed: a failure is asked again soon, then ever more seldom, and the card goes on without it', async () => {
   let down = true; const x = world({ fail: () => down }); x.value(); await settle(); assert.equal(x.asked.length, 3); x.now += RETRY_MS - 1; x.value(); assert.equal(x.asked.length, 3); x.now += 1; const v = x.value(); await settle(); assert.equal(x.asked.length, 6); assert.notEqual(v.kind, 'wait'); assert.deepEqual(v.cells.slice(0, 3).map((c) => c.st), ['wait', 'wait', 'wait']);
   x.now += RETRY_MS; x.value(); await settle(); assert.equal(x.asked.length, 6, 'twice as long now'); assert.ok(LONGEST_MS >= FRAMES.M30); down = false; x.now += RETRY_MS; x.value(); await settle(); assert.ok(x.value().cells.every((c) => c.st !== 'wait'));
