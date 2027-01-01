@@ -1,5 +1,5 @@
 // App shell only. Market data is never cached. Network first, cache as offline fallback.
-const CACHE = 'btc-candle-v134';
+const CACHE = 'btc-candle-v135';
 const SHELL = [
   './', './index.html', './styles.css', './manifest.webmanifest', './icon.svg',
   './src/analyzers/absorption.js',
@@ -18,6 +18,7 @@ const SHELL = [
   './src/analyzers/flags.js',
   './src/analyzers/footprint.js',
   './src/analyzers/headShoulders.js',
+  './src/analyzers/lean.js',
   './src/analyzers/levels.js',
   './src/analyzers/liquidity.js',
   './src/analyzers/midline.js',
@@ -47,6 +48,7 @@ const SHELL = [
   './src/analyzers/trendlines.js',
   './src/analyzers/triangles.js',
   './src/analyzers/triples.js',
+  './src/analyzers/trust.js',
   './src/analyzers/volatility.js',
   './src/analyzers/volume.js',
   './src/analyzers/whale.js',
@@ -76,6 +78,7 @@ const SHELL = [
   './src/data/structureFeed.js',
   './src/data/tenFeed.js',
   './src/data/timeframeEngine.js',
+  './src/data/timesFeed.js',
   './src/data/touchFeed.js',
   './src/data/trendFeed.js',
   './src/data/trendlineFeed.js',
@@ -96,7 +99,6 @@ const SHELL = [
   './src/ui/adxDraw.js',
   './src/ui/trendTrust.js',
   './src/ui/chartBoard.js',
-  './src/ui/dipDraw.js',
   './src/ui/doubleDraw.js',
   './src/ui/engulfDraw.js',
   './src/ui/eventDraw.js',
@@ -104,6 +106,7 @@ const SHELL = [
   './src/ui/floatingWindow.js',
   './src/ui/footDraw.js',
   './src/ui/icons.js',
+  './src/ui/meterDraw.js',
   './src/ui/midlineDraw.js',
   './src/ui/moveDraw.js',
   './src/ui/patternDraw.js',

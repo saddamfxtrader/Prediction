@@ -2,9 +2,9 @@
 
 পুরো প্রজেক্টের প্রতিটি Engine, Module ও Feature-এর তালিকা। প্রতিটি নাম ও কাজ Source Code থেকে নেওয়া এবং README-র সাথে মেলানো।
 
-- মোট: **৪২টি Engine**, **৮৯টি Module**, **৪১৪টি Feature**
+- মোট: **৪৩টি Engine**, **৯২টি Module**, **৪২৫টি Feature**
 - যাচাই: প্রতিটি File Path ও ফাংশনের নাম এই সংস্করণের কোডে আছে কি না, script দিয়ে মেলানো হয়েছে
-- টেস্ট: `npm test`-এ ১,০৪০টির সবগুলো পাস (৩১ ডিসেম্বর ২০২৬)
+- টেস্ট: `npm test`-এ ১,০৫৭টির সবগুলো পাস (১ জানুয়ারি ২০২৭)
 
 ## কীভাবে ব্যবহার করবেন
 
@@ -24,15 +24,16 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 
 ### Status-এর মানে
 
-- ✅ Active (অ্যাপে চালু): ৩১৩টি
+- ✅ Active (অ্যাপে চালু): ২৮৫টি
 - ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই): ২৩টি
 - 🟡 Active, কিন্তু পর্দায় দেখানো হয় না (Internal): ৬টি
 - ⏸️ Implemented, কিন্তু বন্ধ রাখা (Switched off): ১টি
-- ⚪ Legacy (কোডে আছে, অ্যাপ ব্যবহার করে না): ৫টি
+- 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে): ৩০টি
+- ⚪ Legacy (কোডে আছে, অ্যাপ ব্যবহার করে না): ১০টি
 - ⛔ Listed only (তালিকায় নাম আছে, হিসাব হয় না): ১০টি
 - ❌ Tested, অ্যাপে যোগ হয়নি বা শর্তে পাস করেনি: ৬টি
-- 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়): ৩৬টি
-- 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না): ১৪টি
+- 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়): ৩৭টি
+- 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না): ১৭টি
 
 ### 🔒 Frozen ফাইল: বদলানোর আগে পড়ুন
 
@@ -75,7 +76,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 16. `LVL` Key Level Engine: ১৭টি Feature
 17. `PAT` Chart Pattern Engine (M5): ২৪টি Feature
 18. `CDL` Candlestick Pattern Engine (M5): ১০টি Feature
-19. `DIP` Dip & Chase Engine: ৫টি Feature
+19. `DIP` Dip & Chase Engine: ৫টি Feature (⚪ অ্যাপ থেকে সরানো, নিয়মের ফাইল আছে)
 20. `FIV` Five-Minute Call Engine: ৫টি Feature
 21. `MSC` Market Score Engine: ১০টি Feature (🗑️ সরানো)
 22. `MID` Midline Indicator Voting Engine: ৪৪টি Feature
@@ -99,6 +100,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 40. `LAB` Design Mockup & Experiment Labs: ৩১টি Feature
 41. `QAD` Quality, Tooling & Documentation: ৯টি Feature
 42. `TEN` Ten Snap-Back Engines: ১৪টি Feature
+43. `MTR` Meter Engine: ১০টি Feature
 
 ---
 
@@ -565,18 +567,20 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - Engine › Module: Market Structure Engine (E/I CHoCH & BOS) › Structure Display Module
     - File: `src/ui/pipDraw.js` (`smcOf`)
     - কাজ: একদম নিচের লাইনের ছয়টি কার্ড: বাঁয়ে I-এর M1·M5·M15, ডানে E-এর M1·M5·M15। বাঁ অর্ধেক CHoCH (ফাঁপা △), ডান অর্ধেক BOS (ভরাট ▲); পাশে বয়স, নিচে পরের CHoCH থেকে দূরত্বের বার।
-    - Status: ✅ Active (অ্যাপে চালু)
+    - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
     - Depends on: `STR-004` Structure Whipsaw Counter, `STR-005` Break Age & Next-CHoCH Distance Reading, `STR-006` Multi-Timeframe Structure Reader (M1, M5, M15)
     - Used by: `STR-009`, `PIC-001`, `LAB-001`
+    - Note: এখন দেখা যায় `MTR` মিটারে: সারি `I` ও `E`, M1 থেকে H4।
 
 44. **Timeframe Agreement Pill**
     - Feature ID: `STR-009`
     - Engine › Module: Market Structure Engine (E/I CHoCH & BOS) › Structure Display Module
     - File: `src/ui/pipDraw.js` (`smcOf`)
     - কাজ: তিন টাইমফ্রেম (বা অন্তত M5 ও M15) একদিকে ঝুঁকলে কার্ডের পেছনে রঙিন পটভূমি দেয়; সবই BOS হলে গাঢ়, না হলে হালকা।
-    - Status: ✅ Active (অ্যাপে চালু)
+    - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
     - Depends on: `STR-008` E/I Structure State Cards
     - Used by: `PIC-001`
+    - Note: এখন দেখা যায় `MTR` মিটারে: টেবিলের মাথার রঙ ও `ALL`।
 
 ---
 
@@ -688,9 +692,10 @@ M1, M5 ও M15-এর সব CHoCH/BOS ওজন করে Bearish % ও Bullish
     - Engine › Module: Structure Score Engine › Score Output Module
     - File: `src/ui/scoreDraw.js` (`scoreCards`, `scoreOf`)
     - কাজ: E/I কার্ডের বাঁয়ে দুটি কার্ড আঁকে: বাঁয়ে Bearish % (▼ লাল), ডানে Bullish % (▲ সবুজ), মাঝে তিনটি প্রমাণের বার।
-    - Status: ✅ Active (অ্যাপে চালু)
+    - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
     - Depends on: `SCR-008` Bullish % / Bearish % Calculator, `SCR-009` Evidence Strength Meter, `SCR-010` Leading Side Highlighter
     - Used by: `PIC-001`, `LAB-002`
+    - Note: এখন দেখা যায় `MTR` মিটারে: `I` · `E`-এর `ALL`।
 
 56. **Structure Score Ledger (Debug)**
     - Feature ID: `SCR-012`
@@ -849,9 +854,10 @@ M1 ও M15-এর Range-এর খবর চার্টের ওপরে ব�
     - Engine › Module: M1 & M15 Range Rows Engine › Range Rows Module
     - File: `src/ui/rangeRow.js` (`rangeRows`, `rangeRowsOf`, `RANGE_WORDS`, `ROW_NEW`)
     - কাজ: দুটি সারিতে `NEW`, `RANGE`, `BREAK?`, `NOW` বা `৫ AGO` ধরনের লেখা ও ছোট ঘর আঁকে।
-    - Status: ✅ Active (অ্যাপে চালু)
+    - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
     - Depends on: `RGR-001` M1 & M15 Range Status Feed, `RGR-002` Running-Candle Range Break Hint (BREAK?), `TLR-003` M1 & M15 Trendline Rows Display, `RNG-008` Range Box Drawing
     - Used by: `DIV-006`, `PIC-001`
+    - Note: এখন দেখা যায় `MTR` মিটারে: সারি `RANGE`, M1 থেকে H4।
 
 ---
 
@@ -965,9 +971,10 @@ M1 ও M15-এর Micro-Trendline-এর খবর চার্টের ওপ�
     - Engine › Module: M1 & M15 Trendline Rows Engine › Trendline Rows Module
     - File: `src/ui/trendlineRow.js` (`trendlineRows`, `trendlineRowsOf`, `TL_WORDS`, `tlWordOf`)
     - কাজ: দুটি সারি: ছোট চিহ্ন, এক শব্দ (`FORMING`, `ACTIVE`, `STRONG`, `BREAK`, `BROKEN`, `RETEST`, বা `TOUCH?` ধরনের), ছোঁয়ার সংখ্যা ও লাইন থেকে দূরত্ব।
-    - Status: ✅ Active (অ্যাপে চালু)
+    - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
     - Depends on: `TLR-001` M1 & M15 Trendline Status Feed, `TLN-007` Micro-Trendline Drawing
     - Used by: `RGR-003`, `LEN-003`, `PIC-001`, `LAB-009`
+    - Note: এখন দেখা যায় `MTR` মিটারে: সারি `LINE`, M1 থেকে H4।
 
 ---
 
@@ -1005,10 +1012,10 @@ M1 ও M15-এর Micro-Trendline-এর খবর চার্টের ওপ�
     - Engine › Module: Row Lean Engine › Row Lean Module
     - File: `src/ui/rowLeanDraw.js` (`rowLean`, `rowLeanOf`, `LIT`)
     - কাজ: প্রতিটি সারির `M1`/`M15` লেখার বাঁয়ে তীর ও %। ৫৫% বা বেশি হলে সবুজ/লাল, কম হলে ধূসর।
-    - Status: ✅ Active (অ্যাপে চালু)
+    - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
     - Depends on: `LEN-001` Trendline Row Lean Calculator, `LEN-002` Range Row Lean Calculator, `TLR-003` M1 & M15 Trendline Rows Display
     - Used by: `DIV-006`, `PIC-001`
-    - Note: % জেতার সম্ভাবনা নয়, সারির বর্তমান ঝোঁক।
+    - Note: % জেতার সম্ভাবনা নয়, সারির বর্তমান ঝোঁক। এখন দেখা যায় `MTR` মিটারে: সারি `LINE` ও `RANGE`-এর তীর ও %।
 
 ---
 
@@ -1071,9 +1078,10 @@ M1, M5 ও M15-এ দাম ও ইন্ডিকেটরের অমিল 
     - Engine › Module: Regular Divergence Engine › Divergence Analysis Module
     - File: `src/ui/divergenceRow.js` (`divergenceRows`, `divergenceRowsOf`, `DIV_WORDS`)
     - কাজ: তিনটি সারি, যেমন `▲72% M1 [DIV 3/3] 11 AGO`। অনিশ্চিত হলে কাটা দাগের ঘর ও `NOW?`; না থাকলে `NO DIV`; নিচের উজ্জ্বল দাগ বয়সের সাথে ছোট হয়।
-    - Status: ✅ Active (অ্যাপে চালু)
+    - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
     - Depends on: `DIV-003` Divergence Clarity %, `DIV-004` Divergence Confirmation & Expiry, `DIV-005` Three-Timeframe Divergence Feed, `RGR-003` M1 & M15 Range Rows Display, `LEN-003` Row Lean Arrow & Percent Display
     - Used by: `PIC-001`, `LAB-010`
+    - Note: এখন দেখা যায় `MTR` মিটারে: `RETURN` দলের `DIV`।
 
 ---
 
@@ -1237,24 +1245,28 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
      - Engine › Module: Trend Engine (ADX v2) › Trend Display Module
      - File: `src/ui/adxCard.js` (`trendOf`, `trendRow`, `TREND_H`)
      - কাজ: E/I লাইনের ঠিক ওপরের সারি: বাঁয়ে সিদ্ধান্ত ও কারণ (বা CONFIRMED), তারপর M1, M5 ও M15-এর চিপে তিনটি চিহ্ন, প্রতিটির পাশে তার ভরসার % ও এক শব্দ। M5-এর নিচে লাইন আরও ৩০ মিনিট টেকার % ও দাগ।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `TRD-011` 70% Early Trend Hint, `TRD-012` Trend Feed, `TRD-003` Trend Life-Cycle Phases, `TRD-005` Main Trend At-Risk Warning (Amber), `TRD-009` Combined Trend Word, `TRD-016` Trend Line Trust %, `TRD-017` Trend Line Outlook (30-Minute Life, Birth & Candle-Close Hold)
      - Used by: `PIC-001`, `LAB-003`
+     - Note: এখন দেখা যায় `MTR` মিটারে: সারি `MICRO`, `MIDDLE`, `MAIN`, M1 থেকে H4।
 
 103. **M5 Trend Lines on Chart (Micro, Middle, Main)**
      - Feature ID: `TRD-015`
      - Engine › Module: Trend Engine (ADX v2) › Trend Display Module
      - File: `src/ui/adxDraw.js` (`adxOf`, `adxPlan`, `adxLines`, `adxDots`, `adxPlace`, `adxNews`)
      - কাজ: M5 চার্টে তিনটি লাইন আঁকে: bullish হলে ক্যান্ডেলের নিচে, bearish হলে ওপরে। যত মোটা তত শক্তিশালী; CONFIRMED হলে সাদা মাঝখান, চলতি ক্যান্ডেলে কাটা দাগ, আর সেখানে দিক শুরু বা শেষ হলে ভরতে থাকা গোল।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `TRD-003` Trend Life-Cycle Phases, `TRD-004` FAST CHANGE Detector, `TRD-005` Main Trend At-Risk Warning (Amber), `TRD-006` Running Candle Trend Preview, `TRD-008` CONFIRMED Trend Grade, `TRD-017` Trend Line Outlook (30-Minute Life, Birth & Candle-Close Hold)
      - Used by: `TRD-016`, `PIC-001`, `LAB-004`
+     - Note: এখন দেখা যায় `MTR` মিটারে: সারি `MICRO`, `MIDDLE`, `MAIN`-এর M5 কলাম।
 
 413. **Trend Line Trust %**
      - Feature ID: `TRD-016`
      - Engine › Module: Trend Engine (ADX v2) › Trend Display Module
-     - File: `src/ui/trendTrust.js` (`trustOf`, `adxTrust`, `TRUST_SIZE`, `TRUST_LOW`, `TRUST_LEAN`)
-     - কাজ: M5-এর তিন লাইনের মাথার কাছে, আর কার্ডের নয়টি চিহ্নের পাশে, ওই ট্রেন্ড এখন সত্যিই ওই দিকে থাকার সম্ভাবনা লেখে। চার্টে Micro-র হরফ সবচেয়ে ছোট, Main-এর সবচেয়ে বড়। Main-এর নিচে ৩০ মিনিটের দাগ, তার চলতি ক্যান্ডেলের গোলের পাশে ছোট %।
+     - Files:
+       - `src/analyzers/trust.js` (`trustOf`)
+       - `src/ui/trendTrust.js` (`adxTrust`, `TRUST_SIZE`)
+     - কাজ: মিটারের `MICRO`, `MIDDLE` ও `MAIN` সারিতে, M1 থেকে H4, ওই ট্রেন্ড এখন সত্যিই ওই দিকে থাকার সম্ভাবনা লেখে। M5-এর `MAIN`-এর নিচে ৩০ মিনিটের দাগ।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `TRD-007` Trend Direction Certainty %, `TRD-008` CONFIRMED Trend Grade, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `TRD-017` Trend Line Outlook (30-Minute Life, Birth & Candle-Close Hold)
      - Used by: `TRD-014`, `PIC-001`
@@ -1312,7 +1324,7 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
      - Feature ID: `VLT-004`
      - Engine › Module: Market Volatility Engine › Volatility Module
      - File: `src/ui/pipDraw.js` (`volLine`, `volOf`, `VOL_COLORS`)
-     - কাজ: চার্টের ওপরে বাঁয়ে `VOL`, পাঁচটি বার, স্তরের নাম এবং বাড়া/কমার তীর। ডেটা না থাকলে `--`।
+     - কাজ: ওপরের সারিতে `M5` আর ব্যাজের মাঝে `VOL`, পাঁচটি বার, স্তরের নাম এবং বাড়া/কমার তীর। ডেটা না থাকলে `--`।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `VLT-001` Six-Level Volatility Classifier, `VLT-002` Volatility Expansion / Contraction Detector, `VLT-003` Running Candle Volatility Burst
      - Used by: `PIC-001`
@@ -1449,9 +1461,10 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
      - Engine › Module: RSI Pullback Engine › Pullback Feed & Display Module
      - File: `src/ui/pipDraw.js` (`rsiOf`, `rsiRow`, `rsiCells`, `RSI_STATES`)
      - কাজ: ট্রেন্ড কার্ডের ওপরের সারি: বাঁয়ে অবস্থা, তারপর SIDE, DIP, POWER, CANDLE চার ঘরে টিক, গোল বা ক্রস; কী বাকি তাও লেখে।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `RSI-011` RSI Pullback Feed
      - Used by: `PIC-001`, `LAB-007`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `POWER` দলের `RSI` ও `SETP`।
 
 120. **RSI Feed Test Helpers (joinBars, structureBias)**
      - Feature ID: `RSI-013`
@@ -1554,9 +1567,10 @@ RSI সেটআপের প্রতিটি ধাপে ক্রেতা 
      - Engine › Module: Volume Intelligence Engine (FLOW) › Volume Force Module
      - File: `src/ui/pipDraw.js` (`flowOf`, `flowRow`, `flowCell`, `FLOW_SOURCES`)
      - কাজ: চার্টের ঠিক নিচের সারি: বাঁয়ে এক কথার ফল ও উৎস, তারপর PUSH, DIP, BACK, NOW চার ঘরে জোরের সংখ্যা ও মাপের দাগ।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `FLW-004` Flow Verdict Words, `FLW-005` Market Activity State (QUIET / NORMAL / BUSY MARKET), `FLW-008` Volume Feed
      - Used by: `PIC-001`, `LAB-008`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `MONEY` দলের `VOL`।
 
 130. **Flow Baselines Class**
      - Feature ID: `FLW-010`
@@ -1736,9 +1750,10 @@ RSI সেটআপের প্রতিটি ধাপে ক্রেতা 
      - Engine › Module: Key Level Engine › Level Display Module
      - File: `src/ui/pipDraw.js` (`levelOf`, `levelLine`, `levelTab`, `levelPlan`, `LEVEL_COLORS`)
      - কাজ: একটি বেগুনি কাটা দাগ ও তার লেবেল: ভূমিকা, অবস্থা, গুরুত্বের তিন বিন্দু, দাম ও দূরত্ব। লেভেল চার্টের বাইরে থাকলে তীর দিয়ে দেখায়।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `LVL-012` Level Role Classifier (RES, SUP, BSL, SSL), `LVL-013` Level State Tracker, `LVL-014` Key Level Selector & Holder, `TCH-002` Touch Probability Label
      - Used by: `ABS-003`, `ABS-004`, `PIC-001`, `LAB-025`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `PLACE` দলের `LEVL`, পাশে দাম ও অবস্থা।
 
 147. **Level Value Helper**
      - Feature ID: `LVL-017`
@@ -1981,24 +1996,26 @@ M5 চার্টের ক্লাসিক প্যাটার্ন ন�
      - Engine › Module: Chart Pattern Engine (M5) › Pattern Selection & Display Module
      - File: `src/ui/doubleDraw.js` (`doublesOf`, `doubleBack`, `doubleFront`, `DB_STYLE`)
      - কাজ: চার্টে M বা W আকৃতি, Neckline ও লক্ষ্যের দাগ আঁকে।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `PAT-020` Double Pattern Feed
      - Used by: `PAT-023`, `PAT-024`, `PIC-001`
+     - Note: এখন দেখা যায় `MTR` মিটারে: সারি `PATTERN` ও শেষ লাইনের নাম।
 
 170. **Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant)**
      - Feature ID: `PAT-023`
      - Engine › Module: Chart Pattern Engine (M5) › Pattern Selection & Display Module
      - File: `src/ui/patternDraw.js` (`patternsOf`, `patternBack`, `patternFront`)
      - কাজ: বাকি সব প্যাটার্নের আকৃতি, কিনারা ও চিহ্ন আঁকে।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `PAT-021` One-Pattern-at-a-Time Selector, `PAT-022` Double Top/Bottom Drawing
      - Used by: `PAT-024`, `PIC-001`
+     - Note: এখন দেখা যায় `MTR` মিটারে: সারি `PATTERN` ও শেষ লাইনের নাম।
 
 171. **Pattern Name Labels**
      - Feature ID: `PAT-024`
      - Engine › Module: Chart Pattern Engine (M5) › Pattern Selection & Display Module
      - File: `src/ui/patternName.js` (`patternNames`, `patternNameOf`, `PATTERN_NAMES`)
-     - কাজ: প্যাটার্নের গায়ে ছোট্ট নাম লেখে, যেমন `DOUBLE TOP`, `BULL FLAG`, `HAMMER`। জায়গা না থাকলে লেখে না।
+     - কাজ: M5-এর প্যাটার্নের নাম, যেমন `DOUBLE TOP`, `BULL FLAG`, `HAMMER`। এখন মিটারের শেষ লাইনে; চার্টের গায়ে আর নয়।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `CDL-010` Candle Pattern Frames, `STR-007` CHoCH/BOS Chart Lines & Labels
      - Used by: `PIC-001`
@@ -2102,9 +2119,10 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - Engine › Module: Candlestick Pattern Engine (M5) › Candle Pattern Selection & Display Module
      - File: `src/ui/engulfDraw.js` (`engulfOf`, `engulfBack`, `EG_STYLE`)
      - কাজ: প্যাটার্নের ক্যান্ডেলগুলোর চারপাশে হালকা ফ্রেম আঁকে।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `CDL-009` Newest Candle Pattern Selector
      - Used by: `PAT-024`, `PIC-001`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `POWER` দলের `CNDL`, সারি `PATTERN` ও শেষ লাইনের নাম।
 
 ---
 
@@ -2112,8 +2130,10 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
 
 বড় ট্রেন্ডের ভেতরে সাময়িক পড়তি (DIP) আর দৌড়ের পেছনে ছোটার ভুল মুহূর্ত (DON'T CHASE) চার্টে জানায়।
 
-- README-র অংশ: "DIP ও DON'T CHASE কীভাবে ধরা হয়"
-- Tests: `tests/dip.test.js`, `tests/dipRule.test.js`, `tests/breakoutChase.test.js`
+⚪ জানুয়ারি ২০২৭-এ অ্যাপ থেকে সরানো হয়েছে (মালিকের কথায়): ফলক, ফ্রেম, সাউন্ড কিছুই নেই, হিসাবও হয় না। নিয়মের দুটি ফাইল আছে শুধু কাগুজে পরীক্ষার জন্য।
+
+- README-র অংশ: "DIP, STRONG DIP ও DON'T CHASE: সরানো হয়েছে"
+- Tests: `tests/dip.test.js`, `tests/dipRule.test.js`
 
 ### Module: Dip Detection Module
 
@@ -2122,50 +2142,50 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - Engine › Module: Dip & Chase Engine › Dip Detection Module
      - File: `src/analyzers/dip.js` (`dipReading`, `DIP`)
      - কাজ: ট্রেন্ড ওপরে (H1 EMA 9 > EMA 21, M15 Main নিচে নয়, কার্ডও উল্টো নয়), অথচ M15-এর RSI 3 ২০-এর নিচে এবং M5 আগের ১২টি ক্লোজের নিচে বন্ধ হলে DIP। নামার ট্রেন্ডে ঠিক উল্টো।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: ⚪ Legacy (কোডে আছে, অ্যাপ ব্যবহার করে না)
      - Depends on: `TRD-001` Micro / Middle / Main Trend Detector, `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `RSI-001` RSI 3 · 7 · 14 Calculator, `MDT-016` M1 & M15 Candle Feed, `LVL-001` Multi-Timeframe Swing Levels (S5, S15, S60, S240)
      - Used by: `DIP-002`, `DIP-004`, `RES-007`
      - 🔒 Frozen: `src/analyzers/dip.js`
+     - Note: জানুয়ারি ২০২৭-এ অ্যাপ থেকে সরানো; ফাইলটি আছে শুধু চলমান কাগুজে পরীক্ষার জন্য (২২ জানুয়ারি ২০২৭ পর্যন্ত)।
 
 183. **STRONG DIP Grade**
      - Feature ID: `DIP-002`
      - Engine › Module: Dip & Chase Engine › Dip Detection Module
      - File: `src/analyzers/dip.js` (`dipReading`)
      - কাজ: DIP-এর M5 ক্যান্ডেলের সাথে একই সময়ে M15 ক্যান্ডেলও বন্ধ হলে সেটি STRONG DIP।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: ⚪ Legacy (কোডে আছে, অ্যাপ ব্যবহার করে না)
      - Depends on: `DIP-001` DIP Detector
      - 🔒 Frozen: `src/analyzers/dip.js`
+     - Note: জানুয়ারি ২০২৭-এ অ্যাপ থেকে সরানো; ফাইলটি আছে শুধু চলমান কাগুজে পরীক্ষার জন্য (২২ জানুয়ারি ২০২৭ পর্যন্ত)।
 
 184. **DON'T CHASE Warning**
      - Feature ID: `DIP-003`
      - Engine › Module: Dip & Chase Engine › Dip Detection Module
      - File: `src/analyzers/dip.js` (`dipReading`, `DIP`)
      - কাজ: ট্রেন্ডের দিকেই দাম বেশি দৌড়ে গেলে (RSI 3 ৮০-এর ওপরে, ক্লোজ আগের ১২টির ওপরে) পেছনে ছুটতে মানা করে। ৫ মিনিটের সংকেত ও Breakout সাউন্ডও তখন চুপ থাকে।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: ⚪ Legacy (কোডে আছে, অ্যাপ ব্যবহার করে না)
      - Depends on: `TRD-001` Micro / Middle / Main Trend Detector, `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `RSI-001` RSI 3 · 7 · 14 Calculator
-     - Used by: `DIP-004`, `SND-003`, `RES-007`
+     - Used by: `DIP-004`, `RES-007`
      - 🔒 Frozen: `src/analyzers/dip.js`
+     - Note: জানুয়ারি ২০২৭-এ অ্যাপ থেকে সরানো; ফাইলটি আছে শুধু চলমান কাগুজে পরীক্ষার জন্য (২২ জানুয়ারি ২০২৭ পর্যন্ত)।
 
 185. **Dip Feed with LATE State**
      - Feature ID: `DIP-004`
      - Engine › Module: Dip & Chase Engine › Dip Detection Module
      - File: `src/data/dipFeed.js` (`DipFeed`, `DIP_LATE_MS`)
      - কাজ: প্রতি M5 ক্যান্ডেলে একবার ফল দেয়; ৬০ সেকেন্ড পেরোলে LATE বলে।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: ⚪ Legacy (কোডে আছে, অ্যাপ ব্যবহার করে না)
      - Depends on: `DIP-001` DIP Detector, `DIP-003` DON'T CHASE Warning, `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed
-     - Used by: `DIP-005`, `FIV-004`, `SND-005`
      - 🔒 Frozen: `src/data/dipFeed.js`
+     - Note: জানুয়ারি ২০২৭-এ অ্যাপ থেকে সরানো; ফাইলটি আছে শুধু চলমান কাগুজে পরীক্ষার জন্য (২২ জানুয়ারি ২০২৭ পর্যন্ত)।
 
 ### Module: Dip Display Module
 
 186. **DIP / DON'T CHASE Chart Plate**
      - Feature ID: `DIP-005`
      - Engine › Module: Dip & Chase Engine › Dip Display Module
-     - File: `src/ui/dipDraw.js` (`dipOf`, `dipBack`, `dipFront`)
-     - কাজ: চার্টের কোণে ফলক: STRONG DIP রঙে ভরাট ও মোটা ফ্রেম, DIP কালো ফলক ও সরু ফ্রেম, সাথে LOOK NOW। DON'T CHASE-এ নিষেধ চিহ্ন ও দাগকাটা পটভূমি।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `DIP-004` Dip Feed with LATE State
-     - Used by: `FIV-005`, `SMC-028`, `PIC-001`, `RES-010`
+     - কাজ: চার্টের কোণে DIP, STRONG DIP ও DON'T CHASE-এর ফলক, ফ্রেম ও ডোরা আঁকত। জানুয়ারি ২০২৭-এ মালিকের কথায় সরানো।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 ---
 
@@ -2219,7 +2239,7 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - File: `src/data/fiveFeed.js` (`FiveFeed`)
      - কাজ: প্রতি M1 ক্লোজে একবার হিসাব চালায়; DON'T CHASE চললে বা DIP-এর উল্টো হলে চুপ রাখে।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `FIV-003` Five-Minute Call Grading (STRONG / WITH TREND / NO CLEAR TREND), `DIP-004` Dip Feed with LATE State, `MDT-016` M1 & M15 Candle Feed
+     - Depends on: `FIV-003` Five-Minute Call Grading (STRONG / WITH TREND / NO CLEAR TREND), `MDT-016` M1 & M15 Candle Feed
      - Used by: `FIV-005`, `SND-006`
      - 🔒 Frozen: `src/data/fiveFeed.js`
 
@@ -2228,9 +2248,10 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - Engine › Module: Five-Minute Call Engine › Call Feed & Display Module
      - File: `src/ui/fiveDraw.js` (`fiveOf`, `fiveFront`)
      - কাজ: এক মিনিটের জন্য চার্টের কোণে `STRONG UP`, `UP`, `DOWN` ইত্যাদি ফলক দেখায়; একই দিকে DIP থাকলে `WITH TREND + DIP`।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `FIV-004` Five-Minute Call Feed, `DIP-005` DIP / DON'T CHASE Chart Plate
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
+     - Depends on: `FIV-004` Five-Minute Call Feed
      - Used by: `SMC-028`, `PIC-001`, `RES-010`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `RETURN` দলের `5MIN`।
 
 ---
 
@@ -2381,9 +2402,10 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - Engine › Module: Midline Indicator Voting Engine › Data Source Module
      - File: `src/ui/midlineDraw.js` (`midlineOf`, `midlineCards`)
      - কাজ: ওপরের সারিতে দুটি কার্ড: কতটি ইন্ডিকেটর BUY আর কতটি SELL বলছে। অর্ধেকের বেশি হলে কার্ড আলোকিত।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `MID-001` Indicator Vote Counter
      - Used by: `PIC-001`, `LAB-013`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `POWER` দলের `VOTE`।
 
 ### Module: Voting Indicators from App Candles
 
@@ -2744,9 +2766,10 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - Engine › Module: Expected Move Engine › Expected Move Module
      - File: `src/ui/moveDraw.js` (`moveOf`, `moveBar`, `moveColumn`)
      - কাজ: ক্যান্ডেলের ডানে খাড়া অ্যাম্বার দাগ: উজ্জ্বল অংশ ৫০%, ম্লান অংশ ৮০%। দাম ৮০%-এর বাইরে গেলে কমলা হয়।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `EXM-002` Expected Move Feed
      - Used by: `PIC-001`, `LAB-014`
+     - Note: এখন দেখা যায় `MTR` মিটারে: ওপরের সারির `±%`।
 
 ---
 
@@ -2792,9 +2815,10 @@ M1 থেকে H4, আটটি চলতি ক্যান্ডেল মি
      - Engine › Module: Footprint Engine › Footprint Module
      - File: `src/ui/footDraw.js` (`footOf`, `footColumn`, `footStrip`, `FOOT_SIZE`)
      - কাজ: ক্যান্ডেলের বাঁয়ে কলাম: ওপরে এক ঝলকের উত্তর (তীর ও ১ থেকে ৩ দাগ), মাঝে H4 থেকে M1 আট ঘরে এগিয়ে থাকা পক্ষের % (M5 বড় ও সাদা ফ্রেমে), নিচে মোট ▲ ও ▼ %।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `FTP-001` Eight-Level Buy/Sell Footprint, `FTP-002` Trapped Traders Detector (TRAPPED)
      - Used by: `WHL-002`, `EVT-003`, `SMC-026`, `PIC-001`, `LAB-015`
+     - Note: এখন দেখা যায় `MTR` মিটারে: সারি `FOOT`, M1 থেকে H4।
 
 ---
 
@@ -2824,9 +2848,10 @@ M1 থেকে H4-এর আটটি চলতি ক্যান্ডেল 
      - Engine › Module: Whale Tracker Engine › Whale Module
      - File: `src/ui/whaleDraw.js` (`whaleRowOf`, `whalePlace`, `whaleRow`)
      - কাজ: Footprint-এর নিচে ছোট দাগ ও `W ▲68%` ধরনের লেখা। কখনো লুকায় না: জানা না থাকলে বা LIVE না হলে `W – –`।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `WHL-001` Big Trader Flow Detector, `FTP-004` Footprint Column Display
      - Used by: `EVT-003`, `PIC-001`, `LAB-016`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `MONEY` দলের `WHAL`।
 
 ---
 
@@ -2863,18 +2888,20 @@ Key Level-এ কত আঘাত এসেছে এবং লেভেল ট�
      - Engine › Module: Level Absorption Engine › Absorption Module
      - File: `src/ui/absorbDraw.js` (`absorbOf`, `absorbWall`)
      - কাজ: লেভেলের গায়ে দেয়াল: আস্ত নীল মানে টিকেছে, ভাঙা কমলা মানে ভেঙেছে, সরু ধূসর মানে পরিষ্কার নয়। যত মোটা তত বেশি আঘাত।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `ABS-002` Three-Timeframe Absorption Feed, `LVL-016` Key Level Line & Label
      - Used by: `PIC-001`, `LAB-015`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `MONEY` দলের `HITS`।
 
 258. **M1 · M5 · M15 Absorption Row**
      - Feature ID: `ABS-004`
      - Engine › Module: Level Absorption Engine › Absorption Module
      - File: `src/ui/absorbDraw.js` (`absorbPlace`, `absorbRow`, `ABSORB_ROW`)
      - কাজ: Key Level-এর লেবেলের নিচে ছোট সারি, তিন টাইমফ্রেমের দেয়াল একসাথে।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `ABS-002` Three-Timeframe Absorption Feed, `LVL-016` Key Level Line & Label
      - Used by: `PIC-001`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `MONEY` দলের `HITS`-এর তিন সরু দণ্ড।
 
 ---
 
@@ -2902,7 +2929,7 @@ Key Level-এ কত আঘাত এসেছে এবং লেভেল ট�
      - Feature ID: `TCH-002`
      - Engine › Module: Touch Probability Engine › Touch Module
      - File: `src/ui/touchDraw.js` (`touchOf`, `touchPart`, `touchStrip`)
-     - কাজ: Key Level-এর লেবেলে দূরত্বের জায়গায় `◎ 80%` ও নিচে সমান লম্বা সরু দাগ।
+     - কাজ: মিটারের `PLACE` দলে Key Level-এর দামের নিচে `◎ 80%`।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `TCH-001` 30-Minute Level Touch Probability
      - Used by: `LVL-016`, `PIC-001`, `LAB-017`
@@ -2941,9 +2968,10 @@ Key Level ভাঙার পরে ভাঙনটি টিকল (HELD) ন�
      - Engine › Module: Break Watch Engine › Break Watch Module
      - File: `src/ui/breakDraw.js` (`breaksOf`, `breakBeads`, `breakWords`)
      - কাজ: ভাঙা দামে সরু রেখা, প্রতি ক্লোজে একটি পুঁতি এবং শেষে `FAKE` ✕ বা `HELD` ✓।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `BRK-001` Key Level Break Follower (FAKE / HELD), `BRK-002` Past Level Board Rebuilder
      - Used by: `SMC-028`, `PIC-001`, `LAB-018`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `PLACE` দলের `BRK`।
 
 ---
 
@@ -2971,9 +2999,10 @@ Key Level ভাঙার পরে ভাঙনটি টিকল (HELD) ন�
      - Engine › Module: Close Odds Engine › Close Odds Module
      - File: `src/ui/oddsDraw.js` (`oddsOf`, `oddsPlace`, `oddsTile`, `ODDS_LOOK`)
      - কাজ: কাউন্টডাউনের নিচে `▲78%` টাইল; যত নিশ্চিত তত ভরাট, ৬০-এর নিচে ধূসর, ৯০ থেকে পুরো রঙিন।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `ODD-001` M5 Candle Close Odds %
      - Used by: `LIQ-003`, `OVH-002`, `PIC-001`, `LAB-020`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `MONEY` দলের `CLOS`।
 
 ---
 
@@ -3012,9 +3041,10 @@ Key Level ভাঙার পরে ভাঙনটি টিকল (HELD) ন�
      - Engine › Module: Draw on Liquidity Engine › Liquidity Module
      - File: `src/ui/liquidityDraw.js` (`liquidityOf`, `liquidityTile`, `liquidityHeads`)
      - কাজ: `BSL 67%` ধরনের টাইল এবং ক্যান্ডেলের ডানে দুই পুলের দামে তীরের মাথা।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `LIQ-002` First-Reached Pool Probability, `ODD-002` Close Odds Tile
      - Used by: `PIC-001`, `LAB-021`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `PLACE` দলের `LIQ`।
 
 ---
 
@@ -3044,18 +3074,20 @@ M1-এ দাম একদিকে টানা দৌড়ে গরম হ�
      - Engine › Module: Overheat Engine › Overheat Module
      - File: `src/ui/overheatDraw.js` (`overheatOf`, `overheatTile`, `fuseOf`)
      - কাজ: গরম থাকলে আগুনের চিহ্ন ও ফেরার দিকের তীর; নিচের সলতে এক মিনিটে পুড়ে শেষ হয়।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `OVH-001` M1 Run Overheat Detector, `ODD-002` Close Odds Tile
      - Used by: `PIC-001`, `LAB-022`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `RETURN` দলের `HEAT`।
 
 271. **Overheated Candle Glow**
      - Feature ID: `OVH-003`
      - Engine › Module: Overheat Engine › Overheat Module
      - File: `src/ui/overheatDraw.js` (`overheatGlow`, `HEAT_CANDLES`)
      - কাজ: যে ক্যান্ডেলগুলোর দৌড়ে বাজার গরম হয়েছে তাদের পেছনে কমলা আভা।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `OVH-001` M1 Run Overheat Detector
      - Used by: `PIC-001`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `RETURN` দলের `HEAT`।
 
 ---
 
@@ -3174,9 +3206,10 @@ H4 থেকে M1 পর্যন্ত ছয় টাইমফ্রেম�
      - Engine › Module: Pattern Score Engine › Pattern Answer Module
      - File: `src/ui/patternScoreDraw.js` (`patternCard`, `patternCardOf`, `patternSign`, `STEPS`)
      - কাজ: চার্টের ঠিক নিচে নিজের সারিতে: বাঁয়ে সারকথা, তারপর H4, H1, M30, M15, বড় M5 ও M1-এর ঘর। PiP ও পেজ দুটোতেই, সব অবস্থায়; জায়গা কমলে ধাপে ধাপে ছোট হয়।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `PSC-010` Multi-Timeframe Pattern Score & Conflict, `PSC-011` Pattern Engine Candle Feed (M30, H1, H4), `PSC-008` Forming Pattern Hint
      - Used by: `PIC-001`, `LAB-026`
+     - Note: এখন দেখা যায় `MTR` মিটারে: সারি `PATTERN`, তার `ALL` ও শেষ লাইন।
 
 ---
 
@@ -3213,9 +3246,10 @@ H4 থেকে M1 পর্যন্ত ছয় টাইমফ্রেম�
      - Engine › Module: Event Risk Clock Engine › Event Clock Module
      - File: `src/ui/eventDraw.js` (`eventOf`, `eventPlace`, `eventMark`)
      - কাজ: Footprint-এর নিচে ছোট হলুদ টাইল: ঘটনার নাম ও কত মিনিট বাকি বা পার হয়েছে। Whale Tracker-এর সারির নিচে বসে; জায়গা কম হলে ছোট হয়।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `EVT-002` Event Proximity & Hot Window, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W)
      - Used by: `PIC-001`, `LAB-019`
+     - Note: এখন দেখা যায় `MTR` মিটারে: ওপরের সারিতে খবরের নাম ও মিনিট।
 
 ---
 
@@ -3495,7 +3529,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - File: `src/ui/smcDraw.js` (`plateDraw`, `railsDraw`, `zoneDraw`, `hookDraw`)
      - কাজ: নতুন সংকেতে `▲ SMC BUY` ফলক, চার্টে Zone-এর বন্ধনী, Stop নেওয়ার চিহ্ন এবং ✕ ও ◎-এর দাগ।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `SMC-022` SMC Signal Grading (BUY / STRONG / 10 of 10), `SMC-024` SMC Target & Invalidation Levels, `SMC-025` SMC Confluence Feed, `BRK-003` Break Beads & Verdict Display, `FIV-005` Five-Minute Call Chart Plate, `DIP-005` DIP / DON'T CHASE Chart Plate
+     - Depends on: `SMC-022` SMC Signal Grading (BUY / STRONG / 10 of 10), `SMC-024` SMC Target & Invalidation Levels, `SMC-025` SMC Confluence Feed, `BRK-003` Break Beads & Verdict Display, `FIV-005` Five-Minute Call Chart Plate
      - Used by: `PIC-001`, `LAB-024`
 
 315. **SMC Condition Ledger (Debug)**
@@ -3526,7 +3560,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 গুরুত্বপূর্ণ নতুন ঘটনায় একবার করে আলাদা সুর বাজায়।
 
 - README-র অংশ: "পেজে যা আছে"
-- Tests: `tests/sound.test.js`, `tests/smcSound.test.js`, `tests/breakoutChase.test.js`
+- Tests: `tests/sound.test.js`, `tests/smcSound.test.js`
 
 ### Module: Sound Module
 
@@ -3537,7 +3571,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - কাজ: সুর বাজানোর যন্ত্র। ব্রাউজারের নিয়মে পেজে একবার ছোঁয়ার পরে শব্দ চালু হয়; একাধিক শব্দ এলে পরপর বাজায়।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: নেই
-     - Used by: `SND-002`, `SND-004`, `SND-005`, `SND-006`, `SND-007`
+     - Used by: `SND-002`, `SND-004`, `SND-006`, `SND-007`
 
 318. **Range Breakout Sound**
      - Feature ID: `SND-002`
@@ -3545,17 +3579,14 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - File: `src/ui/sound.js` (`BreakoutSound`, `BREAKOUT_TONES`, `freshBreakout`)
      - কাজ: M5 Range ওপরে ভাঙলে দুটি উঠতি সুর, নিচে ভাঙলে দুটি নামতি সুর।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `RNG-004` Range Breakout Confirmation, `SND-001` Web Audio Speaker & Unlock, `SND-003` Don't-Chase Breakout Mute
+     - Depends on: `RNG-004` Range Breakout Confirmation, `SND-001` Web Audio Speaker & Unlock
      - Used by: `SND-008`
 
 319. **Don't-Chase Breakout Mute**
      - Feature ID: `SND-003`
      - Engine › Module: Sound Alert Engine › Sound Module
-     - File: `src/ui/sound.js` (`chaseNow`)
-     - কাজ: DON'T CHASE চললে (বা তা এখনো জানা না গেলে) Breakout সাউন্ড আটকায়।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `DIP-003` DON'T CHASE Warning
-     - Used by: `SND-002`
+     - কাজ: DON'T CHASE চললে Breakout সাউন্ড আটকাত। DIP ইঞ্জিনের সাথে সরানো; এখন প্রতিটি নিশ্চিত Breakout-এ সাউন্ড বাজে।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 320. **Trend CONFIRMED Sound**
      - Feature ID: `SND-004`
@@ -3571,11 +3602,8 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 321. **DIP Sound**
      - Feature ID: `SND-005`
      - Engine › Module: Sound Alert Engine › Sound Module
-     - File: `src/ui/sound.js` (`DipSound`, `DIP_TONES`)
-     - কাজ: DIP-এর প্রথম মিনিটে নরম তিন সুর; STRONG DIP-এ শেষ সুর দুবার। DON'T CHASE-এ শব্দ নেই।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `DIP-004` Dip Feed with LATE State, `SND-001` Web Audio Speaker & Unlock
-     - Used by: `SND-008`
+     - কাজ: DIP-এর প্রথম মিনিটে নরম তিন সুর বাজাত। DIP ইঞ্জিনের সাথে সরানো।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 322. **Five-Minute Call Sound**
      - Feature ID: `SND-006`
@@ -3601,7 +3629,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - File: `src/ui/sound.js` (`once`)
      - কাজ: শেষ কোন সংকেত বেজেছে তা ব্রাউজারে মনে রাখে, তাই রিলোড বা পুনঃসংযোগে একই শব্দ আবার বাজে না।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `SND-002` Range Breakout Sound, `SND-005` DIP Sound, `SND-006` Five-Minute Call Sound, `SND-007` SMC Signal Sound
+     - Depends on: `SND-002` Range Breakout Sound, `SND-006` Five-Minute Call Sound, `SND-007` SMC Signal Sound
 
 ---
 
@@ -3620,7 +3648,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - File: `src/ui/pipDraw.js` (`drawPip`, `candleChart`)
      - কাজ: পুরো ছবির মূল ফাংশন: চার্ট, তার ওপরের চিহ্ন এবং নিচের সব সারি সঠিক ক্রমে আঁকে।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `PIC-002` Responsive Row Layout, `APP-005` Shared Picture Model Builder, `PIC-008` Live M5 Candlestick Chart, `STR-007` CHoCH/BOS Chart Lines & Labels, `STR-008` E/I Structure State Cards, `STR-009` Timeframe Agreement Pill, `SCR-011` Structure Score Cards, `RNG-008` Range Box Drawing, `RNG-009` Last Broken Range Blinking Border, `RNG-010` Breakout & Failed Breakout Marks, `RGR-003` M1 & M15 Range Rows Display, `TLN-007` Micro-Trendline Drawing, `TLR-003` M1 & M15 Trendline Rows Display, `LEN-003` Row Lean Arrow & Percent Display, `DIV-006` Divergence Rows Display, `TRD-014` Trend Card Row, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `VLT-004` Volatility Row Display (VOL), `RSI-012` RSI Pullback Row Display, `FLW-009` FLOW Row Display, `LVL-016` Key Level Line & Label, `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `PAT-024` Pattern Name Labels, `CDL-010` Candle Pattern Frames, `DIP-005` DIP / DON'T CHASE Chart Plate, `FIV-005` Five-Minute Call Chart Plate, `TEN-014` Ten Snap-Back Panel, `MID-008` Midline BUY & SELL Cards, `EXM-003` Expected Move Vertical Bar, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W), `ABS-003` Absorption Wall Drawing, `ABS-004` M1 · M5 · M15 Absorption Row, `TCH-002` Touch Probability Label, `BRK-003` Break Beads & Verdict Display, `ODD-002` Close Odds Tile, `LIQ-003` Liquidity Tile & Pool Arrowheads, `OVH-002` Overheat Flame Tile & Fuse, `OVH-003` Overheated Candle Glow, `PSC-012` One-Line Pattern Card, `EVT-003` Event Countdown Tile, `SMC-026` SMC Count, % & Direction Strip, `SMC-027` SMC Ten-Layer Cells Row, `SMC-028` SMC Signal Plate & Chart Marks
+     - Depends on: `PIC-002` Responsive Row Layout, `APP-005` Shared Picture Model Builder, `PIC-008` Live M5 Candlestick Chart, `STR-007` CHoCH/BOS Chart Lines & Labels, `STR-008` E/I Structure State Cards, `STR-009` Timeframe Agreement Pill, `SCR-011` Structure Score Cards, `RNG-008` Range Box Drawing, `RNG-009` Last Broken Range Blinking Border, `RNG-010` Breakout & Failed Breakout Marks, `RGR-003` M1 & M15 Range Rows Display, `TLN-007` Micro-Trendline Drawing, `TLR-003` M1 & M15 Trendline Rows Display, `LEN-003` Row Lean Arrow & Percent Display, `DIV-006` Divergence Rows Display, `TRD-014` Trend Card Row, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `VLT-004` Volatility Row Display (VOL), `RSI-012` RSI Pullback Row Display, `FLW-009` FLOW Row Display, `LVL-016` Key Level Line & Label, `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `PAT-024` Pattern Name Labels, `CDL-010` Candle Pattern Frames, `FIV-005` Five-Minute Call Chart Plate, `TEN-014` Ten Snap-Back Panel, `MID-008` Midline BUY & SELL Cards, `EXM-003` Expected Move Vertical Bar, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W), `ABS-003` Absorption Wall Drawing, `ABS-004` M1 · M5 · M15 Absorption Row, `TCH-002` Touch Probability Label, `BRK-003` Break Beads & Verdict Display, `ODD-002` Close Odds Tile, `LIQ-003` Liquidity Tile & Pool Arrowheads, `OVH-002` Overheat Flame Tile & Fuse, `OVH-003` Overheated Candle Glow, `PSC-012` One-Line Pattern Card, `EVT-003` Event Countdown Tile, `SMC-026` SMC Count, % & Direction Strip, `SMC-027` SMC Ten-Layer Cells Row, `SMC-028` SMC Signal Plate & Chart Marks
      - Used by: `BRD-001`, `WIN-003`
      - Note: নতুন কোনো চিহ্ন চার্টে যোগ করতে হলে সাধারণত এই ফাইলেই ডাকতে হয়।
 
@@ -3702,9 +3730,10 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Candle Chart Module
      - File: `src/ui/pipDraw.js` (`scaleStep`, `priceScale`, `scaleGutter`, `SCALE_STEPS`)
      - কাজ: ড্যাশবোর্ডের চার্টের ডানে গোল সংখ্যার দাম-স্কেল; জুমের সাথে ধাপ নিজে বদলায়।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: ⚪ Legacy (কোডে আছে, অ্যাপ ব্যবহার করে না)
      - Depends on: `PIC-008` Live M5 Candlestick Chart, `PIC-002` Responsive Row Layout
      - Used by: `BRD-001`, `BRD-005`
+     - Note: মিটার থাকলে ডানে কোনো কলাম নেই, পুরো চওড়া ক্যান্ডেলের; মডেলে `meter` ও `move` না থাকলে আঁকা হয়।
 
 335. **Chart View & Price View Limits**
      - Feature ID: `PIC-011`
@@ -3967,7 +3996,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - File: `research/AFTER-JAN-22.md`
      - কাজ: কাগুজে পরীক্ষা শেষ হওয়ার পরের পাঁচটি বাকি কাজ: MAY BOUNCE লেখা, STRONG DIP-এর জোর সমান করা, ট্রেন্ড কার্ডের নিয়ম, Key Level-এর লাইন শান্ত করা, ৫ মিনিটের কড়া বাছাই। একটিও এখনো শুরু হয়নি।
      - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
-     - Depends on: `FIV-005` Five-Minute Call Chart Plate, `DIP-005` DIP / DON'T CHASE Chart Plate, `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `LVL-014` Key Level Selector & Holder, `FIV-003` Five-Minute Call Grading (STRONG / WITH TREND / NO CLEAR TREND)
+     - Depends on: `FIV-005` Five-Minute Call Chart Plate, `TRD-010` Trend Bias Decision (BULL SIDE ONLY / BEAR SIDE ONLY / WAIT), `LVL-014` Key Level Selector & Holder, `FIV-003` Five-Minute Call Grading (STRONG / WITH TREND / NO CLEAR TREND)
 
 ### Module: One-Time Final Test Module
 
@@ -4288,6 +4317,17 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `TEN-014` Ten Snap-Back Panel
      - Note: টুলগুলো চলে `d255d2d` সংস্করণে।
 
+### Module: Labs of the Meter Engine
+
+425. **Meter Design Lab**
+     - Feature ID: `LAB-032`
+     - Engine › Module: Design Mockup & Experiment Labs › Labs of the Meter Engine
+     - File: `mockups/lean-meter/README.md`
+     - কাজ: সব সিগন্যাল এক মিটারে: ছয়টি নকশা (A–E ও R); R অ্যাপে এসেছে। `tools/app.mjs` অ্যাপের আসল মিটারের ছবি আঁকে।
+     - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
+     - Depends on: `MTR-008` M1–H4 Table
+     - Note: মকআপের নিজের ছবির টুলগুলো চলে `71d22b0` সংস্করণে।
+
 ---
 
 ## Engine 41: Quality, Tooling & Documentation (`QAD`)
@@ -4530,6 +4570,112 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Engine › Module: Ten Snap-Back Engines › Answer, Feed & Display Module
      - File: `src/ui/tenDraw.js` (`tenCardsOf`, `tenPanel`, `CLOCK`)
      - কাজ: ওপরের সারিতে LIVE ব্যাজ আর সময়ের মাঝে বড় সংখ্যা ও দশটি ছোট ঘর; পাশের সময়টি ০.৭ গুণ হরফে।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `TEN-012` Ten Snap-Back Feed, `PIC-006` Data Status Badge (LIVE, LOADING, SYNC, STALE, OFFLINE), `PIC-007` M5 Candle Countdown
+     - Used by: `PIC-001`
+     - Note: এখন দেখা যায় `MTR` মিটারে: `RETURN` দলের `TEN`।
+
+---
+
+## Engine 43: Meter Engine (`MTR`)
+
+অ্যাপের সব ইঞ্জিন, কার্ড ও প্যাটার্ন এক ছবিতে: প্রতিটি কোন দিকে কতটা ঝুঁকছে (০–১০০), M1 থেকে H4 পর্যন্ত, আর ওপরে দুটি উত্তর, NOW ও RETURN। SMC Confluence, Range-এর ঘর, M5 Trendline আর I/E CHoCH ও BOS চার্টে আগের মতোই, মিটারের বাইরে। জেতার সম্ভাবনা নয়।
+
+- README-র অংশ: "মিটার কীভাবে পড়বেন"
+- Tests: `tests/lean.test.js`, `tests/timesFeed.test.js`, `tests/meterDraw.test.js`
+
+### Module: Lean Calculation Module
+
+415. **Signal Lean Rules (15 Signals)**
+     - Feature ID: `MTR-001`
+     - Engine › Module: Meter Engine › Lean Calculation Module
+     - File: `src/analyzers/lean.js` (`BOXES`)
+     - কাজ: ১৫টি সিগন্যালের প্রতিটি তার নিজের ইঞ্জিনের কথা থেকে −১০০ … +১০০ মাপে: WHAL, VOL, HITS, CLOS, RSI, VOTE, SETP, CNDL, LEVL, BRK, LIQ, TEN, HEAT, 5MIN, DIV।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `WHL-001` Big Trader Flow Detector, `FLW-004` Flow Verdict Words, `ABS-001` Level Absorption Detector (ABSORBED / THROUGH / UNSURE / LIGHT), `ODD-001` M5 Candle Close Odds %, `RSI-001` RSI 3 · 7 · 14 Calculator, `MID-004` App-Candle Indicator Calculator, `CDL-009` Newest Candle Pattern Selector, `LVL-014` Key Level Selector & Holder, `BRK-002` Past Level Board Rebuilder, `LIQ-002` First-Reached Pool Probability, `TEN-012` Ten Snap-Back Feed, `OVH-001` M1 Run Overheat Detector, `FIV-002` 300-Tree Prediction Model, `DIV-005` Three-Timeframe Divergence Feed
+     - Used by: `MTR-002`, `MTR-007`
+     - Note: ধাপগুলো যুক্তি দিয়ে বসানো, ব্যাকটেস্ট করা নয় (মালিকের ইচ্ছা)।
+
+416. **NOW & RETURN Answers**
+     - Feature ID: `MTR-002`
+     - Engine › Module: Meter Engine › Lean Calculation Module
+     - File: `src/analyzers/lean.js` (`answer`, `STEPS`, `COUNTS`, `BACK`)
+     - কাজ: NOW = ১৭টি সিগন্যালের সাধারণ গড় (টেবিলের ৬, দলের ১১); RETURN = TEN, HEAT, 5MIN ও DIV-এর গড়। ১২ থেকে দিক, ৩৫ থেকে জোরালো; কতটি ▲ আর কতটি ▼ তাও গোনে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MTR-001` Signal Lean Rules (15 Signals), `MTR-003` M1–H4 Table Leans
+     - Used by: `MTR-006`
+
+417. **M1–H4 Table Leans**
+     - Feature ID: `MTR-003`
+     - Engine › Module: Meter Engine › Lean Calculation Module
+     - File: `src/analyzers/lean.js` (`leanMeter`, `breakOf`, `TABLE`)
+     - কাজ: আট টাইমফ্রেমের প্রতিটির ট্রেন্ড, কাঠামো, Trendline, Range, প্যাটার্ন ও Footprint, কলামের মোট ঝোঁক, আর সব টাইমফ্রেম মিলিয়ে `ALL`। CHoCH, তার বয়স, দোলাচলও এখানে ঠিক হয়।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MTR-004` M1–H4 Timeframe Feed, `TRD-016` Trend Line Trust %, `PSC-011` Pattern Engine Candle Feed (M30, H1, H4), `FTP-002` Trapped Traders Detector (TRAPPED)
+     - Used by: `MTR-002`, `MTR-008`
+
+418. **M1–H4 Timeframe Feed**
+     - Feature ID: `MTR-004`
+     - Engine › Module: Meter Engine › Lean Calculation Module
+     - File: `src/data/timesFeed.js` (`TimesFeed`, `TIMES`, `TREND_LIKE`, `MOST`)
+     - কাজ: M3, M30, H1, H2 ও H4-এর বন্ধ ক্যান্ডেল আনে, আর আট টাইমফ্রেমই অ্যাপের নিজের ইঞ্জিন দিয়ে পড়ে। একবার আঁকায় সবচেয়ে বেশি দুটি পড়ে, তাই পেজ আটকায় না।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed, `TRD-001` Micro / Middle / Main Trend Detector, `STR-006` Multi-Timeframe Structure Reader (M1, M5, M15), `TLR-001` M1 & M15 Trendline Status Feed, `RGR-001` M1 & M15 Range Status Feed, `LEN-001` Trendline Row Lean Calculator
+     - Used by: `MTR-003`
+     - Note: M3 পড়ে M5-এর, আর M30, H1, H2 ও H4 পড়ে M15-এর কাঁপুনির মাপে।
+
+419. **Single-Timeframe Structure Score**
+     - Feature ID: `MTR-005`
+     - Engine › Module: Meter Engine › Lean Calculation Module
+     - File: `src/analyzers/structureScore.js` (`frameScore`)
+     - কাজ: একটি টাইমফ্রেমের নিজের I ও E থেকে Bullish %, Structure Score-এর একই নিয়মে। ৪০০-র কম ক্যান্ডেলে কিছু বলে না।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `SCR-001` Structure Break Weight Table (W × ρ)
+     - Used by: `MTR-004`
+
+### Module: Meter Display Module
+
+420. **Answer Plates (NOW, RETURN)**
+     - Feature ID: `MTR-006`
+     - Engine › Module: Meter Engine › Meter Display Module
+     - File: `src/ui/meterDraw.js` (`drawMeter`, `METER_COLORS`)
+     - কাজ: বাঁয়ে দুটি বড় ঘর: তীর, সংখ্যা, মাঝ থেকে দাগ, কতটি ▼ ও ▲। জোরালো হলে ঘর পুরো রঙিন; RETURN-এর কমলা ঘের।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MTR-002` NOW & RETURN Answers, `PIC-002` Responsive Row Layout
+     - Used by: `PIC-001`
+
+421. **Signal Boxes (MONEY, POWER, PLACE, RETURN)**
+     - Feature ID: `MTR-007`
+     - Engine › Module: Meter Engine › Meter Display Module
+     - File: `src/ui/meterDraw.js` (`drawMeter`)
+     - কাজ: চার দলে ১৫টি সিগন্যাল, প্রতিটির জায়গা সবসময় একই: দণ্ড ওপরে বা নিচে, সংখ্যা ফাঁকা পাশে। PLACE-এ Key Level-এর দাম, অবস্থা ও ছোঁয়ার %।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MTR-001` Signal Lean Rules (15 Signals), `TCH-002` Touch Probability Label
+     - Used by: `PIC-001`
+
+422. **M1–H4 Table**
+     - Feature ID: `MTR-008`
+     - Engine › Module: Meter Engine › Meter Display Module
+     - File: `src/ui/meterDraw.js` (`drawMeter`, `METER`, `METER_H`)
+     - কাজ: আট কলাম, নয় সারি: MICRO, MIDDLE, MAIN, I, E, LINE, RANGE, PATTERN, FOOT, ডানে ALL। পুরো রঙ = নিশ্চিত, ফাঁপা = এখনো নিশ্চিত নয়, কমলা ঘের = দোলাচল বা ফাঁদ, ধূসর = দিক নেই।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `MTR-003` M1–H4 Table Leans
+     - Used by: `PIC-001`
+
+423. **M5 Pattern Names Line**
+     - Feature ID: `MTR-009`
+     - Engine › Module: Meter Engine › Meter Display Module
+     - File: `src/ui/meterDraw.js` (`drawMeter`)
+     - কাজ: একদম নিচে M5-এর প্যাটার্নের পুরো নাম, প্রথমটির নিশ্চিত (✓) ও বাতিলের (✕) দাম। দুই ইঞ্জিনের একই প্যাটার্ন একবারই লেখা হয়।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `PAT-024` Pattern Name Labels, `PSC-011` Pattern Engine Candle Feed (M30, H1, H4)
+     - Used by: `PIC-001`
+
+424. **Top-Line Quiet Facts**
+     - Feature ID: `MTR-010`
+     - Engine › Module: Meter Engine › Meter Display Module
+     - File: `src/ui/meterDraw.js` (`drawQuiet`)
+     - কাজ: ওপরের সারিতে যাদের দিক নেই: ব্যাজের বাঁয়ে VOL, ডানে কাছের বড় খবর আর ১৫ মিনিটে দাম কতটা নড়ে (±%)।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `VLT-004` Volatility Row Display (VOL), `EVT-002` Event Proximity & Hot Window, `EXM-001` 15-Minute Expected Move Calculator (50% & 80%)
      - Used by: `PIC-001`

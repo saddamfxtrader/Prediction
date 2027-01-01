@@ -57,12 +57,13 @@ export function candlesWanted(newest, open, ms) {
 }
 
 export class StructureFeed {
-  /** now(): the exchange's clock (ms). exchange: the REST module (tests). onChange: a new reading. */
-  constructor({ now, exchange = rest, onChange = () => {} }) {
+  /** now(): the exchange's clock (ms). exchange: the REST module (tests). onChange: a new reading. frames: the timeframes it keeps ({ id, interval, ms }; the meter's others: src/data/timesFeed.js). */
+  constructor({ now, exchange = rest, onChange = () => {}, frames = STRUCTURE_TIMEFRAMES }) {
     this.now = now;
+    this.frames = frames;
     this.rest = exchange;
     this.onChange = onChange;
-    this.state = Object.fromEntries(STRUCTURE_TIMEFRAMES.map((tf) => [tf.id, { candles: [], last: null, structure: null, due: 0, busy: false }]));
+    this.state = Object.fromEntries(frames.map((tf) => [tf.id, { candles: [], last: null, structure: null, due: 0, busy: false }]));
   }
 
   start() {
@@ -73,7 +74,7 @@ export class StructureFeed {
   /** Once a second: each timeframe whose candle closed (or whose retry is due) is asked. */
   tick() {
     const now = this.now();
-    for (const tf of STRUCTURE_TIMEFRAMES) {
+    for (const tf of this.frames) {
       const s = this.state[tf.id];
       const wanted = candleStart(now - STRUCTURE_AFTER_CLOSE_MS, tf.ms) - tf.ms; // the newest finished candle
       if (s.busy || (s.last != null && s.last >= wanted) || now < s.due) continue;
@@ -111,12 +112,12 @@ export class StructureFeed {
   }
 
   /**
-   * { M1, M15 }: each { internal, external } (src/analyzers/structure.js structureOf), or null when
+   * { M1, M15 } (each of its frames): each { internal, external } (src/analyzers/structure.js structureOf), or null when
    * not known yet or more than two candles old.
    */
   value() {
     const now = this.now();
-    return Object.fromEntries(STRUCTURE_TIMEFRAMES.map((tf) => {
+    return Object.fromEntries(this.frames.map((tf) => {
       const s = this.state[tf.id];
       const fresh = s.last != null && s.last >= candleStart(now, tf.ms) - 2 * tf.ms;
       return [tf.id, fresh ? s.structure : null];

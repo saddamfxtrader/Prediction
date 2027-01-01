@@ -171,7 +171,7 @@ test('worked out once per list of candles; nothing read is changed; only whole n
 
 test('src/main.js: from data the page has, M5\'s own ranges as ever; the file asks for nothing; both files work offline too', () => {
   const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), main = file('src/main.js'), sw = file('sw.js');
-  assert.match(main, /const rangeRowFeed = new RangeRowFeed\(\{ structures, seconds: market\.seconds \}\);/); assert.match(main, /rangeRows: rangeRowFeed\.value\(\{ now: market\.now\(\) \}\),/);
-  assert.match(main, /chartOf\(recent, running, 'M5', ses\.ranges, left, ses\.smc\)/); assert.match(main, /breakoutSound/);
+  assert.match(main, /const timesFeed = new TimesFeed\(\{ structures, seconds: market\.seconds, /);
+  assert.match(main, /chartOf\(ctx\?\.recent \?\? \[\], running, 'M5', ses\.ranges, left, ses\.smc\)/); assert.match(main, /breakoutSound/);
   for (const f of ['src/data/rangeRowFeed.js', 'src/ui/rangeRow.js']) { assert.doesNotMatch(file(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''), /fetch|WebSocket|Date\.now|setTimeout|setInterval|XMLHttp|localStorage|Sound/); assert.ok(sw.includes(`'./${f}'`)); }
 });

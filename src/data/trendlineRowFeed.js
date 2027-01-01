@@ -46,11 +46,12 @@ export function runningCandle({ m1, bars, open, ms, now }) {
 }
 
 export class TrendlineRowFeed {
-  /** structures: the E / I structure feed (its kept candles of M1 and M15); seconds: the store of 1-second bars. */
-  constructor({ structures = null, seconds = null } = {}) {
+  /** structures: the E / I structure feed (its kept candles of M1 and M15); seconds: the store of 1-second bars; frames: the timeframes read ({ id, ms }; the meter's eight: src/data/timesFeed.js). */
+  constructor({ structures = null, seconds = null, frames = TL_ROWS } = {}) {
     this.structures = structures;
     this.seconds = seconds;
-    this.rows = Object.fromEntries(TL_ROWS.map(({ id }) => [id, { list: null, history: null, feed: new TrendlineFeed(), t: null, shown: new Map() }]));
+    this.frames = frames;
+    this.rows = Object.fromEntries(frames.map(({ id }) => [id, { list: null, history: null, feed: new TrendlineFeed(), t: null, shown: new Map() }]));
   }
 
   #candles(id) {
@@ -80,11 +81,11 @@ export class TrendlineRowFeed {
   }
 
   /**
-   * The rows at the market's time `now`: { M1, M15 }, each { lines: [{ d (+1 a rising support, −1 a falling resistance), st, n
+   * The rows at the market's time `now`: { M1, M15 } (each of its frames), each { lines: [{ d (+1 a rising support, −1 a falling resistance), st, n
    * (touches), x (the price from the line in ATRs of that timeframe: + over it, − under it), live, sure, fails (failed breaks) }] },
    * the words of trendlineReading; no lines: none to show now; null: not known.
    */
   value({ now } = {}) {
-    return Object.fromEntries(TL_ROWS.map((tf) => [tf.id, Number.isFinite(now) ? this.#row(tf, now) : null]));
+    return Object.fromEntries(this.frames.map((tf) => [tf.id, Number.isFinite(now) ? this.#row(tf, now) : null]));
   }
 }

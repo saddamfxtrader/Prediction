@@ -417,6 +417,17 @@ export function scoreAt(histories, asOf, { detail = false } = {}) {
   return out;
 }
 
+/**
+ * One timeframe by itself, for the meter (src/data/timesFeed.js): the Bullish % (whole) of its own two slots, I and E, by the very rules above, in candles and ATRs as they all are; ms: how long its candle is. Its slots weigh what M15's do, so
+ * that every timeframe is told alike. candles: its finished ones, oldest first; read at the newest one's close. null: fewer than minCandles.
+ */
+export function frameScore(candles, ms) {
+  const X = columns(wholeOnes(candles), ms), i = X.n - 1, own = SCORE_SLOTS.filter((s) => s.tf === 'M15');
+  if (X.n < SCORE.minCandles) return null;
+  const H = { tf: 'M15', X, slots: Object.fromEntries(own.map((s) => [s.scope, slotOf(X, s)])) }, items = own.flatMap(({ scope }) => itemsOf(H, scope, i, 0, false));
+  return percents(sideTotal(items, 1), sideTotal(items, -1)).bullPct;
+}
+
 /** The whole score from candles: { M1, M5, M15 } lists of finished candles, and the time. */
 export function scoreStructure({ candles, asOf }) {
   return scoreAt(Object.fromEntries(SCORE_TFS.map((tf) => [tf, scoreHistory(candles?.[tf], tf)])), asOf, { detail: true });

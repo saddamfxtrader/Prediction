@@ -1,4 +1,5 @@
-import { drawPip, lineOf, chartView, priceView, pipLayout, SMC_H, TREND_H, VIEW_MAX_STRETCH } from './pipDraw.js';
+import { drawPip, lineOf, chartView, priceView, pipLayout, VIEW_MAX_STRETCH } from './pipDraw.js';
+import { METER_H } from './meterDraw.js';
 
 /*
  * The dashboard's chart, under the trading sessions: the floating window's picture (src/ui/pipDraw.js, the
@@ -28,11 +29,9 @@ import { drawPip, lineOf, chartView, priceView, pipLayout, SMC_H, TREND_H, VIEW_
  *    picture filled the space left under the session card (that space at least the floating window's widest
  *    shape, at most its tallest), and the lines under it at their own size right under it: the picture ends
  *    above the window's bottom, so the page needs no scrolling on a phone.
- *  - No round numbers beside the candles any more: the Expected Move's bar (src/ui/moveDraw.js) stands at their right in a column
- *    under a quarter as wide, the rest of it is the candles'. (Without that engine pipDraw draws its scale of round numbers there.)
+ *  - No round numbers beside the candles (the owner's wish): with the meter the candles have the whole width. (A model without it has pipDraw's scale of round numbers there.)
  *  - The price scale is stretched where it always was: at the chart's right edge, as wide as the round numbers were (pipDraw's `grip`),
- *    now over the newest candles too. One finger dragged up there stretches it (the candles and everything on them taller: fewer prices
- *    on the scale), down squeezes it (shorter: more prices), around the middle of the chart, as on a trading
+ *    now over the newest candles too. One finger dragged up there stretches it (the candles and everything on them taller), down squeezes it (shorter: more prices), around the middle of the chart, as on a trading
  *    chart; the candles' times and the zoom stay. A double tap on the scale fits it to the candles again.
  *    The top line, the floating VOL / key-level line at the chart's bottom and the lines under it stay put.
  *  - Scrolled back (older candles) or on its own price scale, a small round button by the price scale takes the
@@ -51,13 +50,21 @@ const MIN_ASPECT = 1 / 2.39, MAX_ASPECT = 2.39;
 const MIN_HEIGHT = 240;
 /** The chart's height: this share of the chart's height in a picture filling the space under the session card (20% lower). */
 export const CHART_SHARE = 0.8;
-/** The lines under the dashboard's chart (the E / I line, the trend line, RSI, Volume): the heights the picture is sized for. */
-const ROWS = [SMC_H, TREND_H, 1, 1];
+/** What is under the dashboard's chart (the meter): the height the picture is sized for. */
+const ROWS = [METER_H];
+
+/** On a wide screen, where the lines' size follows the picture's height, they are as small as it takes for the chart to be as high as the meter (WIDE lines in all: the two, the top line and the air between them). */
+const WIDE = 2 * METER_H + 1.4;
+/** The height the picture's lines are sized for (drawPip's base), for a picture W × H px: its own, on a wide screen less. */
+export function boardBase(W, H) {
+  const base = H / WIDE / 0.11;
+  return lineOf(W, base).line < lineOf(W, H).line ? base : H;
+}
 
 /** The chart's height (CSS px) in a picture w × h CSS px at dpr canvas px a CSS px, with the dashboard's lines under it. */
 function chartHeight(w, h, dpr) {
   const W = Math.round(w * dpr), H = Math.round(h * dpr);
-  return pipLayout(W, H, RADIUS_CSS * dpr, ROWS.length, H, ROWS).chart.h / dpr;
+  return pipLayout(W, H, RADIUS_CSS * dpr, ROWS.length, boardBase(W, H), ROWS).chart.h / dpr;
 }
 
 /**
@@ -215,10 +222,10 @@ export class ChartBoard {
     this.frame = null;
     if (!this.model || !this.css.w || !this.#shown()) return;
     const { width, height } = this.canvas;
-    const slot0 = Math.max(5, 0.4 * lineOf(width, height).line);
+    const slot0 = Math.max(5, 0.4 * lineOf(width, boardBase(width, height)).line);
     const view = { slot: slot0 * this.view.zoom, offset: offsetIn(this.view.back, this.#candles()), price: this.view.price };
     let L;
-    try { L = drawPip(this.ctx, this.model, { width, height, radius: RADIUS_CSS * this.dpr, base: height, view }); } catch { return; }
+    try { L = drawPip(this.ctx, this.model, { width, height, radius: RADIUS_CSS * this.dpr, base: boardBase(width, height), view }); } catch { return; }
     this.info = L.view ?? null;
     if (!this.info) return;
     // the touch layers exactly over the chart's box: the candles, and the price scale's place at the right edge

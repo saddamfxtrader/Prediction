@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SmcSound, Speaker, SMC_TONES, BREAKOUT_TONES, CONFIRMED_TONES, DIP_TONES, FIVE_TONES } from '../src/ui/sound.js';
+import { SmcSound, Speaker, SMC_TONES, BREAKOUT_TONES, CONFIRMED_TONES, FIVE_TONES } from '../src/ui/sound.js';
 
 /* The sound of SMC Confluence (instructions, section 11): a new BUY or SELL once, in the first minute after its close, once more when the same setup rises, never again after a reload. (With the engine: tests/smcFeed.test.js.) */
 const M1 = 60_000, T = Date.parse('2026-05-05T06:10:00Z');
@@ -16,8 +16,8 @@ test('every signal has its own tune: BUY and SELL, STRONG, 10/10', () => {
   const last = (d) => SMC_TONES[d][3][0], shape = (n) => JSON.stringify(n); assert.ok(last(1) > SMC_TONES[1][0][0] && last(-1) < SMC_TONES[-1][0][0], 'up rises, down falls');
   assert.equal(new Set(Object.values(SMC_TONES).map(shape)).size, 6); assert.ok(SMC_TONES[2].length > SMC_TONES[1].length && SMC_TONES[-2].length > SMC_TONES[-1].length);
   for (const d of [3, -3]) assert.equal(SMC_TONES[d].slice(-3).every((n) => n[1] === SMC_TONES[d].at(-1)[1]), true, 'all ten full: it ends on a chord');
-  // unlike the other four: none of them starts with a held note and goes on with three quick ones, and none has this wave
-  for (const tones of [BREAKOUT_TONES, CONFIRMED_TONES, DIP_TONES, FIVE_TONES]) for (const notes of Object.values(tones)) assert.ok(!(notes[0][2] >= 0.2 && notes.length >= 4));
+  // unlike the other three: none of them starts with a held note and goes on with three quick ones, and none has this wave
+  for (const tones of [BREAKOUT_TONES, CONFIRMED_TONES, FIVE_TONES]) for (const notes of Object.values(tones)) assert.ok(!(notes[0][2] >= 0.2 && notes.length >= 4));
   for (const notes of Object.values(SMC_TONES)) { assert.ok(notes[0][2] >= 0.2 && notes[1][2] < 0.1 && notes[2][2] < 0.1); assert.ok(notes.at(-1)[1] + notes.at(-1)[2] < 1.6, 'short'); }
 });
 

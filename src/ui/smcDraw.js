@@ -1,7 +1,6 @@
 import { footPlace } from './footDraw.js';
 import { breakWords } from './breakDraw.js';
 import { fiveFront } from './fiveDraw.js';
-import { dipFront } from './dipDraw.js';
 
 /*
  * SMC Confluence on the M5 chart (src/analyzers/smcConfluence.js, src/data/smcFeed.js), called from src/ui/pipDraw.js. Only canvas calls: no DOM.
@@ -12,7 +11,7 @@ import { dipFront } from './dipDraw.js';
  *  - On the chart only what belongs to a price: the zone's thin bracket with its name, a small hook where the stops were taken and, with a signal, two thin lines: where it is wrong (a cross) and where it is to go (a ring).
  *  - A NEW signal: its plate at the lower left, the layers' names beside their cells, both sides' %. STRONG is filled, a plain one dark with a rim, all layers full has its count on white and a white frame.
  *    Later (RUNNING) the plate is gone, its words stand quietly in the gap.
- *  - Where DIP's, DON'T CHASE's or the five-minute call's plate stands it draws nothing; while one of them has its frame round the chart, the plate is smaller and stands clear of that frame.
+ *  - Where the five-minute call's plate stands it draws nothing; while it has its frame round the chart, the plate is smaller and stands clear of that frame.
  * The way is told by the arrow heads' shape too, not by colour alone. Takes no room from the candles and never changes the price scale.
  * The % is how much of SMC's conditions is met, not a chance to win.
  */
@@ -105,13 +104,13 @@ function xOf(G, t) { const k = G.objs.findIndex((b) => t >= b.t && t < b.t + M5)
 const under = (G, r) => G.list.reduce((n, b, i) => { const x = G.midOf(G.objs.length - G.list.length + i); return n + (x + G.slot / 2 > r.x0 && x - G.slot / 2 < r.x1 && G.py(b.h) < r.y1 && G.py(b.l) > r.y0 ? 1 : 0); }, 0);
 
 /**
- * The boxes others draw later: DIP's or the five-minute call's plate, and the Break Watch's words. Their own code says where, drawing on nothing. → { list, frame: one of the plates has its frame round the whole chart }
+ * The boxes others draw later: the five-minute call's plate, and the Break Watch's words. Their own code says where, drawing on nothing. → { list, frame: that plate has its frame round the whole chart }
  */
 function othersOf(c, G) {
   const list = []; let frame = false;
   const nothing = new Proxy({}, { get: (_, k) => (k === 'strokeRect' ? (x, y, w) => { if (w > G.area.w) frame = true; } : () => {}), set: () => true });
   const T = { text: () => 0, measure: (_, str, size) => G.measure(c, str, size), roundRect: (_, x, y, w, h) => { list.push({ x0: x, x1: x + w, y0: y, y1: y + h }); } }, plate = { area: G.area, right: G.right, line: G.line, words: G.topWords, alpha: G.alpha, ...T };
-  if (G.five) fiveFront(nothing, G.five, plate); else if (G.dip) dipFront(nothing, G.dip, plate);
+  if (G.five) fiveFront(nothing, G.five, plate);
   list.length = Math.min(1, list.length); // (the plate itself; what follows lies in it)
   if (G.breaks) breakWords(nothing, G.breaks, G, { taken: G.tiles, ...T });
   return { list, frame };
@@ -215,7 +214,7 @@ function plateDraw(c, G, a, at, { u, pad, t, s, w1, w2, n }) {
  *  place(c, G) → the boxes it takes on the chart, for every word after it to keep clear of.
  *  front(c, G) its marks and its plate, and the gap below the candles. (The candles themselves are drawn after all of it.)
  *  strip(c, G) left of the candles.
- * G: the chart as pipDraw has it: { py, midOf, objs, list, area, right, slot, line, text, rimmed, measure, roundRect, alpha }; from place on also { taken, topWords, tiles, foot, event, lower, five, dip, breaks }: the boxes taken so far,
+ * G: the chart as pipDraw has it: { py, midOf, objs, list, area, right, slot, line, text, rimmed, measure, roundRect, alpha }; from place on also { taken, topWords, tiles, foot, event, lower, five, breaks }: the boxes taken so far,
  * those the plates at the top right keep under, those the Break Watch's words keep clear of, the Footprint, the event's place, the lines the Whale Tracker takes under it, and the engines that draw later.
  */
 export function smcPicture(a, now = true) {

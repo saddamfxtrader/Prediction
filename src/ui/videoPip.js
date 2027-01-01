@@ -1,14 +1,13 @@
-import { drawPip, CORNER_CSS, engineExtra } from './pipDraw.js';
+import { drawPip, CORNER_CSS, engineExtra, METER_LINES } from './pipDraw.js';
 
 /**
  * Mobile pop-out. Phones have no Document Picture-in-Picture, but Android Chrome and
  * iOS Safari can float a <video> above other apps. We paint the window on a canvas, stream
  * the canvas into a hidden video and put that video in Picture-in-Picture.
  * The floating window is a live picture (it cannot be tapped into); closing it returns.
- * What it shows: the M5 chart and the E / I structure of M1, M5 and M15 (src/ui/pipDraw.js),
- * painted edge to edge and clear of the rounded corners. With the RSI and volume engines (a model
- * with an rsi or flow key) the picture is made taller by their lines, so the chart and the other
- * lines keep their size. Its candles are narrower than the dashboard's (PIP_ZOOM); everything else has the same size.
+ * What it shows: the M5 chart and under it the meter (src/ui/pipDraw.js),
+ * painted edge to edge and clear of the rounded corners. With the meter (or the RSI and volume engines' lines:
+ * a model with an rsi or flow key) the picture is made taller by its lines, so the chart keeps its size. Its candles are narrower than the dashboard's (PIP_ZOOM); everything else has the same size.
  */
 const FPS_MS = 500;
 /** Shape asked for: 16:9, the usual floating-window shape. Phones may give another; the drawing follows. */
@@ -51,8 +50,8 @@ export function pictureSize(aspect) {
   return { width, height: Math.round(width / a) };
 }
 
-/** How many engine lines (RSI, volume): a count, or true for one (the RSI engine's alone). */
-const engineLines = (lines) => (lines === true ? 1 : Math.max(0, Math.floor(Number(lines)) || 0));
+/** How many engine lines (RSI, volume, or the meter's METER_LINES): a number, or true for one (the RSI engine's alone). */
+const engineLines = (lines) => (lines === true ? 1 : Math.max(0, Number(lines) || 0));
 
 /**
  * The picture for a base shape: pictureSize's, made taller by the engines' lines (lines: how many,
@@ -187,7 +186,7 @@ export class VideoPip {
 
   /** Paints the picture, unless it would be exactly the last one (nothing on it changed) and not forced. */
   #draw(model, force = false) {
-    this.lines = (model.rsi !== undefined ? 1 : 0) + (model.flow !== undefined ? 1 : 0) + (model.patternScore !== undefined ? 1 : 0);
+    this.lines = model.meter ? METER_LINES : (model.rsi !== undefined ? 1 : 0) + (model.flow !== undefined ? 1 : 0) + (model.patternScore !== undefined ? 1 : 0);
     const { width, height, base } = pictureFrame(this.aspect, this.lines);
     const opts = { width, height, radius: (CORNER_CSS * width) / (this.winW || ASSUMED_CSS_W), base, zoom: PIP_ZOOM };
     const sig = JSON.stringify([model, opts]);

@@ -69,6 +69,6 @@ test('the book\'s lean: dollars within 0.2 % of the price on each side; not know
 
 test('it is wired in the app, asks no one else, sends no key, and nothing of the three old cards is left', () => {
   const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), bare = (f) => file(f).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, ''), main = file('src/main.js'), sw = file('sw.js'), own = ['src/analyzers/ten.js', 'src/data/tenFeed.js', 'src/ui/tenDraw.js'];
-  assert.match(main, /new TenFeed\(\{ structures, seconds: market\.seconds, ask: \(from, to\) => market\.rest\.klineRange\('1s', 1000, from, to\), futures: FUTURES_REST, now: \(\) => market\.now\(\), onChange: \(\) => loop\.change\(\) \}\)/); assert.equal(main.match(/ten: tenNow\(e\)/g).length, 2, 'also before the first candle'); for (const f of own) assert.ok(sw.includes(`'./${f}'`), f);
+  assert.match(main, /new TenFeed\(\{ structures, seconds: market\.seconds, ask: \(from, to\) => market\.rest\.klineRange\('1s', 1000, from, to\), futures: FUTURES_REST, now: \(\) => market\.now\(\), onChange: \(\) => loop\.change\(\) \}\)/); assert.equal(main.match(/ten: tenNow\(e\)/g).length, 1); for (const f of own) assert.ok(sw.includes(`'./${f}'`), f);
   for (const f of own) assert.doesNotMatch(bare(f), /setInterval|setTimeout|WebSocket|Date\.now\(|apiKey|fetch\(|https?:/, f); for (const f of ['src/main.js', 'src/ui/pipDraw.js', 'sw.js', 'index.html', 'styles.css']) assert.doesNotMatch(file(f), /market ?score/i, f);
 });

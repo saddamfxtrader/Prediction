@@ -1,5 +1,5 @@
 import { TREND_DEPTHS } from '../analyzers/trend.js';
-import { percent } from '../analyzers/trendSure.js';
+import { trustOf, TRUST_LOW, TRUST_LEAN } from '../analyzers/trust.js';
 import { soonOf } from '../analyzers/trendSoon.js';
 import { adxBetween } from './adxDraw.js';
 
@@ -17,8 +17,7 @@ import { adxBetween } from './adxDraw.js';
  * The number says how sure the trend is NOW, the bar and the circle what becomes of the line; none of them where price goes next.
  */
 
-export const TRUST_LOW = 50;
-export const TRUST_LEAN = 40;
+export { trustOf, TRUST_LOW, TRUST_LEAN };
 /** The numbers' sizes on the chart (in lines): the deeper the line, the larger. */
 export const TRUST_SIZE = Object.freeze({ micro: 0.16, middle: 0.2, main: 0.25 });
 /** The % behind a number and the arrow before it (in the number's size). */
@@ -32,13 +31,6 @@ const STEPS = 20;
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const mix = (a, b, k) => a.map((x, i) => x + (b[i] - x) * k), css = (a) => `rgba(${a.map(Math.round).join()},1)`;
-
-/** What a depth's state says: { side, p: 1 … 99, on: it has that side, sure: CONFIRMED, low: to be shown grey }, or null: nothing to say. */
-export function trustOf(q) {
-  if (!q || !Number.isFinite(q.up) || !Number.isFinite(q.down)) return null;
-  const side = q.side || (q.up >= q.down ? 1 : -1), p = percent(side > 0 ? q.up : q.down), on = q.side !== 0;
-  return on || p >= TRUST_LEAN ? { side, p, on, sure: on && q.confirmed === true, low: !on || p < TRUST_LOW } : null;
-}
 
 /**
  * The heads of the lines at the newest finished candle: [{ d, says, lane, pts, last, near: a Main without a side, beside the dots of the one it leans to,

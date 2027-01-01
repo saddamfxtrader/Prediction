@@ -37,7 +37,7 @@ function painter() {
   });
 }
 
-const CALLS = [{}, { five: { side: 1, grade: 2, late: false, dip: true } }, { five: { side: -1, grade: 2, late: false, dip: true } }, { five: null, dip: { side: 1, kind: 'dip', strong: true, late: false } }];
+const CALLS = [{}, { five: { side: 1, grade: 2, late: false } }, { five: { side: -1, grade: 2, late: false } }];
 /** Every picture: the floating window at every shape, the dashboard at the newest candle, scrolled back and on its own price scale. */
 function* pictures(change = {}) {
   for (const [name, { pip }] of Object.entries(MOMENTS)) for (const [i, call] of CALLS.entries()) {

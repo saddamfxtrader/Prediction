@@ -122,8 +122,8 @@ test('the arrow heads: at the two prices, right of the candles, the likelier one
 });
 
 test('the plates at the top right stand no lower than they did under the Close Odds; the key level\'s label never lies on the tile', () => {
-  const find = (r, s) => words(r.calls).find((k) => k[1] === s), V = { side: 1, kind: 'dip', strong: true, late: false };
-  for (const [a, page] of ALL) { for (const [o, word] of [[{ five: { side: 1, grade: 2, late: false, dip: false } }, 'STRONG UP'], [{ dip: V }, 'STRONG DIP']]) { const { was, r } = pair(B, o, a, page); assert.deepEqual(find(r, word), find(was, word), `${a} ${page} ${word}`); }
+  const find = (r, s) => words(r.calls).find((k) => k[1] === s);
+  for (const [a, page] of ALL) { for (const [o, word] of [[{ five: { side: 1, grade: 2, late: false } }, 'STRONG UP']]) { const { was, r } = pair(B, o, a, page); assert.deepEqual(find(r, word), find(was, word), `${a} ${page} ${word}`); }
     const base = model(), L = base.level; if (L) for (let price = 59_900; price <= 60_260; price += 10) { const { r, own } = pair(B, { level: { ...L, price } }, a, page), at = words(r.calls).filter((k) => k[1] === 'BSL')[0], tile = words(own).length ? at : at; for (const k of words(r.calls)) { if (k === tile || ['%', '67'].includes(k[1])) continue; const x1 = k[2] + k[1].length * 0.6 * k[5], over = k[2] < at[2] + at[5] * 3 && x1 > at[2] && Math.abs(k[3] - at[3]) < 0.4 * (k[5] + at[5]); assert.ok(!over, `${a} ${page} ${price}: ${k[1]}`); } } }
 });
 
@@ -135,6 +135,6 @@ test('the words at the chart\'s top keep clear of the tile, also when it says no
 });
 
 test('the app reads it out of what it has: no request, connection, timer or sound of its own; its files are in the offline shell', () => {
-  const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), bare = (f) => file(f).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, ''), main = file('src/main.js'), sw = file('sw.js'); assert.match(main, /liquidity: liquidityFeed\.value\(\{ live, ctx: fresh \? e\.ctx : null, running \}\)/); assert.match(main, /liquidity: null, event: null/); assert.match(main, /new LiquidityFeed\(\{ structures, now: \(\) => market\.now\(\) \}\)/);
+  const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), bare = (f) => file(f).replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, ''), main = file('src/main.js'), sw = file('sw.js'); assert.match(main, /liquidity = liquidityFeed\.value\(\{ live, ctx, running \}\)/); assert.match(main, /new LiquidityFeed\(\{ structures, now: \(\) => market\.now\(\) \}\)/);
   for (const f of ['src/analyzers/liquidity.js', 'src/data/liquidityFeed.js', 'src/ui/liquidityDraw.js']) { assert.ok(sw.includes(`'./${f}'`)); assert.doesNotMatch(bare(f), /fetch|https?:|WebSocket|XMLHttp|localStorage|indexedDB|Audio|Speaker|setInterval|setTimeout|Math\.random/, f); for (const [, from] of file(f).matchAll(/from '([^']+)'/g)) assert.match(from, /^\.\.?\//); }
 });

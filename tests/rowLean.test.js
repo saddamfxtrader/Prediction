@@ -132,8 +132,8 @@ test('green or red from LIT % on, grey under it; without the key, or with one th
   assert.deepEqual(rowLeanOf({ trendline: { M1: 101, M15: -1 }, range: { M1: 50.5, M15: '60' } }), { trendline: { M1: null, M15: null }, range: { M1: null, M15: null } }); assert.deepEqual(rowLeanOf({}), rowLeanOf({ range: 4 })); assert.equal(rowLeanOf(null), null);
 });
 
-test('src/main.js: of the rows of the very model that is drawn; the files ask for nothing, know no clock, and work offline too', () => {
-  const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), main = file('src/main.js'), sw = file('sw.js');
-  assert.match(main, /const rowLeanFeed = new RowLeanFeed\(\{ structures, ranges: rangeRowFeed \}\);/); assert.match(main, /shared\.model\.rowLean \?\?= rowLeanFeed\.value\(shared\.model\);/);
+test('the files ask for nothing, know no clock, and work offline too; the meter\'s LINE and RANGE are read by the same rules', () => {
+  const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), sw = file('sw.js');
+  assert.match(file('src/data/timesFeed.js'), /from '\.\.\/analyzers\/rowLean\.js'/);
   for (const f of ['src/analyzers/rowLean.js', 'src/data/rowLeanFeed.js', 'src/ui/rowLeanDraw.js']) { assert.doesNotMatch(file(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''), /fetch|WebSocket|Date\.now|setTimeout|setInterval|XMLHttp|localStorage|Sound/); assert.ok(sw.includes(`'./${f}'`), f); }
 });
