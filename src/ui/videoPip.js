@@ -6,16 +6,19 @@ import { drawPip, CORNER_CSS, engineExtra, METER_LINES } from './pipDraw.js';
  * the canvas into a hidden video and put that video in Picture-in-Picture.
  * The floating window is a live picture (it cannot be tapped into); closing it returns.
  * What it shows: the M5 chart and under it the meter (src/ui/pipDraw.js),
- * painted edge to edge and clear of the rounded corners. With the meter (or the RSI and volume engines' lines:
- * a model with an rsi or flow key) the picture is made taller by its lines, so the chart keeps its size. Its candles are narrower than the dashboard's (PIP_ZOOM); everything else has the same size.
+ * painted edge to edge and clear of the rounded corners. Its candles are narrower than the dashboard's (PIP_ZOOM); everything else has the same size.
+ * The window is always tall and narrow, 2:3 (PIP_SHAPE, the owner's choice): a phone shapes its window like the video, so the picture has one size from the first frame on and never
+ * takes over a shape the phone reports. (It did once: then the window and the picture followed each other, and it came up tall one time and square the next.)
  */
 const FPS_MS = 500;
-/** Shape asked for: 16:9, the usual floating-window shape. Phones may give another; the drawing follows. */
+/** The floating window's shape, width ÷ height: tall and narrow, always. */
+export const PIP_SHAPE = 2 / 3;
+/** A picture's base shape when none is given. */
 const ASPECT = 16 / 9;
 /** About 0.9 megapixels at any shape (1280 × 720 at 16:9): sharp text when the window is enlarged. */
 const PIXELS = 1280 * 720;
-/** Window width assumed until the phone reports it (CSS px), for the corner margin. */
-const ASSUMED_CSS_W = 260;
+/** Window width assumed until the phone reports it (CSS px; an OPPO A6's 2:3 window), for the corner margin. */
+const ASSUMED_CSS_W = 205;
 /** The candles' width in the floating window, as a share of the dashboard's: zoomed out, a third more candles are seen. */
 export const PIP_ZOOM = 0.75;
 /** Android's limits for a floating window's shape. */
@@ -83,6 +86,12 @@ export function baseAspect(windowAspect, lines = 0) {
   return Math.abs(shape(lo) - want) <= Math.abs(shape(hi) - want) ? lo : hi;
 }
 
+/** The floating window's picture: one size whatever the model (PIP_SHAPE); only the height its chart and lines are sized for (base) goes by how many engine lines there are. */
+export function pipFrame(lines = METER_LINES) {
+  const of = (n) => pictureFrame(baseAspect(PIP_SHAPE, n), n), { width, height } = of(METER_LINES), f = of(lines);
+  return { width, height, base: Math.round((f.base * width) / f.width) };
+}
+
 export class VideoPip {
   /**
    * onChange(open): called when the floating window opens or closes.
@@ -93,12 +102,11 @@ export class VideoPip {
     this.source = source;
     this.now = now;
     this.active = false;
-    this.aspect = ASPECT;
     this.lines = 0;
     this.winW = null;
     this.lastDraw = -Infinity;
     this.canvas = document.createElement('canvas');
-    Object.assign(this.canvas, pictureSize(this.aspect));
+    { const { width, height } = pipFrame(); Object.assign(this.canvas, { width, height }); }
     this.ctx = this.canvas.getContext('2d');
     const video = document.createElement('video');
     Object.assign(video, { muted: true, playsInline: true, autoplay: true });
@@ -167,27 +175,21 @@ export class VideoPip {
     this.onChange(false);
   }
 
-  /**
-   * Match the picture to the real window, so a phone that picks its own shape gets a full
-   * picture instead of empty bands at the sides; its width also sets the corner margin.
-   */
+  /** How wide the picture is in the real window: sets the corner margin, never the picture's shape. */
   #fit(pw) {
     if (!pw?.width || !pw?.height) return;
-    this.winW = windowCssWidth(pw.width, {
+    this.winW = windowCssWidth(Math.min(pw.width, pw.height * PIP_SHAPE), {
       dpr: globalThis.devicePixelRatio,
       screenW: globalThis.screen?.width,
       android: /Android/i.test(globalThis.navigator?.userAgent ?? ''),
     });
-    const aspect = Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, pw.width / pw.height));
-    const frame = pictureFrame(this.aspect, this.lines), shown = frame.width / frame.height;
-    if (Math.abs(aspect - shown) / shown >= 0.05) this.aspect = baseAspect(aspect, this.lines);
     this.refresh(true);
   }
 
   /** Paints the picture, unless it would be exactly the last one (nothing on it changed) and not forced. */
   #draw(model, force = false) {
     this.lines = model.meter ? METER_LINES : (model.rsi !== undefined ? 1 : 0) + (model.flow !== undefined ? 1 : 0) + (model.patternScore !== undefined ? 1 : 0);
-    const { width, height, base } = pictureFrame(this.aspect, this.lines);
+    const { width, height, base } = pipFrame(this.lines);
     const opts = { width, height, radius: (CORNER_CSS * width) / (this.winW || ASSUMED_CSS_W), base, zoom: PIP_ZOOM };
     const sig = JSON.stringify([model, opts]);
     if (!force && sig === this.lastSig && this.canvas.width === width && this.canvas.height === height) return;

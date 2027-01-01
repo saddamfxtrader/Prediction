@@ -74,10 +74,10 @@ globalThis.document = {
   pictureInPictureEnabled: true,
 };
 
-const { drawPip, pipLayout, CANDLE_EDGE, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_REASONS, RSI_COLORS, engineExtra, flowOf, FLOW_WORDS, FLOW_SOURCES, FLOW_OTHER } = await import('../src/ui/pipDraw.js');
+const { drawPip, pipLayout, CANDLE_EDGE, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_REASONS, RSI_COLORS, engineExtra, METER_LINES, flowOf, FLOW_WORDS, FLOW_SOURCES, FLOW_OTHER } = await import('../src/ui/pipDraw.js');
 const { RANGE_COLORS, rangeEdge, rangePoc, lastBroken } = await import('../src/ui/rangeDraw.js');
 const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
-const { VideoPip, pictureSize, pictureFrame, baseAspect, windowCssWidth } = await import('../src/ui/videoPip.js');
+const { VideoPip, pictureSize, pictureFrame, pipFrame, baseAspect, windowCssWidth, PIP_SHAPE } = await import('../src/ui/videoPip.js');
 
 const SHAPES = [16 / 9, 2, 2.39, 1.5, 1.3, 1, 0.75, 0.5625, 1 / 2.39];
 const M5 = 300_000, T = Date.UTC(2026, 0, 5, 10);
@@ -805,7 +805,7 @@ test('floating window: refreshes are throttled; an unchanged picture is not pain
     t += 250;
     pip.refresh(); // the structure changed: painted
     assert.ok(pip.canvas.ctx.calls.length > before);
-    assert.equal(pip.aspect, 16 / 9);
+    assert.deepEqual([pip.canvas.width, pip.canvas.height], [912, 1368]);
   } finally {
     await pip.close();
   }
@@ -822,18 +822,31 @@ test('floating window: a source that fails draws "no data yet" rather than stop'
   }
 });
 
-test('floating window: a phone that opens another shape gets a full picture of that shape', async () => {
-  FakeVideo.window = { width: 300, height: 300 };
-  const pip = new VideoPip(() => {}, { source: () => model() });
+test('floating window: always tall, 2:3: from the first frame on, whatever shape the phone reports and however often, closed and opened again, with or without data', async () => {
+  assert.equal(PIP_SHAPE, 2 / 3);
+  let m = { live: false }, resize, t = 0;
+  const real = FakeVideo.prototype.requestPictureInPicture, seen = new Set(), pw = { addEventListener: (_, fn) => { resize = fn; } };
+  FakeVideo.prototype.requestPictureInPicture = () => Promise.resolve(Object.assign(pw, FakeVideo.window));
+  const pip = new VideoPip(() => {}, { source: () => m, now: () => t }), look = () => seen.add(`${pip.canvas.width} × ${pip.canvas.height}`);
+  look(); // (before anything was opened: the video's first frames have this shape already)
   try {
-    await pip.open();
-    assert.equal(pip.aspect, 1);
-    assert.equal(pip.canvas.width, pip.canvas.height);
-    assert.equal(pip.winW, 300);
+    for (const first of [{ width: 513, height: 513 }, { width: 360, height: 800 }, { width: 400, height: 225 }, { width: 0, height: 0 }]) {
+      FakeVideo.window = first; await pip.open(); look();
+      for (const [width, height] of [[513, 513], [410, 615], [720, 1570], [640, 360], [300, 301], [1, 900]]) { Object.assign(pw, { width, height }); resize(); look(); }
+      for (const next of [model(), withRsi(RSI_CASES.entry), withFlow(FLOW_CASES.entry), { ...model(), patternScore: null }, null]) { m = next; t += 1000; pip.refresh(); look(); }
+      await pip.close(); look();
+    }
+    assert.deepEqual([...seen], ['912 × 1368']);
   } finally {
     await pip.close();
+    FakeVideo.prototype.requestPictureInPicture = real;
     FakeVideo.window = { width: 400, height: 225 };
   }
+});
+
+test('floating window: its picture is the one a 2:3 window had before; only what the lines are sized for goes by their number', () => {
+  for (const n of [0, 1, 2, 3, METER_LINES]) { const f = pipFrame(n), g = pictureFrame(baseAspect(2 / 3, n), n); assert.deepEqual([f.width, f.height], [912, 1368]); assert.ok(Math.abs(f.base / f.height - g.base / g.height) < 0.001, `${n}`); }
+  assert.deepEqual(pipFrame(), pictureFrame(baseAspect(2 / 3, METER_LINES), METER_LINES)); assert.equal(pipFrame(0).base, 1368);
 });
 
 test('window width: Android reports device pixels, turned back into CSS px', () => {
@@ -852,18 +865,17 @@ function insideRounded(px, py, W, H, R) {
   return px >= 0 && py >= 0 && px <= W && py <= H && Math.hypot(px - cx, py - cy) <= R + 1e-6;
 }
 
-test('OPPO A6 (ColorOS): square window, 44 px corners at 2×: nothing is cut', async () => {
-  // The window the user's phone opened: 513 × 513 device px, corners about 44 device px,
+test('OPPO A6 (ColorOS): its tall window, 44 px corners at 2×: nothing is cut', async () => {
+  // The window the user's phone opens: 410 × 615 device px, corners about 44 device px,
   // reported by Chrome in device px.
-  FakeVideo.window = { width: 513, height: 513 };
+  FakeVideo.window = { width: 410, height: 615 };
   Object.assign(globalThis, { devicePixelRatio: 2, screen: { width: 360 } });
   const pip = new VideoPip(() => {}, { source: () => model() });
   try {
     await pip.open();
-    assert.equal(pip.aspect, 1);
-    assert.ok(Math.abs(pip.winW - 256.5) < 1e-9);
+    assert.ok(Math.abs(pip.winW - 205) < 1e-9);
     const { width, height, ctx } = pip.canvas;
-    const R = (44 / 513) * width; // the real corner, in picture px
+    const R = (44 / 410) * width; // the real corner, in picture px
     const L = pipLayout(width, height, (CORNER_CSS * width) / pip.winW);
     assert.ok(L.pad >= cornerPad(R), `pad ${L.pad} < ${cornerPad(R)}`);
     ctx.texts.length = 0; // only the last picture
@@ -2072,39 +2084,19 @@ test('taller picture: the window\'s shape gives back the base shape (no resize l
   assert.equal(baseAspect(0.1, true), 1 / 2.39);
 });
 
-test('floating window: with the RSI engine the picture is taller; a phone that follows it keeps it, one that keeps 16:9 gets a full 16:9 picture', async () => {
-  // a phone that sizes its window to the picture (Android): 1280 × 783
-  FakeVideo.window = { width: 400, height: (400 * 783) / 1280 };
-  let pip = new VideoPip(() => {}, { source: () => withRsi(RSI_CASES.entry) });
-  try {
-    await pip.open();
-    assert.equal(pip.aspect, 16 / 9);
-    assert.deepEqual([pip.canvas.width, pip.canvas.height], [1280, 783]);
-  } finally {
-    await pip.close();
-  }
-  // a phone that keeps its 16:9 window: the base made wider, so the taller picture is 16:9 again
-  FakeVideo.window = { width: 400, height: 225 };
-  pip = new VideoPip(() => {}, { source: () => withRsi(RSI_CASES.entry) });
-  try {
-    await pip.open();
-    const shape = pip.canvas.width / pip.canvas.height, aspect = pip.aspect;
-    assert.ok(Math.abs(shape - 16 / 9) / (16 / 9) < 0.01, `${shape}`);
-    await pip.close();
-    await pip.open(); // the same window again: nothing changes
-    assert.equal(pip.aspect, aspect);
-    assert.ok(checkDrawing(withRsi(RSI_CASES.entry), aspect, 0, 'kept 16:9', pictureFrame(aspect, true)));
-  } finally {
-    await pip.close();
-  }
-  // a model without the RSI engine: as before
-  pip = new VideoPip(() => {}, { source: () => model() });
-  try {
-    await pip.open();
-    assert.equal(pip.aspect, 16 / 9);
-    assert.deepEqual([pip.canvas.width, pip.canvas.height], [1280, 720]);
-  } finally {
-    await pip.close();
+test('floating window: with the RSI engine the picture has the same size, its line in it', async () => {
+  for (const [window, m, n] of [[{ width: 410, height: 615 }, withRsi(RSI_CASES.entry), 1], [{ width: 400, height: 225 }, withRsi(RSI_CASES.entry), 1], [{ width: 400, height: 225 }, model(), 0]]) {
+    FakeVideo.window = window;
+    const pip = new VideoPip(() => {}, { source: () => m });
+    try {
+      await pip.open();
+      assert.equal(pip.lines, n);
+      assert.deepEqual([pip.canvas.width, pip.canvas.height], [912, 1368]);
+      if (n) assert.ok(checkDrawing(m, 2 / 3, 0, 'the tall window', pipFrame(n)));
+    } finally {
+      await pip.close();
+      FakeVideo.window = { width: 400, height: 225 };
+    }
   }
 });
 
@@ -2362,25 +2354,17 @@ test('taller picture for two engine lines: the chart keeps its height (one gap l
   }
 });
 
-test('floating window: with the RSI and volume engines the picture is two lines taller; a phone that keeps 16:9 gets a full 16:9 picture', async () => {
-  FakeVideo.window = { width: 400, height: (400 * 862) / 1280 };
-  let pip = new VideoPip(() => {}, { source: () => withFlow(FLOW_CASES.entry) });
-  try {
-    await pip.open();
-    assert.equal(pip.lines, 2);
-    assert.deepEqual([pip.canvas.width, pip.canvas.height], [1280, 862]);
-  } finally {
-    await pip.close();
-  }
-  FakeVideo.window = { width: 400, height: 225 };
-  pip = new VideoPip(() => {}, { source: () => withFlow(null) });
-  try {
-    await pip.open();
-    const shape = pip.canvas.width / pip.canvas.height;
-    assert.ok(Math.abs(shape - 16 / 9) / (16 / 9) < 0.01, `${shape}`);
-    assert.ok(checkDrawing(withFlow(null), pip.aspect, 0, 'kept 16:9', pictureFrame(pip.aspect, 2)));
-  } finally {
-    await pip.close();
+test('floating window: with the RSI and volume engines the picture has the same size, both lines in it', async () => {
+  for (const flow of [FLOW_CASES.entry, null]) {
+    const pip = new VideoPip(() => {}, { source: () => withFlow(flow) });
+    try {
+      await pip.open();
+      assert.equal(pip.lines, 2);
+      assert.deepEqual([pip.canvas.width, pip.canvas.height], [912, 1368]);
+      assert.ok(checkDrawing(withFlow(flow), 2 / 3, 0, 'the tall window', pipFrame(2)));
+    } finally {
+      await pip.close();
+    }
   }
 });
 
