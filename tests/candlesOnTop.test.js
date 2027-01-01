@@ -49,7 +49,7 @@ function* pictures(change = {}) {
   }
 }
 /** One of the two bars of the line at the price now: its dark edge, then the line. */
-const isPrice = (q, L) => q.op === 'fillRect' && [COLORS.bg, PRICE_LINE.color].includes(q.color) && Math.abs(q.x1 - L.chart.x - L.chart.w) < 1e-6 && q.x1 - q.x0 > 0.7 * L.chart.w && q.y1 - q.y0 < 0.1 * L.line + 1;
+const isPrice = (q, L) => q.op === 'fillRect' && q.color === PRICE_LINE.color && Math.abs(q.x1 - L.chart.x - L.chart.w) < 1e-6 && q.x1 - q.x0 > 0.7 * L.chart.w && q.y1 - q.y0 < 0.1 * L.line + 1;
 /** The candles' own paints: { ground: its index, tones: theirs }. */
 function candlesIn({ c, at }) {
   const ground = c.paints.findIndex((p) => p.op === 'fill' && p.color === COLORS.bg && p.rects?.length > 2);
@@ -73,17 +73,17 @@ test('no design is ever over a candle: once the candles are drawn only the line 
   assert.ok(under > 1000, `${under} paints meet a candle: all of them under it`);
 });
 
-test('nothing ever hides the line at the price now: pure white on its dark edge, whole from side to side, the last thing painted in the chart; only as thick as said', () => {
+test('nothing ever hides the line at the price now: pure white with nothing dark at its sides, whole from side to side, the last thing painted in the chart; thin', () => {
   let drawn = 0;
   for (const live of [true, false]) for (const p of pictures({ live })) {
-    const { c, L, at } = p, first = at.includes('offset') ? [] : candlesIn(p).tones.flatMap((i) => c.paints[i].rects), B = L.chart, [edge, line, ...more] = c.paints.map((q, i) => ({ ...q, i })).filter((q) => isPrice(q, L));
+    const { c, L, at } = p, first = at.includes('offset') ? [] : candlesIn(p).tones.flatMap((i) => c.paints[i].rects), B = L.chart, [line, ...more] = c.paints.map((q, i) => ({ ...q, i })).filter((q) => isPrice(q, L));
     if (!line) { assert.ok(/offset|price/.test(at), `${at}: there`); continue; } // (on the dashboard the price now may be off the scale)
     drawn++;
-    assert.deepEqual([more.length, edge.color, line.color, edge.alpha, line.alpha], [0, COLORS.bg, '#ffffff', 1, live ? 1 : 0.55], at);
-    const w = Math.max(1.5, PRICE_LINE.width * L.line), whole = line.y0 > B.y + 1e-6 && line.y1 < B.y + B.h - 1e-6;
+    assert.deepEqual([more.length, line.color, line.alpha], [0, '#ffffff', live ? 1 : 0.55], at);
+    const w = Math.max(1, Math.round(0.025 * L.line)), whole = line.y0 > B.y + 1e-6 && line.y1 < B.y + B.h - 1e-6;
     assert.ok(line.x0 >= B.x - 1e-6 && Math.min(...first.map((r) => r.x), B.x + B.w) >= line.x0 - 1e-6 && Math.abs(line.x1 - B.x - B.w) < 1e-6 && line.y0 >= B.y - 1e-6 && line.y1 <= B.y + B.h + 1e-6, `${at}: across the chart, never out of it`);
-    if (whole) assert.ok(Math.abs(line.y1 - line.y0 - w) < 1e-6, `${at}: ${line.y1 - line.y0} px`);
-    assert.ok(edge.y0 <= line.y0 + 1e-6 && edge.y1 >= line.y1 - 1e-6 && edge.y1 - edge.y0 < 2 * w, at);
+    if (whole) assert.ok(Math.abs(line.y1 - line.y0 - w) < 1e-6 && Number.isInteger(line.y0), `${at}: ${line.y1 - line.y0} px at ${line.y0}: on whole pixels, or it is grey`);
+    assert.ok(!c.paints.some((q) => q.op === 'fillRect' && q.color === COLORS.bg && q.x1 - q.x0 > 0.7 * B.w && q.y1 - q.y0 < 0.2 * L.line && q.y1 > line.y0 && q.y0 < line.y1), `${at}: no dark edge`);
     for (const q of c.paints.slice(line.i + 1)) assert.ok(!(q.x1 > line.x0 && q.x0 < line.x1 && q.y1 > line.y0 && q.y0 < line.y1), `${at}: ${q.op} ${q.color} on the line`);
   }
   assert.ok(drawn > 100, `${drawn}`);

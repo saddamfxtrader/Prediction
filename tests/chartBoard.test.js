@@ -496,7 +496,8 @@ test('the chart moved up or down (its own price scale): everything on it (candle
         const tab0 = labelOf(flat.c), tab = labelOf(c);
         for (const x of flat.c.bars) {
           if (!inBox(x.y) || !inBox(x.y + dy) || x.x < A.x || x.x + x.w > A.x + A.w + e || x.y + x.h > A.y + A.h) continue;
-          assert.ok(c.bars.some((y) => y.color === x.color && Math.abs(y.x - x.x) < e && Math.abs(y.w - x.w) < e && Math.abs(y.h - x.h) < e && Math.abs(y.y - (x.y + dy)) < 1e-6), `${at}: the ${x.color} bar at ${x.y.toFixed(1)} moved`);
+          const near = x.color === PRICE_LINE.color && Math.abs(x.w - A.w) < e ? 1 : 1e-6; // (the line at the price now stands on whole pixels, the nearest: tests/candlesOnTop.test.js)
+          assert.ok(c.bars.some((y) => y.color === x.color && Math.abs(y.x - x.x) < e && Math.abs(y.w - x.w) < e && Math.abs(y.h - x.h) < e && Math.abs(y.y - (x.y + dy)) < near + 1e-6), `${at}: the ${x.color} bar at ${x.y.toFixed(1)} moved`);
         }
         for (const s of flat.c.strokes) {
           if (s.pts.length < 2 || !s.pts.every(([px, qy]) => px >= A.x - e && px <= A.x + A.w + e && inBox(qy) && inBox(qy + dy))) continue;

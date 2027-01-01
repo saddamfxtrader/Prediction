@@ -34,7 +34,7 @@ function at(m, p, { low = p, high = p, o = p } = {}) {
 const meet = (a, b) => a.y0 < b.y1 && a.y1 > b.y0;
 
 test('the first place the line leaves free: of every price of the running candle, else of the price now, else the best; no line: the best; no place: null', () => {
-  const now = priceRoom(50, { h: 40, l: 70 }, { py: (p) => p, area: { x: 0, w: 100 }, line: 20 }), r = (PRICE_LINE.width / 2 + PRICE_LINE.edge + PRICE_LINE.air) * 20, box = (y0, y1) => ({ y0, y1 });
+  const now = priceRoom(50, { h: 40, l: 70 }, { py: (p) => p, area: { x: 0, w: 100 }, line: 20 }), r = (PRICE_LINE.width / 2 + PRICE_LINE.air) * 20, box = (y0, y1) => ({ y0, y1 });
   assert.deepEqual(now, { at: { x0: 0, x1: 100, y0: 50 - r, y1: 50 + r }, candle: { x0: 0, x1: 100, y0: 40 - r, y1: 70 + r } });
   const [on, by, off] = [box(45, 55), box(56, 66), box(80, 90)];
   assert.equal(clearOfPrice([on, by, off], now), off);
