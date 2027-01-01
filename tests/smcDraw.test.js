@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { smcSignalOf, SMC_COLORS, SMC_SIZE, SMC_PALE } from '../src/ui/smcDraw.js';
+import { smcSignalOf, SMC_COLORS, SMC_SIZE, SMC_PALE, SMC_HOOK } from '../src/ui/smcDraw.js';
+import { PRICE_LINE } from '../src/ui/priceLine.js';
 import { LAYERS } from '../src/analyzers/smcConfluence.js';
 import { trendOf } from '../src/ui/adxCard.js';
 import { drawPip, chartOf, smcOf } from '../src/ui/pipDraw.js';
@@ -105,14 +106,46 @@ test('one mark of each: a zone, a sweep, two prices; the zone as a bracket, not 
     const far = pair({ ...WATCH, poi: { ...POI(1), lo: P - 9000, hi: P - 8900 } }, {}, a, page).own, edge = heads(far).filter((h) => h.x0 > box.x1 - 0.7 * line && h.y1 < box.y1 + 1); assert.equal(edge.length, 1, `${a} ${page}`); assert.equal(edge[0].way, -1); }
 });
 
-test('the hook where the stops were taken is drawn before every word near it: the rows at the top left, the key level\'s label and the tiles lie over it, never it over them', () => {
+/** The hook of a picture, or null: the line's points from the bow's one end round to the arrow head, half its thickness, the middle of its bow. Drawn once: its dark rim, then its ink. */
+const hookOf = (r) => {
+  const u = r.L.line, is = (m) => m.kind === 'stroke' && m.pts.length === 7 && Math.abs(m.pts[1][0] - m.pts[0][0] - 2 * SMC_HOOK.s * u) < 1e-6, all = r.marks.filter(is); if (!all.length) return null; assert.equal(all.length, 2, 'once, its dark rim and its ink'); assert.deepEqual(all.map((m) => m.color), [SMC_COLORS.dark, SMC_COLORS.text]);
+  const { pts: p, width } = all[1], s = SMC_HOOK.s * u, x = (p[0][0] + p[1][0]) / 2, y = (p[0][1] + p[1][1]) / 2, d = Math.sign(p[2][1] - p[3][1]), line = Array.from({ length: 25 }, (_, i) => [x + s * Math.cos((Math.PI * i) / 24), y + d * s * Math.sin((Math.PI * i) / 24)]);
+  for (const [q, w] of [[p[2], p[3]], [p[4], p[5]], [p[5], p[6]]]) for (let i = 0; i <= 12; i++) line.push([q[0] + ((w[0] - q[0]) * i) / 12, q[1] + ((w[1] - q[1]) * i) / 12]); return { x, y, d, line, half: width / 2 };
+};
+/** The boxes the candles are drawn in, last of all on the chart, with their dark edges. */
+const solid = (r) => r.calls.slice(r.calls.findLastIndex(([n]) => n === 'clip')).filter(([n]) => n === 'rect').map(([, x, y, w, h]) => ({ x0: x, x1: x + w, y0: y, y1: y + h }));
+const inside = (h, b) => h.line.some(([x, y]) => x + h.half > b.x0 && x - h.half < b.x1 && y + h.half > b.y0 && y - h.half < b.y1);
+
+test('the hook where the stops were taken is seen whole: no candle lies over any part of it, nor does it lie on a word; it stands at its own candle, under its low or over its high', () => {
   const D = (d, k) => ({ d, pct: 72, n: 2, of: 3, k, sure: true }), LINE = { lines: [{ d: 1, st: 'active', n: 3, x: 0.8, live: null, sure: false, fails: 0 }] }, RANGE = { run: { n: 16 }, out: { d: 1, k: 22, failed: false }, live: 0 };
-  const rows = { trendlineRows: { M1: LINE, M15: LINE }, rangeRows: { M1: RANGE, M15: RANGE }, rowLean: { trendline: { M1: 75, M15: 25 }, range: { M1: 60, M15: 40 } }, divRows: { M1: D(1, 3), M5: D(-1, 9), M15: D(1, 15) } }; let hooks = 0, met = 0;
-  for (const [a, page] of ALL) for (let k = 3; k < 60; k += 2) for (const side of [1, -1]) {
-    const r = draw(model({ smcSignal: { ...WATCH, sweep: { t: END - k * M5, side } }, ...rows }), a, page), is = (m) => m.kind === 'stroke' && m.pts.length === 7 && Math.abs(m.pts[1][0] - m.pts[0][0] - 0.26 * r.L.line) < 1e-6, first = r.marks.findIndex(is), last = r.marks.findLastIndex(is); if (first < 0) continue;
-    hooks++; assert.equal(r.marks.filter(is).length, 2, 'once, its dark rim and its ink'); const near = (m) => m.kind === 'text' && on2(m, r.marks[first]); assert.deepEqual(r.marks.slice(0, last).filter(near).map((m) => m.str), [], `${a} ${page} ${k} ${side}`); if (r.marks.slice(last).some(near)) met++;
+  const rows = { trendlineRows: { M1: LINE, M15: LINE }, rangeRows: { M1: RANGE, M15: RANGE }, rowLean: { trendline: { M1: 75, M15: 25 }, range: { M1: 60, M15: 40 } }, divRows: { M1: D(1, 3), M5: D(-1, 9), M15: D(1, 15) } }; let all = 0, hooks = 0;
+  for (const more of [{}, rows]) for (const [a, page] of ALL) for (let k = 1; k < 40; k += 2) for (const side of [1, -1]) {
+    const r = draw(model({ smcSignal: { ...WATCH, sweep: { t: END - k * M5, side } }, ...more }), a, page), box = candles(r.L), h = hookOf(r), at = `${a} ${page} ${k} ${side}`, own = solid(r).filter((b) => b.x1 - b.x0 > 2); all++; if (!h) continue; hooks++;
+    assert.ok(own.length > 20, 'the candles'); assert.equal(solid(r).some((b) => inside(h, b)), false, `a candle over it: ${at}`); assert.deepEqual(r.marks.filter((m) => m.kind === 'text' && inside(h, m)).map((m) => m.str), [], `on a word: ${at}`);
+    for (const [x, y] of h.line) assert.ok(x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1, `out of the chart: ${at}`); assert.equal(h.d, side);
   }
-  assert.ok(hooks > 300 && met > 20, `${hooks} ${met}`);
+  assert.ok(hooks > 0.75 * all, `${hooks} of ${all}`);
+});
+
+test('the hook between tall candles: beside them, its arrow head to the other side where that is nearer; at the chart\'s lowest low still there', () => {
+  // a candle whose low is taken, right of it one that falls far under it; and the chart's lowest low
+  const flat = (i, o = {}) => ({ t: i * M5, o: 60_000, h: 60_030, l: 59_970, c: i % 2 ? 60_010 : 59_990, ...o }), deep = (k) => Array.from({ length: 130 }, (_, i) => (i === k ? flat(i, { l: 59_900 }) : i === k + 1 ? flat(i, { o: 59_990, c: 59_700, l: 59_690 }) : i > k + 1 ? flat(i, { o: 59_720, c: 59_740, h: 59_760, l: 59_700 }) : flat(i)));
+  const shown = (list, t, side) => draw(model({ chart: chartOf(list.slice(0, -1), list.at(-1), 'M5', [], 150, null), smcSignal: { ...WATCH, poi: null, sweep: { t, side } } })); const c = deep(118), r = shown(c, 118 * M5, 1), h = hookOf(r); assert.ok(h); assert.equal(solid(r).some((b) => inside(h, b)), false);
+  const tip = h.line.at(-13); assert.ok(tip[0] < h.x, 'the arrow head away from the tall candle');
+  const low = Array.from({ length: 130 }, (_, i) => flat(i, i === 110 ? { l: 59_600 } : {})), q = shown(low, 110 * M5, 1), g = hookOf(q); assert.ok(g, 'at the very bottom it is beside the wick'); assert.equal(solid(q).some((b) => inside(g, b)), false); assert.ok(Math.max(...g.line.map((p) => p[1])) <= candles(q.L).y1);
+});
+
+test('the hook does not go to and fro while trades come in: within one candle it leaves its place three times at most, and the white line at the price now crosses it only where there is no place near without', () => {
+  let seed = 7, runs = 0, crossed = 0, seen = 0; const rnd = () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647;
+  for (const k of [1, 2, 3, 5]) for (const side of [1, -1]) for (let n = 0; n < 6; n++) {
+    const t = END - k * M5, b = wave.at(-1 - k), o = wave.at(-1).o, near = side > 0 ? b.l : b.h; let h = o, l = o; const places = [];
+    for (let j = 0; j < 20; j++) {
+      const p = o + rnd() * 1.3 * (near - o) + (rnd() - 0.5) * 12; h = Math.max(h, p); l = Math.min(l, p); const r = draw(model({ chart: chartOf(wave.slice(0, -1), { t: END, o, h, l, c: p }, 'M5', [], 150, null), smcSignal: { ...WATCH, poi: null, sweep: { t, side } } })), g = hookOf(r), box = candles(r.L); if (!g) { places.push(null); continue; } seen++;
+      places.push(Math.round((100 * (g.x - box.x0)) / r.L.line)); const now = r.marks.findLast((m) => m.kind === 'rect' && m.color === PRICE_LINE.color && m.x1 - m.x0 > 0.95 * (box.x1 - box.x0)); assert.ok(now, 'the line at the price now'); if (inside(g, now)) crossed++;
+    }
+    runs++; assert.ok(places.filter((x, j) => j && x !== places[j - 1]).length <= 3, `${k} ${side}: ${places}`);
+  }
+  assert.ok(runs === 48 && seen > 800, `${runs} ${seen}`); assert.ok(crossed < 0.1 * seen, `${crossed} of ${seen}`);
 });
 
 test('its words beside another engine\'s frame: smaller, clear of that engine\'s own plate', () => {
