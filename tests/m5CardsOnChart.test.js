@@ -531,14 +531,14 @@ test('whatever M1 and M15 are (structure, trend, unknown), the chart is the same
   assert.ok(changed > 20, 'the lines under the chart did change');
 });
 
-test('src/main.js gives the chart M5\'s own values, the card\'s: one reading for both, and nothing of M1 or M15', () => {
+test('src/main.js gives the chart M5\'s own breaks and the meter the same reading, and nothing of M1 or M15 to the chart', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /chart: chartOf\(recent, running, 'M5', ses\.ranges, left, ses\.smc\), smc: smcOf\(\{ \.\.\.structures\.value\(\), M5: ses\.smc \}\)/, 'the chart and the card: one value');
-  assert.match(main, /boardChart = \{[^}]*structure: ses\.smc, adx \}/);
-  assert.match(main, /const \{ rows, adx \} = trends\.value\(\{ now: market\.now\(\), m5: fresh \? \{ history: e\.ctx\.history, running \} : null \}\);/, 'one reading for both');
-  assert.match(main, /trend: trendOf\(rows, trends\.card\(\{ now: market\.now\(\), m5: m5Candles\(e\) \}\)\.hint\), adx: adx && \{ \.\.\.adx, rows: adx\.rows\.slice\([^)]*\) \}/, 'the floating window: its newest candles, the card\'s hint from the same feed');
-  assert.match(main, /const m5Candles = \(e\) => \(e\.session && e\.ctx\?\.openTime === e\.session\.openTime \? \{ history: e\.ctx\.history \} : null\);/, 'the hint reads the very candles');
-  assert.match(main, /b\.structure\), adx: b\.adx \}/, 'the dashboard: every candle');
+  assert.match(main, /chart: chartOf\(ctx\?\.recent \?\? \[\], running, 'M5', ses\.ranges, left, ses\.smc\)/);
+  assert.match(main, /timesFeed\.value\(\{ m5: ctx\?\.closed \?\? null, smc: ses\.smc, trend: rows \}\)/, 'the chart and the meter: one value');
+  assert.match(main, /boardChart = \{[^}]*structure: ses\.smc \}/);
+  assert.match(main, /const \{ rows \} = trends\.value\(\{ now, m5: ctx \? \{ history: ctx\.history, running \} : null \}\);/);
+  assert.match(main, /const m5Candles = \(e\) => \(e\.session && e\.ctx\?\.openTime === e\.session\.openTime \? \{ history: e\.ctx\.history \} : null\);/, 'the sound reads the very candles');
+  assert.doesNotMatch(main, /\badx\b/, 'the trend\'s lines are no longer on the chart');
 });
 
 // ---------- the drawing ----------

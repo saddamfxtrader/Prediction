@@ -1,19 +1,16 @@
 /*
- * The app's four sounds, each once, when its M5 candle (the last one: its M1 candle) has just closed:
+ * The app's three sounds, each once, when its M5 candle (the last one: its M1 candle) has just closed:
  *  - the breakout of the M5 range (src/analyzers/range.js): a candle that closes above the
  *    range plays two rising notes, one that closes below it two falling, lower notes. A range broken
- *    by the E CHoCH candle itself sounds too, though the CHoCH drops it from the chart and the count.
- *    Not while the chart says DON'T CHASE, and not before it is known whether it does (chaseNow below);
+ *    by the E CHoCH candle itself sounds too, though the CHoCH drops it from the chart and the count;
  *  - the trend card's answer becoming CONFIRMED (src/data/trendFeed.js card): three rising notes for
  *    BULL SIDE ONLY, three falling ones for BEAR SIDE ONLY; not for the 70 % hint, and not again for the
  *    same side within an hour. Switched off now, the card's ✓ alone says it: CONFIRMED_SOUND below;
- *  - a DIP on the chart (src/data/dipFeed.js), in its first minute only: two low notes and a higher one in a trend up, a lower one in a
- *    trend down, softer in kind than the other two (a triangle wave); a STRONG DIP says its last note twice. DON'T CHASE has no sound;
  *  - the five-minute call (src/data/fiveFeed.js), only with the trend and only when it is new (not said by one of the five minutes before): two very
  *    short high notes, rising for UP, falling for DOWN; STRONG says the pair twice.
- * A fifth, SMC Confluence (src/data/smcFeed.js news), with the M1 or M5 candle its BUY or SELL is given at: SmcSound below. It comes after those four.
+ * A fourth, SMC Confluence (src/data/smcFeed.js news), with the M1 or M5 candle its BUY or SELL is given at: SmcSound below. It comes after those three.
  * Never for an older candle read from history, and not again after a reload or a reconnect (the last one
- * played is remembered). More than one at once: one after the other, the breakout first, then the card, the DIP, the five-minute call.
+ * played is remembered). More than one at once: one after the other, the breakout first, then the card, the five-minute call.
  *
  * Browsers only let a page play sound after the user touched it: the first tap or key on the
  * page (the Pop out button too) starts the sound; one before that is not played.
@@ -31,13 +28,6 @@ export const BREAKOUT_TONES = Object.freeze({
 export const CONFIRMED_TONES = Object.freeze({
   1: [[523.3, 0, 0.13], [659.3, 0.13, 0.13], [784, 0.26, 0.42]],
   '-1': [[659.3, 0, 0.13], [523.3, 0.13, 0.13], [440, 0.26, 0.42]],
-});
-/** By side, ±2: a STRONG DIP. The last note up: G4; down: C3. */
-export const DIP_TONES = Object.freeze({
-  1: [[196, 0, 0.11], [196, 0.17, 0.11], [392, 0.36, 0.34]],
-  '-1': [[196, 0, 0.11], [196, 0.17, 0.11], [131, 0.36, 0.4]],
-  2: [[196, 0, 0.11], [196, 0.17, 0.11], [392, 0.36, 0.2], [392, 0.62, 0.38]],
-  '-2': [[196, 0, 0.11], [196, 0.17, 0.11], [131, 0.36, 0.2], [131, 0.62, 0.44]],
 });
 /** By side, ±2: STRONG. Up: A5 then D6; down: D6 then A5, lower by an octave. */
 export const FIVE_TONES = Object.freeze({
@@ -61,7 +51,7 @@ export const SMC_TONES = Object.freeze({
 const VOLUME = 0.22;
 /** The silence between two sounds that come together (s). */
 const BETWEEN = 0.25;
-const KEY = 'btc-range-breakout-v1', CONFIRMED_KEY = 'btc-trend-confirmed-v1', DIP_KEY = 'btc-dip-v1', FIVE_KEY = 'btc-five-v1';
+const KEY = 'btc-range-breakout-v1', CONFIRMED_KEY = 'btc-trend-confirmed-v1', FIVE_KEY = 'btc-five-v1';
 const SMC_KEY = 'btc-smc-v1', M1 = 60_000, SMC_SETUPS = 6;
 
 /**
@@ -71,19 +61,6 @@ const SMC_KEY = 'btc-smc-v1', M1 = 60_000, SMC_SETUPS = 6;
 export function freshBreakout(breakout, openTime, ms) {
   const out = breakout;
   return out && (out.dir === 1 || out.dir === -1) && out.t === openTime - ms ? out : null;
-}
-
-const M5 = 300_000, M15 = 900_000;
-/**
- * Does the chart say DON'T CHASE now? true, false, or null: not known yet. src/data/dipFeed.js says nothing in two cases: there is nothing
- * to say, or a candle it is read from has not come. Known only when the data is live and both have: the M5 candle that has just closed and
- * the newest finished M15 one, which at a quarter of an hour comes a second or two after M5's.
- * now: the market's clock; live; m5: { history: M5's finished candles } or null; m15: M15's finished candles; dip: what the feed says now.
- */
-export function chaseNow({ now, live = false, m5 = null, m15 = null, dip = null } = {}) {
-  const T = Math.floor(now / M5) * M5;
-  if (!live || m5?.history?.at(-1)?.t !== T - M5 || m15?.at(-1)?.t !== Math.floor(T / M15) * M15 - M15) return null;
-  return dip?.kind === 'chase';
 }
 
 /** The page's audio, one for all its sounds. */
@@ -143,14 +120,13 @@ class Sound {
 
   unlock() { this.speaker.unlock(); }
 
-  /** Plays what happened ({ t: its candle, dir: +1 up, −1 down } or null), once. silent: it is not to sound, now or later. Returns the direction played, or 0. */
-  once(out, silent = false) {
+  /** Plays what happened ({ t: its candle, dir: +1 up, −1 down } or null), once. Returns the direction played, or 0. */
+  once(out) {
     if (!out) return 0;
     const key = `${out.t}:${out.dir}`;
     if (key === this.last) return 0;
     this.last = key;
     try { this.storage?.setItem(this.key, key); } catch { /* storage unavailable */ }
-    if (silent) return 0;
     this.play(out.dir);
     return out.dir;
   }
@@ -162,11 +138,8 @@ class Sound {
 export class BreakoutSound extends Sound {
   constructor(options) { super(BREAKOUT_TONES, KEY, options); }
 
-  /**
-   * Plays the breakout of the candle that just closed, once. session: the running candle (openTime, breakout); ms: the candle length;
-   * chase: chaseNow(). null: it waits; true: this breakout stays silent for good.
-   */
-  check(session, ms, chase = false) { return chase === null ? 0 : this.once(freshBreakout(session?.breakout, session?.openTime, ms), chase); }
+  /** Plays the breakout of the candle that just closed, once. session: the running candle (openTime, breakout); ms: the candle length. */
+  check(session, ms) { return this.once(freshBreakout(session?.breakout, session?.openTime, ms)); }
 }
 
 export class ConfirmedSound extends Sound {
@@ -174,13 +147,6 @@ export class ConfirmedSound extends Sound {
 
   /** Plays the side that became CONFIRMED with the candle that just closed, once. sound: { t, dir } or null (src/data/trendFeed.js card). */
   check(sound) { return this.once(sound); }
-}
-
-export class DipSound extends Sound {
-  constructor(options) { super(DIP_TONES, DIP_KEY, options, 'triangle'); }
-
-  /** Plays the DIP of the candle that just closed, once, in its first minute. dip: src/data/dipFeed.js value() (null, late or DON'T CHASE: nothing). */
-  check(dip) { return dip?.kind === 'dip' && !dip.late ? this.once({ t: dip.t, dir: dip.side * (dip.strong ? 2 : 1) }) : 0; }
 }
 
 export class FiveSound extends Sound {

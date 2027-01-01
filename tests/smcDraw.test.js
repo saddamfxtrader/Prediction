@@ -78,7 +78,7 @@ test('plain, STRONG and all layers full look different: a rim, a filled plate, t
 });
 
 test('no letter smaller than 0.3 of the line, everything inside the picture, no word of it on another word or on another of its own', () => {
-  const V = { side: 1, kind: 'dip', strong: true, late: false }, others = [{}, COLUMN, EVENT, { dip: V }, { ...COLUMN, dip: V }, { dip: { ...V, kind: 'chase', strong: false } }, { five: { side: -1, grade: 2, late: false, dip: false } }];
+  const V = { side: 1, grade: 2, late: false }, others = [{}, COLUMN, EVENT, { five: V }, { ...COLUMN, five: V }, { five: { side: -1, grade: 2, late: false } }];
   for (const [a, page] of ALL) for (const o of others) for (const [name, v] of Object.entries(EVERY)) {
     const { r, own: list } = pair(v, o, a, page), line = r.L.line, mine = words(list), rest = words(r.marks).filter((m) => !mine.includes(m)), where = `${name} ${a} ${page} ${Object.keys(o)}`;
     for (const m of mine) { assert.ok(m.size >= SMC_SIZE.small * line - 1e-6 || m.x1 - m.x0 >= 0.7 * line, `${where}: ${m.str} ${m.size / line}`); assert.ok(m.x0 >= -0.5 && m.x1 <= r.width + 0.5 && m.y0 >= 0 && m.y1 <= r.height, `${where}: ${m.str} inside`); }
@@ -88,7 +88,7 @@ test('no letter smaller than 0.3 of the line, everything inside the picture, no 
 
 test('how much of the chart it covers: nothing without a setup, little before a signal, the new signal at most 2.5 %', () => {
   // the words' boxes and the filled shapes on the candles' box, thin lines apart (thinner than 0.1 of the line)
-  const V = { side: 1, kind: 'dip', strong: true, late: false }, frames = [{}, COLUMN, { dip: V }, { ...COLUMN, dip: V }, { five: { side: -1, grade: 2, late: false, dip: false } }]; // (in the other engines' frames too)
+  const V = { side: 1, grade: 2, late: false }, frames = [{}, COLUMN, { five: V }, { ...COLUMN, five: V }, { five: { side: -1, grade: 2, late: false } }]; // (in the other engines' frames too)
   for (const [a, page] of ALL) for (const o of frames) for (const [name, v] of Object.entries(EVERY)) {
     const { r, own: list } = pair(v, o, a, page), line = r.L.line, box = candles(r.L), cut = (m) => Math.max(0, Math.min(m.x1, box.x1) - Math.max(m.x0, box.x0)) * Math.max(0, Math.min(m.y1, box.y1) - Math.max(m.y0, box.y0));
     const shapes = list.filter((m) => ['text', 'fill', 'rect'].includes(m.kind) && m.y1 - m.y0 > 0.1 * line && m.x1 - m.x0 > 0.1 * line), plate = shapes.find((m) => m.kind === 'fill' && m.pts.length > 3), sum = shapes.filter((m) => m === plate || !plate || !on2(m, plate)).reduce((n, m) => n + cut(m), 0), share = (100 * sum) / ((box.x1 - box.x0) * (box.y1 - box.y0));
@@ -116,7 +116,7 @@ test('the hook where the stops were taken is drawn before every word near it: th
 });
 
 test('its words beside another engine\'s frame: smaller, clear of that engine\'s own plate', () => {
-  const V = { side: 1, kind: 'dip', strong: true, late: false }; for (const [a, page] of ALL) for (const v of [BUY, SSELL, TEN]) { const { r, own: list } = pair(v, { dip: V }, a, page), plate = list.find((m) => m.kind === 'fill' && m.pts.length > 3), dip = words(r.marks).find((m) => m.str.includes('DIP')); assert.ok(dip && plate); assert.ok(!on2(plate, dip), `${a} ${page}`); assert.ok(plate.y1 - plate.y0 < 0.5 * r.L.line); }
+  const V = { side: 1, grade: 2, late: false }; for (const [a, page] of ALL) for (const v of [BUY, SSELL, TEN]) { const { r, own: list } = pair(v, { five: V }, a, page), plate = list.find((m) => m.kind === 'fill' && m.pts.length > 3), call = words(r.marks).find((m) => m.str === 'STRONG UP'); assert.ok(call && plate); assert.ok(!on2(plate, call), `${a} ${page}`); assert.ok(plate.y1 - plate.y0 < 0.5 * r.L.line); }
 });
 
 /** The two halves of the range's bar, the bottom's first: green, red. */
@@ -140,8 +140,8 @@ test('which way M1, M5 and M15 go and where price stands in the range: left of t
     assert.deepEqual(words(strip).filter((m) => /^([PD]|M\d+)$/.test(m.str)), [], `${where}: no letters beside the arrows and the bar`); assert.deepEqual(barOf(strip).map((m) => m.color), [C.cheap, C.dear], where); const text = said(list); const counts = text.split(`${v.passed}/${NAMES.length}`).length - 1; assert.ok(counts === 1 || (v.full && counts === 2), `${where}: the count once, there or in the gap (all layers full: on the plate too)`); assert.match(text, /SMC/);
   }
   // the one minute of another engine's frame, which lies on that side of the strip: the count and the % where there is room for one of the two only
-  const V = { side: 1, kind: 'dip', strong: true, late: false }, left = (a, o) => { const { r, own: list } = pair({ ...WATCH, tf }, { ...COLUMN, ...o }, a), strip = list.filter((m) => m.x1 <= candles(r.L).x0 + 1); return [words(strip).map((m) => m.str), barOf(strip).length ? waysOf(strip, r.L.line).map((m) => m.way) : null]; };
-  assert.deepEqual(left(16 / 9, { dip: V }), [['SMC', '4/10', '61%'], null]); assert.deepEqual(left(16 / 9, {}), [[], [1, -1, 0]]); assert.deepEqual(left(9 / 16, {}), [['SMC', '4/10', '61%'], [1, -1, 0]]); assert.deepEqual(left(9 / 16, { dip: V }), left(9 / 16, {})); assert.deepEqual(left(16 / 9, EVENT), [[], null], 'an event\'s tile stands there');
+  const V = { side: 1, grade: 2, late: false }, left = (a, o) => { const { r, own: list } = pair({ ...WATCH, tf }, { ...COLUMN, ...o }, a), strip = list.filter((m) => m.x1 <= candles(r.L).x0 + 1); return [words(strip).map((m) => m.str), barOf(strip).length ? waysOf(strip, r.L.line).map((m) => m.way) : null]; };
+  assert.deepEqual(left(16 / 9, { five: V }), [['SMC', '4/10', '61%'], null]); assert.deepEqual(left(16 / 9, {}), [[], [1, -1, 0]]); assert.deepEqual(left(9 / 16, {}), [['SMC', '4/10', '61%'], [1, -1, 0]]); assert.deepEqual(left(9 / 16, { five: V }), left(9 / 16, {})); assert.deepEqual(left(16 / 9, EVENT), [[], null], 'an event\'s tile stands there');
 });
 
 test('the % is the stronger side\'s with its own arrow and colour, also when the setup goes the other way; a new signal: both sides\'; even: a dash', () => {

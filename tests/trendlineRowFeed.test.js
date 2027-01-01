@@ -161,8 +161,7 @@ test('each timeframe has a feed of its own, the history is worked out once per l
 
 test('src/main.js: a feed of its own beside the M5 chart\'s (untouched), from data the page has; the file asks for nothing', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), src = readFileSync(new URL('../src/data/trendlineRowFeed.js', import.meta.url), 'utf8');
-  assert.match(main, /const trendlineRowFeed = new TrendlineRowFeed\(\{ structures, seconds: market\.seconds \}\);/);
-  assert.match(main, /trendlineRows: trendlineRowFeed\.value\(\{ now: market\.now\(\) \}\),/);
-  assert.match(main, /trendlines: trendlineFeed\.value\(\{ history: fresh \? e\.ctx\.tl : null, running \}\),/);
+  assert.match(main, /const timesFeed = new TimesFeed\(\{ structures, seconds: market\.seconds, /);
+  assert.match(main, /trendlines: trendlineFeed\.value\(\{ history: ctx\?\.tl \?\? null, running \}\),/);
   assert.doesNotMatch(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''), /fetch|WebSocket|Date\.now|setTimeout|setInterval|XMLHttp|localStorage/);
 });

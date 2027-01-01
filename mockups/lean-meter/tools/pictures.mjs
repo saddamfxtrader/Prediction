@@ -1,0 +1,19 @@
+/*
+ * node mockups/lean-meter/tools/pictures.mjs : the pictures of ../README.md → ../png/ (1-before-after, 2-designs, 3-how: how to read R, 4-names: the twenty short names, 5-moments: R in other markets, 6-sizes: the narrow window and the page's chart).
+ * check: every design at every moment and size: the chart's CHoCH and BOS are all there, the E / I row at the bottom is the app's own to the pixel, no word of DIP, no two words touch → ../data/check.json
+ */
+import fs from 'node:fs'; import { page, HEAD } from './server.mjs';
+const OUT = new URL('../png/', import.meta.url).pathname, CSS = `*{box-sizing:border-box;margin:0}body{background:#05080f;color:#eef2f9;font:400 17px/1.5 'Hind Siliguri',sans-serif}.sheet{width:640px;padding:22px 20px;background:#05080f}
+h1{font-size:27px;line-height:1.25;margin-bottom:4px}h2{font-size:18.5px;line-height:1.3;font-weight:700;margin-bottom:8px}p{color:#b3bfd4}.c{background:#101725;border:1px solid #223050;border-radius:14px;padding:12px;margin-top:14px}.r{border:2px solid #f5b83d}
+.sheet canvas{display:block;width:100%;border-radius:6px}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;align-items:start}.t{color:#a9b5cb;font-size:16px;margin:7px 0 0}.g .t{margin:0 0 4px}.g1{color:#22c58b}.g2{color:#ffb02e}
+.b{display:inline-block;background:#f5b83d;color:#101725;border-radius:7px;padding:1px 9px;font-weight:700;margin-right:8px}.k{display:grid;grid-template-columns:150px 1fr;gap:11px 14px;align-items:start}.k b{font:700 17px/1.5 Inter,'Hind Siliguri',sans-serif;text-align:right}.k div{color:#d5dcea}.n{grid-template-columns:78px 1fr;gap:5px 14px}.n b{font-weight:800}.up{color:#22c58b}.dn{color:#ff5367}.no{color:#8a96ab}`;
+const SCRIPT = `import * as S from '/mockups/lean-meter/lib/scene.js'; import { SHEETS } from '/mockups/lean-meter/lib/sheets.js'; const ids = Object.keys(await S.start());
+await Promise.all(['400', '600', '700'].map((w) => document.fonts.load(w + ' 16px "Hind Siliguri"', 'অA'))); document.body.innerHTML = Object.entries(SHEETS).map(([id, h]) => '<div class="sheet" id="s' + id + '">' + h + '</div>').join('');
+for (const e of document.querySelectorAll('canvas[data-m]')) { const [d, id, size, a, b, c, q, off] = e.dataset.m.split(' '), o = document.createElement('canvas'); S.paint(o, id, d === '0' ? null : d, size, { off: off === 'off' }); e.width = Math.round((c - a) * o.width); e.height = Math.round((q - b) * o.height); e.getContext('2d').drawImage(o, -a * o.width, -b * o.height); }
+window.checks = (d) => ids.flatMap((id) => ['wide', 'tall', 'board'].flatMap((size) => [false, true].map((off) => ({ d, id, size, off, ...S.check(id, d, size, off) })))); window.ready = true;`;
+const p = await page(`${HEAD}<style>${CSS}</style><script type="module">${SCRIPT}</script>`, { viewport: { width: 640, height: 1200 }, deviceScaleFactor: 2 });
+if (process.argv[2] === 'check') {
+  const out = {}; for (const d of ['A', 'B', 'C', 'D', 'E', 'R']) { const all = await p.pg.evaluate((q) => window.checks(q), d), bad = all.filter((r) => r.bad.length), mean = (i) => Math.round(all.reduce((s, r) => s + r.words[i], 0) / all.length); out[d] = { pictures: all.length, wrong: bad.length, wordsApp: mean(0), wordsMeter: mean(1), leastTextPx: Math.round(10 * Math.min(...all.filter((r) => r.size === 'wide').map((r) => r.small))) / 10 }; for (const r of bad) { console.log(d, r.id, r.size, r.off ? 'off' : '', r.bad.join('; ')); process.exitCode = 1; } }
+  console.table(out); fs.writeFileSync(new URL('../data/check.json', import.meta.url), JSON.stringify(out, null, 1));
+} else for (const e of await p.pg.$$('.sheet')) { const id = (await e.getAttribute('id')).slice(1), q = await e.boundingBox(); await e.screenshot({ path: `${OUT}${id}.png` }); console.log(id, q.width, Math.round(q.height)); }
+await p.close();

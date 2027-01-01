@@ -3,7 +3,7 @@
  * SM1 a row under the chart, SM2 a tile in a corner, SM3 a strip of ten cells on the chart's foot, SM4 ten steps, SM5 all of it at the zone, SMR the recommendation: words left of the candles, the ten layers in the gap under them.
  * The % is how many of SMC's conditions agree, never a chance to win.
  */
-import { fiveFront } from '/src/ui/fiveDraw.js'; import { dipFront } from '/src/ui/dipDraw.js';
+import { fiveFront } from '/src/ui/fiveDraw.js';
 export const DESIGNS = ['SM1', 'SM2', 'SM3', 'SM4', 'SM5', 'SMR'];
 const C = Object.freeze({ up: '#22c58b', down: '#ff5367', text: '#eef1f7', dim: '#8a93a6', dark: '#05070b', plate: 'rgba(5,7,11,0.88)', track: 'rgba(138,147,166,0.3)', rim: 'rgba(138,147,166,0.55)' });
 const M5 = 300_000, SMALL = 0.3; // (the smallest letters, in lines: the instructions' own limit)
@@ -30,7 +30,7 @@ const hits = (r, list) => list.some((q) => q.x1 > r.x0 && q.x0 < r.x1 && q.y1 > 
 /** Where the five-minute call's or DIP's plate will stand (their own code says so, drawing on nothing). */
 function plateOf(c, G) {
   let at = null, frame = false; const nothing = new Proxy({}, { get: (_, k) => (k === 'strokeRect' ? (x, y, w) => { if (w > G.area.w) frame = true; } : () => {}), set: () => true }), put = { ...G, words: G.taken, measure: (_, str, size) => G.measure(c, str, size), text: () => 0, roundRect: (_, x, y, w, h) => { at ??= { x0: x, x1: x + w, y0: y, y1: y + h }; } };
-  if (G.five) fiveFront(nothing, G.five, put); else if (G.dip) dipFront(nothing, G.dip, put); return at && { ...at, frame }; // (frame: the thick one they draw round the whole chart, over the gap under it)
+  if (G.five) fiveFront(nothing, G.five, put); return at && { ...at, frame }; // (frame: the thick one they draw round the whole chart, over the gap under it)
 }
 /** Moved right until it lies on nothing the app has put there (the key level's label and its row, the rows of words); where there is no room at all: as it was. */
 const clear = (G, r) => { for (let x = 0; r.x1 + x <= G.right; x += 0.1 * G.line) { const q = { ...r, x0: r.x0 + x, x1: r.x1 + x }; if (!hits(q, G.taken)) return q; } return r; };

@@ -6,11 +6,10 @@ import { fiveMeasures, FIVE_NEEDS } from '../src/analyzers/fiveMeasures.js';
 import { FIVE_MODEL } from '../src/analyzers/fiveModel.js';
 import { FiveFeed } from '../src/data/fiveFeed.js';
 import { DipFeed } from '../src/data/dipFeed.js';
-import { fiveOf } from '../src/ui/fiveDraw.js';
-import { DIP_COLORS } from '../src/ui/dipDraw.js';
+import { fiveOf, FIVE_COLORS } from '../src/ui/fiveDraw.js';
 import { drawPip, chartOf, smcOf, statusOf, volOf } from '../src/ui/pipDraw.js';
 import { pictureFrame } from '../src/ui/videoPip.js';
-import { FiveSound, FIVE_TONES, DIP_TONES, BREAKOUT_TONES, CONFIRMED_TONES } from '../src/ui/sound.js';
+import { FiveSound, FIVE_TONES, BREAKOUT_TONES, CONFIRMED_TONES } from '../src/ui/sound.js';
 
 /*
  * The five-minute call: the reading (src/analyzers/five.js), its feed, its place on the picture and its sound. The reading is held against what the
@@ -91,7 +90,7 @@ test('at a quarter of an hour it waits for the M15 candle too', () => {
   const x = feed.value({ now: T + 2_500, m5 }); assert.deepEqual(x && { side: x.side, grade: x.grade }, WANT.get(T));
 });
 
-test('DIP and DON\'T CHASE go first: nothing while DON\'T CHASE is on, nothing against a DIP\'s trend; a DIP of its side is told', () => {
+test('the feed, given DIP\'s word (the app no longer gives it): nothing while DON\'T CHASE is on, nothing against a DIP\'s trend; a DIP of its side is told', () => {
   let hushed = 0, both = 0;
   for (const T of TIMES) {
     const want = READ.get(T); if (!want) continue;
@@ -114,19 +113,19 @@ function recorder() {
   return c;
 }
 const CANDLES = ALL.M5.slice(-61), SHAPES = [16 / 9, 2.39, 1.5, 1, 0.5625, 1 / 2.39], X = (side, grade, more = {}) => ({ t: 0, side, grade, fresh: false, late: false, dip: false, ...more });
-const model = (five, dip) => ({ live: true, status: statusOf({ connection: 'live', session: true, synced: true, stale: false }), chart: chartOf(CANDLES.slice(0, -1), CANDLES.at(-1), 'M5', [], 180, null), smc: smcOf(null), vol: volOf({ level: 2, trend: 0, burst: false }), level: null, trendlineRows: { M1: null, M15: null }, ...(five === undefined ? {} : { five }), ...(dip ? { dip } : {}) });
-const paint = (five, aspect, { dip, ...more } = {}) => { const f = pictureFrame(aspect, 2), c = recorder(), L = drawPip(c, model(five, dip), { ...f, radius: (28 * f.width) / 300, ...more }); assert.equal(c.stack.length, 0); return { c, L, f }; };
-const WORDS = ['UP', 'DOWN', 'STRONG UP', 'STRONG DOWN', '5 MIN', 'WITH TREND', 'WITH TREND + DIP', 'NO CLEAR TREND', 'LATE', 'DIP', 'STRONG DIP', 'LOOK NOW', 'UP TREND'], words = (c) => c.texts.filter((t) => WORDS.includes(t.str)).map((t) => t.str), frames = (c) => c.calls.filter(([n]) => n === 'strokeRect').length;
+const model = (five) => ({ live: true, status: statusOf({ connection: 'live', session: true, synced: true, stale: false }), chart: chartOf(CANDLES.slice(0, -1), CANDLES.at(-1), 'M5', [], 180, null), smc: smcOf(null), vol: volOf({ level: 2, trend: 0, burst: false }), level: null, trendlineRows: { M1: null, M15: null }, ...(five === undefined ? {} : { five }) });
+const paint = (five, aspect, more = {}) => { const f = pictureFrame(aspect, 2), c = recorder(), L = drawPip(c, model(five), { ...f, radius: (28 * f.width) / 300, ...more }); assert.equal(c.stack.length, 0); return { c, L, f }; };
+const WORDS = ['UP', 'DOWN', 'STRONG UP', 'STRONG DOWN', '5 MIN', 'WITH TREND', 'NO CLEAR TREND', 'LATE'], words = (c) => c.texts.filter((t) => WORDS.includes(t.str)).map((t) => t.str), frames = (c) => c.calls.filter(([n]) => n === 'strokeRect').length;
 
 test('with nothing to say the picture is what it always was, call for call; anything not whole is nothing', () => {
   for (const aspect of SHAPES) { const was = paint(undefined, aspect).c.calls; for (const none of [null, {}, X(0, 1), X(1, 3)]) assert.deepEqual(paint(none, aspect).c.calls, was); }
-  assert.equal(fiveOf(undefined), null); assert.deepEqual(fiveOf(X(-1, 2, { extra: 1 })), { side: -1, grade: 2, late: false, dip: false });
+  assert.equal(fiveOf(undefined), null); assert.deepEqual(fiveOf(X(-1, 2, { extra: 1 })), { side: -1, grade: 2, late: false });
 });
 
 test('its words at every shape, whole inside the candles\' area, clear of the words at the top left, away from where the price came from', () => {
   for (const aspect of SHAPES) for (const side of [1, -1]) {
     const w = side > 0 ? 'UP' : 'DOWN';
-    for (const [x, want, lines] of [[X(side, 2), [`STRONG ${w}`, '5 MIN', 'WITH TREND'], 1], [X(side, 1), [w, '5 MIN', 'WITH TREND'], 1], [X(side, 1, { dip: true }), [w, '5 MIN', 'WITH TREND + DIP'], 1], [X(side, 0), [w, '5 MIN', 'NO CLEAR TREND'], 0], [X(side, 2, { late: true }), [`STRONG ${w}`, '5 MIN', 'WITH TREND', 'LATE'], 0]]) {
+    for (const [x, want, lines] of [[X(side, 2), [`STRONG ${w}`, '5 MIN', 'WITH TREND'], 1], [X(side, 1), [w, '5 MIN', 'WITH TREND'], 1], [X(side, 1, { dip: true }), [w, '5 MIN', 'WITH TREND'], 1], [X(side, 0), [w, '5 MIN', 'NO CLEAR TREND'], 0], [X(side, 2, { late: true }), [`STRONG ${w}`, '5 MIN', 'WITH TREND', 'LATE'], 0]]) {
       const { c, L } = paint(x, aspect), mine = c.texts.filter((t) => WORDS.includes(t.str)), rest = c.texts.filter((t) => !WORDS.includes(t.str) && t.y0 < L.chart.y + L.chart.h), at = `${aspect.toFixed(2)} ${want}`;
       assert.deepEqual(words(c), want, at); assert.equal(frames(c), lines, at);
       mine.forEach((t, i) => {
@@ -138,11 +137,6 @@ test('its words at every shape, whole inside the candles\' area, clear of the wo
   }
 });
 
-test('one plate at a time: it takes DIP\'s place for its minute, and DIP is there again after it; DON\'T CHASE keeps its field', () => {
-  const dip = { t: 0, kind: 'dip', side: 1, strong: true, late: false };
-  assert.deepEqual(words(paint(X(1, 1, { dip: true }), 1.5, { dip }).c), ['UP', '5 MIN', 'WITH TREND + DIP']); assert.deepEqual(words(paint(null, 1.5, { dip }).c), ['STRONG DIP', 'UP TREND', 'LOOK NOW']);
-});
-
 /** A call as it is seen (a rect: its place and its fill; the other settings are only what was drawn before it). */
 const seen = (x) => String(x[0] === 'rect' ? x.slice(0, 6) : x);
 test('it moves nothing, and the dashboard scrolled back to older candles does not have it', () => {
@@ -152,7 +146,7 @@ test('it moves nothing, and the dashboard scrolled back to older candles does no
 });
 
 test('a side\'s colour only for a call with the trend, in its minute', () => {
-  const used = (x) => paint(x, 1.5).c.calls.flat().filter((v) => v === DIP_COLORS.up || v === DIP_COLORS.down).length;
+  const used = (x) => paint(x, 1.5).c.calls.flat().filter((v) => v === FIVE_COLORS.up || v === FIVE_COLORS.down).length;
   assert.ok(used(X(1, 2)) > 0 && used(X(-1, 1)) > 0); assert.equal(used(X(1, 0)), 0); assert.equal(used(X(1, 2, { late: true })), 0);
 });
 
@@ -162,15 +156,5 @@ test('the sound: only a fresh call, once, in its own minute, also after a reload
   assert.equal(sound.check(at(2, 1, 1)), 1); assert.equal(sound.check(at(2, 1, 1)), 0); assert.equal(new FiveSound({ speaker, storage }).check(at(2, 1, 1)), 0, 'a reload');
   assert.equal(sound.check(at(3, -1, 1)), -1); assert.equal(sound.check(at(4, 1, 2)), 2); assert.equal(sound.check(at(5, -1, 2)), -2);
   assert.deepEqual(list, [1, -1, 2, -2].map((d) => [FIVE_TONES[d], 'sine']));
-  for (const d of [1, -1]) { assert.ok(d * (FIVE_TONES[d].at(-1)[0] - FIVE_TONES[d][0][0]) > 0); assert.equal(FIVE_TONES[2 * d].length, 4); for (const T of [BREAKOUT_TONES, CONFIRMED_TONES, DIP_TONES]) assert.notDeepEqual(FIVE_TONES[d], T[d]); }
-});
-
-test('a DIP in a five-minute call stands out: its word on a plate of its own behind it, in a larger line; without a DIP the plate is what it was', () => {
-  for (const aspect of SHAPES) for (const side of [1, -1]) for (const grade of [1, 2]) {
-    const on = paint(X(side, grade, { dip: true }), aspect), off = paint(X(side, grade), aspect), said = (p, s) => p.c.calls.findLastIndex(([n, t]) => n === 'fillText' && t === s), size = (p, s) => parseFloat(/([\d.]+)px/.exec(p.c.calls[said(p, s)][5])[1]);
-    const i = said(on, 'WITH TREND + DIP'), before = on.c.calls.slice(0, i), at = before.findLastIndex(([n]) => n === 'beginPath'), path = before.slice(at), xs = path.filter(([n]) => n === 'arcTo').flatMap((a) => [a[1], a[3]]), ys = path.filter(([n]) => n === 'arcTo').flatMap((a) => [a[2], a[4]]), t = on.c.texts.find((q) => q.str === 'WITH TREND + DIP'), w = (t.x1 - t.x0) / 16;
-    assert.ok(path.some(([n]) => n === 'fill') && path.some(([n]) => n === 'stroke')); assert.ok(Math.min(...xs) < t.x1 - 3 * w + 1e-6 && Math.min(...xs) > t.x1 - 4 * w && Math.max(...xs) > t.x1 && Math.min(...ys) < t.y0 && Math.max(...ys) > t.y1, 'around the word DIP alone');
-    assert.ok(size(on, 'WITH TREND + DIP') / size(on, '5 MIN') > 1.3); assert.ok(Math.abs(size(off, 'WITH TREND') - size(off, '5 MIN')) < 1e-6); assert.ok(Math.max(...xs) < on.L.chart.x + on.L.chart.w && Math.min(...ys) > on.L.chart.y && Math.max(...ys) < on.L.chart.y + on.L.chart.h);
-  }
-  const late = paint(X(1, 2, { dip: true, late: true }), 1.5); assert.ok(!late.c.calls.flat().includes(DIP_COLORS.call)); assert.ok(paint(X(1, 1, { dip: true }), 1.5).c.calls.flat().includes(DIP_COLORS.call));
+  for (const d of [1, -1]) { assert.ok(d * (FIVE_TONES[d].at(-1)[0] - FIVE_TONES[d][0][0]) > 0); assert.equal(FIVE_TONES[2 * d].length, 4); for (const T of [BREAKOUT_TONES, CONFIRMED_TONES]) assert.notDeepEqual(FIVE_TONES[d], T[d]); }
 });

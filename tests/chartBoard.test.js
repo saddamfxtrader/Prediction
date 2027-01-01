@@ -54,12 +54,13 @@ function recorder() {
   return ctx;
 }
 
-const { drawPip, chartView, priceView, VIEW_MIN_SLOT, VIEW_MAX_ZOOM, VIEW_MAX_STRETCH, VIEW_KEEP, CANDLE_BODY, COLORS, chartOf, smcOf, statusOf, volOf, lineOf, pipLayout, SMC_H, TREND_H, LEVEL_GUTTER, LEVEL_COLORS,
+const { drawPip, chartView, priceView, VIEW_MIN_SLOT, VIEW_MAX_ZOOM, VIEW_MAX_STRETCH, VIEW_KEEP, CANDLE_BODY, COLORS, chartOf, smcOf, statusOf, volOf, lineOf, pipLayout, LEVEL_GUTTER, LEVEL_COLORS,
   scaleStep, SCALE_STEPS, SCALE_SIZE, SCALE_GAP } = await import('../src/ui/pipDraw.js');
+const { METER_H } = await import('../src/ui/meterDraw.js');
 const { RANGE_COLORS } = await import('../src/ui/rangeDraw.js');
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { trendlineHistory, trendlineReading } = await import('../src/analyzers/trendlines.js');
-const { offsetIn, backOf, zoomOffset, glide, ChartBoard, boardHeight, CHART_SHARE, LIVE_SHOW, DRAG_SLOP, SCALE_DRAG, stretchPrice, shiftPrice } = await import('../src/ui/chartBoard.js');
+const { offsetIn, backOf, zoomOffset, glide, ChartBoard, boardHeight, boardBase, CHART_SHARE, LIVE_SHOW, DRAG_SLOP, SCALE_DRAG, stretchPrice, shiftPrice } = await import('../src/ui/chartBoard.js');
 
 const SHAPES = [16 / 9, 2, 2.39, 1.5, 1.3, 1, 0.75, 0.5625, 1 / 2.39];
 const BAD = /undefined|NaN|Infinity|null|\[object/;
@@ -656,7 +657,7 @@ test('the dashboard\'s chart: its size, one finger drags, two pinch around the p
     const fill = 900 - 8 - 120, h = boardHeight(400, fill, 2);
     assert.equal(P.el.style.height, `${h}px`);
     assert.deepEqual([canvas.width, canvas.height], [800, h * 2]);
-    const lay = (hh) => pipLayout(800, hh * 2, 20, 4, hh * 2, [SMC_H, TREND_H, 1, 1]);
+    const lay = (hh) => pipLayout(800, hh * 2, 20, 1, boardBase(800, hh * 2), [METER_H]);
     assert.ok(Math.abs(lay(h).chart.h - CHART_SHARE * lay(fill).chart.h) <= 2 * 1, `the chart ${lay(fill).chart.h} → ${lay(h).chart.h} px`);
     assert.deepEqual(lay(h).rows.map((r) => r.h), lay(fill).rows.map((r) => r.h), 'the lines under it as high as before');
     const m = model();
@@ -1090,7 +1091,7 @@ test('the price scale and the key level: no price of the scale on the level\'s l
 test('the dashboard\'s height: the chart CHART_SHARE as high as in the picture that fills the space, the lines under it at their own size, on every screen', () => {
   for (const [w, fill, dpr] of [[412, 673, 2.625], [396, 673, 2.625], [360, 560, 3], [390, 700, 3], [768, 900, 2], [1280, 560, 1], [1920, 700, 1], [320, 240, 2], [600, 251, 1]]) {
     const h = boardHeight(w, fill, dpr), at = `${w}×${fill}@${dpr}`;
-    const lay = (hh) => { const W = Math.round(w * dpr), H = Math.round(hh * dpr); return pipLayout(W, H, 10 * dpr, 4, H, [SMC_H, TREND_H, 1, 1]); };
+    const lay = (hh) => { const W = Math.round(w * dpr), H = Math.round(hh * dpr); return pipLayout(W, H, 10 * dpr, 1, boardBase(W, H), [METER_H]); };
     const was = lay(fill), now = lay(h);
     assert.ok(h < fill, `${at}: lower (${fill} → ${h})`);
     // within the rounding of a CSS px
@@ -1098,7 +1099,7 @@ test('the dashboard\'s height: the chart CHART_SHARE as high as in the picture t
     assert.ok(Math.abs(share - CHART_SHARE) <= (2 * dpr) / was.chart.h, `${at}: the chart ${was.chart.h} → ${now.chart.h} (${share.toFixed(3)})`);
     // a phone (the lines sized by the width, in the lower picture too): the lines under it keep their size, so they
     // move up by what the chart lost (on a short, wide screen the lines are sized by the height: a little smaller)
-    if (lineOf(Math.round(w * dpr), Math.round(h * dpr)).line === Math.round(0.075 * Math.round(w * dpr))) {
+    if (lineOf(Math.round(w * dpr), boardBase(Math.round(w * dpr), Math.round(h * dpr))).line === Math.round(0.075 * Math.round(w * dpr))) {
       assert.deepEqual(now.rows.map((r) => r.h), was.rows.map((r) => r.h), `${at}: the lines as high as before`);
     }
   }

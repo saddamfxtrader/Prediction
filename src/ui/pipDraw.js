@@ -72,9 +72,6 @@
  *    small leg, their touches, breaks and retests as small marks. None: the chart as ever.
  *  - At the chart's top left, under the rows of M1's and M15's trendlines and ranges, the regular divergences of M1, M5 and M15 in three rows more (src/analyzers/divergence.js,
  *    drawn by src/ui/divergenceRow.js; only with model.divRows): which way, how clear, how many of its indicators agree, how long ago.
- *  - On the chart, DIP or DON'T CHASE (src/analyzers/dip.js, drawn by src/ui/dipDraw.js; only with model.dip), for one candle at a time:
- *    a plate in the corner away from the price, with DIP a frame around the chart for the first minute, with DON'T CHASE a hatched field
- *    behind the candles. A call to look, not to trade.
  *  - At the very bottom one line: the structure of M1, M5 and M15 (each from its own finished candles,
  *    src/analyzers/structure.js), I (the small swings) on the left, E (the large ones) on the right, a thin
  *    divider between; inside each, M1 · M5 · M15 left to right (no letters, no numbers: the order is the
@@ -141,13 +138,12 @@ import { trendOf, trendRow, TREND_ROW, TREND_H } from './adxCard.js';
 import { adxTrust } from './trendTrust.js';
 import { scoreOf, scoreCards, SCORE_W, SCORE_GAP } from './scoreDraw.js';
 import { rangeBack, rangeFront, rangeEdge, rangeEdges, rangeScale, profileWidth, lastBroken, lastEdge } from './rangeDraw.js';
-import { dipOf, dipBack, dipFront } from './dipDraw.js';
 import { fiveOf, fiveFront } from './fiveDraw.js';
 import { tenCardsOf, tenPanel, CLOCK } from './tenDraw.js';
 import { midlineOf, midlineCards } from './midlineDraw.js';
 import { moveOf, moveBar, moveColumn } from './moveDraw.js';
-import { footOf, footColumn, footStrip } from './footDraw.js';
-import { whaleRowOf, whalePlace, whaleRow } from './whaleDraw.js';
+import { footOf, footColumn, footStrip, FOOT_END } from './footDraw.js';
+import { whaleRowOf, whalePlace, whaleRow, WHALE_SIZE } from './whaleDraw.js';
 import { oddsOf, oddsPlace, oddsTile } from './oddsDraw.js';
 import { liquidityOf, liquidityPlace, liquidityTile, liquidityHeads } from './liquidityDraw.js';
 import { overheatOf, overheatPlace, overheatGlow, overheatTile, fuseOf } from './overheatDraw.js';
@@ -157,6 +153,7 @@ import { touchOf, touchWidth, touchPart, touchStrip } from './touchDraw.js';
 import { breaksOf, breakBeads, breakWords } from './breakDraw.js';
 import { eventOf, eventPlace, eventMark } from './eventDraw.js';
 import { smcSignalOf, smcPicture } from './smcDraw.js';
+import { drawMeter, drawQuiet, METER, METER_H } from './meterDraw.js';
 
 export const COLORS = {
   bull: '#22c58b', bear: '#ff5367', info: '#5b9dff', na: '#8a93a6',
@@ -834,7 +831,6 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * ex.engulfing (engulfOf; undefined: none, the chart as ever): the frame of the newest engulfing candle, pin bar or star, behind the candles.
  * ex.inside (engulfOf; undefined: none, the chart as ever): the inside bar's frame, there too.
  * Each of these patterns has its name next to it, in very small letters, clear of everything else (patternName.js).
- * ex.dip (dipOf; null or undefined: none, the chart as ever): DIP or DON'T CHASE, a plate in the corner away from the price.
  * ex.zoom (undefined: none, the chart as ever): the candles' width as a share of the usual one (the floating window: more candles).
  * ex.view (chartView's input; undefined: none, the chart as ever): scrolled back and zoomed (the dashboard), with
  * a price scale of round numbers in the column right of the candles (kept with a view even without a level engine).
@@ -853,13 +849,13 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
   const ls = 0.7 * line, ps = 0.6 * line, slot0 = Math.max(5, 0.4 * line);
-  const strip = ex.foot === undefined ? 0 : Math.max(0, footStrip(line) - r.x); // the Footprint's: what the margin lacks
+  const strip = ex.foot === undefined && !ex.meter ? 0 : Math.max(0, footStrip(line) - r.x); // the Footprint's: what the margin lacks
   const area = { x: r.x + strip, y: r.y, w: r.w - strip, h: r.h }, hy = head.y + head.h / 2;
   const labelW = text(c, ch.label, head.x, hy, ls, COLORS.info, { maxW: head.w * 0.4 });
   const LV = ex.level; // undefined: no level engine (the chart as ever); null: none now; else the key level (levelOf)
   // the narrow column at the right: only on the dashboard, for its price scale, and only as wide as a price needs; with the Expected Move's bar in its place narrower still
-  const scaleW = ex.view ? scaleGutter(c, ch, LV, line, area.w) : 0, scaled = ex.move === undefined;
-  const gut = !ex.view || scaled ? scaleW : Math.min(scaleW, moveColumn(line));
+  const scaleW = ex.view ? scaleGutter(c, ch, LV, line, area.w) : 0, scaled = ex.move === undefined && !ex.meter;
+  const gut = !ex.view || scaled ? scaleW : ex.meter ? 0 : Math.min(scaleW, moveColumn(line)); // (with the meter neither: all of it is the candles')
   const TL = ex.trendlines; // undefined or null: no trendlines (the chart as ever)
   const DB = ex.doubles; // undefined: no double tops / bottoms (the chart as ever)
   const CP = ex.patterns; // undefined: none of the other patterns (the chart as ever)
@@ -921,6 +917,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (lvP?.scale) { hi = Math.max(hi, LV.price); lo = Math.min(lo, LV.price); }
   if (!(hi > lo)) { hi += 1; lo -= 1; }
   ({ hi, lo } = rangeScale(drawn.filter((d) => inView(d.x0, d.xEnd)), { hi, lo }, area.h, line)); // and the outlines of the boxes
+  if (ex.meter && area.h > 2 * line) ({ hi, lo } = edgeRoom(marks, { hi, lo }, (EDGE_WORD * line) / area.h)); // and the words of breaks further back, at the edge their price is beyond
   // the M5 card's ADX depths (undefined: the chart as ever): their lines; room for them and for the row at the top left, only what is missing
   const AX = ex.adx ? adxPlan(c, ex.adx, { all, i0: all.length - objs.length, midOf, slot, slot0, area, right, line,
     tops: new Set(drawn.filter((d) => d.span.out).map((d) => d.span.out.t)),
@@ -941,6 +938,10 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const leftMost = Math.max(0, head.w - labelW - ls), leftAt = (k) => text(c, leftText(ch.left), head.x + head.w, hy, ls * k, COLORS.text, { align: 'right', maxW: leftMost * k });
   const leftW = !Number.isFinite(ch.left) ? 0 : !ex.ten ? leftAt(1) : (leftAt(CLOCK), Math.min(measure(c, leftText(ch.left), ls), leftMost));
   const badgeEnd = statusAt(c, ch, head, ls, labelW, leftW, ex.status);
+  if (ex.meter) { // what has no side, between them
+    const air = 0.4 * ls, cx = head.x + head.w / 2, end = badgeEnd ?? cx;
+    drawQuiet(c, ex.meter, { left: { x0: head.x + labelW + 1.2 * air, x1: 2 * cx - end - air }, right: { x0: end + air, x1: head.x + head.w - Math.max(leftW, measure(c, '0:00', ls)) - air }, y: hy, size: 0.46 * ls }, { text, measure, vol: (v, x, y, size, maxW) => volLine(c, v, x, y, size, maxW, text) });
+  }
   // with a view, what lies on the candles is clipped to the window (a candle or a box half scrolled off is cut at the edge)
   const clipOn = () => { if (!V) return; c.save(); c.beginPath(); c.rect(area.x, area.y, right - area.x, area.h); c.clip(); };
   const clipOff = () => { if (V) c.restore(); };
@@ -964,10 +965,8 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     ...marks.filter(({ span }) => !span.early).map(({ b, span }) => level(py(b.price), span.x0, span.x1, b)),
   ];
   const adx = AX && adxPlace(AX, py, ADX_COLORS);
-  const DP = ex.dip && (!V || V.offset < 1) ? ex.dip : null; // of now: not over older candles the dashboard is scrolled back to
   clipOn();
-  const FV = ex.five && (!V || V.offset < 1) ? ex.five : null; // the five-minute call: of now too
-  if (DP) dipBack(c, DP, { area, right, line, alpha }); // DON'T CHASE: its field, behind everything on the candles
+  const FV = ex.five && (!V || V.offset < 1) ? ex.five : null; // the five-minute call: of now, not over older candles the dashboard is scrolled back to
   if (adx) adxLines(c, adx, AX); // the depths' lines, behind everything that is drawn on the candles
   const egG = EG || IN ? { list: objs, running: ch.running, midOf, py, area, right: edge, slot, line } : null;
   if (egG) for (const f of [IN, EG]) engulfBack(c, f, egG); // the candle patterns' frames, behind the patterns and the candles
@@ -1037,10 +1036,10 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (poolAt) taken.push(poolAt);
   if (fireAt) taken.push(fireAt);
   const absorbAt = ex.absorb ? absorbPlace(c, ex.absorb, { tab, area, right, line, rows: taken }, measure) : null; // the level on M1, M5 and M15: a small row at its label
-  const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what DIP's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
+  const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what the five-minute call's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
   if (tab) taken.push(tab);
   if (absorbAt) { taken.push(absorbAt); if (absorbAt.y0 < area.y + 2 * line) topWords.push(absorbAt); }
-  if (SM) taken.push(...SM.place(c, Object.assign(smG, { rimmed, taken: [...taken], topWords, tiles: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), foot: ex.foot || whaleAt, event: eventAt, lower: under, five: FV, dip: DP, breaks: ex.breaks }))); // what SMC Confluence takes on the chart, clear of all of that: the CHoCH / BOS words keep clear of it
+  if (SM) taken.push(...SM.place(c, Object.assign(smG, { rimmed, taken: [...taken], topWords, tiles: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), foot: ex.foot || whaleAt, event: eventAt, lower: ex.meter ? smcOver(area.h / line) : under, five: FV, breaks: ex.breaks }))); // what SMC Confluence takes on the chart, clear of all of that: the CHoCH / BOS words keep clear of it
   const wordArea = gut ? { ...area, w: area.w - gut } : area; // the words stay out of the price column
   // (with a view: a word only for a line in the window, centred on its part there)
   const worded = !V ? marks : marks.filter(({ b, span }) => span.early || (inView(span.x0, span.x1) && onChart(py(b.price))))
@@ -1075,8 +1074,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (fireAt) overheatTile(c, HT, fireAt, line, behind(fireAt), fuseOf(HT, objs.at(-1), ch.left), { roundRect });
   if (SM) SM.front(c, smG); // its marks and its plate, its layers in the gap below the candles
   const plate = { area, right, line, words: topWords, text, measure, roundRect, alpha };
-  // the five-minute call: its plate, in DIP's place for its minute; or DIP or DON'T CHASE: its plate
-  const plateAt = FV ? fiveFront(c, FV, plate) : DP ? dipFront(c, DP, plate) : null;
+  const plateAt = FV ? fiveFront(c, FV, plate) : null; // the five-minute call: its plate
   // each pattern's name, right at its shape, clear of all of that (the running candle: its whole column, so that no name jumps with a trade)
   const named = [dbG && doubleSpots(DB, dbG), cpG && patternSpots(CP, cpG), egG && frameSpots(EG, egG), egG && frameSpots(IN, egG)].filter(Boolean);
   let names = [];
@@ -1103,6 +1101,16 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   clipOff();
   return seenView;
 }
+
+/** With the meter: the room (in lines) a word at the chart's top or bottom edge takes, so that no candle stands on it. */
+const EDGE_WORD = 0.52;
+/** The price scale { hi, lo } with room at the top or the bottom, a share k of the chart's height, for the breaks further back (`early`) whose price is beyond it there. */
+function edgeRoom(marks, { hi, lo }, k) {
+  const out = marks.filter(({ span }) => span.early).map(({ b }) => b.price), top = out.some((p) => p > hi) ? k : 0, low = out.some((p) => p < lo) ? k : 0, per = (hi - lo) / (1 - top - low);
+  return { hi: hi + top * per, lo: lo - low * per };
+}
+/** With the meter: how far under the chart's top (in lines) SMC Confluence's column may begin in a chart h lines high: it stands low down, as large and in the same form as under the Footprint's column, which stood over it: in a high chart all of it, else the arrows and the bar alone. */
+const smcOver = (h) => (h >= 7.1 ? FOOT_END + WHALE_SIZE.row : Math.max(0, h - 1.62));
 
 /** The candles' dark edge: this share of a line's height at each side (2 px in a 1280 × 720 picture). */
 export const CANDLE_EDGE = 0.025;
@@ -1447,16 +1455,20 @@ const RSI_WIDEST = Object.freeze({
 });
 
 /**
- * How much taller a picture of base height `base` is made for `lines` engine lines (RSI, volume)
+ * How much taller a picture of base height `base` is made for `lines` engine lines (RSI, volume; a part of a line too, for the meter: METER_LINES)
  * above the trend line, so its chart keeps its height: a line each, one gap less (the engines'
  * lines touch each other and the line under them, so the first one takes the place of a gap).
  */
 export function engineExtra(width, base, lines = 1) {
-  const n = Math.max(0, Math.floor(lines) || 0);
+  const n = Math.max(0, Number(lines) || 0);
   if (!n) return 0;
   const { line, gap } = lineOf(width, base);
-  return n * line - gap;
+  return Math.round(n * line) - gap;
 }
+
+/** So many lines a picture is made taller for the meter: what it has more than the two lines it takes the place of, less MORE_CHART, which the chart gives (its price scale no longer keeps room for the trend's lines). */
+const MORE_CHART = 0.7;
+export const METER_LINES = METER_H - SMC_H - TREND_H - MORE_CHART;
 
 /** How much taller a picture is made for the RSI engine's line alone (engineExtra of one line). */
 export function rsiExtra(width, base) {
@@ -1848,8 +1860,7 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * trendlines on the chart (src/ui/trendDraw.js); with the key missing or null the chart is drawn exactly as before.
  * doubles (optional, src/analyzers/doubles.js doubleReading; null: none now): the double top / bottom on the chart (src/ui/doubleDraw.js); with the key missing or null the chart is drawn exactly as before.
  * patterns (optional, src/data/patternFeed.js; null: none now): the head & shoulders, flag, triple top / bottom, triangle, wedge or pennant (src/ui/patternDraw.js); engulfing and inside (optional, src/analyzers/candlePatterns.js candleReading's turn and inside; null: none now): the frame of the newest engulfing candle, pin bar or star, and the inside bar's (src/ui/engulfDraw.js); each with its name in very small letters (src/ui/patternName.js); with the keys missing or null the chart is drawn exactly as before.
- * dip (optional, src/data/dipFeed.js; null: nothing now): DIP or DON'T CHASE on the chart (src/ui/dipDraw.js); with the key missing or null the chart is drawn exactly as before.
- * five (optional, src/data/fiveFeed.js; null: nothing now): the five-minute call on the chart (src/ui/fiveDraw.js), over DIP's plate; with the key missing or null the chart is drawn exactly as before.
+ * five (optional, src/data/fiveFeed.js; null: nothing now): the five-minute call on the chart (src/ui/fiveDraw.js); with the key missing or null the chart is drawn exactly as before.
  * score (optional, src/data/scoreFeed.js; not known: dashes): the structure score's two cards, Bearish % and Bullish %, at the left of the
  * E / I line with its six cards moved to the right, all of them a little smaller where the line is narrow (shareSmc, src/ui/scoreDraw.js);
  * with the key missing the line is drawn exactly as before.
@@ -1900,7 +1911,8 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
   const b = Number.isFinite(base) && base > 0 ? Math.min(base, height) : height;
   const score = model.score === undefined ? null : scoreOf(model.score);
   const patterns = model.patternScore === undefined ? null : patternCardOf(model.patternScore); // the Pattern Engine's card: always there, whatever it knows
-  const heights = [SMC_H, ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : []), ...(patterns ? [PATTERN_ROW] : [])];
+  const meter = model.meter ?? null; // the meter takes the place of every line under the chart
+  const heights = meter ? [METER_H] : [SMC_H, ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : []), ...(patterns ? [PATTERN_ROW] : [])];
   const below = 1 + (trend ? 1 : 0) + extra.length;
   const L = pipLayout(width, height, radius, heights.length, b, heights);
   // the RSI and volume lines: their state chips one over the other, as wide (the same k)
@@ -1927,7 +1939,6 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     patterns: model.patterns == null ? undefined : patternsOf(model.patterns),
     engulfing: model.engulfing == null ? undefined : engulfOf(model.engulfing),
     inside: model.inside == null ? undefined : engulfOf(model.inside),
-    dip: model.dip == null ? undefined : dipOf(model.dip),
     five: model.five == null ? undefined : fiveOf(model.five),
     ten: model.ten === undefined ? undefined : tenCardsOf(model.ten),
     midline: model.midline === undefined ? undefined : midlineOf(model.midline),
@@ -1942,7 +1953,15 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     heat: model.live ? overheatOf(model.heat) : null,
     event: model.live ? eventOf(model.event) : null,
     smcSignal: model.live ? smcSignalOf(model.smcSignal) : null,
+    meter,
   });
+  if (meter) {
+    const low = L.rows[0], x = Math.max(L.pad, cornerInset(radius, height - low.y - (METER_H - METER.names - METER.gap) * L.line));
+    drawMeter(c, meter, { x, y: low.y, w: width - 2 * x, line: L.line, foot: { x: low.x, w: low.w } }, { text, measure, roundRect, alpha });
+    c.globalAlpha = 1;
+    if (view) L.view = seen;
+    return L;
+  }
   const share = score ? shareSmc(L.smc, L.line) : null;
   smcLine(c, model.smc ?? smcOf(null), share?.six ?? L.smc, L.line);
   if (score) scoreCards(c, score, share.score, share.u, { text, measure, roundRect, mark, alpha, colors: COLORS, card: SMC_CARD });

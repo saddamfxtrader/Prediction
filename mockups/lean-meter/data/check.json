@@ -1,0 +1,44 @@
+{
+ "A": {
+  "pictures": 48,
+  "wrong": 0,
+  "wordsApp": 126,
+  "wordsMeter": 50,
+  "leastTextPx": 24.9
+ },
+ "B": {
+  "pictures": 48,
+  "wrong": 0,
+  "wordsApp": 126,
+  "wordsMeter": 50,
+  "leastTextPx": 16.4
+ },
+ "C": {
+  "pictures": 48,
+  "wrong": 0,
+  "wordsApp": 126,
+  "wordsMeter": 47,
+  "leastTextPx": 24.2
+ },
+ "D": {
+  "pictures": 48,
+  "wrong": 0,
+  "wordsApp": 126,
+  "wordsMeter": 51,
+  "leastTextPx": 30
+ },
+ "E": {
+  "pictures": 48,
+  "wrong": 0,
+  "wordsApp": 126,
+  "wordsMeter": 40,
+  "leastTextPx": 31
+ },
+ "R": {
+  "pictures": 48,
+  "wrong": 0,
+  "wordsApp": 126,
+  "wordsMeter": 59,
+  "leastTextPx": 25
+ }
+}
