@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { drawPip, COLORS, CANDLE_BODY, chartOf, smcOf, statusOf, volOf, lineOf } from '../src/ui/pipDraw.js';
 import { scoreOf, SCORE_BARS, SCORE_W, SCORE_GAP, CALM } from '../src/ui/scoreDraw.js';
-import { pictureSize, pictureFrame, baseAspect, VideoPip, PIP_ZOOM } from '../src/ui/videoPip.js';
+import { pictureSize, pictureFrame, pipFrame, baseAspect, VideoPip, PIP_ZOOM } from '../src/ui/videoPip.js';
 import { trendOf } from '../src/ui/adxCard.js';
 
 /*
@@ -161,8 +161,8 @@ test('the floating window draws its candles zoomed out, and paints again when a 
   const real = globalThis.document; globalThis.document = { createElement: (tag) => (tag === 'canvas' ? { width: 300, height: 150, ctx: recorder(), getContext() { return this.ctx; }, captureStream: () => ({}) } : new FakeVideo()), body: { append() {} }, pictureInPictureEnabled: true };
   let score = X(62, 1), now = 1_000_000; const pip = new VideoPip(() => {}, { source: () => model(score), now: () => now });
   try {
-    await pip.open(); const shape = pip.canvas.width / pip.canvas.height; assert.ok(Math.abs(shape - 0.75) / 0.75 < 0.05, `fills the window: ${shape}`);
-    const f = pictureFrame(pip.aspect, 2), slot = 0.4 * lineOf(f.width, f.base).line; pip.canvas.ctx.calls.length = 0; pip.refresh(true);
+    await pip.open(); const shape = pip.canvas.width / pip.canvas.height; assert.ok(Math.abs(shape - 2 / 3) < 1e-9, `tall: ${shape}`);
+    const f = pipFrame(2), slot = 0.4 * lineOf(f.width, f.base).line; pip.canvas.ctx.calls.length = 0; pip.refresh(true);
     assert.equal(PIP_ZOOM, 0.75); assert.ok(bodies(pip.canvas.ctx.calls, 0.75 * slot).length >= 30); assert.equal(bodies(pip.canvas.ctx.calls, slot).length, 0);
     const count = () => pip.canvas.ctx.calls.length, step = () => { now += 600; const n = count(); pip.refresh(); return count() > n; };
     assert.equal(step(), false); score = X(62, 1); assert.equal(step(), false, 'the same numbers, a new object');

@@ -4,7 +4,7 @@
 
 - মোট: **৪৩টি Engine**, **৯২টি Module**, **৪২৫টি Feature**
 - যাচাই: প্রতিটি File Path ও ফাংশনের নাম এই সংস্করণের কোডে আছে কি না, script দিয়ে মেলানো হয়েছে
-- টেস্ট: `npm test`-এ ১,০৬৩টির সবগুলো পাস (১ জানুয়ারি ২০২৭)
+- টেস্ট: `npm test`-এ ১,০৬৪টির সবগুলো পাস (১ জানুয়ারি ২০২৭)
 
 ## কীভাবে ব্যবহার করবেন
 
@@ -3845,8 +3845,8 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 345. **PiP Picture Size Fitting**
      - Feature ID: `WIN-004`
      - Engine › Module: Floating Window Engine › Window Module
-     - File: `src/ui/videoPip.js` (`pictureSize`, `pictureFrame`, `baseAspect`, `windowCssWidth`)
-     - কাজ: ভাসমান উইন্ডোর আকার অনুযায়ী ছবির মাপ ও লেখার আকার ঠিক করে।
+     - File: `src/ui/videoPip.js` (`PIP_SHAPE`, `pipFrame`, `pictureSize`, `pictureFrame`, `baseAspect`, `windowCssWidth`)
+     - কাজ: ভাসমান উইন্ডোর ছবি সবসময় লম্বা ও সরু (২:৩, ৯১২ × ১৩৬৮) রাখে, ফোন যে আকারই জানাক; লেখার আকার ও কোণের ফাঁক ঠিক করে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `WIN-003` Mobile Video Picture-in-Picture, `PIC-002` Responsive Row Layout
 
