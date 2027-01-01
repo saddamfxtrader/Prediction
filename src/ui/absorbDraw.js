@@ -10,6 +10,7 @@
  */
 import { ABSORB } from '../analyzers/absorption.js';
 import { M5_MS } from '../analyzers/levels.js';
+import { clearOfPrice } from './priceLine.js';
 
 export const ABSORB_COLORS = Object.freeze({ held: '#7fe3ff', through: '#ffb02e', light: '#9aa4b8' });
 /** The wall is thickest from this many times the usual on. */
@@ -59,13 +60,13 @@ function bricks(c, v, x0, top, w, thick) {
 
 /**
  * Where the row stands: { x0, x1, y0, y1 }, or null: nothing to show, or no room. Under the key level's label (tab) and as wide as it, over it when it would leave the chart's box there, else right of it; never on the rows at the chart's
- * top left. right: the candles' right edge.
+ * top left. right: the candles' right edge. now: the line at the price now (priceRoom's), or null: of these places the first that it leaves free.
  */
-export function absorbPlace(c, v, { tab, area, right, line, rows }) {
+export function absorbPlace(c, v, { tab, area, right, line, rows, now = null }) {
   if (!v || !tab) return null;
   const R = ABSORB_ROW, h = R.height * line, w = Math.max(tab.x1 - tab.x0, (8 * R.wide + 7 * R.gap + 2 * R.pad) * line);
   const at = (x0, y0) => ({ x0, x1: x0 + w, y0, y1: y0 + h }), fits = (b) => b.x1 <= right && b.y0 >= area.y && b.y1 <= area.y + area.h && !rows.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
-  return [at(tab.x0, tab.y1 + R.apart * line), at(tab.x0, tab.y0 - R.apart * line - h), at(tab.x1 + R.apart * line, (tab.y0 + tab.y1 - h) / 2)].find(fits) ?? null;
+  return clearOfPrice([at(tab.x0, tab.y1 + R.apart * line), at(tab.x0, tab.y0 - R.apart * line - h), at(tab.x1 + R.apart * line, (tab.y0 + tab.y1 - h) / 2)].filter(fits), now);
 }
 
 /** Draws the row at its place (absorbPlace's), on a dark plate. colors: { plate, rim, name, line }. */
