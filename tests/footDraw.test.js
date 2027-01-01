@@ -9,7 +9,7 @@ import { FOOT } from './footScene.js';
 /*
  * The Footprint's column (src/ui/footDraw.js) and the Level Absorption's wall (src/ui/absorbDraw.js), both called from src/ui/pipDraw.js, on a fake 2D context that records every call, at every
  * picture shape and on the dashboard. Without the model's `foot` and `absorb` keys the picture is what it always was, call for call; the column has a narrow strip of its own, the wall takes no room; the
- * level on M1, M5 and M15 is a small row at the level's label.
+ * level on M1 to H4 is a small row at the level's label.
  */
 const STATE = ['font', 'fillStyle', 'strokeStyle', 'lineWidth', 'globalAlpha', 'textAlign', 'textBaseline'];
 function recorder() {
@@ -23,10 +23,11 @@ const WALL = { t: NOW, price: 60_050, side: 1, force: 2, word: 'ABSORBED' }, onl
 const LEVEL = { price: 60_050, role: 'SUP', tags: ['PDL'], str: 2, st: 'TESTING', dev: true, d: 0.1, a: 60 }, SHAPES = [16 / 9, 2.39, 1.48, 1.2, 0.96, 0.75, 9 / 16, 1 / 2.39];
 const model = (o = {}, live = true) => ({ live, status: live ? 'live' : 'offline', chart: chartOf(C.slice(0, -1), C.at(-1), 'M5', [], 200, null), smc: smcOf(null), vol: null, rsi: null, flow: null, level: LEVEL, midline: { buy: 11, sell: 9 }, move: null, ...o });
 const draw = (m, aspect = 16 / 9, view) => { const { width, height } = view ? { width: 1040, height: 1383 } : pictureSize(aspect), c = recorder(), L = drawPip(c, m, { width, height, radius: view ? 26 : 60, base: height, view }); assert.equal(c.stack.length, 0); for (const [n, ...a] of c.calls) for (const x of a) if (typeof x === 'number') assert.ok(Number.isFinite(x), `${n} got ${x}`); return { calls: c.calls, L, width, height }; };
-/** A picture's calls without the row of M1, M5 and M15 (from its plate's first call to its last one), and the row. */
+const NAMES = ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H2', 'H4'], NOBODY = Object.fromEntries(NAMES.map((id) => [id, null]));
+/** A picture's calls without the row of M1 to H4 (from its plate's first call to its last one), and the row. */
 function cut(calls) {
-  const said = calls.findIndex((x, i) => x[0] === 'fillText' && x[1] === 'M1' && calls.slice(i + 1, i + 12).filter((y) => y[0] === 'fillText').slice(0, 2).map((y) => y[1]).join() === 'M5,M15'); if (said < 0) return { rest: calls, row: [] };
-  let from = said, to = said; while (calls[from][0] !== 'beginPath') from--; for (let i = said; ['fillRect', 'fillText'].includes(calls[i]?.[0]); i++) { to = i; if (calls[i][0] === 'fillText' && !['M1', 'M5', 'M15'].includes(calls[i][1])) { to = i - 1; break; } } return { rest: calls.toSpliced(from, to - from + 1), row: calls.slice(from, to + 1) };
+  const said = calls.findIndex((x, i) => x[0] === 'fillText' && x[1] === 'M1' && calls.slice(i + 1, i + 14).filter((y) => y[0] === 'fillText').slice(0, 2).map((y) => y[1]).join() === 'M3,M5'); if (said < 0) return { rest: calls, row: [] };
+  let from = said, to = said; while (calls[from][0] !== 'beginPath') from--; for (let i = said; ['fillRect', 'fillText'].includes(calls[i]?.[0]); i++) { to = i; if (calls[i][0] === 'fillText' && !NAMES.includes(calls[i][1])) { to = i - 1; break; } } return { rest: calls.toSpliced(from, to - from + 1), row: calls.slice(from, to + 1) };
 }
 /** What the new thing alone added (the row apart: `row`): its calls, in one piece; everything else is there call for call. */
 function own(o, aspect, view, base = {}) {
@@ -39,7 +40,7 @@ test('without the keys the picture is what it always was, call for call; not kno
   for (const a of SHAPES) { const was = draw(model(), a).calls, strip = draw(model({ foot: null }), a).calls; for (const x of [null, {}, 'x', 5]) { assert.deepEqual(draw(model({ absorb: x }), a).calls, was); assert.deepEqual(draw(model({ foot: x }), a).calls, strip); }
     for (const bad of [{ word: 'BUY' }, { word: 'EVEN' }, { word: 'SELLERS' }, { side: 2 }, { side: 0 }, { side: -1 }, { level: 0 }, { level: 4 }, { level: 1.5 }, { small: 2 }, { big: null }, { buyers: 101 }, { buyers: 61.5 }, { buyers: undefined }, { cells: null }, { cells: FOOT.cells.slice(1) }, { cells: [...FOOT.cells].reverse() }, ...[{ share: 49 }, { share: 101 }, { share: NaN }, { side: 3 }, { z: NaN }, { z: -1 }, { same: undefined }, { stuck: 1 }].map((o) => ({ cells: FOOT.cells.with(3, { ...FOOT.cells[3], ...o }) }))]) assert.deepEqual(draw(model({ foot: { ...FOOT, ...bad } }), a).calls, strip, JSON.stringify(bad));
     for (const bad of [{ t: null }, { price: 0 }, { side: 0 }, { force: 0 }, { force: NaN }, { word: 'BUYERS' }]) assert.deepEqual(draw(model({ absorb: only(bad) }), a).calls, was, JSON.stringify(bad)); }
-  assert.deepEqual(draw(model({ foot: FOOT, absorb: only() }, false)).calls, draw(model({ foot: null }, false)).calls, 'not live'); assert.deepEqual(footOf({ ...FOOT, more: 1, cells: FOOT.cells.map((m) => ({ ...m, more: 1 })) }), FOOT); assert.deepEqual(draw(model({ foot: { word: 'WAIT' } })).calls, draw(model({ foot: null })).calls, 'the minutes are still on their way'); assert.deepEqual(absorbOf(only({ more: 1 })), only()); assert.deepEqual(absorbOf({ M1: WALL, M5: { ...WALL, t: null }, H1: WALL }), { M1: WALL, M5: null, M15: null });
+  assert.deepEqual(draw(model({ foot: FOOT, absorb: only() }, false)).calls, draw(model({ foot: null }, false)).calls, 'not live'); assert.deepEqual(footOf({ ...FOOT, more: 1, cells: FOOT.cells.map((m) => ({ ...m, more: 1 })) }), FOOT); assert.deepEqual(draw(model({ foot: { word: 'WAIT' } })).calls, draw(model({ foot: null })).calls, 'the minutes are still on their way'); assert.deepEqual(absorbOf(only({ more: 1 })), { ...NOBODY, ...only() }); assert.deepEqual(absorbOf({ M1: WALL, M5: { ...WALL, t: null }, H1: WALL, D1: WALL }), { ...NOBODY, M1: WALL, H1: WALL });
   const c = recorder(); drawPip(c, { live: true, status: 'live', foot: FOOT, absorb: only() }, { width: 1280, height: 720 }); assert.ok(!c.calls.some((x) => x.includes(ABSORB_COLORS.held) || x.includes(FOOT_COLORS.even) || x[1] === 'H4'), 'no candles: neither');
 });
 
@@ -111,19 +112,20 @@ test('the wall never leaves the chart\'s box or the three candles it is of, and 
   assert.equal(box({ absorb: only() }, 1, { offset: 0, price: { hi: 90_000, lo: 80_000 } }).length, 0, 'the dashboard moved off the level');
 });
 
-test('the row of M1, M5 and M15: small, at the level\'s label, inside the chart and clear of the rows and the label, at every shape, on the dashboard and wherever the level lies', () => {
-  const lo = Math.min(...C.map((b) => b.l)), hi = Math.max(...C.map((b) => b.h)), all = { M1: { ...WALL, word: 'THROUGH' }, M5: WALL, M15: { ...WALL, side: -1, word: 'LIGHT' } };
+test('the row of M1 to H4: as wide as the level\'s label and at it, inside the chart and clear of the rows and the label, at every shape, on the dashboard and wherever the level lies', () => {
+  const lo = Math.min(...C.map((b) => b.l)), hi = Math.max(...C.map((b) => b.h)), all = { M1: { ...WALL, word: 'THROUGH' }, M5: WALL, M15: { ...WALL, side: -1, word: 'LIGHT' }, H4: { ...WALL, word: 'THROUGH', side: -1 } };
   for (const [a, view] of VIEWS) for (const price of [60_050, lo, hi, lo - 30, hi + 30, lo - 5000, hi + 5000]) {
-    const base = { level: { ...LEVEL, price } }, { row, L } = own({ absorb: all }, a, view, base); assert.deepEqual(row.filter((x) => x[0] === 'fillText').map((x) => x[1]), ['M1', 'M5', 'M15'], `${a} ${price}`);
+    const base = { level: { ...LEVEL, price } }, { row, L } = own({ absorb: all }, a, view, base); assert.deepEqual(row.filter((x) => x[0] === 'fillText').map((x) => x[1]), NAMES, `${a} ${price}`);
     const plate = row.filter((x) => x[0] === 'arcTo').flatMap((x) => [[x[1], x[2]], [x[3], x[4]]]), X = plate.map((p) => p[0]), Y = plate.map((p) => p[1]), b = { x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y) };
-    assert.ok(b.x0 >= L.chart.x - 1e-6 && b.x1 <= L.chart.x + L.chart.w + 1e-6 && b.y0 >= L.chart.y - 1e-6 && b.y1 <= L.chart.y + L.chart.h + 1e-6, `${a} ${price}`); assert.ok(Math.abs(b.y1 - b.y0 - ABSORB_ROW.height * L.line) < 1e-6 && b.x1 - b.x0 < 4 * L.line, 'small');
+    assert.ok(b.x0 >= L.chart.x - 1e-6 && b.x1 <= L.chart.x + L.chart.w + 1e-6 && b.y0 >= L.chart.y - 1e-6 && b.y1 <= L.chart.y + L.chart.h + 1e-6, `${a} ${price}`); assert.ok(Math.abs(b.y1 - b.y0 - ABSORB_ROW.height * L.line) < 1e-6 && b.x1 - b.x0 < 6 * L.line, 'small');
     for (const x of row.filter((y) => y[0] === 'fillRect')) assert.ok(x[1] >= b.x0 && x[1] + x[3] <= b.x1 && x[2] >= b.y0 && x[2] + x[4] <= b.y1, 'inside its plate');
     const state = draw(model({ ...base, absorb: all }), a, view).calls.filter((x) => x[0] === 'fillText' && ['PDL', 'TESTING'].includes(x[1])); assert.ok(state.length > 0); for (const w of state) assert.ok(w[3] < b.y0 || w[3] > b.y1 || w[2] < b.x0 || w[2] > b.x1, 'not on the label'); }
 });
 
-test('the row says of each timeframe what the wall says: whole, in pieces, thin, or a faint dash where nobody came; none on all three: no row', () => {
-  const of = (o) => { const { row } = own({ absorb: { M1: null, M5: null, M15: null, ...o } }), at = ['M1', 'M5', 'M15'].map((id) => row.findIndex((x) => x[1] === id)); return at.map((i, k) => rects(row.slice(i, at[k + 1] ?? row.length))); };
+test('the row says of each timeframe what the wall says: whole, in pieces, thin, or a faint dash where nobody came; none on any of them: no row', () => {
+  const every = (o) => { const { row } = own({ absorb: { ...NOBODY, ...o } }), at = NAMES.map((id) => row.findIndex((x) => x[1] === id)); return Object.fromEntries(at.map((i, k) => [NAMES[k], rects(row.slice(i, at[k + 1] ?? row.length))])); }, of = (o) => { const e = every(o); return [e.M1, e.M5, e.M15]; };
+  for (const id of NAMES) { const e = every({ [id]: { ...WALL, word: 'THROUGH' } }), { row } = own({ absorb: { [id]: WALL } }); for (const k of NAMES) assert.equal(e[k].length, k === id ? 5 : 1, `${id} ${k}`); for (const x of row.filter((y) => y[0] === 'fillText')) assert.equal(x.at(-2), x[1] === id ? '#ffffff' : COLORS.muted, 'a name where somebody came is white'); }
   const [one, two, three] = of({ M1: { ...WALL, word: 'THROUGH' }, M15: { ...WALL, side: -1 } }); assert.deepEqual(one.slice(1).map((q) => q.color), new Array(4).fill(ABSORB_COLORS.through)); assert.equal(two.length, 1); assert.ok(two[0].alpha < 0.5); assert.deepEqual(three.slice(1).map((q) => q.color), [ABSORB_COLORS.held]);
   assert.ok(one[0].y < one[1].y && Math.abs(one[0].y + one[0].h - one[1].y) < 1e-6, 'held up from below: the level\'s line over the wall'); assert.ok(three[0].y > three[1].y && Math.abs(three[1].y + three[1].h - three[0].y) < 1e-6, 'held down from above: under it'); const thin = of({ M1: { ...WALL, word: 'LIGHT' }, M5: { ...WALL, force: 1 }, M15: { ...WALL, force: 9 } }).map((l) => l[1]); assert.equal(thin[0].color, ABSORB_COLORS.light); assert.ok(thin[0].h < thin[1].h && thin[1].h < thin[2].h);
-  const m1 = own({ absorb: { M1: WALL, M5: null, M15: null } }); assert.equal(m1.added.length, 0, 'the wall on the chart is M5\'s alone'); assert.ok(m1.row.length > 0); assert.equal(own({ absorb: { M1: null, M5: null, M15: null } }).row.length, 0); assert.equal(cut(draw(model({ absorb: only(), level: null })).calls).row.length, 0, 'no level, no row');
+  const m1 = own({ absorb: { M1: WALL, M5: null, M15: null } }); assert.equal(m1.added.length, 0, 'the wall on the chart is M5\'s alone'); assert.ok(m1.row.length > 0); assert.equal(own({ absorb: NOBODY }).row.length, 0); assert.equal(cut(draw(model({ absorb: only(), level: null })).calls).row.length, 0, 'no level, no row');
 });

@@ -1,5 +1,6 @@
 /*
  * The real app (index.html, src/, only read) at real moments of April to July 2026, for tools/app.mjs: moments(ids, read) → { id: what read(page, app) gives }.
+ * ids: names of AT, or { name: time }.
  * As mockups/ten-engines/tools/moments.mjs (the page's clock set back, the exchange's candles asked for up to that moment, the trades made of its 1-second candles; public addresses, no key).
  * No day after 13 July 2026 is read: those belong to the paper tests. (../data/moments.json, the mockup's own, was made the same way from the app as it was before the meter: commit 94db334.)
  */
@@ -11,7 +12,7 @@ const server = http.createServer((q, r) => {
   const p0 = decodeURIComponent(new URL(q.url, 'http://x').pathname), f = path.join(root, p0 === '/' ? 'index.html' : p0);
   if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404).end(); return; }
   r.writeHead(200, { 'content-type': types[path.extname(f)] ?? 'application/octet-stream' });
-  if (p0 === '/src/main.js') r.end(`${fs.readFileSync(f, 'utf8')}\nwindow.app = { sharedModel, boardModel, market, structures, timesFeed };\n`); else fs.createReadStream(f).pipe(r);
+  if (p0 === '/src/main.js') r.end(`${fs.readFileSync(f, 'utf8')}\nwindow.app = { sharedModel, boardModel, market, structures, timesFeed, breakFeed };\n`); else fs.createReadStream(f).pipe(r);
 });
 const get = async (u) => { for (let i = 0; ; i++) { try { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return await r.json(); } catch (e) { if (i > 3) throw e; await new Promise((k) => setTimeout(k, 800)); } } };
 const { chromium, devices } = createRequire(import.meta.url)('playwright'), proxy = process.env.HTTPS_PROXY;
@@ -36,10 +37,11 @@ async function moment(browser, id, when, read) {
   }, { start, secs });
   begun = Date.now(); await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.waitForFunction((t) => window.app?.market.now() >= t && window.app.sharedModel().live && window.app.sharedModel().meter.times.every((x) => x.trend.micro || x.trend.main || x.I), want, { timeout: 45_000 });
+  await page.evaluate(async () => { for (let i = 0; i < 150 && !window.app.breakFeed.reads.H4; i++) { window.app.sharedModel(); await new Promise((k) => setTimeout(k, 152)); } }); // (the Break Watch makes the levels of the last days a few at a drawing)
   await page.waitForTimeout(1200);
   const out = await read(page, await page.evaluate(() => JSON.parse(JSON.stringify(window.app.sharedModel())))); await ctx.close(); return [id, out];
 }
 export async function moments(ids, read) {
   await new Promise((k) => server.listen(0, '127.0.0.1', k)); const browser = await chromium.launch(proxy ? { proxy: { server: proxy, bypass: '127.0.0.1,localhost' } } : {});
-  try { return Object.fromEntries(await Promise.all(ids.map((id) => moment(browser, id, AT[id], read)))); } finally { await browser.close(); server.close(); }
+  try { return Object.fromEntries(await Promise.all(Object.entries(Array.isArray(ids) ? Object.fromEntries(ids.map((id) => [id, AT[id]])) : ids).map(([id, t]) => moment(browser, id, t, read)))); } finally { await browser.close(); server.close(); }
 }

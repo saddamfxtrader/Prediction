@@ -37,9 +37,10 @@
  *  - In the narrow black margin right of the candles the Expected Move (src/ui/moveDraw.js; only with model.move): one upright bar on the chart's prices, how far price is likely to go in 15 minutes.
  *  - In a strip of its own left of the candles the Footprint (src/ui/footDraw.js; only with model.foot): one column, who presses now, the buyers or the sellers, and how hard; under it the running candles of H4 to M1, each with its leading side's %.
  *  - On the key level's line, behind the last three closed candles, the Level Absorption's wall (src/ui/absorbDraw.js; only with model.absorb): how much came at the level, and whether it held; and at the
- *    level's label a small row, the same on M1, M5 and M15.
+ *    level's label eight small tiles, the same on M1, M3, M5, M15, M30, H1, H2 and H4.
  *  - In the level's label, in the distance's place, the Touch Probability (src/ui/touchDraw.js; only with model.touch): the chance in % that price touches the level within 30 minutes, and a thin strip as long.
- *  - At the price of a key level that broke, the Break Watch (src/ui/breakDraw.js; only with model.breaks): a bead at every M5 close beyond it, then FAKE (price came back) or HELD.
+ *  - At the price of a key level that broke, the Break Watch (src/ui/breakDraw.js; only with model.breaks): of each timeframe from M1 to H4 a dotted line with a bead at every
+ *    close of its own beyond it, BREAK while it is watched, then FAKE (price came back) or HELD, and the timeframes that say so.
  *  - Right under the Footprint's column, its third row, the Whale Tracker (src/ui/whaleDraw.js; only with the key whale, and then always): what part of the trade in the same candles was the big traders', and who of them was ahead, in %; -- while that is not known.
  *  - Under the Footprint's column, the Event Risk Clock (src/ui/eventDraw.js; only with model.event): a small tile while CPI, the jobs report, PPI, the FOMC or New York's opening is near.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
@@ -150,7 +151,7 @@ import { overheatOf, overheatPlace, overheatGlow, overheatTile, fuseOf } from '.
 import { patternCardOf, patternCard, PATTERN_ROW } from './patternScoreDraw.js';
 import { absorbOf, absorbWall, absorbPlace, absorbRow } from './absorbDraw.js';
 import { touchOf, touchWidth, touchPart, touchStrip } from './touchDraw.js';
-import { breaksOf, breakBeads, breakWords } from './breakDraw.js';
+import { breaksOf, breakBeads, breakPlaces, breakWords } from './breakDraw.js';
 import { eventOf, eventPlace, eventMark } from './eventDraw.js';
 import { smcSignalOf, smcPicture } from './smcDraw.js';
 import { drawMeter, drawQuiet, METER, METER_H } from './meterDraw.js';
@@ -836,9 +837,9 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  * a price scale of round numbers in the column right of the candles (kept with a view even without a level engine).
  * ex.move (moveOf's; null: not known; undefined: none, the chart as ever): the Expected Move's bar right of the candles; on the dashboard it stands in the scale's place, in a narrower column.
  * ex.foot (footOf's; null: not known, its strip is empty; undefined: none, the chart as ever): the Footprint's column left of the candles, whose box begins right of its strip.
- * ex.absorb (absorbOf's; null: nothing to draw; undefined: none, the chart as ever): the Level Absorption's wall on the key level's line, behind the candles, and its row of M1, M5 and M15 at the level's label.
+ * ex.absorb (absorbOf's; null: nothing to draw; undefined: none, the chart as ever): the Level Absorption's wall on the key level's line, behind the candles, and its tiles of M1 to H4 at the level's label.
  * ex.touch (touchOf's; null or undefined: none, the label as ever): the Touch Probability in the key level's label.
- * ex.breaks (breaksOf's; null or undefined: none, the chart as ever): the Break Watch, a line with beads at a broken key level's price and its word.
+ * ex.breaks (breaksOf's; null or undefined: none, the chart as ever): the Break Watch, a line with beads at a broken key level's price, its word and its timeframes.
  * ex.whale (whaleRowOf's; undefined: none, the chart as ever; not without the Footprint's strip): the Whale Tracker's row under that column, known or not; the event's tile begins that much lower.
  * ex.event (eventOf's; null or undefined: none, the chart as ever): the Event Risk Clock's tile in the Footprint's strip.
  * ex.odds (oddsOf's; null: nothing to say just now, its place is kept; undefined: none, the chart as ever): the Close Odds' tile under the time left.
@@ -1029,17 +1030,19 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const oddsAt = ex.odds !== undefined && leftW ? oddsPlace(c, { right: Math.min(head.x + head.w, right - 0.02 * line), clock: measure(c, '0:00', ls), top: area.y, line }, measure) : null;
   const poolAt = ex.liquidity !== undefined && oddsAt ? liquidityPlace(c, { odds: oddsAt, line }, measure) : null;
   const fireAt = HT && oddsAt ? overheatPlace({ beside: poolAt ?? oddsAt, line }) : null; // Overheat: only while it is hot
-  const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area, right, line, rows: taken, touch: ex.touch ?? null, clear: fireAt ? { ...fireAt, x1: (poolAt ?? fireAt).x1 } : poolAt }) : null;
+  const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area: ex.meter && SM ? { ...area, h: area.h - 0.16 * line } : area, right, line, rows: taken, touch: ex.touch ?? null, clear: fireAt ? { ...fireAt, x1: (poolAt ?? fireAt).x1 } : poolAt }) : null;
   if (tab) tab.stemBy = beside.x - area.x; // (its stem stays in the gap after the rows' M1 and M15, which stand that much further right)
   // the Close Odds right under the time left, Draw on Liquidity left of it and Overheat left of both: every word and plate keeps clear of their places (that label never comes so far as the first, and turns under the rows before the others)
   if (oddsAt) taken.push(oddsAt);
   if (poolAt) taken.push(poolAt);
   if (fireAt) taken.push(fireAt);
-  const absorbAt = ex.absorb ? absorbPlace(c, ex.absorb, { tab, area, right, line, rows: taken }, measure) : null; // the level on M1, M5 and M15: a small row at its label
+  const absorbAt = ex.absorb ? absorbPlace(c, ex.absorb, { tab, area: ex.meter && SM ? { ...area, h: area.h - 0.06 * line } : area, right, line, rows: taken }) : null; // the level on M1 to H4: a small row at its label
   const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what the five-minute call's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
   if (tab) taken.push(tab);
   if (absorbAt) { taken.push(absorbAt); if (absorbAt.y0 < area.y + 2 * line) topWords.push(absorbAt); }
   if (SM) taken.push(...SM.place(c, Object.assign(smG, { rimmed, taken: [...taken], topWords, tiles: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), foot: ex.foot || whaleAt, event: eventAt, lower: ex.meter ? smcOver(area.h / line) : under, five: FV, breaks: ex.breaks }))); // what SMC Confluence takes on the chart, clear of all of that: the CHoCH / BOS words keep clear of it
+  const BW = ex.breaks ? { py, midOf, objs, area, right, slot, line } : null, breakClear = [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean); // the Break Watch: its beads under the key level's label, its words clear of it
+  if (BW) taken.push(...breakPlaces(c, ex.breaks, BW, { taken: breakClear, measure })); // (and the CHoCH / BOS words clear of its)
   const wordArea = gut ? { ...area, w: area.w - gut } : area; // the words stay out of the price column
   // (with a view: a word only for a line in the window, centred on its part there)
   const worded = !V ? marks : marks.filter(({ b, span }) => span.early || (inView(span.x0, span.x1) && onChart(py(b.price))))
@@ -1049,6 +1052,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     const m = midOf(i0 + i), bx = Math.max(1, slot * CANDLE_BODY) / 2, wx = Math.max(1, slot * WICK_BODY / 4) / 2;
     return [{ x0: m - bx, x1: m + bx, y0: py(Math.max(b.o, b.c)), y1: py(Math.min(b.o, b.c)) }, { x0: m - wx, x1: m + wx, y0: py(b.h), y1: py(b.l) }];
   }).concat(profiles) : [];
+  if (BW) { clipOn(); breakBeads(c, ex.breaks, BW); clipOff(); } // (under those words)
   structureWords(c, worded, { py, area: wordArea, line, taken, candles: boxes, lines: [...rules, ...(tlG ? trendSegments(TL, tlG) : []), ...(adx ? adxSegments(adx) : [])], colors: COLORS, text: boxes.length ? rimmed : text, measure });
   // the price now: a faint thin line across the chart (with a view, only while it is on the scale of the candles shown)
   const priceY = Number.isFinite(ch.price) ? py(ch.price) : NaN;
@@ -1060,14 +1064,12 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     c.fillRect(area.x, py(ch.price) - price / 2, area.w, price);
     c.globalAlpha = was;
   }
-  const BW = ex.breaks ? { py, midOf, objs, area, right, slot, line } : null; // the Break Watch: its beads under the key level's label, its words clear of it
-  if (BW) { clipOn(); breakBeads(c, ex.breaks, BW); clipOff(); }
   if (tab) tabFront(c, LV, tab, line);
   if (absorbAt) absorbRow(c, ex.absorb, absorbAt, line, { text, roundRect, colors: { plate: LEVEL_COLORS.tab, rim: alpha(tab.tone, 0.45), name: COLORS.muted, line: LEVEL_COLORS.line } });
   // the dashboard's price scale: round numbers in the column, clear of the key level's line
   // (hi and lo: the prices at the box's top and bottom)
   if (V && scaled) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area, gut, line, levelY: lvAt?.scale ? py(LV.price) : null, priceY: priceLine ? priceY : null });
-  const breakAt = !BW ? [] : breakWords(c, ex.breaks, BW, { taken: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), text, measure, roundRect });
+  if (BW) breakWords(c, ex.breaks, BW, { taken: breakClear, text, measure, roundRect });
   const behind = (at) => list.some((b, i) => { const m = midOf(i0 + i); return m + slot / 2 > at.x0 && m - slot / 2 < at.x1 && py(b.h) < at.y1 && py(b.l) > at.y0; }); // a candle reaches up to a tile
   if (oddsAt && ex.odds) oddsTile(c, ex.odds, oddsAt, line, behind(oddsAt), { text, rimmed, measure, roundRect });
   if (poolAt && ex.liquidity) liquidityTile(c, ex.liquidity, poolAt, line, behind(poolAt), { text, rimmed, measure, roundRect });
@@ -1082,11 +1084,11 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     const column = (b, i) => { const m = midOf(i0 + i), bx = Math.max(1, slot * CANDLE_BODY) / 2, wx = Math.max(1, slot * WICK_BODY / 4) / 2; // (body and wick)
       return ch.running && i0 + i === objs.length - 1 ? [{ x0: m - bx, x1: m + bx, y0: area.y, y1: area.y + area.h }]
         : [{ x0: m - bx, x1: m + bx, y0: py(Math.max(b.o, b.c)), y1: py(Math.min(b.o, b.c)) }, { x0: m - wx, x1: m + wx, y0: py(b.h), y1: py(b.l) }]; };
-    names = patternNames(c, named, { area: wordArea, line, taken: [...taken, ...breakAt, ...(plateAt ? [plateAt] : [])], candles: list.flatMap(column),
+    names = patternNames(c, named, { area: wordArea, line, taken: [...taken, ...(plateAt ? [plateAt] : [])], candles: list.flatMap(column),
       lines: [...rules, ...(tlG ? trendSegments(TL, tlG) : []), ...(adx ? adxSegments(adx) : [])], text: rimmed, measure });
   }
   // how sure each trend line is, in it near its head: clear of all of that (none of it moves for a number)
-  if (adx) adxTrust(c, adx, AX, [...taken, ...breakAt, ...(plateAt ? [plateAt] : []), ...names].filter(Boolean), { text, measure, font }, news);
+  if (adx) adxTrust(c, adx, AX, [...taken, ...(plateAt ? [plateAt] : []), ...names].filter(Boolean), { text, measure, font }, news);
   if (ex.move) moveBar(c, ex.move, { box: { x0: right, x1: ex.width, y0: area.y, y1: area.y + area.h }, py, line }, { roundRect }); // the Expected Move, right of the candles
   if (poolAt && ex.liquidity) liquidityHeads(c, ex.liquidity, { x: right, x1: ex.width, y0: area.y, y1: area.y + area.h, py, line }); // where the two pools are, there too
   if (ex.foot) footColumn(c, ex.foot, { area, line, more: under }, { text, measure, roundRect }); // the Footprint, left of the candles
@@ -1871,11 +1873,11 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * move (optional, src/data/moveFeed.js; null: not known): how far price is likely to go in the next 15 minutes, one upright bar right of the candles (src/ui/moveDraw.js; nothing while the data is
  * not live); on the dashboard the scale of round numbers makes room for it. With the key missing the picture is drawn exactly as before.
  * foot (optional, src/data/footFeed.js; null: not known): who presses in the running candles of M1 to H4, the buyers or the sellers, how hard, and each one's %, one column left of the candles (src/ui/footDraw.js); absorb
- * (optional, src/data/absorbFeed.js; null: nothing): how much came at the key level and whether it held, on M1, M5 and M15, a wall on its line and a small row at its label (src/ui/absorbDraw.js). Both only while the data is live; with the keys
+ * (optional, src/data/absorbFeed.js; null: nothing): how much came at the key level and whether it held, on M1 to H4, a wall on its line (M5's) and eight small tiles at its label (src/ui/absorbDraw.js). Both only while the data is live; with the keys
  * missing the picture is drawn exactly as before.
  * touch (optional, src/data/touchFeed.js; null: not known, or price is at the level): the chance in whole % that price touches the key level within 30 minutes, in the level's label where the distance stood
  * (src/ui/touchDraw.js); null, with the key missing or while the data is not live the label is drawn exactly as before.
- * breaks (optional, src/data/breakFeed.js; null: none, or not known): what became of the last breaks of the key level, beads and a word at the broken price (src/ui/breakDraw.js); null, with the key missing or
+ * breaks (optional, src/data/breakFeed.js; null: none, or not known): what became of the last breaks of the key level on M1 to H4, beads and a word at the broken price (src/ui/breakDraw.js); null, with the key missing or
  * while the data is not live the picture is drawn exactly as before.
  * whale (optional, src/data/whaleFeed.js; null: not known): whether the big traders bought or sold more in the running candles from M1 to H4, a row under the Footprint's column (src/ui/whaleDraw.js) that always stands there, with -- while it is not known or the data is not live;
  * null, with the key missing or while the data is not live the picture is drawn exactly as before.

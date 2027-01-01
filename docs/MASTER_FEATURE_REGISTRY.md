@@ -4,7 +4,7 @@
 
 - মোট: **৪৩টি Engine**, **৯২টি Module**, **৪২৫টি Feature**
 - যাচাই: প্রতিটি File Path ও ফাংশনের নাম এই সংস্করণের কোডে আছে কি না, script দিয়ে মেলানো হয়েছে
-- টেস্ট: `npm test`-এ ১,০৫৭টির সবগুলো পাস (১ জানুয়ারি ২০২৭)
+- টেস্ট: `npm test`-এ ১,০৬৩টির সবগুলো পাস (১ জানুয়ারি ২০২৭)
 
 ## কীভাবে ব্যবহার করবেন
 
@@ -24,11 +24,11 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 
 ### Status-এর মানে
 
-- ✅ Active (অ্যাপে চালু): ২৮৫টি
+- ✅ Active (অ্যাপে চালু): ২৮৯টি
 - ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই): ২৩টি
 - 🟡 Active, কিন্তু পর্দায় দেখানো হয় না (Internal): ৬টি
 - ⏸️ Implemented, কিন্তু বন্ধ রাখা (Switched off): ১টি
-- 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে): ৩০টি
+- 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে): ২৬টি
 - ⚪ Legacy (কোডে আছে, অ্যাপ ব্যবহার করে না): ১০টি
 - ⛔ Listed only (তালিকায় নাম আছে, হিসাব হয় না): ১০টি
 - ❌ Tested, অ্যাপে যোগ হয়নি বা শর্তে পাস করেনি: ৬টি
@@ -1750,10 +1750,10 @@ RSI সেটআপের প্রতিটি ধাপে ক্রেতা 
      - Engine › Module: Key Level Engine › Level Display Module
      - File: `src/ui/pipDraw.js` (`levelOf`, `levelLine`, `levelTab`, `levelPlan`, `LEVEL_COLORS`)
      - কাজ: একটি বেগুনি কাটা দাগ ও তার লেবেল: ভূমিকা, অবস্থা, গুরুত্বের তিন বিন্দু, দাম ও দূরত্ব। লেভেল চার্টের বাইরে থাকলে তীর দিয়ে দেখায়।
-     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
+     - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `LVL-012` Level Role Classifier (RES, SUP, BSL, SSL), `LVL-013` Level State Tracker, `LVL-014` Key Level Selector & Holder, `TCH-002` Touch Probability Label
      - Used by: `ABS-003`, `ABS-004`, `PIC-001`, `LAB-025`
-     - Note: এখন দেখা যায় `MTR` মিটারে: `PLACE` দলের `LEVL`, পাশে দাম ও অবস্থা।
+     - Note: চার্টেও, `MTR` মিটারেও: `PLACE` দলের `LEVL`, পাশে দাম ও অবস্থা।
 
 147. **Level Value Helper**
      - Feature ID: `LVL-017`
@@ -2873,11 +2873,11 @@ Key Level-এ কত আঘাত এসেছে এবং লেভেল ট�
      - Depends on: `LVL-015` Key Level Feed, `FLW-001` Hour-Adjusted Normal Volume Baseline, `FTP-001` Eight-Level Buy/Sell Footprint
      - Used by: `ABS-002`
 
-256. **Three-Timeframe Absorption Feed**
+256. **M1–H4 Absorption Feed**
      - Feature ID: `ABS-002`
      - Engine › Module: Level Absorption Engine › Absorption Module
      - File: `src/data/absorbFeed.js` (`AbsorbFeed`, `ABSORB_TIMEFRAMES`)
-     - কাজ: একই লেভেল M1, M5 ও M15-এ আলাদা করে মাপে, প্রতিটির নিজের ATR ও স্বাভাবিক Volume দিয়ে।
+     - কাজ: একই লেভেল M1, M3, M5, M15, M30, H1, H2 ও H4-এ আলাদা করে মাপে, প্রতিটির নিজের ATR ও স্বাভাবিক Volume দিয়ে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `ABS-001` Level Absorption Detector (ABSORBED / THROUGH / UNSURE / LIGHT), `MDT-016` M1 & M15 Candle Feed
      - Used by: `ABS-003`, `ABS-004`
@@ -2888,20 +2888,20 @@ Key Level-এ কত আঘাত এসেছে এবং লেভেল ট�
      - Engine › Module: Level Absorption Engine › Absorption Module
      - File: `src/ui/absorbDraw.js` (`absorbOf`, `absorbWall`)
      - কাজ: লেভেলের গায়ে দেয়াল: আস্ত নীল মানে টিকেছে, ভাঙা কমলা মানে ভেঙেছে, সরু ধূসর মানে পরিষ্কার নয়। যত মোটা তত বেশি আঘাত।
-     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
-     - Depends on: `ABS-002` Three-Timeframe Absorption Feed, `LVL-016` Key Level Line & Label
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `ABS-002` M1–H4 Absorption Feed, `LVL-016` Key Level Line & Label
      - Used by: `PIC-001`, `LAB-015`
-     - Note: এখন দেখা যায় `MTR` মিটারে: `MONEY` দলের `HITS`।
+     - Note: চার্টেও, `MTR` মিটারেও: `MONEY` দলের `HITS`।
 
-258. **M1 · M5 · M15 Absorption Row**
+258. **M1–H4 Absorption Tiles**
      - Feature ID: `ABS-004`
      - Engine › Module: Level Absorption Engine › Absorption Module
      - File: `src/ui/absorbDraw.js` (`absorbPlace`, `absorbRow`, `ABSORB_ROW`)
-     - কাজ: Key Level-এর লেবেলের নিচে ছোট সারি, তিন টাইমফ্রেমের দেয়াল একসাথে।
-     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
-     - Depends on: `ABS-002` Three-Timeframe Absorption Feed, `LVL-016` Key Level Line & Label
+     - কাজ: Key Level-এর লেবেলের নিচে আটটি ছোট টাইল, M1 থেকে H4-এর দেয়াল একসাথে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `ABS-002` M1–H4 Absorption Feed, `LVL-016` Key Level Line & Label
      - Used by: `PIC-001`
-     - Note: এখন দেখা যায় `MTR` মিটারে: `MONEY` দলের `HITS`-এর তিন সরু দণ্ড।
+     - Note: মিটারের `HITS`-এ এদের M1, M5 ও M15। ছবি: `docs/pip-key-line.png` (`mockups/key-line/tools/pictures.mjs`)।
 
 ---
 
@@ -2929,7 +2929,7 @@ Key Level-এ কত আঘাত এসেছে এবং লেভেল ট�
      - Feature ID: `TCH-002`
      - Engine › Module: Touch Probability Engine › Touch Module
      - File: `src/ui/touchDraw.js` (`touchOf`, `touchPart`, `touchStrip`)
-     - কাজ: মিটারের `PLACE` দলে Key Level-এর দামের নিচে `◎ 80%`।
+     - কাজ: চার্টে Key Level-এর লেবেলের শেষে ও মিটারের `PLACE` দলে দামের নিচে `◎ 80%`।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `TCH-001` 30-Minute Level Touch Probability
      - Used by: `LVL-016`, `PIC-001`, `LAB-017`
@@ -2949,7 +2949,7 @@ Key Level ভাঙার পরে ভাঙনটি টিকল (HELD) ন�
      - Feature ID: `BRK-001`
      - Engine › Module: Break Watch Engine › Break Watch Module
      - File: `src/analyzers/breaks.js` (`breakWatch`, `followBreak`, `BREAKS`)
-     - কাজ: লেভেল ভাঙার পর ছয়টি M5 ক্লোজ দেখে: একটি ফিরে এলে FAKE, সবগুলো ওপারে থাকলে HELD।
+     - কাজ: লেভেল ভাঙার পর ওই টাইমফ্রেমের (M1 থেকে H4) ছয়টি ক্লোজ দেখে: একটি ফিরে এলে FAKE, সবগুলো ওপারে থাকলে HELD।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `LVL-014` Key Level Selector & Holder
      - Used by: `BRK-002`, `BRK-003`, `LAB-018`
@@ -2957,8 +2957,8 @@ Key Level ভাঙার পরে ভাঙনটি টিকল (HELD) ন�
 262. **Past Level Board Rebuilder**
      - Feature ID: `BRK-002`
      - Engine › Module: Break Watch Engine › Break Watch Module
-     - File: `src/data/breakFeed.js` (`BreakFeed`, `BREAK_CANDLES`, `BOARDS_AT_ONCE`)
-     - কাজ: আগের প্রতিটি ক্যান্ডেলে চার্টে কোন Key Level ছিল তা জমা ক্যান্ডেল থেকে আবার বের করে, তাই রিলোডেও একই ফল।
+     - File: `src/data/breakFeed.js` (`BreakFeed`, `BREAK_CANDLES`, `PAST_CANDLES`, `BREAK_HOLDS_H4`, `BOARDS_AT_ONCE`, `PAST_AT_ONCE`)
+     - কাজ: আগের প্রতিটি ক্যান্ডেলে চার্টে কোন Key Level ছিল তা জমা ক্যান্ডেল থেকে আবার বের করে, তাই রিলোডেও একই ফল। `value()` M5-এর (মিটারে), `times()` M1 থেকে H4-এর (চার্টে)।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `LVL-014` Key Level Selector & Holder, `MDT-016` M1 & M15 Candle Feed, `BRK-001` Key Level Break Follower (FAKE / HELD)
      - Used by: `BRK-003`
@@ -2966,12 +2966,12 @@ Key Level ভাঙার পরে ভাঙনটি টিকল (HELD) ন�
 263. **Break Beads & Verdict Display**
      - Feature ID: `BRK-003`
      - Engine › Module: Break Watch Engine › Break Watch Module
-     - File: `src/ui/breakDraw.js` (`breaksOf`, `breakBeads`, `breakWords`)
-     - কাজ: ভাঙা দামে সরু রেখা, প্রতি ক্লোজে একটি পুঁতি এবং শেষে `FAKE` ✕ বা `HELD` ✓।
-     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
+     - File: `src/ui/breakDraw.js` (`breaksOf`, `breakBeads`, `breakPlaces`, `breakWords`)
+     - কাজ: ভাঙা দামে সরু রেখা, M1 থেকে H4 প্রতিটির নিজের ক্লোজে একটি পুঁতি; দেখা চলাকালে `BREAK`, শেষে `FAKE` ✕ বা `HELD` ✓, পাশে টাইমফ্রেমের নাম। একই দামে একই রায় এক লেখায়।
+     - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `BRK-001` Key Level Break Follower (FAKE / HELD), `BRK-002` Past Level Board Rebuilder
      - Used by: `SMC-028`, `PIC-001`, `LAB-018`
-     - Note: এখন দেখা যায় `MTR` মিটারে: `PLACE` দলের `BRK`।
+     - Note: চার্টেও, `MTR` মিটারেও: `PLACE` দলের `BRK` (শুধু M5)। ছবি: `docs/pip-key-line.png`।
 
 ---
 
@@ -3648,7 +3648,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - File: `src/ui/pipDraw.js` (`drawPip`, `candleChart`)
      - কাজ: পুরো ছবির মূল ফাংশন: চার্ট, তার ওপরের চিহ্ন এবং নিচের সব সারি সঠিক ক্রমে আঁকে।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `PIC-002` Responsive Row Layout, `APP-005` Shared Picture Model Builder, `PIC-008` Live M5 Candlestick Chart, `STR-007` CHoCH/BOS Chart Lines & Labels, `STR-008` E/I Structure State Cards, `STR-009` Timeframe Agreement Pill, `SCR-011` Structure Score Cards, `RNG-008` Range Box Drawing, `RNG-009` Last Broken Range Blinking Border, `RNG-010` Breakout & Failed Breakout Marks, `RGR-003` M1 & M15 Range Rows Display, `TLN-007` Micro-Trendline Drawing, `TLR-003` M1 & M15 Trendline Rows Display, `LEN-003` Row Lean Arrow & Percent Display, `DIV-006` Divergence Rows Display, `TRD-014` Trend Card Row, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `VLT-004` Volatility Row Display (VOL), `RSI-012` RSI Pullback Row Display, `FLW-009` FLOW Row Display, `LVL-016` Key Level Line & Label, `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `PAT-024` Pattern Name Labels, `CDL-010` Candle Pattern Frames, `FIV-005` Five-Minute Call Chart Plate, `TEN-014` Ten Snap-Back Panel, `MID-008` Midline BUY & SELL Cards, `EXM-003` Expected Move Vertical Bar, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W), `ABS-003` Absorption Wall Drawing, `ABS-004` M1 · M5 · M15 Absorption Row, `TCH-002` Touch Probability Label, `BRK-003` Break Beads & Verdict Display, `ODD-002` Close Odds Tile, `LIQ-003` Liquidity Tile & Pool Arrowheads, `OVH-002` Overheat Flame Tile & Fuse, `OVH-003` Overheated Candle Glow, `PSC-012` One-Line Pattern Card, `EVT-003` Event Countdown Tile, `SMC-026` SMC Count, % & Direction Strip, `SMC-027` SMC Ten-Layer Cells Row, `SMC-028` SMC Signal Plate & Chart Marks
+     - Depends on: `PIC-002` Responsive Row Layout, `APP-005` Shared Picture Model Builder, `PIC-008` Live M5 Candlestick Chart, `STR-007` CHoCH/BOS Chart Lines & Labels, `STR-008` E/I Structure State Cards, `STR-009` Timeframe Agreement Pill, `SCR-011` Structure Score Cards, `RNG-008` Range Box Drawing, `RNG-009` Last Broken Range Blinking Border, `RNG-010` Breakout & Failed Breakout Marks, `RGR-003` M1 & M15 Range Rows Display, `TLN-007` Micro-Trendline Drawing, `TLR-003` M1 & M15 Trendline Rows Display, `LEN-003` Row Lean Arrow & Percent Display, `DIV-006` Divergence Rows Display, `TRD-014` Trend Card Row, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `VLT-004` Volatility Row Display (VOL), `RSI-012` RSI Pullback Row Display, `FLW-009` FLOW Row Display, `LVL-016` Key Level Line & Label, `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `PAT-024` Pattern Name Labels, `CDL-010` Candle Pattern Frames, `FIV-005` Five-Minute Call Chart Plate, `TEN-014` Ten Snap-Back Panel, `MID-008` Midline BUY & SELL Cards, `EXM-003` Expected Move Vertical Bar, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W), `ABS-003` Absorption Wall Drawing, `ABS-004` M1–H4 Absorption Tiles, `TCH-002` Touch Probability Label, `BRK-003` Break Beads & Verdict Display, `ODD-002` Close Odds Tile, `LIQ-003` Liquidity Tile & Pool Arrowheads, `OVH-002` Overheat Flame Tile & Fuse, `OVH-003` Overheated Candle Glow, `PSC-012` One-Line Pattern Card, `EVT-003` Event Countdown Tile, `SMC-026` SMC Count, % & Direction Strip, `SMC-027` SMC Ten-Layer Cells Row, `SMC-028` SMC Signal Plate & Chart Marks
      - Used by: `BRD-001`, `WIN-003`
      - Note: নতুন কোনো চিহ্ন চার্টে যোগ করতে হলে সাধারণত এই ফাইলেই ডাকতে হয়।
 

@@ -122,11 +122,11 @@ const moveFeed = new MoveFeed();
 const footFeed = new FootFeed({ seconds: market.seconds, structures, now: () => market.now() });
 /** The Whale Tracker (whether the big traders bought or sold more in the same eight candles, the meter's WHAL): the kept seconds; asks once for those of the running H4 candle that were before the page was opened. */
 const whaleFeed = new WhaleFeed({ seconds: market.seconds, ask: (from, to) => market.rest.klineRange('1s', 1000, from, to), now: () => market.now() });
-/** The Level Absorption (how much came at the key level and whether it held, on M1, M5 and M15: the meter's HITS): the finished candles of M1 and M15 above, asks for nothing. */
-const absorbFeed = new AbsorbFeed({ structures, now: () => market.now() });
+/** The Level Absorption (how much came at the key level and whether it held, on M1 to H4: the wall and the eight tiles at the level's label, and the meter's HITS): the finished candles of M1 and M15 above and the other timeframes' below, asks for nothing. */
+const absorbFeed = new AbsorbFeed({ structures, times: timesFeed, now: () => market.now() });
 /** The Touch Probability (the chance that price touches the key level within 30 minutes, the ring in the meter's PLACE): the same finished M1 candles, the Expected Move's size and the kept seconds, asks for nothing. */
 const touchFeed = new TouchFeed({ structures, seconds: market.seconds, now: () => market.now() });
-/** The Break Watch (what became of the last breaks of the key level, the meter's BRK): the same finished M1 and M15 candles and the M5 engine's, asks for nothing. */
+/** The Break Watch (what became of the last breaks of the key level, on M1 to H4: the dotted lines on the chart, and the meter's BRK): the same finished M1 and M15 candles and the M5 engine's, asks for nothing. */
 const breakFeed = new BreakFeed({ structures, now: () => market.now() });
 /** Draw on Liquidity (which of the two nearest untouched M15 swings price reaches first, the meter's LIQ): the same finished M15 candles and the M5 engine's, asks for nothing. */
 const liquidityFeed = new LiquidityFeed({ structures, now: () => market.now() });
@@ -151,7 +151,8 @@ function bareNow(live) {
 }
 
 /**
- * The picture: the M5 chart with its running candle, the ranges of the trend now, the lines of the latest I and E CHoCH and BOS, the micro trendlines, SMC Confluence and the time left until that candle closes (on the market's
+ * The picture: the M5 chart with its running candle, the ranges of the trend now, the lines of the latest I and E CHoCH and BOS, the micro trendlines, the key level (its line, its label and the
+ * Level Absorption's tiles of M1 to H4), what became of its last breaks (the Break Watch's dotted lines, M1 to H4), SMC Confluence and the time left until that candle closes (on the market's
  * clock); and under it the meter (src/analyzers/lean.js), where every other signal is: which way it leans and how much, and for M1 to H4 what each timeframe says. On its top line the status badge (the data's state, also without a
  * candle yet). What the meter is made of:
  *  - of each timeframe from M1 to H4 (src/data/timesFeed.js): the trend's Micro, Middle and Main, I and E CHoCH and BOS, the trendlines, the range, the pattern and the Footprint (src/data/footFeed.js, new once a second);
@@ -185,7 +186,7 @@ function pipModel() {
   };
   const times = timesFeed.value({ m5: ctx?.closed ?? null, smc: ses.smc, trend: rows });
   boardChart = { history: ctx?.history ?? [], running, ranges: ses.ranges, left, structure: ses.smc };
-  return { live, status, chart: chartOf(ctx?.recent ?? [], running, 'M5', ses.ranges, left, ses.smc), trendlines: trendlineFeed.value({ history: ctx?.tl ?? null, running }), smcSignal: smcNow(e), meter: leanMeter(said, times, bareNow(live)) };
+  return { live, status, chart: chartOf(ctx?.recent ?? [], running, 'M5', ses.ranges, left, ses.smc), level, touch: said.touch, absorb: said.absorb, breaks: breakFeed.times({ live, ctx }), trendlines: trendlineFeed.value({ history: ctx?.tl ?? null, running }), smcSignal: smcNow(e), meter: leanMeter(said, times, bareNow(live)) };
 }
 
 /** The dashboard chart's own candles (every finished one of the download, to scroll back), from the latest picture model. */
