@@ -2,9 +2,9 @@
 
 পুরো প্রজেক্টের প্রতিটি Engine, Module ও Feature-এর তালিকা। প্রতিটি নাম ও কাজ Source Code থেকে নেওয়া এবং README-র সাথে মেলানো।
 
-- মোট: **৪৩টি Engine**, **৯২টি Module**, **৪২৫টি Feature**
+- মোট: **৪৪টি Engine**, **৯৫টি Module**, **৪৩৫টি Feature**
 - যাচাই: প্রতিটি File Path ও ফাংশনের নাম এই সংস্করণের কোডে আছে কি না, script দিয়ে মেলানো হয়েছে
-- টেস্ট: `npm test`-এ ১,০৭৭টির সবগুলো পাস (১ জানুয়ারি ২০২৭)
+- টেস্ট: `npm test`-এ ১,০৯৭টির সবগুলো পাস (২ জানুয়ারি ২০২৭)
 
 ## কীভাবে ব্যবহার করবেন
 
@@ -24,7 +24,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 
 ### Status-এর মানে
 
-- ✅ Active (অ্যাপে চালু): ২৮৮টি
+- ✅ Active (অ্যাপে চালু): ২৯৭টি
 - ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই): ২৩টি
 - 🟡 Active, কিন্তু পর্দায় দেখানো হয় না (Internal): ৬টি
 - ⏸️ Implemented, কিন্তু বন্ধ রাখা (Switched off): ১টি
@@ -32,7 +32,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 - ⚪ Legacy (কোডে আছে, অ্যাপ ব্যবহার করে না): ১০টি
 - ⛔ Listed only (তালিকায় নাম আছে, হিসাব হয় না): ১০টি
 - ❌ Tested, অ্যাপে যোগ হয়নি বা শর্তে পাস করেনি: ৬টি
-- 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়): ৩৭টি
+- 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়): ৩৮টি
 - 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না): ১৭টি
 
 ### 🔒 Frozen ফাইল: বদলানোর আগে পড়ুন
@@ -97,10 +97,11 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 37. `BRD` Dashboard Chart Board Engine: ৬টি Feature
 38. `WIN` Floating Window Engine: ৬টি Feature
 39. `RES` Offline Research & Paper-Test Toolkit: ১১টি Feature
-40. `LAB` Design Mockup & Experiment Labs: ৩১টি Feature
+40. `LAB` Design Mockup & Experiment Labs: ৩২টি Feature
 41. `QAD` Quality, Tooling & Documentation: ৯টি Feature
 42. `TEN` Ten Snap-Back Engines: ১৪টি Feature
 43. `MTR` Meter Engine: ১০টি Feature
+44. `CHN` Stretch Channel Engine: ৯টি Feature
 
 ---
 
@@ -187,7 +188,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
    - কাজ: অ্যাপের কোড-ফাইল ব্রাউজারে জমা রাখে (আগে নেটওয়ার্ক, না পেলে জমা কপি), তাই নেট দুর্বল হলেও অ্যাপ খোলে। বাজারের ডেটা কখনো জমা রাখে না। নতুন সংস্করণে পুরোনো জমা মুছে দেয়।
    - Status: ✅ Active (অ্যাপে চালু)
    - Depends on: নেই
-   - Note: src-এ নতুন ফাইল যোগ হলে SHELL তালিকায় নাম যোগ ও CACHE সংস্করণ (এখন btc-candle-v129) বাড়াতে হয়।
+   - Note: src-এ নতুন ফাইল যোগ হলে SHELL তালিকায় নাম যোগ ও CACHE সংস্করণ (এখন btc-candle-v143) বাড়াতে হয়।
 
 9. **Installable PWA Manifest**
    - Feature ID: `APP-008`
@@ -237,7 +238,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: যেকোনো টাইমফ্রেমের বন্ধ ক্যান্ডেল নামায়; বেশি লাগলে ১০০০টি করে ভাগে ভাগে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-001` Binance REST Client with Host Failover
-    - Used by: `MDT-010`, `MDT-013`, `MDT-015`, `MDT-016`, `WHL-001`, `TEN-010`
+    - Used by: `MDT-010`, `MDT-013`, `MDT-015`, `MDT-016`, `WHL-001`, `TEN-010`, `CHN-005`
     - 🔒 Frozen: `src/core/utils.js`
 
 13. **Live aggTrade WebSocket Stream**
@@ -326,7 +327,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: শেষ ১০ মিনিটের ১ সেকেন্ডের বার রেখে দেয়। রিলোড বা সংযোগ কাটার পরে শুধু হারানো সেকেন্ডগুলো নামায়।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-002` Historical Kline Downloader, `MDT-008` Live 1-Second Bar Builder, `MDT-011` IndexedDB Persistent Cache with Memory Fallback
-    - Used by: `MDT-004`, `MDT-012`, `TLR-002`, `FLW-006`, `FLW-008`, `FTP-003`, `WHL-001`, `TCH-001`, `TEN-010`, `TEN-012`
+    - Used by: `MDT-004`, `MDT-012`, `TLR-002`, `FLW-006`, `FLW-008`, `FTP-003`, `WHL-001`, `TCH-001`, `TEN-010`, `TEN-012`, `CHN-005`
 
 22. **IndexedDB Persistent Cache with Memory Fallback**
     - Feature ID: `MDT-011`
@@ -374,7 +375,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: প্রতি M5 ক্যান্ডেলে একবার ১০০০টি বন্ধ ক্যান্ডেল থেকে ভারী হিসাবগুলো করে রাখে: Structure, Range, Volatility, RSI, Trendline ও সব Pattern। ক্যান্ডেল চলাকালে এগুলো বদলায় না।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-002` Historical Kline Downloader, `STR-001` Fractal Swing High/Low Detector, `RNG-001` Consolidation Range Detector, `VLT-001` Six-Level Volatility Classifier, `RSI-001` RSI 3 · 7 · 14 Calculator, `TLN-001` Micro-Trendline Finder, `PAT-001` Double Top Pattern, `PAT-003` Triple Top Pattern, `PAT-005` Head & Shoulders Top Pattern, `PAT-007` Bull Flag Pattern, `PAT-009` Bull Pennant Pattern, `PAT-011` Ascending Triangle Pattern, `CDL-001` Bullish Engulfing Candle, `CDL-003` Hammer Pin Bar
-    - Used by: `MDT-012`, `MDT-014`, `STR-006`, `SCR-008`, `TLN-005`, `DIV-005`, `TRD-001`, `TRD-012`, `VLT-003`, `RSI-011`, `LVL-001`, `LVL-015`, `PAT-020`, `PAT-021`, `CDL-009`, `DIP-004`, `FIV-001`, `MID-004`, `EXM-001`, `PSC-011`, `SMC-025`, `TEN-001`, `TEN-004`, `TEN-008`, `TEN-009`
+    - Used by: `MDT-012`, `MDT-014`, `STR-006`, `SCR-008`, `TLN-005`, `DIV-005`, `TRD-001`, `TRD-012`, `VLT-003`, `RSI-011`, `LVL-001`, `LVL-015`, `PAT-020`, `PAT-021`, `CDL-009`, `DIP-004`, `FIV-001`, `MID-004`, `EXM-001`, `PSC-011`, `SMC-025`, `TEN-001`, `TEN-004`, `TEN-008`, `TEN-009`, `CHN-005`
 
 ### Module: Secondary Candle Feeds Module
 
@@ -385,7 +386,7 @@ Binance থেকে লাইভ ট্রেড ও ক্যান্ডে�
     - কাজ: M1 ও M15-এর শেষ ৯৯৯টি বন্ধ ক্যান্ডেল রাখে; প্রতিটি ক্লোজের ১.৫ সেকেন্ড পরে শুধু নতুনগুলো আনে। প্রায় সব ইঞ্জিন M1/M15 এখান থেকেই পড়ে।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `MDT-002` Historical Kline Downloader, `STR-001` Fractal Swing High/Low Detector
-    - Used by: `APP-002`, `STR-006`, `SCR-008`, `RGR-001`, `TLR-001`, `TLR-002`, `DIV-005`, `TRD-001`, `TRD-012`, `RSI-011`, `FLW-001`, `FLW-008`, `LVL-001`, `LVL-003`, `LVL-005`, `LVL-007`, `LVL-015`, `DIP-001`, `DIP-004`, `FIV-001`, `FIV-004`, `ABS-002`, `TCH-001`, `BRK-002`, `LIQ-001`, `OVH-001`, `PSC-011`, `SMC-005`, `SMC-012`, `SMC-018`, `SMC-025`, `FTP-003`, `TEN-004`, `TEN-006`, `TEN-007`, `TEN-012`
+    - Used by: `APP-002`, `STR-006`, `SCR-008`, `RGR-001`, `TLR-001`, `TLR-002`, `DIV-005`, `TRD-001`, `TRD-012`, `RSI-011`, `FLW-001`, `FLW-008`, `LVL-001`, `LVL-003`, `LVL-005`, `LVL-007`, `LVL-015`, `DIP-001`, `DIP-004`, `FIV-001`, `FIV-004`, `ABS-002`, `TCH-001`, `BRK-002`, `LIQ-001`, `OVH-001`, `PSC-011`, `SMC-005`, `SMC-012`, `SMC-018`, `SMC-025`, `FTP-003`, `TEN-004`, `TEN-006`, `TEN-007`, `TEN-012`, `CHN-005`
 
 28. **Binance USD-M Futures Volume Feed**
     - Feature ID: `MDT-017`
@@ -1035,7 +1036,7 @@ M1, M5 ও M15-এ দাম ও ইন্ডিকেটরের অমিল 
     - কাজ: দাম নতুন Low করলেও ইন্ডিকেটর উঁচু Low করলে Bullish; উল্টোটা Bearish। ৩টির অন্তত ২টি ইন্ডিকেটর একমত না হলে কিছু বলে না। Hidden Divergence খোঁজা হয় না।
     - Status: ✅ Active (অ্যাপে চালু)
     - Depends on: `DIV-002` Divergence Indicator Set (RSI, CVD, VOL, ADX)
-    - Used by: `DIV-003`, `DIV-004`, `DIV-005`, `LAB-010`
+    - Used by: `DIV-003`, `DIV-004`, `DIV-005`, `LAB-010`, `CHN-003`
 
 84. **Divergence Indicator Set (RSI, CVD, VOL, ADX)**
     - Feature ID: `DIV-002`
@@ -1347,7 +1348,7 @@ M1, M5 ও M15-এর প্রতিটিতে তিন গভীরতা�
      - কাজ: Wilder-এর নিয়মে RSI 3, 7 ও 14 হিসাব করে। DIP, Divergence ও Midline-ও এই একই হিসাব ব্যবহার করে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: নেই
-     - Used by: `MDT-015`, `DIV-002`, `RSI-005`, `RSI-008`, `DIP-001`, `DIP-003`, `MID-004`, `MID-103`
+     - Used by: `MDT-015`, `DIV-002`, `RSI-005`, `RSI-008`, `DIP-001`, `DIP-003`, `MID-004`, `MID-103`, `CHN-001`
      - 🔒 Frozen: `src/analyzers/rsi.js`
 
 109. **Common Side Gate (SIDE)**
@@ -2205,7 +2206,7 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - কাজ: M1, M5, M15 ও H1 থেকে ১৩১টি মাপ বের করে: RSI, EMA, MACD, Bollinger, ক্যান্ডেলের গড়ন, Volume, ক্রেতা-বিক্রেতার ভাগ, সময়।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed
-     - Used by: `FIV-002`
+     - Used by: `FIV-002`, `CHN-001`
      - 🔒 Frozen: `src/analyzers/fiveMeasures.js`
 
 188. **300-Tree Prediction Model**
@@ -3066,7 +3067,7 @@ M1-এ দাম একদিকে টানা দৌড়ে গরম হ�
      - কাজ: প্রতিটি M1 চাল নিজের দিক গরম করে, ৩ মিনিটে অর্ধেক ঠান্ডা হয়। সীমা পেরোলে উল্টো দিকে ফেরার কথা বলে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-016` M1 & M15 Candle Feed
-     - Used by: `OVH-002`, `OVH-003`, `LAB-022`
+     - Used by: `OVH-002`, `OVH-003`, `LAB-022`, `CHN-001`
      - Note: আগে লেখা পাঁচটি শর্তেই পাস করেছে; প্রভাব ছোট (৫৪.৯%)।
 
 270. **Overheat Flame Tile & Fuse**
@@ -3648,7 +3649,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - File: `src/ui/pipDraw.js` (`drawPip`, `candleChart`)
      - কাজ: পুরো ছবির মূল ফাংশন: চার্ট, তার ওপরের চিহ্ন এবং নিচের সব সারি সঠিক ক্রমে আঁকে।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `PIC-002` Responsive Row Layout, `APP-005` Shared Picture Model Builder, `PIC-008` Live M5 Candlestick Chart, `STR-007` CHoCH/BOS Chart Lines & Labels, `STR-008` E/I Structure State Cards, `STR-009` Timeframe Agreement Pill, `SCR-011` Structure Score Cards, `RNG-008` Range Box Drawing, `RNG-009` Last Broken Range Blinking Border, `RNG-010` Breakout & Failed Breakout Marks, `RGR-003` M1 & M15 Range Rows Display, `TLN-007` Micro-Trendline Drawing, `TLR-003` M1 & M15 Trendline Rows Display, `LEN-003` Row Lean Arrow & Percent Display, `DIV-006` Divergence Rows Display, `TRD-014` Trend Card Row, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `VLT-004` Volatility Row Display (VOL), `RSI-012` RSI Pullback Row Display, `FLW-009` FLOW Row Display, `LVL-016` Key Level Line & Label, `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `PAT-024` Pattern Name Labels, `CDL-010` Candle Pattern Frames, `FIV-005` Five-Minute Call Chart Plate, `TEN-014` Ten Snap-Back Panel, `MID-008` Midline BUY & SELL Cards, `EXM-003` Expected Move Vertical Bar, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W), `ABS-003` Absorption Wall Drawing, `ABS-004` M1–H4 Absorption Tiles, `TCH-002` Touch Probability Label, `BRK-003` Break Beads & Verdict Display, `ODD-002` Close Odds Tile, `LIQ-003` Liquidity Tile & Pool Arrowheads, `OVH-002` Overheat Flame Tile & Fuse, `OVH-003` Overheated Candle Glow, `PSC-012` One-Line Pattern Card, `EVT-003` Event Countdown Tile, `SMC-026` SMC Count, % & Direction Strip, `SMC-027` SMC Ten-Layer Cells Row, `SMC-028` SMC Signal Plate & Chart Marks
+     - Depends on: `PIC-002` Responsive Row Layout, `APP-005` Shared Picture Model Builder, `PIC-008` Live M5 Candlestick Chart, `STR-007` CHoCH/BOS Chart Lines & Labels, `STR-008` E/I Structure State Cards, `STR-009` Timeframe Agreement Pill, `SCR-011` Structure Score Cards, `RNG-008` Range Box Drawing, `RNG-009` Last Broken Range Blinking Border, `RNG-010` Breakout & Failed Breakout Marks, `RGR-003` M1 & M15 Range Rows Display, `TLN-007` Micro-Trendline Drawing, `TLR-003` M1 & M15 Trendline Rows Display, `LEN-003` Row Lean Arrow & Percent Display, `DIV-006` Divergence Rows Display, `TRD-014` Trend Card Row, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `VLT-004` Volatility Row Display (VOL), `RSI-012` RSI Pullback Row Display, `FLW-009` FLOW Row Display, `LVL-016` Key Level Line & Label, `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `PAT-024` Pattern Name Labels, `CDL-010` Candle Pattern Frames, `FIV-005` Five-Minute Call Chart Plate, `TEN-014` Ten Snap-Back Panel, `MID-008` Midline BUY & SELL Cards, `EXM-003` Expected Move Vertical Bar, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W), `ABS-003` Absorption Wall Drawing, `ABS-004` M1–H4 Absorption Tiles, `TCH-002` Touch Probability Label, `BRK-003` Break Beads & Verdict Display, `ODD-002` Close Odds Tile, `LIQ-003` Liquidity Tile & Pool Arrowheads, `OVH-002` Overheat Flame Tile & Fuse, `OVH-003` Overheated Candle Glow, `PSC-012` One-Line Pattern Card, `EVT-003` Event Countdown Tile, `SMC-026` SMC Count, % & Direction Strip, `SMC-027` SMC Ten-Layer Cells Row, `SMC-028` SMC Signal Plate & Chart Marks, `CHN-006` Stretch Channel Columns, `CHN-007` Channel Numbers (LEVEL, GAP, PRICE), `CHN-008` Newest Divergence Line on Candles
      - Used by: `BRD-001`, `WIN-003`
      - Note: নতুন কোনো চিহ্ন চার্টে যোগ করতে হলে সাধারণত এই ফাইলেই ডাকতে হয়।
 
@@ -3659,7 +3660,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - কাজ: উইন্ডোর মাপ অনুযায়ী চার্ট ও নিচের সারিগুলোর জায়গা ভাগ করে; সারি বাড়লেও চার্টের উচ্চতা ঠিক রাখে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: নেই
-     - Used by: `PIC-001`, `PIC-003`, `PIC-005`, `PIC-010`, `WIN-004`, `QAD-009`
+     - Used by: `PIC-001`, `PIC-003`, `PIC-005`, `PIC-010`, `WIN-004`, `QAD-009`, `CHN-006`
 
 327. **Rounded Corner Safe Margins**
      - Feature ID: `PIC-003`
@@ -3715,7 +3716,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - কাজ: M5 ক্যান্ডেল আঁকে: সবুজ ওপরে, লাল নিচে, ধূসর সমান; চলতি ক্যান্ডেল দামের সাথে নড়ে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-012` M5 Timeframe Engine (Running Candle Sync), `MDT-014` Live Candle Session
-     - Used by: `PIC-001`, `PIC-009`, `PIC-010`, `PIC-011`
+     - Used by: `PIC-001`, `PIC-009`, `PIC-010`, `PIC-011`, `CHN-006`, `CHN-008`
 
 333. **Current Price Line**
      - Feature ID: `PIC-009`
@@ -3761,8 +3762,8 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - File: `src/ui/chartBoard.js` (`ChartBoard`, `CHART_SHARE`, `boardHeight`)
      - কাজ: ভাসমান উইন্ডোর একই ছবি পেজে আঁকে, কিন্তু প্রায় ১০০০ ক্যান্ডেলের ইতিহাসসহ।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `PIC-001` Master Picture Painter, `APP-005` Shared Picture Model Builder, `PIC-010` Adaptive Round-Number Price Scale
-     - Used by: `BRD-002`, `BRD-004`, `BRD-005`, `LAB-025`
+     - Depends on: `PIC-001` Master Picture Painter, `APP-005` Shared Picture Model Builder, `PIC-010` Adaptive Round-Number Price Scale, `CHN-006` Stretch Channel Columns
+     - Used by: `BRD-002`, `BRD-004`, `BRD-005`, `LAB-025`, `CHN-009`
 
 337. **Drag to Pan (Time & Price)**
      - Feature ID: `BRD-002`
@@ -4328,6 +4329,17 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Depends on: `MTR-008` M1–H4 Table
      - Note: মকআপের নিজের ছবির টুলগুলো চলে `71d22b0` সংস্করণে।
 
+### Module: Labs of the Stretch Channels
+
+435. **Stretch Channel Design Lab**
+     - Feature ID: `LAB-033`
+     - Engine › Module: Design Mockup & Experiment Labs › Labs of the Stretch Channels
+     - File: `mockups/stretch-channels/README.md`
+     - কাজ: চারটি হিসাব চার Channel-এ: ছয়টি নকশা (A–E ও R); R অ্যাপে এসেছে। `tools/app.mjs` অ্যাপের আসল Channel-এর ছবি আঁকে।
+     - Status: 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়)
+     - Depends on: `CHN-006` Stretch Channel Columns
+     - Note: মকআপের নিজের টুলগুলো চলে `a885673` সংস্করণের কোডে।
+
 ---
 
 ## Engine 41: Quality, Tooling & Documentation (`QAD`)
@@ -4514,7 +4526,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - কাজ: দাম দিনের গড় দাম (VWAP) থেকে কত দূরে।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MDT-015` Per-Candle Context Builder
-     - Used by: `TEN-006`, `TEN-011`, `TEN-012`
+     - Used by: `TEN-006`, `TEN-011`, `TEN-012`, `CHN-001`
 
 405. **Value Area Return (AREA)**
      - Feature ID: `TEN-009`
@@ -4679,3 +4691,102 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `VLT-004` Volatility Row Display (VOL), `EVT-002` Event Proximity & Hot Window, `EXM-001` 15-Minute Expected Move Calculator (50% & 80%)
      - Used by: `PIC-001`
+
+---
+
+## Engine 44: Stretch Channel Engine (`CHN`)
+
+দাম তার স্বাভাবিক জায়গা থেকে কতটা সরে গেছে, চারটি আলাদা হিসাবে, ক্যান্ডেলের ঠিক নিচে চারটি রঙিন Channel-এ। কোনো সংকেত বা পূর্বাভাস নয়, আর চারটি কখনো মেশানো হয় না।
+
+- README-র অংশ: "Stretch Channel (ক্যান্ডেলের নিচের চার রঙিন Channel) কীভাবে পড়া হয়"
+- Tests: `tests/stretch.test.js`, `tests/stretchDraw.test.js`, `tests/chartBoard.test.js`
+
+### Module: Stretch Calculation Module
+
+426. **Four Stretch Measures (AVG, RSI, HEAT, FAIR)**
+     - Feature ID: `CHN-001`
+     - Engine › Module: Stretch Channel Engine › Stretch Calculation Module
+     - File: `src/analyzers/stretch.js` (`LANES`, `averageAt`, `fairAt`, `stateOf`, `stretchHistory`)
+     - কাজ: প্রতি M5 ক্লোজে চারটি মান, অ্যাপের নিজের হিসাবেই: `from average 30`, RSI 3, `heatAt`, আর দিনের VWAP থেকে দূরত্ব। প্রতিটির মাঝ, সতর্ক ও চরম সীমা `LANES`-এ।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `FIV-001` 131-Measure Market Feature Extractor, `RSI-001` RSI 3 · 7 · 14 Calculator, `OVH-001` M1 Run Overheat Detector, `TEN-008` Fair Price Stretch (FAIR)
+     - Used by: `CHN-002`, `CHN-003`, `CHN-004`, `CHN-005`
+     - Note: `HEAT` ও `FAIR`-এর সতর্ক সীমা (±০.৪০, ±১.৭০) বসানো হয়েছে যাতে ২৬% ক্লোজে আসে; জেতার হার মাপা হয়নি।
+
+427. **Stretch Spells & After-Move History**
+     - Feature ID: `CHN-002`
+     - Engine › Module: Stretch Channel Engine › Stretch Calculation Module
+     - File: `src/analyzers/stretch.js` (`spellsOf`, `afterOf`, `STRETCH`)
+     - কাজ: সতর্ক বা চরমের প্রতিটি পর্ব: কখন থেকে কখন, সবচেয়ে দূরে কোথায়, আর প্রথম চরম ক্লোজের পরের ১২ ক্যান্ডেলে দাম উল্টো দিকে সবচেয়ে বেশি কত %। ক্যান্ডেলের ভেতরে ছুঁয়ে ক্লোজে না টেকা চরমও।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `CHN-001` Four Stretch Measures (AVG, RSI, HEAT, FAIR)
+     - Used by: `CHN-005`
+     - Note: পরের নড়াচড়া ওই একবারের ইতিহাস, পূর্বাভাস নয়।
+
+428. **Per-Channel Divergence**
+     - Feature ID: `CHN-003`
+     - Engine › Module: Stretch Channel Engine › Stretch Calculation Module
+     - File: `src/analyzers/stretch.js` (`pairAt`, `divergencesOf`)
+     - কাজ: প্রতিটি Channel-এর নিজের divergence, চূড়া-তলার একই নিয়মে: তৈরি হচ্ছে, নিশ্চিত (২ ক্লোজ পরে), বাতিল। `FAIR`-এ দুই UTC দিনের মাঝে নয়।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `CHN-001` Four Stretch Measures (AVG, RSI, HEAT, FAIR), `DIV-001` Regular Bullish/Bearish Divergence Detector
+     - Used by: `CHN-005`
+
+429. **Distance to Level (GAP & PRICE)**
+     - Feature ID: `CHN-004`
+     - Engine › Module: Stretch Channel Engine › Stretch Calculation Module
+     - File: `src/analyzers/stretch.js` (`stretchNow`, `reach`)
+     - কাজ: চলতি ক্যান্ডেলের মান এখনকার দামে, আর দাম কত % নড়লে সেটি ওপরের, মাঝের ও নিচের লেভেলে পৌঁছাবে। ১০%-এর বেশি দূরে হলে কিছু বলে না।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `CHN-001` Four Stretch Measures (AVG, RSI, HEAT, FAIR)
+     - Used by: `CHN-005`
+
+430. **Stretch Channel Feed (Older M1 Candles)**
+     - Feature ID: `CHN-005`
+     - Engine › Module: Stretch Channel Engine › Stretch Calculation Module
+     - File: `src/data/stretchFeed.js` (`StretchFeed`, `recentStretch`, `heightOf`, `STRETCH_OLDER`)
+     - কাজ: অন্য ফিডের M5, M1 ও সেকেন্ড পড়ে চারটি Channel তৈরি করে, M5 ক্যান্ডেলে একবার ভারী হিসাব। পেজ খোলার সময় একবার ২,০০০টি পুরোনো M1 ক্যান্ডেল আনে (দুটি অনুরোধ)।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `CHN-001` Four Stretch Measures (AVG, RSI, HEAT, FAIR), `CHN-002` Stretch Spells & After-Move History, `CHN-003` Per-Channel Divergence, `CHN-004` Distance to Level (GAP & PRICE), `MDT-002` Historical Kline Downloader, `MDT-010` 1-Second Bar Store with Backfill, `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed
+     - Used by: `CHN-006`, `CHN-007`, `CHN-008`, `CHN-009`
+     - Note: `HEAT`-এর প্রতি ক্লোজে আগের ৯৬১টি M1 ক্যান্ডেল লাগে, অ্যাপ রাখে ৯৯৯টি; তাই বাড়তি অনুরোধ।
+
+### Module: Stretch Channel Display Module
+
+431. **Stretch Channel Columns**
+     - Feature ID: `CHN-006`
+     - Engine › Module: Stretch Channel Engine › Stretch Channel Display Module
+     - File: `src/ui/stretchDraw.js` (`stretchStrip`, `stretchOf`, `stretchPlace`, `stretchRoom`, `STRETCH_HUES`, `STRETCH_SIZE`)
+     - কাজ: প্রতিটি ক্যান্ডেলের নিচে স্তম্ভ: মেঝে থেকে = ওপরে সরেছে, ছাদ থেকে = নিচে; নিচু = সতর্ক, উঁচু = চরম; ডোরাকাটা = চলতি; সাদা দাগ = divergence; ধূসর ✕ = টেকেনি।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `CHN-005` Stretch Channel Feed (Older M1 Candles), `PIC-002` Responsive Row Layout, `PIC-008` Live M5 Candlestick Chart
+     - Used by: `PIC-001`, `CHN-008`, `CHN-009`, `BRD-001`
+     - Note: ভাসমান উইন্ডোতে চার্টের ২৬% নেয়; চার্ট ছয় সারির কম উঁচু হলে আঁকা হয় না।
+
+432. **Channel Numbers (LEVEL, GAP, PRICE)**
+     - Feature ID: `CHN-007`
+     - Engine › Module: Stretch Channel Engine › Stretch Channel Display Module
+     - File: `src/ui/stretchDraw.js` (`stretchStrip`)
+     - কাজ: বাঁয়ে খুব ছোট হরফে: এখনকার মান, ছোট স্কেলে তার জায়গা, তিনটি লেভেল, মান ও দাম সেগুলো থেকে কত দূরে। যেদিকে ঝুঁকে আছে সেই সারি সাদা।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `CHN-005` Stretch Channel Feed (Older M1 Candles)
+     - Used by: `PIC-001`
+     - Note: BTC-র দাম কখনো লেখা হয় না, শুধু দূরত্ব (মালিকের শর্ত)।
+
+433. **Newest Divergence Line on Candles**
+     - Feature ID: `CHN-008`
+     - Engine › Module: Stretch Channel Engine › Stretch Channel Display Module
+     - File: `src/ui/stretchDraw.js` (`stretchTie`)
+     - কাজ: সবচেয়ে নতুন divergence-এর দুই চূড়া বা তলা ক্যান্ডেলের পেছনে একটি হালকা দাগে জোড়ে।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `CHN-005` Stretch Channel Feed (Older M1 Candles), `PIC-008` Live M5 Candlestick Chart
+     - Used by: `PIC-001`
+
+434. **Channel Tap Detail Line**
+     - Feature ID: `CHN-009`
+     - Engine › Module: Stretch Channel Engine › Stretch Channel Display Module
+     - File: `src/ui/chartBoard.js` (`ChartBoard`, `PICK_MS`), `src/ui/stretchDraw.js` (`stretchHit`)
+     - কাজ: পেজে Channel ছুঁলে ১৫ সেকেন্ডের জন্য এক লাইন: পর্বটির সময়, কতক্ষণ, কত দূরে, তারপর কী হয়েছিল; সংখ্যায় ছুঁলে তিনটি লেভেলের দূরত্ব।
+     - Status: ✅ Active (অ্যাপে চালু)
+     - Depends on: `CHN-005` Stretch Channel Feed (Older M1 Candles), `CHN-006` Stretch Channel Columns, `BRD-001` Interactive Dashboard Chart
+     - Note: ফোনের ভাসমান উইন্ডোতে ছোঁয়া কাজ করে না (ওটি ভিডিও)।

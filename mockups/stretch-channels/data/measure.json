@@ -1,0 +1,88 @@
+{
+ "closes": 4603,
+ "from": "2026-12-03T20:15:00.000Z",
+ "to": "2026-12-19T19:45:00.000Z",
+ "lanes": {
+  "AVG": {
+   "caution or more, % of closes": 26.3,
+   "extreme, %": 10.6,
+   "as rare as 26.2 %": 0.501,
+   "as rare as 10.5 %": 0.754,
+   "pairs": 255,
+   "least (20th of 100)": 0.124,
+   "spells a day": 37.4,
+   "with extreme a day": 17.1,
+   "minutes a spell: half, nine of ten": [
+    5,
+    20
+   ],
+   "extreme inside the candle, gone at its close, a day": 30,
+   "divergences a day: sure, cancelled": [
+    5.82,
+    0.876
+   ]
+  },
+  "RSI": {
+   "caution or more, % of closes": 26,
+   "extreme, %": 10.7,
+   "as rare as 26.2 %": 29.9,
+   "as rare as 10.5 %": 39.1,
+   "pairs": 255,
+   "least (20th of 100)": 3.04,
+   "spells a day": 36.9,
+   "with extreme a day": 15.3,
+   "minutes a spell: half, nine of ten": [
+    5,
+    20
+   ],
+   "extreme inside the candle, gone at its close, a day": 15.2,
+   "divergences a day: sure, cancelled": [
+    5.32,
+    2.25
+   ]
+  },
+  "HEAT": {
+   "caution or more, % of closes": 24.7,
+   "extreme, %": 3.54,
+   "as rare as 26.2 %": 0.385,
+   "as rare as 10.5 %": 0.637,
+   "pairs": 255,
+   "least (20th of 100)": 0.111,
+   "spells a day": 51.1,
+   "with extreme a day": 8.01,
+   "minutes a spell: half, nine of ten": [
+    5,
+    10
+   ],
+   "extreme inside the candle, gone at its close, a day": 19.1,
+   "divergences a day: sure, cancelled": [
+    5.63,
+    1.13
+   ]
+  },
+  "FAIR": {
+   "caution or more, % of closes": 26.7,
+   "extreme, %": 5.87,
+   "as rare as 26.2 %": 1.72,
+   "as rare as 10.5 %": 2.48,
+   "pairs": 272,
+   "least (20th of 100)": 0.114,
+   "spells a day": 7.38,
+   "with extreme a day": 1.13,
+   "minutes a spell: half, nine of ten": [
+    15,
+    155
+   ],
+   "extreme inside the candle, gone at its close, a day": 4.57,
+   "divergences a day: sure, cancelled": [
+    0.688,
+    0.313
+   ]
+  }
+ },
+ "the swing rule against src/analyzers/divergence.js": {
+  "compared": 2800,
+  "with a divergence": 322,
+  "different": 0
+ }
+}

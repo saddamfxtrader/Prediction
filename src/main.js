@@ -28,12 +28,14 @@ import { AbsorbFeed } from './data/absorbFeed.js';
 import { TouchFeed } from './data/touchFeed.js';
 import { LiquidityFeed } from './data/liquidityFeed.js';
 import { OverheatFeed } from './data/overheatFeed.js';
+import { StretchFeed, recentStretch } from './data/stretchFeed.js';
 import { PatternScoreFeed } from './data/patternScoreFeed.js';
 import { BreakFeed } from './data/breakFeed.js';
 import { SmcFeed } from './data/smcFeed.js';
 import { EventClock } from './analyzers/eventClock.js';
 import { candleReading } from './analyzers/candlePatterns.js';
 import { leanMeter } from './analyzers/lean.js';
+import { CHART_CANDLES } from './config.js';
 import { fiveScores } from './analyzers/five.js';
 import { heatAt } from './analyzers/overheat.js';
 import { Speaker, BreakoutSound, ConfirmedSound, FiveSound, CONFIRMED_SOUND } from './ui/sound.js';
@@ -132,6 +134,8 @@ const breakFeed = new BreakFeed({ structures, now: () => market.now() });
 const liquidityFeed = new LiquidityFeed({ structures, now: () => market.now() });
 /** Overheat (price has run one way on M1 until it is hot, and is said to go back in the next five minutes; the meter's HEAT is how hot it is at any time): the same finished M1 candles, asks for nothing. */
 const overheatFeed = new OverheatFeed({ structures, now: () => market.now() });
+/** The four Stretch Channels (how far price has run from its usual place, by AVG, RSI, HEAT and FAIR: the strip right under the candles): the M5 engine's finished candles, the same finished M1 ones and the kept seconds; asks once for the M1 candles before those. */
+const stretchFeed = new StretchFeed({ structures, seconds: market.seconds, ask: (from, to) => market.rest.klineRange('1m', 60_000, from, to), now: () => market.now(), onChange: () => loop.change() });
 /** The Pattern Engine (the patterns of H4, H1, M30, M15, M5 and M1 and what they say together: the meter's rows PATTERN and ALSO): the finished M1 and M15 candles the others read and the M5 engine's; asks for the M30, H1 and H4 ones once, then after each of their closes. */
 const patternScoreFeed = new PatternScoreFeed({ structures, now: () => market.now(), onChange: () => loop.change() });
 /** SMC Confluence (the order of events by the rules of Smart Money Concepts, ten layers of it, and one answer: the strip left of the candles, the gap under them and, while a signal is new, the plate): the same finished candles and what the feeds above keep of them; asks for ETH's M5 candles once an M5 candle and for BTC's daily ones once a day. */
@@ -153,7 +157,7 @@ function bareNow(live) {
 /**
  * The picture: the M5 chart with its running candle, the ranges of the trend now, the lines of the latest I and E CHoCH and BOS, the micro trendlines, the key level (its line, its label and the
  * Level Absorption's tiles of M1 to H4), what became of its last breaks (the Break Watch's dotted lines, M1 to H4), SMC Confluence and the time left until that candle closes (on the market's
- * clock); and under it the meter (src/analyzers/lean.js), where every other signal is: which way it leans and how much, and for M1 to H4 what each timeframe says. On its top line the status badge (the data's state, also without a
+ * clock); right under the candles the four Stretch Channels (src/data/stretchFeed.js); and under it the meter (src/analyzers/lean.js), where every other signal is: which way it leans and how much, and for M1 to H4 what each timeframe says. On its top line the status badge (the data's state, also without a
  * candle yet). What the meter is made of:
  *  - of each timeframe from M1 to H4 (src/data/timesFeed.js): the trend's Micro, Middle and Main, I and E CHoCH and BOS, the trendlines, the range, the pattern and the Footprint (src/data/footFeed.js, new once a second);
  *  - MONEY: the Whale Tracker (src/data/whaleFeed.js), the volume engine (src/data/volumeFeed.js), the Level Absorption (src/data/absorbFeed.js) and the Close Odds (src/analyzers/closeOdds.js);
@@ -169,7 +173,7 @@ function pipModel() {
   const status = statusOf({ connection: e.status.connection, session: Boolean(ses), synced: e.synced, stale: e.isStale() });
   boardChart = null;
   scoreFeed.value({ now: market.now(), m5: e.ctx?.closed ?? null }); // (SMC Confluence reads what it keeps)
-  if (!ses) return { live: false, status, smcSignal: null, meter: leanMeter({ live: false }) };
+  if (!ses) return { live: false, status, smcSignal: null, stretch: null, meter: leanMeter({ live: false }) };
   const c = live ? e.price : ses.current;
   const running = { t: ses.openTime, o: ses.open, h: Math.max(ses.high, c), l: Math.min(ses.low, c), c };
   const fresh = e.ctx?.openTime === ses.openTime, ctx = fresh ? e.ctx : null, now = market.now();
@@ -185,8 +189,9 @@ function pipModel() {
     event: eventClock.value({ live }), odds: oddsNow({ live, move, running, left }), patternScore: patternScoreFeed.value({ live, ctx, running }), vol: live ? volOf(volatilityNow(ctx?.vol ?? null, running, elapsedShare(left * 1000, e.tf.ms))) : null,
   };
   const times = timesFeed.value({ m5: ctx?.closed ?? null, smc: ses.smc, trend: rows });
-  boardChart = { history: ctx?.history ?? [], running, ranges: ses.ranges, left, structure: ses.smc };
-  return { live, status, chart: chartOf(ctx?.recent ?? [], running, 'M5', ses.ranges, left, ses.smc), level, touch: said.touch, absorb: said.absorb, breaks: breakFeed.times({ live, ctx }), trendlines: trendlineFeed.value({ history: ctx?.tl ?? null, running }), smcSignal: smcNow(e), meter: leanMeter(said, times, bareNow(live)) };
+  const stretch = stretchFeed.value({ closed: ctx?.closed ?? null, price: c, live });
+  boardChart = { history: ctx?.history ?? [], running, ranges: ses.ranges, left, stretch, structure: ses.smc };
+  return { live, status, chart: chartOf(ctx?.recent ?? [], running, 'M5', ses.ranges, left, ses.smc), level, touch: said.touch, absorb: said.absorb, breaks: breakFeed.times({ live, ctx }), trendlines: trendlineFeed.value({ history: ctx?.tl ?? null, running }), smcSignal: smcNow(e), stretch: recentStretch(stretch, CHART_CANDLES + 1), meter: leanMeter(said, times, bareNow(live)) };
 }
 
 /** The dashboard chart's own candles (every finished one of the download, to scroll back), from the latest picture model. */
@@ -201,10 +206,10 @@ function sharedModel() {
   if (!shared.model || t - shared.at > 150) shared = { at: t, model: pipModel() };
   return shared.model;
 }
-/** The dashboard's picture: the floating window's model, its chart with every finished candle (chartBoard scrolls it). */
+/** The dashboard's picture: the floating window's model, its chart and its Stretch Channels with every finished candle (chartBoard scrolls it). */
 function boardModel() {
   const m = sharedModel(), b = boardChart;
-  return m.chart && b ? { ...m, chart: chartOf(b.history, b.running, 'M5', b.ranges, b.left, b.structure) } : m;
+  return m.chart && b ? { ...m, stretch: b.stretch, chart: chartOf(b.history, b.running, 'M5', b.ranges, b.left, b.structure) } : m;
 }
 
 floating = new FloatingWindow(win, { pipSource: sharedModel });

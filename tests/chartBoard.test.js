@@ -62,6 +62,7 @@ const { RANGE_COLORS } = await import('../src/ui/rangeDraw.js');
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { trendlineHistory, trendlineReading } = await import('../src/analyzers/trendlines.js');
 const { offsetIn, backOf, zoomOffset, glide, ChartBoard, boardHeight, boardBase, CHART_SHARE, LIVE_SHOW, DRAG_SLOP, SCALE_DRAG, stretchPrice, shiftPrice } = await import('../src/ui/chartBoard.js');
+const { stretchRoom } = await import('../src/ui/stretchDraw.js');
 
 const SHAPES = [16 / 9, 2, 2.39, 1.5, 1.3, 1, 0.75, 0.5625, 1 / 2.39];
 const BAD = /undefined|NaN|Infinity|null|\[object/;
@@ -654,13 +655,14 @@ test('the dashboard\'s chart: its size, one finger drags, two pinch around the p
     const P = page();
     const board = new ChartBoard(P.el, { body: P.body });
     const [canvas, touch] = P.made;
-    // the whole width; the chart CHART_SHARE as high as in a picture filling the height left under the session card
-    // (900 − 8 padding − 120 above it), the lines under it at their own size
+    // the whole width; the candles CHART_SHARE as high as the chart in a picture filling the height left under the session card
+    // (900 − 8 padding − 120 above it), the Stretch Channels in the room that leaves, the lines under it at their own size
     const fill = 900 - 8 - 120, h = boardHeight(400, fill, 2);
     assert.equal(P.el.style.height, `${h}px`);
     assert.deepEqual([canvas.width, canvas.height], [800, h * 2]);
     const lay = (hh) => pipLayout(800, hh * 2, 20, 1, boardBase(800, hh * 2), [METER_H]);
-    assert.ok(Math.abs(lay(h).chart.h - CHART_SHARE * lay(fill).chart.h) <= 2 * 1, `the chart ${lay(fill).chart.h} → ${lay(h).chart.h} px`);
+    const now = lay(h), strip = stretchRoom(now.chart.h, now.line) * now.line; assert.ok(h < fill && strip > 0);
+    assert.ok(Math.abs(now.chart.h - strip - CHART_SHARE * lay(fill).chart.h) <= 2 * 1, `the chart ${lay(fill).chart.h} → ${now.chart.h} px, the channels ${strip}`);
     assert.deepEqual(lay(h).rows.map((r) => r.h), lay(fill).rows.map((r) => r.h), 'the lines under it as high as before');
     const m = model();
     let made = 0;
@@ -1090,19 +1092,42 @@ test('the price scale and the key level: no price of the scale on the level\'s l
   }
 });
 
-test('the dashboard\'s height: the chart CHART_SHARE as high as in the picture that fills the space, the lines under it at their own size, on every screen', () => {
-  for (const [w, fill, dpr] of [[412, 673, 2.625], [396, 673, 2.625], [360, 560, 3], [390, 700, 3], [768, 900, 2], [1280, 560, 1], [1920, 700, 1], [320, 240, 2], [600, 251, 1]]) {
+test('the dashboard\'s height: the candles CHART_SHARE as high as the chart in the picture that fills the space, the Stretch Channels in the room that leaves, never higher than the space; the lines under them at their own size, on every screen', () => {
+  let whole = 0;
+  for (const [w, fill, dpr] of [[412, 673, 2.625], [396, 673, 2.625], [360, 560, 3], [390, 700, 3], [390, 800, 3], [768, 900, 2], [1280, 560, 1], [1920, 700, 1], [320, 240, 2], [600, 251, 1]]) {
     const h = boardHeight(w, fill, dpr), at = `${w}×${fill}@${dpr}`;
     const lay = (hh) => { const W = Math.round(w * dpr), H = Math.round(hh * dpr); return pipLayout(W, H, 10 * dpr, 1, boardBase(W, H), [METER_H]); };
-    const was = lay(fill), now = lay(h);
-    assert.ok(h < fill, `${at}: lower (${fill} → ${h})`);
-    // within the rounding of a CSS px
-    const share = now.chart.h / was.chart.h;
-    assert.ok(Math.abs(share - CHART_SHARE) <= (2 * dpr) / was.chart.h, `${at}: the chart ${was.chart.h} → ${now.chart.h} (${share.toFixed(3)})`);
+    const was = lay(fill), now = lay(h), strip = stretchRoom(now.chart.h, now.line) * now.line, share = (now.chart.h - strip) / was.chart.h;
+    assert.ok(h <= fill, `${at}: the page needs no scrolling (${fill} → ${h})`);
+    assert.equal(strip > 0, stretchRoom(was.chart.h, was.line) > 0, at);
+    // the share, within the rounding of a CSS px; where the channels need more than is free, the whole space
+    if (h < fill) { whole++; assert.ok(Math.abs(share - CHART_SHARE) <= (2 * dpr) / was.chart.h, `${at}: the chart ${was.chart.h} → ${now.chart.h}, the channels ${strip} (${share.toFixed(3)})`); }
+    else assert.ok(strip > 0 && share < CHART_SHARE + (2 * dpr) / was.chart.h && share > 0.6, `${at}: ${share.toFixed(3)}`);
     // a phone (the lines sized by the width, in the lower picture too): the lines under it keep their size, so they
     // move up by what the chart lost (on a short, wide screen the lines are sized by the height: a little smaller)
     if (lineOf(Math.round(w * dpr), boardBase(Math.round(w * dpr), Math.round(h * dpr))).line === Math.round(0.075 * Math.round(w * dpr))) {
       assert.deepEqual(now.rows.map((r) => r.h), was.rows.map((r) => r.h), `${at}: the lines as high as before`);
     }
   }
+  assert.ok(whole > 1, `${whole}`);
+});
+
+test('the dashboard\'s chart: a tap on a Stretch Channel tells what it was there, the same tap again or one elsewhere ends it; a drag that begins on a channel moves the chart', async () => {
+  const { LANES } = await import('../src/analyzers/stretch.js');
+  try {
+    const P = page(), board = new ChartBoard(P.el, { body: P.body }), [canvas, touch, scale] = P.made, n = ALL.length, open = running.t, h = ALL.map((_, i) => (i >= n - 9 && i < n - 5 ? 0.8 : 0));
+    const spells = [{ side: 1, t0: open - 9 * M5, t1: open - 6 * M5, x: true, peak: open - 7 * M5, times: 1.5, ended: true, after: null }], stretch = { t: open, lanes: LANES.map((l) => ({ id: l.id, h, v: l.middle, now: 0, up: 0.3, mid: 0, down: -0.3, spells, divs: [], gone: [] })) };
+    board.refresh(() => ({ ...model(), stretch }));
+    const k = canvas.width / P.el.clientWidth, B = board.info.stretch, x = (ago) => 8 + (B.mid - ago * board.info.slot) / k, y = (i) => 120 + B.lanes[i].mid / k, clear = () => { canvas.ctx.texts.length = 0; }, said = () => { clear(); P.tick(); return canvas.ctx.texts.map((t) => t.str); };
+    const tap = (on, cx, cy, held = 80) => { fire(on, 'pointerdown', { pointerId: 1, clientX: cx, clientY: cy }); P.advance(held); fire(on, 'pointerup', { pointerId: 1, clientX: cx, clientY: cy }); };
+    assert.ok(board.info.y1 < B.lanes[0].y0, 'the candles end above the channels');
+    tap(touch, x(7), y(0)); assert.deepEqual(board.pick, { id: 'AVG', t: open - 7 * M5 }); let words = said(); assert.ok(words.includes('20m') && words.includes('1.5×'), `${words}`);
+    tap(touch, x(7), y(0)); assert.equal(board.pick, null, 'the same again'); assert.ok(!said().includes('1.5×'));
+    tap(touch, x(3), y(1)); assert.deepEqual(board.pick, { id: 'RSI', t: open - 3 * M5 }); words = said(); assert.ok(words.includes('+0.30%') && words.includes('50'), 'no spell there: its levels');
+    tap(scale, x(0), y(2)); assert.deepEqual(board.pick, { id: 'HEAT', t: open }, 'over the newest candles too, where the price scale is stretched'); P.tick();
+    tap(touch, x(20), 120 + board.info.y0 / k + 5); assert.equal(board.pick, null, 'on the candles'); P.tick();
+    tap(touch, x(7), y(0), 900); assert.equal(board.pick, null, 'held long: no tap'); P.tick();
+    fire(touch, 'pointerdown', { pointerId: 1, clientX: 200, clientY: y(3) }); for (const dx of [20, 60, 100]) { P.advance(30); fire(touch, 'pointermove', { pointerId: 1, clientX: 200 + dx, clientY: y(3) }); } P.advance(200); fire(touch, 'pointerup', { pointerId: 1, clientX: 300, clientY: y(3) }); P.tick();
+    assert.ok(board.info.offset > 3, `${board.info.offset}`); assert.equal(board.pick, null, 'a drag is no tap');
+  } finally { Object.defineProperty(globalThis, 'performance', { value: realPerformance, configurable: true, writable: true }); }
 });

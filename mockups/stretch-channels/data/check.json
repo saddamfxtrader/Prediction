@@ -1,0 +1,108 @@
+{
+ "without a design: the app's own picture, to the pixel": "24 of 24",
+ "designs": {
+  "A": {
+   "pictures": 24,
+   "prices": 0,
+   "candle points looked at": 3177,
+   "hidden": 0,
+   "floating window": {
+    "% of the chart's height": 18,
+    "words added": 7,
+    "smallest letters, px of the picture": 17
+   },
+   "page": {
+    "% of the chart's height": 21,
+    "words added": 6,
+    "smallest letters, px of the picture": 19.5
+   }
+  },
+  "B": {
+   "pictures": 24,
+   "prices": 0,
+   "candle points looked at": 3060,
+   "hidden": 0,
+   "floating window": {
+    "% of the chart's height": 28,
+    "words added": 7,
+    "smallest letters, px of the picture": 17
+   },
+   "page": {
+    "% of the chart's height": 32,
+    "words added": 7,
+    "smallest letters, px of the picture": 19.5
+   }
+  },
+  "C": {
+   "pictures": 24,
+   "prices": 0,
+   "candle points looked at": 3132,
+   "hidden": 0,
+   "floating window": {
+    "% of the chart's height": 22,
+    "words added": 11,
+    "smallest letters, px of the picture": 16
+   },
+   "page": {
+    "% of the chart's height": 25,
+    "words added": 11,
+    "smallest letters, px of the picture": 18.3
+   }
+  },
+  "D": {
+   "pictures": 24,
+   "prices": 0,
+   "candle points looked at": 3240,
+   "hidden": 0,
+   "floating window": {
+    "% of the chart's height": 3,
+    "words added": 7,
+    "smallest letters, px of the picture": 17
+   },
+   "page": {
+    "% of the chart's height": 3,
+    "words added": 6,
+    "smallest letters, px of the picture": 19.5
+   }
+  },
+  "E": {
+   "pictures": 24,
+   "prices": 0,
+   "candle points looked at": 3105,
+   "hidden": 0,
+   "floating window": {
+    "% of the chart's height": 23,
+    "words added": 10,
+    "smallest letters, px of the picture": 14.6
+   },
+   "page": {
+    "% of the chart's height": 27,
+    "words added": 9,
+    "smallest letters, px of the picture": 16.8
+   }
+  },
+  "R": {
+   "pictures": 24,
+   "prices": 0,
+   "candle points looked at": 3132,
+   "hidden": 0,
+   "floating window": {
+    "% of the chart's height": 22,
+    "words added": 7,
+    "smallest letters, px of the picture": 17
+   },
+   "page": {
+    "% of the chart's height": 25,
+    "words added": 7,
+    "smallest letters, px of the picture": 19.5
+   }
+  }
+ },
+ "told as final, then told otherwise later": {
+  "states": "0 of 62400",
+  "spells": "0 of 7029",
+  "after": "0 of 2018",
+  "sure": "0 of 801",
+  "cancelled": "0 of 217"
+ }
+}
