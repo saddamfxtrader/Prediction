@@ -13,24 +13,20 @@ import { touchPart, touchWidth } from './touchDraw.js';
  *     I, E                 the newest CHoCH or BOS of the small and of the large swings and how many candles ago; full: a BOS, hollow: a CHoCH that no BOS has confirmed yet, orange: a CHoCH right after another one
  *     LINE, RANGE          which way the trendlines and the range lean, in %
  *     FOOT                 the leading side's share of what is traded in the running candle, in % (grey: nothing unusual; an orange edge: that side is trapped)
- *     PATTERN              the pattern's sign and code, as the Pattern Engine has them (full: confirmed, hollow: ready, dotted: forming, a cross: failed; grey: none, only where price goes), and under it what is told of it:
- *       NAME               its whole name, on two lines
- *       CONFIRM, CANCEL    ✓ the price that confirms it (white: price is beyond it now) and ✕ the one that ends it; one that has no side yet: ▲ and ▼, the two prices it waits for
- *       ALSO               a second pattern of that timeframe, its sign and code
+ *     PATTERN              the pattern's sign and code, as the Pattern Engine has them (full: confirmed, hollow: ready, dotted: forming, a cross: failed; grey: none, only where price goes)
+ *     ALSO                 a second pattern of that timeframe, its sign and code
  *     ALL                  at the right how each of them leans over all timeframes: the very number that counts in NOW. The M5 column, the chart's own, has a white frame.
- *     Under PATTERN's ALL: on how many timeframes there is a pattern up and on how many down. No word of it is ever cut: what is long gets smaller.
+ *     Under PATTERN's ALL: on how many timeframes there is a pattern up and on how many down.
  * Up is green ▲, down is red ▼, and a sign or a place says it too, never the colour alone. Not known: --.
  */
 export const METER_COLORS = Object.freeze({ up: '#22c58b', down: '#ff5367', still: '#6f7b91', plate: '#10151f', cell: '#1a2130', rim: '#2b3547', text: '#ffffff', name: '#c3cbd9', soft: '#8a96ab', back: '#ffb02e', dark: '#05070b' });
 const K = METER_COLORS;
-/** In lines (a line's height is the picture's unit): the air under the chart, a box, the table's head and one of its rows, what is told of a pattern (its name, a price, the second pattern), the air under it all (the window's round corners), the gaps between the parts and the thin ones in the table. */
-export const METER = Object.freeze({ top: 0.05, box: 1.5, head: 0.46, row: 0.41, name: 0.43, price: 0.27, also: 0.28, end: 0.14, gap: 0.1, thin: 0.03 });
-const ROWS = Object.freeze([['TREND', 'MICRO', 'MIDDLE', 'MAIN'], ['STRUCTURE', 'I', 'E'], ['LINE', 'LINE'], ['RANGE', 'RANGE'], ['FOOTPRINT', 'FOOT'], ['PATTERN', 'PATTERN']]);
+/** In lines (a line's height is the picture's unit): the air under the chart, a box, the table's head and one of its rows, the air under it all (the window's round corners), the gaps between the parts and the thin ones in the table. */
+export const METER = Object.freeze({ top: 0.05, box: 1.5, head: 0.46, row: 0.41, end: 0.14, gap: 0.1, thin: 0.03 });
+const ROWS = Object.freeze([['TREND', 'MICRO', 'MIDDLE', 'MAIN'], ['STRUCTURE', 'I', 'E'], ['LINE', 'LINE'], ['RANGE', 'RANGE'], ['FOOTPRINT', 'FOOT'], ['PATTERN', 'PATTERN', 'ALSO']]);
 const COUNT = ROWS.reduce((n, r) => n + r.length - 1, 0);
-/** What is told of the patterns, under the table's last row: its parts' names and heights. */
-const MORE = Object.freeze([['NAME', METER.name], ['CONFIRM', METER.price], ['CANCEL', METER.price], ['ALSO', METER.also]]), MORE_H = MORE.reduce((n, [, h]) => n + h, 0);
 /** The whole meter's height in lines. */
-export const METER_H = METER.top + 2 * METER.box + 2 * METER.gap + METER.head + COUNT * METER.row + MORE_H + METER.end;
+export const METER_H = METER.top + 2 * METER.box + 2 * METER.gap + METER.head + COUNT * METER.row + METER.end;
 
 const sideOf = (v) => (v === null || v === undefined || Math.abs(v) < COUNTS ? 0 : Math.sign(v)), ink = (v) => (sideOf(v) ? (v > 0 ? K.up : K.down) : K.still), num = (v) => (v === null || v === undefined ? '--' : String(Math.abs(v)));
 const price = (p) => Math.round(p).toLocaleString('en-US');
@@ -145,16 +141,15 @@ function table(c, m, { x, y, w, line }, T) {
   T.text(c, 'ALL', x + w - end / 2, y + head / 2, 1.08 * s, K.name, { align: 'center' });
   lines.forEach((id, i) => { if (i % 2 === 0) { c.fillStyle = T.alpha(K.text, 0.035); c.fillRect(x, Y(i), w, row); } T.text(c, id, x + 0.06 * line, Y(i) + 0.52 * row, label, K.name); });
   m.times.forEach((t, i) => lines.forEach((id, k) => { const at = inner(X(i), cw), box = { x: at.x, y: Y(k) + thin, w: at.w, h: row - 2 * thin, r, s, lw }; CELL[id](c, T, t, box); }));
-  details(c, m, { x, y: Y(COUNT), w, line, name, cw, X, inner, r, lw }, T);
   // M5 is the chart's own
-  const five = m.times.findIndex((t) => t.id === 'M5'); if (five >= 0) { T.roundRect(c, X(five), y, cw, head + COUNT * row + MORE_H * line, 1.6 * r); c.lineWidth = lw; c.strokeStyle = T.alpha(K.text, 0.8); c.stroke(); }
+  const five = m.times.findIndex((t) => t.id === 'M5'); if (five >= 0) { T.roundRect(c, X(five), y, cw, head + COUNT * row, 1.6 * r); c.lineWidth = lw; c.strokeStyle = T.alpha(K.text, 0.8); c.stroke(); }
   // each of them over all timeframes
   let k = 0;
   for (const [id, ...own] of ROWS) {
-    const v = m.table[id] ?? null, d = sideOf(v), at = inner(x + w - end, end), last = id === 'PATTERN', h = own.length * row - 2 * thin + (last ? MORE_H * line : 0), y0 = Y(k) + thin, z = own.length > 1 || last ? 1.75 * s : 1.12 * s; k += own.length;
+    const v = m.table[id] ?? null, d = sideOf(v), at = inner(x + w - end, end), last = id === 'PATTERN', h = own.length * row - 2 * thin, y0 = Y(k) + thin, z = last ? 1.4 * s : own.length > 1 ? 1.75 * s : 1.12 * s; k += own.length;
     const color = ground(c, T, at.x, y0, at.w, h, r, d, Math.min(1, Math.abs(v ?? 0) / 60), { full: Math.abs(v ?? 0) >= 60, edge: d ? T.alpha(d > 0 ? K.up : K.down, 0.9) : K.rim, lw });
-    words(c, T, [[num(v), 1, d ? color : K.soft]], { x: at.x, y: y0, w: at.w, h: last ? 0.72 * h : h, s: z, mark: (px, py, q) => arrow(c, px, py, q, d, d ? (color === K.dark ? K.dark : d > 0 ? K.up : K.down) : K.still) });
-    if (last && m.patterns) tally(c, T, m.patterns, { x: at.x, y: y0 + 0.74 * h, w: at.w, s: 0.9 * s }, color === K.dark);
+    words(c, T, [[num(v), 1, d ? color : K.soft]], { x: at.x, y: y0, w: at.w, h: last ? 0.62 * h : h, s: z, mark: (px, py, q) => arrow(c, px, py, q, d, d ? (color === K.dark ? K.dark : d > 0 ? K.up : K.down) : K.still) });
+    if (last && m.patterns) tally(c, T, m.patterns, { x: at.x, y: y0 + 0.79 * h, w: at.w, s: 0.82 * s }, color === K.dark);
   }
 }
 /** On how many timeframes up and on how many down, side by side; on: on a full field. */
@@ -162,28 +157,6 @@ function tally(c, T, { up, down }, { x, y, w, s }, on) {
   [[up, 1], [down, -1]].forEach(([n, d], i) => {
     const mid = x + (i ? 0.73 : 0.27) * w, tone = on ? K.dark : n ? tint(d) : K.still, nw = T.measure(c, String(n), s), all = 0.72 * s + nw;
     arrow(c, mid - all / 2 + 0.28 * s, y, 0.56 * s, d, tone); T.text(c, String(n), mid - all / 2 + 0.72 * s, y, s, tone);
-  });
-}
-
-/* ---------- what is told of each timeframe's pattern ---------- */
-
-/** A name on two lines: its last word alone on the second. */
-const split = (name) => { const at = name.lastIndexOf(' '); return at < 0 ? [name] : [name.slice(0, at), name.slice(at + 1)]; };
-/** NAME, CONFIRM, CANCEL and ALSO of every timeframe, each on one plate under its PATTERN cell. y: where they begin; the rest as table() has it. */
-function details(c, m, { x, y, w, line, name, cw, X, inner, r, lw }, T) {
-  const at = []; let from = y; for (const [id, h] of MORE) { at.push({ id, mid: from + 0.5 * h * line }); from += h * line; }
-  const thin = METER.thin * line, label = fit(c, T, MORE.map(([id]) => id), 0.23 * line, name - 0.2 * line), h = from - y - thin, [N, A, B, Z] = at.map((q) => q.mid);
-  c.fillStyle = T.alpha(K.text, 0.035); c.fillRect(x, y, w, from - y); for (const { id, mid } of at) T.text(c, id, x + 0.06 * line, mid, label, K.soft);
-  const lines = (q) => (q.yes !== null ? [['✓', q.yes], ['✕', q.no]] : q.edges ? [['▲', q.edges[0]], ['▼', q.edges[1]]] : []).map(([k, p]) => k + price(p)), room = cw - 2 * thin - 0.06 * line;
-  const size = fit(c, T, m.times.flatMap((t) => (t.detail ? lines(t.detail) : [])).concat('✓64,000'), 0.27 * line, room); // (all prices as large)
-  m.times.forEach((t, i) => {
-    const q = t.detail, b = inner(X(i), cw), mid = b.x + b.w / 2, mark = (at2, s = size) => T.text(c, '–', mid, at2, s, K.still, { align: 'center' }); if (!q) { ground(c, T, b.x, y, b.w, h, r, 0, 0); mark(y + h / 2, 0.33 * line); return; }
-    const d = q.name ? t.pattern?.dir ?? 0 : 0; ground(c, T, b.x, y, b.w, h, r, d, 0.06);
-    if (q.name) { const words2 = split(q.name), s = fit(c, T, words2, 0.22 * line, room); words2.forEach((t2, k) => T.text(c, t2, mid, N + (k - (words2.length - 1) / 2) * 0.205 * line, s, K.text, { align: 'center' })); } else mark(N);
-    const two = lines(q); if (two.length) { T.text(c, two[0], mid, A, size, q.yes === null ? K.name : q.over ? K.text : K.soft, { align: 'center' }); T.text(c, two[1], mid, B, size, q.yes === null ? K.name : K.soft, { align: 'center' }); } else { mark(A); mark(B); }
-    if (!q.also) { mark(Z); return; }
-    const s = 0.24 * line, tw = T.measure(c, q.also.code, s), all = 0.85 * s + tw, k = Math.min(1, room / all), x0 = mid - (k * all) / 2, tone = q.also.dir ? tint(q.also.dir) : K.name;
-    patternSign(c, x0 + 0.32 * s * k, Z, 0.68 * s * k, q.also.dir, q.also.dir ? q.also.st : 'ready', tone); T.text(c, q.also.code, x0 + 0.85 * s * k, Z, s * k, K.name);
   });
 }
 
@@ -212,6 +185,11 @@ const CELL = {
     const q = t.pattern; if (!q) { none(c, T, b); return; }
     const on = q.dir !== 0 && ['form', 'ready', 'done'].includes(q.st), tone = on ? tint(q.dir) : K.soft; ground(c, T, b.x, b.y, b.w, b.h, b.r, on ? q.dir : 0, q.st === 'done' ? 0.85 : q.st === 'ready' ? 0.3 : 0, { edge: on && q.st !== 'done' ? T.alpha(tone, 0.6) : null, dash: q.st === 'form' ? [0.4 * b.s, 0.3 * b.s] : null, lw: b.lw });
     words(c, T, [[q.code || '–', 0.95, on ? K.text : K.soft]], { ...b, mark: (x, y, s) => patternSign(c, x, y, 1.1 * s, q.dir, q.st, tone) });
+  },
+  ALSO: (c, T, t, b) => {
+    const q = t.also; if (!q) { none(c, T, b); return; }
+    const tone = q.dir ? tint(q.dir) : K.soft; ground(c, T, b.x, b.y, b.w, b.h, b.r, q.dir, q.dir && q.st === 'done' ? 0.25 : 0);
+    words(c, T, [[q.code, 0.85, q.dir ? K.name : K.soft]], { ...b, mark: (x, y, s) => patternSign(c, x, y, s, q.dir, q.dir ? q.st : 'ready', tone) });
   },
   FOOT: (c, T, t, b) => { const q = t.foot; if (!q) none(c, T, b); else share(c, T, b, q.side, q.share, { grey: !q.side, k: (q.share - 50) / 25, edge: q.stuck ? K.back : null }); },
 };

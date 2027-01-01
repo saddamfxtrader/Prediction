@@ -2,7 +2,7 @@
  * The real app (index.html, src/, only read) at real moments of April to July 2026, for tools/app.mjs: moments(ids, read) → { id: what read(page, app) gives }.
  * ids: names of AT, or { name: time }.
  * As mockups/ten-engines/tools/moments.mjs (the page's clock set back, the exchange's candles asked for up to that moment, the trades made of its 1-second candles; public addresses, no key).
- * No day after 13 July 2026 is read: those belong to the paper tests. (../data/moments.json, the mockup's own, was made the same way from the app as it was before the meter: commit 94db334; later each pattern's name, prices and second pattern were put into patternScore.cells, from the app at the same moments.)
+ * No day after 13 July 2026 is read: those belong to the paper tests. (../data/moments.json, the mockup's own, was made the same way from the app as it was before the meter: commit 94db334; later each timeframe's second pattern was put into patternScore.cells, from the app at the same moments.)
  */
 import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { createRequire } from 'node:module';
 const root = new URL('../../../', import.meta.url).pathname, API = 'https://data-api.binance.vision';

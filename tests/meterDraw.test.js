@@ -42,7 +42,7 @@ test('in every shape: under the chart every word whole inside the picture, none 
 
 test('every signal has its place and its name in every picture, and every timeframe from M1 to H4 its column', () => {
   for (const f of FRAMES) for (const id of IDS) {
-    const said = under(draw(model(id), f)).map((t) => t.str), want = ['NOW', 'RETURN', ...BOXES.flatMap((b) => [b.id, ...b.of]), 'M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H2', 'H4', 'ALL', 'MICRO', 'MIDDLE', 'MAIN', 'I', 'E', 'LINE', 'RANGE', 'FOOT', 'PATTERN', 'NAME', 'CONFIRM', 'CANCEL', 'ALSO'];
+    const said = under(draw(model(id), f)).map((t) => t.str), want = ['NOW', 'RETURN', ...BOXES.flatMap((b) => [b.id, ...b.of]), 'M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H2', 'H4', 'ALL', 'MICRO', 'MIDDLE', 'MAIN', 'I', 'E', 'LINE', 'RANGE', 'FOOT', 'PATTERN', 'ALSO'];
     for (const w of want) assert.ok(said.includes(w), `${f.name} ${id}: ${w}`);
   }
 });
@@ -97,42 +97,37 @@ test('not live: every name is there, no number and no side', () => {
 
 /** The columns of the table: { M1: { x0, x1, mid } … H4, ALL }, from the heads' places. */
 const columns = (r) => { const head = r.texts.filter((t) => ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H2', 'H4', 'ALL'].includes(t.str) && t.y0 > r.L.rows[0].y + 3 * r.L.line), list = ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H2', 'H4'], frame = r.marks.filter((k) => k.kind === 'stroke' && k.n > 6 && k.y1 - k.y0 > 4 * r.L.line).at(-1), cw = frame.x1 - frame.x0; assert.equal(head.length, 9); return Object.fromEntries(list.map((id, i) => [id, { x0: frame.x0 + (i - 2) * cw, x1: frame.x0 + (i - 1) * cw }])); };
-/** What stands in a timeframe's cells in the rows NAME … ALSO, from the top down. */
-const told = (r, id, from = 'NAME') => { const C = columns(r)[id], y = under(r).find((t) => t.str === from), last = under(r).find((t) => t.str === 'ALSO'), pattern = under(r).find((t) => t.str === 'PATTERN'); return under(r).filter((t) => (t.x0 + t.x1) / 2 > C.x0 && (t.x0 + t.x1) / 2 < C.x1 && t.y0 > pattern.y1 && t.y1 < last.y1 + 0.2 * r.L.line && y).sort((a, b) => a.y0 - b.y0); };
-const num = (p) => Math.round(p).toLocaleString('en-US');
+/** What stands in a timeframe's cell of a row. */
+const told = (r, id, row) => { const C = columns(r)[id], name = under(r).find((t) => t.str === row); return under(r).filter((t) => (t.x0 + t.x1) / 2 > C.x0 && (t.x0 + t.x1) / 2 < C.x1 && Math.abs(t.y0 + t.y1 - name.y0 - name.y1) < 0.2 * r.L.line); };
 
-test('the patterns of M1 to H4: each with its whole name, the price that confirms it, the one that ends it and a second one, in its own column; at the right the total and how many go up and down', () => {
-  let names = 0, seconds = 0; for (const f of FRAMES) for (const id of IDS) {
-    const m = model(id), r = draw(m, f), where = `${f.name} ${id}`; for (const t of m.meter.times) {
-      const list = told(r, t.id).map((k) => k.str), q = t.detail; if (!q) { assert.deepEqual(list, ['–'], `${where} ${t.id}`); continue; }
-      const name = q.name ?? '–', words = name.includes(' ') ? 2 : 1, prices = q.yes !== null ? [`✓${num(q.yes)}`, `✕${num(q.no)}`] : q.edges ? [`▲${num(q.edges[0])}`, `▼${num(q.edges[1])}`] : ['–', '–'];
-      assert.equal(list.slice(0, words).join(' '), name, `${where} ${t.id}`); assert.deepEqual(list.slice(words), [...prices, q.also ? q.also.code : '–'], `${where} ${t.id}`); names += q.name !== null; seconds += q.also !== null;
+test('the patterns of M1 to H4: each a short code on one line in its own column, a second one under it, no price; at the right the total and how many go up and down', () => {
+  let first = 0, second = 0; for (const f of FRAMES) for (const id of IDS) {
+    const m = model(id), r = draw(m, f), where = `${f.name} ${id}`, from = under(r).find((k) => k.str === 'PATTERN').y0 - 0.2 * r.L.line, low = under(r).filter((t) => t.y0 > from); for (const t of m.meter.times) {
+      assert.deepEqual(told(r, t.id, 'PATTERN').map((k) => k.str), [t.pattern ? t.pattern.code : '–'], `${where} ${t.id}`); assert.deepEqual(told(r, t.id, 'ALSO').map((k) => k.str), [t.also ? t.also.code : '–'], `${where} ${t.id}`); first += t.pattern !== null; second += t.also !== null;
     }
-    const all = under(r).filter((t) => t.x0 > columns(r).H4.x1 - 1 && t.y0 > under(r).find((k) => k.str === 'PATTERN').y0 - 0.2 * r.L.line).map((t) => t.str), v = m.meter.table.PATTERN; assert.deepEqual(all, [v === null ? '--' : String(Math.abs(Math.round(v))), String(m.meter.patterns.up), String(m.meter.patterns.down)], where);
+    assert.ok(low.every((t) => !/[\d,]{5,}|[✓✕]| /.test(t.str) && t.str.length <= 7), `${where}: ${low.map((t) => t.str).join()}`);
+    const v = m.meter.table.PATTERN; assert.deepEqual(low.filter((t) => t.x0 > columns(r).H4.x1 - 1).map((t) => t.str), [v === null ? '--' : String(Math.abs(Math.round(v))), String(m.meter.patterns.up), String(m.meter.patterns.down)], where);
   }
-  assert.ok(names > 200 && seconds > 50, `${names} ${seconds}`);
+  assert.ok(first > 500 && second > 100, `${first} ${second}`);
 });
 
-test('nothing of the patterns is ever cut: the longest names and six-digit prices stay whole inside their own cells and clear of the window\'s round corners, in every shape', () => {
-  const N = ['HEAD & SHOULDERS', 'FAILED BREAKDOWN', 'BULL ENGULFING', 'DOUBLE BOTTOM', 'TRIPLE BOTTOM', 'SWEEP OF HIGHS', 'SHOOTING STAR', 'DESC TRIANGLE'];
+test('nothing of the patterns is ever cut: the widest codes and the largest numbers stay whole inside their own cells and clear of the window\'s round corners, in every shape', () => {
   for (const f of FRAMES) {
-    const m = model('down'); m.meter = { ...m.meter, patterns: { up: 8, down: 8 }, table: { ...m.meter.table, PATTERN: -100 }, times: m.meter.times.map((t, i) => ({ ...t, pattern: { code: ['H&S', 'FAKE', 'PENN', 'STAR'][i % 4], dir: i % 2 ? 1 : -1, st: ['done', 'ready', 'form'][i % 3] }, detail: { name: N[i], yes: 128888, no: 124444, over: true, edges: null, also: { code: ['PENN', 'STAR', 'FAKE'][i % 3], dir: -1, st: 'ready' } } })) };
-    const r = draw(m, f), C = columns(r), list = under(r); m.meter.times.forEach((t, i) => { const own = told(r, t.id); assert.equal(own.length, 5, `${f.name} ${t.id}`); assert.equal(`${own[0].str} ${own[1].str}`, N[i]); for (const k of own) assert.ok(k.x0 > C[t.id].x0 && k.x1 < C[t.id].x1, `${f.name} ${t.id}: ${k.str}`); });
+    const m = model('down'), W = ['H&S', 'FAKE', 'PENN', 'STAR', 'FLAG']; m.meter = { ...m.meter, patterns: { up: 8, down: 8 }, table: { ...m.meter.table, PATTERN: -100 }, times: m.meter.times.map((t, i) => ({ ...t, pattern: { code: W[i % 5], dir: i % 2 ? 1 : -1, st: ['done', 'ready', 'form'][i % 3] }, also: { code: W[(i + 2) % 5], dir: -1, st: 'ready' } })) };
+    const r = draw(m, f), C = columns(r), list = under(r); for (const t of m.meter.times) for (const row of ['PATTERN', 'ALSO']) { const own = told(r, t.id, row); assert.equal(own.length, 1, `${f.name} ${t.id}`); assert.ok(own[0].x0 > C[t.id].x0 && own[0].x1 < C[t.id].x1, `${f.name} ${t.id}: ${own[0].str}`); }
     list.forEach((a, i) => { for (const b of list.slice(i + 1)) assert.ok(!on(a, b), `${f.name}: "${a.str}" on "${b.str}"`); });
     const R = f.radius; for (const t of list) for (const x of [t.x0, t.x1]) { const dx = Math.max(R - x, x - (f.width - R), 0), dy = Math.max(t.y1 - (f.height - R), 0); assert.ok(t.y1 <= f.height && (dx === 0 || dy === 0 || Math.hypot(dx, dy) <= R), `${f.name}: ${t.str} in a round corner`); }
   }
 });
 
-test('a price that price is beyond now is white, one it has yet to reach is soft; before there is data the cells are empty and nothing is counted', () => {
-  const r = (over) => { const m = model('down'); m.meter = { ...m.meter, times: m.meter.times.map((t) => ({ ...t, detail: { name: 'BEAR FLAG', yes: 72000, no: 73000, over, edges: null, also: null } })) }; return told(draw(m, FRAMES[6]), 'H1').find((t) => t.str === '✓72,000').color; };
-  assert.equal(r(true), METER_COLORS.text); assert.equal(r(false), METER_COLORS.soft);
-  const off = draw({ ...model('down'), live: false, status: 'offline', meter: leanMeter({ live: false }) }, FRAMES[6]); for (const id of ['M1', 'M5', 'H4']) assert.deepEqual(told(off, id).map((t) => t.str), ['–']); assert.equal(under(off).filter((t) => t.str === '0').length, 2 * 2, 'only the two answers count');
+test('before there is data the patterns\' cells are empty and nothing is counted', () => {
+  const off = draw({ ...model('down'), live: false, status: 'offline', meter: leanMeter({ live: false }) }, FRAMES[6]); for (const id of ['M1', 'M5', 'H4']) for (const row of ['PATTERN', 'ALSO']) assert.deepEqual(told(off, id, row).map((t) => t.str), ['–']); assert.equal(under(off).filter((t) => t.str === '0').length, 2 * 2, 'only the two answers count');
 });
 
 test('its height: the picture is taller by what the meter has more, less what the chart gives; the chart stays the larger half in a tall window', () => {
-  assert.ok(Math.abs(METER_H - (METER.top + 2 * METER.box + 2 * METER.gap + METER.head + 9 * METER.row + METER.name + 2 * METER.price + METER.also + METER.end)) < 1e-9); assert.ok(METER_LINES < METER_H - SMC_H - TREND_H && METER_LINES > 0);
+  assert.ok(Math.abs(METER_H - (METER.top + 2 * METER.box + 2 * METER.gap + METER.head + 10 * METER.row + METER.end)) < 1e-9); assert.ok(METER_LINES < METER_H - SMC_H - TREND_H && METER_LINES > 0);
   for (const a of [16 / 9, 1, 9 / 16]) { const f = pictureFrame(a, METER_LINES), L = pipLayout(f.width, f.height, 0, 1, f.base, [METER_H]); assert.ok(L.chart.h > 3.4 * L.line, `${a}: ${L.chart.h / L.line}`); if (a < 1) assert.ok(L.chart.h > 0.5 * f.height); }
-  for (const [w, fill, dpr] of [[1280, 560, 1], [1280, 700, 1], [1920, 900, 1], [1024, 600, 2], [600, 251, 1]]) { const W = Math.round(w * dpr), H = Math.round(boardHeight(w, fill, dpr) * dpr), L = pipLayout(W, H, 10 * dpr, 1, boardBase(W, H), [METER_H]); assert.ok(L.chart.h > L.rows[0].h - 1, `a wide page ${w}: the chart is as high as the meter`); }
+  for (const [w, fill, dpr] of [[1280, 560, 1], [1280, 700, 1], [1920, 900, 1], [1024, 600, 2], [600, 251, 1]]) { const W = Math.round(w * dpr), H = Math.round(boardHeight(w, fill, dpr) * dpr), L = pipLayout(W, H, 10 * dpr, 1, boardBase(W, H), [METER_H]); assert.ok(L.chart.h > L.rows[0].h, `a wide page ${w}: the chart is as high as the meter`); }
   assert.ok(baseAspect(1.2, METER_LINES) > 1.2);
 });
 

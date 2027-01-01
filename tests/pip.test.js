@@ -806,7 +806,7 @@ test('floating window: refreshes are throttled; an unchanged picture is not pain
     t += 250;
     pip.refresh(); // the structure changed: painted
     assert.ok(pip.canvas.ctx.calls.length > before);
-    assert.deepEqual([pip.canvas.width, pip.canvas.height], [942, 1413]);
+    assert.deepEqual([pip.canvas.width, pip.canvas.height], [912, 1368]);
   } finally {
     await pip.close();
   }
@@ -837,7 +837,7 @@ test('floating window: always tall, 2:3: from the first frame on, whatever shape
       for (const next of [model(), withRsi(RSI_CASES.entry), withFlow(FLOW_CASES.entry), { ...model(), patternScore: null }, null]) { m = next; t += 1000; pip.refresh(); look(); }
       await pip.close(); look();
     }
-    assert.deepEqual([...seen], ['942 × 1413']);
+    assert.deepEqual([...seen], ['912 × 1368']);
   } finally {
     await pip.close();
     FakeVideo.prototype.requestPictureInPicture = real;
@@ -853,8 +853,8 @@ test('floating window: the hidden video has the window\'s shape on the page too 
 });
 
 test('floating window: its picture is the one a 2:3 window had before; only what the lines are sized for goes by their number', () => {
-  for (const n of [0, 1, 2, 3, METER_LINES]) { const f = pipFrame(n), g = pictureFrame(baseAspect(2 / 3, n), n); assert.deepEqual([f.width, f.height], [942, 1413]); assert.ok(Math.abs(f.base / f.height - g.base / g.height) < 0.001, `${n}`); }
-  assert.deepEqual(pipFrame(), pictureFrame(baseAspect(2 / 3, METER_LINES), METER_LINES)); assert.equal(pipFrame(0).base, 1413);
+  for (const n of [0, 1, 2, 3, METER_LINES]) { const f = pipFrame(n), g = pictureFrame(baseAspect(2 / 3, n), n); assert.deepEqual([f.width, f.height], [912, 1368]); assert.ok(Math.abs(f.base / f.height - g.base / g.height) < 0.001, `${n}`); }
+  assert.deepEqual(pipFrame(), pictureFrame(baseAspect(2 / 3, METER_LINES), METER_LINES)); assert.equal(pipFrame(0).base, 1368);
 });
 
 test('window width: Android reports device pixels, turned back into CSS px', () => {
@@ -2099,7 +2099,7 @@ test('floating window: with the RSI engine the picture has the same size, its li
     try {
       await pip.open();
       assert.equal(pip.lines, n);
-      assert.deepEqual([pip.canvas.width, pip.canvas.height], [942, 1413]);
+      assert.deepEqual([pip.canvas.width, pip.canvas.height], [912, 1368]);
       if (n) assert.ok(checkDrawing(m, 2 / 3, 0, 'the tall window', pipFrame(n)));
     } finally {
       await pip.close();
@@ -2368,7 +2368,7 @@ test('floating window: with the RSI and volume engines the picture has the same 
     try {
       await pip.open();
       assert.equal(pip.lines, 2);
-      assert.deepEqual([pip.canvas.width, pip.canvas.height], [942, 1413]);
+      assert.deepEqual([pip.canvas.width, pip.canvas.height], [912, 1368]);
       assert.ok(checkDrawing(withFlow(flow), 2 / 3, 0, 'the tall window', pipFrame(2)));
     } finally {
       await pip.close();

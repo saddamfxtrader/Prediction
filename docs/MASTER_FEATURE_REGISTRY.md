@@ -4,7 +4,7 @@
 
 - মোট: **৪৩টি Engine**, **৯২টি Module**, **৪২৫টি Feature**
 - যাচাই: প্রতিটি File Path ও ফাংশনের নাম এই সংস্করণের কোডে আছে কি না, script দিয়ে মেলানো হয়েছে
-- টেস্ট: `npm test`-এ ১,০৭৬টির সবগুলো পাস (১ জানুয়ারি ২০২৭)
+- টেস্ট: `npm test`-এ ১,০৭৫টির সবগুলো পাস (১ জানুয়ারি ২০২৭)
 
 ## কীভাবে ব্যবহার করবেন
 
@@ -24,11 +24,11 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 
 ### Status-এর মানে
 
-- ✅ Active (অ্যাপে চালু): ২৮৯টি
+- ✅ Active (অ্যাপে চালু): ২৮৮টি
 - ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই): ২৩টি
 - 🟡 Active, কিন্তু পর্দায় দেখানো হয় না (Internal): ৬টি
 - ⏸️ Implemented, কিন্তু বন্ধ রাখা (Switched off): ১টি
-- 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে): ২৬টি
+- 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে): ২৭টি
 - ⚪ Legacy (কোডে আছে, অ্যাপ ব্যবহার করে না): ১০টি
 - ⛔ Listed only (তালিকায় নাম আছে, হিসাব হয় না): ১০টি
 - ❌ Tested, অ্যাপে যোগ হয়নি বা শর্তে পাস করেনি: ৬টি
@@ -1999,7 +1999,7 @@ M5 চার্টের ক্লাসিক প্যাটার্ন ন�
      - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `PAT-020` Double Pattern Feed
      - Used by: `PAT-023`, `PAT-024`, `PIC-001`
-     - Note: এখন দেখা যায় `MTR` মিটারে: সারি `PATTERN` ও তার নিচের `NAME`, M1 থেকে H4।
+     - Note: এখন দেখা যায় `MTR` মিটারে: সারি `PATTERN` ও `ALSO`, M1 থেকে H4।
 
 170. **Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant)**
      - Feature ID: `PAT-023`
@@ -2009,14 +2009,14 @@ M5 চার্টের ক্লাসিক প্যাটার্ন ন�
      - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `PAT-021` One-Pattern-at-a-Time Selector, `PAT-022` Double Top/Bottom Drawing
      - Used by: `PAT-024`, `PIC-001`
-     - Note: এখন দেখা যায় `MTR` মিটারে: সারি `PATTERN` ও তার নিচের `NAME`, M1 থেকে H4।
+     - Note: এখন দেখা যায় `MTR` মিটারে: সারি `PATTERN` ও `ALSO`, M1 থেকে H4।
 
 171. **Pattern Name Labels**
      - Feature ID: `PAT-024`
      - Engine › Module: Chart Pattern Engine (M5) › Pattern Selection & Display Module
      - File: `src/ui/patternName.js` (`patternNames`, `patternNameOf`, `PATTERN_NAMES`)
-     - কাজ: M5-এর প্যাটার্নের নাম, যেমন `DOUBLE TOP`, `BULL FLAG`, `HAMMER`। এখন মিটারের টেবিলে (সারি `NAME` ও `ALSO`); চার্টের গায়ে আর নয়।
-     - Status: ✅ Active (অ্যাপে চালু)
+     - কাজ: M5-এর প্যাটার্নের নাম, যেমন `DOUBLE TOP`, `BULL FLAG`, `HAMMER`। এখন আঁকা হয় না: মিটারে শুধু ছোট নাম (সারি `PATTERN` ও `ALSO`)।
+     - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `CDL-010` Candle Pattern Frames, `STR-007` CHoCH/BOS Chart Lines & Labels
      - Used by: `PIC-001`
 
@@ -2122,7 +2122,7 @@ M5-এর এক থেকে তিন ক্যান্ডেলের ছো
      - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `CDL-009` Newest Candle Pattern Selector
      - Used by: `PAT-024`, `PIC-001`
-     - Note: এখন দেখা যায় `MTR` মিটারে: `POWER` দলের `CNDL`, সারি `PATTERN` ও তার নিচের `NAME`, M1 থেকে H4।
+     - Note: এখন দেখা যায় `MTR` মিটারে: `POWER` দলের `CNDL`, সারি `PATTERN` ও `ALSO`, M1 থেকে H4।
 
 ---
 
@@ -3209,7 +3209,7 @@ H4 থেকে M1 পর্যন্ত ছয় টাইমফ্রেম�
      - Status: 💤 আলাদা করে আঁকা হয় না (কোড আছে, খবর এখন মিটারে)
      - Depends on: `PSC-010` Multi-Timeframe Pattern Score & Conflict, `PSC-011` Pattern Engine Candle Feed (M30, H1, H4), `PSC-008` Forming Pattern Hint
      - Used by: `PIC-001`, `LAB-026`
-     - Note: এখন দেখা যায় `MTR` মিটারে: সারি `PATTERN`, তার `ALL` ও নিচের `NAME` · `CONFIRM` · `CANCEL` · `ALSO`।
+     - Note: এখন দেখা যায় `MTR` মিটারে: সারি `PATTERN` ও `ALSO`, আর তাদের `ALL`।
 
 ---
 
@@ -4657,16 +4657,16 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Feature ID: `MTR-008`
      - Engine › Module: Meter Engine › Meter Display Module
      - File: `src/ui/meterDraw.js` (`drawMeter`, `METER`, `METER_H`)
-     - কাজ: আট কলাম, নয় সারি: MICRO, MIDDLE, MAIN, I, E, LINE, RANGE, FOOT, PATTERN, ডানে ALL। পুরো রঙ = নিশ্চিত, ফাঁপা = এখনো নিশ্চিত নয়, কমলা ঘের = দোলাচল বা ফাঁদ, ধূসর = দিক নেই।
+     - কাজ: আট কলাম, দশ সারি: MICRO, MIDDLE, MAIN, I, E, LINE, RANGE, FOOT, PATTERN, ALSO, ডানে ALL। পুরো রঙ = নিশ্চিত, ফাঁপা = এখনো নিশ্চিত নয়, কমলা ঘের = দোলাচল বা ফাঁদ, ধূসর = দিক নেই।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MTR-003` M1–H4 Table Leans
      - Used by: `PIC-001`
 
-423. **M1–H4 Pattern Details (NAME, CONFIRM, CANCEL, ALSO)**
+423. **M1–H4 Pattern Rows (PATTERN, ALSO)**
      - Feature ID: `MTR-009`
      - Engine › Module: Meter Engine › Meter Display Module
      - File: `src/ui/meterDraw.js` (`drawMeter`), `src/analyzers/lean.js` (`leanMeter`)
-     - কাজ: আট টাইমফ্রেমের প্রতিটির প্যাটার্নের পুরো নাম, নিশ্চিত (✓) ও বাতিলের (✕) দাম আর দ্বিতীয় প্যাটার্ন; ডানে মোট স্কোর ও কতটি ▲ আর কতটি ▼। লম্বা লেখা ছোট হয়, কখনো কাটা পড়ে না।
+     - কাজ: আট টাইমফ্রেমের প্রতিটির প্যাটার্ন ও দ্বিতীয় প্যাটার্ন, ছোট নামে এক লাইনে, দাম ছাড়া; ডানে মোট স্কোর ও কতটি ▲ আর কতটি ▼।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `MTR-004` M1–H4 Timeframe Feed, `PSC-011` Pattern Engine Candle Feed (M30, H1, H4)
      - Used by: `PIC-001`

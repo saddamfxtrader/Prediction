@@ -84,18 +84,13 @@ function shapesOf(m) {
   return [[m.doubles?.pat, 'dbl'], [m.patterns?.pat], [m.engulfing?.pat], [m.inside?.pat]].filter(([p]) => p && !['failed', 'void'].includes(p.st))
     .map(([p, own]) => { const kind = own ?? p.kind; return { code: kind === 'tri' ? (['rise', 'fall'].includes(p.form) ? 'WDG' : 'TRI') : SHAPES[kind], dir: ['dbl', 'tpl', 'hs'].includes(kind) ? -p.s : ['tri', 'in'].includes(kind) ? 0 : p.s, st: 'done' }; }).filter((x) => x.code);
 }
-/**
- * What is told of a timeframe's pattern P beside its code: { name, yes (the price that confirms it), no (the one that ends it), over: price is beyond the first now, edges ([upper, lower]: what one without a side waits for),
- * also: a second pattern { code, dir, st } or null }; null: there is none. shapes: M5's own (shapesOf), which come before the engine's second; price: the price now.
- */
-function detailOf(P, shapes, price) {
-  const is = P && ALIVE.includes(P.st), other = (x) => x.code !== P.code || (x.dir !== 0 && x.dir !== P.dir), own = is ? shapes.find(other) : shapes[0]; if (!is && !own) return null;
-  const at = (p) => (is && Number.isFinite(p) ? Math.round(p) : null), yes = at(P?.trig), no = at(P?.out), pair = yes !== null && no !== null, two = is && !pair && P.edges?.every(Number.isFinite) ? P.edges.map(Math.round) : null, also = is ? own ?? P.also ?? null : own;
-  return { name: is ? P.name ?? P.code : null, yes: pair ? yes : null, no: pair ? no : null, over: pair && P.dir !== 0 && (Number.isFinite(price) ? P.dir * (price - P.trig) > 0 : P.st === 'done'), edges: two, also: also && { code: also.code, dir: also.dir, st: also.st } };
+/** A timeframe's second pattern { code, dir, st }, or null, beside its first P: M5's own (shapes: shapesOf's) before the Pattern Engine's second; never the first again. */
+function alsoOf(P, shapes) {
+  const is = P && ALIVE.includes(P.st), q = shapes.find((x) => !is || x.code !== P.code || (x.dir !== 0 && x.dir !== P.dir)) ?? (is ? P.also : null); return q ? { code: q.code, dir: q.dir, st: q.st } : null;
 }
 
-/** A timeframe's column: its cells, and how each of the table's signals leans there (−100 … +100, null: not known). shapes, price: detailOf's. */
-function column({ id }, t, pattern, foot, shapes = [], price = null) {
+/** A timeframe's column: its cells, and how each of the table's signals leans there (−100 … +100, null: not known). shapes: alsoOf's. */
+function column({ id }, t, pattern, foot, shapes = []) {
   const depths = ['micro', 'middle', 'main'], T = t?.trend, trend = Object.fromEntries(depths.map((d) => [d, T ? trustOf(T[d]) : null])), soon = id === 'M5' && T ? soonOf(T.main) : null; // (the next 30 minutes: only M5's was learnt)
   const P = pattern ?? t?.pattern ?? null, patt = P && P.st !== 'wait' ? { code: P.code, dir: P.dir, st: P.st } : null, F = foot ?? null, two = (pct) => (known(pct) ? 2 * (pct - 50) : null);
   const leans = {
@@ -104,7 +99,7 @@ function column({ id }, t, pattern, foot, shapes = [], price = null) {
   };
   return {
     id, v: mean(TABLE.map((k) => leans[k])), leans, trend, soon: soon && { side: soon.side, p: soon.p }, I: breakOf(t?.structure?.internal), E: breakOf(t?.structure?.external), score: t?.score ?? null, line: t?.line ?? null, range: t?.range ?? null,
-    pattern: patt, detail: detailOf(P, shapes, price), foot: F && { share: F.share, side: F.side, stuck: F.stuck },
+    pattern: patt, also: alsoOf(P, shapes), foot: F && { share: F.share, side: F.side, stuck: F.stuck },
   };
 }
 
@@ -122,7 +117,7 @@ export function answer(list) {
  */
 export function leanMeter(m, times = {}, raw = {}) {
   const live = m?.live === true, cells = (tf) => m.patternScore?.cells?.find((c) => c.tf === tf) ?? null, foot = (tf) => (m.foot && m.foot.word !== 'WAIT' ? m.foot.cells?.find((c) => c.id === tf) ?? null : null);
-  const cols = ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H2', 'H4'].map((id) => (live ? column({ id }, times[id], cells(id), foot(id), id === 'M5' ? shapesOf(m) : [], m.patternScore?.focus?.now ?? null) : column({ id }, null, null, null)));
+  const cols = ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H2', 'H4'].map((id) => (live ? column({ id }, times[id], cells(id), foot(id), id === 'M5' ? shapesOf(m) : []) : column({ id }, null, null, null)));
   const boxes = Object.fromEntries(BOXES.flatMap((b) => b.of).map((id) => { const x = live ? RULES[id](m, raw) : null; return [id, { v: x ? x.v : null, p: x?.p ?? null }]; }));
   const table = Object.fromEntries(TABLE.map((k) => [k, mean(cols.map((c) => c.leans[k]))])), P = m?.patternScore, F = m?.foot;
   if (live) {
