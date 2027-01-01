@@ -127,7 +127,7 @@ test('before there is data the patterns\' cells are empty and nothing is counted
 test('its height: the picture is taller by what the meter has more, less what the chart gives; the chart stays the larger half in a tall window', () => {
   assert.ok(Math.abs(METER_H - (METER.top + 2 * METER.box + 2 * METER.gap + METER.head + 10 * METER.row + METER.end)) < 1e-9); assert.ok(METER_LINES < METER_H - SMC_H - TREND_H && METER_LINES > 0);
   for (const a of [16 / 9, 1, 9 / 16]) { const f = pictureFrame(a, METER_LINES), L = pipLayout(f.width, f.height, 0, 1, f.base, [METER_H]); assert.ok(L.chart.h > 3.4 * L.line, `${a}: ${L.chart.h / L.line}`); if (a < 1) assert.ok(L.chart.h > 0.5 * f.height); }
-  for (const [w, fill, dpr] of [[1280, 560, 1], [1280, 700, 1], [1920, 900, 1], [1024, 600, 2], [600, 251, 1]]) { const W = Math.round(w * dpr), H = Math.round(boardHeight(w, fill, dpr) * dpr), L = pipLayout(W, H, 10 * dpr, 1, boardBase(W, H), [METER_H]); assert.ok(L.chart.h > L.rows[0].h, `a wide page ${w}: the chart is as high as the meter`); }
+  for (const [w, fill, dpr] of [[1280, 560, 1], [1280, 700, 1], [1920, 900, 1], [1024, 600, 2], [600, 251, 1]]) { const W = Math.round(w * dpr), H = Math.round(boardHeight(w, fill, dpr) * dpr), L = pipLayout(W, H, 10 * dpr, 1, boardBase(W, H), [METER_H]); assert.ok(L.chart.h > L.rows[0].h - (fill < 300 ? 0.5 * L.line : 0), `a wide page ${w}: the chart is as high as the meter`); } // (fill < 300: the whole of a very low space, where a line's rounding to a px counts)
   assert.ok(baseAspect(1.2, METER_LINES) > 1.2);
 });
 

@@ -1,5 +1,6 @@
 import { drawPip, lineOf, chartView, priceView, pipLayout, VIEW_MAX_STRETCH } from './pipDraw.js';
 import { METER_H } from './meterDraw.js';
+import { stretchHit, stretchRoom } from './stretchDraw.js';
 
 /*
  * The dashboard's chart, under the trading sessions: the floating window's picture (src/ui/pipDraw.js, the
@@ -27,8 +28,9 @@ import { METER_H } from './meterDraw.js';
  *  - Scrolls back over every finished candle the M5 engine has downloaded (1000, about 3½ days): no new request.
  *  - Its size: the whole width; the chart (the candles' box) CHART_SHARE of the height it would have if the
  *    picture filled the space left under the session card (that space at least the floating window's widest
- *    shape, at most its tallest), and the lines under it at their own size right under it: the picture ends
- *    above the window's bottom, so the page needs no scrolling on a phone.
+ *    shape, at most its tallest), and the lines under it at their own size right under it. The Stretch Channels stand in the
+ *    room that leaves free, so the candles stay (nearly) as high; the picture is never higher than that space, so the page
+ *    needs no scrolling on a phone.
  *  - No round numbers beside the candles (the owner's wish): with the meter the candles have the whole width. (A model without it has pipDraw's scale of round numbers there.)
  *  - The price scale is stretched where it always was: at the chart's right edge, as wide as the round numbers were (pipDraw's `grip`),
  *    now over the newest candles too. One finger dragged up there stretches it (the candles and everything on them taller), down squeezes it (shorter: more prices), around the middle of the chart, as on a trading
@@ -36,6 +38,8 @@ import { METER_H } from './meterDraw.js';
  *    The top line, the floating VOL / key-level line at the chart's bottom and the lines under it stay put.
  *  - Scrolled back (older candles) or on its own price scale, a small round button by the price scale takes the
  *    chart back to the newest candle with the scale fitted to the candles in a quick glide; there it hides.
+ *  - A tap on one of the four Stretch Channels (src/ui/stretchDraw.js): what that channel was under the finger (from when to when, how long, how far, what price did after it), or its levels, in one line in the hours' place, for
+ *    PICK_MS or until the next tap. A drag that begins there moves the chart as anywhere.
  *  - Not drawn while the page is hidden or the window is popped out (Document Picture-in-Picture keeps the
  *    session card alone, as before).
  */
@@ -61,22 +65,24 @@ export function boardBase(W, H) {
   return lineOf(W, base).line < lineOf(W, H).line ? base : H;
 }
 
-/** The chart's height (CSS px) in a picture w × h CSS px at dpr canvas px a CSS px, with the dashboard's lines under it. */
-function chartHeight(w, h, dpr) {
-  const W = Math.round(w * dpr), H = Math.round(h * dpr);
-  return pipLayout(W, H, RADIUS_CSS * dpr, ROWS.length, boardBase(W, H), ROWS).chart.h / dpr;
+/** In a picture w × h CSS px at dpr canvas px a CSS px, with the dashboard's lines under it: the chart's height and a line's (CSS px). */
+function chartIn(w, h, dpr) {
+  const W = Math.round(w * dpr), H = Math.round(h * dpr), L = pipLayout(W, H, RADIUS_CSS * dpr, ROWS.length, boardBase(W, H), ROWS);
+  return { h: L.chart.h / dpr, line: L.line / dpr };
 }
 
 /**
  * The picture's height (CSS px) for a width and the space it would fill: its chart CHART_SHARE as high as in the
- * filling picture, the lines under it at their own size (the chart grows with the picture's height: found by halving).
+ * filling picture, the lines under it at their own size (the chart grows with the picture's height: found by halving);
+ * and the Stretch Channels' strip on top of that, as far as the space goes.
  */
 export function boardHeight(w, fill, dpr = 1) {
-  const want = CHART_SHARE * chartHeight(w, fill, dpr);
+  const full = chartIn(w, fill, dpr), want = CHART_SHARE * full.h, strip = stretchRoom(full.h, full.line);
   let lo = 0, hi = fill;
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
-    if (chartHeight(w, mid, dpr) < want) lo = mid; else hi = mid;
+    const c = chartIn(w, mid, dpr);
+    if (c.h - strip * c.line < want) lo = mid; else hi = mid;
   }
   return Math.round(hi);
 }
@@ -92,6 +98,8 @@ export const DRAG_SLOP = 8;
 export const SCALE_DRAG = 2;
 /** A tap on the price scale: at most this long (ms) and this far (CSS px); two within DOUBLE_TAP ms fit the scale to the candles. */
 const TAP_MS = 300, TAP_PX = 10, DOUBLE_TAP = 350;
+/** What a tap on a Stretch Channel tells stays this long (ms). */
+export const PICK_MS = 15_000;
 /** The button's size and its distance from the price scale and the chart's bottom (CSS px). */
 const LIVE_SIZE = 34, LIVE_GAP = 8;
 
@@ -151,6 +159,7 @@ export class ChartBoard {
     this.model = null;
     this.view = { zoom: 1, back: null, price: null };
     this.info = null; // the view as last drawn (pipDraw's L.view)
+    this.pick = null; // the Stretch Channel and the candle tapped last ({ id, t }), while it is told
     this.pointers = new Map();
     this.css = { w: 0, h: 0 };
     if (!el) return;
@@ -225,7 +234,7 @@ export class ChartBoard {
     const slot0 = Math.max(5, 0.4 * lineOf(width, boardBase(width, height)).line);
     const view = { slot: slot0 * this.view.zoom, offset: offsetIn(this.view.back, this.#candles()), price: this.view.price };
     let L;
-    try { L = drawPip(this.ctx, this.model, { width, height, radius: RADIUS_CSS * this.dpr, base: boardBase(width, height), view }); } catch { return; }
+    try { L = drawPip(this.ctx, this.model, { width, height, radius: RADIUS_CSS * this.dpr, base: boardBase(width, height), view, pick: this.pick }); } catch { return; }
     this.info = L.view ?? null;
     if (!this.info) return;
     // the touch layers exactly over the chart's box: the candles, and the price scale's place at the right edge
@@ -296,7 +305,7 @@ export class ChartBoard {
     if (pts.length === 1 && pts[0].scale) {
       this.gesture = { kind: 'scale', x: pts[0].x, y: pts[0].y, t, far: 0, price };
     } else if (pts.length === 1) {
-      this.gesture = { kind: 'drag', x: pts[0].x, y: pts[0].y, offset: I.offset, free: I.price != null && Boolean(price), y0: pts[0].y, price,
+      this.gesture = { kind: 'drag', x: pts[0].x, y: pts[0].y, offset: I.offset, free: I.price != null && Boolean(price), y0: pts[0].y, price, t, far: 0,
         samples: [{ t, offset: I.offset }] };
     } else {
       const [a, b] = pts, cx = (a.x + b.x) / 2;
@@ -326,6 +335,7 @@ export class ChartBoard {
       this.#set(I.offset, I.slot, price);
     } else if (g.kind === 'drag') {
       const p = this.pointers.values().next().value;
+      g.far = Math.max(g.far, Math.hypot(p.x - g.x, p.y - g.y0));
       // up or down: at once on the chart's own scale; on the fitted one once the finger has gone up or down on purpose
       const dy0 = Math.abs(p.y - g.y0), dx0 = Math.abs(p.x - g.x);
       if (!g.free && g.price && dy0 >= DRAG_SLOP && dy0 >= 0.5 * dx0) Object.assign(g, { free: true, y: p.y, price: I.price ?? I.fit });
@@ -354,7 +364,9 @@ export class ChartBoard {
     delete this.touch.dataset.drag;
     delete this.scale.dataset.drag;
     this.gesture = null;
-    if (g?.kind === 'scale' && e.type !== 'pointercancel' && e.type !== 'lostpointercapture') this.#tapScale(g);
+    const lifted = e.type !== 'pointercancel' && e.type !== 'lostpointercapture';
+    if (lifted && g && g.kind !== 'pinch' && this.#tapChannel(g)) return;
+    if (g?.kind === 'scale' && lifted) this.#tapScale(g);
     if (g?.kind !== 'drag' || e.type === 'pointercancel') return;
     // a fling: the speed of the last 100 ms, if the finger was still moving when it lifted
     const s = g.samples, a = s[0], b = s.at(-1), now = performance.now();
@@ -375,6 +387,19 @@ export class ChartBoard {
       this.glideFrame = requestAnimationFrame(step);
     };
     this.glideFrame = requestAnimationFrame(step);
+  }
+
+  /** A tap (short, still) on a Stretch Channel: what it was there is told, a second one on the same ends that. → it was one. Any other tap ends it too. */
+  #tapChannel(g) {
+    if (performance.now() - g.t > TAP_MS || g.far > TAP_PX) return false;
+    const r = this.canvas.getBoundingClientRect(), k = this.canvas.width / (r.width || 1), I = this.info, B = I?.stretch;
+    const hit = B ? stretchHit(B, (g.x - r.left) * k, ((g.y0 ?? g.y) - r.top) * k, { mid: B.mid, slot: I.slot, t: B.t }) : null, was = this.pick;
+    if (!hit && !was) return false;
+    clearTimeout(this.pickTimer);
+    this.pick = hit && !(was?.id === hit.id && was.t === hit.t) ? hit : null;
+    if (this.pick) this.pickTimer = setTimeout(() => { this.pick = null; this.#redraw(); }, PICK_MS);
+    this.#redraw();
+    return Boolean(hit);
   }
 
   /** A tap on the price scale (short, still); the second of two close together fits the scale to the candles. */
