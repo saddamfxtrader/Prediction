@@ -75,7 +75,7 @@ globalThis.document = {
 };
 
 const { drawPip, pipLayout, CANDLE_EDGE, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_REASONS, RSI_COLORS, engineExtra, METER_LINES, flowOf, FLOW_WORDS, FLOW_SOURCES, FLOW_OTHER } = await import('../src/ui/pipDraw.js');
-const { PRICE_LINE } = await import('../src/ui/priceLine.js');
+const { priceWidth } = await import('../src/ui/priceLine.js');
 const { RANGE_COLORS, rangeEdge, rangePoc, lastBroken } = await import('../src/ui/rangeDraw.js');
 const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
 const { VideoPip, pictureSize, pictureFrame, pipFrame, baseAspect, windowCssWidth, PIP_SHAPE, PIP_BOX } = await import('../src/ui/videoPip.js');
@@ -770,13 +770,13 @@ test('chart: green and red candles that fit, the newest at the right edge, a whi
   const body = rects.reduce((a, r) => (r[1] + r[3] > a[1] + a[3] ? r : a));
   assert.equal(body[5], COLORS.bull, 'the running candle is up');
   assert.ok(L.chart.x + L.chart.w - (body[1] + body[3]) < slot, 'at the right edge');
-  // the price line (pure white: tests/candlesOnTop.test.js): twice as thick as the faint one it was (4 px at 1280 × 720), at the running candle's close
-  const priceW = PRICE_LINE.width * L.line;
+  // the price line (pure white: tests/candlesOnTop.test.js): thin (2 px at 1280 × 720), at the running candle's close
+  const priceW = priceWidth(L.line);
   const isLine = ([n, x, , w, h]) => n === 'fillRect' && x === L.chart.x && w === L.chart.w && Math.abs(h - priceW) < 1e-6, line = c.calls.find(isLine);
   assert.ok(line, 'the price line');
-  assert.ok(priceW > 3 && priceW < 5, `${priceW} px`);
+  assert.ok(priceW === 2, `${priceW} px`);
   const body1 = rects.reduce((a, r) => (r[1] + r[3] > a[1] + a[3] ? r : a));
-  assert.ok(Math.abs(line[2] + priceW / 2 - body1[2]) < 1e-6, 'at the price now (the running candle closes up, at its body top)');
+  assert.ok(Math.abs(line[2] + priceW / 2 - body1[2]) <= 0.5 + 1e-6, 'at the price now (the running candle closes up, at its body top)');
   const still = recorder();
   drawPip(still, model({ chart: chartOf(candles(5), null) }), { width: 1280, height: 720 });
   assert.ok(!still.calls.some(isLine), 'no line without a running candle');

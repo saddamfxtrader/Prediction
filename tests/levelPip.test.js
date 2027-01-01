@@ -231,7 +231,7 @@ test('the dots in the label: as many filled as the level is important', () => {
 
 /** The line at the price now: its height y, the room it keeps (r at each side), and where the running candle's prices reach from it: { y, r, top, low }. level: the key level's { price, y }. */
 function nowOf(c, L, level, b = running) {
-  const bar = c.bars.filter((q) => q.color === PRICE_LINE.color && Math.abs(q.w - L.chart.w) < 1e-6).at(-1), y = bar.y + bar.h / 2, k = (level.y - y) / (level.price - b.c), r = (PRICE_LINE.width / 2 + PRICE_LINE.edge + PRICE_LINE.air) * L.line;
+  const bar = c.bars.filter((q) => q.color === PRICE_LINE.color && Math.abs(q.w - L.chart.w) < 1e-6).at(-1), y = bar.y + bar.h / 2, k = (level.y - y) / (level.price - b.c), r = (PRICE_LINE.width / 2 + PRICE_LINE.air) * L.line;
   return { y, r, top: y + k * (b.h - b.c), low: y + k * (b.l - b.c) };
 }
 /** True when that line comes onto the box, at the price now or (candle) at any price of the running candle. */

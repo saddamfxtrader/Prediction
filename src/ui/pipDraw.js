@@ -3,7 +3,7 @@
  * Only canvas calls: no DOM, so tests can run it on a recording fake context.
  *  - The M5 live candle chart fills the picture: its label (top left), the time left until the
  *    running candle closes (top right, "3:42"), the candles (green up, red down, grey unchanged;
- *    the running one on the right moves with the price) and a white line at the price now (src/ui/priceLine.js).
+ *    the running one on the right moves with the price) and a thin white line at the price now (src/ui/priceLine.js).
  *  - THE CANDLES ARE ALWAYS ON TOP, and over them only the line at the price now: they are drawn last (candles), over every line, mark, word, label, tile and plate of the chart, each on
  *    a thin dark edge. Nothing ever hides a candle, however small the window is; what stands where a candle is, is hidden by it. Where
  *    this file says that something is over something else, or behind the candles, it is under them all the same.
@@ -1094,7 +1094,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   clipOn();
   candles(c, list, { midOf: (i) => midOf(i0 + i), py, slot, line, box: { x0: area.x, x1: right, y0: area.y, y1: area.y + area.h } });
   clipOff();
-  if (priced) priceLine(c, priceY, area, line, COLORS.bg); // and the line at the price now over them: nothing hides it
+  if (priced) priceLine(c, priceY, area, line); // and the line at the price now over them: nothing hides it
   return seenView;
 }
 

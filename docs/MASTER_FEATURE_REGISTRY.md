@@ -3720,8 +3720,8 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 333. **Current Price Line**
      - Feature ID: `PIC-009`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Candle Chart Module
-     - File: `src/ui/priceLine.js` (`PRICE_LINE`, `priceLine`, `priceRoom`, `clearOfPrice`), `src/ui/pipDraw.js` (`candleChart`)
-     - কাজ: এখনকার দামে একটি মোটা, একদম সাদা লাইন, চার্টের সবকিছুর ওপরে (ক্যান্ডেলেরও); দাম কোনো লেখার কাছে এলে লেখা সরে জায়গা দেয়।
+     - File: `src/ui/priceLine.js` (`PRICE_LINE`, `priceWidth`, `priceLine`, `priceRoom`, `clearOfPrice`), `src/ui/pipDraw.js` (`candleChart`)
+     - কাজ: এখনকার দামে একটি চিকন, একদম সাদা লাইন (কালো কিনারা ছাড়া), চার্টের সবকিছুর ওপরে (ক্যান্ডেলেরও); দাম কোনো লেখার কাছে এলে লেখা সরে জায়গা দেয়।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `PIC-008` Live M5 Candlestick Chart
 
