@@ -7,12 +7,16 @@ import { drawPip, CORNER_CSS, engineExtra, METER_LINES } from './pipDraw.js';
  * The floating window is a live picture (it cannot be tapped into); closing it returns.
  * What it shows: the M5 chart and under it the meter (src/ui/pipDraw.js),
  * painted edge to edge and clear of the rounded corners. Its candles are narrower than the dashboard's (PIP_ZOOM); everything else has the same size.
- * The window is always tall and narrow, 2:3 (PIP_SHAPE, the owner's choice): a phone shapes its window like the video, so the picture has one size from the first frame on and never
- * takes over a shape the phone reports. (It did once: then the window and the picture followed each other, and it came up tall one time and square the next.)
+ * The window is always tall and narrow, 2:3 (PIP_SHAPE, the owner's choice). Chrome on Android opens it in the shape of the video ELEMENT's box on the page, in device pixels rounded outwards
+ * (PictureInPictureActivity.createActivity), and only then asks the phone for the video's own shape, which some phones (an OPPO A6) do not follow any more. So both are 2:3 from the start: the hidden
+ * element (PIP_BOX; when it was 1 × 1 px its box came out as 2 × 2 device pixels, a square window, or now and then as 2 × 3) and the picture, one size from the first frame on, whatever shape the phone
+ * reports (Chrome stretches the picture to the window).
  */
 const FPS_MS = 500;
 /** The floating window's shape, width ÷ height: tall and narrow, always. */
 export const PIP_SHAPE = 2 / 3;
+/** The hidden video element's size on the page, CSS px: the shape the window opens in. Multiples of 16, so whole device pixels at every usual pixel ratio. */
+export const PIP_BOX = Object.freeze({ width: 160, height: 240 });
 /** A picture's base shape when none is given. */
 const ASPECT = 16 / 9;
 /** About 0.9 megapixels at any shape (1280 × 720 at 16:9): sharp text when the window is enlarged. */
@@ -112,8 +116,9 @@ export class VideoPip {
     Object.assign(video, { muted: true, playsInline: true, autoplay: true });
     video.setAttribute('playsinline', '');
     video.setAttribute('muted', '');
-    // Must be in the DOM (iOS) but invisible; 1px keeps it "rendered".
-    video.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;';
+    video.setAttribute('aria-hidden', 'true');
+    // Must be in the DOM (iOS) and in the window's shape (Android), but invisible and out of every tap's way. At the top left: a box that begins outside the screen is not taken.
+    video.style.cssText = `position:fixed;left:0;top:0;width:${PIP_BOX.width}px;height:${PIP_BOX.height}px;object-fit:fill;opacity:0;pointer-events:none;`;
     document.body.append(video);
     this.video = video;
     // Prime the stream now so the click can go straight to Picture-in-Picture (iOS needs that).
