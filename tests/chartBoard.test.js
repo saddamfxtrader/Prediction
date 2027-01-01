@@ -57,6 +57,7 @@ function recorder() {
 const { drawPip, chartView, priceView, VIEW_MIN_SLOT, VIEW_MAX_ZOOM, VIEW_MAX_STRETCH, VIEW_KEEP, CANDLE_BODY, COLORS, chartOf, smcOf, statusOf, volOf, lineOf, pipLayout, LEVEL_GUTTER, LEVEL_COLORS,
   scaleStep, SCALE_STEPS, SCALE_SIZE, SCALE_GAP } = await import('../src/ui/pipDraw.js');
 const { METER_H } = await import('../src/ui/meterDraw.js');
+const { PRICE_LINE } = await import('../src/ui/priceLine.js');
 const { RANGE_COLORS } = await import('../src/ui/rangeDraw.js');
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { trendlineHistory, trendlineReading } = await import('../src/analyzers/trendlines.js');
@@ -358,7 +359,7 @@ test('what is off the window does not set the scale and gets no word; the price 
     // at the newest: the CHoCH / BOS words and the price line
     let { c, L } = render(m, {}, aspect);
     const words = (cc) => cc.texts.filter((t) => /CHoCH|BOS/.test(t.str));
-    const priceLine = (cc, LL) => cc.bars.filter((b) => b.color === COLORS.text && Math.abs(b.x - LL.chart.x) < e && Math.abs(b.w - LL.chart.w) < e);
+    const priceLine = (cc, LL) => cc.bars.filter((b) => b.color === PRICE_LINE.color && Math.abs(b.x - LL.chart.x) < e && Math.abs(b.w - LL.chart.w) < e);
     assert.ok(words(c).length >= 1, 'the words at the newest');
     assert.equal(priceLine(c, L).length, 1, 'the price line at the newest');
     // scrolled back past the leg (the structure lines and the running candle are off to the right): no word, the scale is the candles'
@@ -551,7 +552,7 @@ test('the chart moved up or down (its own price scale): the scale shows the pric
         }
         assert.deepEqual(scaleLabels(c).map((x) => x.value).sort((x, y) => x - y), want.sort((x, y) => x - y), at);
         // the price line only while the price now is on the chart
-        const priceBar = c.bars.some((x) => x.color === COLORS.text && x.w === A.w);
+        const priceBar = c.bars.some((x) => x.color === PRICE_LINE.color && x.w === A.w);
         const edge = Math.min(Math.abs(priceY - A.y), Math.abs(priceY - A.y - A.h)) < 1e-6; // (the price now right at an edge: either is right)
         if (!edge) assert.equal(priceBar, priceShown, `${at}: the price line`);
         // every object, a key level here and there: the rules hold; a word only for a structure line on the chart

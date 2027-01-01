@@ -4,7 +4,7 @@
 
 - মোট: **৪৩টি Engine**, **৯২টি Module**, **৪২৫টি Feature**
 - যাচাই: প্রতিটি File Path ও ফাংশনের নাম এই সংস্করণের কোডে আছে কি না, script দিয়ে মেলানো হয়েছে
-- টেস্ট: `npm test`-এ ১,০৬৫টির সবগুলো পাস (১ জানুয়ারি ২০২৭)
+- টেস্ট: `npm test`-এ ১,০৭০টির সবগুলো পাস (১ জানুয়ারি ২০২৭)
 
 ## কীভাবে ব্যবহার করবেন
 
@@ -3720,8 +3720,8 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 333. **Current Price Line**
      - Feature ID: `PIC-009`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Candle Chart Module
-     - File: `src/ui/pipDraw.js` (`priceWidth`, `candleChart`)
-     - কাজ: এখনকার দামে একটি সরু হালকা লাইন।
+     - File: `src/ui/priceLine.js` (`PRICE_LINE`, `priceLine`, `priceRoom`, `clearOfPrice`), `src/ui/pipDraw.js` (`candleChart`)
+     - কাজ: এখনকার দামে একটি মোটা, একদম সাদা লাইন, চার্টের সবকিছুর ওপরে (ক্যান্ডেলেরও); দাম কোনো লেখার কাছে এলে লেখা সরে জায়গা দেয়।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `PIC-008` Live M5 Candlestick Chart
 

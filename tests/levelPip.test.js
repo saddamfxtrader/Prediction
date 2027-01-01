@@ -41,6 +41,7 @@ function recorder() {
 }
 
 const { drawPip, pipLayout, COLORS, TREND_COLORS, chartOf, smcOf, statusOf, volOf, levelOf, LEVEL_COLORS, LEVEL_CAP_ATR } = await import('../src/ui/pipDraw.js');
+const { PRICE_LINE } = await import('../src/ui/priceLine.js');
 const { RANGE_COLORS, rangeEdge } = await import('../src/ui/rangeDraw.js');
 const { pictureSize } = await import('../src/ui/videoPip.js');
 const { ROLES, STATES } = await import('../src/analyzers/levels.js');
@@ -228,20 +229,32 @@ test('the dots in the label: as many filled as the level is important', () => {
   }
 });
 
-test('the label stands in the middle of its line, or, at the chart\'s edges, with the line still running through it; over the line, under the candles', () => {
-  const lo = Math.min(...CHART.map((b) => b.l), running.l);
-  for (const aspect of SHAPES) for (const price of [100_050, 99_990, lo, lo + 1]) {
+/** The line at the price now: its height y, the room it keeps (r at each side), and where the running candle's prices reach from it: { y, r, top, low }. level: the key level's { price, y }. */
+function nowOf(c, L, level, b = running) {
+  const bar = c.bars.filter((q) => q.color === PRICE_LINE.color && Math.abs(q.w - L.chart.w) < 1e-6).at(-1), y = bar.y + bar.h / 2, k = (level.y - y) / (level.price - b.c), r = (PRICE_LINE.width / 2 + PRICE_LINE.edge + PRICE_LINE.air) * L.line;
+  return { y, r, top: y + k * (b.h - b.c), low: y + k * (b.l - b.c) };
+}
+/** True when that line comes onto the box, at the price now or (candle) at any price of the running candle. */
+const nowOn = (n, box, candle = false) => box.y1 > (candle ? n.top : n.y) - n.r + 1e-6 && box.y0 < (candle ? n.low : n.y) + n.r - 1e-6;
+
+test('the label stands in the middle of its line, or, at the chart\'s edges, with the line still running through it, unless the line at the price now comes there; over the line, under the candles', () => {
+  const lo = Math.min(...CHART.map((b) => b.l), running.l); let clear = 0;
+  for (const aspect of SHAPES) for (const price of [99_950, 100_050, 99_990, lo, lo + 1]) {
     const { c, L } = render(model(lv(price)), aspect), A = areaOf(L), { box } = labelOf(c), y = violetStrokes(c)[0].pts[0][1], mid = (box.y0 + box.y1) / 2;
     assert.equal(box.x0, A.x, 'at the left edge');
+    const h = box.y1 - box.y0, now = nowOf(c, L, { price, y }), own = Math.min(Math.max(y - h / 2, A.y), A.y + A.h - h);
+    if (nowOn(now, { y0: own, y1: own + h }, true)) { assert.ok(!nowOn(now, box), 'clear of the price now'); assert.ok(Math.abs(mid - y) < 2 * h + now.r, 'next to its line'); continue; }
+    clear++;
     assert.ok(y >= box.y0 - 1e-6 && y <= box.y1 + 1e-6, 'on its line');
     if (y - A.y > 1.5 * L.line && A.y + A.h - y > 0.5 * L.line) assert.ok(Math.abs(mid - y) < 1e-6, 'its middle on the line');
     const at = c.calls.findIndex(([n, color]) => n === 'fill' && color === LEVEL_COLORS.tab);
     assert.ok(at >= 0 && at < c.calls.findIndex((x) => x[0] === 'rect' && [COLORS.bg, COLORS.bull, COLORS.bear, COLORS.na].includes(x[5])), 'under the candles');
     assert.ok(at > c.calls.findIndex(([n, color]) => n === 'stroke' && VIOLET.test(color)), 'over its line');
   }
+  assert.ok(clear > 2 * SHAPES.length, `${clear}`);
 });
 
-test('the label never lies on the rows at the top left (the volatility, M1 and M15): under them, further right along its line, or under them on a stem', () => {
+test('the label never lies on the rows at the top left (the volatility, M1 and M15): under them, further right along its line, or under them on a stem (or beside its line, where the line at the price now comes onto it)', () => {
   const tl = (n) => ({ lines: Array.from({ length: n }, (_, i) => ({ d: i % 2 ? -1 : 1, st: 'broken', n: 5, x: -1.2, live: null, sure: true, fails: 2 })) }), seen = new Set();
   const top = Math.max(...CHART.map((b) => b.h), running.h);
   for (const aspect of SHAPES) for (const [a, b] of [[0, 0], [1, 1], [3, 1], [1, 3], [3, 3]]) for (let price = top + 38; price > 99_960; price -= 4) {
@@ -250,12 +263,15 @@ test('the label never lies on the rows at the top left (the volatility, M1 and M
     assert.ok(rows.some((t) => t.str === 'VOL') && rows.some((t) => t.str === 'M15'), at);
     for (const t of rows) assert.ok(!overlap(t, box), `${at}: on "${t.str}"`);
     assert.ok(box.x1 <= A.x + 0.75 * A.w + 1e-6, `${at}: the newest candles are free`);
+    const h = box.y1 - box.y0, now = Math.abs(price - running.c) > 1e-6 ? nowOf(c, L, { price, y }) : null, off = Math.max(box.y0 - y, y - box.y1);
+    if (now) assert.ok(!nowOn(now, box), `${at}: clear of the line at the price now`);
+    if (off > 1e-6 && off < h && now && [-1, 1].some((s) => nowOn(now, { y0: box.y0 + s * (h + 2 * now.r), y1: box.y1 + s * (h + 2 * now.r) }, true))) { seen.add('beside'); continue; }
     if (box.x0 > A.x) { seen.add('right'); assert.ok(Math.abs((box.y0 + box.y1) / 2 - y) < 0.5 * (box.y1 - box.y0) + 1e-6, `${at}: on its line`); continue; }
     if (y >= box.y0 - 1e-6) { seen.add('on'); assert.ok(y <= box.y1 + 1e-6, at); continue; }
     seen.add('stem'); // tied to its line by a thin upright stroke
     assert.ok(c.bars.some((q) => VIOLET.test(rgbOf(q.color)) && Math.abs(q.y - y) < 1e-6 && Math.abs(q.y + q.h - box.y0) < 1e-6 && q.x > box.x0 && q.x < box.x1 && q.w < 0.05 * L.line), `${at}: the stem`);
   }
-  assert.deepEqual([...seen].sort(), ['on', 'right', 'stem']);
+  assert.deepEqual([...seen].sort(), ['beside', 'on', 'right', 'stem']);
 });
 
 test('ranges and structure words: whole and clear of the label', () => {

@@ -3,8 +3,8 @@
  * Only canvas calls: no DOM, so tests can run it on a recording fake context.
  *  - The M5 live candle chart fills the picture: its label (top left), the time left until the
  *    running candle closes (top right, "3:42"), the candles (green up, red down, grey unchanged;
- *    the running one on the right moves with the price) and a faint thin line at the price now.
- *  - THE CANDLES ARE ALWAYS ON TOP: they are drawn last (candles), over every line, mark, word, label, tile and plate of the chart, each on
+ *    the running one on the right moves with the price) and a white line at the price now (src/ui/priceLine.js).
+ *  - THE CANDLES ARE ALWAYS ON TOP, and over them only the line at the price now: they are drawn last (candles), over every line, mark, word, label, tile and plate of the chart, each on
  *    a thin dark edge. Nothing ever hides a candle, however small the window is; what stands where a candle is, is hidden by it. Where
  *    this file says that something is over something else, or behind the candles, it is under them all the same.
  *  - Top centre, between the label and the time left, a small status badge (statusOf): a shape and
@@ -153,6 +153,7 @@ import { absorbOf, absorbWall, absorbPlace, absorbRow } from './absorbDraw.js';
 import { touchOf, touchWidth, touchPart, touchStrip } from './touchDraw.js';
 import { breaksOf, breakBeads, breakPlaces, breakWords } from './breakDraw.js';
 import { eventOf, eventPlace, eventMark } from './eventDraw.js';
+import { priceLine, priceRoom, clearOfPrice } from './priceLine.js';
 import { smcSignalOf, smcPicture } from './smcDraw.js';
 import { drawMeter, drawQuiet, METER, METER_H } from './meterDraw.js';
 
@@ -573,9 +574,6 @@ function rangeSpan(list, r) {
   const iOut = out ? list.findIndex((b) => b.t === out.t) : -1;
   return { i0, i1, iOut, out };
 }
-
-/** The width of the line at the price now: 2 px in a 1280 × 720 picture. */
-const priceWidth = (line) => Math.max(1, 0.025 * line);
 
 /**
  * A small ▲ (up) or ▼ (down) beyond the breakout candle, inside the area: the other side when no
@@ -1030,18 +1028,22 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const oddsAt = ex.odds !== undefined && leftW ? oddsPlace(c, { right: Math.min(head.x + head.w, right - 0.02 * line), clock: measure(c, '0:00', ls), top: area.y, line }, measure) : null;
   const poolAt = ex.liquidity !== undefined && oddsAt ? liquidityPlace(c, { odds: oddsAt, line }, measure) : null;
   const fireAt = HT && oddsAt ? overheatPlace({ beside: poolAt ?? oddsAt, line }) : null; // Overheat: only while it is hot
-  const tab = LV ? levelTab(c, LV, lvAt, { y: py(LV.price), area: ex.meter && SM ? { ...area, h: area.h - 0.16 * line } : area, right, line, rows: taken, touch: ex.touch ?? null, clear: fireAt ? { ...fireAt, x1: (poolAt ?? fireAt).x1 } : poolAt }) : null;
+  // the price now: a line across the chart, drawn after all the rest (with a view, only while it is on the scale of the candles shown); what is written makes room for it
+  const priceY = Number.isFinite(ch.price) ? py(ch.price) : NaN;
+  const priced = Number.isFinite(ch.price) && ch.running && (!V || (priceY >= area.y && priceY <= area.y + area.h));
+  const now = priced ? priceRoom(priceY, objs.at(-1), { py, area, line }) : null;
+  const tab = LV ? levelTab(c, LV, lvAt, { now, y: py(LV.price), area: ex.meter && SM ? { ...area, h: area.h - 0.16 * line } : area, right, line, rows: taken, touch: ex.touch ?? null, clear: fireAt ? { ...fireAt, x1: (poolAt ?? fireAt).x1 } : poolAt }) : null;
   if (tab) tab.stemBy = beside.x - area.x; // (its stem stays in the gap after the rows' M1 and M15, which stand that much further right)
   // the Close Odds right under the time left, Draw on Liquidity left of it and Overheat left of both: every word and plate keeps clear of their places (that label never comes so far as the first, and turns under the rows before the others)
   if (oddsAt) taken.push(oddsAt);
   if (poolAt) taken.push(poolAt);
   if (fireAt) taken.push(fireAt);
-  const absorbAt = ex.absorb ? absorbPlace(c, ex.absorb, { tab, area: ex.meter && SM ? { ...area, h: area.h - 0.06 * line } : area, right, line, rows: taken }) : null; // the level on M1 to H4: a small row at its label
+  const absorbAt = ex.absorb ? absorbPlace(c, ex.absorb, { now, tab, area: ex.meter && SM ? { ...area, h: area.h - 0.06 * line } : area, right, line, rows: taken }) : null; // the level on M1 to H4: a small row at its label
   const topWords = tab && tab.y0 < area.y + 2 * line ? [...taken, tab] : [...taken]; // (what the five-minute call's plate at the top right keeps clear of; the CHoCH / BOS words are added to `taken` below)
   if (tab) taken.push(tab);
   if (absorbAt) { taken.push(absorbAt); if (absorbAt.y0 < area.y + 2 * line) topWords.push(absorbAt); }
-  if (SM) taken.push(...SM.place(c, Object.assign(smG, { rimmed, taken: [...taken], topWords, tiles: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), foot: ex.foot || whaleAt, event: eventAt, lower: ex.meter ? smcOver(area.h / line) : under, five: FV, breaks: ex.breaks }))); // what SMC Confluence takes on the chart, clear of all of that: the CHoCH / BOS words keep clear of it
-  const BW = ex.breaks ? { py, midOf, objs, area, right, slot, line } : null, breakClear = [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean); // the Break Watch: its beads under the key level's label, its words clear of it
+  if (SM) taken.push(...SM.place(c, Object.assign(smG, { now, rimmed, taken: [...taken], topWords, tiles: [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean), foot: ex.foot || whaleAt, event: eventAt, lower: ex.meter ? smcOver(area.h / line) : under, five: FV, breaks: ex.breaks }))); // what SMC Confluence takes on the chart, clear of all of that: the CHoCH / BOS words keep clear of it
+  const BW = ex.breaks ? { now, py, midOf, objs, area, right, slot, line } : null, breakClear = [tab, absorbAt, oddsAt, poolAt, fireAt].filter(Boolean); // the Break Watch: its beads under the key level's label, its words clear of it
   if (BW) taken.push(...breakPlaces(c, ex.breaks, BW, { taken: breakClear, measure })); // (and the CHoCH / BOS words clear of its)
   const wordArea = gut ? { ...area, w: area.w - gut } : area; // the words stay out of the price column
   // (with a view: a word only for a line in the window, centred on its part there)
@@ -1051,24 +1053,14 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const boxes = worded.some(({ b }) => b.level) ? list.flatMap((b, i) => { // the candles (and the volume profiles), for the words to keep clear of
     const m = midOf(i0 + i), bx = Math.max(1, slot * CANDLE_BODY) / 2, wx = Math.max(1, slot * WICK_BODY / 4) / 2;
     return [{ x0: m - bx, x1: m + bx, y0: py(Math.max(b.o, b.c)), y1: py(Math.min(b.o, b.c)) }, { x0: m - wx, x1: m + wx, y0: py(b.h), y1: py(b.l) }];
-  }).concat(profiles) : [];
+  }).concat(profiles, now ? [now.candle] : []) : []; // (and the line at the price now)
   if (BW) { clipOn(); breakBeads(c, ex.breaks, BW); clipOff(); } // (under those words)
   structureWords(c, worded, { py, area: wordArea, line, taken, candles: boxes, lines: [...rules, ...(tlG ? trendSegments(TL, tlG) : []), ...(adx ? adxSegments(adx) : [])], colors: COLORS, text: boxes.length ? rimmed : text, measure });
-  // the price now: a faint thin line across the chart (with a view, only while it is on the scale of the candles shown)
-  const priceY = Number.isFinite(ch.price) ? py(ch.price) : NaN;
-  const priceLine = Number.isFinite(ch.price) && ch.running && (!V || (priceY >= area.y && priceY <= area.y + area.h));
-  if (priceLine) {
-    const was = c.globalAlpha, price = priceWidth(line);
-    c.globalAlpha = was * 0.35;
-    c.fillStyle = COLORS.text;
-    c.fillRect(area.x, py(ch.price) - price / 2, area.w, price);
-    c.globalAlpha = was;
-  }
   if (tab) tabFront(c, LV, tab, line);
   if (absorbAt) absorbRow(c, ex.absorb, absorbAt, line, { text, roundRect, colors: { plate: LEVEL_COLORS.tab, rim: alpha(tab.tone, 0.45), name: COLORS.muted, line: LEVEL_COLORS.line } });
   // the dashboard's price scale: round numbers in the column, clear of the key level's line
   // (hi and lo: the prices at the box's top and bottom)
-  if (V && scaled) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area, gut, line, levelY: lvAt?.scale ? py(LV.price) : null, priceY: priceLine ? priceY : null });
+  if (V && scaled) priceScale(c, { py, pxPer: area.h / (hi - lo), hi, lo, area, gut, line, levelY: lvAt?.scale ? py(LV.price) : null, priceY: priced ? priceY : null });
   if (BW) breakWords(c, ex.breaks, BW, { taken: breakClear, text, measure, roundRect });
   const behind = (at) => list.some((b, i) => { const m = midOf(i0 + i); return m + slot / 2 > at.x0 && m - slot / 2 < at.x1 && py(b.h) < at.y1 && py(b.l) > at.y0; }); // a candle reaches up to a tile
   if (oddsAt && ex.odds) oddsTile(c, ex.odds, oddsAt, line, behind(oddsAt), { text, rimmed, measure, roundRect });
@@ -1084,7 +1076,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
     const column = (b, i) => { const m = midOf(i0 + i), bx = Math.max(1, slot * CANDLE_BODY) / 2, wx = Math.max(1, slot * WICK_BODY / 4) / 2; // (body and wick)
       return ch.running && i0 + i === objs.length - 1 ? [{ x0: m - bx, x1: m + bx, y0: area.y, y1: area.y + area.h }]
         : [{ x0: m - bx, x1: m + bx, y0: py(Math.max(b.o, b.c)), y1: py(Math.min(b.o, b.c)) }, { x0: m - wx, x1: m + wx, y0: py(b.h), y1: py(b.l) }]; };
-    names = patternNames(c, named, { area: wordArea, line, taken: [...taken, ...(plateAt ? [plateAt] : [])], candles: list.flatMap(column),
+    names = patternNames(c, named, { area: wordArea, line, taken: [...taken, ...(plateAt ? [plateAt] : [])], candles: [...list.flatMap(column), ...(now ? [now.candle] : [])],
       lines: [...rules, ...(tlG ? trendSegments(TL, tlG) : []), ...(adx ? adxSegments(adx) : [])], text: rimmed, measure });
   }
   // how sure each trend line is, in it near its head: clear of all of that (none of it moves for a number)
@@ -1097,10 +1089,11 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (eventAt) eventMark(c, ex.event, eventAt, line, { text, measure, roundRect }); // the Event Risk Clock, under it
   tenAt(c, ex.ten, head, ls, labelW, leftW, badgeEnd); // the ten snap-back engines, on the top line, over everything of the chart
   midlineAt(c, ex.midline, head, ls, labelW, badgeEnd); // the Midline's two cards, on the badge's other side
-  // the candles last, over everything of the chart: no line, mark, word, tile or plate ever hides one, however small the picture is
+  // the candles over everything of the chart: no line, mark, word, tile or plate ever hides one, however small the picture is
   clipOn();
   candles(c, list, { midOf: (i) => midOf(i0 + i), py, slot, line, box: { x0: area.x, x1: right, y0: area.y, y1: area.y + area.h } });
   clipOff();
+  if (priced) priceLine(c, priceY, area, line, COLORS.bg); // and the line at the price now over them: nothing hides it
   return seenView;
 }
 
@@ -1293,9 +1286,10 @@ const TAB_REACH = 0.75, TAB_WIDEST = 0.62;
  * P: levelPlan's; y: the line's height; rows: the boxes of the rows at the chart's top left, which it never lies on.
  * touch: the chance to touch the level, whole % (src/ui/touchDraw.js): it stands in the distance's place; null: the distance as ever.
  * clear: a tile's box (src/ui/liquidityDraw.js), or null: beside the rows the label would lie on it: it hangs under them instead.
+ * now: the line at the price now (priceRoom's), or null: where it would cross the label, this stands right under its level's line (a support; over it at a resistance) or on the other side.
  * arrow: ±1 off the scale (there is no line: the label stands at that edge); stem: the line's height when the label hangs under the rows.
  */
-function levelTab(c, lv, P, { y, area, right, line, rows, touch, clear = null }) {
+function levelTab(c, lv, P, { y, area, right, line, rows, touch, clear = null, now = null }) {
   const size = TAB.size * line, h = TAB.height * line, pad = TAB.pad * line, gap = TAB.gap * line;
   const state = lv.st === 'REJECT' && lv.dev ? 'REJECT?' : lv.st, tone = lv.st === 'BROKEN' ? LEVEL_COLORS.dim : LEVEL_COLORS.line;
   const arrow = P.scale ? 0 : P.side, lead = arrow ? size + 0.5 * gap : 0;
@@ -1316,6 +1310,10 @@ function levelTab(c, lv, P, { y, area, right, line, rows, touch, clear = null })
     if (x0 + w > area.x + TAB_REACH * (right - area.x) || (clear && x0 + w > clear.x0 - 0.04 * line && x0 < clear.x1 && y0 < clear.y1 + 0.04 * line && y0 + h > clear.y0)) { x0 = area.x; y0 = under; stem = y; }
   }
   y0 = Math.min(y0, lowest);
+  if (now) { // (a step that leaves every price at the label's first place free)
+    const step = (h + now.at.y1 - now.at.y0) * (['RES', 'BSL'].includes(lv.role) ? -1 : 1), at = (top) => ({ x0, x1: x0 + w, y0: top, y1: top + h });
+    y0 = clearOfPrice([at(y0), ...[y0 + step, y0 - step].filter((top) => top >= area.y && top <= lowest).map(at).filter((b) => ![...rows, ...(clear ? [clear] : [])].some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0))], now).y0;
+  }
   return { x0, x1: x0 + w, y0, y1: y0 + h, parts, arrow, stem, size, tone, lead, touch };
 }
 

@@ -60,13 +60,14 @@ export function breakBeads(c, L, G) {
 
 /**
  * Where the words stand, each with its timeframes' names: [{ word, names, ink, x, y, ww: the word's width, s: the letters' size, x0, x1, y0, y1 }]. At their line's end, on the side price broke from, under or over their cross or tick; on the
- * other side where that one is taken; else further back along the line, before its beginning, or a row further off. taken: boxes to keep clear of ({ x0, x1, y0, y1 }); the candles too, and where there is no such place as few of them as can be.
+ * other side where that one is taken; else further back along the line, before its beginning, or a row further off. taken: boxes to keep clear of ({ x0, x1, y0, y1 }); the candles and the line at the price now (G.now) too, and where there is no such place as few of them as can be.
  */
 export function breakPlaces(c, L, G, { taken = [], measure }) {
   const { line, slot, area, right, objs, midOf, py } = G, R = beadOf(line, slot), s = BEAD.word * line, pad = 0.05 * line, gap = 0.3 * s, full = [...taken], said = [], out = [];
   for (const w of linesOf(L, G)) { const o = said.find((x) => x.y === w.y && x.word === w.word); if (o) { o.names.push(w.tf); o.x0 = Math.min(o.x0, w.x0); o.x1 = Math.max(o.x1, w.x1); } else said.push({ ...w, names: [w.tf] }); }
   if (!said.length) return out;
   const candles = objs.flatMap((b, i) => { const x0 = midOf(i) - slot / 2, x1 = x0 + slot; return x1 < area.x || x0 > right ? [] : [i === objs.length - 1 ? { x0, x1, y0: area.y, y1: area.y + area.h } : { x0, x1, y0: py(b.h), y1: py(b.l) }]; }); // (the running one: its whole column, so that no word jumps with a trade)
+  if (G.now) candles.push(G.now.candle); // (the line at the price now: as a candle)
   const on = (b, list) => list.reduce((n, o) => n + (b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0), 0), order = Object.keys(BREAK_TIMES);
   for (const w of said.sort((a, b) => a.x1 - b.x1)) {
     const word = w.word ?? 'BREAK', names = [...new Set(w.names)].sort((a, b) => order.indexOf(a) - order.indexOf(b)).join(' '), ww = measure(c, word, s), tw = ww + gap + measure(c, names, s), end = Math.min(w.x1, right), away = BEAD.ground * R + 0.62 * s;
