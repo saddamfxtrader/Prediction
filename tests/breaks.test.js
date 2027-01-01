@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { breakWatch, followBreak, BREAKS, BREAK_HOLDS } from '../src/analyzers/breaks.js';
 import { boardsOf, holdLevel } from '../src/analyzers/levels.js';
 import { buildContext } from '../src/session/context.js';
-import { BreakFeed, BREAK_CANDLES, BOARDS_AT_ONCE } from '../src/data/breakFeed.js';
+import { BreakFeed, BREAK_CANDLES, BREAK_HOLDS_H4, BOARDS_AT_ONCE, PAST_AT_ONCE } from '../src/data/breakFeed.js';
 import { LATE_MS } from '../src/data/absorbFeed.js';
-import { breaksOf, breakWords, BREAK_COLORS } from '../src/ui/breakDraw.js';
+import { breaksOf, breakPlaces, breakWords, BREAK_COLORS, BREAK_TIMES } from '../src/ui/breakDraw.js';
+import { TIMES } from '../src/data/timesFeed.js';
 import { drawPip, chartOf, smcOf, LEVEL_COLORS, COLORS } from '../src/ui/pipDraw.js';
 import { pictureSize } from '../src/ui/videoPip.js';
 
@@ -73,6 +74,26 @@ test('the feed: not live, no candle, no or too few candles kept: not known', () 
   assert.equal(settled(new BreakFeed({ structures: { state: { M1: { candles: [], last: null }, M15: { candles: [], last: null } } } }), ctx), null);
 });
 
+// ---- the feed of every timeframe
+const MS = { M1, M3: 3 * M1, M5, M15, M30: 2 * M15, H1: 4 * M15, H2: 8 * M15, H4: 16 * M15 }, BY = new Map(ONE.map((b) => [b.t, b.c])), every = (feed, ctx) => { let out, n = 0; do { out = feed.times({ live: true, ctx }); n++; } while (!feed.reads.H4 && n < 400); return { out, n }; };
+/** The level on the chart when the M5 candle t opened, of the candles kept then (M5's and M15's so many). */
+const levelAt = (t, minutes = 840, quarters = 999) => { const s = state(t), c = ctxAt(t), h = holdLevel(boardsOf({ m1: s.M1.candles.slice(-minutes - 55), m15: s.M15.candles.slice(-quarters), ranges: buildContext({ openTime: t, candles: c.closed }).range?.ranges ?? [] })); return { price: h ? h.level.price : null, side: h ? h.level.H.side : 0, atr: h ? h.board.atr : 0 }; };
+
+test('the feed of M1 to H4: each timeframe by the very same rule, on its own candles and the key level that stood when they opened; a fresh page says the same; the same array while nothing changes', () => {
+  const now = LAST - 7 * M1 + 400, T = Math.floor(now / M5) * M5, { feed, at, structures } = feedAt(now), ctx = ctxAt(T), { out, n } = every(feed, ctx); assert.ok(n > 50 && n < 120, `${n} readings until H4 is known`); assert.ok(out.length > 3, `${out.length} breaks`); assert.deepEqual([...new Set(out.map((w) => w.tf))], Object.keys(MS).filter((id) => out.some((w) => w.tf === id)), 'M1 first');
+  for (const id of ['M1', 'M3', 'M5', 'M15', 'M30', 'H1']) { const ms = MS[id], end = Math.floor(now / ms) * ms, holds = []; for (let t = end - BREAK_HOLDS * ms; t < end; t += ms) holds.push({ T: t, ...levelAt(Math.floor(t / M5) * M5) }); const own = breakWatch({ holds, closeOf: (t) => BY.get(t + ms - M1), now: end, ms }); assert.deepEqual(out.filter((w) => w.tf === id), (own ?? []).map((w) => ({ tf: id, ...w })), id); }
+  assert.deepEqual(out.filter((w) => w.tf === 'M5'), (feed.value({ live: true, ctx }) ?? []).map((w) => ({ tf: 'M5', ...w }))); assert.equal(feed.times({ live: true, ctx }), out); assert.equal(feed.past.size, 0, 'what was only needed for the levels is let go'); assert.equal(BREAK_HOLDS_H4, 16);
+  for (const o of [{ live: false, ctx }, { live: true, ctx: null }, {}]) assert.equal(feed.times(o), null);
+  // a page that runs on and a fresh one say the same; a minute that does not come: after LATE_MS M1 says nothing
+  const then = T + M5 + 400, fresh = feedAt(then), next = ctxAt(T + M5); at.now = then; structures.state = fresh.structures.state; assert.deepEqual(feed.times({ live: true, ctx: next }), every(fresh.feed, next).out);
+  feed.reads.M1.out = [{ t: T, price: 60_000, side: 1, n: 0, word: null }]; const has = () => feed.times({ live: true, ctx: next }).filter((w) => w.tf === 'M1').length; at.now = T + M5 + M1 + LATE_MS - 1; assert.equal(has(), 1); at.now++; assert.equal(has(), 0);
+});
+
+test('the feed of M1 to H4: what is not known yet says nothing, M5 first, then M15 … H4, a few boards a reading', () => {
+  const now = LAST - 2 * M1 + 400, { feed } = feedAt(now), ctx = ctxAt(Math.floor(now / M5) * M5), known = []; for (let i = 0; i < 400 && !feed.reads.H4; i++) { const was = feed.past.size; feed.times({ live: true, ctx }); assert.ok(feed.past.size - was <= PAST_AT_ONCE); for (const id of Object.keys(feed.reads)) if (!known.includes(id)) known.push(id); }
+  assert.deepEqual(known, ['M1', 'M3', 'M15', 'M30', 'H1', 'H2', 'H4']);
+});
+
 // ---- the picture
 const STATE = ['font', 'fillStyle', 'strokeStyle', 'lineWidth', 'globalAlpha', 'textAlign', 'textBaseline', 'lineCap'];
 function recorder() {
@@ -100,28 +121,29 @@ test('without a break (none, not known, not whole, not live, off the chart) the 
 test('the beads: one at every close beyond, violet while it is watched, at the price that broke; nothing else moves', () => {
   for (const [aspect, view] of ALL) for (let n = 0; n <= 5; n++) {
     const a = draw(model({ breaks: [at(n + 1, n, null)] }), aspect, view), own = more(a.calls, draw(model(), aspect, view).calls), beads = own.filter((k) => k[0] === 'fill' && k[1] === BREAK_COLORS.watched), arcs = own.filter((k) => k[0] === 'arc'), lines = own.filter((k) => k[0] === 'fillRect');
-    assert.equal(beads.length, n + 1, `${aspect} ${n}`); assert.equal(arcs.length, 2 * (n + 1)); assert.equal(new Set(arcs.map((k) => k[2])).size, 1); assert.equal(own.filter((k) => k[0] === 'fillText' || k[0] === 'stroke').length, 0); assert.deepEqual(lines.map((k) => k[5]), [BREAK_COLORS.bed, BREAK_COLORS.watched]);
+    assert.equal(beads.length, n + 1, `${aspect} ${n}`); assert.equal(arcs.length, 2 * (n + 1)); assert.equal(new Set(arcs.map((k) => k[2])).size, 1); assert.equal(own.filter((k) => k[0] === 'stroke').length, 0); assert.deepEqual(own.filter((k) => k[0] === 'fillText').map((k) => [k[1], k[4]]), [['BREAK', BREAK_COLORS.watched], ['M5', BREAK_COLORS.watched]]); assert.deepEqual(lines.map((k) => k[5]), [BREAK_COLORS.bed, BREAK_COLORS.watched]);
     const xs = arcs.filter((_, i) => i % 2).map((k) => k[1]); for (let i = 1; i < xs.length; i++) assert.ok(xs[i] > xs[i - 1]); assert.ok(Math.abs(lines[1][1] + lines[1][3] - xs.at(-1)) < 1e-6, 'the line ends at the last closed candle'); assert.ok(xs.at(-1) < a.width);
   }
 });
 
-test('judged: grey with a cross and FAKE, or white with a tick and HELD; the word inside the chart, under a break upwards and over one downwards, clear of the key level\'s label', () => {
+test('judged: grey with a cross and FAKE, or white with a tick and HELD; the word and its timeframe inside the chart, near its line', () => {
   for (const [aspect, view] of ALL) for (const [n, word] of [[1, 'FAKE'], [4, 'FAKE'], [6, 'HELD']]) for (const side of [1, -1]) for (const ago of [n + 1, n + 6]) {
     const a = draw(model({ breaks: [at(ago, n, word, { side })] }), aspect, view), own = more(a.calls, draw(model(), aspect, view).calls), said = own.filter((k) => k[0] === 'fillText'), arcs = own.filter((k) => k[0] === 'arc'), where = `${aspect} ${n} ${word} ${side}`;
-    assert.deepEqual(said.map((k) => k[1]), [word], where); assert.equal(own.filter((k) => k[0] === 'fill' && k[1] === BREAK_COLORS[word]).length, n, where); assert.deepEqual(own.filter((k) => k[0] === 'stroke').map((k) => k[1]), [BREAK_COLORS.mark]);
-    const y = arcs[0][2], [, , x, ty, , size] = said[0]; assert.ok(x >= 0 && x + word.length * 0.6 * size <= a.width, where); assert.ok(Math.abs(ty - y) < 3 * size, where); if (said[0][3] !== y) assert.ok(Math.abs(ty - y) > 0.5 * size, where);
+    assert.deepEqual(said.map((k) => k[1]), [word, 'M5'], where); assert.equal(own.filter((k) => k[0] === 'fill' && k[1] === BREAK_COLORS[word]).length, n, where); assert.deepEqual(own.filter((k) => k[0] === 'stroke').map((k) => k[1]), [BREAK_COLORS.mark]);
+    const y = arcs[0][2], [, , x, ty, , size] = said[0]; assert.ok(x >= 0 && said[1][2] + 2 * 0.6 * size <= a.width && said[1][2] > x + word.length * 0.6 * size && said[1][3] === ty, where); assert.ok(Math.abs(ty - y) < 3 * size, where); if (said[0][3] !== y) assert.ok(Math.abs(ty - y) > 0.5 * size, where);
   }
-  const near = (side) => { const a = draw(model({ breaks: [at(3, 2, 'FAKE', { side })], level: { ...KEY, price: 60_150 } }), 1.2); const own = more(a.calls, draw(model(), 1.2).calls); return own.find((k) => k[0] === 'fillText')[3] - own.find((k) => k[0] === 'arc')[2]; }; assert.ok(near(1) > 0 && near(-1) < 0);
 });
 
-test('the word keeps clear of the key level\'s label: on the other side of its line where the label lies, and where it was when both sides are taken', () => {
-  const objs = C.slice(-20), G = { objs, midOf: (i) => 20 * i + 10, py: (p) => 60_250 - p, area: { x: 0, y: 0, w: 420, h: 400 }, right: 400, slot: 20, line: 40 }, wide = (_, s, size) => s.length * 0.6 * size, w = [{ t: objs[10].t, price: 60_050, side: 1, n: 2, word: 'FAKE' }];
+test('the word: under a break upwards and over one downwards; clear of the key level\'s label: on the other side of its line where the label lies, and where it was when both sides are taken', () => {
+  const objs = C.slice(-20).map((b) => ({ ...b, h: 50_000, l: 49_900 })), G = { objs, midOf: (i) => 20 * i + 10, py: (p) => 60_250 - p, area: { x: 0, y: 0, w: 420, h: 400 }, right: 400, slot: 20, line: 40 }, wide = (_, s, size) => s.length * 0.6 * size, w = [{ tf: 'M5', t: objs[10].t, price: 60_050, side: 1, n: 2, word: 'FAKE' }];
   const word = (taken) => { let y; breakWords(recorder(), w, G, { taken, text: (_, s, x, at) => { y = at; }, measure: wide, roundRect: () => {} }); return y - 200; }, box = (y0, y1, x0 = 0, x1 = 400) => ({ x0, x1, y0, y1 });
-  assert.ok(word([]) > 5); assert.equal(word([box(203, 240)]), -word([])); assert.equal(word([box(203, 240, 0, 150)]), word([]), 'the label ends before it'); assert.equal(word([box(203, 240), box(150, 199)]), word([]));
+  assert.ok(word([]) > 5); assert.equal(breakPlaces(recorder(), [{ ...w[0], tf: 'M5', side: -1 }], G, { measure: wide })[0].y - 200, -word([])); assert.equal(word([box(203, 240)]), -word([])); assert.equal(word([box(203, 240, 0, 150)]), word([]), 'the label ends before it'); assert.equal(word([box(203, 240), box(150, 199)]), word([]));
 });
 
-test('two breaks at one place: their words stand apart; the older one is drawn first', () => {
-  const own = more(draw(model({ breaks: [at(2, 1, 'FAKE'), at(4, 3, 'FAKE')] })).calls, draw(model()).calls), said = own.filter((k) => k[0] === 'fillText'); assert.equal(said.length, 2); assert.ok(Math.abs(said[0][3] - said[1][3]) > 1.1 * said[0][5]);
+test('two breaks at one price: their words stand apart, the same word stands once; the older one is drawn first', () => {
+  const own = (breaks) => more(draw(model({ breaks })).calls, draw(model()).calls), said = own([at(2, 1, 'FAKE'), at(8, 6, 'HELD')]).filter((k) => k[0] === 'fillText'); assert.deepEqual(said.map((k) => k[1]).sort(), ['FAKE', 'HELD', 'M5', 'M5']); const box = (k) => [k[2], k[2] + k[1].length * 0.6 * k[5], k[3] - 0.6 * k[5], k[3] + 0.6 * k[5]];
+  for (const a of said.slice(0, 2).map(box)) for (const b of said.slice(2).map(box)) assert.ok(a[1] <= b[0] || a[0] >= b[1] || a[3] <= b[2] || a[2] >= b[3]);
+  const same = own([at(2, 1, 'FAKE'), at(4, 3, 'FAKE')]); assert.deepEqual(same.filter((k) => k[0] === 'fillText').map((k) => k[1]), ['FAKE', 'M5'], 'the same word at the same price: once'); assert.equal(same.filter((k) => k[0] === 'stroke').length, 1, 'and one cross where both end');
   const a = more(draw(model({ breaks: [at(1, 0, null, { price: 60_100 }), at(8, 3, 'FAKE')] })).calls, draw(model()).calls).filter((k) => k[0] === 'fill').map((k) => k[1]); assert.ok(a.indexOf(BREAK_COLORS.FAKE) < a.indexOf(BREAK_COLORS.watched));
 });
 
@@ -131,4 +153,26 @@ test('on the page\'s chart scrolled back: cut at the window\'s edge, and no word
 
 test('its colours: the key level\'s violet, grey and white; never the candles\' green or red', () => {
   assert.equal(BREAK_COLORS.watched, LEVEL_COLORS.line); for (const x of Object.values(BREAK_COLORS)) assert.ok(![COLORS.bull, COLORS.bear].includes(x)); assert.equal(BREAK_HOLDS, 18);
+});
+
+test('M1 to H4 on M5\'s candles: a bead of M15 stands at the M5 candle it closed with, small dots between, the line goes on to the last finished candle while it is watched; M1\'s and M3\'s at their minute', () => {
+  assert.deepEqual(BREAK_TIMES, Object.fromEntries(TIMES.map(({ id, ms }) => [id, ms]))); const last = C.at(-1).t, own = (breaks) => more(draw(model({ breaks })).calls, draw(model()).calls), big = (calls, color) => { const a = []; calls.forEach((k, i) => { if (k[0] === 'arc' && calls[i + 1]?.[0] === 'fill' && calls[i + 1][1] === color) a.push(k); }); return a; };
+  const slotOf = () => { const xs = big(own([at(4, 3, null)]), BREAK_COLORS.watched).map((k) => k[1]); return xs[1] - xs[0]; }, slot = slotOf(), five = big(own([at(1, 0, null)]), BREAK_COLORS.watched)[0]; // (the last finished candle's place)
+  const t = last - 7 * M5, arcs = big(own([{ tf: 'M15', t, price: 60_050, side: 1, n: 1, word: null }]), BREAK_COLORS.watched), R = Math.max(...arcs.map((k) => k[3])), beads = arcs.filter((k) => k[3] === R), dots = arcs.filter((k) => k[3] < R); assert.equal(R, five[3]);
+  assert.deepEqual(beads.map((k) => Math.round((five[1] - k[1]) / slot)), [4, 1]); assert.deepEqual(dots.map((k) => Math.round((five[1] - k[1]) / slot)).sort(), [0, 1, 2, 3]); const words = own([{ tf: 'M15', t, price: 60_050, side: 1, n: 1, word: null }]).filter((k) => k[0] === 'fillText').map((k) => k[1]); assert.deepEqual(words, ['BREAK', 'M15']);
+  for (const [tf, ms, n] of [['M1', M1, 4], ['M3', 3 * M1, 3]]) { const xs = big(own([{ tf, t: last - 2 * M5, price: 60_050, side: 1, n, word: null }]), BREAK_COLORS.watched).map((k) => k[1]); assert.equal(xs.length, n + 1); for (let k = 1; k <= n; k++) assert.ok(Math.abs(xs[k] - xs[k - 1] - (slot * ms) / M5) < 1e-6, tf); assert.ok(Math.abs(xs[0] - (five[1] - 1.5 * slot + (slot * ms) / M5 / 2)) < 1e-6, tf); }
+  assert.ok(!own([{ tf: 'H4', t: last - 200 * M5, price: 60_050, side: 1, n: 1, word: 'FAKE' }]).some((k) => k[0] === 'fillText'), 'judged further back than the candles shown'); assert.ok(own([{ tf: 'H4', t: last - 200 * M5, price: 60_050, side: 1, n: 3, word: null }]).some((k) => k[1] === 'H4'), 'still watched: its line is there');
+});
+
+test('timeframes that say the same of the same price share one word, in their order; another word or another price: one of its own; of each but M5 the newest that is on the chart', () => {
+  const last = C.at(-1).t, said = (breaks) => more(draw(model({ breaks })).calls, draw(model()).calls).filter((k) => k[0] === 'fillText').map((k) => k[1]), w = (tf, ago, n, word, o = {}) => ({ tf, t: last - ago * M5, price: 60_050, side: 1, n, word, ...o }), pairs = (L) => L.flatMap((x, i) => (i % 2 ? [] : [`${x} ${L[i + 1]}`])).sort();
+  assert.deepEqual(said([w('M30', 9, 0, null), w('M1', 3, 2, 'FAKE'), w('M5', 3, 2, 'FAKE'), w('M15', 6, 1, null), w('M3', 3, 1, 'FAKE')]).sort(), ['BREAK', 'FAKE', 'M1 M3 M5', 'M15 M30']); assert.deepEqual(pairs(said([w('M15', 6, 1, null), w('H1', 15, 0, null, { price: 60_140 })])), ['BREAK H1', 'BREAK M15']);
+  assert.deepEqual(pairs(said([w('M15', 6, 1, null, { price: 90_000 }), w('M15', 15, 2, 'FAKE'), w('M15', 24, 1, 'FAKE', { price: 60_140 })])), ['FAKE M15']); assert.equal(breaksOf([w('D1', 6, 1, null)]), null); assert.equal(breaksOf([w('M1', 1, 0, null), w('M1', 2, 0, null), w('M1', 3, 0, null), w('H4', 1, 0, null)]).length, 3);
+});
+
+test('where the words stand: wherever there is room, clear of the candles and of each other', () => {
+  const last = C.at(-1).t, objs = C.slice(-40), G = { objs, midOf: (i) => 20 * i + 10, py: (p) => 60_300 - p, area: { x: 0, y: 0, w: 820, h: 600 }, right: 800, slot: 20, line: 40 }, measure = (_, s, size) => s.length * 0.6 * size, hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0; let n = 0;
+  for (let price = 59_850; price <= 60_150; price += 25) for (const side of [1, -1]) { const L = breaksOf([{ tf: 'M5', t: last - 4 * M5, price, side, n: 3, word: null }, { tf: 'H1', t: last - 15 * M5, price: price + 30, side, n: 0, word: null }, { tf: 'M1', t: last - M5, price, side, n: 2, word: 'FAKE' }]), at3 = breakPlaces(recorder(), L, G, { measure }); assert.equal(at3.length, 3);
+    for (const [i, a] of at3.entries()) { assert.ok(a.x0 >= -3 && a.x1 <= 803 && a.y0 >= 0 && a.y1 <= 600); for (const b of at3.slice(i + 1)) assert.ok(!hit(a, b)); for (const [k, b] of objs.entries()) if (hit(a, { x0: 20 * k, x1: 20 * k + 20, y0: G.py(b.h), y1: G.py(b.l) })) n++; } }
+  assert.equal(n, 0);
 });

@@ -1,5 +1,5 @@
 import { footPlace } from './footDraw.js';
-import { breakWords } from './breakDraw.js';
+import { breakPlaces } from './breakDraw.js';
 import { fiveFront } from './fiveDraw.js';
 
 /*
@@ -112,7 +112,7 @@ function othersOf(c, G) {
   const T = { text: () => 0, measure: (_, str, size) => G.measure(c, str, size), roundRect: (_, x, y, w, h) => { list.push({ x0: x, x1: x + w, y0: y, y1: y + h }); } }, plate = { area: G.area, right: G.right, line: G.line, words: G.topWords, alpha: G.alpha, ...T };
   if (G.five) fiveFront(nothing, G.five, plate);
   list.length = Math.min(1, list.length); // (the plate itself; what follows lies in it)
-  if (G.breaks) breakWords(nothing, G.breaks, G, { taken: G.tiles, ...T });
+  if (G.breaks) list.push(...breakPlaces(c, G.breaks, G, { taken: G.tiles, measure: G.measure }));
   return { list, frame };
 }
 
