@@ -77,8 +77,25 @@ export function breakOf(x) {
   return { dir: choch, kind: sure ? 'BOS' : 'CHoCH', age: age(sure ? x.bosAge : x.chochAge), whip: !sure && x.run >= 2 };
 }
 
-/** A timeframe's column: its cells, and how each of the table's signals leans there (−100 … +100, null: not known). */
-function column({ id }, t, pattern, foot) {
+/** The shapes that only M5's own engines draw on the chart, by the Pattern Engine's codes (a triangle: by its form). */
+const SHAPES = Object.freeze({ dbl: 'DBL', tpl: 'TPL', hs: 'H&S', flag: 'FLAG', pen: 'PENN', eng: 'ENG', pin: 'PIN', star: 'STAR', in: 'INS' }), ALIVE = Object.freeze(['form', 'ready', 'done']);
+/** They as { code, dir, st }, the first first (a double, a triple, a head & shoulders: s +1 is the top; a triangle and an inside bar: no side). */
+function shapesOf(m) {
+  return [[m.doubles?.pat, 'dbl'], [m.patterns?.pat], [m.engulfing?.pat], [m.inside?.pat]].filter(([p]) => p && !['failed', 'void'].includes(p.st))
+    .map(([p, own]) => { const kind = own ?? p.kind; return { code: kind === 'tri' ? (['rise', 'fall'].includes(p.form) ? 'WDG' : 'TRI') : SHAPES[kind], dir: ['dbl', 'tpl', 'hs'].includes(kind) ? -p.s : ['tri', 'in'].includes(kind) ? 0 : p.s, st: 'done' }; }).filter((x) => x.code);
+}
+/**
+ * What is told of a timeframe's pattern P beside its code: { name, yes (the price that confirms it), no (the one that ends it), over: price is beyond the first now, edges ([upper, lower]: what one without a side waits for),
+ * also: a second pattern { code, dir, st } or null }; null: there is none. shapes: M5's own (shapesOf), which come before the engine's second; price: the price now.
+ */
+function detailOf(P, shapes, price) {
+  const is = P && ALIVE.includes(P.st), other = (x) => x.code !== P.code || (x.dir !== 0 && x.dir !== P.dir), own = is ? shapes.find(other) : shapes[0]; if (!is && !own) return null;
+  const at = (p) => (is && Number.isFinite(p) ? Math.round(p) : null), yes = at(P?.trig), no = at(P?.out), pair = yes !== null && no !== null, two = is && !pair && P.edges?.every(Number.isFinite) ? P.edges.map(Math.round) : null, also = is ? own ?? P.also ?? null : own;
+  return { name: is ? P.name ?? P.code : null, yes: pair ? yes : null, no: pair ? no : null, over: pair && P.dir !== 0 && (Number.isFinite(price) ? P.dir * (price - P.trig) > 0 : P.st === 'done'), edges: two, also: also && { code: also.code, dir: also.dir, st: also.st } };
+}
+
+/** A timeframe's column: its cells, and how each of the table's signals leans there (−100 … +100, null: not known). shapes, price: detailOf's. */
+function column({ id }, t, pattern, foot, shapes = [], price = null) {
   const depths = ['micro', 'middle', 'main'], T = t?.trend, trend = Object.fromEntries(depths.map((d) => [d, T ? trustOf(T[d]) : null])), soon = id === 'M5' && T ? soonOf(T.main) : null; // (the next 30 minutes: only M5's was learnt)
   const P = pattern ?? t?.pattern ?? null, patt = P && P.st !== 'wait' ? { code: P.code, dir: P.dir, st: P.st } : null, F = foot ?? null, two = (pct) => (known(pct) ? 2 * (pct - 50) : null);
   const leans = {
@@ -87,7 +104,7 @@ function column({ id }, t, pattern, foot) {
   };
   return {
     id, v: mean(TABLE.map((k) => leans[k])), leans, trend, soon: soon && { side: soon.side, p: soon.p }, I: breakOf(t?.structure?.internal), E: breakOf(t?.structure?.external), score: t?.score ?? null, line: t?.line ?? null, range: t?.range ?? null,
-    pattern: patt, foot: F && { share: F.share, side: F.side, stuck: F.stuck },
+    pattern: patt, detail: detailOf(P, shapes, price), foot: F && { share: F.share, side: F.side, stuck: F.stuck },
   };
 }
 
@@ -100,29 +117,23 @@ export function answer(list) {
 /**
  * m: what the feeds say, by the names src/main.js gives them; times: TimesFeed's value; raw: { five: the five-minute model's sum, heat: how hot the run is }, null: not known. →
  *   { live, now, back: answer()'s, boxes: { WHAL: { v, p }, … }, table: { TREND: v, … }, times: [column()'s, M1 first], key: the key level { price, st, side: +1 under price, touch: % or null } or null,
- *     names: M5's patterns, the Pattern Engine's first ({ kind, … }: named where they are drawn), vol: as it came (how restless), move: ± % in 15 minutes, event: { name, m } or null }
+ *     patterns: { up, down }: on how many timeframes there is a pattern to that side (null: not live), vol: as it came (how restless), move: ± % in 15 minutes, event: { name, m } or null }
  * Not live: nothing is known.
  */
 export function leanMeter(m, times = {}, raw = {}) {
   const live = m?.live === true, cells = (tf) => m.patternScore?.cells?.find((c) => c.tf === tf) ?? null, foot = (tf) => (m.foot && m.foot.word !== 'WAIT' ? m.foot.cells?.find((c) => c.id === tf) ?? null : null);
-  const cols = ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H2', 'H4'].map((id) => (live ? column({ id }, times[id], cells(id), foot(id)) : column({ id }, null, null, null)));
+  const cols = ['M1', 'M3', 'M5', 'M15', 'M30', 'H1', 'H2', 'H4'].map((id) => (live ? column({ id }, times[id], cells(id), foot(id), id === 'M5' ? shapesOf(m) : [], m.patternScore?.focus?.now ?? null) : column({ id }, null, null, null)));
   const boxes = Object.fromEntries(BOXES.flatMap((b) => b.of).map((id) => { const x = live ? RULES[id](m, raw) : null; return [id, { v: x ? x.v : null, p: x?.p ?? null }]; }));
   const table = Object.fromEntries(TABLE.map((k) => [k, mean(cols.map((c) => c.leans[k]))])), P = m?.patternScore, F = m?.foot;
   if (live) {
     if (P?.kind === 'side' && known(P.score)) table.PATTERN = cap(P.dir * P.score); // (the Pattern Engine's own answer, when it has one)
     table.FOOTPRINT = F && F.word !== 'WAIT' ? cap((100 * F.side * (F.level ?? 0)) / 3) : null; // (a third for each of its plate's three bars)
   }
+  const many = (d) => cols.filter((c) => ALIVE.includes(c.pattern?.st) && c.pattern.dir === d).length;
   const said = [...Object.values(table), ...BOXES.filter((b) => b.id !== BACK).flatMap((b) => b.of.map((id) => boxes[id].v))], L = live ? m.level : null;
   return {
     live, now: answer(said), back: answer(BOXES.find((b) => b.id === BACK).of.map((id) => boxes[id].v)), boxes, table, times: cols.map(({ leans, ...c }) => c),
     key: L ? { price: Math.round(L.price), st: L.st, side: L.d < 0 ? 1 : -1, touch: known(m.touch) ? m.touch : null } : null,
-    names: live ? namesOf(m) : [], vol: live ? m.vol ?? null : null, move: live && m.move ? Math.round((1000 * m.move.far) / m.move.p) / 10 : null, event: live && m.event ? { name: m.event.name, m: m.event.m } : null,
+    patterns: live ? { up: many(1), down: many(-1) } : null, vol: live ? m.vol ?? null : null, move: live && m.move ? Math.round((1000 * m.move.far) / m.move.p) / 10 : null, event: live && m.event ? { name: m.event.name, m: m.event.m } : null,
   };
-}
-
-/** M5's patterns, one after the other: the Pattern Engine's with its two prices, then those the chart's own shapes' engines have (a name once). */
-function namesOf(m) {
-  const F = m.patternScore?.focus, own = F && ['form', 'ready', 'done'].includes(F.st) ? [{ name: F.name, dir: F.dir, st: F.st, say: F.say, trig: F.trig, out: F.out, edges: F.edges }] : [];
-  const shapes = [[m.doubles?.pat, 'dbl'], [m.patterns?.pat], [m.engulfing?.pat], [m.inside?.pat]].filter(([p]) => p && !['failed', 'void'].includes(p.st)).map(([p, kind]) => ({ kind: kind ?? p.kind, form: p.form ?? null, s: p.s }));
-  return [...own, ...shapes];
 }

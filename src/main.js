@@ -161,7 +161,7 @@ function bareNow(live) {
  *  - PLACE: the key level (src/data/levelFeed.js) with the Touch Probability (src/data/touchFeed.js), the Break Watch (src/data/breakFeed.js) and Draw on Liquidity (src/data/liquidityFeed.js);
  *  - RETURN: the ten snap-back engines (src/data/tenFeed.js), Overheat, the five-minute model and the divergences of M1, M5 and M15 (src/data/divergenceFeed.js);
  *  - without a side: the volatility (the level of the finished candles lifted by how far the running one has gone), the Expected Move (src/data/moveFeed.js) and the Event Risk Clock (src/analyzers/eventClock.js);
- *  - M5's patterns by their names: the Pattern Engine's (src/data/patternScoreFeed.js), the double top / bottom's, the other shapes' and the candle patterns'.
+ *  - the patterns of M1 to H4 by their names, each with the price that confirms it, the one that ends it and a second one: the Pattern Engine's (src/data/patternScoreFeed.js; M3 and H2: src/data/timesFeed.js), M5's second from its own engines (the double top / bottom's, the other shapes' and the candle patterns').
  * Whatever is not known, or while the data is not live, says nothing. Only discrete values go in, so a picture that did not change is not painted again.
  */
 function pipModel() {

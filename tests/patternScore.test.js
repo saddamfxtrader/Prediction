@@ -161,6 +161,17 @@ test('the feed: M30, H1 and H4 are asked for once at the start, without a key, t
   const same = x.feed(), now = x.f.explain(); same.value({ live: true, ctx: x.ctx() }); await settle(); same.value({ live: true, ctx: x.ctx() }); assert.deepEqual(same.explain().answer, now.answer, 'the same after a reload');
 });
 
+test('the feed: every timeframe\'s cell has its pattern whole: the name, the two prices or the two it waits for, in cents, and a second pattern of another kind or side; M5\'s are the card\'s own', async () => {
+  const x = world(); x.value(); await settle(); const v = x.value(), m5 = v.cells.find((c) => c.tf === 'M5'), whole = (p) => Math.abs(p * 100 - Math.round(p * 100)) < 1e-6; if (m5.st !== 'fail') assert.deepEqual([m5.name, m5.trig, m5.out], [v.focus.name, v.focus.trig, v.focus.out]);
+  for (const c of v.cells) { assert.ok(c.name.length > 1, c.tf); if (['ready', 'done'].includes(c.st)) assert.ok((c.dir && Number.isFinite(c.trig) && Number.isFinite(c.out)) || c.edges, `${c.tf} ${c.code}`); for (const p of [c.trig, c.out, ...(c.edges ?? [])]) if (p !== null) assert.ok(whole(p)); if (c.also) assert.ok((c.also.code !== c.code || c.also.dir !== c.dir) && c.also.name && ['ready', 'done'].includes(c.also.st), c.tf); }
+  const y = world(); y.value(); for (const c of y.value().cells.filter((c) => c.st === 'wait')) assert.equal(c.name, undefined, 'nothing is told of one that is not known');
+});
+
+test('a second pattern of a timeframe: the next strongest one that lives, of another kind or to the other side; none: null', () => {
+  const C = S.double([1030, 1015, 1000, 980]), R = read(C); assert.ok(R.also === null || R.also.code !== R.code || R.also.dir !== R.dir); assert.equal(read(quiet()).also, null); assert.equal(read(through(quiet(), [20, 1100])).also, null);
+  let seen = 0; for (let n = 400; n <= 1400; n += 20) { const X = read(REAL.slice(n - 400, n)); if (!X?.also) continue; seen++; assert.ok(X.also.code !== X.code || X.also.dir !== X.dir); assert.ok(['ready', 'done'].includes(X.also.st) && X.also.name && X.q >= RULE.least); } assert.ok(seen > 5, `${seen}`);
+});
+
 test('the feed: a failure is asked again soon, then ever more seldom, and the card goes on without it', async () => {
   let down = true; const x = world({ fail: () => down }); x.value(); await settle(); assert.equal(x.asked.length, 3); x.now += RETRY_MS - 1; x.value(); assert.equal(x.asked.length, 3); x.now += 1; const v = x.value(); await settle(); assert.equal(x.asked.length, 6); assert.notEqual(v.kind, 'wait'); assert.deepEqual(v.cells.slice(0, 3).map((c) => c.st), ['wait', 'wait', 'wait']);
   x.now += RETRY_MS; x.value(); await settle(); assert.equal(x.asked.length, 6, 'twice as long now'); assert.ok(LONGEST_MS >= FRAMES.M30); down = false; x.now += RETRY_MS; x.value(); await settle(); assert.ok(x.value().cells.every((c) => c.st !== 'wait'));

@@ -1956,8 +1956,8 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     meter,
   });
   if (meter) {
-    const low = L.rows[0], x = Math.max(L.pad, cornerInset(radius, height - low.y - (METER_H - METER.names - METER.gap) * L.line));
-    drawMeter(c, meter, { x, y: low.y, w: width - 2 * x, line: L.line, foot: { x: low.x, w: low.w } }, { text, measure, roundRect, alpha });
+    const low = L.rows[0], x = Math.max(L.pad, cornerInset(radius, height - low.y - (METER_H - METER.end) * L.line));
+    drawMeter(c, meter, { x, y: low.y, w: width - 2 * x, line: L.line }, { text, measure, roundRect, alpha });
     c.globalAlpha = 1;
     if (view) L.view = seen;
     return L;

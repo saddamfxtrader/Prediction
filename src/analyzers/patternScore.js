@@ -97,24 +97,25 @@ function contextOf(P, L, bars, atr) {
 /**
  * What one timeframe says at its last close. candles: finished ones, oldest first ({ t, o, h, l, c, v }); ms: how long one is. → null: too few, or a hole in the last FEWEST; else
  *   { t, close, atr, code, name, dir, st ('ready' | 'done' | 'fail' | 'none'), q (its strength), trig, out, edges ([upper, lower]: what it waits for, or without a pattern the last 20 candles' high and low), back, kind,
- *     from, to (the time its pattern is made of), context, swings: { up, down }, H (historiesOf's, for hintOf) }
+ *     also: the next strongest living pattern of another kind or side { code, name, dir, st }, or null, from, to (the time its pattern is made of), context, swings: { up, down }, H (historiesOf's, for hintOf) }
  */
 export function readFrame(candles, ms) {
   const bars = (candles ?? []).slice(-READ), n = bars.length, last = n - 1;
   if (n < FEWEST || bars[last].t - bars[n - FEWEST].t !== (FEWEST - 1) * ms || !bars.every((b) => [b.t, b.o, b.h, b.l, b.c].every(Number.isFinite))) return null;
   const atr = atrSeries(bars, 14), a = atr[last]; if (!(a > 0)) return null;
-  const from = last - 2 * LIFE.big - 30, H = historiesOf(bars); let best = null, lost = null;
+  const from = last - 2 * LIFE.big - 30, H = historiesOf(bars), alive = []; let best = null, lost = null;
   for (const P of [...classicShapes(bars, H, from), ...moveShapes(bars, atr, from)]) {
     const L = lifeOf(P, bars), q = strengthOf(P, L, last);
+    if (q >= RULE.least) alive.push({ P, L, q });
     if (q >= RULE.least && (!best || q > best.q || (q === best.q && L.at > best.L.at))) best = { P, L, q };
     if (L.st === 'fail' && (!lost || L.at > lost.L.at)) lost = { P, L, q: 0.2 };
   }
   const drift = driftOf(bars, a), near = bars.slice(-20), rims = [Math.max(...near.map((b) => b.h)), Math.min(...near.map((b) => b.l))], base = { t: bars[last].t, close: bars[last].c, atr: a, drift: drift.dir, swings: { up: openSwings(bars, 1), down: openSwings(bars, -1) }, H };
   const x = best ?? lost;
-  if (!x) return { ...base, code: ['DN', 'FLAT', 'UP'][drift.dir + 1], name: ['FALLING', 'SIDEWAYS', 'RISING'][drift.dir + 1], dir: drift.dir, st: 'none', q: drift.q, trig: null, out: null, edges: rims, back: false, kind: null, from: null, to: null, context: null };
-  const { P, L, q } = x, failed = !best;
+  if (!x) return { ...base, code: ['DN', 'FLAT', 'UP'][drift.dir + 1], name: ['FALLING', 'SIDEWAYS', 'RISING'][drift.dir + 1], dir: drift.dir, st: 'none', q: drift.q, trig: null, out: null, edges: rims, back: false, kind: null, also: null, from: null, to: null, context: null };
+  const { P, L, q } = x, failed = !best, next = alive.filter((o) => o.P.code !== P.code || o.L.dir !== L.dir).sort((a, b) => b.q - a.q)[0];
   return {
-    ...base, code: P.code, name: P.name, dir: failed ? 0 : L.dir, st: L.st, q, trig: failed ? null : L.trig, out: failed ? null : L.out, edges: failed ? rims : L.edges, back: L.back, kind: P.kind,
+    ...base, code: P.code, name: P.name, dir: failed ? 0 : L.dir, st: L.st, q, trig: failed ? null : L.trig, out: failed ? null : L.out, edges: failed ? rims : L.edges, back: L.back, kind: P.kind, also: next ? { code: next.P.code, name: next.P.name, dir: next.L.dir, st: next.L.st } : null,
     from: bars[P.i0].t, to: bars[L.st === 'done' ? L.at : P.i1].t + ms, context: !failed && L.dir ? contextOf(P, L, bars, atr) : null,
   };
 }

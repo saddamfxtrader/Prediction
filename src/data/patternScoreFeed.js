@@ -27,7 +27,7 @@ export class PatternScoreFeed {
 
   /**
    * live: the data is live; ctx: the M5 engine's context of its running candle, or null; running: that candle ({ t, o, h, l, c }), or null. → what the card shows, never null:
-   *   { kind, dir, score, word, sub, rival, cells: [{ tf, code, dir, st, q }], focus: { name, dir, st, say, trig, out, edges, back, now } (null: M5 is not known), old: null while live, else the whole minutes since it was }
+   *   { kind, dir, score, word, sub, rival, cells: [{ tf, code, dir, st, q, name, trig, out, edges, also }] (the last five: as readFrame has them, in cents; not while it waits), focus: { name, dir, st, say, trig, out, edges, back, now } (null: M5 is not known), old: null while live, else the whole minutes since it was }
    */
   value({ live = false, ctx = null, running = null } = {}) {
     const now = this.now();
@@ -86,7 +86,11 @@ export class PatternScoreFeed {
 
   #shown(old) {
     const A = this.answer, M = this.reads.M5, now = this.price ?? M?.close, soon = this.hints.M5, share = (q) => Math.round(100 * q) / 100;
-    const cells = TFS.map((tf) => { const R = this.reads[tf], hint = this.hints[tf]; return !R ? { tf, code: '', dir: 0, st: 'wait', q: 0 } : hint ? { tf, code: hint.code, dir: hint.dir, st: 'form', q: 0.3 } : { tf, code: R.code, dir: R.dir, st: R.st, q: share(R.q) }; });
+    const cells = TFS.map((tf) => {
+      const R = this.reads[tf], hint = this.hints[tf]; if (!R) return { tf, code: '', dir: 0, st: 'wait', q: 0 };
+      const more = { trig: hint ? null : cents(R.trig), out: hint ? null : cents(R.out), edges: R.edges?.map(cents) ?? null, also: R.also ?? null };
+      return hint ? { tf, code: hint.code, dir: hint.dir, st: 'form', q: 0.3, name: hint.name, ...more } : { tf, code: R.code, dir: R.dir, st: R.st, q: share(R.q), name: R.name, ...more };
+    });
     if (!M) return { kind: 'wait', dir: 0, score: null, word: A.word, sub: A.sub, rival: null, cells, focus: null, old };
     const gone = M.st !== 'ready' ? 0 : M.dir ? (M.dir * (now - M.trig) > 0 ? M.dir : 0) : now > M.edges[0] ? 1 : now < M.edges[1] ? -1 : 0; // (the running candle is through a trigger; its close is still to come)
     const say = soon ? 'FORMING' : A.kind === 'clash' ? `${A.rival} AGAINST` : gone ? 'BREAKS NOW' : M.st === 'none' ? '' : M.st === 'fail' ? 'FAILED' : !M.dir ? 'NO SIDE YET' : M.back ? 'BACK BEHIND' : M.st === 'done' ? 'CONFIRMED' : 'READY';
