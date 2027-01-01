@@ -59,17 +59,13 @@ test('every candle\'s column stands right under it, in its channel, on the floor
   assert.ok(seen > 900, `${seen}`);
 });
 
-test('the numbers: the value now, the three levels, how far the value and the price are from the upper and the lower one; in very small letters, none on another, none a price, in every size', () => {
+test('beside the channels stand their names alone: no number, no level, no price; on the cards\' own left edge or right of it, clear of the tubes, which begin at the candles or right of them, in every size', () => {
   for (const [id, f] of EVERY) {
     const r = draw(id, f), T = tubes(r), u = r.L.line, own = words(r).filter((q) => q.y0 > T[0].y0 - 0.1 * u && q.y1 < T[3].y1 + 0.35 * u), at = `${id} ${f}`; for (const q of words(r)) assert.doesNotMatch(q.s, /undefined|NaN|null|\d{2},\d{3}|\d{5}/, `${at}: ${q.s}`);
-    LANES.forEach((lane, k) => {
-      const l = S[id].lanes[k], L = own.filter((q) => (q.y0 + q.y1) / 2 > T[k].y0 && (q.y0 + q.y1) / 2 < T[k].y1).map((q) => q.s), sign = (x, d) => `${x < 0 ? '−' : ''}${Math.abs(x).toFixed(d)}`, pct = (x) => (x === null ? '--' : `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(2)}%`), e = (s) => sign(lane.middle + s * lane.extreme, Number.isInteger(lane.middle + s * lane.extreme) ? 0 : 2);
-      assert.deepEqual([...L].sort(), [lane.id, sign(l.v, lane.digits), String(lane.middle), e(1), Math.abs(l.v - lane.middle - lane.extreme).toFixed(lane.digits), pct(l.up), e(-1), Math.abs(l.v - lane.middle + lane.extreme).toFixed(lane.digits), pct(l.down)].sort(), `${at} ${lane.id}`);
-      const name = own.find((q) => q.s === lane.id); assert.equal(name.color, STRETCH_HUES[lane.id]); assert.ok(name.x0 >= 0 && name.size < 0.25 * u);
-    });
-    assert.deepEqual(own.filter((q) => ['LEVEL', 'GAP', 'PRICE'].includes(q.s)).length, 3); assert.ok(own.every((q) => q.size <= 0.26 * u + 0.1 && q.x0 >= 0 && q.x1 <= r.f.width), at);
-    for (let i = 0; i < own.length; i++) for (let j = i + 1; j < own.length; j++) { const a = own[i], b = own[j], x = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), y = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0); assert.ok(x < 0.5 || y < 0.3 * Math.min(a.size, b.size), `${at}: "${a.s}" on "${b.s}"`); }
-    for (const q of own.filter((w) => /^\d\d:00$/.test(w.s))) assert.ok(q.x0 > T[0].x0 - 0.5 * u);
+    assert.deepEqual(own.map((q) => q.s).filter((s) => !/^\d\d:00$/.test(s)), LANES.map((l) => l.id), `${at}: the names and the hours, nothing else`);
+    LANES.forEach((lane, k) => { const name = own.find((q) => q.s === lane.id); assert.equal(name.color, STRETCH_HUES[lane.id]); assert.ok(Math.abs((name.y0 + name.y1) / 2 - (T[k].y0 + T[k].y1) / 2) < 0.5); assert.ok(name.x0 >= r.L.pad && name.x0 > 0 && name.x1 < T[k].x0, `${at} ${lane.id}: ${name.x0}–${name.x1}, the tube from ${T[k].x0}`); });
+    const first = r.L.view?.x0 ?? r.L.chart.x; assert.ok(T.every((t) => t.x0 === T[0].x0 && t.x0 >= first - 1e-6 && t.x0 < first + 1.5 * u), `${at}: ${T[0].x0}, the candles from ${first}`);
+    for (const q of own.filter((w) => /^\d\d:00$/.test(w.s))) assert.ok(q.x0 > T[0].x0 - 0.5 * u && q.x1 <= r.f.width);
   }
 });
 
@@ -84,16 +80,16 @@ test('the candles stay on top, under the price line alone; nothing of the channe
   for (const [id, f] of EVERY) { const r = draw(id, f), T = tubes(r), i = r.out.findLastIndex((q) => q.op === 'fill' && q.rects && [COLORS.bull, COLORS.bear, COLORS.na].includes(q.color)), own = r.out.findLastIndex((q) => q.y0 > T[0].y0 - 1 && q.y1 < T[3].y1 + 1); assert.ok(own < i, `${id} ${f}`); for (const q of r.out.slice(i + 1).filter((k) => k.y1 < T[0].y0)) assert.ok(q.op === 'fillRect' && q.color === '#ffffff', `${id} ${f}: ${q.op} ${q.color}`); }
 });
 
-test('not known yet, not whole, or not live: the channels keep their place and say so', () => {
+test('not known yet, not whole, or not live: the channels keep their place, and stay dark', () => {
   const at = (r) => tubes(r).map((q) => [q.x0, q.y0, q.x1, q.y1]), full = at(draw('main', 'phone'));
-  for (const stretch of [null, {}, 5, { t: 1 }, { t: NaN, lanes: [] }]) { const r = draw('main', 'phone', { stretch }); assert.deepEqual(at(r), full, JSON.stringify(stretch)); assert.equal(words(r).filter((q) => q.s === '--').length >= 4, true); assert.equal(r.out.filter((q) => q.op === 'fillRect' && isHue(q, 'AVG', 1) && q.y1 - q.y0 > 4).length, 0); }
+  for (const stretch of [null, {}, 5, { t: 1 }, { t: NaN, lanes: [] }]) { const r = draw('main', 'phone', { stretch }); assert.deepEqual(at(r), full, JSON.stringify(stretch)); assert.deepEqual(words(r).filter((q) => q.y0 > tubes(r)[0].y0 && q.y1 < tubes(r)[3].y1).map((q) => q.s), LANES.map((l) => l.id)); assert.equal(r.out.filter((q) => q.op === 'fillRect' && isHue(q, 'AVG', 1) && q.y1 - q.y0 > 4).length, 0); }
   const odd = stretchOf({ t: 1e12, lanes: [{ id: 'AVG', h: 'x', v: 'a', spells: [{}], divs: [null], gone: 7 }, null] }); assert.deepEqual(odd.lanes.map((l) => l.id), ['AVG', 'RSI', 'HEAT', 'FAIR']); assert.deepEqual([odd.lanes[0].h, odd.lanes[0].v, odd.lanes[0].spells, odd.lanes[0].divs, odd.lanes[0].gone], [[], null, [], [], []]);
-  const off = { ...S.main, lanes: S.main.lanes.map((l) => ({ ...l, v: null, now: null, up: null, mid: null, down: null })) }, r = draw('main', 'phone', { stretch: off, live: false }); assert.ok(r.out.filter((q) => q.op === 'fillRect' && isHue(q, 'AVG', 1)).length > 3, 'what has closed stays true'); assert.equal(words(r).filter((q) => /%$/.test(q.s) && q.y0 > tubes(r)[0].y0 && q.y1 < tubes(r)[3].y1).length, 0);
+  const off = { ...S.main, lanes: S.main.lanes.map((l) => ({ ...l, v: null, now: null, up: null, mid: null, down: null })) }, r = draw('main', 'phone', { stretch: off, live: false }); assert.ok(r.out.filter((q) => q.op === 'fillRect' && isHue(q, 'AVG', 1)).length > 3, 'what has closed stays true'); assert.equal(r.out.filter((q) => q.op === 'stroke' && q.color === STRETCH_HUES.AVG && q.rects).length, 0, 'no running candle');
 });
 
 test('a touch: which channel and candle it is on; a spell in one line, else the levels; the candles and the channels stay where they were', () => {
   const plain = draw('main', 'phone'), B = plain.L.view.stretch, slot = plain.L.view.slot, hit = (x, y) => stretchHit(B, x, y, { mid: B.mid, slot, t: B.t }), y = (k) => B.lanes[k].mid; assert.deepEqual(hit(B.mid - 10 * slot, y(0)), { id: 'AVG', t: B.t - 10 * M5 }); assert.deepEqual(hit(B.mid + 0.4 * slot, y(3)), { id: 'FAIR', t: B.t }); assert.deepEqual(hit(B.x0 - 20, y(1)), { id: 'RSI', t: null }); assert.equal(hit(B.mid, B.lanes[0].y0 - B.lanes[0].h), null); assert.equal(stretchHit(null, 1, 1, {}), null);
   const line = (r) => words(r).filter((q) => Math.abs((q.y0 + q.y1) / 2 - B.foot) < 1).map((q) => q.s), spell = S.main.lanes[0].spells.findLast((s) => s.x), one = draw('main', 'phone', { pick: { id: 'AVG', t: spell.peak } }), L = line(one); assert.equal(L[0], 'AVG'); assert.match(L[1], /^\d\d:\d\d–\d\d:\d\d$/); assert.deepEqual(L.slice(2), [`${(spell.t1 - spell.t0) / M1_MS + 5}m`, 'PEAK', `${spell.times.toFixed(1)}×`, 'THEN', `${spell.after.pct.toFixed(2)}% BACK IN ${spell.after.n * 5}m`]);
-  const levels = line(draw('main', 'phone', { pick: { id: 'RSI', t: null } })); assert.equal(levels.length, 8); assert.deepEqual([levels[0], levels[2], levels[4], levels[6]], ['RSI', '89', '50', '11']); assert.deepEqual(tubes(one).map((q) => q.y0), tubes(plain).map((q) => q.y0)); assert.ok(words(one).every((q) => q.x1 <= one.f.width));
+  const levels = line(draw('main', 'phone', { pick: { id: 'RSI', t: null } })); assert.equal(levels.length, 8); assert.deepEqual([levels[0], levels[2], levels[4], levels[6]], ['RSI', '89', '50', '11']); assert.deepEqual(tubes(one).map((q) => q.y0), tubes(plain).map((q) => q.y0)); assert.ok(words(one).every((q) => q.x1 <= one.f.width)); assert.ok(words(one).filter((q) => Math.abs((q.y0 + q.y1) / 2 - B.foot) < 1).every((q) => q.x0 >= one.L.pad), 'from the same margin');
   assert.ok(line(draw('main', 'phone', { pick: { id: 'no', t: 1 } })).some((s) => /:00$/.test(s)), 'not a channel: the hours');
 });

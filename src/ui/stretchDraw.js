@@ -7,14 +7,13 @@ import { LANES } from '../analyzers/stretch.js';
  *    edge at the farthest candle, once the spell is over (until then a farther one may come).
  *  - Solid: the candle has closed, and it never changes. Striped: the running candle. A grey dashed box with a cross: an Extreme that did not last to its candle's close, for three candles.
  *  - A divergence: a white line between its two swings, falling for a bearish one, rising for a bullish one; whole when sure, dashed while it develops, grey with a cross when it was cancelled. On the candles the newest one that is alive.
- *  - Left of the tubes, in very small letters: the value now under the name; a scale with the upper Extreme, the middle and the lower Extreme, each with its number, and a dot where the value stands. Beside the upper and the lower one how
- *    far the value is from it (▼ under it, ▲ over it) and how far price is from where the value would be there, in %. The side it leans to is white, the other one grey. Under them the three columns' names.
- *  - Under them the hours in the viewer's time; on the page, after a touch on a channel, that spell or those levels in one line instead (`pick`).
+ *  - Left of the tubes only the names, from the picture's own margin on (never nearer to its edge than the cards under them): no numbers and no levels (the owner's wish).
+ *  - Under them the hours in the viewer's time; on the page, after a touch on a channel, that spell in one line instead, or after one on its name its levels (`pick`).
  */
 export const STRETCH_HUES = Object.freeze({ AVG: '#2487ff', RSI: '#ff9be3', HEAT: '#ff7d14', FAIR: '#f0e84e' });
-/** In lines: a tube, the air between two, over the first one and the row under the last; the gap under the candles that SMC Confluence writes in; the letters of a name, a value, a level's row, the middle's and the columns' names, and the hours. wide: from so many lines on a chart's width has room for larger numbers (big), the middle's then left of the scale. least: the chart must be as high as this to give room. */
-export const STRETCH_SIZE = Object.freeze({ lane: 0.56, air: 0.07, top: 0.06, foot: 0.3, gap: 0.2, name: 0.215, value: 0.235, row: 0.2, middle: 0.165, big: 0.255, wide: 18, hour: 0.24, least: 6 });
-const INK = '#ffffff', BG = '#05070b', GREY = '#8a96ab', DIM = '#aab4c6', OLD = '#8f97a8', M5 = 300_000, HOUR = 3_600_000, DAY = 86_400_000, TAU = 2 * Math.PI, S = STRETCH_SIZE;
+/** In lines: a tube, the air between two, over the first one and the row under the last; the gap under the candles that SMC Confluence writes in; the letters of a name and of the hours. least: the chart must be as high as this to give room. */
+export const STRETCH_SIZE = Object.freeze({ lane: 0.56, air: 0.07, top: 0.06, foot: 0.3, gap: 0.2, name: 0.25, hour: 0.24, least: 6 });
+const INK = '#ffffff', BG = '#05070b', GREY = '#8a96ab', OLD = '#8f97a8', M5 = 300_000, HOUR = 3_600_000, DAY = 86_400_000, TAU = 2 * Math.PI, S = STRETCH_SIZE;
 /** How much of the hue a tube, a step and a column have. */
 const LIT = Object.freeze({ tube: 0.13, caution: 0.5, extreme: 1 });
 /** A divergence is alive for so many candles after its newer swing (src/analyzers/divergence.js, DIV.keep). */
@@ -58,36 +57,21 @@ const clock = (t) => { const d = new Date(t); return `${String(d.getHours()).pad
 const levelText = (lane, side) => { const v = lane.middle + side * lane.extreme; return lane.digits ? `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(v === 0 || Number.isInteger(v) ? 0 : 2)}` : String(v); };
 const pctText = (x) => (x === null ? '--' : `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(2)}%`), valueText = (lane, v) => (v === null ? '--' : `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(lane.digits)}`);
 
-/** The columns of the numbers, right of the left strip, the same whatever they say: the scale's x, the right end of the levels, where the arrow heads and the distances begin, the right end of the %, and where the tubes begin. */
-function columns(c, { area, right, line: u, measure }) {
-  const wide = right - area.x > S.wide * u, z = (wide ? S.big : S.row) * u, scale = area.x + (wide ? 0.4 : 0.06) * u, level = scale + 0.11 * u + measure(c, '−2.86', z), arrow = level + 0.13 * u, gap = arrow + 0.09 * u, pct = gap + measure(c, '8.88', z) + 0.08 * u + measure(c, '−8.88%', z);
-  return { wide, z, scale, level, arrow, gap, pct, x0: pct + 0.1 * u };
-}
-/** Left of a tube: the name, the value, the scale and its levels. */
-function numbers(c, l, b, { area, line: u, text }, X) {
-  const { z } = X, left = Math.max(2, area.x - 0.84 * u), side = l.v === null ? 0 : Math.sign(l.v - l.middle), room = { maxW: area.x - left - 0.03 * u };
-  text(c, l.id, left, b.mid - 0.125 * u, S.name * u, l.hue, room); text(c, valueText(l, l.v), left, b.mid + 0.125 * u, S.value * u, l.v === null ? GREY : INK, room);
-  const y0 = b.y0 + 0.55 * z, y1 = b.y1 - 0.55 * z; c.fillStyle = mix(l.hue, 0.5); c.fillRect(X.scale - 0.012 * u, y0, 0.024 * u, y1 - y0); for (const y of [y0, b.mid, y1]) c.fillRect(X.scale - 0.045 * u, y - 0.012 * u, 0.09 * u, 0.024 * u);
-  if (l.v !== null) dot(c, X.scale, b.mid - (clamp((l.v - l.middle) / l.extreme, -1.25, 1.25) * (y1 - y0)) / 2, 0.055 * u, INK, u);
-  text(c, String(l.middle), X.wide ? X.scale - 0.1 * u : X.level, b.mid, (X.wide ? 0.2 : S.middle) * u, GREY, { align: 'right' });
-  for (const [s, y, pct] of [[1, y0, l.up], [-1, y1, l.down]]) {
-    const ink = s === side ? INK : DIM; text(c, levelText(l, s), X.level, y, z, ink, { align: 'right' }); if (l.v === null) continue;
-    const gap = l.v - l.middle - s * l.extreme; c.fillStyle = mix(l.hue, s === side ? 1 : 0.6); head(c, X.arrow, y, 0.11 * u, gap < 0 ? -1 : 1); text(c, Math.abs(gap).toFixed(l.digits), X.gap, y, z, ink); text(c, pctText(pct), X.pct, y, z, ink, { align: 'right' });
-  }
-}
+/** Where the tubes begin: at the candles' left edge, or right of the longest name where the names, from the picture's own margin on, need more. */
+const tubesFrom = (c, { area, edge, line: u, measure }) => Math.max(area.x, edge + Math.max(...LANES.map((l) => measure(c, l.id, S.name * u))) + 0.09 * u);
 
 /**
- * Draws the strip. m: stretchOf's; G: the chart's { area, right (the candles' right edge), slot, line, midOf, objs, py, text(c, str, x, y, size, color, opts), measure(c, str, size) }; pick: { id, t } a touched channel and the candle under
+ * Draws the strip. m: stretchOf's; G: the chart's { area, edge (the picture's margin), right (the candles' right edge), slot, line, midOf, objs, py, text(c, str, x, y, size, color, opts), measure(c, str, size) }; pick: { id, t } a touched channel and the candle under
  * the finger, or null. → stretchPlace's, for the page's touches.
  */
 export function stretchStrip(c, m, G, pick = null) {
-  const { right, slot, line: u } = G, X = columns(c, G), { x0 } = X, P = placeOf(G), B = stretchPlace(G, x0), open = m.t, only = (b, f) => { c.save(); c.beginPath(); c.rect(x0, b.y0 - 0.03 * u, right - x0, b.h + 0.06 * u); c.clip(); f(); c.restore(); };
+  const { right, slot, line: u } = G, x0 = tubesFrom(c, G), P = placeOf(G), B = stretchPlace(G, x0), open = m.t, only = (b, f) => { c.save(); c.beginPath(); c.rect(x0, b.y0 - 0.03 * u, right - x0, b.h + 0.06 * u); c.clip(); f(); c.restore(); };
   // the tubes, only where a lane is known
   m.lanes.forEach((l, k) => {
-    const b = B.lanes[k]; numbers(c, l, b, G, X); const first = l.h.findIndex((v) => v !== null), from = first < 0 || open === null ? right : P.left(open - (l.h.length - first) * M5);
+    const b = B.lanes[k]; G.text(c, l.id, G.edge, b.mid, S.name * u, l.hue); const first = l.h.findIndex((v) => v !== null), from = first < 0 || open === null ? right : P.left(open - (l.h.length - first) * M5);
     c.fillStyle = mix(l.hue, LIT.tube / 2); c.fillRect(x0, b.y0, right - x0, b.h); if (from < right) { const x = Math.max(x0, from); c.fillStyle = mix(l.hue, LIT.tube); c.fillRect(x, b.y0, right - x, b.h); }
   });
-  const told = pick ? detail(c, m, G, B, P, pick) : null; if (!told) { hours(c, G, B, P); for (const [str, x, align] of [['LEVEL', X.level, 'right'], ['GAP', X.gap, 'left'], ['PRICE', X.pct, 'right']]) G.text(c, str, x, B.foot, S.middle * u, GREY, { align }); }
+  const told = pick ? detail(c, m, G, B, P, pick) : null; if (!told) hours(c, G, B, P);
   if (open === null) return B;
   m.lanes.forEach((l, k) => only(B.lanes[k], () => {
     const b = B.lanes[k], n = l.h.length, column = (t, h) => { const a = Math.round(P.left(t)), w = Math.round(P.right(t)) - a, q = Math.abs(h) * b.h; return { x: a, y: h > 0 ? b.y1 - q : b.y0, w, h: q }; };
@@ -119,12 +103,12 @@ function hours(c, { area, right, slot, line: u, objs, text, measure }, B, P) {
 }
 
 /** One line in the hours' place. A touched spell: from when to when, how long, how far (times its own limit) and what price did after it, which is past. Else the channel's three levels and how far price is from each. → { b, spell } or null. */
-function detail(c, m, { area, right, line: u, text, measure }, B, P, pick) {
+function detail(c, m, { edge, right, line: u, text, measure }, B, P, pick) {
   const k = m.lanes.findIndex((l) => l.id === pick.id); if (k < 0 || m.t === null) return null;
   const l = m.lanes[k], spell = l.spells.findLast((s) => pick.t >= s.t0 && pick.t <= s.t1) ?? null, parts = [[l.id, l.hue]];
   if (spell) { parts.push([null, spell.side], [spell.ended ? `${clock(spell.t0)}–${clock(spell.t1 + M5)}` : `${clock(spell.t0)}–NOW`, INK], [`${(spell.t1 - spell.t0) / 60_000 + 5}m`, INK], [spell.ended ? 'PEAK' : 'SO FAR', GREY], [`${spell.times.toFixed(1)}×`, INK]); if (spell.after) parts.push(['THEN', GREY], [spell.after.n ? `${spell.after.pct.toFixed(2)}% BACK IN ${spell.after.n * 5}m` : 'NOT BACK', INK]); }
   else parts.push([valueText(l, l.v), INK], ...[[1, l.up], [0, l.mid], [-1, l.down]].flatMap(([s, pct]) => [[levelText(l, s), GREY], [pctText(pct), INK]]));
-  const z = 0.27 * u, air = (i) => (parts[i][1] === GREY ? 0.09 : 0.18) * u, wide = parts.reduce((s, [str], i) => s + (str === null ? 0.2 * u : measure(c, str, z)) + air(i), 0), fit = Math.min(1, (right - area.x + 0.8 * u) / wide); let x = Math.max(2, area.x - 0.84 * u);
+  const z = 0.27 * u, air = (i) => (parts[i][1] === GREY ? 0.09 : 0.18) * u, wide = parts.reduce((s, [str], i) => s + (str === null ? 0.2 * u : measure(c, str, z)) + air(i), 0), fit = Math.min(1, (right - edge) / wide); let x = edge;
   parts.forEach(([str, color], i) => { if (str === null) { c.fillStyle = l.hue; head(c, x + 0.09 * u, B.foot, 0.16 * u * fit, color); x += 0.2 * u * fit; } else x += text(c, str, x, B.foot, z * fit, color); x += air(i) * fit; });
   return { b: B.lanes[k], spell };
 }

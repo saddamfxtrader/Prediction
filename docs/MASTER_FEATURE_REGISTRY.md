@@ -24,7 +24,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 
 ### Status-এর মানে
 
-- ✅ Active (অ্যাপে চালু): ২৯৭টি
+- ✅ Active (অ্যাপে চালু): ২৯৬টি
 - ✅ Active (শর্তসাপেক্ষ: বাইরের ডেটা-উৎস এলে তবেই): ২৩টি
 - 🟡 Active, কিন্তু পর্দায় দেখানো হয় না (Internal): ৬টি
 - ⏸️ Implemented, কিন্তু বন্ধ রাখা (Switched off): ১টি
@@ -33,7 +33,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
 - ⛔ Listed only (তালিকায় নাম আছে, হিসাব হয় না): ১০টি
 - ❌ Tested, অ্যাপে যোগ হয়নি বা শর্তে পাস করেনি: ৬টি
 - 🔬 Offline (গবেষণা বা নকশার টুল, অ্যাপের অংশ নয়): ৩৮টি
-- 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না): ১৭টি
+- 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না): ১৮টি
 
 ### 🔒 Frozen ফাইল: বদলানোর আগে পড়ুন
 
@@ -188,7 +188,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
    - কাজ: অ্যাপের কোড-ফাইল ব্রাউজারে জমা রাখে (আগে নেটওয়ার্ক, না পেলে জমা কপি), তাই নেট দুর্বল হলেও অ্যাপ খোলে। বাজারের ডেটা কখনো জমা রাখে না। নতুন সংস্করণে পুরোনো জমা মুছে দেয়।
    - Status: ✅ Active (অ্যাপে চালু)
    - Depends on: নেই
-   - Note: src-এ নতুন ফাইল যোগ হলে SHELL তালিকায় নাম যোগ ও CACHE সংস্করণ (এখন btc-candle-v143) বাড়াতে হয়।
+   - Note: src-এ নতুন ফাইল যোগ হলে SHELL তালিকায় নাম যোগ ও CACHE সংস্করণ (এখন btc-candle-v144) বাড়াতে হয়।
 
 9. **Installable PWA Manifest**
    - Feature ID: `APP-008`
@@ -3649,7 +3649,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - File: `src/ui/pipDraw.js` (`drawPip`, `candleChart`)
      - কাজ: পুরো ছবির মূল ফাংশন: চার্ট, তার ওপরের চিহ্ন এবং নিচের সব সারি সঠিক ক্রমে আঁকে।
      - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `PIC-002` Responsive Row Layout, `APP-005` Shared Picture Model Builder, `PIC-008` Live M5 Candlestick Chart, `STR-007` CHoCH/BOS Chart Lines & Labels, `STR-008` E/I Structure State Cards, `STR-009` Timeframe Agreement Pill, `SCR-011` Structure Score Cards, `RNG-008` Range Box Drawing, `RNG-009` Last Broken Range Blinking Border, `RNG-010` Breakout & Failed Breakout Marks, `RGR-003` M1 & M15 Range Rows Display, `TLN-007` Micro-Trendline Drawing, `TLR-003` M1 & M15 Trendline Rows Display, `LEN-003` Row Lean Arrow & Percent Display, `DIV-006` Divergence Rows Display, `TRD-014` Trend Card Row, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `VLT-004` Volatility Row Display (VOL), `RSI-012` RSI Pullback Row Display, `FLW-009` FLOW Row Display, `LVL-016` Key Level Line & Label, `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `PAT-024` Pattern Name Labels, `CDL-010` Candle Pattern Frames, `FIV-005` Five-Minute Call Chart Plate, `TEN-014` Ten Snap-Back Panel, `MID-008` Midline BUY & SELL Cards, `EXM-003` Expected Move Vertical Bar, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W), `ABS-003` Absorption Wall Drawing, `ABS-004` M1–H4 Absorption Tiles, `TCH-002` Touch Probability Label, `BRK-003` Break Beads & Verdict Display, `ODD-002` Close Odds Tile, `LIQ-003` Liquidity Tile & Pool Arrowheads, `OVH-002` Overheat Flame Tile & Fuse, `OVH-003` Overheated Candle Glow, `PSC-012` One-Line Pattern Card, `EVT-003` Event Countdown Tile, `SMC-026` SMC Count, % & Direction Strip, `SMC-027` SMC Ten-Layer Cells Row, `SMC-028` SMC Signal Plate & Chart Marks, `CHN-006` Stretch Channel Columns, `CHN-007` Channel Numbers (LEVEL, GAP, PRICE), `CHN-008` Newest Divergence Line on Candles
+     - Depends on: `PIC-002` Responsive Row Layout, `APP-005` Shared Picture Model Builder, `PIC-008` Live M5 Candlestick Chart, `STR-007` CHoCH/BOS Chart Lines & Labels, `STR-008` E/I Structure State Cards, `STR-009` Timeframe Agreement Pill, `SCR-011` Structure Score Cards, `RNG-008` Range Box Drawing, `RNG-009` Last Broken Range Blinking Border, `RNG-010` Breakout & Failed Breakout Marks, `RGR-003` M1 & M15 Range Rows Display, `TLN-007` Micro-Trendline Drawing, `TLR-003` M1 & M15 Trendline Rows Display, `LEN-003` Row Lean Arrow & Percent Display, `DIV-006` Divergence Rows Display, `TRD-014` Trend Card Row, `TRD-015` M5 Trend Lines on Chart (Micro, Middle, Main), `VLT-004` Volatility Row Display (VOL), `RSI-012` RSI Pullback Row Display, `FLW-009` FLOW Row Display, `LVL-016` Key Level Line & Label, `PAT-022` Double Top/Bottom Drawing, `PAT-023` Multi-Pattern Drawing (H&S, Flag, Triple, Triangle, Pennant), `PAT-024` Pattern Name Labels, `CDL-010` Candle Pattern Frames, `FIV-005` Five-Minute Call Chart Plate, `TEN-014` Ten Snap-Back Panel, `MID-008` Midline BUY & SELL Cards, `EXM-003` Expected Move Vertical Bar, `FTP-004` Footprint Column Display, `WHL-002` Whale Row Display (W), `ABS-003` Absorption Wall Drawing, `ABS-004` M1–H4 Absorption Tiles, `TCH-002` Touch Probability Label, `BRK-003` Break Beads & Verdict Display, `ODD-002` Close Odds Tile, `LIQ-003` Liquidity Tile & Pool Arrowheads, `OVH-002` Overheat Flame Tile & Fuse, `OVH-003` Overheated Candle Glow, `PSC-012` One-Line Pattern Card, `EVT-003` Event Countdown Tile, `SMC-026` SMC Count, % & Direction Strip, `SMC-027` SMC Ten-Layer Cells Row, `SMC-028` SMC Signal Plate & Chart Marks, `CHN-006` Stretch Channel Columns, `CHN-008` Newest Divergence Line on Candles
      - Used by: `BRD-001`, `WIN-003`
      - Note: নতুন কোনো চিহ্ন চার্টে যোগ করতে হলে সাধারণত এই ফাইলেই ডাকতে হয়।
 
@@ -4748,7 +4748,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - কাজ: অন্য ফিডের M5, M1 ও সেকেন্ড পড়ে চারটি Channel তৈরি করে, M5 ক্যান্ডেলে একবার ভারী হিসাব। পেজ খোলার সময় একবার ২,০০০টি পুরোনো M1 ক্যান্ডেল আনে (দুটি অনুরোধ)।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `CHN-001` Four Stretch Measures (AVG, RSI, HEAT, FAIR), `CHN-002` Stretch Spells & After-Move History, `CHN-003` Per-Channel Divergence, `CHN-004` Distance to Level (GAP & PRICE), `MDT-002` Historical Kline Downloader, `MDT-010` 1-Second Bar Store with Backfill, `MDT-015` Per-Candle Context Builder, `MDT-016` M1 & M15 Candle Feed
-     - Used by: `CHN-006`, `CHN-007`, `CHN-008`, `CHN-009`
+     - Used by: `CHN-006`, `CHN-008`, `CHN-009`
      - Note: `HEAT`-এর প্রতি ক্লোজে আগের ৯৬১টি M1 ক্যান্ডেল লাগে, অ্যাপ রাখে ৯৯৯টি; তাই বাড়তি অনুরোধ।
 
 ### Module: Stretch Channel Display Module
@@ -4757,7 +4757,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Feature ID: `CHN-006`
      - Engine › Module: Stretch Channel Engine › Stretch Channel Display Module
      - File: `src/ui/stretchDraw.js` (`stretchStrip`, `stretchOf`, `stretchPlace`, `stretchRoom`, `STRETCH_HUES`, `STRETCH_SIZE`)
-     - কাজ: প্রতিটি ক্যান্ডেলের নিচে স্তম্ভ: মেঝে থেকে = ওপরে সরেছে, ছাদ থেকে = নিচে; নিচু = সতর্ক, উঁচু = চরম; ডোরাকাটা = চলতি; সাদা দাগ = divergence; ধূসর ✕ = টেকেনি।
+     - কাজ: প্রতিটি ক্যান্ডেলের নিচে স্তম্ভ: মেঝে থেকে = ওপরে সরেছে, ছাদ থেকে = নিচে; নিচু = সতর্ক, উঁচু = চরম; ডোরাকাটা = চলতি; সাদা দাগ = divergence; ধূসর ✕ = টেকেনি। বাঁয়ে শুধু Channel-এর নাম।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `CHN-005` Stretch Channel Feed (Older M1 Candles), `PIC-002` Responsive Row Layout, `PIC-008` Live M5 Candlestick Chart
      - Used by: `PIC-001`, `CHN-008`, `CHN-009`, `BRD-001`
@@ -4766,12 +4766,8 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 432. **Channel Numbers (LEVEL, GAP, PRICE)**
      - Feature ID: `CHN-007`
      - Engine › Module: Stretch Channel Engine › Stretch Channel Display Module
-     - File: `src/ui/stretchDraw.js` (`stretchStrip`)
-     - কাজ: বাঁয়ে খুব ছোট হরফে: এখনকার মান, ছোট স্কেলে তার জায়গা, তিনটি লেভেল, মান ও দাম সেগুলো থেকে কত দূরে। যেদিকে ঝুঁকে আছে সেই সারি সাদা।
-     - Status: ✅ Active (অ্যাপে চালু)
-     - Depends on: `CHN-005` Stretch Channel Feed (Older M1 Candles)
-     - Used by: `PIC-001`
-     - Note: BTC-র দাম কখনো লেখা হয় না, শুধু দূরত্ব (মালিকের শর্ত)।
+     - কাজ: বাঁয়ে খুব ছোট হরফে এখনকার মান, তিনটি লেভেল, আর মান ও দাম সেগুলো থেকে কত দূরে তা লিখত। মালিকের কথায় সরানো; লেভেলের দূরত্ব এখন শুধু পেজে নাম ছুঁলে (`CHN-009`)।
+     - Status: 🗑️ Removed (কোড থেকে সরানো, ID আর কাউকে দেওয়া হবে না)
 
 433. **Newest Divergence Line on Candles**
      - Feature ID: `CHN-008`
@@ -4786,7 +4782,7 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
      - Feature ID: `CHN-009`
      - Engine › Module: Stretch Channel Engine › Stretch Channel Display Module
      - File: `src/ui/chartBoard.js` (`ChartBoard`, `PICK_MS`), `src/ui/stretchDraw.js` (`stretchHit`)
-     - কাজ: পেজে Channel ছুঁলে ১৫ সেকেন্ডের জন্য এক লাইন: পর্বটির সময়, কতক্ষণ, কত দূরে, তারপর কী হয়েছিল; সংখ্যায় ছুঁলে তিনটি লেভেলের দূরত্ব।
+     - কাজ: পেজে Channel ছুঁলে ১৫ সেকেন্ডের জন্য এক লাইন: পর্বটির সময়, কতক্ষণ, কত দূরে, তারপর কী হয়েছিল; নামে ছুঁলে তিনটি লেভেলের দূরত্ব।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: `CHN-005` Stretch Channel Feed (Older M1 Candles), `CHN-006` Stretch Channel Columns, `BRD-001` Interactive Dashboard Chart
      - Note: ফোনের ভাসমান উইন্ডোতে ছোঁয়া কাজ করে না (ওটি ভিডিও)।

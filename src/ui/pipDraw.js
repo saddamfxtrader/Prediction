@@ -43,8 +43,8 @@
  *    close of its own beyond it, BREAK while it is watched, then FAKE (price came back) or HELD, and the timeframes that say so.
  *  - Right under the Footprint's column, its third row, the Whale Tracker (src/ui/whaleDraw.js; only with the key whale, and then always): what part of the trade in the same candles was the big traders', and who of them was ahead, in %; -- while that is not known.
  *  - Under the Footprint's column, the Event Risk Clock (src/ui/eventDraw.js; only with model.event): a small tile while CPI, the jobs report, PPI, the FOMC or New York's opening is near.
- *  - In a strip of the chart's own under the candles the four Stretch Channels (src/ui/stretchDraw.js; only with model.stretch): how far price has run from its usual place by AVG, RSI, HEAT and FAIR, a column under each candle, with
- *    their levels and how far the value and the price are from them in very small numbers; on the candles only the line of the newest divergence.
+ *  - In a strip of the chart's own under the candles the four Stretch Channels (src/ui/stretchDraw.js; only with model.stretch): how far price has run from its usual place by AVG, RSI, HEAT and FAIR, a column under each candle, and
+ *    only their names beside them; on the candles only the line of the newest divergence.
  *  - On the chart, every consolidation range kept (src/analyzers/range.js: those of the trend now):
  *    a room (src/ui/rangeDraw.js) as high as the box of its candle bodies (it never grows), from its first candle on,
  *    with a thick outline, its small volume profile from the left edge while its own candles are shown, and
@@ -1095,7 +1095,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   tenAt(c, ex.ten, head, ls, labelW, leftW, badgeEnd); // the ten snap-back engines, on the top line, over everything of the chart
   midlineAt(c, ex.midline, head, ls, labelW, badgeEnd); // the Midline's two cards, on the badge's other side
   if (ex.stretch) { // the Stretch Channels: on the candles only the line of the newest divergence, the rest in their strip under the chart
-    const G = { py, midOf, objs, area, right, slot, line, text, measure };
+    const G = { py, midOf, objs, area, edge: r.x, right, slot, line, text, measure };
     clipOn(); stretchTie(c, ex.stretch, G); clipOff();
     const at = stretchStrip(c, ex.stretch, G, ex.pick); if (seenView) seenView.stretch = { ...at, mid: midOf(objs.length - 1), t: objs.at(-1).t };
   }
@@ -1899,8 +1899,8 @@ function flowCell(c, { name, v, at, ink, on, dev = false }, x, r, w, k, { s, spa
  * null: not known, the card says that it waits. Only with the key missing the picture is drawn exactly as before.
  * event (optional, src/analyzers/eventClock.js; null: none is near): the event of known time that is near, a small tile under the Footprint's column (src/ui/eventDraw.js); null, with the key missing or while the
  * data is not live the picture is drawn exactly as before.
- * stretch (optional, src/data/stretchFeed.js; null: not known yet, the channels are empty): the four Stretch Channels in the chart's lowest part (src/ui/stretchDraw.js), the candles above them; while the data is not live without the numbers of
- * now. With the key missing, or in a chart too low for them, the picture is drawn exactly as before. pick (an option; the dashboard's): the channel and the candle a finger tapped, told in one line under them.
+ * stretch (optional, src/data/stretchFeed.js; null: not known yet, the channels are empty): the four Stretch Channels in the chart's lowest part (src/ui/stretchDraw.js), the candles above them; while the data is not live without the running
+ * candle's column. With the key missing, or in a chart too low for them, the picture is drawn exactly as before. pick (an option; the dashboard's): the channel and the candle a finger tapped, told in one line under them.
  * smcSignal (optional, src/data/smcFeed.js; null: not known): SMC Confluence's answer, its layers and its zone (src/ui/smcDraw.js); null, with the key missing or while the data is not live the picture is drawn
  * exactly as before. (smc above is the E / I line.)
  * opts: width, height (picture px), radius (the window's corner radius in picture px), base (the
