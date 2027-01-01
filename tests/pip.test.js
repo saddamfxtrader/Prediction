@@ -77,7 +77,7 @@ globalThis.document = {
 const { drawPip, pipLayout, CANDLE_EDGE, cornerPad, cornerInset, TREND_H, SMC_H, CORNER_CSS, COLORS, smcOf, chartOf, leftText, structureLines, statusOf, volOf, STATUS, VOL_COLORS, lineOf, rsiExtra, rsiOf, RSI_STATES, RSI_REASONS, RSI_COLORS, engineExtra, METER_LINES, flowOf, FLOW_WORDS, FLOW_SOURCES, FLOW_OTHER } = await import('../src/ui/pipDraw.js');
 const { RANGE_COLORS, rangeEdge, rangePoc, lastBroken } = await import('../src/ui/rangeDraw.js');
 const { VOL_LEVELS } = await import('../src/analyzers/volatility.js');
-const { VideoPip, pictureSize, pictureFrame, pipFrame, baseAspect, windowCssWidth, PIP_SHAPE } = await import('../src/ui/videoPip.js');
+const { VideoPip, pictureSize, pictureFrame, pipFrame, baseAspect, windowCssWidth, PIP_SHAPE, PIP_BOX } = await import('../src/ui/videoPip.js');
 
 const SHAPES = [16 / 9, 2, 2.39, 1.5, 1.3, 1, 0.75, 0.5625, 1 / 2.39];
 const M5 = 300_000, T = Date.UTC(2026, 0, 5, 10);
@@ -842,6 +842,13 @@ test('floating window: always tall, 2:3: from the first frame on, whatever shape
     FakeVideo.prototype.requestPictureInPicture = real;
     FakeVideo.window = { width: 400, height: 225 };
   }
+});
+
+test('floating window: the hidden video has the window\'s shape on the page too (Android opens the window in the shape of its box, in whole device pixels), on the screen, unseen and out of the way of taps', () => {
+  const pip = new VideoPip(() => {}, { source: () => model() }), css = Object.fromEntries(pip.video.style.cssText.split(';').filter(Boolean).map((x) => x.split(':')));
+  assert.deepEqual(css, { position: 'fixed', left: '0', top: '0', width: `${PIP_BOX.width}px`, height: `${PIP_BOX.height}px`, 'object-fit': 'fill', opacity: '0', 'pointer-events': 'none' });
+  assert.equal(PIP_BOX.width / PIP_BOX.height, PIP_SHAPE);
+  for (const dpr of [1, 1.5, 1.75, 2, 2.25, 2.5, 2.625, 2.75, 2.8125, 3, 3.5, 4]) { const w = PIP_BOX.width * dpr, h = PIP_BOX.height * dpr; assert.ok(Number.isInteger(w) && Number.isInteger(h), `${dpr}`); assert.ok(Math.abs((w + 1) / h - PIP_SHAPE) < 0.005 && Math.abs(w / (h + 1) - PIP_SHAPE) < 0.005, 'a pixel more by rounding does not matter'); }
 });
 
 test('floating window: its picture is the one a 2:3 window had before; only what the lines are sized for goes by their number', () => {
