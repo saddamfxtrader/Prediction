@@ -1,39 +1,58 @@
 /*
  * node mockups/lean-meter/tools/app.mjs : the meter as it is in the app, drawn by the app's own code at two real moments → docs/pip-meter.png (the floating window and how it is read), docs/pip-meter-page.png (the page on a phone).
  */
-import { page, HEAD } from './server.mjs'; import { moments } from './moments.mjs';
+import { page, HEAD } from './server.mjs'; import { moments } from './moments.mjs'; import { ICONS, SHAPES } from '../../../src/ui/meterIcons.js';
 const OUT = new URL('../../../docs/', import.meta.url).pathname;
 const CSS = `*{box-sizing:border-box;margin:0}body{background:#05080f;color:#eef2f9;font:400 17px/1.5 'Hind Siliguri',sans-serif}.sheet{width:640px;padding:22px 20px;background:#05080f}h1{font-size:27px;line-height:1.25;margin-bottom:4px}p{color:#b3bfd4}
 h2{font-size:19px;line-height:1.3;margin-bottom:9px}.c{background:#101725;border:1px solid #223050;border-radius:14px;padding:14px;margin-top:14px}.w{position:relative;margin-top:14px;padding-left:32px}canvas{display:block;width:100%;border-radius:12px;border:1px solid #223050}
-.n{display:inline-block;width:25px;height:25px;border-radius:50%;background:#f5b83d;color:#101725;font:800 15px/25px Inter,sans-serif;text-align:center}.w .n{position:absolute;left:0;transform:translateY(-50%)}.k{display:grid;grid-template-columns:25px 1fr;gap:10px 13px;align-items:start;color:#d5dcea}.k b{color:#fff}
-.t{display:grid;grid-template-columns:116px 1fr;gap:9px 14px;align-items:center;color:#d5dcea}.q{font:800 14px/26px Inter,sans-serif;text-align:center;border-radius:5px;color:#fff}.o{display:grid;grid-template-columns:54px 1fr 54px 1fr;gap:5px 10px;align-items:baseline;font-size:16px;color:#d5dcea}.o b{font:800 15px Inter,sans-serif;color:#fff}.up{color:#22c58b}.dn{color:#ff5367}.or{color:#ffb02e}`;
-const at = [[.028, 1], [.3, 2], [.587, 3], [.633, 4], [.713, 5], [.86, 7], [.96, 8]], n = (i, y) => `<span class="n"${y ? ` style="top:${100 * y}%"` : ''}>${i}</span>`, q = (text, style) => `<div class="q" style="${style}">${text}</div>`;
-const SHEET = `<div class="sheet"><h1>মিটার কীভাবে পড়বেন</h1><p>২৯ মে ২০২৬, ১৪:২০ UTC: দাম জোরে নেমেছে। অ্যাপের আসল ছবি।</p><div class="w"><canvas></canvas>${at.map(([y, i]) => n(i, y)).join('')}<span class="n" style="left:auto;right:-13px;top:67.4%">6</span></div>
+.n{display:inline-block;width:25px;height:25px;border-radius:50%;background:#f5b83d;color:#101725;font:800 15px/25px Inter,sans-serif;text-align:center}.w .n{position:absolute;left:0;transform:translateY(-50%)}.k{display:grid;grid-template-columns:25px 1fr;gap:10px 13px;align-items:start;color:#d5dcea}.k b,.s b,.o b{color:#fff}
+.s{display:grid;grid-template-columns:30px 1fr 30px 1fr;gap:9px 11px;align-items:center;color:#d5dcea;line-height:1.3;font-size:16px}.s.one{grid-template-columns:96px 1fr}.s svg{width:30px;height:30px;display:block}.s.one svg{width:96px;height:26px}.o{display:grid;grid-template-columns:58px 1fr 58px 1fr;gap:9px 12px;align-items:center;font-size:16px;color:#d5dcea}.o svg{width:58px;height:34px;display:block}
+.v{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 10px;text-align:center;font-size:15px;line-height:1.3;color:#d5dcea}.v canvas{border-radius:8px}.v b{display:block;color:#fff}.up{color:#2edb9e}.dn{color:#ff7385}.or{color:#ffb02e}h3{font-size:16px;color:#9fb0cf;margin:12px 0 7px}`;
+const at = [[.026, 1], [.412, 2], [.455, 3], [.666, 4], [.765, 6], [.87, 7], [.955, 8]], n = (i, y) => `<span class="n"${y ? ` style="top:${100 * y}%"` : ''}>${i}</span>`;
+/** The meter's own signs (src/ui/meterIcons.js) as the page shows them. */
+const INK = '#b7c3d9', GROUND = '#101725', icon = (id) => `<svg viewBox="0 0 256 256">${ICONS[id].map(([t, w, d]) => `<path d="${d}" fill-rule="evenodd" ${w ? `fill="none" stroke="${t === 1 ? GROUND : INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${t === 1 ? GROUND : INK}"`}${t === 2 ? ' opacity=".4"' : ''}/>`).join('')}</svg>`;
+const shape = (code, c = '#2edb9e') => `<svg viewBox="-3 -3 54 34">${SHAPES[code].map(([kind, a, ...q]) => (kind === 'line' ? `<path d="${a}" fill="none" stroke="${c}" stroke-width="${2.8 * (q[0] ?? 1)}" stroke-linecap="round" stroke-linejoin="round"/>` : kind === 'fill' ? `<path d="${a}" fill="${c}"/>` : `<rect x="${a}" y="${q[0]}" width="${q[1]}" height="${q[2]}" rx="1.5" ${kind === 'candle' ? `fill="${c}"` : `fill="none" stroke="${c}" stroke-width="2.4"`}/>`)).join('')}</svg>`;
+const cell = (ground, inside) => `<svg viewBox="0 0 96 26"><rect width="96" height="26" rx="5" fill="${ground}"/>${inside}</svg>`, tri = (x, d, c, hollow) => `<path d="M${x} ${13 - 7 * d}L${x + 8.5} ${13 + 7 * d}L${x - 8.5} ${13 + 7 * d}Z" ${hollow ? `fill="none" stroke="${c}" stroke-width="2.4"` : `fill="${c}"`} stroke-linejoin="round"/>`, U = '#2edb9e', D = '#f2415a', A = '#ffb02e';
+const signs = (list) => `<div class="s">${list.map(([id, t]) => `${icon(id)}<div>${t}</div>`).join('')}</div>`;
+const SHEET = `<div class="sheet"><h1>মিটার কীভাবে পড়বেন</h1><p>২৯ মে ২০২৬, ১৪:২০ UTC: দাম জোরে নেমেছে। অ্যাপের আসল ছবি। মিটারে কোনো লেখা বা সংখ্যা নেই; নিচের লেখা শুধু বোঝানোর জন্য।</p><div class="w"><canvas id="app"></canvas>${at.map(([y, i]) => n(i, y)).join('')}<span class="n" style="left:auto;right:-13px;top:66.6%">5</span></div>
 <div class="c k">${[
-  '<b>ওপরের লাইন:</b> বাজার কতটা অস্থির (VOL), LIVE, সামনের ১৫ মিনিটে দাম সাধারণত কতটা নড়ে (±0.5%), ক্যান্ডেলের বাকি সময়। বড় খবর কাছে এলে সেটিও এখানে।',
-  '<b>চার্ট:</b> ক্যান্ডেল, Range-এর ঘর, M5 trendline, I/E CHoCH ও BOS, বেগুনি Key লাইন ও তার আটটি টাইল, আর ফোঁটা ফোঁটা Breakout লাইন (M1 থেকে H4)।',
-  '<b>SMC ইঞ্জিন:</b> আগে যেমন ছিল, ঠিক তেমনই, চার্টে তার Zone-এর ঘরও। মিটারের হিসাবে নেই।',
-  '<b>NOW:</b> ১৭টি সিগন্যালের গড়। এখানে ঝোঁক <b class="dn">নিচে, NOW_V</b>। ছোট লেখা: NOW_DOWNটি নিচে, NOW_UPটি ওপরে। ঘর পুরো রঙিন হলে ঝোঁক জোরালো।',
-  '<b class="or">RETURN:</b> যে ৪টি বলে “দাম বেশি ছুটেছে, ফিরতে পারে”, তাদের গড়। এখানে <b class="up">ওপরে ফেরার টান, BACK_V</b>।',
-  '<b>চার দল:</b> প্রতিটি সিগন্যাল আলাদা। দণ্ড ওপরে উঠলে ঝোঁক ওপরে, নিচে নামলে নিচে; সংখ্যা যত বড়, ঝোঁক তত বেশি।',
-  '<b>টেবিল:</b> M1 থেকে H4, এক নজরে। একটি কলাম = একটি টাইমফ্রেম। ডানে ALL = সব টাইমফ্রেম মিলিয়ে। সাদা ঘেরা কলামটি M5, চার্টের নিজের।',
-  '<b>প্যাটার্ন, M1 থেকে H4:</b> ছোট নামে (মানে নিচে)। ALSO = ওই টাইমফ্রেমের দ্বিতীয় প্যাটার্ন। ডানে মোট: স্কোর, আর কতটি ▲ ও কতটি ▼।',
+  '<b>ওপরের লাইন ও চার্ট:</b> আগে যেমন ছিল, ঠিক তেমনই।',
+  '<b>চার্টের সাদা লাইন:</b> দাম এখন এখানে।',
+  '<b>SMC ইঞ্জিন:</b> আগের মতোই, মিটারের হিসাবে নেই।',
+  '<b>বড় উত্তর (বাঁয়ে) ও চার দল:</b> মাঝের সাদা লাইন = দাম এখন এখানে। লাইনের <b class="up">ওপরে ওঠা সবুজ তীর = ওপরে</b>, <b class="dn">নিচে নামা লাল তীর = নিচে</b>; যত লম্বা, তত জোর। হাত = দিক নেই, অপেক্ষা। পাশের ছোট ত্রিভুজ: কতটি সিগন্যাল কোন দিকে।',
+  '<b class="or">কমলা ঘর = সাবধান:</b> দাম বেশি ছুটেছে কি না। বাঁকানো তীরের মাথা যেদিকে, দাম সেদিকে ফিরতে পারে।',
+  '<b>টেবিলের মাথা:</b> এক কলাম = এক টাইমফ্রেম। ঘড়ি যত বড় ও ভরা, সময় তত বড় (M1 … H4)। ক্যান্ডেল আঁকা উঁচু কলামটি M5, চার্টের নিজের।',
+  '<b>টেবিলের ঘর:</b> ত্রিভুজ = দিক, রঙ যতদূর গেছে তত জোর। একদম ডানের কলাম = সব টাইমফ্রেম মিলিয়ে।',
+  '<b>প্যাটার্ন:</b> প্রতিটির নিজের আকৃতি, যেমন চার্টে দেখা যায়। ডানে নিচে ছোট ত্রিভুজ: কত টাইমফ্রেমে ওপরে আর কতটিতে নিচে।',
 ].map((t, i) => `${n(i + 1)}<div>${t}</div>`).join('')}</div>
-<div class="c"><h2>টেবিলের রং</h2><div class="t">${[
-  [q('▼ 94 %', 'background:#ff5367;color:#05070b'), 'পুরো রং: নিশ্চিত (CONFIRMED), জোরালো'],
-  [q('▼ BOS 3', 'background:#6b2531'), 'হালকা রং: দিক আছে, সাধারণ জোর। ৩ = ৩ ক্যান্ডেল আগে'],
-  [q('△ CHoCH 19', 'border:2px solid #22c58b;line-height:22px'), 'ফাঁপা: CHoCH হয়েছে, BOS এখনো নিশ্চিত করেনি'],
-  [q('▽ CHoCH 11', 'border:2px solid #ffb02e;line-height:22px'), 'কমলা ঘের: CHoCH-এর পরেই আবার CHoCH, দোলাচল'],
-  [q('– 56 %', 'background:#1a2130;color:#8a96ab'), 'ধূসর: দিক নেই, বা খুব কম'],
-].map(([a, b]) => `${a}<div>${b}</div>`).join('')}</div></div>
-<div class="c"><h2>প্যাটার্নের ছোট নাম</h2><div class="o">${[
-  ['DBL', 'Double Top / Bottom'], ['ENG', 'Engulfing'], ['TPL', 'Triple Top / Bottom'], ['PIN', 'Hammer / Shooting Star'], ['H&amp;S', 'Head &amp; Shoulders'], ['STAR', 'Morning / Evening Star'], ['FLAG', 'Bull / Bear Flag'], ['INS', 'Inside Bar'],
-  ['PENN', 'Pennant'], ['SQZ', 'Squeeze, দাম চেপে আছে'], ['TRI', 'Triangle'], ['BRK', 'Breakout'], ['WDG', 'Wedge'], ['FAKE', 'ভাঙন টেকেনি'], ['SWP', 'চূড়া/তলা ছুঁয়ে ফেরা'],
-].map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join('')}</div><p style="margin-top:9px">▲ সবুজ = ওপরে, ▼ লাল = নিচে। ভরাট = নিশ্চিত, ফাঁপা = এখনো নয়।</p></div></div>`;
+<div class="c"><h2>সিগন্যালের চিহ্ন</h2>
+<h3>টাকা</h3>${signs([['whal', '<b>তিমি:</b> বড় ট্রেডার (WHAL)'], ['vol', '<b>ঝুড়ি:</b> কেনাবেচার পরিমাণ (VOL)'], ['hits', '<b>হাতুড়ি:</b> লেভেলে আঘাত (HITS)'], ['clos', '<b>বালিঘড়ি:</b> ক্যান্ডেল কোথায় শেষ হবে (CLOS)']])}
+<h3>শক্তি</h3>${signs([['rsi', '<b>গতির কাঁটা:</b> RSI'], ['vote', '<b>ভোটের বাক্স:</b> VOTE'], ['setp', '<b>ফাটা ডিম:</b> সুযোগ তৈরি হচ্ছে (SETP)'], ['cndl', '<b>দুটি ক্যান্ডেল:</b> CNDL']])}
+<h3>জায়গা</h3>${signs([['levl', '<b>দেয়াল:</b> Key Level-এর চাপ (LEVL)'], ['brk', '<b>ভাঙা দেয়াল:</b> শেষ ভাঙন (BRK)'], ['liq', '<b>চুম্বক:</b> কোন Liquidity টানছে (LIQ)']])}
+<h3 class="or">ফেরা (সাবধান)</h3>${signs([['ten', '<b>চাকা:</b> দশ ইঞ্জিন (TEN)'], ['heat', '<b>আগুন:</b> দাম বেশি গরম (HEAT)'], ['min5', '<b>অ্যালার্ম ঘড়ি:</b> ৫ মিনিটের মডেল (5MIN)'], ['div', '<b>দুই দিকে যাওয়া পথ:</b> Divergence (DIV)']])}
+<p style="margin-top:9px">তিনটি সরু তীর = M1, M5, M15। ছোট ধূসর দাগ = চুপ। ফোঁটা ফোঁটা খালি ঘর = তথ্য নেই।</p></div>
+<div class="c"><h2>টেবিলের সারি, ওপর থেকে নিচে</h2>${signs([['micro', '<b>ছোট ঢেউ:</b> MICRO ট্রেন্ড'], ['middle', '<b>মাঝারি ঢেউ:</b> MIDDLE'], ['main', '<b>বড় ঢেউ:</b> MAIN'], ['i', '<b>ছোট ফাটা ঘর:</b> ছোট সুইংয়ের ভাঙন (I)'], ['e', '<b>বড় ফাটা ঘর:</b> বড় সুইংয়ের ভাঙন (E)'], ['line', '<b>হেলানো দাগ:</b> Trendline'], ['range', '<b>দুই দেয়ালের মাঝে দাম:</b> Range'], ['foot', '<b>পায়ের ছাপ:</b> Footprint'], ['pat', '<b>এক টুকরা:</b> প্যাটার্ন'], ['also', '<b>দুই টুকরা:</b> দ্বিতীয় প্যাটার্ন']])}</div>
+<div class="c"><h2>ঘরের রং ও দাগ</h2><div class="s one">${[
+  [cell('#33131e', `<path d="M5 0H78V26H5A5 5 0 0 1 0 21V5A5 5 0 0 1 5 0Z" fill="${D}"/>${tri(16, -1, '#090c12')}`), '<b>পুরো উজ্জ্বল:</b> নিশ্চিত (CONFIRMED)'],
+  [cell('#171f2e', `<path d="M5 0H62V26H5A5 5 0 0 1 0 21V5A5 5 0 0 1 5 0Z" fill="#14503f"/><path d="M60.500 0V26" stroke="${U}" stroke-width="3"/>${tri(16, 1, U)}`), '<b>হালকা রং:</b> দিক আছে; রঙ যতদূর, তত জোর'],
+  [cell('#171f2e', `<path d="M46.500 0V26" stroke="#66748f" stroke-width="3"/>${tri(16, 1, U, true)}`), '<b>ফাঁপা ত্রিভুজ, ধূসর ঘর:</b> এখনো দুর্বল'],
+  [cell('#171f2e', '<rect x="8.500" y="11" width="15" height="4" rx="2" fill="#66748f"/>'), '<b>ছোট ধূসর দাগ:</b> কোনো দিক নেই'],
+  [cell('#5c1d2c', `<path d="M50 13H88" stroke="#66748f" stroke-width="2.2" stroke-linecap="round"/>${tri(36, -1, D)}`), '<b>ভাঙন, ভরাট:</b> BOS, নিশ্চিত। ডান কিনারা = এখন; চিহ্ন যত বাঁয়ে, তত পুরোনো'],
+  [cell('#0d2c27', `<path d="M72 13H88" stroke="#66748f" stroke-width="2.200" stroke-linecap="round"/>${tri(58, 1, U, true)}`), '<b>ভাঙন, ফাঁপা:</b> CHoCH, এখনো নিশ্চিত নয়'],
+  [cell('#33131e', `<rect x="1.100" y="1.100" width="93.800" height="23.800" rx="4.400" fill="none" stroke="${A}" stroke-width="2.200"/><path d="M52 13l3-3.600 6 7.200 6-7.200 6 7.200 6-7.200 6 7.200 3-3.600" fill="none" stroke="${A}" stroke-width="2.200" stroke-linejoin="round"/>${tri(38, -1, D, true)}`), '<b class="or">কমলা আঁকাবাঁকা:</b> দোলাচল, CHoCH-এর পরেই আবার CHoCH'],
+  [cell('#171f2e', `<path d="M5 0H44V26H5A5 5 0 0 1 0 21V5A5 5 0 0 1 5 0Z" fill="#14503f"/><path d="M32 24.500l3.500-6 3.500 6zM39 24.500l3.500-6 3.500 6zM46 24.500l3.500-6 3.500 6zM53 24.500l3.500-6 3.500 6zM60 24.500l3.500-6 3.500 6zM67 24.500l3.500-6 3.500 6zM74 24.500l3.500-6 3.500 6zM81 24.500l3.500-6 3.500 6zM32 1.500l3.500 6 3.500-6zM39 1.500l3.500 6 3.500-6zM46 1.500l3.500 6 3.500-6zM53 1.500l3.500 6 3.500-6zM60 1.500l3.500 6 3.500-6zM67 1.500l3.500 6 3.500-6zM74 1.500l3.500 6 3.500-6zM81 1.500l3.500 6 3.500-6z" fill="${A}"/><rect x="1.100" y="1.100" width="93.800" height="23.800" rx="4.400" fill="none" stroke="${A}" stroke-width="2.200"/>${tri(16, 1, U)}`), '<b class="or">কমলা দাঁত:</b> ওই পক্ষ ফাঁদে আটকা (Footprint)'],
+  [cell('#05080f', '<rect x="1" y="1" width="94" height="24" rx="5" fill="none" stroke="#55648a" stroke-width="1.600" stroke-dasharray="3 4"/>'), '<b>ফোঁটা ফোঁটা খালি ঘর:</b> তথ্য নেই'],
+].map(([a, b]) => `${a}<div>${b}</div>`).join('')}</div><p style="margin-top:9px">M5-এর বড় ঢেউয়ের নিচে সরু দাগ: ট্রেন্ডটি আরও ৩০ মিনিট টেকার সম্ভাবনা। যত লম্বা, তত বেশি।</p></div>
+<div class="c"><h2>Key Level: দেয়াল আর বল</h2><p style="margin-bottom:10px">দেয়াল = লেভেল, সাদা বল = দাম। দেয়াল যত দূরে, লেভেল তত দূরে। নিচের নিশানার বলয় যত ভরা, ছোঁয়ার সম্ভাবনা তত বেশি।</p><div class="v">${[['FRESH', 'নতুন', 'চকচকে, ছোঁয়া হয়নি'], ['TESTED', 'পুরোনো', 'আগে ছোঁয়া, গর্ত আছে'], ['APPROACH', 'কাছে আসছে', 'বল দেয়ালের দিকে'], ['TESTING', 'এখন পরীক্ষা', 'বল দেয়ালে, কমলা রেখা'], ['REJECT', 'ফিরিয়ে দিল', 'বল লেগে ফিরেছে'], ['SWEPT', 'ফুঁড়ে ফিরল', 'ওপারে গিয়ে ফিরেছে'], ['BROKEN', 'ভেঙে গেল', 'দেয়ালে গর্ত, বল ওপারে'], ['RETEST', 'আবার এল', 'ভাঙা দেয়ালে ফিরে এসেছে']].map(([st, a, b]) => `<div><canvas class="lane" data-st="${st}"></canvas><b>${a}</b>${b}</div>`).join('')}</div></div>
+<div class="c"><h2>১৫টি প্যাটার্ন</h2><div class="o">${[
+  ['DBL', 'Double'], ['TPL', 'Triple'], ['H&S', 'Head &amp; Shoulders'], ['FLAG', 'Flag'], ['PENN', 'Pennant'], ['TRI', 'Triangle'], ['WDG', 'Wedge'], ['ENG', 'Engulfing'], ['PIN', 'Pin Bar (হাতুড়ি)'], ['STAR', 'Morning / Evening Star'], ['INS', 'Inside Bar'], ['SQZ', 'Squeeze: দাম চেপে আছে'], ['BRK', 'Breakout'], ['FAKE', 'ভাঙন টেকেনি'], ['SWP', 'Sweep: ছুঁয়ে ফেরা'],
+].map(([a, b]) => `${shape(a)}<span>${b}</span>`).join('')}</div><p style="margin-top:9px">ছবিগুলো ওপরমুখী; নিচমুখী হলে উল্টো ও লাল। ভরাট ঘর = নিশ্চিত, ঘেরা = তৈরি, ফোঁটা ফোঁটা = গড়ছে, কাটা = ব্যর্থ। সরু ধূসর তীর = প্যাটার্ন নেই, শুধু দাম কোন দিকে।</p></div></div>`;
 const all = await moments(['down', 'soft'], async (pg, model) => { return { model, shot: (await pg.screenshot()).toString('base64') }; });
-const SCRIPT = `import { drawPip, CORNER_CSS } from '/src/ui/pipDraw.js'; import { pipFrame, PIP_ZOOM } from '/src/ui/videoPip.js';
-await Promise.all([...['400', '600', '700'].map((w) => document.fonts.load(w + ' 16px "Hind Siliguri"', 'অA')), document.fonts.load('800 16px Inter')]); const g = pipFrame(), f = { ...g, radius: (CORNER_CSS * g.width) / 300, zoom: PIP_ZOOM }, e = document.querySelector('canvas'); e.width = f.width; e.height = f.height; drawPip(e.getContext('2d'), ${JSON.stringify(all.down.model)}, f); window.ready = true;`;
-const bn = (v) => String(Math.abs(Math.round(v))).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]), { now, back } = all.down.model.meter, SAID = { NOW_V: now.v, NOW_DOWN: now.down, NOW_UP: now.up, BACK_V: back.v };
-const p = await page(`${HEAD}<style>${CSS}</style>${SHEET.replace(/NOW_V|NOW_DOWN|NOW_UP|BACK_V/g, (k) => bn(SAID[k]))}<script type="module">${SCRIPT}</script>`, { viewport: { width: 640, height: 1200 }, deviceScaleFactor: 2 });
+const SCRIPT = `import { drawPip, CORNER_CSS } from '/src/ui/pipDraw.js'; import { pipFrame, PIP_ZOOM } from '/src/ui/videoPip.js'; import { drawMeter } from '/src/ui/meterDraw.js';
+await Promise.all([...['400', '600', '700'].map((w) => document.fonts.load(w + ' 16px "Hind Siliguri"', 'অA')), document.fonts.load('800 16px Inter')]); const g = pipFrame(), f = { ...g, radius: (CORNER_CSS * g.width) / 300, zoom: PIP_ZOOM }, e = document.querySelector('#app'), M = ${JSON.stringify(all.down.model)}.meter; e.width = f.width; e.height = f.height; drawPip(e.getContext('2d'), ${JSON.stringify(all.down.model)}, f); 
+// the key level's eight states: the meter's own drawing, its lane alone
+const T = { roundRect: (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))); } }; for (const v of document.querySelectorAll('.lane')) { const k = 2.4, W = 853, u = (7.95 * 68) / 540, big = document.createElement('canvas'), x = (0.152 + 11 * (1 - 0.152 - 0.128 - 0.112) / 15) * W + 15 - (11 * 20) / 15, w = 0.112 * W; big.width = W * k * u; big.height = 215 * k * u; drawMeter(big.getContext('2d'), { ...M, key: { price: 1, st: v.dataset.st, side: -1, far: { TESTING: 0.2, APPROACH: 0.8 }[v.dataset.st] ?? 1.4, touch: 60 } }, { x: 0, y: 0, w: W * u * k, line: 68 * k }, T); v.width = w * k * u; v.height = 208 * k * u; v.getContext('2d').drawImage(big, -x * k * u, -3 * k * u); }
+window.ready = true;`;
+const p = await page(`${HEAD}<style>${CSS}</style>${SHEET}<script type="module">${SCRIPT}</script>`, { viewport: { width: 640, height: 1200 }, deviceScaleFactor: 2 });
 await p.pg.locator('.sheet').screenshot({ path: `${OUT}pip-meter.png` }); await p.close();
 (await import('node:fs')).writeFileSync(`${OUT}pip-meter-page.png`, Buffer.from(all.soft.shot, 'base64')); console.log('docs/pip-meter.png, docs/pip-meter-page.png');

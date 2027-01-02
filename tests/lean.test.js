@@ -85,12 +85,12 @@ test('M5\'s second pattern is its own engines\' (the ones the chart had), never 
 
 test('the key level; what has no side', () => {
   const m = at('down'), P = MOMENTS.down.pip;
-  assert.equal(m.key.price, Math.round(P.level.price)); assert.equal(m.key.st, P.level.st); assert.equal(m.key.touch, P.touch); assert.equal(at('down', { level: null }).key, null); assert.equal(at('down', { touch: null }).key.touch, null);
+  assert.equal(m.key.price, Math.round(P.level.price)); assert.equal(m.key.st, P.level.st); assert.equal(m.key.far, P.level.d, 'as far off as the level engine says'); assert.equal(m.key.touch, P.touch); assert.equal(at('down', { level: null }).key, null); assert.equal(at('down', { touch: null }).key.touch, null);
   assert.deepEqual(m.vol, P.vol); assert.ok(m.move > 0 && m.move < 10); assert.deepEqual(at('down', { event: { name: 'CPI', m: 12, hot: true, left: 0.4 } }).event, { name: 'CPI', m: 12 });
 });
 
 test('pure: no clock, no request, no chance; and the app gives it everything it reads', () => {
   const file = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), bare = file('src/analyzers/lean.js').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''), main = file('src/main.js'); assert.doesNotMatch(bare, /fetch|Date|Math\.random|setTimeout|setInterval|localStorage|WebSocket/);
   const said = main.slice(main.indexOf('const said = {'), main.indexOf('const times = ')); for (const [, key] of bare.matchAll(/\bm\??\.([a-zA-Z]+)/g)) assert.ok(new RegExp(`\\b${key}\\b`).test(said) || ['doubles', 'patterns'].includes(key), key); assert.match(said, /\.\.\.patternsNow\(ctx, running\)/); assert.doesNotMatch(said, /smcSignal|dip\b/i);
-  for (const f of ['src/analyzers/lean.js', 'src/analyzers/trust.js', 'src/ui/meterDraw.js']) assert.ok(file('sw.js').includes(`'./${f}'`), f);
+  for (const f of ['src/analyzers/lean.js', 'src/analyzers/trust.js', 'src/ui/meterDraw.js', 'src/ui/meterIcons.js']) assert.ok(file('sw.js').includes(`'./${f}'`), f);
 });
