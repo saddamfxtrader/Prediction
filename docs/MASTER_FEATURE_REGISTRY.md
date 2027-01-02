@@ -4,7 +4,7 @@
 
 - মোট: **৪৪টি Engine**, **৯৫টি Module**, **৪৩৫টি Feature**
 - যাচাই: প্রতিটি File Path ও ফাংশনের নাম এই সংস্করণের কোডে আছে কি না, script দিয়ে মেলানো হয়েছে
-- টেস্ট: `npm test`-এ ১,০৯৭টির সবগুলো পাস (২ জানুয়ারি ২০২৭)
+- টেস্ট: `npm test`-এ ১,০৯৯টির সবগুলো পাস (২ জানুয়ারি ২০২৭)
 
 ## কীভাবে ব্যবহার করবেন
 
@@ -188,7 +188,7 @@ AI-কে শুধু ID বা English নাম বললেই হবে। 
    - কাজ: অ্যাপের কোড-ফাইল ব্রাউজারে জমা রাখে (আগে নেটওয়ার্ক, না পেলে জমা কপি), তাই নেট দুর্বল হলেও অ্যাপ খোলে। বাজারের ডেটা কখনো জমা রাখে না। নতুন সংস্করণে পুরোনো জমা মুছে দেয়।
    - Status: ✅ Active (অ্যাপে চালু)
    - Depends on: নেই
-   - Note: src-এ নতুন ফাইল যোগ হলে SHELL তালিকায় নাম যোগ ও CACHE সংস্করণ (এখন btc-candle-v144) বাড়াতে হয়।
+   - Note: src-এ নতুন ফাইল যোগ হলে SHELL তালিকায় নাম যোগ ও CACHE সংস্করণ (এখন btc-candle-v145) বাড়াতে হয়।
 
 9. **Installable PWA Manifest**
    - Feature ID: `APP-008`
@@ -3656,8 +3656,8 @@ Smart Money Concepts-এর পুরো ক্রম (Stop নেওয়া, 
 326. **Responsive Row Layout**
      - Feature ID: `PIC-002`
      - Engine › Module: Chart Picture Engine (Canvas Renderer) › Picture Layout Module
-     - File: `src/ui/pipDraw.js` (`pipLayout`, `lineOf`, `engineExtra`, `shareSmc`)
-     - কাজ: উইন্ডোর মাপ অনুযায়ী চার্ট ও নিচের সারিগুলোর জায়গা ভাগ করে; সারি বাড়লেও চার্টের উচ্চতা ঠিক রাখে।
+     - File: `src/ui/pipDraw.js` (`pipLayout`, `lineOf`, `letterInset`, `engineExtra`, `shareSmc`)
+     - কাজ: উইন্ডোর মাপ অনুযায়ী চার্ট ও নিচের সারিগুলোর জায়গা ভাগ করে; সারি বাড়লেও চার্টের উচ্চতা ঠিক রাখে। মিটারের সাথে পুরো ছবির এক বাঁ কিনারা ও এক ডান কিনারা: নিচের কার্ডগুলোর।
      - Status: ✅ Active (অ্যাপে চালু)
      - Depends on: নেই
      - Used by: `PIC-001`, `PIC-003`, `PIC-005`, `PIC-010`, `WIN-004`, `QAD-009`, `CHN-006`

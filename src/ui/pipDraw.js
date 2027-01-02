@@ -190,6 +190,16 @@ export function cornerInset(radius, d) {
   return s > 0 ? Math.ceil(R - Math.sqrt(s)) : Math.ceil(R);
 }
 
+/**
+ * How far from a side the top line's large letters may begin and still be whole inside the window's round corners: by where
+ * the letters themselves are (their tops CAP of the line's height lower than the line's box, their sides BEARING further in), not by the box.
+ */
+const CAP = 0.14, BEARING = 0.06;
+export function letterInset(radius, { y, h }) {
+  const R = Math.max(0, radius), d = R - (y + CAP * h);
+  return d > 0 ? Math.ceil(R - Math.sqrt(Math.max(0, R * R - d * d)) - BEARING * h) : 0;
+}
+
 /** A line's height and the gap under the chart, for a picture `width` wide whose chart and first lines are `base` high. */
 export function lineOf(width, base) {
   const line = Math.round(Math.min(base * 0.11, width * 0.075));
@@ -852,7 +862,8 @@ function volLine(c, vol, left, cy, size, maxW, text) {
  */
 function candleChart(c, ch, r, head, line, ex = {}) {
   const ls = 0.7 * line, ps = 0.6 * line, slot0 = Math.max(5, 0.4 * line);
-  const strip = ex.foot === undefined && !ex.meter ? 0 : Math.max(0, footStrip(line) - r.x); // the Footprint's: what the margin lacks
+  const from = ex.meter ? r.x : 0; // where the strip left of the candles begins: with the meter at the cards' own left edge, nothing of it in the margin
+  const strip = ex.foot === undefined && !ex.meter ? 0 : Math.max(0, from + footStrip(line) + (ex.meter ? 0.06 * line : 0) - r.x); // the Footprint's: what the margin lacks (with the meter: and a little air before the candles)
   const area = { x: r.x + strip, y: r.y, w: r.w - strip, h: r.h }, hy = head.y + head.h / 2;
   const labelW = text(c, ch.label, head.x, hy, ls, COLORS.info, { maxW: head.w * 0.4 });
   const LV = ex.level; // undefined: no level engine (the chart as ever); null: none now; else the key level (levelOf)
@@ -981,7 +992,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   if (tlG) trendBack(c, TL, tlG); // the micro trendlines, behind the candles
   const HT = ex.heat && ex.odds !== undefined ? ex.heat : null;
   if (HT) overheatGlow(c, HT, { objs, midOf, slot, py, area, right, line, spill: !shift }); // Overheat: the run's candles glow, behind them
-  const SM = ex.smcSignal ? smcPicture(ex.smcSignal, !V || V.offset < 1) : null, smG = SM ? { py, midOf, objs, list, area, right, slot, line, text, measure, roundRect, alpha } : null; // SMC Confluence (its chart parts are of now too)
+  const SM = ex.smcSignal ? smcPicture(ex.smcSignal, !V || V.offset < 1) : null, smG = SM ? { py, midOf, objs, list, area, from, right, slot, line, text, measure, roundRect, alpha } : null; // SMC Confluence (its chart parts are of now too)
   if (SM) SM.back(c, smG); // its zone, behind the candles
   if (ex.absorb && lvP?.scale) absorbWall(c, ex.absorb.M5, { y: py(LV.price), objs, midOf, slot, area, line }); // what came at the key level: a wall on its line, right behind the candles
   // each range's outline and its POC line (its strongest price), the hollow marks of its failed
@@ -1023,7 +1034,7 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   // under them the regular divergences of M1, M5 and M15 in three rows more
   if (ex.divRows) taken.push(divergenceRows(c, ex.divRows, { area, beside, right, line, measure, text: rimmed, plain: text, colors: ADX_COLORS }));
   const whaleAt = ex.foot !== undefined && ex.whale ? whalePlace({ area, line }) : null, under = whaleAt?.row ?? 0; // the Whale Tracker: the row under the Footprint's column (also while that is not known), and the lines it takes there
-  const eventAt = ex.event ? eventPlace(c, ex.event, { area, line, lower: under, vol: ex.vol !== undefined ? { x1: taken[0].x1, y: vy } : null }, measure) : null; // the Event Risk Clock: in the Footprint's strip, no room of the chart
+  const eventAt = ex.event ? eventPlace(c, ex.event, { area, from, line, lower: under, vol: ex.vol !== undefined ? { x1: taken[0].x1, y: vy } : null }, measure) : null; // the Event Risk Clock: in the Footprint's strip, no room of the chart
   if (eventAt && !eventAt.tile) taken.push(eventAt); // (a chart too low for that: after the volatility's row, as one of the rows)
   // the key level's label: on its line, clear of those rows; every other word keeps clear of it
   // (on the chart's own price scale, a line that is off the chart: its label at that edge, as for a level beyond the scale)
@@ -1059,7 +1070,10 @@ function candleChart(c, ch, r, head, line, ex = {}) {
   const profiles = drawn.filter((d) => d.x1 > d.x0).map((d) => ({ x0: d.x0, x1: Math.min(d.x0 + profileWidth(d.x0, d.xEnd, slot), d.x1), y0: py(d.r.hi), y1: py(d.r.lo) }));
   const boxes = worded.some(({ b }) => b.level) ? solid(0).concat( // the candles (and the volume profiles), for the words to keep clear of
     profiles, now ? [now.candle] : []) : []; // (and the line at the price now)
-  if (BW) { clipOn(); breakBeads(c, ex.breaks, BW); clipOff(); } // (under those words)
+  if (BW) { // (under those words; with the meter never in the strip left of the candles)
+    const cut = ex.meter && !V; if (cut) { c.save(); c.beginPath(); c.rect(area.x, 0, ex.width - area.x, area.y + area.h + line); c.clip(); }
+    clipOn(); breakBeads(c, ex.breaks, BW); clipOff(); if (cut) c.restore();
+  }
   structureWords(c, worded, { py, area: wordArea, line, taken, candles: boxes, lines: [...rules, ...(tlG ? trendSegments(TL, tlG) : []), ...(adx ? adxSegments(adx) : [])], colors: COLORS, text: boxes.length ? rimmed : text, measure });
   if (tab) tabFront(c, LV, tab, line);
   if (absorbAt) absorbRow(c, ex.absorb, absorbAt, line, { text, roundRect, colors: { plate: LEVEL_COLORS.tab, rim: alpha(tab.tone, 0.45), name: COLORS.muted, line: LEVEL_COLORS.line } });
@@ -1927,6 +1941,9 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
   const heights = meter ? [METER_H] : [SMC_H, ...(trend ? [TREND_H] : []), ...extra.map(() => 1), ...(rsi ? [1] : []), ...(flow ? [1] : []), ...(patterns ? [PATTERN_ROW] : [])];
   const below = 1 + (trend ? 1 : 0) + extra.length;
   const L = pipLayout(width, height, radius, heights.length, b, heights);
+  // with the meter one left and one right edge for all of the picture, its cards': the chart with the strip left of it, the channels, the top line (that one further in only where its own letters would reach into the window's round corners)
+  const side = meter ? Math.max(L.pad, cornerInset(radius, height - L.rows[0].y - (METER_H - METER.end) * L.line)) : 0;
+  if (meter) { L.chart.x = side; L.chart.w = width - 2 * side; L.head.x = Math.max(side, letterInset(radius, L.head)); L.head.w = width - 2 * L.head.x; }
   // the RSI and volume lines: their state chips one over the other, as wide (the same k)
   const rsiAt = rsi ? L.rows[below] : null, flowAt = flow ? L.rows[below + (rsi ? 1 : 0)] : null;
   const rf = rsi ? rsiFit(c, rsiAt) : null, ff = flow ? flowFit(c, flowAt) : null;
@@ -1969,8 +1986,7 @@ export function drawPip(c, model, { width, height, radius = 0, base = height, vi
     meter,
   });
   if (meter) {
-    const low = L.rows[0], x = Math.max(L.pad, cornerInset(radius, height - low.y - (METER_H - METER.end) * L.line));
-    drawMeter(c, meter, { x, y: low.y, w: width - 2 * x, line: L.line }, { text, measure, roundRect, alpha });
+    drawMeter(c, meter, { x: side, y: L.rows[0].y, w: width - 2 * side, line: L.line }, { text, measure, roundRect, alpha });
     c.globalAlpha = 1;
     if (view) L.view = seen;
     return L;
