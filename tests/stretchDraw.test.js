@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { drawPip, CORNER_CSS, COLORS } from '../src/ui/pipDraw.js';
+import { drawPip, letterInset, CORNER_CSS, COLORS } from '../src/ui/pipDraw.js';
 import { pipFrame, pictureFrame, PIP_ZOOM } from '../src/ui/videoPip.js';
 import { boardHeight, boardBase } from '../src/ui/chartBoard.js';
 import { stretchOf, stretchRoom, stretchHit, STRETCH_HUES, STRETCH_SIZE } from '../src/ui/stretchDraw.js';
@@ -22,13 +22,13 @@ const S = Object.fromEntries(await Promise.all(Object.entries(MOMENTS).map(async
 
 /** A 2D context that notes what is painted, in order: { op, color, x0, x1, y0, y1, s (a text's), size, dash }. */
 function painter() {
-  const out = [], stack = [], keys = ['font', 'fillStyle', 'strokeStyle', 'lineWidth', 'textAlign', 'globalAlpha']; let pts = [], rects = true, dash = [], at = [0, 0];
+  const out = [], stack = [], keys = ['font', 'fillStyle', 'strokeStyle', 'lineWidth', 'textAlign', 'globalAlpha']; let pts = [], rects = true, dash = [], at = [0, 0], cut = [-Infinity, -Infinity, Infinity, Infinity];
   const c = { font: '10px x', fillStyle: '', strokeStyle: '', lineWidth: 1, textAlign: 'left', globalAlpha: 1, out, stack }, size = () => parseFloat(/([\d.]+)px/.exec(c.font)[1]);
-  const add = (op, color, P, more = {}) => { const X = P.map((p) => p[0] + at[0]), Y = P.map((p) => p[1] + at[1]); if (X.length) { for (const v of [...X, ...Y]) assert.ok(Number.isFinite(v), `${op} ${v}`); out.push({ op, color, alpha: c.globalAlpha, x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y), ...more }); } }, box = (x, y, w, h) => [[x, y], [x + w, y + h]], point = (...p) => { rects = false; pts.push(...p); };
+  const add = (op, color, P, more = {}) => { const X = P.map((p) => p[0] + at[0]), Y = P.map((p) => p[1] + at[1]); if (X.length) { for (const v of [...X, ...Y]) assert.ok(Number.isFinite(v), `${op} ${v}`); out.push({ op, color, alpha: c.globalAlpha, seen: Math.max(cut[0], Math.min(...X)), x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y), ...more }); } }, box = (x, y, w, h) => [[x, y], [x + w, y + h]], point = (...p) => { rects = false; pts.push(...p); };
   const word = (op) => (s, x, y) => { const w = c.measureText(s).width, x0 = c.textAlign === 'right' ? x - w : c.textAlign === 'center' ? x - w / 2 : x; add(op, c.fillStyle, box(x0, y - size() / 2, w, size()), { s: String(s), size: size() }); };
-  return Object.assign(c, { save() { stack.push([at, ...keys.map((k) => c[k])]); }, restore() { const [a, ...was] = stack.pop(); at = a; was.forEach((v, i) => { c[keys[i]] = v; }); }, translate(x, y) { at = [at[0] + x, at[1] + y]; }, rotate() {}, beginPath() { pts = []; rects = true; }, moveTo: (x, y) => point([x, y]), lineTo: (x, y) => point([x, y]), arcTo: (a, b, d, e) => point([a, b], [d, e]), quadraticCurveTo: (a, b, d, e) => point([a, b], [d, e]), bezierCurveTo: (a, b, d, e, f, g) => point([a, b], [d, e], [f, g]), arc: (x, y, r) => point([x - r, y - r], [x + r, y + r]),
+  return Object.assign(c, { save() { stack.push([at, cut, ...keys.map((k) => c[k])]); }, restore() { const [a, b, ...was] = stack.pop(); at = a; cut = b; was.forEach((v, i) => { c[keys[i]] = v; }); }, translate(x, y) { at = [at[0] + x, at[1] + y]; }, rotate() {}, beginPath() { pts = []; rects = true; }, moveTo: (x, y) => point([x, y]), lineTo: (x, y) => point([x, y]), arcTo: (a, b, d, e) => point([a, b], [d, e]), quadraticCurveTo: (a, b, d, e) => point([a, b], [d, e]), bezierCurveTo: (a, b, d, e, f, g) => point([a, b], [d, e], [f, g]), arc: (x, y, r) => point([x - r, y - r], [x + r, y + r]),
     rect(x, y, w, h) { pts.push(...box(x, y, w, h)); }, fill() { add('fill', c.fillStyle, pts, { rects }); }, stroke() { add('stroke', c.strokeStyle, pts, { dash: dash.length > 0, rects, pts: pts.slice() }); }, fillRect(x, y, w, h) { add('fillRect', c.fillStyle, box(x, y, w, h)); }, strokeRect(x, y, w, h) { add('strokeRect', c.strokeStyle, box(x, y, w, h)); }, fillText: word('fillText'), strokeText: word('strokeText'),
-    measureText: (s) => ({ width: String(s).length * 0.6 * size() }), createLinearGradient: () => ({ addColorStop() {} }), setLineDash(a) { dash = a; }, closePath() {}, clip() {}, setTransform() {}, clearRect() {} });
+    measureText: (s) => ({ width: String(s).length * 0.6 * size() }), createLinearGradient: () => ({ addColorStop() {} }), setLineDash(a) { dash = a; }, closePath() {}, clip() { const X = pts.map((p) => p[0] + at[0]); cut = [Math.max(cut[0], Math.min(...X)), cut[1], Math.min(cut[2], Math.max(...X)), cut[3]]; }, setTransform() {}, clearRect() {} });
 }
 const PHONE = pipFrame(), board = (w, fill, dpr) => { const W = Math.round(w * dpr), H = Math.round(boardHeight(w, fill, dpr) * dpr); return { width: W, height: H, base: boardBase(W, H), radius: 10 * dpr, view: { offset: 0 } }; };
 const FRAMES = { window: { ...PHONE, radius: (CORNER_CSS * PHONE.width) / 300, zoom: PIP_ZOOM }, phone: board(396, 620, 2.625), small: board(344, 560, 3), tablet: board(784, 900, 2), desk: board(862, 580, 1) };
@@ -92,4 +92,22 @@ test('a touch: which channel and candle it is on; a spell in one line, else the 
   const line = (r) => words(r).filter((q) => Math.abs((q.y0 + q.y1) / 2 - B.foot) < 1).map((q) => q.s), spell = S.main.lanes[0].spells.findLast((s) => s.x), one = draw('main', 'phone', { pick: { id: 'AVG', t: spell.peak } }), L = line(one); assert.equal(L[0], 'AVG'); assert.match(L[1], /^\d\d:\d\d–\d\d:\d\d$/); assert.deepEqual(L.slice(2), [`${(spell.t1 - spell.t0) / M1_MS + 5}m`, 'PEAK', `${spell.times.toFixed(1)}×`, 'THEN', `${spell.after.pct.toFixed(2)}% BACK IN ${spell.after.n * 5}m`]);
   const levels = line(draw('main', 'phone', { pick: { id: 'RSI', t: null } })); assert.equal(levels.length, 8); assert.deepEqual([levels[0], levels[2], levels[4], levels[6]], ['RSI', '89', '50', '11']); assert.deepEqual(tubes(one).map((q) => q.y0), tubes(plain).map((q) => q.y0)); assert.ok(words(one).every((q) => q.x1 <= one.f.width)); assert.ok(words(one).filter((q) => Math.abs((q.y0 + q.y1) / 2 - B.foot) < 1).every((q) => q.x0 >= one.L.pad), 'from the same margin');
   assert.ok(line(draw('main', 'phone', { pick: { id: 'no', t: 1 } })).some((s) => /:00$/.test(s)), 'not a channel: the hours');
+});
+
+test('one left and one right edge for all of the picture, the cards\' own: the M5, SMC Confluence, the event\'s tile, the channels\' names, every line on the chart; nothing stands in the margin beside them', () => {
+  const event = { name: 'CPI', m: 25, left: 0.5, hot: false }, P = MOMENTS.main.pip.chart.price, sig = MOMENTS.main.pip.smcSignal; assert.ok(sig?.passed >= 0);
+  const fresh = { ...sig, signal: 'STRONG BUY', stage: 'NEW', side: 1, full: true, price: P, invalid: P - 200, target: P + 400, born: MOMENTS.main.pip.chart.candles.at(-3).t }; let tiles = 0;
+  for (const [id, f] of EVERY) for (const change of [{}, { event }, { smcSignal: fresh }, { smcSignal: null }]) {
+    const c = painter(), F = FRAMES[f], m = { ...MOMENTS[id][f === 'window' ? 'pip' : 'board'], ...change, live: true, stretch: f === 'window' ? recentStretch(S[id], 61) : S[id] }, L = drawPip(c, m, F), at = `${id} ${f} ${Object.keys(change)}`, side = L.chart.x;
+    assert.ok(Math.abs(L.chart.x + L.chart.w + side - F.width) < 1e-6 && L.head.x === side, `${at}: the same margin at both sides`);
+    for (const q of c.out.slice(1)) assert.ok(q.seen >= side - 1e-6, `${at}: ${q.op} "${q.s ?? q.color}" from ${q.seen}, the cards from ${side}`);
+    assert.equal(c.out.find((q) => q.s === 'M5').x0, side, at); for (const l of LANES) assert.equal(c.out.find((q) => q.s === l.id && q.y0 > L.chart.y + 0.5 * L.chart.h && q.color === STRETCH_HUES[l.id]).x0, side);
+    const first = L.view?.x0 ?? tubes({ out: c.out })[0].x0; assert.ok(first > side + 0.88 * L.line, `${at}: the candles right of the strip`); if (change.event) { const t = c.out.find((q) => q.s === 'CPI'); if (t && t.x1 < first) tiles++; }
+  }
+  assert.ok(tiles > 0, 'the tile too');
+});
+
+test('the top line at the cards\' edge: its letters are still whole inside the window\'s round corners; where they would not be (a very small window), further in', () => {
+  const head = { y: 14, h: 47.6 }, top = 14 + 0.14 * 47.6, inside = (R, x) => Math.hypot(Math.max(0, R - x), Math.max(0, R - top)) <= R + 1e-6; assert.equal(letterInset(0, head), 0); assert.ok(letterInset(CORNER_CSS * PHONE.width / 300, head) <= 29);
+  for (let R = 10; R < 200; R += 5) assert.ok(inside(R, letterInset(R, head) + 0.06 * head.h), `${R}`); assert.ok(letterInset(150, head) > 60);
 });

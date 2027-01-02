@@ -21,9 +21,9 @@ export function eventOf(x) {
 }
 
 /** Where it stands: the tile under the Footprint's column, or the plate right of `vol` (the volatility's row { x1, y }, null: none): { tile, x0, x1, y0, y1; k: how large the tile is, 1 or less }. G: the candles' box (area) and a line's height; lower: so many lines lower than right under the column (the Whale Tracker's row is there). */
-export function eventPlace(c, v, { area, line, vol, lower = 0 }, measure) {
-  const from = area.y + (FOOT_END + lower) * line, k = Math.min(1, (area.y + area.h - from) / ((EVENT_SIZE.gap + EVENT_SIZE.tile) * line) + 1e-9), u = k * line, y0 = from + EVENT_SIZE.gap * u, mid = (F.x + F.wide / 2) * line;
-  if (area.x >= footStrip(line) - 1 && k >= EVENT_SIZE.small) return { tile: true, k, x0: mid - (F.wide / 2) * u, x1: mid + (F.wide / 2) * u, y0, y1: y0 + EVENT_SIZE.tile * u };
+export function eventPlace(c, v, { area, from: edge = 0, line, vol, lower = 0 }, measure) {
+  const from = area.y + (FOOT_END + lower) * line, k = Math.min(1, (area.y + area.h - from) / ((EVENT_SIZE.gap + EVENT_SIZE.tile) * line) + 1e-9), u = k * line, y0 = from + EVENT_SIZE.gap * u, mid = edge + (F.x + F.wide / 2) * line;
+  if (area.x - edge >= footStrip(line) - 1 && k >= EVENT_SIZE.small) return { tile: true, k, x0: mid - (F.wide / 2) * u, x1: mid + (F.wide / 2) * u, y0, y1: y0 + EVENT_SIZE.tile * u };
   const h = EVENT_SIZE.plate * line, x0 = (vol?.x1 ?? area.x) + EVENT_SIZE.after * line, y = vol?.y ?? area.y + 0.6 * h, w = words(c, v, h, measure);
   return { tile: false, x0, x1: x0 + w.all, y0: y - h / 2, y1: y + h / 2 };
 }

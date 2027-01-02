@@ -245,7 +245,7 @@ export function smcPicture(a, now = true) {
    */
   const stripOf = (G) => {
     const { area, line } = G, from = G.event?.tile ? G.event.y1 + 0.05 * line : (G.foot ? footPlace({ area, line }, G.lower)?.end ?? area.y : area.y) + G.lower * line, bottom = area.y + area.h + 0.08 * line, free = (bottom - from) / line, rows = 3 * S.row, known = ['M1', 'M5', 'M15'].some((f) => a.tf[f] !== undefined);
-    aside = tale = null; if (!(area.x > 0.8 * line)) return;
+    aside = tale = null; if (!(area.x - (G.from ?? 0) > 0.8 * line)) return;
     const long = free - rows - 0.3 >= SMC_TALE.over.small * SMC_TALE.over.h, air = long ? 0.2 : 0.08, both = known && free >= rows + air + SMC_TALE.rows, alone = known && !both && !frame && free >= SMC_TALE.least;
     if (free >= rows && !alone) aside = { y: bottom - rows * line };
     if (both) { const h = Math.min(SMC_TALE[long ? 'over' : 'beside'].h, free - rows - air - (long ? 0.1 : 0.04)); tale = { long, h, y: aside.y - (h + air) * line }; } else if (alone) { const h = Math.min(SMC_TALE.beside.h, free - 0.04); tale = { long: false, h, y: bottom - h * line }; }
@@ -320,10 +320,10 @@ export function smcPicture(a, now = true) {
     strip(c, G) {
       if (tale) (tale.long ? stacked : beside)(c, G, tale.y, tale.h);
       if (!aside) return;
-      const { line, text, measure, roundRect } = G, u = S.small * line, mid = (S.strip / 2) * line, wide = S.strip * line, rowY = (i) => aside.y + (i + 0.5) * S.row * line, full = a.full && (lit(a) || runs(a));
-      const share = (i, side, p) => { const t = 0.12 * line, str = pctText(p), w = Math.min(measure(c, str, u), 0.725 * line), x = Math.max(0.01 * line, mid - (t + 0.02 * line + w) / 2); if (side) head(c, x + t / 2, rowY(i), t, side, tone(side)); else dash(c, x + t / 2, rowY(i), t, line); text(c, str, x + t + 0.02 * line, rowY(i), u, tone(side), { maxW: w }); };
+      const { line, text, measure, roundRect } = G, u = S.small * line, edge = G.from ?? 0, mid = edge + (S.strip / 2) * line, wide = S.strip * line, rowY = (i) => aside.y + (i + 0.5) * S.row * line, full = a.full && (lit(a) || runs(a));
+      const share = (i, side, p) => { const t = 0.12 * line, str = pctText(p), w = Math.min(measure(c, str, u), 0.725 * line), x = Math.max(edge + (edge ? 0 : 0.01 * line), mid - (t + 0.02 * line + w) / 2); if (side) head(c, x + t / 2, rowY(i), t, side, tone(side)); else dash(c, x + t / 2, rowY(i), t, line); text(c, str, x + t + 0.02 * line, rowY(i), u, tone(side), { maxW: w }); };
       if (plated) fade(c, 0.75, () => share(0, -a.side, a.side > 0 ? a.bear : a.bull)); else text(c, 'SMC', mid, rowY(0), u, C.dim, { align: 'center', maxW: wide }); // (a new signal: both sides' %, the plate beside it says SMC)
-      if (full) { roundRect(c, 0.01 * line, rowY(1) - 0.15 * line, 0.84 * line, 0.3 * line, 0.06 * line); c.fillStyle = C.text; c.fill(); }
+      if (full) { roundRect(c, edge + 0.01 * line, rowY(1) - 0.15 * line, 0.84 * line, 0.3 * line, 0.06 * line); c.fillStyle = C.text; c.fill(); }
       fade(c, a.stage === 'NONE' || done ? 0.7 : 1, () => { text(c, countOf(a), mid, rowY(1), u, full ? C.dark : C.text, { align: 'center', maxW: wide }); const to = plated ? { side: a.side, p: a.side > 0 ? a.bull : a.bear } : ahead(a); share(2, to.side, to.p); });
     },
   };
@@ -332,14 +332,14 @@ export function smcPicture(a, now = true) {
   function ways(c, line, x, y, step, w) { ['M1', 'M5', 'M15'].forEach((f, i) => { const d = a.tf[f], at = y + (i + 0.5) * step; if (d) head(c, x, at, w, d, tone(d)); else dash(c, x, at, 0.94 * w, line); }); }
   /** Where price stands between the range's top (premium, red) and bottom (discount, green). */
   function range(c, line, x, y, w, h) { c.fillStyle = C.dear; c.fillRect(x, y, w, h / 2); c.fillStyle = C.cheap; c.fillRect(x, y + h / 2, w, h / 2); needle(c, x, y, w, h, a.place, line); }
-  /** The arrows over the bar, both in the middle between the picture's edge and the candles. */
-  function stacked(c, { line, area }, y, h) {
-    const u = (h / SMC_TALE.over.h) * line, mid = area.x / 2, top = 3 * SMC_TALE.over.step + SMC_TALE.over.air; ways(c, line, mid, y, SMC_TALE.over.step * u, SMC_TALE.over.way * u);
+  /** The arrows over the bar, both in the strip's middle, between its left edge (from) and the candles. */
+  function stacked(c, { line, area, from = 0 }, y, h) {
+    const u = (h / SMC_TALE.over.h) * line, mid = from ? from + (S.strip / 2) * line : area.x / 2, top = 3 * SMC_TALE.over.step + SMC_TALE.over.air; ways(c, line, mid, y, SMC_TALE.over.step * u, SMC_TALE.over.way * u);
     if (a.place !== null) range(c, line, mid - (SMC_TALE.over.bar / 2) * u, y + top * u, SMC_TALE.over.bar * u, (SMC_TALE.over.h - top) * u);
   }
   /** The bar beside the arrows, as much room left of the arrows as right of the bar; no bar (price's place not known): the arrows in the middle. */
-  function beside(c, { line, area }, y, h) {
-    const step = (h / 3) * line, w = Math.min(SMC_TALE.beside.way * line, 0.95 * step), bar = SMC_TALE.beside.bar * line, all = a.place === null ? w : w + SMC_TALE.beside.air * line + bar, x = (area.x - all) / 2;
+  function beside(c, { line, area, from = 0 }, y, h) {
+    const step = (h / 3) * line, w = Math.min(SMC_TALE.beside.way * line, 0.95 * step), bar = SMC_TALE.beside.bar * line, all = a.place === null ? w : w + SMC_TALE.beside.air * line + bar, x = (from + area.x - all) / 2;
     ways(c, line, x + w / 2, y, step, w); if (a.place !== null) range(c, line, x + all - bar, y, bar, h * line);
   }
 }
