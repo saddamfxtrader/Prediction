@@ -111,7 +111,7 @@ export function answer(list) {
 
 /**
  * m: what the feeds say, by the names src/main.js gives them; times: TimesFeed's value; raw: { five: the five-minute model's sum, heat: how hot the run is }, null: not known. →
- *   { live, now, back: answer()'s, boxes: { WHAL: { v, p }, … }, table: { TREND: v, … }, times: [column()'s, M1 first], key: the key level { price, st, side: +1 under price, touch: % or null } or null,
+ *   { live, now, back: answer()'s, boxes: { WHAL: { v, p }, … }, table: { TREND: v, … }, times: [column()'s, M1 first], key: the key level { price, st, side: +1 under price, far: how far from price, in ATR (the engine's d), touch: % or null } or null,
  *     patterns: { up, down }: on how many timeframes there is a pattern to that side (null: not live), vol: as it came (how restless), move: ± % in 15 minutes, event: { name, m } or null }
  * Not live: nothing is known.
  */
@@ -128,7 +128,7 @@ export function leanMeter(m, times = {}, raw = {}) {
   const said = [...Object.values(table), ...BOXES.filter((b) => b.id !== BACK).flatMap((b) => b.of.map((id) => boxes[id].v))], L = live ? m.level : null;
   return {
     live, now: answer(said), back: answer(BOXES.find((b) => b.id === BACK).of.map((id) => boxes[id].v)), boxes, table, times: cols.map(({ leans, ...c }) => c),
-    key: L ? { price: Math.round(L.price), st: L.st, side: L.d < 0 ? 1 : -1, touch: known(m.touch) ? m.touch : null } : null,
+    key: L ? { price: Math.round(L.price), st: L.st, side: L.d < 0 ? 1 : -1, far: L.d, touch: known(m.touch) ? m.touch : null } : null,
     patterns: live ? { up: many(1), down: many(-1) } : null, vol: live ? m.vol ?? null : null, move: live && m.move ? Math.round((1000 * m.move.far) / m.move.p) / 10 : null, event: live && m.event ? { name: m.event.name, m: m.event.m } : null,
   };
 }
